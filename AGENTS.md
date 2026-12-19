@@ -43,6 +43,8 @@ python3 tools/check_links.py
 python3 tools/check_yaml.py
 python3 tools/check_words.py
 python3 tools/check_diagnostics.py
+python3 tools/ebnf_check.py
+python3 tools/check_cases.py
 python3 tools/port.py --godexer ../godexer --check
 ```
 
@@ -53,6 +55,10 @@ python3 tools/port.py --godexer ../godexer --check
   implementation.
 - `check_diagnostics.py`: every code of `spec/diagnostics.yaml` has a name, a
   title and a position, in a range that the file names.
+- `ebnf_check.py`: every name that `spec/grammar.ebnf` uses is defined, and
+  every production is used.
+- `check_cases.py`: every case of `conformance/` has the keys of its stage,
+  a unique name, and errors with a known code and a position.
 - `port.py --check`: the files that were moved from the GDX specification are
   what the script writes. It needs a checkout of
   [godexer](https://github.com/go-extras/godexer); CI takes the commit that

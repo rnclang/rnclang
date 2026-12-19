@@ -87,6 +87,41 @@ jobs:
       - name: Check spec/diagnostics.yaml
         run: python3 tools/check_diagnostics.py
 
+  grammar:
+    name: Every name of the grammar is defined
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Check spec/grammar.ebnf
+        run: python3 tools/ebnf_check.py
+
+  cases:
+    name: Conformance cases are well-formed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check conformance/
+        run: python3 tools/check_cases.py
+
   port:
     name: Moved files are what tools/port.py writes
     runs-on: ubuntu-latest

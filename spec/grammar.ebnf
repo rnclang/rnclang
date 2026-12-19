@@ -1,0 +1,285 @@
+(* The grammar of Runcil, slice 1.
+
+   language.md, chapter 33, defines the notation, the tokens that the
+   scanner makes and the rules that the productions do not express.
+   tools/ebnf_check.py reads the two marked comments below. *)
+
+(* scanner: NL IN OUT EOF NonNewline StringCharacter RawCharacter *)
+
+(* roots: File Comment Space Newline *)
+
+
+(* Files *)
+
+File
+    = Decl* Item* Output? EOF
+
+Decl
+    = Param
+
+Item
+    = Caption
+    | Values
+    | Step
+
+Step
+    = Invoke
+
+Caption
+    = (STR | RAW) NL
+
+
+(* Parameters and types *)
+
+Param
+    = "param" ID ":" Type Init? NL
+
+Init
+    = "=" Expr
+
+Type
+    = TID
+
+
+(* Values *)
+
+Values
+    = "values" ":" Fields
+
+Fields
+    = NL IN Field+ OUT
+    | LineField ("," LineField)* NL
+
+Field
+    = Key ":" Value
+
+LineField
+    = Key ":" Expr
+
+Key
+    = ID
+
+Value
+    = Expr NL
+
+
+(* Invocations *)
+
+Invoke
+    = Head Expr? Alias? Tail
+
+Head
+    = ROOT ("." ID)*
+
+Alias
+    = "as" ID
+
+Tail
+    = NL
+    | ":" NL IN Part+ OUT
+    | ":" LinePart ("," LinePart)* NL
+
+Part
+    = Guard
+    | Describe
+    | Output
+    | ArgKey ":" Value
+
+LinePart
+    = ("when" | "description" | ArgKey) ":" Expr
+
+Guard
+    = "when" ":" Expr NL
+
+Describe
+    = "description" ":" Expr NL
+
+Output
+    = "output" ":" (Type "=")? Value
+
+
+(* Expressions *)
+
+Expr
+    = Or
+
+Or
+    = And ("or" And)*
+
+And
+    = Not ("and" Not)*
+
+Not
+    = "not" Not
+    | Test
+
+Test
+    = Sum (Compare Sum)?
+
+Compare
+    = "=="
+    | "!="
+
+Sum
+    = Postfix ("+" Postfix)*
+
+Postfix
+    = Atom ("." ID)*
+
+Atom
+    = Literal
+    | VAR
+    | "(" Expr ")"
+    | "[" ExprList? "]"
+
+Literal
+    = NUM
+    | DUR
+    | STR
+    | RAW
+    | "true"
+    | "false"
+    | "null"
+
+ExprList
+    = Expr ("," Expr)* ","?
+
+
+(* Contextual token classes: language.md, section 33.12 *)
+
+ROOT
+    = ID - (VarWord | RootWord)
+
+VAR
+    = ID - VarWord
+
+TID
+    = ID - (VarWord | TypeWord)
+
+ArgKey
+    = ID - PropertyWord
+
+VarWord
+    = "true" | "false" | "null" | "as" | "not" | "and" | "or"
+    | "if" | "else" | "is" | "has" | "in" | "missing" | "present"
+    | "match"
+
+RootWord
+    = "import" | "primary" | "param" | "params" | "secret" | "session"
+    | "type" | "values" | "resources" | "sessions" | "defaults"
+    | "handler" | "template" | "test" | "group" | "embed" | "match"
+    | "output" | "outputs" | "include" | "slot" | "fill" | "trait"
+    | "use"
+
+TypeWord
+    = "collect" | "missing" | "present" | "null"
+
+PropertyWord
+    = "each" | "concurrency" | "maxFailures" | "when" | "description"
+    | "sensitive" | "using" | "always" | "policy" | "notify" | "args"
+    | "output" | "outputs"
+
+
+(* Lexical grammar *)
+
+ID
+    = Letter (Letter | Digit)*
+
+Letter
+    = "a"…"z"
+    | "A"…"Z"
+    | "_"
+
+Digit
+    = "0"…"9"
+
+OctDigit
+    = "0"…"7"
+
+HexDigit
+    = Digit
+    | "a"…"f"
+    | "A"…"F"
+
+Integer
+    = Digit+
+
+Decimal
+    = Integer ("." Integer)?
+
+NUM
+    = "0o" OctDigit+
+    | Whole ("." Digit+)?
+
+Whole
+    = "0"
+    | NonZero Digit*
+
+NonZero
+    = "1"…"9"
+
+DUR
+    = (Decimal DurationUnit)+
+
+DurationUnit
+    = "ns"
+    | "us"
+    | "ms"
+    | "s"
+    | "m"
+    | "h"
+
+STR
+    = DQuote StringPart* DQuote
+
+StringPart
+    = Escape
+    | Insertion
+    | StringCharacter
+
+RAW
+    = SQuote RawPart* SQuote
+
+RawPart
+    = SQuote SQuote
+    | RawCharacter
+
+Escape
+    = Backslash (
+        Backslash
+        | DQuote
+        | "n"
+        | "r"
+        | "t"
+        | "u" HexDigit HexDigit HexDigit HexDigit
+      )
+
+Insertion
+    = "$$"
+    | "$" ID
+    | "$(" Expr ")"
+
+Comment
+    = "#" NonNewline*
+
+DQuote
+    = U+0022
+
+SQuote
+    = U+0027
+
+Backslash
+    = U+005C
+
+Space
+    = U+0020
+
+Newline
+    = CR LF
+    | LF
+
+CR
+    = U+000D
+
+LF
+    = U+000A

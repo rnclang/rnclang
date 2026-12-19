@@ -2,7 +2,7 @@
 
 # Values
 
-This document is normative. It belongs to language.md, language version 1.
+This document is normative. It belongs to [language.md](language.md), language version 1.
 
 It fixes the details that two implementations of Runcil could otherwise decide differently: the text form of a number, the order of map keys, the bytes of a JSON document. An implementation in any programming language follows these rules, whatever its standard library does by default. So does the runtime library of a compilation target.
 
