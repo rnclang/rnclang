@@ -27,3 +27,57 @@ Runcil has three repositories:
   lints, runs and builds scenarios.
 - [rnclang/runtime](https://github.com/rnclang/runtime): the runtime that every built program
   contains.
+
+## Layout
+
+| Directory | Content | Status |
+|---|---|---|
+| [spec/](spec/) | The language, the values, the operations, the command line of a scenario, the plan, the diagnostic codes, the contracts and the profiles | Normative |
+| [std/](std/README.md) | The composed operations and the standard packages, written in Runcil | Normative for what they do; how they do it is one way to meet their contracts |
+| [conformance/](conformance/) | Test cases as data | Tests, not law |
+| [examples/](examples/README.md) | Scenarios that show the language | Not normative |
+| [design/](design/README.md) | Design decisions and the plan of work | Not normative |
+| [tools/](tools/) | Scripts that check this repository | Not normative |
+
+## What is normative
+
+The observable behavior of an implementation is normative. Its structure is
+not.
+
+Normative:
+
+- Whether a source file is accepted.
+- The code and the position of the first diagnostic.
+- The canonical text that the formatter writes.
+- The value of every expression, including its type, its text form and its
+  serialized form.
+- The meaning of a plan: every engine runs every valid plan with the same
+  result.
+- The events of a run and its result, for the same answers of the outside
+  world.
+- The command line of a scenario, the sources of secrets and the exit
+  statuses, for a tool and for a built program alike.
+
+Not normative:
+
+- The text of a message, a suggestion, colors and layout.
+- The syntax tree and every other internal representation.
+- The names of packages, types and functions in an implementation.
+- Timing, and the order of events of work that runs concurrently, beyond
+  what the language defines.
+
+If two files of the specification disagree:
+
+1. The grammar in `spec/grammar.ebnf` decides over examples and prose about
+   syntax.
+2. A contract file in `spec/contracts/` decides over a table in a document.
+3. `spec/values.md` decides over `spec/language.md` about the details of
+   values.
+4. A conformance case never decides. A case that contradicts the text is a
+   bug in the case.
+
+Nothing in `spec/`, `std/` and `conformance/` names an implementation
+language, its compiler or its packages. An implementation in any language
+can use the rules, the grammar, the codes, the contracts and the cases as
+they are. The documents in `design/` are the only place where the
+implementation is discussed.

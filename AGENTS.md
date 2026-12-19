@@ -23,9 +23,32 @@ several changes are in progress. Do not touch changes that are not yours.
 - The specification does not depend on an implementation language. Rules,
   grammar, diagnostic codes, contracts, and conformance cases are text and data
   that an implementation in any language can use.
+- Nothing outside `design/` names an implementation language. Files in
+  `spec/`, `std/` and `conformance/` name no language, compiler, linker or
+  package manager of an implementation; `tools/check_words.py` searches them
+  in CI. The documents in `design/` are the only place where the
+  implementation is discussed.
 - The code and the position of a diagnostic are part of the language. The text
   of the message is not.
 - A change of a rule comes with the conformance cases that show it.
+
+## Checks
+
+CI runs the scripts in `tools/` on every pull request. Run them before you
+push:
+
+```sh
+python3 -m pip install --requirement tools/requirements.txt
+python3 tools/check_links.py
+python3 tools/check_yaml.py
+python3 tools/check_words.py
+```
+
+- `check_links.py`: every relative link of a Markdown file names a file that
+  exists, and every anchor names a heading of its file.
+- `check_yaml.py`: every YAML file parses, and no mapping has a key twice.
+- `check_words.py`: `spec/`, `std/` and `conformance/` name no
+  implementation.
 
 ## Text
 
