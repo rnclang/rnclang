@@ -40,7 +40,8 @@ The checker makes the contract from the documentation block of the module file, 
 | `int`, `float`, `bool` | `int`, `float`, `bool` |
 | `list` with `elements` | `list[T]`; without `elements`, `list[any]` |
 | `dict` with `suboptions` | A record; without them, `map[any]` |
-| `raw`, `json`, and no type | `any`; an option without a type is `string` |
+| `raw`, `json` | `any` |
+| No type | `string`, as the module itself treats it |
 | `required`, `choices` | A required argument; the limit `enum` |
 | `default` | For the help text only. Runcil sends no default; the module applies its own |
 | The option `name`, else `path` | The primary argument |

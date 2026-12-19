@@ -266,7 +266,7 @@ random.string 32 as dbPassword: path: "/etc/app/db.password"
 ```
 
 - With `path` the operation works on the target. If the file exists, its content is the value, and `changed` is `false`. If not, the value is made and written, and `changed` is `true`.
-- The file holds the value and one line feed. An empty file counts as absent. Length and alphabet are used only when the value is made.
+- The file holds the value and one line feed. The file is written whole: the value goes into a temporary file in the same directory, which is then linked to the path with `link`, and `link` fails if the path exists. So no run leaves an empty file, and two runs agree on one value. An empty file is an error that names the path. Length and alphabet are used only when the value is made.
 - The file is made with the mode `0o600` and belongs to the user of the session. `owner`, `group` and `mode` change that, with the rules of `file`. It is created in one step and never replaced: if another run made it first, that value is read.
 - A dry run reads the file if it exists. If it does not, nothing is written, the step is planned, and its value is unknown.
 - `local.random.string` keeps the file on the machine that runs the program.

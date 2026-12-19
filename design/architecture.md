@@ -118,12 +118,14 @@ The `file` lines are sorted by path. A path has no space and no `..`.
 **Getting the files.** The function `rcl_spec::ensure` does this, and no other code does:
 
 1. If `RUNCIL_SPEC_DIR` is set, use that directory as it is. This is for work on the specification and on an implementation side by side. Nothing is verified, a warning says so, and `xtask` refuses to build a release.
-2. Hash the files of `rnclang/`. If every file of the lock is there with its digest, and no other file is, the work is done. No network is used.
+2. Hash the files of `rnclang/`. If every file of the lock is there with its digest, and no other file is (`.pin` aside), the work is done. No network is used.
 3. Otherwise take the archive of the commit from the cache. If the cache does not have it, download it with `curl` into the cache.
-4. Unpack it with `tar` into a new directory next to `rnclang/`, keep the files that the lock lists, and verify each. A file that is missing or differs is an error that names it, and the archive is removed from the cache.
-5. Put the new directory in the place of `rnclang/` with a rename.
+4. Unpack it with `tar` into `rnclang.new/` next to `rnclang/`, keep the files that the lock lists, and verify each. Write `.pin` into it. A file that is missing or differs is an error that names it, and the archive is removed from the cache.
+5. Rename `rnclang/`, if it exists, to `rnclang.old/`, rename `rnclang.new/` to `rnclang/`, and remove `rnclang.old/`. One rename cannot replace a directory that has files.
 
-- Two processes can do this at the same time. Both end with a verified directory.
+- Steps 2 to 5 hold an exclusive lock on the file `rnclang.lock` next to `rnclang/` (`std::fs::File::lock`). A second process waits, then finds the directory complete in step 2.
+- A process that dies leaves at most `rnclang.new/` or `rnclang.old/`, and the next call removes them first. If it died between the two renames, `rnclang/` is missing, and the next call fills it again.
+- `.gitignore` lists `/rnclang/`, `/rnclang.new/`, `/rnclang.old/` and `/rnclang.lock`.
 - With `RUNCIL_OFFLINE=1` or `CARGO_NET_OFFLINE=true`, step 3 does not download. It fails and names the commit, the address and `RUNCIL_SPEC_DIR`. A machine without a network therefore builds if `rnclang/` is complete or the cache has the archive.
 - `curl` and `tar` are on every developer machine and CI runner. A user of `runcil` never needs them: a released `runcil` has the data inside.
 
@@ -131,7 +133,7 @@ The `file` lines are sorted by path. A path has no space and no `..`.
 
 | Who | How |
 |---|---|
-| A build script | `rcl_spec::for_build()`. It finds the root of the repository from `CARGO_MANIFEST_DIR`, calls `ensure`, tells cargo to run the script again when `spec.lock` or `rnclang/.pin` changes, and returns the directory. So `cargo build` in a new clone downloads the files by itself |
+| A build script | `rcl_spec::for_build()`. It finds the root of the repository from `CARGO_MANIFEST_DIR`, calls `ensure`, tells cargo to run the script again when `spec.lock` or `rnclang/.pin` changes, or, with `RUNCIL_SPEC_DIR`, when the variable or any file below its directory changes, and returns the directory. So `cargo build` in a new clone downloads the files by itself |
 | A test, the conformance harness | `rcl_spec::dir()`, the same at run time |
 | A person, an editor, an agent | The directory `rnclang/` in the working tree, after the first build or after `cargo xtask spec` |
 | CI | `cargo xtask spec` as a step of its own, before the build, so that a failed download is a clear failure. The checkout has no submodules |
