@@ -324,7 +324,7 @@
   body: |
     Apply the rules of design/architecture.md, section 5.6, so that the generator of `runcil` holds no layout and no name of its own.
 
-    `xtask pack` writes into `abi.json`, next to the functions: `tables`, with the name of each table and the names of its fields in their order, each marked as required or optional, from the declarations that the runtime compiles (the macro `table!`); `kinds`, the numbers of the step kinds by name; and `operations`, with the symbol, the contract name, the argument names and the result fields of each operation, without and with an output, from its constant `OpInfo`. It writes into `abi.ll` a declaration of every data symbol `rcl_op_…`, with the type that the symbol has in the bitcode.
+    `xtask pack` writes into `abi.json`, next to the functions: `tables`, with the name of each table and the names of its fields in their order, each marked as required or optional (optional: all bits zero is a valid value, meaning none or absent, and `table!` marks such a field), from the declarations that the runtime compiles (the macro `table!`); `kinds`, the numbers of the step kinds by name; and `operations`, with the symbol, the contract name, the argument names and the result fields of each operation, without and with an output, from its constant `OpInfo`. It writes into `abi.ll` a declaration of every data symbol `rcl_op_…`, with the type that the symbol has in the bitcode.
 
     An argument name that an operation does not have stays a panic of the loader. It cannot occur any more: `rcl-llvm` checks the names when it writes the module.
 
