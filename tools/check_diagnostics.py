@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Check the form of spec/diagnostics.yaml.
+"""Check spec/diagnostics.yaml and the codes that the documents name.
 
 Every code is RCL and four digits, in a range that the header of the file
 names, in ascending order. Every code has the keys name, title and at, each
 a text that is not empty, and no other key. No two codes have one name.
+
+The documents are the Markdown files of spec/, std/ and conformance/. Every
+code that a document names is in spec/diagnostics.yaml, and every code of
+spec/diagnostics.yaml is named by a document (design/spec-review.md,
+finding C10).
 
 Usage: check_diagnostics.py [root]
 """
@@ -15,6 +20,8 @@ from pathlib import Path
 from check_yaml import load
 
 CODE = re.compile(r"^RCL([124567])\d{3}$")
+USE = re.compile(r"\bRCL\d{4}\b")
+DOCUMENTS = ["spec", "std", "conformance"]
 NAME = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 KEYS = {"name", "title", "at"}
 
@@ -54,12 +61,35 @@ def check(path):
     return errors
 
 
+def check_documents(root, codes):
+    """Return the codes that a document names and the file does not define,
+    and the codes of the file that no document names."""
+    errors = []
+    named = set()
+    for top in DOCUMENTS:
+        for path in sorted((root / top).rglob("*.md")):
+            relative = path.relative_to(root).as_posix()
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for number, line in enumerate(lines, 1):
+                for match in USE.finditer(line):
+                    code = match.group(0)
+                    named.add(code)
+                    if code not in codes:
+                        errors.append(f"{relative}:{number}: {code} is not in spec/diagnostics.yaml")
+    for code in sorted(set(codes) - named):
+        errors.append(f"spec/diagnostics.yaml: {code}: no document of spec/, std/ or conformance/ names it")
+    return errors
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     path = root / "spec" / "diagnostics.yaml"
-    errors = check(path)
+    errors = [f"spec/diagnostics.yaml: {error}" for error in check(path)]
+    docs = load(path)
+    if len(docs) == 1 and isinstance(docs[0], dict):
+        errors += check_documents(root, [code for code in docs[0] if isinstance(code, str)])
     for error in errors:
-        print(f"spec/diagnostics.yaml: {error}")
+        print(error)
     print(f"{len(errors)} errors", file=sys.stderr)
     return 1 if errors else 0
 

@@ -1,10 +1,10 @@
-(* The grammar of Runcil, slice 1.
+(* The grammar of Runcil: the parts of language.md that are written so far.
 
    language.md, chapter 33, defines the notation, the tokens that the
    scanner makes and the rules that the productions do not express.
    tools/ebnf_check.py reads the two marked comments below. *)
 
-(* scanner: NL IN OUT EOF NonNewline StringCharacter RawCharacter *)
+(* scanner: NL IN OUT DASH EOF NonNewline StringCharacter RawCharacter *)
 
 (* roots: File CommandLine Comment Space Newline *)
 
@@ -15,7 +15,9 @@ File
     = Decl* Item* Output? EOF
 
 Decl
-    = Param
+    = Input
+    | Params
+    | Record
 
 Item
     = Caption
@@ -29,16 +31,48 @@ Caption
     = (STR | RAW) NL
 
 
-(* Parameters and types *)
+(* Parameters and types: language.md, chapters 4, 6 and 7 *)
+
+Input
+    = "primary"? Param
 
 Param
     = "param" ID ":" Type Init? NL
 
+Params
+    = "params" ":" NL IN ParamEntry+ OUT
+
+ParamEntry
+    = "embed" Type NL
+    | "primary"? ID ":" Type Init? NL
+
 Init
     = "=" Expr
 
+Record
+    = "type" ID Formals? ":" Members
+
+Formals
+    = "[" Names "]"
+
+Names
+    = ID ("," ID)* ","?
+
+Members
+    = NL IN Member+ OUT
+
+Member
+    = "embed" Type NL
+    | ID "?"? ":" Type Init? NL
+
 Type
-    = TID
+    = TID ("." ID)* TypeArgs? "?"?
+
+TypeArgs
+    = "[" Type ("," Type)* ","? "]"
+
+QName
+    = ID ("." ID)*
 
 
 (* Values *)
@@ -57,11 +91,16 @@ LineBinding
     = ID ":" Expr
 
 Value
-    = Expr NL
+    = Fields
+    | Elements
+    | Construct
+    | Collect
+    | MatchValue
+    | Expr NL
 
 
-(* Blocks of fields that build a map: language.md, section 11.2. A key in
-   quotes inserts no value: section 33.15. *)
+(* Blocks of fields: language.md, section 11.2. A key in quotes inserts no
+   value: section 33.15. *)
 
 Fields
     = NL IN Field+ OUT
@@ -77,6 +116,50 @@ Key
     = ID
     | STR
     | RAW
+
+
+(* Lists as blocks, typed construction, collect and match: language.md,
+   sections 4.4, 8.9, 11.1, 11.5 and 11.6 *)
+
+Elements
+    = NL IN (DASH Value)+ OUT
+
+Construct
+    = Type NL IN (Forward | Field)+ OUT
+
+Forward
+    = "forward" QName (("only" | "except") "[" Names "]")? NL
+
+Collect
+    = "collect" NL IN CollectPart+ OUT
+
+CollectPart
+    = Each
+    | Guard
+    | "key" ":" Expr NL
+    | "item" ":" Value
+
+Each
+    = "each" ":" ID ("," ID)? "in" Expr NL
+
+MatchValue
+    = "match" Expr NL IN Arm+ ElseArm? OUT
+
+Arm
+    = Patterns ":" Value
+
+ElseArm
+    = "else" ":" Value
+
+Patterns
+    = Pattern ("," Pattern)*
+
+Pattern
+    = "-"? NUM
+    | STR
+    | RAW
+    | "true"
+    | "false"
 
 
 (* Invocations *)
@@ -99,7 +182,7 @@ Part
     = Guard
     | Describe
     | Output
-    | ArgKey ":" (Fields | Value)
+    | ArgKey ":" Value
 
 LinePart
     = ("when" | "description" | "output" | ArgKey) ":" Expr
@@ -114,10 +197,19 @@ Output
     = "output" ":" (Type "=")? Value
 
 
-(* Expressions *)
+(* Expressions and pipelines: language.md, chapters 8 and 9 *)
 
 Expr
-    = Or
+    = Conditional ("|>" PipeCall)*
+
+PipeCall
+    = QName TypeArgs? CallArgs?
+
+Conditional
+    = Coalesce ("if" Coalesce "else" Conditional)?
+
+Coalesce
+    = Or ("??" Coalesce)?
 
 Or
     = And ("or" And)*
@@ -130,20 +222,38 @@ Not
     | Test
 
 Test
-    = Sum (Compare Sum)?
+    = Sum (
+        Compare Sum
+        | "is" ("missing" | "present" | "null" | Type)
+        | "has" "value"
+      )?
 
 Compare
     = "=="
     | "!="
+    | "<="
+    | ">="
+    | "<"
+    | ">"
+    | "in"
+    | "not" "in"
 
 Sum
-    = Postfix ("+" Postfix)*
+    = Product (("+" | "-") Product)*
+
+Product
+    = Unary (("*" | "/" | "%") Unary)*
+
+Unary
+    = "-" Unary
+    | Postfix
 
 Postfix
-    = Atom ("." ID)*
+    = Atom ("." ID | "[" Expr "]")*
 
 Atom
     = Literal
+    | Call
     | VAR
     | "(" Expr ")"
     | "[" ExprList? "]"
@@ -156,6 +266,21 @@ Literal
     | "true"
     | "false"
     | "null"
+
+Call
+    = FName TypeArgs? CallArgs
+
+FName
+    = VAR ("." ID)*
+
+CallArgs
+    = "(" Args? ")"
+
+Args
+    = Arg ("," Arg)* ","?
+
+Arg
+    = (ID ":")? Expr
 
 ExprList
     = Expr ("," Expr)* ","?

@@ -1,5 +1,5 @@
 # The command line of a scenario (tool.md, section "The command line of a
-# scenario"). The parameters are those of slice 1: string, int and bool.
+# scenario").
 cases:
   # Forms of an option
   - name: option with an equals sign
@@ -238,3 +238,126 @@ cases:
       param name: string = "web"
     argv: ["--args-file=missing.yaml"]
     status: 2
+
+  # Primary parameters, lists and maps
+  - name: primary parameter as the positional argument
+    source: |
+      primary param host: string
+      param port: int = 22
+    argv: ["web01"]
+    args: {host: web01}
+  - name: primary parameter by its option
+    source: |
+      primary param host: string
+    argv: ["--host=web01"]
+    args: {host: web01}
+  - name: primary parameter both ways
+    source: |
+      primary param host: string
+    argv: ["web01", "--host=web02"]
+    status: 2
+  - name: options around the positional argument
+    source: |
+      primary param host: string
+      param port: int = 22
+    argv: ["web01", "--port", "2222"]
+    args: {host: web01, port: 2222}
+  - name: positional argument with a hyphen after the end of the options
+    source: |
+      primary param host: string
+    argv: ["--", "-web01"]
+    args: {host: "-web01"}
+  - name: option after the end of the options
+    source: |
+      primary param host: string
+      param port: int = 22
+    argv: ["--", "--port=1"]
+    args: {host: "--port=1"}
+  - name: positional argument with a hyphen before the end of the options
+    source: |
+      primary param host: string
+    argv: ["-web01"]
+    status: 2
+  - name: single hyphen as the positional argument
+    source: |
+      primary param host: string
+    argv: ["-"]
+    args: {host: "-"}
+  - name: two positional arguments for a primary parameter that is not a list
+    source: |
+      primary param host: string
+    argv: ["web01", "web02"]
+    status: 2
+  - name: list as repeated options
+    source: |
+      param tag: list[string]
+    argv: ["--tag=a", "--tag", "b", "--tag=a"]
+    args: {tag: [a, b, a]}
+  - name: list of integers
+    source: |
+      param port: list[int]
+    argv: ["--port=80", "--port=443"]
+    args: {port: [80, 443]}
+  - name: list as the primary parameter
+    source: |
+      primary param host: list[string]
+    argv: ["web01", "--", "-web02"]
+    args: {host: [web01, "-web02"]}
+  - name: list as the primary parameter both ways
+    source: |
+      primary param host: list[string]
+    argv: ["--host=web01", "web02"]
+    status: 2
+  - name: map as repeated options
+    source: |
+      param label: map[string]
+    argv: ["--label", "env=prod", "--label=tier=web"]
+    args: {label: {$map: {env: prod, tier: web}}}
+  - name: map entry split at the first equals sign
+    source: |
+      param label: map[string]
+    argv: ["--label", "query=a=b"]
+    args: {label: {$map: {query: a=b}}}
+  - name: map of integers
+    source: |
+      param quota: map[int]
+    argv: ["--quota", "disk=10"]
+    args: {quota: {$map: {disk: 10}}}
+  - name: map entry without an equals sign
+    source: |
+      param label: map[string]
+    argv: ["--label", "env"]
+    status: 2
+  - name: map key given twice
+    source: |
+      param label: map[string]
+    argv: ["--label", "env=prod", "--label", "env=test"]
+    status: 2
+  - name: map key given twice with the same value
+    source: |
+      param label: map[string]
+    argv: ["--label=env=prod", "--label=env=prod"]
+    status: 2
+  - name: map keys that differ in case
+    source: |
+      param label: map[string]
+    argv: ["--label", "env=prod", "--label", "Env=test"]
+    args: {label: {$map: {env: prod, Env: test}}}
+  - name: empty list from the argument file
+    source: |
+      param tag: list[string]
+    argsFile:
+      name: args.yaml
+      text: |
+        tag: []
+    argv: ["--args-file=args.yaml"]
+    args: {tag: []}
+  - name: list from the command line replaces the list of the file
+    source: |
+      param tag: list[string]
+    argsFile:
+      name: args.yaml
+      text: |
+        tag: [a, b]
+    argv: ["--args-file=args.yaml", "--tag=c"]
+    args: {tag: [c]}

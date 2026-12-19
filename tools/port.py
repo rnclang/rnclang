@@ -22,6 +22,11 @@ a moved file is one of these:
 - Links. A link to a file of GDX becomes a link to the file that Runcil has
   in its place. If Runcil has no such file yet, or drops it, the link becomes
   its plain text. Run the script again when such a file is added.
+- Codes of diagnostics. spec/diagnostics.yaml keeps only the codes that a
+  Markdown file of spec/, std/ or conformance/ names, the files of this
+  script included (design/spec-review.md, finding C10). Run the script
+  again when a document names a code for the first time or no longer names
+  one.
 
 Usage:
     port.py --godexer DIR           write the moved files
@@ -93,6 +98,12 @@ RENAMES = [
 
 # Nothing of these names may be left in a moved file.
 LEFTOVER = re.compile(r"GDX|gdx|godexer")
+
+# The documents whose codes spec/diagnostics.yaml keeps; check_diagnostics.py
+# reads the same ones.
+DOCUMENTS = ("spec", "std", "conformance")
+CODE_USE = re.compile(r"\bRCL\d{4}\b")
+CODE_ENTRY = re.compile(r"^(RCL\d{4}):$")
 
 LINK = re.compile(r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^(```|~~~)")
@@ -204,6 +215,35 @@ def rebase(text, source, other):
     return outside_code(text, lambda part: LINK.sub(one, part))
 
 
+def named_codes(written):
+    """The codes that the documents name. A file that this script writes is
+    read from written, every other one from the checkout."""
+    texts = {}
+    for top in DOCUMENTS:
+        for path in (ROOT / top).rglob("*.md"):
+            texts[path.relative_to(ROOT).as_posix()] = path.read_text(encoding="utf-8")
+    for destination, text in written.items():
+        if destination.endswith(".md") and destination.split("/")[0] in DOCUMENTS:
+            texts[destination] = text
+    return {match.group(0) for text in texts.values() for match in CODE_USE.finditer(text)}
+
+
+def keep_named(text, named):
+    """Remove from diagnostics.yaml every entry whose code is not in named.
+    An entry runs from its code up to and including the empty line after it."""
+    out = []
+    skip = False
+    for line in text.splitlines(keepends=True):
+        entry = CODE_ENTRY.match(line.rstrip("\n"))
+        if entry and entry.group(1) not in named:
+            skip = True
+        if not skip:
+            out.append(line)
+        elif not line.strip():
+            skip = False
+    return "".join(out)
+
+
 def rename(text):
     for pattern, new in RENAMES:
         text = re.sub(pattern, new, text, flags=re.MULTILINE)
@@ -247,6 +287,15 @@ def edit_diagnostics(text, read):
         "# GDX7xxx  advice: reported by a linter, never an error\n"
         "#\n"
         "# The ranges 3xxx, 8xxx and 9xxx are not used.\n",
+    )
+    text = replace(
+        text,
+        "# structured error of the operation, not with a GDX code.\n",
+        "# structured error of the operation, not with a GDX code.\n"
+        "#\n"
+        "# A code is listed only if a document of spec/, std/ or conformance/ names\n"
+        "# it. The codes that the source of this file defines and no document names\n"
+        "# yet are left out until one does, and their numbers keep their meaning.\n",
     )
     # The YAML form, slots and traits are not part of Runcil
     # (design/spec-review.md, section 5.3). Their numbers stay free.
@@ -487,6 +536,7 @@ def port(godexer):
             line = text.count("\n", 0, left.start()) + 1
             raise PortError(f"{destination}:{line}: {left.group(0)!r} is left after the renames")
         out[destination] = text
+    out["spec/diagnostics.yaml"] = keep_named(out["spec/diagnostics.yaml"], named_codes(out))
     return out
 
 

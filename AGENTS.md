@@ -55,7 +55,9 @@ python3 tools/port.py --godexer ../godexer --check
 - `check_words.py`: `spec/`, `std/` and `conformance/` name no
   implementation.
 - `check_diagnostics.py`: every code of `spec/diagnostics.yaml` has a name, a
-  title and a position, in a range that the file names.
+  title and a position, in a range that the file names. Every code that a
+  Markdown file of `spec/`, `std/` or `conformance/` names is in the file,
+  and every code of the file is named by such a document.
 - `ebnf_check.py`: every name that `spec/grammar.ebnf` uses is defined, and
   every production is used.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
@@ -64,7 +66,9 @@ python3 tools/port.py --godexer ../godexer --check
   against its JSON Schema, and names only arguments, interfaces, session
   types and operations that exist.
 - `port.py --check`: the files that were moved from the GDX specification are
-  what the script writes. It needs a checkout of
+  what the script writes. `spec/diagnostics.yaml` keeps only the codes that
+  the documents name, so a document that names a code for the first time
+  needs a new run of the script. It needs a checkout of
   [godexer](https://github.com/go-extras/godexer); CI takes the commit that
   `port.py --commit` prints.
 
