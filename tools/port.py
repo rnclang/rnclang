@@ -231,6 +231,15 @@ def edit_values(text, read):
 
 
 def edit_diagnostics(text, read):
+    # A caption (language.md, section 39.2) has no name and no word.
+    text = replace(
+        text,
+        '    the name of the construct, or its first word if it has no name; for a limit\n'
+        '    without "each", the value of the limit\n',
+        '    the name of the construct, or its first word if it has no name; for a\n'
+        '    caption, its opening quote; for a limit without "each", the value of the\n'
+        '    limit\n',
+    )
     text = replace(
         text,
         "# GDX6xxx  external data\n",

@@ -1,0 +1,499 @@
+# Slice 1 of the syntax (language.md, chapters 3, 6, 8, 10, 12, 33 and 39).
+# The heads of operations are not checked in this stage: "a" is a valid
+# invocation here.
+cases:
+  # Accepted
+  - name: every construct of slice 1
+    source: |
+      ## The name of the unit.
+      param unit: string
+      param port: int = 8080
+      param verbose: bool = false
+
+      values:
+          service: "$unit.service"
+          label: 'unit $unit'
+
+      "Reloading $service"
+      exec ["systemctl", "reload", service] as reload:
+          when: verbose == false
+          workdir: "/"
+
+      message "Port: $(port + 1)"
+
+      output: reload.stdout
+  - name: empty file
+    source: ""
+  - name: comments only
+    source: |
+      # one
+
+          # two
+      ## three
+  - name: windows line endings
+    source: "param a: int = 1\r\nmessage \"x\"\r\n"
+  - name: no final line break
+    source: "message \"x\""
+  - name: list over several lines
+    source: |
+      exec [
+          "useradd",
+        "--system",
+              name,
+      ]
+  - name: escapes
+    source: |
+      message "a\\b\"c\n\r\t\u00e9 \uD83D\uDE00"
+  - name: dollar signs
+    source: |
+      message "$$a $$(b) $$$c $d.e $(f.g)"
+  - name: string inside an insertion
+    source: |
+      message "x $(a + "y $b") z"
+  - name: literal string
+    source: |
+      message 'It''s $a \n'
+  - name: numbers
+    source: |
+      values: a: 0, b: 0o644, c: 9223372036854775807
+  - name: literals of later parts are valid syntax
+    source: |
+      values:
+          a: 1.5
+          b: 1h30m
+          c: null
+  - name: structural words as names of values
+    source: |
+      values:
+          when: 1
+          description: 2
+  - name: head with several parts
+    source: |
+      fs.read "/etc/hostname" as host
+  - name: operators
+    source: |
+      message not a == b and c != d or (e + "x") == f.g
+  - name: typed outputs
+    source: |
+      exec "nproc" as cpus:
+          output: string = result.stdout
+
+      output: string = cpus.output
+  - name: invocation without a primary argument
+    source: |
+      exec: cmd: ["true"], when: true
+  - name: caption in single quotes before a block
+    source: |
+      'Installing $name'
+      exec "make install":
+          workdir: "/src"
+  - name: caption after a comment
+    source: |
+      # why
+      "Reloading"
+      exec "reload"
+
+  # Text
+  - name: carriage return without a line feed
+    source: "a\rb\n"
+    error: {code: RCL1001, at: "1:2"}
+  - name: NUL character
+    source: "a \"\0\"\n"
+    error: {code: RCL1001, at: "1:4"}
+  - name: byte order mark
+    source: "\uFEFFa\n"
+    error: {code: RCL1007, at: "1:1"}
+
+  # Indentation
+  - name: tab as indentation
+    source: "a:\n\tb: 1\n"
+    error: {code: RCL1002, at: "2:1"}
+  - name: dedent to an unknown column
+    source: |
+      a:
+          b: 1
+        c: 2
+    error: {code: RCL1002, at: "3:3"}
+  - name: indented line without a block
+    source: |
+      a
+          b
+    error: {code: RCL1002, at: "2:5"}
+  - name: block without lines
+    source: |
+      a:
+      b
+    error: {code: RCL1002, at: "1:3"}
+  - name: values without lines at the end of the file
+    source: |
+      values:
+    error: {code: RCL1002, at: "1:8"}
+  - name: invocation with a colon at the end of the file
+    source: "exec \"a\":"
+    error: {code: RCL1002, at: "1:10"}
+  - name: indented line after properties on the line
+    source: |
+      a: b: 1
+          c: 2
+    error: {code: RCL1002, at: "2:5"}
+
+  # Numbers
+  - name: number with a leading zero
+    source: |
+      a 0644
+    error: {code: RCL1003, at: "1:3"}
+  - name: octal number with the digit 8
+    source: |
+      a 0o78
+    error: {code: RCL1003, at: "1:3"}
+  - name: unknown duration unit
+    source: |
+      a 5min
+    error: {code: RCL1003, at: "1:3"}
+  - name: duration that ends with a number
+    source: |
+      a 1h30
+    error: {code: RCL1003, at: "1:3"}
+
+  # Strings
+  - name: string that is not closed
+    source: |
+      a "b
+      c
+    error: {code: RCL1004, at: "1:3"}
+  - name: unknown escape
+    source: |
+      a "x\d"
+    error: {code: RCL1004, at: "1:5"}
+  - name: half of a surrogate pair
+    source: |
+      a "\uD83D"
+    error: {code: RCL1004, at: "1:4"}
+  - name: dollar sign without a name
+    source: |
+      a "5$"
+    error: {code: RCL1005, at: "1:5"}
+  - name: fragment in a string in quotes
+    source: |
+      a "$[y]"
+    error: {code: RCL1005, at: "1:4"}
+  - name: insertion that is not closed before the end of the string
+    source: |
+      a "x $(b"
+    error: {code: RCL1004, at: "1:3"}
+  - name: expression in a string
+    source: |
+      a "x $(b +)"
+    error: {code: RCL1101, at: "1:11"}
+
+  # Characters and brackets
+  - name: braces
+    source: |
+      a {
+    error: {code: RCL1007, at: "1:3"}
+  - name: bracket that is not closed
+    source: |
+      exec ["a",
+      b
+    error: {code: RCL1008, at: "1:6"}
+  - name: bracket without a partner
+    source: |
+      a b)
+    error: {code: RCL1008, at: "1:4"}
+
+  # Grammar
+  - name: assignment
+    source: |
+      x = 1
+    error: {code: RCL1101, at: "1:3"}
+  - name: two arguments
+    source: |
+      a b c
+    error: {code: RCL1101, at: "1:5"}
+  - name: argument without a space
+    source: |
+      retention(dir)
+    error: {code: RCL1101, at: "1:10"}
+  - name: chained comparison
+    source: |
+      a b == c == d
+    error: {code: RCL1101, at: "1:10"}
+  - name: reserved word as a value
+    source: |
+      a b + as
+    error: {code: RCL1101, at: "1:7"}
+  - name: reserved word as a command
+    source: |
+      if enabled:
+          a: 1
+    error: {code: RCL1101, at: "1:1"}
+  - name: quoted name of an argument
+    source: |
+      a:
+          "b": 1
+    error: {code: RCL1101, at: "2:5"}
+  - name: optional parameter
+    source: |
+      param x?: string
+    error: {code: RCL1101, at: "1:8"}
+  - name: parameter after values
+    source: |
+      values:
+          a: 1
+      param b: int
+    error: {code: RCL1101, at: "3:1"}
+  - name: parameter after a step
+    source: |
+      a
+      param b: int
+    error: {code: RCL1101, at: "2:1"}
+  - name: step after the output
+    source: |
+      output: 1
+      a
+    error: {code: RCL1101, at: "2:1"}
+  - name: block of fields inside a line
+    source: |
+      values: a: b: 1
+    error: {code: RCL1101, at: "1:13"}
+  - name: two strings as a caption
+    source: |
+      "x" "y"
+      a
+    error: {code: RCL1101, at: "1:5"}
+  - name: expression as a caption
+    source: |
+      "x" + y
+      a
+    error: {code: RCL1101, at: "1:5"}
+
+  # Constraints
+  - name: property given twice
+    source: |
+      a:
+          when: b
+          when: c
+    error: {code: RCL1201, at: "3:5"}
+  - name: description given twice
+    source: |
+      a:
+          description: "x"
+          description: "y"
+    error: {code: RCL1201, at: "3:5"}
+  - name: property given twice on the line
+    source: |
+      a: when: b, when: c
+    error: {code: RCL1201, at: "1:13"}
+  - name: reserved word as the name of a parameter
+    source: |
+      param in: string
+    error: {code: RCL1205, at: "1:7"}
+  - name: reserved word as the name of a result
+    source: |
+      a as match
+    error: {code: RCL1205, at: "1:6"}
+  - name: reserved word as the name of a value
+    source: |
+      values:
+          not: 1
+    error: {code: RCL1205, at: "2:5"}
+
+  # Captions
+  - name: caption before values
+    source: |
+      "x"
+      values:
+          a: 1
+    error: {code: RCL1202, at: "1:1"}
+  - name: caption at the end
+    source: |
+      a
+      "x"
+    error: {code: RCL1202, at: "2:1"}
+  - name: caption separated by an empty line
+    source: |
+      "x"
+
+      a
+    error: {code: RCL1202, at: "1:1"}
+  - name: caption before a caption
+    source: |
+      "x"
+      'y'
+      a
+    error: {code: RCL1202, at: "1:1"}
+  - name: caption before the output
+    source: |
+      "x"
+      output: 1
+    error: {code: RCL1202, at: "1:1"}
+  - name: caption and description
+    source: |
+      "x"
+      a:
+          description: "y"
+    error: {code: RCL1203, at: "3:5"}
+  - name: caption and description on the line
+    source: |
+      'x'
+      a: description: "y"
+    error: {code: RCL1203, at: "2:4"}
+
+  # Canonical text: captions (S1)
+  - name: description that is a literal becomes a caption
+    source: |
+      exec "a":
+          description: "Run a"
+    formatted: |
+      "Run a"
+      exec "a"
+  - name: caption and properties on the line
+    source: |
+      exec "make" as build:
+          description: "Building"
+          when: ready
+          workdir: "/src"
+    formatted: |
+      "Building"
+      exec "make" as build: when: ready, workdir: "/src"
+  - name: description after another property
+    source: |
+      exec "a":
+          when: ready
+          description: 'Run $a'
+    formatted: |
+      'Run $a'
+      exec "a": when: ready
+  - name: description that is not a literal stays a property
+    source: |
+      exec "a":
+          description: "Run " + name
+    formatted: |
+      exec "a": description: "Run " + name
+  - name: caption of a step with an output
+    source: |
+      exec "nproc" as cpus:
+          description: "Counting"
+          when: ready
+          output: result.stdout
+    formatted: |
+      "Counting"
+      exec "nproc" as cpus:
+          when: ready
+          output: result.stdout
+  - name: steps keep their empty lines
+    source: |
+      exec "a":
+          description: "A"
+
+      exec "b":
+          description: "B"
+    formatted: |
+      "A"
+      exec "a"
+
+      "B"
+      exec "b"
+  - name: caption with windows line endings
+    source: "exec \"a\":\r\n    description: \"A\"\r\n"
+    formatted: "\"A\"\nexec \"a\"\n"
+  - name: comment above a step that gets a caption
+    source: |
+      # Reload
+      exec "reload":
+          description: "Reloading"
+    formatted: |
+      # Reload
+      "Reloading"
+      exec "reload"
+
+  # Canonical text: properties on the line (S2)
+  - name: block that fits on a line
+    source: |
+      "Reloading"
+      exec "reload":
+          when: changed
+    formatted: |
+      "Reloading"
+      exec "reload": when: changed
+  - name: four properties make a block
+    source: |
+      exec "a": when: b, c: 1, d: 2, e: 3
+    formatted: |
+      exec "a":
+          when: b
+          c: 1
+          d: 2
+          e: 3
+  - name: line of 100 columns
+    source: |
+      exec "/usr/local/bin/installer" as install:
+          when: ready
+          workdir: "/var/lib/current"
+          user: "deploy"
+    formatted: |
+      exec "/usr/local/bin/installer" as install: when: ready, workdir: "/var/lib/current", user: "deploy"
+  - name: line of 101 columns
+    source: |
+      exec "/usr/local/bin/installer" as install: when: ready, workdir: "/var/lib/releases", user: "deploy"
+    formatted: |
+      exec "/usr/local/bin/installer" as install:
+          when: ready
+          workdir: "/var/lib/releases"
+          user: "deploy"
+  - name: spaces on the line
+    source: |
+      exec  "a"  as  x :when:ready ,workdir:"/"
+    formatted: |
+      exec "a" as x: when: ready, workdir: "/"
+  - name: list on the line
+    source: |
+      exec:
+          cmd: [ "a" , "b" ]
+          when: x
+    formatted: |
+      exec: cmd: ["a", "b"], when: x
+  - name: values with two entries
+    source: |
+      values:
+          a: 1
+          b: "x"
+    formatted: |
+      values: a: 1, b: "x"
+  - name: values with one entry
+    source: |
+      values: a: 1
+    formatted: |
+      values:
+          a: 1
+  - name: values with four entries
+    source: |
+      values: a: 1, b: 2, c: 3, d: 4
+    formatted: |
+      values:
+          a: 1
+          b: 2
+          c: 3
+          d: 4
+
+  # Canonical text: other rules of slice 1
+  - name: parameters and the output
+    source: |
+      param  a :int=1
+
+      output :string= a
+    formatted: |
+      param a: int = 1
+
+      output: string = a
+  - name: spaces around operators
+    source: |
+      message not(a==b)and c!=d or e+"x"==f . g
+    formatted: |
+      message not (a == b) and c != d or e + "x" == f.g
+  - name: empty lines
+    source: "\n\nmessage \"a\"\n\n\n\nmessage \"b\"\n\n\n"
+    formatted: |
+      message "a"
+
+      message "b"

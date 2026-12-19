@@ -49,7 +49,7 @@ its own choice.
 | `contracts` | Contract documents in addition to those of the specification |
 | `profile` | A profile, for a case about `RCL2104` |
 | `ok` | `true` if the source must be accepted |
-| `error` | As above, and `file` if the error is not in `main.rcl`. Its position depends on no order of work: see language.md, section 29.7 |
+| `error` | As above, and `file` if the error is not in `main.rcl`. Its position depends on no order of work: see [language.md](../spec/language.md), section 29.7 |
 
 ## Cases of the `evaluate` stage
 
