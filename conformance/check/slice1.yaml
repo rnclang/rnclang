@@ -254,14 +254,14 @@ cases:
         core:
           operations: [message]
     ok: true
-  - name: profile of the command run
+  - name: profile of a target with local and exec
     source: |
       message "start"
 
       exec "true"
     profile:
       profile: 1
-      name: run
+      name: linux
       contracts:
         core:
           sessions: [local]

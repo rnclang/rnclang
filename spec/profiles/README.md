@@ -4,11 +4,12 @@ A profile says what a target provides: the session types and the operations of e
 
 | File | Target |
 |---|---|
-| [run.yaml](run.yaml) | The command `run` of a tool: the tool performs the scenario itself, on the machine that runs it |
 | [linux.yaml](linux.yaml) | A program for Linux that a tool compiles from a scenario |
 | [darwin.yaml](darwin.yaml) | A program for macOS that a tool compiles from a scenario |
 
-In this part of the specification the three profiles provide the same: the session type `local` and the operations `message` and `exec`. They differ when later parts add operations that only some targets have.
+There is no profile for the command `run` of a tool: `run` builds a program for the machine that runs it, so the profile of that target applies.
+
+In this part of the specification the two profiles provide the same: the session type `local` and the operations `message` and `exec`. They differ when later parts add operations that only some targets have.
 
 ## Keys
 
