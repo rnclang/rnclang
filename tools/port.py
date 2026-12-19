@@ -273,6 +273,22 @@ def edit_diagnostics(text, read):
                    "at: the head of the invocation")
     text = replace(text, "title: An argument, a field of a block or a slot is bound twice",
                    "title: An argument or a field of a block is bound twice")
+    # Options with hyphens can collide (tool.md, section "Options").
+    text = replace(
+        text,
+        "  at: the first name or call that is not constant\n",
+        "  at: the first name or call that is not constant\n"
+        "\n"
+        "GDX2210:\n"
+        "  name: OptionCollision\n"
+        "  title: >-\n"
+        "    Two parameters of the entry scenario have the same option, the option of\n"
+        "    a parameter is an option of a program, or the name of a parameter gives\n"
+        "    no valid option: it starts or ends with \"_\", or holds \"__\"\n"
+        "  at: >-\n"
+        "    the name of the second parameter; for the other causes, the name of the\n"
+        "    parameter\n",
+    )
     text += (
         "\n"
         "# ---------------------------------------------------------------------------\n"
@@ -351,10 +367,46 @@ def edit_operations(text, read):
     return text
 
 
+TOOL_STAGE = """\
+## Cases of the `tool` stage
+
+A tool case gives a scenario a command line ([command-line.md](../command-line.md)). It tests
+which arguments the command line binds, not what the scenario does.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `source` | Text of the entry scenario. The check accepts it |
+| `argv` | The arguments after the path of the scenario, a list of strings |
+| `argsFile` | A file for `--args-file`: `name`, the name of the file, and `text`, its content. The file is in the working directory of the run, and `argv` names it |
+| `args` | The arguments that the command line binds, by the names of the parameters, in the notation of values.md, section 16 |
+| `status` | The exit status |
+
+A case has `args` or `status`, never both.
+
+- With `args`, the command line is valid, and the scenario starts with exactly
+  these arguments: what `args` holds in the scenario (language.md, section
+  6.4). A parameter that the command line does not give is not listed.
+- With `status`, the tool runs nothing and ends with this status: 2 for a
+  command line or arguments that are not valid, 0 for `--help` and
+  `--version`.
+
+A case gives the same result with `run` on the source and with a program that
+a tool builds from the source. How an implementation observes the arguments is
+its own choice, for example a scenario that writes them as its output.
+"""
+
+
 def edit_conformance_readme(text, read):
     readme = read("spec/README.md")
 
     text = replace(text, "| `yaml` | Reading the YAML form | Rejected, or the GDX text that a YAML file denotes |\n", "")
+    text = replace(
+        text,
+        "| `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |\n",
+        "| `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |\n"
+        "| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |\n",
+    )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
 
     # The overview of godexer defined two more keys of a check case.
@@ -389,10 +441,18 @@ def edit_conformance_readme(text, read):
     # "read" is not part of Runcil (design/spec-review.md, section 5.2).
     text = cut(text, "`read` has no machine.", "The engine under test judges")
 
+    # The stage tool is new in Runcil: the command line of a scenario is
+    # tested as data (design/backends.md, constraint B11).
+    text = text.rstrip("\n") + "\n\n" + TOOL_STAGE
+
     stages = between(readme, "**Which stages an implementation must pass**\n", "## Versions")
     stages = rebase(stages, "spec/README.md", "spec/conformance/README.md")
     stages = stages.replace("**Which stages an implementation must pass**\n",
                             "## Which stages an implementation must pass\n")
+    stages = replace(stages, "| Engine that reads plans | Evaluate, Run, with plans",
+                     "| Engine that reads plans | Evaluate, Run, Tool, with plans")
+    stages = replace(stages, "| Compilation target | Evaluate, Run: each case",
+                     "| Compilation target | Evaluate, Run, Tool: each case")
     text = text.rstrip("\n") + "\n\n" + stages.rstrip("\n") + "\n"
     return text
 

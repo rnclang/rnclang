@@ -8,7 +8,7 @@ cases:
       ## The name of the unit.
       param unit: string
       param port: int = 8080
-      param verbose: bool = false
+      param quiet: bool = false
 
       values:
           service: "$unit.service"
@@ -16,7 +16,7 @@ cases:
 
       "Reloading $service"
       exec ["systemctl", "reload", service] as reload:
-          when: verbose == false
+          when: quiet == false
           workdir: "/"
 
       message "Port: $(port + 1)"
