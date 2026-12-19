@@ -10,7 +10,10 @@ schema cannot express:
 - "primary" and the "sensitive" of a result field name an argument;
 - "default" of an interface names a session type of the file that
   implements the interface, and "implements" names interfaces of the file;
-- a profile names only contracts, session types and operations that exist.
+- the "receiver" of a command names an interface of the file;
+- a profile names only contracts, session types and operations that exist,
+  among those of the specification and those of its own case;
+- a contract file and a profile file hold exactly one document.
 
 Usage: check_contracts.py [root]
 """
@@ -55,6 +58,10 @@ def contract_errors(contract):
             if isinstance(level, str) and level not in arguments:
                 errors.append(f"{name}: the result field {field} names no argument {level}")
     interfaces = contract.get("interfaces", {})
+    for name, command in contract.get("commands", {}).items():
+        receiver = command.get("receiver")
+        if receiver is not None and receiver not in interfaces:
+            errors.append(f"{name}: the receiver {receiver} is no interface of this file")
     sessions = contract.get("sessions", {})
     for name, body in sessions.items():
         for interface in body.get("implements", []):
@@ -84,6 +91,20 @@ def profile_errors(profile, contracts):
     return errors
 
 
+def single(root, path, errors):
+    """The one document of a file, or None and an error."""
+    documents = load(path)
+    if len(documents) != 1:
+        errors.append(f"{path.relative_to(root)}: one document is expected, the file has {len(documents)}")
+        return None
+    return documents[0]
+
+
+def checked_contract(validator, contract):
+    """The errors of one contract document."""
+    return schema_errors(validator, contract) or contract_errors(contract)
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     contract_validator = Draft202012Validator(
@@ -97,21 +118,42 @@ def main():
     for path in sorted((root / "spec/contracts").glob("*.yaml")):
         count += 1
         relative = path.relative_to(root)
-        contract = load(path)[0]
-        found = schema_errors(contract_validator, contract)
+        contract = single(root, path, errors)
+        if contract is None:
+            continue
+        found = checked_contract(contract_validator, contract)
         if not found:
-            found = contract_errors(contract)
             contracts[contract["name"]] = contract
         errors += [f"{relative}: {error}" for error in found]
 
-    profiles = [(path.relative_to(root), load(path)[0]) for path in sorted((root / "spec/profiles").glob("*.yaml"))]
+    # Each profile is checked against the contracts of the specification and
+    # those of its own case, which no other case sees.
+    profiles = []
+    for path in sorted((root / "spec/profiles").glob("*.yaml")):
+        profile = single(root, path, errors)
+        if profile is not None:
+            profiles.append((path.relative_to(root), profile, contracts))
     for path in sorted((root / "conformance/check").glob("*.yaml")):
-        for case in load(path)[0].get("cases", []):
-            if "profile" in case:
-                profiles.append((f"{path.relative_to(root)} ({case.get('name')})", case["profile"]))
-    for label, profile in profiles:
+        cases = single(root, path, errors)
+        for case in (cases or {}).get("cases", []):
+            if "profile" not in case:
+                continue
+            label = f"{path.relative_to(root)} ({case.get('name')})"
+            scope = dict(contracts)
+            local = case.get("contracts", [])
+            if not isinstance(local, list):
+                errors.append(f"{label}: contracts must be a list of contract documents")
+                local = []
+            for number, contract in enumerate(local, 1):
+                count += 1
+                found = checked_contract(contract_validator, contract)
+                if not found:
+                    scope[contract["name"]] = contract
+                errors += [f"{label}: contract {number}: {error}" for error in found]
+            profiles.append((label, case["profile"], scope))
+    for label, profile, scope in profiles:
         count += 1
-        found = schema_errors(profile_validator, profile) or profile_errors(profile, contracts)
+        found = schema_errors(profile_validator, profile) or profile_errors(profile, scope)
         errors += [f"{label}: {error}" for error in found]
 
     for error in errors:

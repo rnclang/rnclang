@@ -73,16 +73,32 @@ def check_run(case, codes):
     if not isinstance(calls, list):
         errors.append("calls must be a list")
         calls = []
+    errors += call_errors(calls, "call ")
+    return errors
+
+
+def call_errors(calls, label):
+    """Return the errors of a sequence of calls, and of the sequences inside
+    each entry "interleaved"."""
+    errors = []
     for number, entry in enumerate(calls, 1):
+        where = f"{label}{number}"
         if not isinstance(entry, dict):
-            errors.append(f"call {number}: a mapping is expected")
-        elif set(entry) in ({"wait"}, {"interleaved"}):
+            errors.append(f"{where}: a mapping is expected")
+        elif set(entry) == {"wait"}:
             continue
+        elif set(entry) == {"interleaved"}:
+            sequences = entry["interleaved"]
+            if not isinstance(sequences, list) or not all(isinstance(s, list) for s in sequences):
+                errors.append(f"{where}: interleaved must be a list of call sequences")
+                continue
+            for index, sequence in enumerate(sequences, 1):
+                errors += call_errors(sequence, f"{where}, sequence {index}, call ")
         elif ("operation" in entry) == ("module" in entry):
-            errors.append(f"call {number}: a call has operation or module")
+            errors.append(f"{where}: a call has operation or module")
         else:
             for key in sorted(entry.keys() - CALL):
-                errors.append(f"call {number}: unknown key {key}")
+                errors.append(f"{where}: unknown key {key}")
     return errors
 
 
