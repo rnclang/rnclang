@@ -1,0 +1,18 @@
+# Design
+
+These documents record the design decisions of Runcil and the plan of work for
+its three repositories. They are not normative: the specification in `spec/`
+decides. A design document names Rust and LLVM where the implementation needs
+them; the specification never does.
+
+| Document | Subject |
+|---|---|
+| [spec-review.md](spec-review.md) | Review of GDX Draft 3, and what changes for Runcil |
+| [sugar.md](sugar.md) | Short forms that make scenarios less verbose |
+| [architecture.md](architecture.md) | The `runcil` command: `run`, `build`, targets, the LLVM toolchain, the formatter and the linter |
+| [runtime.md](runtime.md) | The runtime: machines, processes, files, SSH, network, progress |
+| [backends.md](backends.md) | Other target languages (phase 2) |
+| [ansible-coverage.md](ansible-coverage.md) | The fundamental use cases of Ansible in Runcil |
+| [extensions.md](extensions.md) | Packages and extensions beyond the core |
+| [plan.md](plan.md) | Milestones and the issues of the three repositories |
+| [issues.yaml](issues.yaml) | The same issues as data |

@@ -1,0 +1,468 @@
+# Short forms in Runcil
+
+This document belongs to [spec-review.md](spec-review.md). It measures where a GDX scenario says more than it needs to, and decides which short forms Runcil has.
+
+## 1. Rules for a short form
+
+1. A short form has one canonical form, and the specification gives it. The checker turns the short form into the canonical form before anything else looks at it. The plan, a dry run, the events and the record of a run hold the canonical form only.
+2. `format.md` says for every short form which of the two the formatter prints, and when. The answer depends on the text alone, never on a setting.
+3. The linter can advise the short form where the formatter cannot choose it, because the choice needs types.
+4. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
+5. A short form must pay for itself on the real tasks. A form that saves two characters, or that serves a rare case, is rejected.
+
+## 2. Where GDX is long
+
+Measured on the shape of the real tasks ([spec-review.md](spec-review.md), section 1):
+
+| Cause | How often | Cost in GDX |
+|---|---|---|
+| Every step has a description | Every step | A property line, and a block for a step that would fit on one line |
+| A step has one or two arguments | Most steps | One line for each, under the head |
+| The step names its session | Every step of a scenario for another machine | A prefix on each head |
+| A policy | About one step in five | A nested block: two lines for one setting |
+| An owner, a group and a mode | Every file and directory | A second and third step with `chown` and `chmod`, because the operations take no owner |
+| A probe, then a guarded action | About one step in eight | Two steps, `readOnly`, `allowFail`, and `trim` around the output |
+| A shell for `>>` or `sed -i` | About 9% of the commands | A script in the place of an operation |
+| Service actions | About one step in eight | `state: "restarted"` in a block |
+
+## 3. The short forms
+
+Each part gives the need, the two forms, the rule and what the formatter prints. The examples are typical steps of the real tasks, written with invented names.
+
+### S1. A caption is the description
+
+Need: every step has a description.
+
+```rcl
+# Canonical
+service.restart "nginx":
+    description: "Restarting the web server"
+
+# Short
+"Restarting the web server"
+service.restart "nginx"
+```
+
+- A line that holds one string literal, in a sequence of steps, is the description of the step on the next line. The literal has double or single quotes and is one line long. It can have insertions: `"Restarting $unit"`.
+- The step is an operation or a module invocation. A caption before a group, a `match` step or a `values` block is an error (`RCL1202`). So is a caption at the end of a sequence, and a caption that an empty line separates from its step.
+- A step with a caption and a `description` has both: `RCL1203`.
+- Canonical form: the property `description`, as the first property of the step.
+
+Formatter: prints a caption when the description is a string literal of one line. A description that is another expression stays a property.
+
+Rejected: a description after the step on the same line (the line grows too long); a comment as the description (a comment has no insertions and is not data).
+
+### S2. Properties on the line of the step
+
+Need: most steps have one to three short properties.
+
+```rcl
+# Canonical
+directory "/var/lib/app":
+    owner: "app"
+    mode: 0o750
+
+exec "systemctl daemon-reload":
+    when: unit.changed
+
+# Short
+directory "/var/lib/app": owner: "app", mode: 0o750
+
+exec "systemctl daemon-reload": when: unit.changed
+```
+
+- After the colon of a head, properties can follow on the same line, separated by commas. The line ends the step.
+- A property on the line is an argument, `when`, `each`, `concurrency`, `maxFailures`, `description`, `sensitive`, `notify`, `forward`, or a dotted key (S3). Its value is an expression.
+- A property whose value is a block (`policy`, `env`, `using`, `args`, `outputs`, a hook, a block literal) does not fit on the line. A step that has one is written as a block. The parts of a block can still be short themselves.
+- The same holds for a block of fields under a key: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. One level only: a block of fields on a line cannot hold another one.
+- A session definition takes the same form: `root: sudo: via: remote`.
+- Canonical form: one property on each line, in the order of the source.
+
+Formatter: prints a step on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. It prints a block of fields on one line when it has two or three entries of single-line expressions and fits in 100 columns. Otherwise it prints the block form. It never changes the order of properties, because arguments are evaluated in the order of the source.
+
+Rejected: a guard after the step without a colon (`exec "x" when changed`): a second syntax for what the line form already gives.
+
+### S3. Dotted keys
+
+Need: a policy with one setting, an environment with one variable.
+
+```rcl
+# Canonical
+package "nginx":
+    policy:
+        allowFail: true
+
+# Short
+package "nginx": policy.allowFail: true
+```
+
+- A key `a.b` in a block of fields, or among the properties of a step, is the key `a` with a block that holds `b`. Several dotted keys with the same first part form one block, in their order.
+- A block that has `a` both as a key and as the first part of a dotted key is an error (`RCL1201`).
+- A key in quotes is never split: `"a.b": 1` is the key `a.b`.
+
+Formatter: prints a nested block that has exactly one entry as a dotted key. A block with more entries follows S2.
+
+### S4. The target
+
+Need: a scenario works on one machine. [spec-review.md](spec-review.md), section 5.2, defines the target. It is a change of the language, and it is also the largest saving.
+
+```rcl
+# GDX
+session target: host
+
+target.package ["nginx"]
+target.service "nginx":
+    state: "started"
+
+# Runcil
+package "nginx"
+service "nginx": state: "started"
+```
+
+The caller chooses the machine:
+
+```rcl
+group "Web servers":
+    each: h in inventory.hosts
+    concurrency: 5
+
+    sessions:
+        remote: ssh
+            host: h.address ?? h.name
+            user: "deploy"
+            identity: deployKey
+        root: sudo: via: remote
+
+    on: root
+
+    steps:
+        webserver: domain: h.name
+```
+
+There is no canonical form with a prefix. An operation without a session is an operation on the target, in the plan too.
+
+Formatter: removes the prefix `target.` from a head, because it changes nothing.
+
+### S5. `local` and `sudo` without a declaration
+
+Need: one step as root, one step on the controller.
+
+```rcl
+# Canonical
+sessions:
+    admin: sudo
+        via: target
+
+admin.exec "systemctl restart app"
+
+# Short
+sudo.exec "systemctl restart app"
+```
+
+- The name of a session type whose settings all have defaults stands for a session of that type with those defaults. The prelude has two: `local`, and `sudo`, whose `via` is the target and whose user is `root`.
+- It is the same session for every use in one sequence. It is opened at the first use and closed when the sequence ends, like a declared session.
+- It stands wherever a session stands: before a head, after `on`, in `using`, in `via`.
+- `local.exec` always works on the machine that runs the program, whatever the target is.
+- A scenario cannot declare a value, a session or an alias with the name of a session type of the prelude (`RCL2006`).
+- Canonical form: a session that the sequence declares before its first step.
+
+Formatter: prints what is written. A `sudo` with a password or another user needs a declaration.
+
+### S6. `defaults`: arguments and policies for a scope
+
+Need: steps that share an owner, a mode, a working directory or a retry policy.
+
+```rcl
+# Canonical
+file "/etc/app/a.conf":
+    content: a
+    owner: "app"
+    group: "app"
+    mode: 0o640
+
+file "/etc/app/b.conf":
+    content: b
+    owner: "app"
+    group: "app"
+    mode: 0o640
+
+# Short
+defaults for file:
+    owner: "app"
+    group: "app"
+    mode: 0o640
+
+file "/etc/app/a.conf": content: a
+file "/etc/app/b.conf": content: b
+```
+
+- `defaults for a, b:` stands at the top of a scenario or in a group. It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
+- `defaults:` without `for` holds policies only. It applies to every operation.
+- An invocation in the scope, or in a group inside it, gets every entry that it does not give itself. An inner `defaults` wins over an outer one, entry by entry.
+- `defaults` does not reach into an invoked module, and it does not apply to the invocation of a module that a file imports. An operation of a package counts as an operation, also when a module implements it.
+- A default is an expression. It is checked where it stands and can read the names that are visible there. It is evaluated for each execution that takes it, as if it were written in the step.
+- An entry that an operation of the list does not have is `RCL2202`, at the name. An entry of the wrong type is the error of the argument, at the value.
+- Canonical form: the entries, written in each step, after its own.
+
+Formatter: prints what is written.
+
+Rejected: traits (`trait`, `use`). They add parameters, composition and conflict rules for the same need.
+
+### S7. One item where a list is expected
+
+Need: `package "nginx"`. People write it this way.
+
+```rcl
+# Canonical
+package ["nginx"]
+
+# Short
+package "nginx"
+```
+
+- A contract can mark an argument of the type `list[T]` with `single: true`. Such an argument accepts an expression of the type `T`. It means the list with that one element.
+- The rule holds for the marked argument only. It is no conversion of the language: a `string` is not assignable to a `list[string]` anywhere else.
+- Marked in the prelude: `names` of `package`, `groups` of `user`.
+
+Formatter: prints what is written. The linter advises the short form for a list literal with one element.
+
+### S8. The alias of an import
+
+```rcl
+# Canonical
+import "./lib/retention.rcl" as retention
+import "std/apt" as apt
+
+# Short
+import "./lib/retention.rcl"
+import "std/apt"
+```
+
+- Without `as`, the alias is the last part of the path, without `.rcl`. If that is not an identifier, or is a reserved word, the alias must be written (`RCL1202`).
+
+Formatter: leaves out an alias that equals the default.
+
+### S9. The fields of an output, read through the result
+
+Need: `machine.output.os.id`, `site.output.version`. The step `.output` carries nothing.
+
+```rcl
+facts as machine
+
+# Canonical
+fail "Not supported": when: machine.output.os.family not in ["debian", "redhat"]
+
+# Short
+fail "Not supported": when: machine.os.family not in ["debian", "redhat"]
+```
+
+- If `x` is a result and `name` is not a field of the result, `x.name` means `x.output.name`. The presence and the type are those of the canonical form.
+- The fields of a result win. They are the common fields, which are a closed set, and the result fields of the contract.
+- If the output has a field with the name of a result field, the short form reads the result field, and the linter says so.
+
+Formatter: prints what is written, because the choice needs types. The linter advises the short form.
+
+### S10. A case on one line
+
+Need: the choice of a module by the system. The old scenarios did it with one small file for every system and version.
+
+```rcl
+# Canonical
+match machine.os.family:
+    "debian":
+        debian: forward params
+    "redhat":
+        redhat: forward params
+
+# Short
+match machine.os.family:
+    "debian": debian: forward params
+    "redhat": redhat: forward params
+```
+
+- A case whose body is one invocation can stand on the line of its patterns.
+
+Formatter: prints a case on one line when its body is one invocation without a block and the line fits in 100 columns.
+
+## 4. Shorter through operations, not through syntax
+
+These are operations of the prelude. They remove text that no syntax can remove.
+
+| Need | GDX | Runcil |
+|---|---|---|
+| A file with an owner and a mode | `writefile`, then `exec "chown …"` | `file path: content: c, owner: "app", mode: 0o640` |
+| A directory with an owner | `directory`, then `exec "chown …"` | `directory path: owner: "app"` |
+| Remove a file | `exec "rm -f …"` | `file path: state: "absent"` |
+| A line in a file, once | `sh "grep -q … \|\| echo … >> file"` | `file.line path: line: text` |
+| Replace a line | `sh "sed -i …"` | `file.line path: match: pattern, line: text` |
+| Restart or reload a service | `service name:` with `state: "restarted"` | `service.restart name` |
+| A user in a group | A probe with `id`, then `usermod` with a guard | `user name: groups: "docker"` |
+| A probe | `exec` with `readOnly: true` and `policy.allowFail: true`, then `x.exitCode ?? -1` | `probe "id -u app" as account`, then `account.ok` |
+| The output of a command as a value | `trim(x.stdout)` | `x.text` |
+
+`probe` is `exec` in another form, as `sh` is. It is performed as an `exec` with `readOnly: true` that accepts every exit code. Its result has the fields of `exec` and `ok`, which is true for the exit code 0. A dry run performs it. A program that is not found still fails it.
+
+```rcl
+# GDX
+target.exec "rpm --query --quiet agent" as installed:
+    description: "Looking for the agent"
+    readOnly: true
+
+    policy:
+        allowFail: true
+
+target.exec "rpm --install /tmp/agent.rpm":
+    description: "Installing the agent"
+    when: installed.failed
+
+# Runcil
+probe "rpm --query --quiet agent" as installed
+
+"Installing the agent"
+exec "rpm --install /tmp/agent.rpm": when: not installed.ok
+```
+
+## 5. One scenario in both forms
+
+A module that sets up a service: packages with retries, a user, a directory, a configuration file with an owner, a line in another file, and the service.
+
+GDX Draft 3, in the form that its formatter prints:
+
+```text
+param packages: list[string]
+param domain: string
+
+session target: host
+
+handler restart:
+    target.service "app":
+        state: "restarted"
+
+target.package packages:
+    description: "Installing packages"
+    refresh: true
+
+    policy:
+        attempts: 3
+        delay: 5s
+
+target.exec "id --user app" as account:
+    description: "Looking for the user app"
+    readOnly: true
+
+    policy:
+        allowFail: true
+
+target.exec "useradd --system --shell /usr/sbin/nologin app":
+    description: "Creating the user app"
+    when: account.failed
+
+target.directory "/etc/app":
+    description: "Creating /etc/app"
+    permissions: 0o750
+
+target.exec "chown app:app /etc/app":
+    description: "Setting the owner of /etc/app"
+
+target.writefile "/etc/app/app.conf":
+    description: "Writing the configuration"
+    permissions: 0o640
+    notify: restart
+
+    content: f|
+        domain = $domain
+        workers = 4
+
+target.exec "chown app:app /etc/app/app.conf":
+    description: "Setting the owner of the configuration"
+
+target.sh "grep -qxF 'include /etc/app/*.conf' /etc/main.conf || echo 'include /etc/app/*.conf' >> /etc/main.conf":
+    description: "Including the configuration"
+
+target.service "app":
+    description: "Enabling and starting the service"
+    state: "started"
+    enabled: true
+```
+
+Runcil:
+
+```rcl
+param packages: list[string]
+param domain: string
+
+defaults for file, directory:
+    owner: "app"
+    group: "app"
+
+handler restart:
+    service.restart "app"
+
+"Installing packages"
+package packages:
+    refresh: true
+    policy: attempts: 3, delay: 5s
+
+"Creating the user app"
+user "app": system: true, shell: "/usr/sbin/nologin"
+
+"Creating /etc/app"
+directory "/etc/app": mode: 0o750
+
+"Writing the configuration"
+file "/etc/app/app.conf":
+    mode: 0o640
+    notify: restart
+    content: f|
+        domain = $domain
+        workers = 4
+
+"Including the configuration"
+file.line "/etc/main.conf": line: "include /etc/app/*.conf"
+
+"Enabling and starting the service"
+service "app": state: "started", enabled: true
+```
+
+Measured on these two texts and on a third one, which uses the short forms S1 to S4 with the operations of GDX:
+
+| Form | Lines that are not empty | Characters |
+|---|---|---|
+| GDX Draft 3 | 40 | 1,299 |
+| Runcil syntax, GDX operations | 29 | 994 |
+| Runcil | 26 | 713 |
+
+The short forms alone save 28% of the lines. With the operations of section 4 the scenario has 35% fewer lines and 45% fewer characters, and it has no shell and no probe.
+
+The measurement is one example. It is not a measurement of the 2,400 steps.
+
+## 6. Considered and rejected
+
+| Candidate | Reason |
+|---|---|
+| A bare name for `true`: `service "app": enabled` | Saves six characters and adds a second spelling of every flag |
+| An implicit loop variable: `directory it: each: dirs` | A hidden name. `each: d in dirs` on the line is short enough |
+| A group without `steps:` | The properties of a group and its steps would share one block, and `values` already means two things there |
+| `if` and `else` as statements | `when` covers one branch. `match` on a condition covers two, with every case checked |
+| `let x = e` | A second way to bind a value. `values: x: e` fits on one line with S2 |
+| `${…}` for an insertion | It collides with the shell as `$(…)` does. Nothing is gained |
+| A path with dots in `$name` | `"$name.conf"` would change its meaning |
+| `owner: "app:app"` for owner and group | Two spellings. `defaults` removes the repetition |
+| A `become` property | [spec-review.md](spec-review.md), section 5.2 |
+
+## 7. What each short form needs from the tools
+
+| | Grammar | Checker | Formatter | Linter |
+|---|---|---|---|---|
+| S1 | A caption before a step | Sets `description` | Chooses the caption for a one-line literal | Advice for a step that changes a machine and has no description |
+| S2 | Properties and fields on a line | None: the tree is the same | Chooses by the number of parts and the length of the line | |
+| S3 | Dotted keys | Builds the nested block | Chooses for a block with one entry | |
+| S4 | A session before a module invocation; `on` in a group | Gives every execution its target | Removes `target.` | Advice for `local.` in a group that has `on` |
+| S5 | None | Declares the session | | |
+| S6 | `defaults` | Copies the entries | | Advice when three steps in a row repeat the same arguments |
+| S7 | None | Wraps the value; reads `single` of the contract | | Advice for a list with one element |
+| S8 | `as` is optional | Derives the alias | Leaves out a default alias | |
+| S9 | None | Rewrites the field read | | Advice for `.output.` that can go |
+| S10 | An invocation after the patterns | None | Chooses by the length of the line | |
+
+The grammar changes are S1, S2, S3, S8 and S10, and the property `on`. They are all additions to the grammar of GDX at places that are errors there, so they cannot change the meaning of a text that both grammars accept. The ambiguity review of the new grammar ([spec-review.md](spec-review.md), C18) covers them.
