@@ -36,7 +36,7 @@ plan  ------------------------- the boundary -------------------------
 | Backend | Yes | The mapping of the plan to code and to calls of one runtime |
 | Runtime | Yes | The services of section 4, in one programming language |
 
-In phase 1 the plan has one reader that generates code, the LLVM backend. `runcil run`, `test` and `debug` all go through it ([architecture.md](architecture.md), section 3). The first version of this design had a second reader, an interpreter; the owner removed it. Three things keep the plan honest without it: the JSON form with its schema, which tests compare; the rule that the backend reads nothing but the plan and the resource store; and the helper programs of the debugger, which are generated from single expressions of a plan.
+In phase 1 the plan has one reader that generates code, the LLVM backend. `runcil run` and `test` both go through it ([architecture.md](architecture.md), section 3). The first version of this design had a second reader, an interpreter; the owner removed it. Two things keep the plan honest without it: the JSON form with its schema, which tests compare, and the rule that the backend reads nothing but the plan and the resource store.
 
 ## 3. The plan
 
@@ -111,12 +111,12 @@ It is an index. The rules themselves stay where they are, and the contract names
 | Deadlines and cancellation | `RCL5003`, `RCL5004`, the time for cleanup | `execution.md` |
 | The primitive operations | Arguments, result fields, failures, outcome, `changed`, for each operation | `contracts/core.yaml`, `operations.md` |
 | The session types | Settings, opening and closing, failures | `contracts/ssh.yaml`, `sessions.md` |
-| Network operations and streams | | `contracts/net.yaml`, `network.md` |
+| Network operations and streams | Where a connection starts, what is trusted, the failures. Not whether the client is in the runtime or on the machine | `contracts/net.yaml`, `network.md` |
 | Dry run: what each operation does, unknown values, the states of a step | Per operation: performed, compared or left out, by its capabilities | `dry-run.md`, the contracts |
 | Sensitive values: sinks, redaction, private delivery | `RCL5002` | `secrets.md` |
 | Events | The stream | `events.md` |
 | The command line of a program, the sources of secrets, the exit status | | `tool.md` |
-| Resumed runs | Optional | `resume.md` |
+| The record of a run | The file, its place, what it holds | `tool.md` |
 
 For each operation the contract file gives what the author of a runtime needs in one place: the arguments with their types and limits, the result fields, the failure codes with the outcome of each, the value of `changed`, the capabilities, and what a dry run does. Where a fact is in prose today, such as "`http.post` gives `changed: null`", it moves into the contract file. This is also what removes the hard-coded lists from the engine ([spec-review.md](spec-review.md), section 4).
 
@@ -127,7 +127,7 @@ A runtime states a level:
 | 1 | Values, operators, functions, templates | The cases of `evaluate` |
 | 2 | Level 1, the engine, the operations on `local` | The cases of `run` that use no other session type |
 | 3 | Level 2, `sudo`, `ssh`, network operations | All cases of `run` |
-| Optional | Dry runs; resumed runs | The cases with `dryRun`; the cases with `earlier` |
+| Optional | Dry runs | The cases with `dryRun` |
 
 The composed operations are not part of a runtime. They are Runcil modules in `std/`, and a backend compiles them like any module. A runtime can replace one with native code if the calls and the result stay the same.
 

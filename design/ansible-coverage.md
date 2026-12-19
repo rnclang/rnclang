@@ -127,7 +127,7 @@ values:
 | `find` | Prelude | MVP | `fs.list "/opt/releases" as entries: kind: "directory"`, then a filter with `collect` | One directory. A search below it is `exec "find …"` |
 | `slurp`, `fetch` | Prelude | MVP | `fs.read path as conf` for text, `fs.bytes path as raw` for bytes; to the controller: `local.file "./copy": content: raw.output` | The file is held in memory, up to the limit of `fs.bytes` |
 | `fetch` of a large file | Prelude | later | `fs.stream path as remote`, then `local.file "./copy": content: remote.output` | Streams are milestone 8 |
-| `get_url` | Prelude | after the MVP | `net.download url: to: "/opt/app.tar.gz", sha256: digest` | Network operations are milestone 8 |
+| `get_url` | Prelude | after the MVP | `net.download url: to: "/opt/app.tar.gz", sha256: digest` | Network operations are milestone 8. The client is in the program, so the host needs no `curl` |
 | `unarchive` | Standard package | later | `archive.extract "/opt/app.tar.gz": to: "/opt/app", creates: "/opt/app/bin"` | It runs `tar` or `unzip` on the machine |
 | `synchronize` | Extension | | A package around `rsync` | |
 | `backup: true` | Prelude | MVP | `backup: "/etc/app.conf.bak"` on `file` | |
@@ -221,7 +221,7 @@ group "Upgrade":
 | `local_action`, `delegate_to: localhost` | Language | MVP | `local.exec "…"` | |
 | `run_once` | Language | MVP | The step stands outside the loop over the hosts | |
 | Unreachable hosts | Language | MVP | The iteration of that host fails with `RCL5301`. The others go on within `maxFailures` | |
-| Retry files, `--start-at-task` | The tool | later | `--history` and `--resume` | A resumed run keeps the results of the first run |
+| Retry files, `--start-at-task` | Out of scope | | Run the scenario again | Operations describe a state, so a second run skips what is done |
 | `wait_for_connection`, `reboot` | Standard package | later | `machine.reboot` | Until then: `reconnect` of the session, and a `probe` with a policy |
 
 A rolling update:
@@ -270,6 +270,7 @@ group "Rolling update":
 | Vault variables | Language and the tool | MVP | `secret name: string`. `runcil run` takes the value from a source in `runcil.yaml`: `env`, `file` or `command`. A built program reads no manifest: see below | A scenario never holds a secret, not even encrypted |
 | An encrypted file | The tool | MVP | With `runcil run`: `command: ["sops", "--decrypt", "--extract", "[\"db\"]", "secrets.yaml"]` in `runcil.yaml`, or `age`, or `pass`. With a built program: whoever starts it decrypts, and passes the value in a variable or a file | Existing tools do the encryption. Runcil has no format of its own and no key management |
 | `--ask-vault-pass` | The tool | MVP | A secret without a source is asked for on the terminal, by `runcil run` and by a built program | |
+| `lookup('password', path)` | Prelude | MVP | `random.string 32 as pw: path: "/etc/app/db.password"` | The value is made once and kept in a file of the machine, so every run reads the same one |
 | `no_log` | Language | MVP | `sensitive: true`, or the names of result fields | The checker also knows where a secret flows, and rejects a public place before the run |
 | A secret in a command line | Language | MVP | An error, unless the author writes `expose(secret)` | Other users of the machine can read arguments |
 
@@ -295,7 +296,8 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | Roles | Language | MVP | A directory of modules. Parameters with defaults are the role defaults. `resources` and templates are its files | A file is the unit of reuse |
 | Role dependencies | Language | MVP | `import` | |
 | Collections, Galaxy | Packages | after the MVP | `import "acme/postgres"`, with the package named in `runcil.yaml` and pinned in `runcil.lock` | Fetching is a command of its own. A check or a run never reads the network |
-| Modules written in Python | Extension | later | A package of Runcil modules, or a program that speaks the extension protocol | No interpreter on the target |
+| The modules of an Ansible collection | Extension | after the MVP | `import "ansible/community.postgresql" as pg`, then `pg.postgresql_db "app": owner: "app"` | A bridge for what has no Runcil operation yet ([ansible.md](ansible.md)). The module runs unchanged, so the host needs Python |
+| A new operation that needs code | Extension | later | A package of Runcil modules, or a program that speaks the extension protocol | No interpreter on the target |
 | Plugins: callback, filter, lookup | Out of scope | | The event stream serves a callback. Functions are those of the standard library and of packages | |
 | Tags | Out of scope | | A parameter with `when` on a group. Small modules, each of which can be run alone | A tag is a switch without a type that every task has to carry |
 | `ansible-pull` | The tool | MVP | A built program on the host | The second way of use |
@@ -304,7 +306,7 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| `uri` | Prelude | after the MVP | `http.get url as reply`, then `json.decode[Status](reply.body)` | |
+| `uri` | Prelude | after the MVP | `http.get url as reply`, then `json.decode[Status](reply.body)` | A client inside the program. The request starts from the host, also through `ssh` |
 | `wait_for` on a URL | Prelude | after the MVP | `http.check url: policy: attempts: 30, delay: 2s` | |
 | `wait_for` on a port | Standard package | later | `net.check "tcp://db01:5432"` | Until then: `probe` with a policy |
 | `firewalld`, `ufw`, `iptables` | Standard packages | later | `iptables.rules`, then `firewalld.rule`, `ufw.rule` | The real tasks use `iptables`. One package for each tool: their models differ too much for one contract |
@@ -313,7 +315,7 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | `git` | Standard package | later | `git.checkout url: to: "/opt/app", version: tag` | |
 | `hostname`, `timezone`, `locale` | Standard package | later | `std/system` | |
 | `selinux`, `seboolean`, AppArmor | Standard package | later | `std/selinux`, `std/apparmor` | |
-| Cloud, containers, databases, Kubernetes | Extension | | | Outside the base of a system. A database client with a password in the environment is `exec` with `env` today |
+| Cloud, containers, databases, Kubernetes | Extension | | The modules of an Ansible collection, until a Runcil package exists | Outside the base of a system. A database client with a password in the environment is `exec` with `env` today |
 | Windows, network devices | Out of scope | | | |
 
 ## 15. What Runcil has that a playbook has not
@@ -332,4 +334,11 @@ These come with the language and cost nothing to use.
 | Language | Everything of sections 8 to 13 that is marked "Language" | |
 | Prelude | Processes, files, lines and blocks, directories, links, packages, services, users, facts, prompts | Network operations, streams (`fs.stream`), `facts.hardware` |
 | Standard packages | `std/apt`, `std/yum`, `std/systemd`, `std/openssh` | Archives, scheduled jobs, firewalls, mounts, kernel settings, version control, the system, reboots |
-| The tool | Inventory, `--limit`, `--become`, `--forks`, dry run with diffs, secret sources | History and resume, `--diff` during a run, packages from other people |
+| The tool | Inventory, `--limit`, `--become`, `--forks`, dry run with diffs, secret sources | The record of every run, `--diff` during a run, packages from other people, `runcil convert` for playbooks |
+
+## 17. Coming from Ansible
+
+Ansible is a way into Runcil, not a second language of it. [ansible.md](ansible.md) has the design. Both parts come after the MVP.
+
+- `runcil convert` reads playbooks and roles and writes `.rcl` files. A task with a Runcil operation becomes that operation. A task of another collection becomes a call of its module. What cannot be converted is reported with its place.
+- A scenario can call a module of an Ansible collection through a package, for what Runcil has no operation yet. The module runs unchanged on the host.

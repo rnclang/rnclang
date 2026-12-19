@@ -13,6 +13,7 @@ them; the specification never does.
 | [runtime.md](runtime.md) | The runtime: machines, processes, files, SSH, network, progress |
 | [backends.md](backends.md) | Other target languages (phase 2) |
 | [ansible-coverage.md](ansible-coverage.md) | The fundamental use cases of Ansible in Runcil |
+| [ansible.md](ansible.md) | Migration from Ansible: modules of collections as operations, and `runcil convert` |
 | [extensions.md](extensions.md) | Packages and extensions beyond the core |
 | [plan.md](plan.md) | Milestones and the issues of the three repositories |
 | [issues.yaml](issues.yaml) | The same issues as data |

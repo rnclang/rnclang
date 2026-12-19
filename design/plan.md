@@ -2,7 +2,7 @@
 
 This is the order of work for the three repositories of Runcil: `rnclang/rnclang` (the specification), `rnclang/runcil` (the command) and `rnclang/runtime` (the runtime).
 
-The aim is a working MVP first. Each issue below is one pull request. Its body says what to build and how to know that it is done, so that the person or the agent who takes it has no design decision left to make. Where a decision was needed, the design documents made it: [spec-review.md](spec-review.md), [sugar.md](sugar.md), [architecture.md](architecture.md), [backends.md](backends.md), [runtime.md](runtime.md), [ansible-coverage.md](ansible-coverage.md), [extensions.md](extensions.md).
+The aim is a working MVP first. Each issue below is one pull request. Its body says what to build and how to know that it is done, so that the person or the agent who takes it has no design decision left to make. Where a decision was needed, the design documents made it: [spec-review.md](spec-review.md), [sugar.md](sugar.md), [architecture.md](architecture.md), [backends.md](backends.md), [runtime.md](runtime.md), [ansible-coverage.md](ansible-coverage.md), [extensions.md](extensions.md), [ansible.md](ansible.md).
 
 `issues.yaml` holds the same issues as data, with the fields `repo`, `title`, `body`, `labels` and `depends_on`. The issue list of this document and that file are generated from one source.
 
@@ -10,23 +10,26 @@ The aim is a working MVP first. Each issue below is one pull request. Its body s
 
 | # | Name | Result | Issues |
 |---|---|---|---|
-| 1 | The smallest end-to-end slice | One scenario is parsed, checked and formatted. `runcil build` makes a program for the host and for one other target. `runcil run` builds the program into a cache and executes it, and it runs a local command | 29 |
+| 1 | The smallest end-to-end slice | One scenario is parsed, checked and formatted. `runcil build` makes a program for the host and for one other target, with the bitcode of the runtime merged in. `runcil run` links the program against the runtime as native objects, keeps it in a cache and executes it, and it runs a local command | 33 |
 | 2 | The language of values | Types, expressions, presence, functions, templates, the short forms, the whole formatter. The cases of `syntax`, `check` and `evaluate` pass; the evaluate cases as built programs | 25 |
-| 3 | Execution | Policies, hooks, groups, repetition, selection, handlers, modules, the event stream. The run cases pass, as built programs. The link of the full runtime is measured in two modes | 22 |
+| 3 | Execution | Policies, hooks, groups, repetition, selection, handlers, modules, the event stream. The run cases pass as built programs, in both link modes | 21 |
 | 4 | The local machine | Files, secrets, prompts, and the composed operations as modules in `std/`: packages, services, users, facts, lines of a file | 12 |
 | 5 | Dry runs | `--dry-run` with diffs, in `run` and in a built program | 4 |
 | 6 | Advice and standard packages | `runcil lint`; repositories and keys, unit files, authorized keys | 6 |
 | 7 | Other machines | `sudo`, `ssh`, the target, inventories, a run for each host. Release 0.1 | 11 |
-| | **The MVP ends here** | | 109 |
-| 8 | Network operations and streams | `http.*`, `net.*`, `fs.stream` | 4 |
+| | **The MVP ends here** | | 112 |
+| 8 | Network operations and streams | `http.*`, `net.*`, `fs.stream`, with an HTTPS client inside the program | 6 |
 | 9 | Packages | `runcil.yaml`, `runcil.lock`, `runcil pkg` | 3 |
-| 10 | History and resumed runs | `--history`, `--resume` | 3 |
-| 11 | The debugger | `runcil debug`, on a built program | 2 |
+| 10 | The history of runs | A record of every run at a default place; `runcil history` | 3 |
+| 11 | The debugger | Not built. Its issues are obsolete | 0 |
 | 12 | Programs as extensions | The extension protocol | 3 |
+| | Migration from Ansible | Modules of Ansible collections as operations of a package; `runcil convert` for playbooks and roles | 7 |
 | | Later, not scheduled | A kit of our own, smaller programs, large resources, more standard packages | 5 |
 | | Phase 2 | Other target languages | 7 |
 
-Two issues of the first plan are obsolete and are not counted: "rcl-eval and rcl-interp: `runcil run` for slice 1" and "rcl-eval, part 2: every expression". The owner decided that `runcil run` builds a program and executes it, as `go run` does, so `runcil` has no interpreter ([architecture.md](architecture.md), section 3). Both stay in the list with the label `obsolete`, so that they can be closed.
+The numbers after 7 are labels and not an order. After the MVP, packages (9) come first, because the standard packages and the migration tooling build on them. Network operations (8), the history of runs (10) and programs as extensions (12) follow. The migration tooling has a lower priority than these.
+
+Eight issues are obsolete and are not counted. They stay in the list with the label `obsolete`, so that they can be closed. Two belong to the interpreter of the first design; `runcil run` builds a program instead ([architecture.md](architecture.md), section 3). One ran network operations through `curl`; the runtime has its own client ([runtime.md](runtime.md), section 6). Three belong to resumed runs and two to the debugger, which are not built ([architecture.md](architecture.md), section 10.2).
 
 The MVP is what both ways of use need:
 
@@ -41,7 +44,7 @@ The MVP is what both ways of use need:
 4. Nothing normative names an implementation language. Rust and LLVM are discussed in `design/` only.
 5. A bug fix has a test that fails without it.
 6. An issue of `rnclang/runcil` that adds a construct to the plan changes `spec/plan.md` in the same change, through a pull request in the specification repository that it links.
-7. The specification is a git submodule at `rnclang/` in the two other repositories. A file of the specification that an issue calls `spec/diagnostics.yaml` or `conformance/run/…` is `rnclang/spec/diagnostics.yaml` or `rnclang/conformance/run/…` there.
+7. No repository has a git submodule. The two other repositories pin a commit of the specification in the file `spec.lock` and download its files into the directory `rnclang/`, which git ignores ([architecture.md](architecture.md), section 2.3). A file of the specification that an issue calls `spec/diagnostics.yaml` or `conformance/run/…` is `rnclang/spec/diagnostics.yaml` or `rnclang/conformance/run/…` there. A change of the pin is a pull request that changes `spec.lock`.
 8. The runtime repository has no parser and no checker. It tests itself with unit tests and with step tables that a test builds by hand. Where a runtime issue names conformance cases in its acceptance criteria, they are run with the harness of `rnclang/runcil`, with packs that are built from the branch of the runtime. If the harness cannot run them yet, the issue of `rnclang/runcil` that depends on the runtime issue closes that criterion.
 
 ### 2.1. Constraints for phase 2
@@ -69,21 +72,26 @@ Within a milestone, the work of the three repositories runs side by side. The de
 | Specification | Command | The grammar and the cases for a construct stand before its parser and checker |
 | Specification | Runtime | The contract of an operation stands before its implementation |
 | Runtime | Command | The functions of the C interface stand before the generator calls them. The command pins a tag of the runtime |
+| Specification | Runtime, then command | Each pins a commit of the specification in `spec.lock`. A changed contract reaches the runtime first: a release of the command needs packs that were built from the same contract files |
 | Command | Specification | From release 0.1 on, the CI of the specification checks its examples and cases with a released `runcil` |
 
-A release of `runcil` names one tag of the runtime and one tag of the specification. `toolchain.lock` holds the digests of the packs and kits for it ([architecture.md](architecture.md), section 7.4).
+A release of `runcil` names one tag of the runtime and one commit of the specification. `toolchain.lock` holds the digests of the packs and kits for it ([architecture.md](architecture.md), section 7.4).
 
 ## 4. Risks
 
 | Risk | What limits it |
 |---|---|
-| The Rust distribution changes the place or the form of `rust-lld` and `llvm-as` | The kit is built by one task, tested in CI, and described by a manifest. The issue "A kit of our own" is the way out |
-| A link with the whole runtime is slow | **Measured** for a small runtime: about 3 seconds of processor time. Milestone 3 measures the real one. The optimization level of the link is an argument in `pack.json` |
+| The Rust distribution changes the place or the form of `rust-lld` and `llvm-as` | It did between Rust 1.96 and 1.100: the tools for macOS now load a shared LLVM. The kit is built by one task, tested in CI, and described by a manifest, so only that task changed. The issue "A kit of our own" is the way out |
+| A link with the whole runtime is slow | `run` links against native objects: 0.02 seconds in a measurement. Only `build` merges bitcode: one to two seconds for a small runtime. Milestone 3 measures the real one |
 | `russh` with `ring` is hard to build for a target | It is built in our CI only. The pack carries the objects. `makiko` builds without C code and is the fallback |
-| `run` and `build` behave differently | They cannot. `run` executes the program that `build` writes. The one place where `runcil` computes a value, the folding of constants, uses the functions of the runtime and is tested against generated code |
-| The first run of a changed scenario waits for a link | The build cache makes every later run start at once. The link uses optimization level 1. A second link mode with native objects took 0.01 seconds in a measurement; milestone 3 measures both modes with the full runtime, and the owner decides the default |
+| `run` and `build` behave differently | Both link the same runtime code from one pack; only the optimization across the boundary differs. The cases run with `objects` on every pull request and with `merged` every night, and the end-to-end test compares the two. The one place where `runcil` computes a value, the folding of constants, uses the functions of the runtime and is tested against generated code |
 | A host without a kit cannot run scenarios: Linux with musl | Every built program runs there. The issue "A kit of our own" removes the limit |
 | Programs grow | Size limits in CI from milestone 1 |
+| A program with a network step grows by a megabyte | **Measured**: 1.0 MB for TLS and the client. A program without such a step does not grow. A size limit in CI |
+| `rustls` drops its provider for `ring` | It marks the provider as deprecated today. `ring` serves `ssh` and TLS, so a change is one decision for both |
+| An SSH server forbids forwarded connections | The step fails with `RCL5306` and says why. A program of the host can still be run with `exec` |
+| The forge is down when a new clone builds | The archive of the pinned commit is in the cache of the user after the first download, and `RUNCIL_SPEC_DIR` takes a checkout |
+| A run is killed and starts again from the beginning | Operations describe a state, so the second run skips what is done. A generated value is kept on the machine with `random.string` and `path` |
 | The port of the specification takes longer than the code | The port is scripted, and it is split by milestone. An implementer can read the GDX text for a section that is not ported yet, with the renaming in mind |
 | A new macOS breaks programs that are linked against a stub | The stub lists names only. CI runs built programs on the newest runner |
 | The grammar with short forms is ambiguous | The issue "Review the grammar for ambiguity" runs a parser that keeps every parse over all cases |
@@ -104,7 +112,7 @@ Titles are unique across the three repositories.
 
 Slice 1 of the language is: parameters of the types `string`, `int` and `bool`; `values`; strings with insertions; the operators `==`, `!=`, `and`, `or`, `not` and `+`; the operations `message` and `exec` with a list or a command line; `when`, a description as a caption, properties on the line, `as`; `output`. It is small on purpose: every stage exists and is tested end to end before any stage grows.
 
-The order in the command repository follows from the way `run` works: the parser and the checker, the generator, the toolchain and the kit, `build`, and then `run`, which is `build` with a cache and an `execve`. `run` is the last piece of the milestone, not the first.
+The order in the command repository follows from the way `run` works: the parser and the checker, the generator, the toolchain and the kit, `build`, and then `run`, which is `build` with another link mode, a cache and an `execve`. `run` is the last piece of the milestone, not the first.
 
 #### 1. Set up the specification repository
 
@@ -171,7 +179,30 @@ Acceptance criteria:
 - `conformance/run/slice1.yaml` has at least 15 run cases for `message` and `exec`: an accepted and an unaccepted exit code, a program that is not found, a guard that is false, `text`, a command line with an insertion.
 - `conformance/check/slice1.yaml` has cases for the codes 2501 to 2503.
 
-#### 5. tool.md, part 1: run, build, check, fmt, and the command line of a scenario
+#### 5. Slice 1, corrections: `output` on a line, comments after a caption, one-entry `values`, RCL2102
+
+Repository: `rnclang/rnclang`. Labels: `milestone-1`, `spec`.
+
+Depends on: "Specify slice 1 of the language: language.md and grammar.ebnf"; "Contracts and operations of slice 1: message and exec".
+
+Change the text of slice 1 by the decisions of design/sugar.md, S1 and S2, and design/spec-review.md, section 5.6.
+
+- **`output` on the line of a head.** `output: expr` can stand on the line, like every property whose value is one expression: `exec "nproc" as cpus: output: result.text`. The form with a type, `output: string = expr`, cannot: it is `RCL1101`, at the `=`. Change sections 12.5 and 39.3 of language.md and the grammar. The formatter counts `output` without a type as one of the at most three properties of a line, and prints an invocation whose `output` has a type as a block.
+- **A comment after a caption.** Comment lines between a caption and its invocation do not separate them. An empty line still does (`RCL1202`). The formatter keeps the comment where it is.
+- **A `values` block on one line.** The formatter prints a `values` block on one line when it has one to three entries, each of them stands on one line, and the line is at most 100 columns long. A block with one entry was printed as a block before. A block of fields that holds a comment line is always printed as a block.
+- **Keys of a block of fields.** A key of a block of fields that builds a map, such as `env`, is an identifier or a string literal without insertions: `"my.var": "1"`. Change section 11.2 and the grammar.
+- **`RCL2102`.** Rename it to `PackageNotAvailable`, with the title "A package is not available" and the position "the path of the import". It no longer describes the `extension` declaration of GDX, which Runcil does not have. Change the list of replacements of `tools/port.py`, so that the script still produces the file. Its cases come with the packages.
+- **A profile** can list any part of the operations of a contract file. Say so in `spec/profiles/README.md`.
+
+Unary minus stays out of slice 1.
+
+Acceptance criteria:
+
+- `conformance/syntax/slice1.yaml` has cases for each of the first four points: accepted, rejected with code and position, and `formatted`.
+- The cases that held the old rules are changed, not kept next to the new ones.
+- `tools/check_diagnostics.py` passes.
+
+#### 6. tool.md, part 1: run, build, check, fmt, and the command line of a scenario
 
 Repository: `rnclang/rnclang`. Labels: `milestone-1`, `spec`.
 
@@ -179,9 +210,9 @@ Depends on: "Port values.md, diagnostics.yaml and the conformance README".
 
 Write `spec/tool.md` from command-line.md of godexer. Keep: the form of a command line, the project root, options from parameters, values, the argument file, what a tool writes to standard output and standard error, the exit statuses, cancellation by signals.
 
-Change: the option of a parameter is its name in lower case with hyphens. The rule: a hyphen goes before every upper-case letter that follows a lower-case letter or a digit; an underscore becomes a hyphen; all letters become lower case. Two parameters with the same option are the new error `RCL2210 OptionCollision`, at the second parameter. So is a parameter whose option is one of the options of a tool, which this document lists: `--help`, `--version`, `--args-file`, `--secret-env`, `--secret-file`, `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--inventory`, `--limit`.
+Change: the option of a parameter is its name in lower case with hyphens. The rule: a hyphen goes before every upper-case letter that follows a lower-case letter or a digit; an underscore becomes a hyphen; all letters become lower case. Two parameters with the same option are the new error `RCL2210 OptionCollision`, at the second parameter. So is a parameter whose option is one of the options of a tool, which this document lists: `--help`, `--version`, `--args-file`, `--secret-env`, `--secret-file`, `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--inventory`, `--limit`, and three that later issues define: `--secret-fd`, `--history`, `--no-history`.
 
-Define the commands `run`, `check`, `fmt` (with `--check`, `--diff`, `-`) and `version`. Say of a compiled program only that it accepts the arguments that `run` accepts after the path. The command `build`, its options and the toolchain commands belong to one implementation; they are documented in `rnclang/runcil`, in `docs/build.md`, by the issue that implements them. Leave out everything about Go, YAML scenarios, history, resume and debugging; later issues add the last three.
+Define the commands `run`, `check`, `fmt` (with `--check`, `--diff`, `-`) and `version`. Say of a compiled program only that it accepts the arguments that `run` accepts after the path. The command `build`, its options and the toolchain commands belong to one implementation; they are documented in `rnclang/runcil`, in `docs/build.md`, by the issue that implements them. Leave out everything about Go, YAML scenarios, history, resume and debugging. A later issue adds the history of runs. Resumed runs and a debugger are not part of Runcil (design/architecture.md, section 10.2). State that `--help` and `--version` print to standard output, end with the status 0 and run nothing, and that an option that a tool does not know is an error of the command line with the status 2.
 
 Add the stage `tool` to the conformance suite: a case has `source`, `argv` (the arguments after the path), an optional `argsFile`, and either `args`, the bound arguments in the typed notation, or `status` with the exit status. A program in any language must pass these cases (constraint B11 of design/backends.md).
 
@@ -192,7 +223,7 @@ Acceptance criteria:
 - `RCL2210` is in `diagnostics.yaml` with a check case for each of its two causes.
 - A table lists every exit status: 0, 1, 2, 3, 4.
 
-#### 6. plan.md: the provisional format of the plan, for slice 1
+#### 7. plan.md: the provisional format of the plan, for slice 1
 
 Repository: `rnclang/rnclang`. Labels: `milestone-1`, `spec`, `plan`.
 
@@ -208,13 +239,13 @@ Acceptance criteria:
 - The document says for every node kind which fields it has and what their order means.
 - Constraint B3 of design/backends.md is written into AGENTS.md: a change of the plan changes this document in the same pull request.
 
-#### 7. Set up the runtime repository
+#### 8. Set up the runtime repository
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `ci`.
 
 Depends on: nothing.
 
-Create a cargo workspace with the crates `rcl-rt`, `rcl-rt-pack` and `xtask`. Pin the toolchain in `rust-toolchain.toml` to the current stable release, with the targets `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Use edition 2024. License: MIT, as the LICENSE file of the repository says. Add `rnclang/rnclang` as a git submodule at `rnclang/`: build scripts read the contract files from `rnclang/spec/contracts/`.
+Create a cargo workspace with the crates `rcl-rt`, `rcl-rt-pack` and `xtask`. Pin the toolchain in `rust-toolchain.toml` to the current stable release, with the targets `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Use edition 2024. License: MIT, as the LICENSE file of the repository says. The data of the specification is not a submodule and is not kept in git. The issue "Replace the specification submodule with a pinned download" adds `spec.lock` and the directory `rnclang/`, which git ignores. Build scripts read the contract files from `rnclang/spec/contracts/`.
 
 CI: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, and `cargo deny check` with a list of allowed licenses (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib). Add AGENTS.md: every module has a module comment; no global state; no `unsafe` outside the module `abi` without a comment that says why it is sound. Also write down how conformance cases are used here: this repository has no parser and no checker, so it tests itself with unit tests and with step tables that a test builds by hand. Where an acceptance criterion of a runtime issue names conformance cases, run the harness of `rnclang/runcil` with packs that are built from the branch (`RUNCIL_TOOLCHAIN` names their directory) and with `rcl-value` patched to the branch. If that harness cannot run the cases yet, say so in the pull request; the issue of `rnclang/runcil` that depends on this one then closes the criterion.
 
@@ -223,7 +254,35 @@ Acceptance criteria:
 - CI passes on Linux and on macOS runners.
 - `cargo deny check` fails for a crate with a license that is not on the list.
 
-#### 8. Values, part 1: the value type, strings, lists, records
+#### 9. Replace the specification submodule with a pinned download
+
+Repository: `rnclang/runtime`. Labels: `milestone-1`, `ci`.
+
+Depends on: "Set up the runtime repository".
+
+The owner decided that no repository has a git submodule and that no copy of the specification is kept in git (design/architecture.md, section 2.3). This repository has the submodule `rnclang` since its setup. Remove it: delete `.gitmodules` and the entry `rnclang`, take `submodules: true` out of the checkouts of CI, and add `/rnclang/` to `.gitignore`.
+
+Add the library crate `rcl-spec` in `crates/rcl-spec`. It depends on `sha2` and on nothing else, and it runs the programs `curl` and `tar`. `rnclang/runcil` uses this crate as a git dependency.
+
+- `spec.lock` at the root of the repository is text with one entry on each line: a comment, `repository <address>`, `commit <40 hexadecimal digits>`, `take <directories>`, and one line `file <SHA-256> <path>` for each file, sorted by path. The directories are `spec`, `std`, `conformance` and `examples`. A path with a space or with `..` is refused.
+- `rcl_spec::ensure(root)` returns the directory with the files. If `RUNCIL_SPEC_DIR` is set, it is that directory, not verified, with a warning. Otherwise it hashes the files of `rnclang/`: if every file of the lock is there with its digest and no other file is, it is done. If not, it takes `<commit>.tar.gz` from the cache (`RUNCIL_SPEC_CACHE`, then `$XDG_CACHE_HOME/rnclang/spec/`, then `~/.cache/rnclang/spec/`) or downloads `<repository>/archive/<commit>.tar.gz` into it with `curl`, unpacks it with `tar` into a new directory next to `rnclang/`, keeps the files of the lock, verifies each, writes `rnclang/.pin` with the commit, and puts the directory in place with a rename. A file that is missing or differs is an error that names it, and the archive is removed from the cache. With `RUNCIL_OFFLINE=1` or `CARGO_NET_OFFLINE=true` nothing is downloaded, and the error names the commit, the address and `RUNCIL_SPEC_DIR`.
+- `rcl_spec::for_build()` is for a build script: it finds the root from `CARGO_MANIFEST_DIR`, calls `ensure`, and prints `cargo:rerun-if-changed` for `spec.lock` and `rnclang/.pin` and `cargo:rerun-if-env-changed` for `RUNCIL_SPEC_DIR`. `rcl_spec::dir()` is the same for a test.
+- `rcl_spec::update(root, name)` resolves a tag or a branch with `git ls-remote`, takes a full commit id as it is, downloads the archive, writes `spec.lock` and fills `rnclang/`. It prints the old and the new commit, the address that compares them, and the files that were added, changed and removed.
+- `xtask` gets the commands `spec` (calls `ensure` and prints the directory), `spec update <name>` and `spec check`. `spec check` builds the lock again from the archive of the pinned commit and fails if it differs from `spec.lock`.
+
+CI runs `cargo xtask spec` and `cargo xtask spec check` as its first steps. Change AGENTS.md: the files of the specification are in `rnclang/`, which is downloaded; a change of the pin is a pull request that changes `spec.lock`.
+
+Acceptance criteria:
+
+- A new clone builds with `cargo build` and no other step, and the files are in `rnclang/` afterwards.
+- A second build works with the network off. So does a build with an empty `rnclang/` and the archive in the cache.
+- After one byte of a file in `rnclang/` is changed, the next `ensure` restores the directory. After one digest in `spec.lock` is changed, `ensure` fails and names the file.
+- With `RUNCIL_OFFLINE=1`, an empty directory and an empty cache, the build fails and names the commit and the address.
+- `cargo xtask spec check` fails after a hand edit of `spec.lock`.
+- The tests take the archive from a `file://` address and use no network.
+- The repository has no `.gitmodules`, and CI passes on Linux and on macOS.
+
+#### 10. Values, part 1: the value type, strings, lists, records
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`.
 
@@ -237,7 +296,7 @@ Acceptance criteria:
 - A string value that points to static memory allocates nothing.
 - The notation round-trips every kind of this issue.
 
-#### 9. Operators and text forms for bool, int and string
+#### 11. Operators and text forms for bool, int and string
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`.
 
@@ -249,7 +308,7 @@ Acceptance criteria:
 
 - Unit tests cover the tables of language.md for these operators, with the error cases.
 
-#### 10. Engine, part 1: a sequence of steps
+#### 12. Engine, part 1: a sequence of steps
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `engine`.
 
@@ -267,7 +326,7 @@ Acceptance criteria:
 - A step with a false guard publishes the skipped result of operations.md, section 1.3.
 - No `static mut`, no lazy global.
 
-#### 11. The machine interface, `local`, and the operations message and exec
+#### 13. The machine interface, `local`, and the operations message and exec
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `host`.
 
@@ -277,25 +336,27 @@ Define the machine interface of design/runtime.md, section 4.1. Implement `exec`
 
 Implement the operations `message` and `exec`. `sh` and `probe` are not operations of the runtime.
 
+Until the issue "Processes complete: environment, working directory, input, creates and removes", `exec` fails with `RCL4005` when `env` is bound. This is a guard of the first version and no rule of the language, and no run case of slice 1 binds `env`.
+
 Acceptance criteria:
 
 - Tests run real processes on Linux and macOS: exit codes, a program that is not found, a working directory that does not exist, output that is not valid UTF-8.
 - A scripted machine that implements the interface exists for tests, and the engine runs a step table that a test builds by hand against it: an accepted and an unaccepted exit code, a program that is not found, a false guard. The run cases of slice 1 themselves are run from milestone 3 on, by the issue "Conformance harness: the run stage, in the process and with built programs".
 
-#### 12. Events and the text sink
+#### 14. Events and the text sink
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `events`.
 
 Depends on: "Engine, part 1: a sequence of steps".
 
-Implement the module `event`: the events of events.md as a type, and the sink for a person of design/runtime.md, section 9: one line for each finished step with its status and description, the text of `message`, a failure block with code and position, a last line with counts and the duration. Rewrite the line of the running step on a terminal only. Use color on a terminal only, and never when `NO_COLOR` is set.
+Implement the module `event`: the events of events.md as a type, and the sink for a person of design/runtime.md, section 9: one line for each finished step with its status and description, the text of `message`, a failure block with code and position, a last line with counts and the duration. Rewrite the line of the running step on a terminal only. Use color on a terminal only, and never when `NO_COLOR` is set to a value that is not empty. A step whose guard is false prints no line: its description is evaluated after the guard and may not exist. The last line counts it as skipped.
 
 Acceptance criteria:
 
 - A golden test compares the text for a run with one step of each status, with a fixed clock.
 - Without a terminal the output has no escape sequence.
 
-#### 13. The command line of a scenario
+#### 15. The command line of a scenario
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `tool`.
 
@@ -305,13 +366,15 @@ Implement the module `cli` by tool.md: options from a table of parameters (name,
 
 A built program calls this module. `runcil run` builds a program and executes it, so it has the same command line and does not link this module. The usage line of `--help` names the program by the first element of its arguments, as it is: `runcil run` passes `runcil run <path>` there.
 
+`--help` prints to standard output, ends with the status 0 and runs nothing. An option that the program does not know is an error of the arguments, with the status 2.
+
 Acceptance criteria:
 
 - Tests cover every row of the tables 'Options' and 'Values' of tool.md that slice 1 has.
 - The cases of the stage `tool` pass.
 - `--help` prints each parameter with its option, type, default and documentation comment.
 
-#### 14. The C interface, version 1, for slice 1
+#### 16. The C interface, version 1, for slice 1
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `abi`.
 
@@ -323,19 +386,21 @@ A function of an expression has the signature `i32 (ptr ctx, ptr frame, ptr out)
 
 The runtime has no table from names to operations: `runcil` does not load the runtime into its own process, so nothing looks an operation up by name. If the feature `registry` was already added, remove it.
 
+Three points from the review of the first tables (design/architecture.md, section 5.6). `rcl_run` gives the first element of the arguments to the usage line as it is; it does not cut it at a `/`. `rcl_frame_get` counts the depth outward from the frame that the function received: 0 is that frame. The module `registry` is not part of the crate. The issue "abi.json: tables, operations and data symbols" does the rest.
+
 Acceptance criteria:
 
 - A test compiles a hand-written IR file that calls every exported function, links it with the bitcode, and runs it.
 - A test fails if a table type has a field that is not of pointer size.
 - `docs/abi.md` lists every exported function with its meaning.
 
-#### 15. Packs: bitcode and native parts for the four targets
+#### 17. Packs: bitcode and native parts for the four targets
 
 Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `build`.
 
 Depends on: "The C interface, version 1, for slice 1".
 
-Implement `xtask pack --target <triple>` by design/architecture.md, section 7.1. It builds `rcl-rt-pack` as a static library with `--emit=llvm-bc` and the profile `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`. It copies `crt1.o`, `crti.o`, `crtn.o`, `libc.a` and `libunwind.a` from `self-contained` of the Rust sysroot for the musl targets, and `libcompiler_builtins` for all. It extracts `abi.ll` and `abi.json` from the bitcode: every defined function whose name starts with `rcl_`, as a declaration and as data. For the darwin targets it writes `libSystem.tbd` in the TBD version 4 format with the undefined symbols of a link of the whole runtime. It writes `pack.json` with the triple, the data layout, the arguments for the linker (with link-time optimization at level 1, `--lto-O1`: the bitcode is already optimized, and in a measurement level 2 doubled the time of a link for the same size), the versions of Rust and LLVM, the interface number and the SHA-256 of every file. It packs everything with the license texts into `pack-<os>-<arch>.tar.zst`.
+Implement `xtask pack --target <triple>` by design/architecture.md, section 7.1. It builds `rcl-rt-pack` as a static library with `--emit=llvm-bc=<path>` (the task names the file, because the layout of the target directory of cargo differs between Rust releases) and the profile `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`. It copies `crt1.o`, `crti.o`, `crtn.o`, `libc.a` and `libunwind.a` from `self-contained` of the Rust sysroot for the musl targets, and `libcompiler_builtins` for all. It extracts `abi.ll` and `abi.json` from the bitcode: every defined function whose name starts with `rcl_`, as a declaration and as data. For the darwin targets it writes `libSystem.tbd` in the TBD version 4 format with the undefined symbols of a link of the whole runtime. The task makes this list at every build, and it is never a file in git: the standard library of Rust 1.100.1 imports `readdir`, which the one of 1.96 did not. It writes `pack.json` with the triple, the data layout, the arguments for the linker (with link-time optimization at level 1, `--lto-O1`: the bitcode is already optimized, and in a measurement level 2 doubled the time of a link for the same size), the versions of Rust and LLVM, the interface number, the commit of `spec.lock` with the SHA-256 of every contract file under `rnclang/spec/contracts/`, and the SHA-256 of every file of the pack. It packs everything with the license texts into `pack-<os>-<arch>.tar.zst`.
 
 CI builds the four packs on a tag and attaches them to the release with a file of digests. It reports the size of every part.
 
@@ -345,35 +410,78 @@ Acceptance criteria:
 - A test links a two-step IR file against each pack with the linker of the pinned Rust release and runs the result where the runner can.
 - `abi.json` lists every function of `docs/abi.md`, and nothing else.
 
-#### 16. Set up the runcil repository
+#### 18. Packs: the runtime also as native objects
+
+Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `build`.
+
+Depends on: "Packs: bitcode and native parts for the four targets".
+
+Extend `xtask pack`: put the static library that the build of `rcl-rt-pack` writes into the pack as `rt.a`. It holds the same runtime as `rt.bc`, from the same compilation, as native objects with one section for each function and each data item. `pack.json` gets two lists of arguments for the linker: `link.objects`, which names `rt.a`, and `link.merged`, which names `rt.bc` (design/architecture.md, section 4.3).
+
+By a decision of the owner, `runcil run` links with `objects` and `runcil build` with `merged`. So `run` needs `rt.a` from its first version, and this issue belongs to milestone 1. In a measurement, a link against native objects took 0.02 seconds and a merged link one to two seconds, for programs of the same size.
+
+Acceptance criteria:
+
+- The two-step sample links and runs in both modes, for every target that the runner can run, and the two programs print the same.
+- The symbol test for an unused operation passes in both modes.
+- CI reports the size of `rt.a` and of the pack archive.
+
+#### 19. abi.json: tables, operations and data symbols
+
+Repository: `rnclang/runtime`. Labels: `milestone-1`, `runtime`, `abi`.
+
+Depends on: "The C interface, version 1, for slice 1"; "Packs: bitcode and native parts for the four targets".
+
+Apply the rules of design/architecture.md, section 5.6, so that the generator of `runcil` holds no layout and no name of its own.
+
+`xtask pack` writes into `abi.json`, next to the functions: `tables`, with the name of each table and the names of its fields in their order, each marked as required or optional, from the declarations that the runtime compiles (the macro `table!`); `kinds`, the numbers of the step kinds by name; and `operations`, with the symbol, the contract name, the argument names and the result fields of each operation, without and with an output, from its constant `OpInfo`. It writes into `abi.ll` a declaration of every data symbol `rcl_op_…`, with the type that the symbol has in the bitcode.
+
+An argument name that an operation does not have stays a panic of the loader. It cannot occur any more: `rcl-llvm` checks the names when it writes the module.
+
+Add to `docs/abi.md`: a field is found by its name; the loader turns a sequence into the structures of the engine once, by its address; nothing is evaluated while it loads.
+
+The merged C interface counts the depth of `rcl_frame_get` from the frame of the entry scenario. Change it: the depth counts outward from the frame that the function received, and 0 is that frame (design/architecture.md, section 5.3). Update `docs/abi.md` and the test of the interface.
+
+Acceptance criteria:
+
+- `abi.json` of a pack lists the five tables of `docs/abi.md` with all their fields, and both operations with their arguments and result fields.
+- A test adds a field to a table and shows that `abi.json` has it at its place.
+- The hand-written module of the pack test takes the declarations of the operation symbols from `abi.ll` and has none of its own.
+
+#### 20. Set up the runcil repository
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `ci`.
 
-Depends on: "Set up the specification repository"; "Set up the runtime repository".
+Depends on: "Set up the specification repository"; "Set up the runtime repository"; "Replace the specification submodule with a pinned download".
 
-Create a cargo workspace with the crates of design/architecture.md, section 2.1, as empty libraries, and the binary `runcil`. Pin the same toolchain as the runtime. Add `rnclang/rnclang` as a git submodule at `rnclang/`. The runtime is no dependency of this workspace: `runcil` builds programs from packs and does not load the runtime. From milestone 2 on, the checker links one crate of the runtime repository, `rcl-value`, to fold constants, and nothing else of it. The specification repository has the directories `spec/`, `std/` and `conformance/` at its root, so its files are `rnclang/spec/diagnostics.yaml`, `rnclang/std/prelude/` and `rnclang/conformance/` here. Where another issue of this repository names a file of the specification without this prefix, the prefix is meant. License: MIT, as the LICENSE file of the repository says.
+Create a cargo workspace with the crates of design/architecture.md, section 2.1, as empty libraries, and the binary `runcil`. Pin the same toolchain as the runtime. License: MIT, as the LICENSE file of the repository says.
 
-CI as in the runtime repository, plus a test of the dependency graph: `rcl-plan` depends on no crate of the workspace but `rcl-diag`, and no crate depends on `rcl-rt`, `llvm-sys` or `inkwell` (constraints B1 and B2 of design/backends.md).
+The specification is not a submodule and is not in git (design/architecture.md, section 2.3). Add `spec.lock`, written by `cargo xtask spec update`; the entry `/rnclang/` in `.gitignore`; and the `xtask` commands `spec`, `spec update` and `spec check`, which call the crate `rcl-spec` of the runtime repository. Take that crate as a git dependency with a fixed `rev`. A build script finds the files with `rcl_spec::for_build()`, and a test with `rcl_spec::dir()`. The files are in `rnclang/`, at their paths in the specification repository: `rnclang/spec/diagnostics.yaml`, `rnclang/std/prelude/`, `rnclang/conformance/`. Where another issue of this repository names a file of the specification without this prefix, the prefix is meant.
+
+The runtime is no dependency of this workspace: `runcil` builds programs from packs and does not load the runtime. Two crates of the runtime repository are used: `rcl-spec`, a build tool, from this issue on, and `rcl-value`, from milestone 2 on, with which the checker folds constants. YAML is read with the crate `saphyr-parser`, as in the runtime.
+
+CI as in the runtime repository, with `cargo xtask spec` and `cargo xtask spec check` as its first steps and a checkout without submodules. Add a test of the dependency graph: `rcl-plan` depends on no crate of the workspace but `rcl-diag`, and no crate depends on `rcl-rt`, `llvm-sys` or `inkwell` (constraints B1 and B2 of design/backends.md).
 
 Acceptance criteria:
 
 - CI passes on Linux and macOS.
+- A new clone builds with `cargo build` alone, and again with the network off.
 - Adding `rcl-rt` to the dependencies of `rcl-plan` fails the graph test.
 
-#### 17. rcl-diag: codes, positions and rendering
+#### 21. rcl-diag: codes, positions and rendering
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `syntax`.
 
 Depends on: "Set up the runcil repository"; "Port values.md, diagnostics.yaml and the conformance README".
 
-Generate the table of codes from `rnclang/spec/diagnostics.yaml`, the file of the specification submodule, in a build script: code, name, title. Implement positions by values.md, section 17: line and column in code points, the name of the file from the project root. Implement a diagnostic with code, position, message and an optional second position, and its rendering with the source line.
+Generate the table of codes from `rnclang/spec/diagnostics.yaml` in a build script, which finds the pinned files of the specification with `rcl_spec::for_build()` (design/architecture.md, section 2.3): code, name, title. Implement positions by values.md, section 17: line and column in code points, the name of the file from the project root. Implement a diagnostic with code, position, message and an optional second position, and its rendering with the source line.
 
 Acceptance criteria:
 
 - A code that is not in `diagnostics.yaml` cannot be constructed.
 - A golden test shows the rendering of one diagnostic with and without color.
 
-#### 18. Lexer: indentation, comments, numbers, durations, strings with insertions
+#### 22. Lexer: indentation, comments, numbers, durations, strings with insertions
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `syntax`.
 
@@ -388,35 +496,37 @@ Acceptance criteria:
 - The syntax cases of slice 1 that are lexical errors give the code and the position of the case.
 - A fuzz target feeds arbitrary bytes and finds no panic in ten minutes.
 
-#### 19. Parser, part 1: slice 1 with captions and line properties
+#### 23. Parser, part 1: slice 1 with captions and line properties
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `syntax`.
 
-Depends on: "Lexer: indentation, comments, numbers, durations, strings with insertions".
+Depends on: "Lexer: indentation, comments, numbers, durations, strings with insertions"; "Slice 1, corrections: `output` on a line, comments after a caption, one-entry `values`, RCL2102".
 
 Implement the tree and the recursive descent parser for slice 1: parameters, value blocks, invocations with a head, a primary argument, `as` and a block of properties, the expressions of slice 1, `output`. Parse a caption (design/sugar.md, S1) into a node of its own, and properties on the line of a step (S2) into the same nodes as a block, with a flag.
 
 The parser recovers at the next statement after an error. Every node has a span.
+
+Three rules of the corrected slice 1 text: comment lines between a caption and its invocation do not separate them; `output` without a type can stand on the line of a head, and with a type there it is `RCL1101` at the `=`; a key of a block of fields that builds a map is an identifier or a string literal without insertions.
 
 Acceptance criteria:
 
 - All cases of `conformance/syntax/slice1.yaml` pass: accepted, or the first error with its code and position.
 - A file with three independent syntax errors reports three.
 
-#### 20. Formatter, part 1: slice 1
+#### 24. Formatter, part 1: slice 1
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `fmt`.
 
 Depends on: "Parser, part 1: slice 1 with captions and line properties".
 
-Implement `rcl-fmt` on the tokens and the tree: four spaces for each level, one space after a colon and around a binary operator, at most one empty line, no white space at the end of a line, a line feed at the end of the file, comments kept in place. Print a description that is a one-line string literal as a caption. Print a step on one line when it has at most three properties that can stand on a line and the line has at most 100 columns; otherwise as a block.
+Implement `rcl-fmt` on the tokens and the tree: four spaces for each level, one space after a colon and around a binary operator, at most one empty line, no white space at the end of a line, a line feed at the end of the file, comments kept in place. Print a description that is a one-line string literal as a caption. Print a step on one line when it has at most three properties that can stand on a line and the line has at most 100 columns; otherwise as a block. `output` without a type counts as such a property; an invocation whose `output` has a type is a block. Print a `values` block on one line when it has one to three entries that stand on one line each and the line has at most 100 columns. A block that holds a comment line stays a block.
 
 Acceptance criteria:
 
 - The `formatted` cases of slice 1 pass.
 - Formatting the output again changes nothing, for every case.
 
-#### 21. rcl-plan: the plan types and their JSON form, for slice 1
+#### 25. rcl-plan: the plan types and their JSON form, for slice 1
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `plan`.
 
@@ -427,9 +537,9 @@ Implement the types of `spec/plan.md` and their JSON form, with a writer whose o
 Acceptance criteria:
 
 - Every example plan of `spec/plan.md` reads and writes back to the same bytes.
-- The JSON output validates against `rnclang/spec/plan.schema.json`, the schema of the specification submodule, in a test.
+- The JSON output validates against `rnclang/spec/plan.schema.json`, the schema in the pinned files of the specification, in a test.
 
-#### 22. Checker, part 1: names and types of slice 1, message and exec
+#### 26. Checker, part 1: names and types of slice 1, message and exec
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `check`.
 
@@ -439,7 +549,7 @@ Implement `rcl-contract` for `core.yaml`, and `rcl-check` for slice 1: declared 
 
 Diagnostics are ordered by position and then by code. An expression with an error has no type and causes no second diagnostic.
 
-The checker takes a profile from `rnclang/spec/profiles/`, the directory of the specification submodule, as data and reports `RCL2104` for an operation outside it. It has no name of a target in its code (constraint B8).
+The checker takes a profile from `rnclang/spec/profiles/`, a directory of the pinned files of the specification, as data and reports `RCL2104` for an operation outside it. It has no name of a target in its code (constraint B8).
 
 Acceptance criteria:
 
@@ -447,7 +557,7 @@ Acceptance criteria:
 - A check case with a profile that lacks `exec` gives `RCL2104`.
 - The plan of each accepted case validates against the schema.
 
-#### 23. rcl-eval and rcl-interp: `runcil run` for slice 1
+#### 27. rcl-eval and rcl-interp: `runcil run` for slice 1
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `run`, `obsolete`.
 
@@ -459,7 +569,7 @@ Acceptance criteria:
 
 - None. Close this issue.
 
-#### 24. The commands check, fmt, run and version
+#### 28. The commands check, fmt, run and version
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `tool`.
 
@@ -472,29 +582,30 @@ Acceptance criteria:
 - Integration tests start the binary and compare standard output, standard error and the exit status for each command.
 - `runcil check` on a file with an error ends with 3 and prints the code and `file:line:column`.
 
-#### 25. rcl-llvm, part 1: IR text for slice 1
+#### 29. rcl-llvm, part 1: IR text for slice 1
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `build`.
 
-Depends on: "rcl-plan: the plan types and their JSON form, for slice 1"; "The C interface, version 1, for slice 1".
+Depends on: "rcl-plan: the plan types and their JSON form, for slice 1"; "The C interface, version 1, for slice 1"; "abi.json: tables, operations and data symbols".
 
 Implement a small writer for LLVM IR text and the generator for slice 1 by design/architecture.md, sections 4.2 and 5. The module starts with the triple and the data layout from `pack.json` and with the content of `abi.ll`. It holds: constants for text and positions; one function for each expression, with slots for temporary values on its stack, one exit block that drops them, and an early jump to it on a status that is not 0; a table for each step and each sequence; the command-line table; and `main`, which calls `rcl_run`.
 
-The generator learns every runtime function from `abi.json`. It contains no signature. An operation is named in the plan by its contract; the mapping to the symbol `rcl_op_…` is in this crate (constraint B4).
+The generator learns every runtime function, every table and every operation from `abi.json` (design/architecture.md, section 5.6). It contains no signature and no layout: it builds a table by the names of its fields, and a field that `abi.json` does not have is an error of the build. An operation is named in the plan by its contract; `abi.json` gives its symbol, its argument names and the order of its result fields (constraint B4). An operation, an argument or a result field of the plan that the pack does not know is an error of the build. The message names the pack and the commits of the two `spec.lock` files.
 
 Acceptance criteria:
 
 - Golden tests compare the IR of five small plans.
 - The IR of every accepted slice 1 case is accepted by the IR assembler of the kit, in CI.
 - The output is the same bytes for the same plan.
+- A build against a pack whose `abi.json` lacks an argument of `exec` fails with that message, and no program is written.
 
-#### 26. rcl-toolchain: find, verify and fetch kits and packs
+#### 30. rcl-toolchain: find, verify and fetch kits and packs
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `build`.
 
 Depends on: "Set up the runcil repository".
 
-Implement design/architecture.md, sections 7.3 and 7.4. `toolchain.lock` in the repository lists the SHA-256 of the kit archive of each host and of the pack archive of each target, for the pinned runtime; a build script compiles it into the binary. A part is looked for in `RUNCIL_TOOLCHAIN`, then in `../lib/runcil/` next to the binary, then in the cache of the user, then on the release page of this version. `--offline` and `RUNCIL_OFFLINE=1` forbid the last step. An archive is accepted only if its digest is in the table; it is unpacked into a directory named by the digest and made read-only.
+Implement design/architecture.md, sections 7.3 and 7.4. `toolchain.lock` in the repository lists the SHA-256 of the kit archive of each host and of the pack archive of each target, for the pinned runtime; a build script compiles it into the binary. A part is looked for in `RUNCIL_TOOLCHAIN`, then in `../lib/runcil/` next to the binary, then in the cache of the user, then on the release page of this version. `--offline` and `RUNCIL_OFFLINE=1` forbid the last step. An archive is accepted only if its digest is in the table; it is unpacked into a directory named by the digest and made read-only. Downloads use the crate `ureq` with `rustls` on `ring` and the roots of `webpki-roots`, and follow the proxy variables of the environment.
 
 Commands: `runcil toolchain list`, `fetch [--target t | --all]`, `install file…`, `verify`.
 
@@ -504,13 +615,13 @@ Acceptance criteria:
 - With `--offline` and an empty cache, `fetch` fails with a message that names the files to install by hand.
 - Tests use a local HTTP server in the place of the release page.
 
-#### 27. xtask kit: the kit of a host from the Rust distribution
+#### 31. xtask kit: the kit of a host from the Rust distribution
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `build`.
 
 Depends on: "Set up the runcil repository".
 
-Implement `xtask kit --host <triple>` by design/architecture.md, section 6.2. It reads the channel manifest of the pinned Rust release, downloads the components `rustc` and `llvm-tools` for the host, and checks them against the digests of the manifest. It takes `rust-lld`, `llvm-as`, the LLVM shared library where `rust-lld` needs one, and the license files. It keeps the relative paths of the distribution, so that the programs find their library. It writes `kit.json` with the host, the versions of Rust and LLVM, and the path of each program, and packs `kit-<host>.tar.zst`.
+Implement `xtask kit --host <triple>` by design/architecture.md, section 6.2. It reads the channel manifest of the pinned Rust release, downloads the components `rustc` and `llvm-tools` for the host, and checks them against the digests of the manifest. It takes `rust-lld`, `llvm-as`, the LLVM shared library where `rust-lld` needs one, and the license files. It keeps the relative paths of the distribution, so that the programs find their library. Since Rust 1.100 this also holds for macOS: `rust-lld` and `llvm-as` load `libLLVM.dylib` and look for it in `../lib`, so the kit for macOS holds the library too (design/architecture.md, section 6.2). It writes `kit.json` with the host, the versions of Rust and LLVM, and the path of each program, and packs `kit-<host>.tar.zst`.
 
 Hosts: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-apple-darwin`. A kit for hosts with musl is a later issue.
 
@@ -521,13 +632,13 @@ Acceptance criteria:
 - CI builds the four kits and reports their sizes.
 - Each kit assembles and links the two-step sample of the pack tests for all four targets.
 
-#### 28. `runcil build` for the host and for another target
+#### 32. `runcil build` for the host and for another target
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `build`.
 
-Depends on: "rcl-llvm, part 1: IR text for slice 1"; "rcl-toolchain: find, verify and fetch kits and packs"; "xtask kit: the kit of a host from the Rust distribution"; "Packs: bitcode and native parts for the four targets"; "The commands check, fmt, run and version".
+Depends on: "rcl-llvm, part 1: IR text for slice 1"; "rcl-toolchain: find, verify and fetch kits and packs"; "xtask kit: the kit of a host from the Rust distribution"; "Packs: bitcode and native parts for the four targets"; "The commands check, fmt, run and version"; "Packs: the runtime also as native objects".
 
-Implement `build` by design/architecture.md, section 4: check with the profile of the target, write `scenario.ll` into a temporary directory, run `llvm-as`, run `lld` with the flavor and the arguments that `pack.json` gives, and write the program without debug sections. Put these steps into one function of `rcl-llvm`, from a plan and a target to a program in a work directory: `run`, `test` and the conformance harness call the same function. Options: `-o`, `--target os/arch` with `linux/amd64`, `linux/arm64`, `darwin/arm64` and `darwin/amd64`, `--emit plan|llvm-ir|llvm-bc|bin`, `--offline`.
+Implement `build` by design/architecture.md, section 4: check with the profile of the target, write `scenario.ll` into a temporary directory, run `llvm-as`, run `lld` with the flavor and the arguments that `pack.json` gives for the link mode, `link.merged` or `link.objects`, and write the program without debug sections. Put these steps into one function of `rcl-llvm`, from a plan and a target to a program in a work directory: `run`, `test` and the conformance harness call the same function. Options: `-o`, `--target os/arch` with `linux/amd64`, `linux/arm64`, `darwin/arm64` and `darwin/amd64`, `--emit plan|llvm-ir|llvm-bc|bin`, `--link merged|objects`, `--offline`. The default link mode of `build` is `merged`, and the variable `RUNCIL_LINK` sets another default (design/architecture.md, section 4.3).
 
 Nothing in the output depends on the time or on a path of the machine. Write `docs/build.md`: the options, the targets, and the toolchain commands.
 
@@ -537,14 +648,15 @@ Acceptance criteria:
 - On a macOS arm64 runner: programs for `darwin/arm64` and `darwin/amd64` run; a program for `linux/amd64` is built and has the expected file type.
 - Two builds of one scenario give the same bytes.
 - A scenario that uses only `message` gives a program without the symbol of `exec`.
+- A program that is built with `--link objects` gives the same output and exit status as the merged one, and has no symbol of `exec` for a scenario that uses only `message`.
 
-#### 29. `runcil run`: build into the cache and execute
+#### 33. `runcil run`: build into the cache and execute
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `run`, `build`.
 
 Depends on: "`runcil build` for the host and for another target".
 
-Implement `run` by design/architecture.md, section 3. `run` works like `go run`: it checks the scenario with the profile of the host target, builds the program as `build` does, and executes it. `runcil` has no interpreter.
+Implement `run` by design/architecture.md, section 3. `run` works like `go run`: it checks the scenario with the profile of the host target, builds the program with the function that `build` uses, and executes it. Its default link mode is `objects`: a link against the runtime as native objects takes hundredths of a second (design/architecture.md, sections 3.4 and 4.3). `--link merged` and the variable `RUNCIL_LINK` choose the other mode. `runcil` has no interpreter.
 
 The steps: write the IR; compute the key of the build cache, which is the SHA-256 of the text `runcil cache 1`, the SHA-256 of the IR, the digest of the pack, the digest of the kit, and the link mode with the variant of the pack; on a miss, call the build function of `rcl-llvm`; then replace the process with the program (`execve`). The first element of the arguments is `runcil run <path>`. The options of the tool that a program has come next, then the arguments of the scenario.
 
@@ -559,16 +671,16 @@ Acceptance criteria:
 - A change of one literal gives another key. An edit inside a comment that moves no position gives the same key.
 - Twenty runs of a new scenario that start at the same time all succeed, and the cache has one entry.
 - `SIGINT` to the process id that `runcil run` was started with cancels the run of the program, and the exit status is 1.
-- After a `run`, `runcil build -o file` writes the same bytes as the cached program and links nothing.
+- After a `run`, `runcil build --link objects -o file` writes the same bytes as the cached program and links nothing. `runcil build -o file` links a merged program, which is another entry of the cache.
 - With `--offline` and without a kit, `run` fails and names the archives to install.
 
-#### 30. End-to-end test of milestone 1
+#### 34. End-to-end test of milestone 1
 
 Repository: `rnclang/runcil`. Labels: `milestone-1`, `ci`.
 
 Depends on: "`runcil build` for the host and for another target"; "`runcil run`: build into the cache and execute".
 
-Add `examples/hello.rcl` of slice 1 with a parameter, a value, a `message`, an `exec` with a caption and a guard, and an output. A CI job does, with the released binary layout of a full archive: `runcil fmt --check`, `runcil check`, `runcil run`, `runcil build`, `runcil build --target` for one other target, and runs both programs. `run` executes a built program: the program in the build cache after `runcil run` and the file that `runcil build` writes for the host must be the same bytes.
+Add `examples/hello.rcl` of slice 1 with a parameter, a value, a `message`, an `exec` with a caption and a guard, and an output. A CI job does, with the released binary layout of a full archive: `runcil fmt --check`, `runcil check`, `runcil run`, `runcil build`, `runcil build --target` for one other target, and runs both programs. `run` links with `objects` and `build` with `merged`. The job builds the example in both modes and compares the events, apart from times, the output and the exit status of the two programs. The program in the build cache after `runcil run` and the file that `runcil build --link objects` writes for the host must be the same bytes.
 
 Add the size test of design/runtime.md, section 10: the program for one `message` is at most 600 KB on `linux/amd64`.
 
@@ -583,26 +695,28 @@ Acceptance criteria:
 
 Everything that needs no machine: the type system, expressions, functions, templates, and the syntax of the short forms. The cases of the stages `syntax`, `check` and `evaluate` are the measure. The evaluate cases are run as built programs.
 
-#### 31. Conformance harness: the stages syntax, check and evaluate
+#### 35. Conformance harness: the stages syntax, check and evaluate
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `conformance`.
 
 Depends on: "End-to-end test of milestone 1".
 
-Implement `rcl-conformance`: it reads the case files of `rnclang/conformance/`, the directory of the specification submodule, strictly (an unknown key is an error) and runs the stages `syntax`, `check` and `tool` by the README of that directory. The stage `tool` starts `runcil run` with the arguments of each case, on a scenario that prints its parameters as output. This builds a program, as every run does. The stage `evaluate` needs every expression as generated code; it comes with the issue "rcl-llvm, part 2: every expression; evaluate cases in built form". The harness prints one line for each failed case with the file, the name, and the expected and the actual result. A file `conformance/expected-failures.txt` in the runcil repository lists cases that are known to fail; the test fails for a case that fails and is not listed, and for a listed case that passes.
+Implement `rcl-conformance`: it reads the case files of `rnclang/conformance/`, a directory of the pinned files of the specification (`rcl_spec::dir()`), strictly (an unknown key is an error) and runs the stages `syntax`, `check` and `tool` by the README of that directory. The stage `tool` starts `runcil run` with the arguments of each case, on a scenario that prints its parameters as output. This builds a program, as every run does. The stage `evaluate` needs every expression as generated code; it comes with the issue "rcl-llvm, part 2: every expression; evaluate cases in built form". The harness prints one line for each failed case with the file, the name, and the expected and the actual result. A file `conformance/expected-failures.txt` in the runcil repository lists cases that are known to fail; the test fails for a case that fails and is not listed, and for a listed case that passes.
+
+The harness builds with the link mode `objects`.
 
 Acceptance criteria:
 
 - `cargo test -p rcl-conformance` runs every case file of the stages `syntax`, `check` and `tool`.
 - The list of expected failures is empty for slice 1.
 
-#### 32. Port language.md: types, presence, parameters, expressions, pipelines, collections
+#### 36. Port language.md: types, presence, parameters, expressions, pipelines, collections
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`.
 
 Depends on: "Specify slice 1 of the language: language.md and grammar.ebnf".
 
-Port gdx.md, sections 4 to 9 and 11, into `spec/language.md` with the renaming. Rewrite every example that uses an operation without a contract (finding C1 of design/spec-review.md). Extend `grammar.ebnf` to the productions of these sections.
+Port gdx.md, sections 4 to 9 and 11, into `spec/language.md` with the renaming. Rewrite every example that uses an operation without a contract (finding C1 of design/spec-review.md). Extend `grammar.ebnf` to the productions of these sections. Unary minus arrives here, with the rest of arithmetic: slice 1 has none, because a negative literal needs constant folding or a function of the runtime, and both come in this milestone.
 
 Add to CI: every `RCL` code in a document is in `diagnostics.yaml`, and every code of `diagnostics.yaml` is named by a document (finding C10).
 
@@ -611,7 +725,7 @@ Acceptance criteria:
 - The two code checks pass.
 - No example uses `systemd.service`, `h.file`, `h.list`, `ssh.exec` or a session type `http`.
 
-#### 33. Port language.md: strings, block literals, conversion, templates, resources
+#### 37. Port language.md: strings, block literals, conversion, templates, resources
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`.
 
@@ -624,7 +738,7 @@ Acceptance criteria:
 - The sections are complete and the grammar has their productions.
 - The code checks of CI pass.
 
-#### 34. Specify the short forms
+#### 38. Specify the short forms
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`, `sugar`.
 
@@ -641,7 +755,7 @@ Acceptance criteria:
 - Each short form has at least five cases.
 - For each short form, one evaluate or run case shows that the short and the canonical text give the same result.
 
-#### 35. Write format.md: the canonical text
+#### 39. Write format.md: the canonical text
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`, `fmt`.
 
@@ -649,14 +763,14 @@ Depends on: "Specify the short forms"; "Port language.md: strings, block literal
 
 Write `spec/format.md` (finding K1). Rules: indentation of four spaces; spaces around operators, after commas and colons, none inside brackets; at most one empty line, none at the start and one line feed at the end of a file; one empty line between declarations of different kinds and between steps that are blocks; comments keep their line and are indented with their block; string literals, numbers and the order of everything are never changed; a list in brackets that had a line break after its opening bracket keeps one element on each line with a comma after the last.
 
-Rules for the short forms, from the column "Formatter" of design/sugar.md: caption, line limit of 100 columns, at most three properties on a line, a nested block with one entry as a dotted key, two or three fields on a line, a default alias left out, `target.` removed.
+Rules for the short forms, from the column "Formatter" of design/sugar.md: caption, line limit of 100 columns, at most three properties on a line, a nested block with one entry as a dotted key, two or three fields of a nested block on a line, one to three entries of a `values` block on a line, a block with a comment line as a block, a default alias left out, `target.` removed.
 
 Acceptance criteria:
 
 - Every rule has at least one `formatted` case in `conformance/syntax/format.yaml`.
 - The document states that a formatted text is not changed by formatting.
 
-#### 36. Review the grammar for ambiguity
+#### 40. Review the grammar for ambiguity
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`.
 
@@ -669,7 +783,7 @@ Acceptance criteria:
 - The tool reports no source with more than one parse.
 - CI runs the tool.
 
-#### 37. Port the syntax cases
+#### 41. Port the syntax cases
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`, `conformance`.
 
@@ -682,7 +796,7 @@ Acceptance criteria:
 - A table in the pull request lists every dropped case with its reason.
 - All files validate against the case schema.
 
-#### 38. Port the check cases, part 1
+#### 42. Port the check cases, part 1
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`, `conformance`.
 
@@ -695,7 +809,7 @@ Acceptance criteria:
 - All files validate against the case schema.
 - No case uses an operation without a contract.
 
-#### 39. Port the evaluate cases and contracts/functions.yaml
+#### 43. Port the evaluate cases and contracts/functions.yaml
 
 Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`, `conformance`.
 
@@ -707,7 +821,7 @@ Acceptance criteria:
 
 - Each new function has at least four evaluate cases, with an error case where it has one.
 
-#### 40. Values, part 2: float, duration, datetime, bytes, maps, any
+#### 44. Values, part 2: float, duration, datetime, bytes, maps, any
 
 Repository: `rnclang/runtime`. Labels: `milestone-2`, `runtime`.
 
@@ -720,7 +834,7 @@ Acceptance criteria:
 - Unit tests cover the tables of values.md, sections 3 to 10.
 - The shortest text form of a float round-trips for one million random values.
 
-#### 41. Standard functions: text and regular expressions
+#### 45. Standard functions: text and regular expressions
 
 Repository: `rnclang/runtime`. Labels: `milestone-2`, `runtime`.
 
@@ -733,7 +847,7 @@ Acceptance criteria:
 - The evaluate cases `text.yaml` and `regex.yaml` pass.
 - A pattern outside the subset is rejected with `RCL4011`, also when `regex-lite` would accept it.
 
-#### 42. Standard functions: collections, maps, order, numbers, versions, quoting, encoding
+#### 46. Standard functions: collections, maps, order, numbers, versions, quoting, encoding
 
 Repository: `rnclang/runtime`. Labels: `milestone-2`, `runtime`.
 
@@ -745,20 +859,20 @@ Acceptance criteria:
 
 - The evaluate cases `collections.yaml` and `operators.yaml` pass, and the cases of the new functions.
 
-#### 43. Standard functions: conversion, JSON and YAML
+#### 47. Standard functions: conversion, JSON and YAML
 
 Repository: `rnclang/runtime`. Labels: `milestone-2`, `runtime`.
 
 Depends on: "Values, part 2: float, duration, datetime, bytes, maps, any".
 
-Implement `parse`, `convert`, `bind`, `json`, `yaml`, `json.decode` and `yaml.decode` by values.md, sections 10 to 13. JSON: a parser of our own that rejects duplicate keys and keeps integers exact. YAML: the crate `saphyr-parser` for events, and our own construction of values with the limits of values.md, section 18. Decoding against a type gives `RCL6103` with the path of the data.
+Implement `parse`, `convert`, `bind`, `json`, `yaml`, `json.decode` and `yaml.decode` by values.md, sections 10 to 13. JSON: a parser of our own that rejects duplicate keys and keeps integers exact. YAML: the crate `saphyr-parser` for events (confirmed in design/runtime.md, section 2.1), and our own construction of values with the limits of values.md, section 18. Decoding against a type gives `RCL6103` with the path of the data.
 
 Acceptance criteria:
 
 - The evaluate cases `documents.yaml` pass.
 - A program that calls no YAML function has no symbol of the YAML parser.
 
-#### 44. Templates at run time
+#### 48. Templates at run time
 
 Repository: `rnclang/runtime`. Labels: `milestone-2`, `runtime`.
 
@@ -770,7 +884,7 @@ Acceptance criteria:
 
 - Unit tests cover fragments, indentation, separators and empty collections with the examples of language.md. The evaluate cases `templates.yaml` are run by the harness of `rnclang/runcil` against this branch (rule 8 of design/plan.md).
 
-#### 45. Split the value library into the crate rcl-value
+#### 49. Split the value library into the crate rcl-value
 
 Repository: `rnclang/runtime`. Labels: `milestone-2`, `runtime`.
 
@@ -786,7 +900,7 @@ Acceptance criteria:
 - The packs are built from the same sources as before: the size of `rt.bc` changes by less than one percent.
 - One tag of the repository is the revision of the packs and of `rcl-value`.
 
-#### 46. C interface: every operator, function, collection and template service
+#### 50. C interface: every operator, function, collection and template service
 
 Repository: `rnclang/runtime`. Labels: `milestone-2`, `runtime`, `abi`.
 
@@ -796,12 +910,15 @@ Export the rest of the value library. One function for each operator and operand
 
 The interface number stays 1 until the first release.
 
+Give `rcl_param` a pointer to a type description in the place of a type as text that the runtime parses: the kind of the type and the descriptions of its parts, for lists, maps, optional types and records. The text of the type stays, as a field for the help text (design/architecture.md, section 5.6). The module `cli` decodes an option and an argument file by the description.
+
 Acceptance criteria:
 
 - `docs/abi.md` is complete for expressions.
 - The pack test calls each new function once.
+- A parameter of a record type that the scenario declares is bound from an argument file, in a test of the pack.
 
-#### 47. Lexer and parser, part 2: the whole expression and declaration grammar
+#### 51. Lexer and parser, part 2: the whole expression and declaration grammar
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `syntax`.
 
@@ -814,7 +931,7 @@ Acceptance criteria:
 - The ported syntax cases for these constructs pass.
 - The fuzz target of the lexer and one for the parser run ten minutes without a panic.
 
-#### 48. Parser: the short forms
+#### 52. Parser: the short forms
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `syntax`, `sugar`.
 
@@ -826,7 +943,7 @@ Acceptance criteria:
 
 - The syntax cases of the short forms pass.
 
-#### 49. Formatter, part 2: the whole grammar and format.md
+#### 53. Formatter, part 2: the whole grammar and format.md
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `fmt`.
 
@@ -839,7 +956,7 @@ Acceptance criteria:
 - All `formatted` cases pass.
 - The fuzz test runs ten minutes without a finding.
 
-#### 50. Checker, part 2: types, assignability, expected and common types
+#### 54. Checker, part 2: types, assignability, expected and common types
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `check`.
 
@@ -851,7 +968,7 @@ Acceptance criteria:
 
 - The check cases of these sections pass, or are on the list of expected failures with the issue that will remove them.
 
-#### 51. Checker, part 3: presence, nullability and narrowing
+#### 55. Checker, part 3: presence, nullability and narrowing
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `check`.
 
@@ -863,7 +980,7 @@ Acceptance criteria:
 
 - The check cases of these sections pass.
 
-#### 52. Checker, part 4: calls, overloads, pipelines, constants
+#### 56. Checker, part 4: calls, overloads, pipelines, constants
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `check`.
 
@@ -877,7 +994,7 @@ Acceptance criteria:
 - A fuzz test generates well-typed constant expressions and asserts that `rcl-fold` never meets a value whose kind differs from the checked type.
 - The plan of `values:` with `a: 1 + 2` holds the literal 3, and with `RUNCIL_FOLD=off` it holds the addition.
 
-#### 53. Checker, part 5: templates, tests, resources; `runcil test`
+#### 57. Checker, part 5: templates, tests, resources; `runcil test`
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `check`.
 
@@ -890,7 +1007,7 @@ Acceptance criteria:
 - The check cases `templates.yaml` pass.
 - The tests of a module are checked and not run: a test with a wrong type of `expect` is an error of the check.
 
-#### 54. rcl-eval, part 2: every expression
+#### 58. rcl-eval, part 2: every expression
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `run`, `obsolete`.
 
@@ -902,7 +1019,7 @@ Acceptance criteria:
 
 - None. Close this issue.
 
-#### 55. rcl-llvm, part 2: every expression; evaluate cases in built form
+#### 59. rcl-llvm, part 2: every expression; evaluate cases in built form
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `build`.
 
@@ -910,7 +1027,7 @@ Depends on: "Checker, part 5: templates, tests, resources; `runcil test`"; "C in
 
 Extend the generator to every expression node. Loops stay in the runtime: `collect`, sections and `match` values call `rcl_collect`, `rcl_match` and the template services with functions of the module.
 
-Extend the harness: for the stage `evaluate`, compile all cases of a file into one program, one scenario function for each case, and run the program once for each case with the case index and the arguments in the typed notation on standard input. Run the evaluate cases a second time with `RUNCIL_FOLD=off`: the outputs must equal those with folding (design/architecture.md, section 3.5). Extend the plan types and `spec/plan.md` where a node is still missing (constraint B3).
+Extend the harness: for the stage `evaluate`, compile all cases of a file into one program, one scenario function for each case, and run the program once for each case with the case index and the arguments in the typed notation on standard input. The harness links with `objects`; the issue "Link modes merged and objects; measure the link of the full runtime" adds the runs with `merged`. Run the evaluate cases a second time with `RUNCIL_FOLD=off`: the outputs must equal those with folding (design/architecture.md, section 3.5). Extend the plan types and `spec/plan.md` where a node is still missing (constraint B3).
 
 Acceptance criteria:
 
@@ -919,13 +1036,13 @@ Acceptance criteria:
 - The evaluate cases give the same outputs with folding turned off.
 - A nightly job compiles 1,000 random well-typed expressions into one program and compares the kind of each result with its checked type.
 
-#### 56. `runcil test`: build and run the template tests
+#### 60. `runcil test`: build and run the template tests
 
 Repository: `rnclang/runcil`. Labels: `milestone-2`, `tool`.
 
 Depends on: "rcl-llvm, part 2: every expression; evaluate cases in built form".
 
-Implement `runcil test` by tool.md and design/architecture.md, section 10.1. For the given files, `rcl-llvm` writes one test program: one function for each `test`, which renders the template with the input, compares the result with the expected value by the rule of `==`, and reports the file, the position and the name of a test that failed. `runcil` builds the program through the build cache and executes it. The exit status is 0 if all tests passed, 1 if one failed, 2 for an invalid command line, and 3 if a file has errors. The tests of imported modules are not run.
+Implement `runcil test` by tool.md and design/architecture.md, section 10.1. For the given files, `rcl-llvm` writes one test program: one function for each `test`, which renders the template with the input, compares the result with the expected value by the rule of `==`, and reports the file, the position and the name of a test that failed. `runcil` builds the program through the build cache, with the link mode `objects` unless `--link` says otherwise, and executes it. The exit status is 0 if all tests passed, 1 if one failed, 2 for an invalid command line, and 3 if a file has errors. The tests of imported modules are not run.
 
 Acceptance criteria:
 
@@ -937,7 +1054,7 @@ Acceptance criteria:
 
 The rules around a step, and modules. From here on the run cases are the measure. They are run as built programs, through the world protocol.
 
-#### 57. Port execution.md and the language text on steps and control
+#### 61. Port execution.md and the language text on steps and control
 
 Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`.
 
@@ -950,13 +1067,13 @@ Acceptance criteria:
 - A run case shows a group with `allowFail` whose failure lets the run go on, and one with `timeout`.
 - language.md has no second table of policy defaults.
 
-#### 58. operations.md: sleep, fail, sh, probe, creates and removes
+#### 62. operations.md: sleep, fail, sh, probe, creates and removes
 
 Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`.
 
 Depends on: "Contracts and operations of slice 1: message and exec".
 
-Port operations.md of godexer, sections 3.6, 3.7, 5, 6 and 7, and gdx.md, section 12.11, on scripts. The variables of a script are `rcl_1`, `rcl_2`.
+Port operations.md of godexer, sections 3.6, 3.7, 5, 6 and 7, and gdx.md, section 12.11, on scripts. Add `stdin` to the contract of `exec`, with its rules of section 3.2: a `string` or `bytes`; a stream comes with network.md. Slice 1 left `stdin`, `creates` and `removes` out, and all three come back here. The variables of a script are `rcl_1`, `rcl_2`.
 
 Add `probe` (design/sugar.md, section 4): it has the arguments of `exec` without `okCodes` and `readOnly`; it is performed as an `exec` with `readOnly: true` that accepts every exit code; its result has the fields of `exec` and `ok`, a `bool` that is true for the exit code 0. A dry run performs it. Add the contract key that marks an operation as another form of `exec`.
 
@@ -964,8 +1081,9 @@ Acceptance criteria:
 
 - Contracts of `sleep`, `fail`, `sh` and `probe` are in `core.yaml`.
 - Run cases for `probe`: exit code 0, another code, a program that is not found.
+- Run cases for `stdin`, `creates` and `removes` of `exec`.
 
-#### 59. Port the language text on modules; one import statement
+#### 63. Port the language text on modules; one import statement
 
 Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`.
 
@@ -979,7 +1097,7 @@ Acceptance criteria:
 - A syntax case shows that `include x:` is an error with the code for a reserved name.
 - A syntax case shows the same error for `embed "./x.rcl":` as a statement, and another one accepts `embed` in a `type` declaration and in a `params` block.
 
-#### 60. Port events.md; add the event output
+#### 64. Port events.md; add the event output
 
 Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`.
 
@@ -992,7 +1110,7 @@ Acceptance criteria:
 - The example of the document has an `output` event.
 - README.md no longer says that the format is not fixed.
 
-#### 61. Specify the world protocol for built programs
+#### 65. Specify the world protocol for built programs
 
 Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`, `conformance`.
 
@@ -1005,7 +1123,7 @@ Acceptance criteria:
 - The document has one complete exchange for a run case with two calls and a wait.
 - It names no implementation language.
 
-#### 62. Port the run and check cases of execution, processes and modules
+#### 66. Port the run and check cases of execution, processes and modules
 
 Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`, `conformance`.
 
@@ -1018,20 +1136,20 @@ Acceptance criteria:
 - All files validate against the case schema.
 - The pull request lists every case that was changed by hand, with the reason.
 
-#### 63. Write runtime-contract.md, first version
+#### 67. Write runtime-contract.md, first version
 
 Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`.
 
 Depends on: "Port execution.md and the language text on steps and control"; "operations.md: sleep, fail, sh, probe, creates and removes".
 
-Write `spec/runtime-contract.md` by design/backends.md, section 4: the table of services with the document that defines each, the levels 1 to 3 with the optional parts, and the closed list of capabilities (finding X4). Move every fact about an operation that an engine needs into the contract files, as new keys: `changed` after a success (`false`, `null` or `computed`), `repeatable`, and `form` for an operation that is another form of `exec` (constraint B5).
+Write `spec/runtime-contract.md` by design/backends.md, section 4: the table of services with the document that defines each, the levels 1 to 3 with the optional parts, and the closed list of capabilities (finding X4). Move every fact about an operation that an engine needs into the contract files, as new keys: `changed` after a success (`false`, `null` or `computed`), and `form` for an operation that is another form of `exec` (constraint B5).
 
 Acceptance criteria:
 
 - For each operation of `core.yaml`, the contract answers: what does a dry run do, what is `changed` after a success, is it safe to perform again.
 - The document names no symbol of an implementation (constraint B10).
 
-#### 64. Engine, part 2: policies, tries, deadline, conditions, output
+#### 68. Engine, part 2: policies, tries, deadline, conditions, output
 
 Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `engine`.
 
@@ -1039,12 +1157,15 @@ Depends on: "Engine, part 1: a sequence of steps".
 
 Implement execution.md, section 3: the evaluation of policies, tries with `attempts`, `delay`, `backoff` and `maxDelay`, the categories of `retryOn`, `recovery`, `failedWhen`, `changedWhen`, `allowFail`, and the deadline of `timeout`. The clock is the one that the engine was given, so a test does not wait.
 
+The step table gets its optional parts as a list of properties, each with a key from `abi.json`, a position and a function, in the place of one word for each part: guard, description, output and the policies now, `each` later (design/architecture.md, section 5.6).
+
 Acceptance criteria:
 
 - The run cases of policies pass with a scripted clock.
 - The waits between tries equal the table of execution.md, section 3.2.
+- `abi.json` lists the property keys, and the pack test builds a step with a policy.
 
-#### 65. Engine, part 3: hooks, groups, selection, handlers, modules
+#### 69. Engine, part 3: hooks, groups, selection, handlers, modules
 
 Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `engine`.
 
@@ -1056,7 +1177,7 @@ Acceptance criteria:
 
 - The run cases `handlers.yaml`, `modules.yaml` and `skip.yaml` pass, run by the harness of `rnclang/runcil` against this branch (rule 8 of design/plan.md).
 
-#### 66. Engine, part 4: repetition, concurrency, failure limits
+#### 70. Engine, part 4: repetition, concurrency, failure limits
 
 Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `engine`.
 
@@ -1069,7 +1190,7 @@ Acceptance criteria:
 - The run cases with `interleaved` pass.
 - A test runs 200 iterations with `concurrency: 16` under the thread sanitizer of the nightly toolchain, in a CI job that may fail without blocking.
 
-#### 67. Engine, part 5: cancellation and signals
+#### 71. Engine, part 5: cancellation and signals
 
 Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `engine`.
 
@@ -1082,32 +1203,32 @@ Acceptance criteria:
 - The run cases with `cancelAt` pass.
 - A test sends `SIGINT` to a program that runs `sleep 60` in a child and finds no process left after one second.
 
-#### 68. Processes complete: environment, working directory, input, creates and removes
+#### 72. Processes complete: environment, working directory, input, creates and removes
 
 Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `host`.
 
 Depends on: "The machine interface, `local`, and the operations message and exec".
 
-Complete `exec` on `local`: `env` with the rules for names, `workdir`, `stdin` from a string or from bytes with a writer thread, `creates` and `removes` with the check by `stat`, and the `output` events when the sink asks for them.
+Complete `exec` on `local`: `env` with the rules for names, which removes the guard that failed every `env` with `RCL4005`, `workdir`, `stdin` from a string or from bytes with a writer thread, `creates` and `removes` with the check by `stat`, and the `output` events when the sink asks for them.
 
 Acceptance criteria:
 
 - The run cases `processes.yaml` pass.
 - A process that does not read its input does not block the engine.
 
-#### 69. The JSON event sink
+#### 73. The JSON event sink
 
 Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `events`.
 
 Depends on: "Events and the text sink"; "Engine, part 3: hooks, groups, selection, handlers, modules".
 
-Implement the second sink of the module `event`: the stream of events.md, one JSON object on each line, with redaction by the marks of the step tables. The option `--events json` of the module `cli` selects it; `--verbose` asks the text sink for process output.
+Implement the second sink of the module `event`: the stream of events.md, one JSON object on each line, with redaction by the marks of the step tables. The option `--events json` of the module `cli` selects it; `--verbose` asks the text sink for process output, and for one line for each step that its guard skipped: `skipped`, the name of the operation and the position.
 
 Acceptance criteria:
 
 - A golden test compares the stream of a run with a group, a repeated step, a retry and a failure, with a fixed clock.
 
-#### 70. The scripted host and the world protocol
+#### 74. The scripted host and the world protocol
 
 Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `conformance`.
 
@@ -1120,23 +1241,7 @@ Acceptance criteria:
 - A test program built with the test pack passes five run cases that a Rust test drives over pipes.
 - The symbols of the module are absent from the normal pack.
 
-#### 71. Packs: the runtime also as native objects
-
-Repository: `rnclang/runtime`. Labels: `milestone-3`, `runtime`, `build`.
-
-Depends on: "Packs: bitcode and native parts for the four targets".
-
-Extend `xtask pack`: put the static library that the build of `rcl-rt-pack` writes into the pack as `rt.a`. It holds the same runtime as `rt.bc`, as native objects, with one section for each function and each data item. `pack.json` gets two lists of arguments for the linker: `link.merged`, which names `rt.bc`, and `link.objects`, which names `rt.a` (design/architecture.md, section 4.3).
-
-In a measurement with a small runtime, a link against native objects took 0.01 seconds of processor time, and a link that merges bitcode one to three seconds, for programs of the same size. `runcil run` builds a program on every change of a scenario, so the time of a link matters.
-
-Acceptance criteria:
-
-- The two-step sample links and runs in both modes, for every target that the runner can run.
-- The symbol test for an unused operation passes in both modes.
-- CI reports the size of `rt.a` and of the pack archive.
-
-#### 72. Parser and checker: steps, results, policies, hooks, groups, repetition, selection, handlers
+#### 75. Parser and checker: steps, results, policies, hooks, groups, repetition, selection, handlers
 
 Repository: `rnclang/runcil`. Labels: `milestone-3`, `check`.
 
@@ -1148,7 +1253,7 @@ Acceptance criteria:
 
 - The check cases `execution.yaml`, `processes.yaml` and `handlers.yaml` pass.
 
-#### 73. Checker: modules, imports, forwarding, the project loader
+#### 76. Checker: modules, imports, forwarding, the project loader
 
 Repository: `rnclang/runcil`. Labels: `milestone-3`, `check`.
 
@@ -1161,7 +1266,7 @@ Acceptance criteria:
 - The check cases `modules.yaml` pass.
 - A path that leaves the project root is `RCL2106`.
 
-#### 74. Checker: defaults, one item for a list, output fields through the result
+#### 77. Checker: defaults, one item for a list, output fields through the result
 
 Repository: `rnclang/runcil`. Labels: `milestone-3`, `check`, `sugar`.
 
@@ -1174,7 +1279,7 @@ Acceptance criteria:
 - The check cases of S6, S7 and S9 pass.
 - The plans of a short source and of its canonical source are equal apart from positions.
 
-#### 75. rcl-interp and rcl-llvm, part 3: every kind of step, and modules
+#### 78. rcl-interp and rcl-llvm, part 3: every kind of step, and modules
 
 Repository: `rnclang/runcil`. Labels: `milestone-3`, `run`, `build`.
 
@@ -1188,7 +1293,7 @@ Acceptance criteria:
 
 - `examples/` gets a scenario with a module, a repeated group and a handler. CI runs it with `runcil run` and compares its event stream and its output with golden files, apart from times.
 
-#### 76. Conformance harness: the run stage, in the process and with built programs
+#### 79. Conformance harness: the run stage, in the process and with built programs
 
 Repository: `rnclang/runcil`. Labels: `milestone-3`, `conformance`.
 
@@ -1198,13 +1303,15 @@ Extend `rcl-conformance` to the stage `run`. The harness compiles all cases of a
 
 A case is not run in the process of the harness. `runcil` does not load the runtime, and a case is run as a user runs a scenario: as a built program.
 
+The harness links with `objects`. The issue "Link modes merged and objects; measure the link of the full runtime" adds the runs with `merged`.
+
 Acceptance criteria:
 
 - All ported run cases pass on `linux/amd64`, on every pull request.
 - One case file costs one link.
 - The job reports its elapsed time. Above ten minutes, the case files are built in parallel.
 
-#### 77. `--events json`, `--verbose` and progress on a terminal
+#### 80. `--events json`, `--verbose` and progress on a terminal
 
 Repository: `rnclang/runcil`. Labels: `milestone-3`, `tool`.
 
@@ -1216,26 +1323,29 @@ Acceptance criteria:
 
 - An integration test compares the JSON stream of `runcil run` for one scenario with a golden file, apart from times.
 
-#### 78. Link modes merged and objects; measure the link of the full runtime
+#### 81. Link modes merged and objects; measure the link of the full runtime
 
 Repository: `rnclang/runcil`. Labels: `milestone-3`, `build`.
 
 Depends on: "Packs: the runtime also as native objects"; "Conformance harness: the run stage, in the process and with built programs".
 
-Add the option `--link merged|objects` to `build`, `run` and `test`, with `merged` as the default, and the variable `RUNCIL_LINK`. The mode is part of the key of the build cache.
+The option `--link` and its defaults exist since milestone 1: `objects` for `run`, `test` and the harness, `merged` for `build`. This issue holds the two modes to the same behavior and measures them with the full runtime (design/architecture.md, section 4.3).
 
-Add a CI job on a Linux runner. It builds the three sample programs of design/runtime.md, section 10, in both modes with an empty cache. It writes into the job summary and into `docs/measurements.md`: the elapsed time and the processor time of the link, and the size of each program.
+Add a CI job that runs the conformance cases of `evaluate` and `run` with `RUNCIL_LINK=merged`: all of them every night and on a release tag, and a sample of 40 run cases on every pull request.
+
+Add a second job on a Linux runner. It builds the three sample programs of design/runtime.md, section 10, in both modes with an empty cache. It writes into the job summary and into `docs/measurements.md`: the elapsed time and the processor time of each link, and the size of each program.
 
 Acceptance criteria:
 
-- The run cases of one case file pass in both modes.
-- The numbers are in the pull request, with a note for the owner: which mode is the default is the owner's decision (design/architecture.md, section 3.4). The default stays `merged` in this pull request.
+- The nightly job passes with all cases in `merged`.
+- A case that passes in one mode and fails in the other fails CI, and the report names the mode.
+- The numbers of both modes are in `docs/measurements.md`.
 
 ### Milestone 4: the local machine
 
 Files, secrets and the first state operations. The composed operations are written in Runcil and live in the specification repository.
 
-#### 79. operations.md: file, directory, link and the fs operations
+#### 82. operations.md: file, directory, link and the fs operations
 
 Repository: `rnclang/rnclang`. Labels: `milestone-4`, `spec`.
 
@@ -1251,7 +1361,7 @@ Acceptance criteria:
 - The section on `file` gives the order for a new file: private, content, owner and group, mode, replace.
 - Run cases cover every row of those tables.
 
-#### 80. Port secrets.md; add prompt, prompt.secret, random.string and the record run
+#### 83. Port secrets.md; add prompt, prompt.secret, random.string and the record run
 
 Repository: `rnclang/rnclang`. Labels: `milestone-4`, `spec`.
 
@@ -1259,7 +1369,7 @@ Depends on: "Port execution.md and the language text on steps and control".
 
 Port secrets.md and gdx.md, section 24. The environment variable of a secret is `RUNCIL_SECRET_` and the name. Add one source for a program, next to `--secret-env` and `--secret-file`: `--secret-fd name=N` reads the value from the open file descriptor `N` to its end. State that the variables `RUNCIL_SECRET_…` are not passed on to the processes of a scenario. In the part of section 24.4 about files, replace "final permissions from the moment it holds the content" by the rule of operations.md: a new file is readable by the user of the session only, until it has its owner, its group and its mode.
 
-Add to operations.md: `prompt` with the primary argument `text`, `default` and `allowEmpty`, output `string`; `prompt.secret` with `text`, `confirm` and `default`, output sensitive. Both read a line from the terminal of the program; without a terminal they give the default or fail with the new code `RCL5009 NoTerminal`. A dry run performs both. `random.string` with `length` (1 to 4096) and `alphabet` (default: letters and digits), output sensitive; a dry run gives an unknown output.
+Add to operations.md: `prompt` with the primary argument `text`, `default` and `allowEmpty`, output `string`; `prompt.secret` with `text`, `confirm` and `default`, output sensitive. Both read a line from the terminal of the program; without a terminal they give the default or fail with the new code `RCL5009 NoTerminal`. A dry run performs both. `random.string` with `length` (1 to 4096) and `alphabet` (default: letters and digits), output sensitive; a dry run gives an unknown output. Add its argument `path`, by design/spec-review.md, section 5.4, for a value that must be the same in every run: with `path` the operation works on the target; if the file exists, its content without the line feed at its end is the value and `changed` is `false`; if not, the value is made and written with one line feed, and `changed` is `true`. An empty file counts as absent. The file is made with the mode `0o600` for the user of the session, and `owner`, `group` and `mode` change that by the rules of `file`. It is created in one step and never replaced. A dry run reads a file that exists; for one that does not, it writes nothing, the step is planned, and the output is unknown.
 
 Add the predeclared record `run` to language.md: `started`, a `datetime`, and `id`, a `string`.
 
@@ -1267,8 +1377,9 @@ Acceptance criteria:
 
 - Contracts and cases for the three operations.
 - A check case shows that the output of `prompt.secret` is rejected in `message`.
+- Run cases for `random.string` with `path`: a file that exists, one that does not, and a dry run of each.
 
-#### 81. How a module is an operation; the layout of std/
+#### 84. How a module is an operation; the layout of std/
 
 Repository: `rnclang/rnclang`. Labels: `milestone-4`, `spec`, `std`.
 
@@ -1278,11 +1389,14 @@ Add to language.md the rules of design/extensions.md, section 3.1: a manifest ma
 
 Define the layout `std/prelude/` for the composed operations of the prelude, with one manifest, and `std/<name>/` for each standard package.
 
+An operation that is a module is listed in a profile only if every operation that its module can reach is in that profile. A check of the specification repository holds this for each profile, so that `RCL2104` is always reported at the invocation in the scenario.
+
 Acceptance criteria:
 
 - `std/prelude/package.yaml` exists and validates against a schema that this issue adds.
+- The check fails for a profile that lists `package` and not `exec`.
 
-#### 82. operations.md: facts, package, service, user
+#### 85. operations.md: facts, package, service, user
 
 Repository: `rnclang/rnclang`. Labels: `milestone-4`, `spec`, `std`.
 
@@ -1299,7 +1413,7 @@ Acceptance criteria:
 - The run cases `state.yaml` and `facts.yaml` are ported and extended: each new argument and each new operation has cases for 'nothing to do', 'changes' and one failure.
 - Each module in `std/prelude/` is at most 120 lines.
 
-#### 83. operations.md: file.line and file.block
+#### 86. operations.md: file.line and file.block
 
 Repository: `rnclang/rnclang`. Labels: `milestone-4`, `spec`, `std`.
 
@@ -1317,7 +1431,7 @@ Acceptance criteria:
 
 - Run cases: the line is there, is not there, replaces a match; the block is new, is changed, is equal; a file that does not exist, without `create` (a failure) and with it (the file is made with the given owner, group and mode).
 
-#### 84. local: stat, list, read, write, remove, link, owners and groups
+#### 87. local: stat, list, read, write, remove, link, owners and groups
 
 Repository: `rnclang/runtime`. Labels: `milestone-4`, `runtime`, `host`.
 
@@ -1331,20 +1445,20 @@ Acceptance criteria:
 - After every failure the target is unchanged and no temporary file is left.
 - A test writes a file with a group and the mode `0o640` into a directory with the set-group-ID bit and another group. A hook between the steps asserts that the new file has no permission bit for group or others until it has the requested group.
 
-#### 85. Operations: file, fs.read, fs.bytes, fs.stat, fs.list, directory, link
+#### 88. Operations: file, fs.read, fs.bytes, fs.stat, fs.list, directory, link
 
 Repository: `rnclang/runtime`. Labels: `milestone-4`, `runtime`.
 
 Depends on: "local: stat, list, read, write, remove, link, owners and groups"; "operations.md: file, directory, link and the fs operations".
 
-Implement the operations against the machine interface, each with its compare function for a dry run. Generate the constant facts of each operation (sinks, capabilities, `changed`, `repeatable`) from `core.yaml` in a build script; the engine reads these and has no list of operation names (constraint B5).
+Implement the operations against the machine interface, each with its compare function for a dry run. Generate the constant facts of each operation (sinks, capabilities, `changed`) from `core.yaml` in a build script; the engine reads these and has no list of operation names (constraint B5).
 
 Acceptance criteria:
 
 - The run cases of these operations pass, run by the harness of `rnclang/runcil` against this branch (rule 8 of design/plan.md).
 - A search of the engine module finds no operation name in a string.
 
-#### 86. Secrets: wiped memory, sources, redaction marks
+#### 89. Secrets: wiped memory, sources, redaction marks
 
 Repository: `rnclang/runtime`. Labels: `milestone-4`, `runtime`, `secrets`.
 
@@ -1358,20 +1472,21 @@ Acceptance criteria:
 - All secrets that cannot be obtained are reported together, and the program ends with 2.
 - A secret that is given with `--secret-fd` reaches the program. A process of the scenario sees no variable whose name starts with `RUNCIL_SECRET_`.
 
-#### 87. Operations: prompt, prompt.secret, random.string; the record run
+#### 90. Operations: prompt, prompt.secret, random.string; the record run
 
 Repository: `rnclang/runtime`. Labels: `milestone-4`, `runtime`.
 
 Depends on: "Secrets: wiped memory, sources, redaction marks".
 
-Implement the three operations. Reading from the terminal opens `/dev/tty`; a secret is read without echo. `random.string` reads the random source of the system. The engine provides `run.started` and `run.id`; the id is the start time in UTC as `YYYYMMDDTHHMMSSZ`, a hyphen, and eight hexadecimal digits.
+Implement the three operations. Reading from the terminal opens `/dev/tty`; a secret is read without echo. `random.string` reads the random source of the system. With `path` it reads the file through the machine of its target, or makes the value and creates the file with exclusive creation; if the file appeared in between, it reads that value. The engine provides `run.started` and `run.id`; the id is the start time in UTC as `YYYYMMDDTHHMMSSZ`, a hyphen, and eight hexadecimal digits.
 
 Acceptance criteria:
 
 - Tests drive the prompts through a pseudo terminal.
 - Without a terminal and without a default, `prompt` fails with `RCL5009`.
+- Two runs of a scenario with `random.string` and `path` give the same value, and the second reports no change.
 
-#### 88. Checker: secrets, levels, sinks, expose, sensitive
+#### 91. Checker: secrets, levels, sinks, expose, sensitive
 
 Repository: `rnclang/runcil`. Labels: `milestone-4`, `check`.
 
@@ -1384,20 +1499,20 @@ Acceptance criteria:
 - The check cases of secrets pass.
 - The plan holds no value of a secret.
 
-#### 89. Operations that are modules: std/prelude compiled into runcil
+#### 92. Operations that are modules: std/prelude compiled into runcil
 
 Repository: `rnclang/runcil`. Labels: `milestone-4`, `check`, `std`.
 
 Depends on: "Checker: secrets, levels, sinks, expose, sensitive"; "How a module is an operation; the layout of std/"; "operations.md: facts, package, service, user".
 
-Read `std/prelude/package.yaml` and its modules from the specification submodule at build time and compile them into the binary. The checker binds an invocation of such an operation against the parameters of its module. The engine gets a flag on the invocation that makes it one step in the events. The LLVM backend treats it as a module invocation (constraint B7).
+Read `std/prelude/package.yaml` and its modules from the pinned files of the specification (`rnclang/std/prelude/`) at build time and compile them into the binary. The checker binds an invocation of such an operation against the parameters of its module. The engine gets a flag on the invocation that makes it one step in the events. The LLVM backend treats it as a module invocation (constraint B7).
 
 Acceptance criteria:
 
 - The run cases `state.yaml` and `facts.yaml` pass.
 - A built program that uses `package` only has no code of the module of `user`.
 
-#### 90. Secrets and the project manifest in `runcil run`
+#### 93. Secrets and the project manifest in `runcil run`
 
 Repository: `rnclang/runcil`. Labels: `milestone-4`, `tool`.
 
@@ -1417,7 +1532,7 @@ Acceptance criteria:
 
 Check mode and diffs.
 
-#### 91. Port dry-run.md and its cases
+#### 94. Port dry-run.md and its cases
 
 Repository: `rnclang/rnclang`. Labels: `milestone-5`, `spec`.
 
@@ -1430,7 +1545,7 @@ Acceptance criteria:
 - Each operation of the prelude has a row in the table of section 2.
 - New cases: a `file.line` that would change a file shows a diff; a `prompt` answers in a dry run.
 
-#### 92. The dry-run mode: unknown values, states of a step, handlers
+#### 95. The dry-run mode: unknown values, states of a step, handlers
 
 Repository: `rnclang/runtime`. Labels: `milestone-5`, `runtime`, `engine`.
 
@@ -1443,7 +1558,7 @@ Acceptance criteria:
 - The dry-run cases pass, run by the harness of `rnclang/runcil` against this branch (rule 8 of design/plan.md).
 - The execution function of the engine has no test for the mode outside the calls of the mode interface.
 
-#### 93. The report of a dry run, with diffs
+#### 96. The report of a dry run, with diffs
 
 Repository: `rnclang/runtime`. Labels: `milestone-5`, `runtime`, `events`.
 
@@ -1455,7 +1570,7 @@ Acceptance criteria:
 
 - A golden test compares the report for a scenario with a changed file, an unknown guard and a handler.
 
-#### 94. Unknown values in rcl-eval and rcl-llvm; `--dry-run`
+#### 97. Unknown values in rcl-eval and rcl-llvm; `--dry-run`
 
 Repository: `rnclang/runcil`. Labels: `milestone-5`, `run`, `build`.
 
@@ -1474,7 +1589,7 @@ Acceptance criteria:
 
 The linter, and the packages that the real tasks need most.
 
-#### 95. Advice codes RCL7001 to RCL7014
+#### 98. Advice codes RCL7001 to RCL7014
 
 Repository: `rnclang/rnclang`. Labels: `milestone-6`, `spec`, `lint`.
 
@@ -1486,7 +1601,7 @@ Acceptance criteria:
 
 - Each code has at least one case that reports it and one that does not.
 
-#### 96. rcl-lint: the framework and the rules that need the tree
+#### 99. rcl-lint: the framework and the rules that need the tree
 
 Repository: `rnclang/runcil`. Labels: `milestone-6`, `lint`.
 
@@ -1499,7 +1614,7 @@ Acceptance criteria:
 - The lint cases of these rules pass.
 - `runcil lint` on a file that does not pass the check reports the errors and the advice of these rules.
 
-#### 97. rcl-lint: the rules that need the check
+#### 100. rcl-lint: the rules that need the check
 
 Repository: `rnclang/runcil`. Labels: `milestone-6`, `lint`.
 
@@ -1511,7 +1626,7 @@ Acceptance criteria:
 
 - The lint cases of these rules pass.
 
-#### 98. std/apt and std/yum: repositories and keys
+#### 101. std/apt and std/yum: repositories and keys
 
 Repository: `rnclang/rnclang`. Labels: `milestone-6`, `spec`, `std`.
 
@@ -1526,7 +1641,7 @@ Acceptance criteria:
 - Run cases for both packages: new, equal, changed.
 - The modules use `file` only, so a dry run shows diffs.
 
-#### 99. std/systemd and std/openssh: unit files and authorized keys
+#### 102. std/systemd and std/openssh: unit files and authorized keys
 
 Repository: `rnclang/rnclang`. Labels: `milestone-6`, `spec`, `std`.
 
@@ -1541,13 +1656,13 @@ Acceptance criteria:
 - Run cases for each operation: nothing to do, changes, and a user that does not exist.
 - A run case adds the first key of a user who has no `authorized_keys` file, and one adds a second key and keeps the first.
 
-#### 100. Standard packages: imports that start with std/
+#### 103. Standard packages: imports that start with std/
 
 Repository: `rnclang/runcil`. Labels: `milestone-6`, `check`, `std`.
 
 Depends on: "Operations that are modules: std/prelude compiled into runcil"; "std/apt and std/yum: repositories and keys"; "std/systemd and std/openssh: unit files and authorized keys".
 
-Resolve an import path that starts with `std/` to a package that is compiled into the binary from `std/<name>/` of the specification submodule. Its operations stand behind the alias. `defaults for apt.repository:` works. Rule 7014 of the linter and the error for an unknown package apply.
+Resolve an import path that starts with `std/` to a package that is compiled into the binary from `std/<name>/` of the pinned files of the specification. Its operations stand behind the alias. `defaults for apt.repository:` works. Rule 7014 of the linter applies. An import of `std/<name>` that names no standard package is `RCL2102 PackageNotAvailable`, at the path.
 
 Acceptance criteria:
 
@@ -1558,7 +1673,7 @@ Acceptance criteria:
 
 Sessions, the target, inventories, and the first release. The MVP ends with this milestone.
 
-#### 101. sessions.md: the target, `on`, sessions without a declaration; local, sudo, ssh
+#### 104. sessions.md: the target, `on`, sessions without a declaration; local, sudo, ssh
 
 Repository: `rnclang/rnclang`. Labels: `milestone-7`, `spec`.
 
@@ -1575,7 +1690,7 @@ Acceptance criteria:
 - A run case shows one module that runs on `local`, through `sudo` and through `ssh`, with equal `calls` apart from the machine.
 - A check case shows `RCL2006` for a value named `sudo`.
 
-#### 102. inventory.md: types, file, selection, the wrapper
+#### 105. inventory.md: types, file, selection, the wrapper
 
 Repository: `rnclang/rnclang`. Labels: `milestone-7`, `spec`.
 
@@ -1592,7 +1707,7 @@ Acceptance criteria:
 - The wrapper is given as Runcil source in the document.
 - Run cases: three hosts with one unreachable; `--limit` with a group and an exclusion; a parameter from `vars`.
 
-#### 103. host::posix: the scripts and the framing
+#### 106. host::posix: the scripts and the framing
 
 Repository: `rnclang/runtime`. Labels: `milestone-7`, `runtime`, `host`.
 
@@ -1607,7 +1722,7 @@ Acceptance criteria:
 - The machine tests of the file and process calls pass against the three shells.
 - A test asserts that the command line of every call is one fixed text.
 
-#### 104. host::sudo
+#### 107. host::sudo
 
 Repository: `rnclang/runtime`. Labels: `milestone-7`, `runtime`, `host`.
 
@@ -1619,7 +1734,7 @@ Acceptance criteria:
 
 - Tests in a container with a real `sudo`: without a password, with a password, a wrong password, a user that may not use `sudo`.
 
-#### 105. host::ssh with russh
+#### 108. host::ssh with russh
 
 Repository: `rnclang/runtime`. Labels: `milestone-7`, `runtime`, `host`.
 
@@ -1637,7 +1752,7 @@ Acceptance criteria:
 - A program without an `ssh` session has no symbol of `russh`, `tokio` or `ring`.
 - The size test: the sample with `ssh` and `sudo` is at most 3.5 MB.
 
-#### 106. Sessions in the engine: targets, opening, sharing, closing, lost connections
+#### 109. Sessions in the engine: targets, opening, sharing, closing, lost connections
 
 Repository: `rnclang/runtime`. Labels: `milestone-7`, `runtime`, `engine`.
 
@@ -1649,7 +1764,7 @@ Acceptance criteria:
 
 - The run cases `sessions.yaml` and the remaining recovery cases pass, run by the harness of `rnclang/runcil` against this branch (rule 8 of design/plan.md).
 
-#### 107. The machine test matrix
+#### 110. The machine test matrix
 
 Repository: `rnclang/runtime`. Labels: `milestone-7`, `runtime`, `ci`.
 
@@ -1662,7 +1777,7 @@ Acceptance criteria:
 - One test function for each rule of operations.md about processes and files, run four times.
 - A difference between two machines fails CI with the name of the rule.
 
-#### 108. Checker and backends: sessions and targets
+#### 111. Checker and backends: sessions and targets
 
 Repository: `rnclang/runcil`. Labels: `milestone-7`, `check`, `run`, `build`.
 
@@ -1675,7 +1790,7 @@ Acceptance criteria:
 - The check cases `sessions.yaml` pass.
 - The run cases of sessions pass.
 
-#### 109. Inventory in `runcil run`: selection, the wrapper, connection options
+#### 112. Inventory in `runcil run`: selection, the wrapper, connection options
 
 Repository: `rnclang/runcil`. Labels: `milestone-7`, `tool`.
 
@@ -1688,13 +1803,13 @@ Acceptance criteria:
 - The run cases of inventory.md pass.
 - An integration test runs one scenario against two containers with `--become`.
 
-#### 110. Release 0.1: binaries, kits, full archives, signatures
+#### 113. Release 0.1: binaries, kits, full archives, signatures
 
 Repository: `rnclang/runcil`. Labels: `milestone-7`, `ci`, `release`.
 
 Depends on: "Inventory in `runcil run`: selection, the wrapper, connection options"; "rcl-lint: the rules that need the check"; "Standard packages: imports that start with std/".
 
-Add the release job. On a tag it builds `runcil` for the four hosts (the Linux binaries statically, with musl), the four kits, the full archive of each host with all four packs in the layout `bin/` and `lib/runcil/`, a file of SHA-256 digests, a signature of that file, and a provenance attestation of the forge. Add `runcil licenses --target os/arch`, which prints the notices from the license files of the pack. Write `docs/install.md`: the full archive is the way to install for everyone who runs or builds scenarios, because `run` builds a program and needs the kit and the pack of the host. The bare binary serves `check`, `fmt` and `lint`, and it fetches the rest on its first `run` or `build`.
+Add the release job. On a tag it builds `runcil` for the four hosts (the Linux binaries statically, with musl), the four kits, the full archive of each host with all four packs in the layout `bin/` and `lib/runcil/`, a file of SHA-256 digests, a signature of that file, and a provenance attestation of the forge. Add `runcil licenses --target os/arch`, which prints the notices from the license files of the pack. `runcil version` prints the commit of `spec.lock` and the tag of the runtime. `xtask` refuses a release when `RUNCIL_SPEC_DIR` is set, and when a contract file under `rnclang/spec/contracts/` differs from the digest that a pack of `toolchain.lock` records for it. Write `docs/install.md`: the full archive is the way to install for everyone who runs or builds scenarios, because `run` builds a program and needs the kit and the pack of the host. The bare binary serves `check`, `fmt` and `lint`, and it fetches the rest on its first `run` or `build`.
 
 Acceptance criteria:
 
@@ -1702,7 +1817,7 @@ Acceptance criteria:
 - From the bare binary: `check` and `fmt` work without a network, and the first `run` fetches the kit and the pack of the host and verifies both.
 - `toolchain.lock` of the tag matches the attached archives.
 
-#### 111. Check every example of the specification with a released runcil
+#### 114. Check every example of the specification with a released runcil
 
 Repository: `rnclang/rnclang`. Labels: `milestone-7`, `spec`, `ci`.
 
@@ -1717,9 +1832,9 @@ Acceptance criteria:
 
 ### Milestone 8: network operations and streams
 
-After the MVP.
+After the MVP. The HTTPS client is part of the program.
 
-#### 112. Port network.md with the new names
+#### 115. Port network.md with the new names
 
 Repository: `rnclang/rnclang`. Labels: `milestone-8`, `spec`.
 
@@ -1727,29 +1842,110 @@ Depends on: "sessions.md: the target, `on`, sessions without a declaration; loca
 
 Port network.md, `contracts/http.yaml` as `contracts/net.yaml`, and the cases of `http` and of streams. `http.download` and `http.upload` become `net.download` and `net.upload` (finding C9). `read` goes; `fs.bytes` reads a file of a machine. Keep `fs.stream` and the type `stream`.
 
+Rewrite section 3, "Where an operation runs", by design/runtime.md, section 6. The rule stays: the connection starts from the machine of the session, names are resolved there, and `localhost` is that machine. What changes:
+
+- A machine needs no program for a network operation. The table of programs and the failure `RCL5103` for a missing one go. Say what a runtime must provide, and name no client.
+- Without `ca`, a server is trusted if its certificate leads to a root that the runtime carries or to a root of the certificate store of the machine. With `ca`, only to the certificates of `ca`.
+- The proxy is the one that the environment of the machine names: `https_proxy`, `http_proxy`, `all_proxy` and `no_proxy`, with the rules of design/runtime.md, section 6. A proxy that the runtime cannot use fails the operation with `RCL5501`.
+- The data of a transfer can pass through the program. Take out the sentence that it does not.
+- Through `ssh`, the machine must allow forwarded connections. Add this to the list of sessions.md, section 5.3, and add the code `RCL5306 ForwardingRefused`, "The machine does not allow a connection through its session", at the operation, with the outcome `notStarted` and without a category.
+- `net.download` and `net.upload` speak `http` and `https` only. `ftp`, `ftps` and `sftp` go, and with them `RCL5504`, the rule about known hosts for `sftp`, and their cases. Another scheme is `RCL4005`, at the URL, as before.
+- After a redirection, `user`, `password` and the headers `Authorization` and `Cookie` are sent only to the scheme, host and port of the first URL.
+
+A run case scripts a network operation by its name, as before. The cases do not change with the place of the client.
+
 Acceptance criteria:
 
 - All ported cases validate, and the cases of `read` are rewritten to `fs.bytes`.
+- No text names a program that a machine must have for a network operation.
+- `RCL5306` is in `diagnostics.yaml` with a run case, and `RCL5504` is not ported.
 
-#### 113. http and net operations through curl on the machine
+#### 116. http and net operations through curl on the machine
+
+Repository: `rnclang/runtime`. Labels: `milestone-8`, `runtime`, `obsolete`.
+
+Depends on: nothing.
+
+Obsolete. The owner decided that the runtime has its own HTTPS client, so that a built program sends requests from a host without `curl` (design/runtime.md, section 6). Three issues replace this one: "Machines open connections: `connect` on local, ssh and sudo", "The HTTPS client of the runtime: rustls, trust, proxies" and "Operations http.get to http.check, net.download and net.upload on the client of the runtime".
+
+Acceptance criteria:
+
+- None. Close this issue.
+
+#### 117. Machines open connections: `connect` on local, ssh and sudo
+
+Repository: `rnclang/runtime`. Labels: `milestone-8`, `runtime`, `host`.
+
+Depends on: "The machine test matrix".
+
+Add two calls to the machine interface (design/runtime.md, sections 4.1 and 6).
+
+`connect(host, port, limit)` opens a TCP connection from the machine and gives a channel of bytes that can be read, written and closed, and that a cancellation ends.
+
+- `local`: resolve the name and try each address in turn, IPv6 and IPv4 by turns. Each try gets `limit` divided by the number of addresses, and at least one second, within `limit`.
+- `ssh`: a `direct-tcpip` channel of `russh`, with a blocking reader and writer over the background thread. An open that the server refuses as forbidden, or as a channel type that it does not know, is `RCL5306`. An open that failed to connect is `RCL5501`.
+- `sudo`: the call of the machine that it wraps.
+
+`settings()` gives, once for each session: the values of `https_proxy`, `HTTPS_PROXY`, `http_proxy`, `all_proxy`, `ALL_PROXY`, `no_proxy`, `NO_PROXY` and `SSL_CERT_FILE` in the environment of the machine, and the content of its certificate store, which is the first file that exists of the list of design/runtime.md, section 6, up to 4 MiB. `local` reads its own environment and files. A `posix` machine answers with one script.
+
+Acceptance criteria:
+
+- The machine matrix has tests for `connect`: a server on the machine itself reached as `localhost`, a port that refuses, a name that does not resolve, a cancellation during a read.
+- A name with one address without a route and one address that answers connects within the limit.
+- Against an OpenSSH server with `AllowTcpForwarding no`, `connect` fails with `RCL5306`.
+- `settings()` through `sudo` over `ssh` gives the certificate store of the remote machine.
+
+#### 118. The HTTPS client of the runtime: rustls, trust, proxies
 
 Repository: `rnclang/runtime`. Labels: `milestone-8`, `runtime`.
 
-Depends on: "Sessions in the engine: targets, opening, sharing, closing, lost connections"; "Port network.md with the new names".
+Depends on: "Machines open connections: `connect` on local, ssh and sudo".
 
-Implement the requests, `http.check`, `net.download` and `net.upload` by network.md, section 3: a script that the `exec` of the session runs, the configuration of `curl` through a named pipe in a private directory, the framing of status, headers and body, the table from exit codes of `curl` to failures, and the digest tools for `sha256`. The same code serves every machine.
+Add the module `net` by design/runtime.md, section 6: a client for HTTP/1.1 over a channel that `connect` of a machine gives.
+
+Crates: `rustls` 0.23 with `default-features = false` and the features `ring`, `std` and `tls12`; `webpki-roots` 1; `httparse` 1 without its default features. Build the configuration with `ClientConfig::builder_with_provider` and the provider of `ring`, and install no default provider for the process. `rustls` marks that provider as deprecated, because it has no post-quantum key exchange; allow the warning at that one place, with a comment that says so. Add `CDLA-Permissive-2.0` to the allowed licenses of `deny.toml`: it is the license of the certificate data. `xtask pack` compiles the C parts of `ring` for the system version of the pack (`MACOSX_DEPLOYMENT_TARGET=11.0` for `darwin`).
+
+The client: one request on each connection, with `Connection: close` and `Accept-Encoding: identity`. A body from bytes has `Content-Length`; a body from a reader of unknown length is sent in chunks. The head of an answer is read with `httparse`, up to 64 KiB and 100 headers, and an answer with a status below 200 is passed over. The body is read by `Content-Length`, in chunks, or to the end of the connection, and is given as a reader.
+
+Trust: the roots of `webpki-roots` joined with the certificates of `settings()`, read as PEM, where a certificate that cannot be read is passed over; or only the certificates of `ca`. Verification cannot be turned off. A certificate that is not trusted is `RCL5502`.
+
+Proxy: by the variables of `settings()` and the rules of design/runtime.md, section 6: the order of the variables, and `no_proxy` with `*`, names with their subdomains, addresses, CIDR blocks and optional ports. Proxies with the scheme `http` only: a tunnel with `CONNECT` for `https`, the absolute form of the request for `http`, and Basic authentication from the address of the proxy. Another scheme is `RCL5501`.
+
+`connectTimeout` limits `connect` and, with a proxy, the answer to `CONNECT`. The deadline of the operation and a cancellation end the channel.
+
+Acceptance criteria:
+
+- Tests against servers in containers: HTTPS with the authority of the test in the store of the machine; HTTPS with `ca`; a certificate that is not trusted; a body in chunks in each direction; a proxy with and without a password; `no_proxy`.
+- The same tests pass over the channel of an `ssh` machine.
+- A sample program without a network step has no symbol whose name holds `rustls`, `webpki` or `ring`, in both link modes, and its size differs from the size before this change by less than one percent.
+- The size test: the local sample of design/runtime.md, section 10, with `http.get` and `net.download` is at most 2.7 MB.
+- No URL, header, body or password is in an argument or in the environment of any process.
+
+#### 119. Operations http.get to http.check, net.download and net.upload on the client of the runtime
+
+Repository: `rnclang/runtime`. Labels: `milestone-8`, `runtime`.
+
+Depends on: "The HTTPS client of the runtime: rustls, trust, proxies"; "Port network.md with the new names".
+
+Implement the requests, `http.check`, `net.download` and `net.upload` by network.md and `contracts/net.yaml`, on the module `net`.
+
+- The requests: `headers`, `expect`, `user` and `password` as Basic authentication, `ca`, `connectTimeout`, `redirects`, `maxBody` with `RCL5008`, the result fields, and the failures `RCL5501` to `RCL5503` and `RCL5505` by the kind of the error, not by its text.
+- Redirections: as network.md says for each operation. `user`, `password` and the headers `Authorization` and `Cookie` go only to the scheme, host and port of the first URL.
+- `net.download`: the content goes through `write` of the machine from a reader, so the replacement in one step, the owner, the mode and `changed` are those of `file`. Extend `write` to take a reader if it takes only bytes so far. The digest for `sha256` is computed in the program while the content passes. For a target that exists, `local` hashes the file itself; another machine is asked for `sha256sum`, `shasum` or `openssl`, and if it has none the file is read through the session.
+- `net.upload`: the file is read through `read` of the machine and sent as the body.
+- In the `test` variant of a pack, a network operation is answered by the script of the case, by its name, through the world protocol.
 
 Acceptance criteria:
 
 - The run cases of `http` pass.
-- Tests against a local HTTP server on `local` and through `ssh`.
-- A test finds no URL, header or password in any process argument.
+- Tests against a local HTTP server on `local`, through `ssh`, and through `sudo` over `ssh`: a download with a digest, an upload, and a redirection to another host, which must not see the password.
+- A download of 1 GiB through `ssh` runs with a memory limit of 64 MiB.
 
-#### 114. Streams: fs.stream, readers, copies between machines
+#### 120. Streams: fs.stream, readers, copies between machines
 
 Repository: `rnclang/runtime`. Labels: `milestone-8`, `runtime`.
 
-Depends on: "http and net operations through curl on the machine".
+Depends on: "Operations http.get to http.check, net.download and net.upload on the client of the runtime".
 
 Implement the stream value, `fs.stream`, the reader call of each machine, and the copy loop with pieces of 64 KiB and a test for cancellation. A stream whose file is on the machine of its reader is handed over as a path.
 
@@ -1758,7 +1954,7 @@ Acceptance criteria:
 - The run cases of streams pass.
 - A test copies a file of 1 GiB between two machines with a memory limit of 64 MiB.
 
-#### 115. Checker and backends: the type stream
+#### 121. Checker and backends: the type stream
 
 Repository: `rnclang/runcil`. Labels: `milestone-8`, `check`.
 
@@ -1774,7 +1970,7 @@ Acceptance criteria:
 
 Packages of other people, pinned by content.
 
-#### 116. project.md: runcil.yaml, runcil.lock and packages
+#### 122. project.md: runcil.yaml, runcil.lock and packages
 
 Repository: `rnclang/rnclang`. Labels: `milestone-9`, `spec`.
 
@@ -1787,7 +1983,7 @@ Acceptance criteria:
 - A schema for each of the three files.
 - The digest of an example package is given, so that an implementation can test its own.
 
-#### 117. Packages from a directory and from git: `runcil pkg`
+#### 123. Packages from a directory and from git: `runcil pkg`
 
 Repository: `rnclang/runcil`. Labels: `milestone-9`, `tool`.
 
@@ -1800,7 +1996,7 @@ Acceptance criteria:
 - Tests with a local git repository: add, fetch into an empty project, a changed file that `verify` finds.
 - `runcil check` with a network that is off works for a fetched project.
 
-#### 118. Operations of packages in the checker and in build
+#### 124. Operations of packages in the checker and in build
 
 Repository: `rnclang/runcil`. Labels: `milestone-9`, `check`.
 
@@ -1813,91 +2009,125 @@ Acceptance criteria:
 - A project with two packages, one of which imports the other, runs and builds.
 - A package with a changed file is `RCL2102` at the `import`.
 
-### Milestone 10: history and resumed runs
+### Milestone 10: the history of runs
 
-A third mode of the engine.
+A record of every run, as an audit log. The three issues about resumed runs are obsolete.
 
-#### 119. Port resume.md and the history of runs
+#### 125. Port resume.md and the history of runs
+
+Repository: `rnclang/rnclang`. Labels: `milestone-10`, `spec`, `obsolete`.
+
+Depends on: nothing.
+
+Obsolete. The owner dropped resumed runs: operations describe a state, so a run that failed is run again (design/architecture.md, section 10.2). resume.md and its cases are not ported. The history of runs stays, as a record of every run; the issue "tool.md: the record of a run and the command history" specifies it.
+
+Acceptance criteria:
+
+- None. Close this issue.
+
+#### 126. The record of a run and the resumed mode
+
+Repository: `rnclang/runtime`. Labels: `milestone-10`, `runtime`, `engine`, `obsolete`.
+
+Depends on: nothing.
+
+Obsolete. The owner dropped resumed runs (design/architecture.md, section 10.2). The engine has no resumed mode, no marks `repeatable`, `taken` and `done`, and no option `--resume`. The record of a run stays, as an audit log; the issue "The record of a run: an audit log at a default place" implements it.
+
+Acceptance criteria:
+
+- None. Close this issue.
+
+#### 127. `--history`, `--resume` and `runcil history`
+
+Repository: `rnclang/runcil`. Labels: `milestone-10`, `tool`, `obsolete`.
+
+Depends on: nothing.
+
+Obsolete. The owner dropped resumed runs (design/architecture.md, section 10.2). The issue "`runcil history`, and the history options of `run`" has the command `history` and the history options.
+
+Acceptance criteria:
+
+- None. Close this issue.
+
+#### 128. tool.md: the record of a run and the command history
 
 Repository: `rnclang/rnclang`. Labels: `milestone-10`, `spec`.
 
-Depends on: "Port dry-run.md and its cases".
+Depends on: "tool.md, part 1: run, build, check, fmt, and the command line of a scenario"; "Port events.md; add the event output".
 
-Port resume.md, the sections "History" and "Resume" of command-line.md into tool.md, and `conformance/run/resume.yaml`. The record keeps `run.started` and `run.id`. A record is refused if the program calls `random.string` in a step that the record took and whose output a later step reads; state this in the table of section 2 in the place of the rule about functions that are not deterministic.
+Add the history of runs to `spec/tool.md`, from design/runtime.md, section 3.4. command-line.md of godexer has a section "History"; take the idea and not the text. The record of Runcil is an audit log, and nothing continues from it. resume.md is not ported.
 
-Acceptance criteria:
+Define: every run writes a record, without an option. The directory: `--history`, then `RUNCIL_HISTORY`, then `$XDG_STATE_HOME/runcil/history`; then, for root, `/var/lib/runcil/history` on Linux and `/var/db/runcil/history` on macOS, and for every other user `~/.local/state/runcil/history`. `--no-history` and `RUNCIL_HISTORY=off` turn the record off. Define the name of a file; the fields of a record, with a JSON Schema: the id, the program with the digests of its sources, the arguments as events show them, the user and the machine, the times, the status and the exit status, the machines that were worked on, the count of steps by status, and one entry for each step that changed something. Define the two writes, at the start with the status `running` and at the end; the modes `0o700` and `0o600`; redaction as in events; the removal of records older than 90 days when a run ends, with `RUNCIL_HISTORY_DAYS`; that a dry run writes no record; and that a failure to write is a warning that never changes the exit status.
 
-- All resume cases validate.
-
-#### 120. The record of a run and the resumed mode
-
-Repository: `rnclang/runtime`. Labels: `milestone-10`, `runtime`, `engine`.
-
-Depends on: "Port resume.md and the history of runs"; "The dry-run mode: unknown values, states of a step, handlers".
-
-Implement the record of tool.md as a third event sink; the tests of a record before a run (resume.md, section 2), with the check for two programs that continue one record; and the mode "resumed run" behind the mode interface: the place of an execution, taken steps, hooks and groups that start again, handlers, values that are not kept, steps with an unknown outcome.
-
-The program compares a record with the names and the digests of its own source files, which the generated module holds. The options `--history`, `--resume` and `--resume-unknown` belong to the module `cli`, so every program has them.
+Define the command `history [dir] [--last | id]`: without a directory it reads the default place.
 
 Acceptance criteria:
 
-- The resume cases pass, run by the harness of `rnclang/runcil` against this branch (rule 8 of design/plan.md).
+- The schema accepts the example record of the document.
+- `conformance/tool/` has cases for `--history` and `--no-history` as options of a tool.
+- The document says nothing about continuing a run.
 
-#### 121. `--history`, `--resume` and `runcil history`
+#### 129. The record of a run: an audit log at a default place
+
+Repository: `rnclang/runtime`. Labels: `milestone-10`, `runtime`, `events`.
+
+Depends on: "tool.md: the record of a run and the command history"; "The JSON event sink".
+
+Implement the record of tool.md in the module `event` (design/runtime.md, section 3.4): the directory by the rules of the document, made with the mode `0o700` if it is missing; the file written when the run starts, and replaced with a rename when it ends, with the mode `0o600`; the entries for steps that changed something, collected in memory; redaction by the marks of the tables; the removal of old records after the run. `--history` and `--no-history` belong to the module `cli`, so every program has them. A dry run writes nothing. Every failure of this code is a warning on standard error.
+
+Acceptance criteria:
+
+- A test runs a scenario with two steps that change a file and one that does not, and compares the record with a golden file, with a fixed clock.
+- A run with a directory that cannot be written ends with its own exit status and one warning.
+- A run that is killed leaves a record with the status `running`.
+- No secret of the test scenario is in the record.
+
+#### 130. `runcil history`, and the history options of `run`
 
 Repository: `rnclang/runcil`. Labels: `milestone-10`, `tool`.
 
-Depends on: "The record of a run and the resumed mode".
+Depends on: "The record of a run: an audit log at a default place".
 
-`runcil run` passes `--history`, `--resume` and `--resume-unknown` on to the program, which does the work (design/architecture.md, section 10.3). `rcl-llvm` writes the names and the SHA-256 digests of the source files of the scenario into the generated module, for the field `program` of a record. Implement `runcil history` by tool.md: it reads the records of a directory itself.
+`runcil run` passes `--history` and `--no-history` on to the program (design/architecture.md, section 10.3). `rcl-llvm` writes the names and the SHA-256 digests of the source files of the scenario into the generated module, for the field `program` of a record. Implement `runcil history [dir] [--last | id]` by tool.md: without a directory it reads the default place. It lists the runs with their time, program, status and number of changed steps, newest first, and shows one record in full.
 
 Acceptance criteria:
 
-- Integration tests: a run that fails, is resumed, and succeeds; a record of another program is refused with the status 2.
-- `runcil history dir --last` shows the steps of the last run.
+- Integration tests: two runs and a dry run give two records; `runcil history` lists them, and `--last` shows the second.
+- With `--no-history` no file is written.
 
 ### Milestone 11: the debugger
 
-On a built program, through a debug variant of the runtime.
+Not built. Both issues are obsolete ([architecture.md](architecture.md), section 10.2).
 
-#### 122. The debug hook, the debug protocol and the debug variant of a pack
+#### 131. The debug hook, the debug protocol and the debug variant of a pack
 
-Repository: `rnclang/runtime`. Labels: `milestone-11`, `runtime`.
+Repository: `rnclang/runtime`. Labels: `milestone-11`, `runtime`, `obsolete`.
 
-Depends on: "The scripted host and the world protocol"; "Sessions in the engine: targets, opening, sharing, closing, lost connections".
+Depends on: nothing.
 
-Add the module `debug` behind a cargo feature, and `xtask pack --variant debug` (design/architecture.md, section 10.2). Before every step (an operation, a module invocation, a group, a `match` step, a value block, an iteration of a repeated step) the engine calls a hook.
-
-With `RUNCIL_DEBUG=fd:R,W` the hook serves a protocol of JSON lines over the two descriptors: set breakpoints by position; continue, step over, step into, step out; `paused` with the position and the reason; `ended` with the status; the logical frames; the variables of a frame, with names and types from the debug tables of the generated module and values in the typed notation, redacted where the tables mark them; the values of named variables, written as they are to a file descriptor that the request names, for a helper program; terminate, which cancels the run. Steps that run at the same time pause one after the other. Write the protocol down in `docs/debug-protocol.md`.
+Obsolete. A debugger is not built (design/architecture.md, section 10.2). It needed a debug variant of every pack, a protocol between the program and the adapter, and helper programs for expressions. A dry run, `--verbose` and the event stream show what a run does.
 
 Acceptance criteria:
 
-- A test program that is linked with the debug pack is driven over pipes: a breakpoint, the frames inside a repeated group, the variables with one redacted value, a step over an iteration, terminate.
-- The symbols of the module are absent from the normal pack.
+- None. Close this issue.
 
-#### 123. `runcil debug`: the debug adapter
+#### 132. `runcil debug`: the debug adapter
 
-Repository: `rnclang/runcil`. Labels: `milestone-11`, `tool`.
+Repository: `rnclang/runcil`. Labels: `milestone-11`, `tool`, `obsolete`.
 
-Depends on: "Inventory in `runcil run`: selection, the wrapper, connection options"; "The debug hook, the debug protocol and the debug variant of a pack"; "Link modes merged and objects; measure the link of the full runtime".
+Depends on: nothing.
 
-Port the section "Debugging" of command-line.md into tool.md and implement `runcil debug` by design/architecture.md, section 10.2. A debug session runs a built program; `runcil` has no interpreter.
-
-The crate `rcl-debug` is the adapter. It speaks the Debug Adapter Protocol on standard input and output. On `launch` it checks the scenario, builds the program with the `debug` variant of the pack and with the debug tables (the names and types of the variables of every frame) through the build cache, starts it as a child with `RUNCIL_DEBUG`, and translates between the two protocols: breakpoints, the three kinds of stepping, the logical frames, variables.
-
-To evaluate an expression or the condition of a breakpoint, the adapter checks it with `rcl-check` in the scope of the paused step. For an expression that is not public it answers `[redacted]`. Otherwise it generates a helper program with one function for the expression, builds it with the link mode `objects` through the build cache, asks the program for the values of the variables that the expression reads, and runs the helper with them. A condition that is not public is evaluated in the same way, and only its truth value is used.
+Obsolete. A debugger is not built (design/architecture.md, section 10.2).
 
 Acceptance criteria:
 
-- A scripted client sets a breakpoint, reads a variable, evaluates an expression and steps over a repeated step.
-- The same expression in the same scope is built once.
-- A condition that is not public pauses the run when it is true, and its value is shown nowhere.
+- None. Close this issue.
 
 ### Milestone 12: programs as extensions
 
 The second kind of package content.
 
-#### 124. extension-protocol.md, version 1
+#### 133. extension-protocol.md, version 1
 
 Repository: `rnclang/rnclang`. Labels: `milestone-12`, `spec`.
 
@@ -1910,7 +2140,7 @@ Acceptance criteria:
 - One complete exchange for a call, a failure and a cancellation.
 - A schema for each message.
 
-#### 125. Operations that are programs
+#### 134. Operations that are programs
 
 Repository: `rnclang/runtime`. Labels: `milestone-12`, `runtime`.
 
@@ -1922,7 +2152,7 @@ Acceptance criteria:
 
 - Tests with a sample extension program: a call, a failure with a category that is retried, a cancellation, a wrong contract digest.
 
-#### 126. Packages with programs: contracts and the allow list
+#### 135. Packages with programs: contracts and the allow list
 
 Repository: `rnclang/runcil`. Labels: `milestone-12`, `check`.
 
@@ -1935,11 +2165,145 @@ Acceptance criteria:
 - A project with the sample extension runs and builds.
 - Without the entry in `allow`, the check fails with `RCL2108`, not with the code of an operation that a profile lacks.
 
+### Migration from Ansible
+
+After the MVP, and below the core milestones in priority. [ansible.md](ansible.md) is the design. These issues carry the label `migration`.
+
+#### 136. Modules of Ansible collections as operations: the text of the extension and its cases
+
+Repository: `rnclang/rnclang`. Labels: `migration`, `spec`.
+
+Depends on: "project.md: runcil.yaml, runcil.lock and packages".
+
+Write `std/ansible/README.md` from design/ansible.md, section 2. It is the text of an extension: nothing under `spec/` names it, and a tool need not have it.
+
+Define: the package name `ansible/<namespace>.<collection>`; the sources and the entry of the lock file; `allow.ansible`; how a contract follows from the documentation of a module, with the table of types, `required`, `choices`, the primary argument, the argument `extra`, and the result with `changed`, `msg`, the return values as optional fields, and `raw`; which modules have no contract, and the code `RCL2109 NoContract` at the invocation; the canonical operation `ansible.module` that the checker makes of an invocation; the archive of module files; what a run does on the machine; the failures `RCL5601 ModuleFailed` and `RCL5602 ModuleBroken`, and `RCL5103` for a machine without Python or without `ansible.module_utils`; and a dry run by the attributes `check_mode` and `diff_mode`. State that a module of `ansible.builtin` is not called.
+
+Acceptance criteria:
+
+- The document has one complete example: the documentation of a module, its contract, an invocation, the input of the module, and the result.
+- `conformance/ansible/` has check cases for the contract rules, with small module files that are written for the cases.
+- No file under `spec/` names Ansible.
+
+#### 137. `runcil pkg`: Ansible collections from Galaxy
+
+Repository: `rnclang/runcil`. Labels: `migration`, `tool`.
+
+Depends on: "Packages from a directory and from git: `runcil pkg`"; "Modules of Ansible collections as operations: the text of the extension and its cases".
+
+Add the source `galaxy` to `runcil pkg` (design/ansible.md, section 2.1). `runcil pkg add ansible/community.postgresql` asks the Galaxy server (`https://galaxy.ansible.com`, or `server` of the entry in `runcil.yaml`) for the versions, takes the newest that fits `version`, downloads the artifact, and checks it against the SHA-256 that the server gives. It unpacks `plugins/modules`, `plugins/module_utils`, `plugins/doc_fragments`, the names of `plugins/action`, `meta/` and `MANIFEST.json` into `.runcil/packages/ansible/<namespace>.<collection>/`, and adds the collections that the manifest names as dependencies. `runcil.lock` gets the version, the address and the SHA-256 of each artifact, and the digest of the unpacked files. A git repository at a tag and a directory are the other two sources, as for every package. Artifacts are kept in the cache of the user, so `runcil pkg fetch` needs no network for a version that it has seen. The package is used only if `allow.ansible` of `runcil.yaml` names it (`RCL2108`). A package `ansible/ansible.builtin` is refused: its modules are not called.
+
+Acceptance criteria:
+
+- Tests with a local server in the place of Galaxy: add, fetch into an empty project, a changed file that `verify` finds, a dependency.
+- `runcil check` works with the network off for a fetched project.
+- An import of a collection that `allow.ansible` does not name is `RCL2108`.
+
+#### 138. Ansible modules in the checker: contracts from documentation, and the module archive
+
+Repository: `rnclang/runcil`. Labels: `migration`, `check`, `build`.
+
+Depends on: "`runcil pkg`: Ansible collections from Galaxy"; "Operations of packages in the checker and in build".
+
+Add the crate `rcl-ansible` (design/ansible.md, sections 2.2 and 2.3).
+
+Contracts: for a module that a scenario invokes, read `DOCUMENTATION` and `RETURN` from the module file, or from the YAML file next to it. They are string literals of Python at the top level of the file; read them with a small scanner for the strings and comments of Python, and run no Python. Merge the documentation fragments that a fetched collection has, and pass over the others. Build the contract by the rules of `std/ansible/README.md`, and keep it in the cache of the user by the digest of the files that it came from. `runcil pkg contract <package> [module]` prints a contract. The checker binds an invocation against it like against any contract, and turns it into the canonical operation `ansible.module`.
+
+The archive: find the files of fetched collections that a module imports, by its `import` and `from … import` statements, and the same for each file found. An import of `ansible.module_utils` is left to the machine. Write one zip archive for the program, with every module that the scenario uses and all files found, with entries in a fixed order and without times. It is a static resource of the plan, named by its digest. `runcil build` and `runcil run` embed it.
+
+Acceptance criteria:
+
+- The check cases of `conformance/ansible/` pass.
+- For two modules of `community.postgresql` and one of `community.general`, the archive holds the module and every file of a collection that it imports. The test downloads the collections.
+- Two builds give the same archive bytes.
+
+#### 139. The operation ansible.module: run a module on a machine
+
+Repository: `rnclang/runtime`. Labels: `migration`, `runtime`.
+
+Depends on: "Modules of Ansible collections as operations: the text of the extension and its cases"; "Sessions in the engine: targets, opening, sharing, closing, lost connections".
+
+Implement the operation `ansible.module` by `std/ansible/README.md` (design/ansible.md, section 2.3).
+
+At the first use in a session: find Python on the machine (`python3`, then `/usr/libexec/platform-python`), and test that it can import `ansible.module_utils.basic`. A machine without Python or without that package fails the step with `RCL5103`, and the message says which of the two is missing. Create a directory that only the user of the session can enter, and write the archive of the program into it. Remove the directory when the session closes.
+
+For each execution: start Python with the option `-m` and the name of the module, with the archive first on the module path. The arguments go to the input of the process as the JSON object that a module reads when it is started alone, with the settings for check mode, diff and no log. Read the JSON object of the answer from standard output, and pass over lines before it. Map it: `failed` to `RCL5601` with `msg`; no object to `RCL5602` with the end of standard error; `changed`; the return values by the contract, where a value of another type than documented is null in its field and stays in `raw`; warnings as log lines; `diff` for the report of a dry run. If an argument is not public, the module is told not to log, and the result is not public.
+
+A dry run starts a module in check mode only if its contract says that the module has it. Every other module is left out.
+
+Only a program that uses such a module holds this operation.
+
+Acceptance criteria:
+
+- Tests in containers with the oldest and the newest Python that the test images offer, with Ansible installed in the image: one module of a collection on `local`, through `sudo`, through `ssh`, and through `sudo` over `ssh`; a module that fails; a module that prints a traceback; a machine without Python; a machine without `ansible.module_utils`.
+- After the session closes, the machine has no file of the run.
+- A dry run of a module without check mode starts no process.
+- A sample program without such a module has no symbol of this operation.
+
+#### 140. `runcil convert`, part 1: tasks, handlers and variables
+
+Repository: `rnclang/runcil`. Labels: `migration`, `tool`.
+
+Depends on: "Ansible modules in the checker: contracts from documentation, and the module archive".
+
+Add `runcil convert <playbook or role directory> -o <directory>` (design/ansible.md, section 3). It reads YAML and writes `.rcl` text. It runs nothing and evaluates nothing, and it uses no code of Ansible.
+
+A play becomes a scenario file, and a task becomes a step, in the order of the source. A short module name is a module of `ansible.builtin`. The table of design/ansible.md, section 3, gives the Runcil operation for a module of `ansible.builtin`, with a mapping of its options that this issue writes down in `docs/convert.md`. A module of `ansible.builtin` that is not in the table, or an option that the Runcil operation does not have, makes the task not converted. A module of another collection becomes an invocation through `import "ansible/…"`.
+
+Keywords: `name` as the caption; `when`; `loop` and `with_items` as `each`; `register` as `as`; `notify` and `handlers`; `block`, `rescue` and `always` as a group with hooks; `become` and `become_user` as a `sudo` session; `ignore_errors`, `failed_when`, `changed_when`, `retries`, `delay` and `until` as policies; `tags` as a `bool` parameter for each tag, with `when` on the tasks; `vars` as `values`; `environment` as `env` of the steps that take it.
+
+A task that is not converted is written as `fail "Not converted: <reason> (<file>:<line>)"`, with its YAML as a comment above. The command prints one line for each of them, with the file, the line and the reason, and ends with the status 1 if there is one. The output is formatted.
+
+Expressions are the next issue. In this one, a value or a condition that is not a literal or a single variable name makes its task not converted.
+
+Acceptance criteria:
+
+- Golden tests: twelve playbooks with their expected `.rcl` files and reports.
+- Every keyword outside the list is reported, and none is passed over in silence.
+- The converted text of each golden test passes `runcil check`.
+
+#### 141. `runcil convert`, part 2: Jinja2 expressions and templates
+
+Repository: `rnclang/runcil`. Labels: `migration`, `tool`.
+
+Depends on: "`runcil convert`, part 1: tasks, handlers and variables".
+
+Translate the Jinja2 expressions of a playbook into Runcil expressions (design/ansible.md, section 3). Parse them with a parser of our own for the subset below. The converter evaluates nothing.
+
+Translated: names and attribute access; literals; `==`, `!=`, `<`, `>`, `<=`, `>=`, `and`, `or`, `not`, `in`, `+`, `-`, `*`, `/`, `~`; `x if c else y`; a string with `{{ }}` parts as a string with insertions; the tests `defined`, `undefined`, `none`, `changed`, `failed`, `succeeded` and `skipped`; and the filters `default`, `lower`, `upper`, `trim`, `replace`, `join`, `split`, `length`, `first`, `last`, `int`, `string`, `bool`, `to_json`, `from_json`, `to_yaml`, `from_yaml`, `b64encode`, `b64decode`, `basename`, `dirname`, `unique`, `sort`, `regex_replace` and `regex_search`, each to the function of `contracts/functions.yaml` that `docs/convert.md` names. Everything else is reported: other filters and tests, lookups, calls of Python methods, loops and macros.
+
+A variable becomes a parameter of the scenario if no play, role or task of the input defines it, and the report lists these. Its type is `string` unless a default or a use shows another one. A fact, `ansible_facts.x` or `ansible_x`, becomes a field of the result of `facts` where `docs/convert.md` has one, and is reported otherwise.
+
+A template file becomes an `.rclt` template if it uses only `{{ }}` with expressions that translate, `{% if %}` and `{% for %}`. Any other template makes its task not converted.
+
+Acceptance criteria:
+
+- A table test for every filter and test of the list, with the Runcil expression.
+- Golden tests for templates: five that convert, and five that are reported with the reason.
+- For three playbooks, the converted scenario and the playbook give the same files in a container. The job installs Ansible in that container for the comparison.
+
+#### 142. `runcil convert`, part 3: roles and inventories
+
+Repository: `rnclang/runcil`. Labels: `migration`, `tool`.
+
+Depends on: "`runcil convert`, part 2: Jinja2 expressions and templates".
+
+Convert a role directory into a directory of Runcil modules: `tasks/main.yml` as the module that the name of the role gives, the other task files as modules that it imports, `defaults/main.yml` as parameters with defaults, `vars/main.yml` as `values`, `handlers/`, `templates/` and `files/` as handlers, templates and resources, and the dependencies of `meta/main.yml` as imports of roles that are converted too. `roles:`, `import_role`, `include_role`, `import_tasks` and `include_tasks` with a literal name become invocations; with a computed name they are reported.
+
+Convert an inventory in the INI or the YAML form of Ansible into the inventory file of inventory.md: hosts, groups, the variables of hosts and groups, and the connection variables `ansible_host`, `ansible_port`, `ansible_user` and `ansible_ssh_private_key_file` as fields of a host. `group_vars/` and `host_vars/` are merged into it. A value under `!vault` is reported and left out; the person gives it as a secret.
+
+Not converted, and reported at their place: `async` and `poll`, `delegate_to` another host than `localhost`, `run_once`, `serial`, strategies, `add_host` and `group_by`, plugins of every kind, and variable precedence beyond role defaults, role and play variables and inventory variables. Complete `docs/convert.md` with the lists of what is converted and what is not.
+
+Acceptance criteria:
+
+- Three public roles of different authors convert; the job downloads them. The report of each is a golden file.
+- `docs/convert.md` lists every keyword of a playbook as converted, converted in part, or reported.
+
 ### Later, not scheduled
 
 Each of these has a measured or estimated gain, and none is needed for a release.
 
-#### 127. A kit of our own: one static program for assembling and linking
+#### 143. A kit of our own: one static program for assembling and linking
 
 Repository: `rnclang/runcil`. Labels: `later`, `build`.
 
@@ -1952,7 +2316,7 @@ Acceptance criteria:
 - The kit archive of each host is at most 15 MB.
 - All build tests pass with it.
 
-#### 128. A standard library built for size
+#### 144. A standard library built for size
 
 Repository: `rnclang/runtime`. Labels: `later`, `runtime`, `build`.
 
@@ -1964,7 +2328,7 @@ Acceptance criteria:
 
 - The measurements are in the pull request.
 
-#### 129. Position-independent static programs for Linux
+#### 145. Position-independent static programs for Linux
 
 Repository: `rnclang/runtime`. Labels: `later`, `runtime`, `build`.
 
@@ -1976,7 +2340,7 @@ Acceptance criteria:
 
 - The built programs are reported as static-pie by the tool `file`, and all build tests pass.
 
-#### 130. Further standard packages
+#### 146. Further standard packages
 
 Repository: `rnclang/rnclang`. Labels: `later`, `spec`, `std`.
 
@@ -1988,7 +2352,7 @@ Acceptance criteria:
 
 - Each package has run cases for 'nothing to do', 'changes' and one failure.
 
-#### 131. Embed large resources through the linker
+#### 147. Embed large resources through the linker
 
 Repository: `rnclang/runcil`. Labels: `later`, `build`.
 
@@ -2005,7 +2369,7 @@ Acceptance criteria:
 
 Not part of the MVP. [backends.md](backends.md) is the design. These issues carry the label `phase-2` and are filed when phase 2 starts, or now as a backlog.
 
-#### 132. Freeze the plan format as version 1
+#### 148. Freeze the plan format as version 1
 
 Repository: `rnclang/rnclang`. Labels: `phase-2`, `plan`.
 
@@ -2017,7 +2381,7 @@ Acceptance criteria:
 
 - The review is a document in `design/` that lists every change with its reason.
 
-#### 133. Review runtime-contract.md against a second runtime
+#### 149. Review runtime-contract.md against a second runtime
 
 Repository: `rnclang/rnclang`. Labels: `phase-2`.
 
@@ -2029,7 +2393,7 @@ Acceptance criteria:
 
 - The list of findings, each with the pull request that closed it.
 
-#### 134. Conformance harness for a program of any language
+#### 150. Conformance harness for a program of any language
 
 Repository: `rnclang/runcil`. Labels: `phase-2`, `conformance`.
 
@@ -2041,7 +2405,7 @@ Acceptance criteria:
 
 - The Rust target passes through this path with `runcil build` as the command.
 
-#### 135. Backends as separate programs
+#### 151. Backends as separate programs
 
 Repository: `rnclang/runcil`. Labels: `phase-2`, `build`.
 
@@ -2053,7 +2417,7 @@ Acceptance criteria:
 
 - A sample backend that prints the number of steps of the plan, and the size of each resource from the directory, works through `--lang`.
 
-#### 136. Go backend: the runtime library
+#### 152. Go backend: the runtime library
 
 Repository: `rnclang/runtime`. Labels: `phase-2`.
 
@@ -2065,7 +2429,7 @@ Acceptance criteria:
 
 - The evaluate cases pass for level 1, and the local run cases for level 2.
 
-#### 137. Go backend: the generator
+#### 153. Go backend: the generator
 
 Repository: `rnclang/runcil`. Labels: `phase-2`, `build`.
 
@@ -2078,7 +2442,7 @@ Acceptance criteria:
 - Every evaluate and local run case passes through the harness for any language.
 - The generated code is formatted and builds without a warning of `go vet`.
 
-#### 138. Further target languages
+#### 154. Further target languages
 
 Repository: `rnclang/rnclang`. Labels: `phase-2`.
 
@@ -2102,147 +2466,163 @@ The same issues, in their order, for each repository. The number is that of sect
 | 2 | 1 | Port values.md, diagnostics.yaml and the conformance README |
 | 3 | 1 | Specify slice 1 of the language: language.md and grammar.ebnf |
 | 4 | 1 | Contracts and operations of slice 1: message and exec |
-| 5 | 1 | tool.md, part 1: run, build, check, fmt, and the command line of a scenario |
-| 6 | 1 | plan.md: the provisional format of the plan, for slice 1 |
-| 32 | 2 | Port language.md: types, presence, parameters, expressions, pipelines, collections |
-| 33 | 2 | Port language.md: strings, block literals, conversion, templates, resources |
-| 34 | 2 | Specify the short forms |
-| 35 | 2 | Write format.md: the canonical text |
-| 36 | 2 | Review the grammar for ambiguity |
-| 37 | 2 | Port the syntax cases |
-| 38 | 2 | Port the check cases, part 1 |
-| 39 | 2 | Port the evaluate cases and contracts/functions.yaml |
-| 57 | 3 | Port execution.md and the language text on steps and control |
-| 58 | 3 | operations.md: sleep, fail, sh, probe, creates and removes |
-| 59 | 3 | Port the language text on modules; one import statement |
-| 60 | 3 | Port events.md; add the event output |
-| 61 | 3 | Specify the world protocol for built programs |
-| 62 | 3 | Port the run and check cases of execution, processes and modules |
-| 63 | 3 | Write runtime-contract.md, first version |
-| 79 | 4 | operations.md: file, directory, link and the fs operations |
-| 80 | 4 | Port secrets.md; add prompt, prompt.secret, random.string and the record run |
-| 81 | 4 | How a module is an operation; the layout of std/ |
-| 82 | 4 | operations.md: facts, package, service, user |
-| 83 | 4 | operations.md: file.line and file.block |
-| 91 | 5 | Port dry-run.md and its cases |
-| 95 | 6 | Advice codes RCL7001 to RCL7014 |
-| 98 | 6 | std/apt and std/yum: repositories and keys |
-| 99 | 6 | std/systemd and std/openssh: unit files and authorized keys |
-| 101 | 7 | sessions.md: the target, `on`, sessions without a declaration; local, sudo, ssh |
-| 102 | 7 | inventory.md: types, file, selection, the wrapper |
-| 111 | 7 | Check every example of the specification with a released runcil |
-| 112 | 8 | Port network.md with the new names |
-| 116 | 9 | project.md: runcil.yaml, runcil.lock and packages |
-| 119 | 10 | Port resume.md and the history of runs |
-| 124 | 12 | extension-protocol.md, version 1 |
-| 130 | later | Further standard packages |
-| 132 | phase-2 | Freeze the plan format as version 1 |
-| 133 | phase-2 | Review runtime-contract.md against a second runtime |
-| 138 | phase-2 | Further target languages |
+| 5 | 1 | Slice 1, corrections: `output` on a line, comments after a caption, one-entry `values`, RCL2102 |
+| 6 | 1 | tool.md, part 1: run, build, check, fmt, and the command line of a scenario |
+| 7 | 1 | plan.md: the provisional format of the plan, for slice 1 |
+| 36 | 2 | Port language.md: types, presence, parameters, expressions, pipelines, collections |
+| 37 | 2 | Port language.md: strings, block literals, conversion, templates, resources |
+| 38 | 2 | Specify the short forms |
+| 39 | 2 | Write format.md: the canonical text |
+| 40 | 2 | Review the grammar for ambiguity |
+| 41 | 2 | Port the syntax cases |
+| 42 | 2 | Port the check cases, part 1 |
+| 43 | 2 | Port the evaluate cases and contracts/functions.yaml |
+| 61 | 3 | Port execution.md and the language text on steps and control |
+| 62 | 3 | operations.md: sleep, fail, sh, probe, creates and removes |
+| 63 | 3 | Port the language text on modules; one import statement |
+| 64 | 3 | Port events.md; add the event output |
+| 65 | 3 | Specify the world protocol for built programs |
+| 66 | 3 | Port the run and check cases of execution, processes and modules |
+| 67 | 3 | Write runtime-contract.md, first version |
+| 82 | 4 | operations.md: file, directory, link and the fs operations |
+| 83 | 4 | Port secrets.md; add prompt, prompt.secret, random.string and the record run |
+| 84 | 4 | How a module is an operation; the layout of std/ |
+| 85 | 4 | operations.md: facts, package, service, user |
+| 86 | 4 | operations.md: file.line and file.block |
+| 94 | 5 | Port dry-run.md and its cases |
+| 98 | 6 | Advice codes RCL7001 to RCL7014 |
+| 101 | 6 | std/apt and std/yum: repositories and keys |
+| 102 | 6 | std/systemd and std/openssh: unit files and authorized keys |
+| 104 | 7 | sessions.md: the target, `on`, sessions without a declaration; local, sudo, ssh |
+| 105 | 7 | inventory.md: types, file, selection, the wrapper |
+| 114 | 7 | Check every example of the specification with a released runcil |
+| 115 | 8 | Port network.md with the new names |
+| 122 | 9 | project.md: runcil.yaml, runcil.lock and packages |
+| 125 | 10 | Port resume.md and the history of runs (obsolete) |
+| 128 | 10 | tool.md: the record of a run and the command history |
+| 133 | 12 | extension-protocol.md, version 1 |
+| 136 | migration | Modules of Ansible collections as operations: the text of the extension and its cases |
+| 146 | later | Further standard packages |
+| 148 | phase-2 | Freeze the plan format as version 1 |
+| 149 | phase-2 | Review runtime-contract.md against a second runtime |
+| 154 | phase-2 | Further target languages |
 
 ### `rnclang/runcil`
 
 | # | Milestone | Title |
 |---|---|---|
-| 16 | 1 | Set up the runcil repository |
-| 17 | 1 | rcl-diag: codes, positions and rendering |
-| 18 | 1 | Lexer: indentation, comments, numbers, durations, strings with insertions |
-| 19 | 1 | Parser, part 1: slice 1 with captions and line properties |
-| 20 | 1 | Formatter, part 1: slice 1 |
-| 21 | 1 | rcl-plan: the plan types and their JSON form, for slice 1 |
-| 22 | 1 | Checker, part 1: names and types of slice 1, message and exec |
-| 23 | 1 | rcl-eval and rcl-interp: `runcil run` for slice 1 (obsolete) |
-| 24 | 1 | The commands check, fmt, run and version |
-| 25 | 1 | rcl-llvm, part 1: IR text for slice 1 |
-| 26 | 1 | rcl-toolchain: find, verify and fetch kits and packs |
-| 27 | 1 | xtask kit: the kit of a host from the Rust distribution |
-| 28 | 1 | `runcil build` for the host and for another target |
-| 29 | 1 | `runcil run`: build into the cache and execute |
-| 30 | 1 | End-to-end test of milestone 1 |
-| 31 | 2 | Conformance harness: the stages syntax, check and evaluate |
-| 47 | 2 | Lexer and parser, part 2: the whole expression and declaration grammar |
-| 48 | 2 | Parser: the short forms |
-| 49 | 2 | Formatter, part 2: the whole grammar and format.md |
-| 50 | 2 | Checker, part 2: types, assignability, expected and common types |
-| 51 | 2 | Checker, part 3: presence, nullability and narrowing |
-| 52 | 2 | Checker, part 4: calls, overloads, pipelines, constants |
-| 53 | 2 | Checker, part 5: templates, tests, resources; `runcil test` |
-| 54 | 2 | rcl-eval, part 2: every expression (obsolete) |
-| 55 | 2 | rcl-llvm, part 2: every expression; evaluate cases in built form |
-| 56 | 2 | `runcil test`: build and run the template tests |
-| 72 | 3 | Parser and checker: steps, results, policies, hooks, groups, repetition, selection, handlers |
-| 73 | 3 | Checker: modules, imports, forwarding, the project loader |
-| 74 | 3 | Checker: defaults, one item for a list, output fields through the result |
-| 75 | 3 | rcl-interp and rcl-llvm, part 3: every kind of step, and modules |
-| 76 | 3 | Conformance harness: the run stage, in the process and with built programs |
-| 77 | 3 | `--events json`, `--verbose` and progress on a terminal |
-| 78 | 3 | Link modes merged and objects; measure the link of the full runtime |
-| 88 | 4 | Checker: secrets, levels, sinks, expose, sensitive |
-| 89 | 4 | Operations that are modules: std/prelude compiled into runcil |
-| 90 | 4 | Secrets and the project manifest in `runcil run` |
-| 94 | 5 | Unknown values in rcl-eval and rcl-llvm; `--dry-run` |
-| 96 | 6 | rcl-lint: the framework and the rules that need the tree |
-| 97 | 6 | rcl-lint: the rules that need the check |
-| 100 | 6 | Standard packages: imports that start with std/ |
-| 108 | 7 | Checker and backends: sessions and targets |
-| 109 | 7 | Inventory in `runcil run`: selection, the wrapper, connection options |
-| 110 | 7 | Release 0.1: binaries, kits, full archives, signatures |
-| 115 | 8 | Checker and backends: the type stream |
-| 117 | 9 | Packages from a directory and from git: `runcil pkg` |
-| 118 | 9 | Operations of packages in the checker and in build |
-| 121 | 10 | `--history`, `--resume` and `runcil history` |
-| 123 | 11 | `runcil debug`: the debug adapter |
-| 126 | 12 | Packages with programs: contracts and the allow list |
-| 127 | later | A kit of our own: one static program for assembling and linking |
-| 131 | later | Embed large resources through the linker |
-| 134 | phase-2 | Conformance harness for a program of any language |
-| 135 | phase-2 | Backends as separate programs |
-| 137 | phase-2 | Go backend: the generator |
+| 20 | 1 | Set up the runcil repository |
+| 21 | 1 | rcl-diag: codes, positions and rendering |
+| 22 | 1 | Lexer: indentation, comments, numbers, durations, strings with insertions |
+| 23 | 1 | Parser, part 1: slice 1 with captions and line properties |
+| 24 | 1 | Formatter, part 1: slice 1 |
+| 25 | 1 | rcl-plan: the plan types and their JSON form, for slice 1 |
+| 26 | 1 | Checker, part 1: names and types of slice 1, message and exec |
+| 27 | 1 | rcl-eval and rcl-interp: `runcil run` for slice 1 (obsolete) |
+| 28 | 1 | The commands check, fmt, run and version |
+| 29 | 1 | rcl-llvm, part 1: IR text for slice 1 |
+| 30 | 1 | rcl-toolchain: find, verify and fetch kits and packs |
+| 31 | 1 | xtask kit: the kit of a host from the Rust distribution |
+| 32 | 1 | `runcil build` for the host and for another target |
+| 33 | 1 | `runcil run`: build into the cache and execute |
+| 34 | 1 | End-to-end test of milestone 1 |
+| 35 | 2 | Conformance harness: the stages syntax, check and evaluate |
+| 51 | 2 | Lexer and parser, part 2: the whole expression and declaration grammar |
+| 52 | 2 | Parser: the short forms |
+| 53 | 2 | Formatter, part 2: the whole grammar and format.md |
+| 54 | 2 | Checker, part 2: types, assignability, expected and common types |
+| 55 | 2 | Checker, part 3: presence, nullability and narrowing |
+| 56 | 2 | Checker, part 4: calls, overloads, pipelines, constants |
+| 57 | 2 | Checker, part 5: templates, tests, resources; `runcil test` |
+| 58 | 2 | rcl-eval, part 2: every expression (obsolete) |
+| 59 | 2 | rcl-llvm, part 2: every expression; evaluate cases in built form |
+| 60 | 2 | `runcil test`: build and run the template tests |
+| 75 | 3 | Parser and checker: steps, results, policies, hooks, groups, repetition, selection, handlers |
+| 76 | 3 | Checker: modules, imports, forwarding, the project loader |
+| 77 | 3 | Checker: defaults, one item for a list, output fields through the result |
+| 78 | 3 | rcl-interp and rcl-llvm, part 3: every kind of step, and modules |
+| 79 | 3 | Conformance harness: the run stage, in the process and with built programs |
+| 80 | 3 | `--events json`, `--verbose` and progress on a terminal |
+| 81 | 3 | Link modes merged and objects; measure the link of the full runtime |
+| 91 | 4 | Checker: secrets, levels, sinks, expose, sensitive |
+| 92 | 4 | Operations that are modules: std/prelude compiled into runcil |
+| 93 | 4 | Secrets and the project manifest in `runcil run` |
+| 97 | 5 | Unknown values in rcl-eval and rcl-llvm; `--dry-run` |
+| 99 | 6 | rcl-lint: the framework and the rules that need the tree |
+| 100 | 6 | rcl-lint: the rules that need the check |
+| 103 | 6 | Standard packages: imports that start with std/ |
+| 111 | 7 | Checker and backends: sessions and targets |
+| 112 | 7 | Inventory in `runcil run`: selection, the wrapper, connection options |
+| 113 | 7 | Release 0.1: binaries, kits, full archives, signatures |
+| 121 | 8 | Checker and backends: the type stream |
+| 123 | 9 | Packages from a directory and from git: `runcil pkg` |
+| 124 | 9 | Operations of packages in the checker and in build |
+| 127 | 10 | `--history`, `--resume` and `runcil history` (obsolete) |
+| 130 | 10 | `runcil history`, and the history options of `run` |
+| 132 | 11 | `runcil debug`: the debug adapter (obsolete) |
+| 135 | 12 | Packages with programs: contracts and the allow list |
+| 137 | migration | `runcil pkg`: Ansible collections from Galaxy |
+| 138 | migration | Ansible modules in the checker: contracts from documentation, and the module archive |
+| 140 | migration | `runcil convert`, part 1: tasks, handlers and variables |
+| 141 | migration | `runcil convert`, part 2: Jinja2 expressions and templates |
+| 142 | migration | `runcil convert`, part 3: roles and inventories |
+| 143 | later | A kit of our own: one static program for assembling and linking |
+| 147 | later | Embed large resources through the linker |
+| 150 | phase-2 | Conformance harness for a program of any language |
+| 151 | phase-2 | Backends as separate programs |
+| 153 | phase-2 | Go backend: the generator |
 
 ### `rnclang/runtime`
 
 | # | Milestone | Title |
 |---|---|---|
-| 7 | 1 | Set up the runtime repository |
-| 8 | 1 | Values, part 1: the value type, strings, lists, records |
-| 9 | 1 | Operators and text forms for bool, int and string |
-| 10 | 1 | Engine, part 1: a sequence of steps |
-| 11 | 1 | The machine interface, `local`, and the operations message and exec |
-| 12 | 1 | Events and the text sink |
-| 13 | 1 | The command line of a scenario |
-| 14 | 1 | The C interface, version 1, for slice 1 |
-| 15 | 1 | Packs: bitcode and native parts for the four targets |
-| 40 | 2 | Values, part 2: float, duration, datetime, bytes, maps, any |
-| 41 | 2 | Standard functions: text and regular expressions |
-| 42 | 2 | Standard functions: collections, maps, order, numbers, versions, quoting, encoding |
-| 43 | 2 | Standard functions: conversion, JSON and YAML |
-| 44 | 2 | Templates at run time |
-| 45 | 2 | Split the value library into the crate rcl-value |
-| 46 | 2 | C interface: every operator, function, collection and template service |
-| 64 | 3 | Engine, part 2: policies, tries, deadline, conditions, output |
-| 65 | 3 | Engine, part 3: hooks, groups, selection, handlers, modules |
-| 66 | 3 | Engine, part 4: repetition, concurrency, failure limits |
-| 67 | 3 | Engine, part 5: cancellation and signals |
-| 68 | 3 | Processes complete: environment, working directory, input, creates and removes |
-| 69 | 3 | The JSON event sink |
-| 70 | 3 | The scripted host and the world protocol |
-| 71 | 3 | Packs: the runtime also as native objects |
-| 84 | 4 | local: stat, list, read, write, remove, link, owners and groups |
-| 85 | 4 | Operations: file, fs.read, fs.bytes, fs.stat, fs.list, directory, link |
-| 86 | 4 | Secrets: wiped memory, sources, redaction marks |
-| 87 | 4 | Operations: prompt, prompt.secret, random.string; the record run |
-| 92 | 5 | The dry-run mode: unknown values, states of a step, handlers |
-| 93 | 5 | The report of a dry run, with diffs |
-| 103 | 7 | host::posix: the scripts and the framing |
-| 104 | 7 | host::sudo |
-| 105 | 7 | host::ssh with russh |
-| 106 | 7 | Sessions in the engine: targets, opening, sharing, closing, lost connections |
-| 107 | 7 | The machine test matrix |
-| 113 | 8 | http and net operations through curl on the machine |
-| 114 | 8 | Streams: fs.stream, readers, copies between machines |
-| 120 | 10 | The record of a run and the resumed mode |
-| 122 | 11 | The debug hook, the debug protocol and the debug variant of a pack |
-| 125 | 12 | Operations that are programs |
-| 128 | later | A standard library built for size |
-| 129 | later | Position-independent static programs for Linux |
-| 136 | phase-2 | Go backend: the runtime library |
+| 8 | 1 | Set up the runtime repository |
+| 9 | 1 | Replace the specification submodule with a pinned download |
+| 10 | 1 | Values, part 1: the value type, strings, lists, records |
+| 11 | 1 | Operators and text forms for bool, int and string |
+| 12 | 1 | Engine, part 1: a sequence of steps |
+| 13 | 1 | The machine interface, `local`, and the operations message and exec |
+| 14 | 1 | Events and the text sink |
+| 15 | 1 | The command line of a scenario |
+| 16 | 1 | The C interface, version 1, for slice 1 |
+| 17 | 1 | Packs: bitcode and native parts for the four targets |
+| 18 | 1 | Packs: the runtime also as native objects |
+| 19 | 1 | abi.json: tables, operations and data symbols |
+| 44 | 2 | Values, part 2: float, duration, datetime, bytes, maps, any |
+| 45 | 2 | Standard functions: text and regular expressions |
+| 46 | 2 | Standard functions: collections, maps, order, numbers, versions, quoting, encoding |
+| 47 | 2 | Standard functions: conversion, JSON and YAML |
+| 48 | 2 | Templates at run time |
+| 49 | 2 | Split the value library into the crate rcl-value |
+| 50 | 2 | C interface: every operator, function, collection and template service |
+| 68 | 3 | Engine, part 2: policies, tries, deadline, conditions, output |
+| 69 | 3 | Engine, part 3: hooks, groups, selection, handlers, modules |
+| 70 | 3 | Engine, part 4: repetition, concurrency, failure limits |
+| 71 | 3 | Engine, part 5: cancellation and signals |
+| 72 | 3 | Processes complete: environment, working directory, input, creates and removes |
+| 73 | 3 | The JSON event sink |
+| 74 | 3 | The scripted host and the world protocol |
+| 87 | 4 | local: stat, list, read, write, remove, link, owners and groups |
+| 88 | 4 | Operations: file, fs.read, fs.bytes, fs.stat, fs.list, directory, link |
+| 89 | 4 | Secrets: wiped memory, sources, redaction marks |
+| 90 | 4 | Operations: prompt, prompt.secret, random.string; the record run |
+| 95 | 5 | The dry-run mode: unknown values, states of a step, handlers |
+| 96 | 5 | The report of a dry run, with diffs |
+| 106 | 7 | host::posix: the scripts and the framing |
+| 107 | 7 | host::sudo |
+| 108 | 7 | host::ssh with russh |
+| 109 | 7 | Sessions in the engine: targets, opening, sharing, closing, lost connections |
+| 110 | 7 | The machine test matrix |
+| 116 | 8 | http and net operations through curl on the machine (obsolete) |
+| 117 | 8 | Machines open connections: `connect` on local, ssh and sudo |
+| 118 | 8 | The HTTPS client of the runtime: rustls, trust, proxies |
+| 119 | 8 | Operations http.get to http.check, net.download and net.upload on the client of the runtime |
+| 120 | 8 | Streams: fs.stream, readers, copies between machines |
+| 126 | 10 | The record of a run and the resumed mode (obsolete) |
+| 129 | 10 | The record of a run: an audit log at a default place |
+| 131 | 11 | The debug hook, the debug protocol and the debug variant of a pack (obsolete) |
+| 134 | 12 | Operations that are programs |
+| 139 | migration | The operation ansible.module: run a module on a machine |
+| 144 | later | A standard library built for size |
+| 145 | later | Position-independent static programs for Linux |
+| 152 | phase-2 | Go backend: the runtime library |

@@ -10,14 +10,15 @@ Facts that were measured are marked **Measured**.
 
 | # | Decision |
 |---|---|
-| 1 | One engine performs steps, in a built program. `runcil run` executes a built program, so there is no second place where a scenario runs. The engine has one execution path. A mode object decides what "perform" means: a run, a dry run, a resumed run |
+| 1 | One engine performs steps, in a built program. `runcil run` executes a built program, so there is no second place where a scenario runs. The engine has one execution path. A mode with two cases decides what "perform" means: a run or a dry run |
 | 2 | The engine is blocking code on threads of the operating system. It has no async runtime |
 | 3 | `local` is written against the operating system. `ssh` and `sudo` share one implementation that drives a POSIX shell on the machine |
 | 4 | SSH is the crate `russh`, with `ring` for cryptography. It is the only part of the runtime that uses `tokio`, on one thread |
-| 5 | Network operations run `curl` on the machine of their session, through `exec`. No program carries a TLS library for them |
+| 5 | Network operations use a client inside the program: `rustls` on `ring`, with the root certificates of Mozilla compiled in. The connection starts from the machine of the session; through `ssh` it is a forwarded connection. No machine needs `curl`. This is the owner's decision |
 | 6 | Operations, functions and session types are reached by symbol, never through a table of names. A program holds only what its scenario uses |
 | 7 | The composed operations are not in the runtime. They are Runcil modules in `std/` of the specification repository |
-| 8 | A local-only program stays below 1.5 MB, and a program with SSH below 3.5 MB. CI enforces both |
+| 8 | A local-only program stays below 1.5 MB, one with network steps below 2.7 MB, and one with SSH below 3.5 MB. CI enforces the limits. A program pays only for what its scenario uses |
+| 9 | Every run writes a record of what it did to a default place. Nothing continues from a record: a run that failed is run again |
 
 ## 2. The repository
 
@@ -26,6 +27,7 @@ Facts that were measured are marked **Measured**.
 | `rcl-value` | The value library: values, operators, standard functions, template services. No input or output, no dependency on the rest. It is the one crate that `runcil` links, for constant folding |
 | `rcl-rt` | The rest of the runtime. It depends on `rcl-value` |
 | `rcl-rt-pack` | A static library that exports the C interface. Building it gives the bitcode of a pack |
+| `rcl-spec` | Fetches and verifies the pinned data of the specification ([architecture.md](architecture.md), section 2.3). A build tool; `rnclang/runcil` uses it too |
 | `xtask` | Builds packs: bitcode, native objects, the interface files, the manifest |
 
 Modules. The first four are the crate `rcl-value`; the others are `rcl-rt`.
@@ -37,25 +39,39 @@ Modules. The first four are the crate `rcl-value`; the others are `rcl-rt`.
 | `func` | The standard functions, one submodule for each group: text, regular expressions, collections, maps, conversion, JSON, YAML, versions, quoting, encoding | `value` |
 | `text` | Templates at run time: fragments, sections, margins | `value` |
 | `engine` | Sequences, one execution of a step, policies, repetition, groups, selection, handlers, hooks, deadlines, cancellation, modes | `value`, `event`, `host` |
-| `host` | The interface of a machine, and its types: requests, results, failures | `value` |
+| `host` | The interface of a machine, and its types: requests, results, failures, channels | `value` |
 | `host::local` | The machine of the program | `host` |
 | `host::posix` | A machine behind a channel that runs `sh`: the scripts, the framing, the parsing of answers | `host` |
 | `host::ssh` | The SSH transport for `posix` | `host::posix`, `russh` |
 | `host::sudo` | A wrapper around any machine | `host::posix` |
 | `op` | The primitive operations: `message`, `sleep`, `fail`, `prompt`, `random.string`, `exec`, `file`, `fs.*`, `http.*`, `net.*` | `engine`, `host` |
-| `event` | The events, and the two sinks: text for a person, JSON lines | `value` |
+| `net` | The HTTP client: requests, redirections, proxies, TLS, trust (section 6) | `host`, `rustls` |
+| `event` | The events, the two sinks (text for a person, JSON lines), and the record of a run | `value` |
 | `secret` | Buffers that are wiped, the sources of secrets | |
 | `cli` | The command line of a scenario: options from the parameter table, the argument file, the inventory options, help, exit statuses | `value`, `secret` |
 | `abi` | The exported C functions. Thin wrappers around the modules above | all |
 | `world` | The scripted host of the conformance protocol. Only in the `test` variant of a pack | `host` |
-| `debug` | The hook before each step and the debug protocol. Only in the `debug` variant of a pack ([architecture.md](architecture.md), section 10.2) | `engine` |
 
 Rules:
 
 - Nothing maps a name to an operation, a function or a session type at run time. Such a table would keep all of them in every program. A test builds a sample program and fails if a symbol of an unused operation is in it.
 - `rcl-value` uses no process, no file, no socket and no clock. A test of its dependency list holds this. It is what makes the crate safe to link into the checker.
-- No module uses a global. The engine gets its clock, its event sink and its session providers as parameters. This is what lets a test, the debugger and the scripted host replace them.
+- No module uses a global. The engine gets its clock, its event sink and its session providers as parameters. This is what lets a test and the scripted host replace them.
 - A change of an exported function changes the number of the interface, unless it only adds a function.
+
+### 2.1. Crates from outside
+
+| Crate | For | Notes |
+|---|---|---|
+| `libc` | Owners, groups, signals | |
+| `saphyr-parser` | YAML: `yaml.decode`, the argument file, the inventory file | Confirmed. Pure Rust, MIT or Apache 2.0, one dependency. **Measured**: 33 KB in a static program. It gives events; the runtime builds values from them by the rules of `values.md`, and writes YAML itself. `runcil` reads its own YAML files with the same crate |
+| `regex-lite`, or an engine of our own | Regular expressions | Section 10 |
+| `sha2` | `sha256`, the digest of a download | |
+| `russh`, `tokio` | `ssh` | Section 4.4 |
+| `ring` | Cryptography for `ssh` and for TLS. Its C and assembly are in `rt-native.a` | One library for both |
+| `rustls`, `webpki-roots`, `httparse` | The HTTPS client | Section 6 |
+
+Each is behind one module, so that it can be replaced. `cargo deny` allows one more license for `webpki-roots`: `CDLA-Permissive-2.0`, the license of the certificate data.
 
 ## 3. The engine
 
@@ -79,17 +95,18 @@ The engine publishes results into frames and reports events to a sink. It return
 8. `always`.
 9. Publication.
 
-Everything that differs between a run, a dry run and a resumed run is behind one interface, the mode:
+Everything that differs between a run and a dry run is in one place, the mode. It has two cases, and it is not a place for more.
 
-| Question to the mode | Run | Dry run | Resumed run |
-|---|---|---|---|
-| Is this execution taken from somewhere else? | No | No | Yes, if the record has it |
-| Perform this operation, compare it, or leave it out? | Perform | By the capabilities of its contract | Perform |
-| What does a left-out operation publish? | | The result of `dry-run.md`, section 5 | |
-| Does this failure end the run? | By the policies | Not after left-out work | By the policies |
-| What happens with an unknown value at this place? | Cannot occur | The table of `dry-run.md`, section 3.3 | Cannot occur |
+| Question to the mode | Run | Dry run |
+|---|---|---|
+| Perform this operation, compare it, or leave it out? | Perform | By the capabilities of its contract |
+| What does a left-out operation publish? | | The result of `dry-run.md`, section 5 |
+| Does this failure end the run? | By the policies | Not after left-out work |
+| What happens with an unknown value at this place? | Cannot occur | The table of `dry-run.md`, section 3.3 |
 
-The Go engine had about 22 branches for dry runs in its main state machine. Here the state machine asks the mode and has no branch of its own.
+The Go engine had about 22 branches for dry runs in its main state machine. Here the state machine asks the mode and has no branch of its own. The first design had a third case, the resumed run. The owner dropped it ([architecture.md](architecture.md), section 10.2).
+
+A try can still end with the outcome `unknown` inside a run: after a deadline, a cancellation or a lost connection. The policies need this. Such a try is not tried again unless `recovery` says so (`execution.md`, section 3.2).
 
 ### 3.3. Operations
 
@@ -98,6 +115,27 @@ An operation implements one interface: perform, with a context and bound argumen
 The facts that the engine needs about an operation come from a constant next to its code, and that constant is generated from the contract file: the argument names, which sinks are protected, the capabilities, the value of `changed` after a success, whether it is safe to repeat. The engine has no list of operation names.
 
 `sh` and `probe` are not operations of the runtime. The checker turns both into `exec`.
+
+### 3.4. The record of a run
+
+Decision, by the owner: every run writes a record, without an option. It is an audit log: who ran what, where, with which arguments, how it ended and what it changed. Nothing continues from it.
+
+| Part | Decision |
+|---|---|
+| The place | The directory that `--history` or `RUNCIL_HISTORY` names. Otherwise `$XDG_STATE_HOME/runcil/history`. Otherwise, for root, `/var/lib/runcil/history` on Linux and `/var/db/runcil/history` on macOS; for every other user, `~/.local/state/runcil/history` |
+| Turning it off | `--no-history`, or `RUNCIL_HISTORY=off` |
+| The file | One JSON file for each run, named by its start time and its id. Only the owner can enter the directory and read a file |
+| When | Once when the run starts, with the status `running`, and once when it ends, with a rename. A run that is killed leaves `running` |
+| What | The id; the program, with the digests of its sources; the arguments, as events show them; the user and the machine; the times; the status and the exit status; the machines that were worked on; the count of steps by status; and one entry for each step that changed something: position, description, operation, machine |
+| Secrets | Redacted by the marks of the tables, as in events |
+| Old records | When a run ends, it removes the records that are older than 90 days. `RUNCIL_HISTORY_DAYS` sets another number, and 0 keeps all |
+| A dry run | Writes no record |
+| A failure to write | A warning on standard error. The exit status of the run does not change |
+
+- Root has a place of its own, so that a run under `sudo` leaves no file of root in the home of a user.
+- The entries are collected in memory and written at the end. Nothing is flushed after a step.
+- `run.id` is the id of the record, and `run.started` is its start time.
+- `runcil history` reads the directory. A run that was killed stays `running` there.
 
 ## 4. Machines
 
@@ -113,6 +151,8 @@ A machine runs processes and holds files. Every session type implements this, an
 | `write` | Makes a file have a content, owner, group and mode, replacing it in one step. Says whether it changed anything. Can only compare |
 | `remove`, `link` | Remove a path; make a symbolic link |
 | `name` | The name of the machine for events |
+| `connect` | Opens a TCP connection from the machine to a host and a port. Gives a channel of bytes. Can be ended |
+| `settings` | Says, once for a session, which proxy the environment of the machine names and which certificates it trusts (section 6) |
 
 The operations `file`, `fs.*`, `directory` and the others are written against this interface once. `spec/operations.md` defines their results for every machine.
 
@@ -122,6 +162,7 @@ Written against the operating system: `std::process`, `std::fs`, and `libc` for 
 
 - It needs no shell, except for the operation `sh`.
 - An owner or a group is a name or a number. A name is looked up in the files of the system first, then with `getent` if the machine has it. A static program has no other name service.
+- `connect` resolves the name and tries each address in turn, with a limit for each, so that an address without a route does not use up the whole time. **Measured**: a plain connection to a name waited more than 90 seconds on an IPv6 address that had no route.
 
 ### 4.3. `posix`: a machine behind a shell
 
@@ -161,6 +202,7 @@ How it is used:
 - Login tries the key, then the agent, then the password, as `sessions.md` says. Nothing is asked on a terminal.
 - The key of the machine is always verified, against `hostKey` or against the file of known hosts. The runtime reads and writes that file itself, in the format of OpenSSH.
 - `via` opens the connection through a channel of the other session.
+- `connect` opens a channel of the kind `direct-tcpip`. The server makes the connection, so it starts from the machine, and the machine resolves the name. A server that forbids this fails the operation with `RCL5306`.
 
 Rejected:
 
@@ -180,6 +222,7 @@ Rejected:
 - If `sudo` refuses, the call fails with `RCL5305`.
 - `sudo` over `ssh` is this wrapper around an SSH channel. `sudo` over `local` is the same wrapper around a local process. There is no code for the combination.
 - A `sudo` that needs a terminal is not supported. `sessions.md` requires the opposite of the machine.
+- `connect` is that of the machine below. The network of a machine is the same for all its users.
 
 ### 4.6. One test matrix
 
@@ -214,18 +257,80 @@ The order of steps 3 to 6 is a security rule. A new file gets its group from the
 
 After a failure the target is as it was, and no temporary file stays.
 
-**HTTP.** Decision: run `curl` on the machine of the session, through `exec`, on every session type, `local` included.
+**HTTP.** Decision, by the owner: the runtime has its own HTTPS client. A built program sends requests from a bare host, without `curl`.
 
-- The specification already says that a network operation runs on the machine of its session. On a remote machine that means a program there in any case.
-- One code path serves all session types.
-- No program carries TLS and certificates for it.
-- The options of `curl`, with URL, headers and credentials, reach it through a pipe, never as arguments and never as a file. This is the design of `network.md`, section 3.
+| Part | Decision |
+|---|---|
+| TLS | `rustls` 0.23 with the features `ring`, `std` and `tls12`, without its default features. TLS 1.2 and 1.3 |
+| Cryptography | `ring`, which `ssh` already uses. A program with both pays for it once |
+| HTTP | A client of our own for HTTP/1.1, the module `net`, with `httparse` for the head of an answer. One request on each connection |
+| Root certificates | The Mozilla set of `webpki-roots`, compiled in, joined with the certificate store of the machine if it has one. `ca` of an operation replaces both |
+| Proxy | `https_proxy`, `http_proxy`, `all_proxy` and `no_proxy` in the environment of the machine of the session. Proxies that speak HTTP |
+| Where a connection starts | On the machine of the session, through `connect` of the machine interface |
 
-The cost: `curl` must be on the machine. A scenario for a fresh host can install it with `package` first.
+*Where a request runs.* `network.md` says that a network operation runs on the machine of its session: the connection starts there, names are resolved there, and `localhost` is that machine. The client keeps this rule and needs no program on the machine.
 
-Later, if a task needs it: a client inside the program for `local`, as a feature of the runtime that a scenario has to ask for.
+| Session | `connect` | Certificate store and proxy variables |
+|---|---|---|
+| `local` | A socket of the program | Files and environment of the program |
+| `ssh` | A forwarded connection through the session | Read through the session, once |
+| `sudo` | That of the machine below | Read through `sudo`, once |
 
-**Streams.** A stream is a small value: a path and a session, or bytes. An operation that takes one asks the machine of its file for a reader and copies in pieces of 64 KiB, with a test for cancellation between two pieces. When the file and its reader are on one machine, the path is handed to the machine and the bytes never reach the program.
+- TLS ends in the program. The server sees a connection from the machine of the session.
+- The data of `net.download` and `net.upload` passes through the program. Through `ssh` it crosses the connection twice: from the server to the program, and from the program to the file. The text of GDX said that it does not pass through the engine; the port of `network.md` changes that sentence. A transfer of many gigabytes to a host is better done by a program of that host.
+- A server that forbids forwarded connections (`AllowTcpForwarding no`) fails the operation with the new code `RCL5306 ForwardingRefused`. It is not started and not tried again. A connection that the machine could not make is `RCL5501`.
+- The file of a download is written through `write` of the machine, as `file` writes a stream. Under `sudo` it belongs to the user of the session.
+- For `sha256` of a target that exists, `local` reads the file itself. Another machine is asked for `sha256sum`, `shasum` or `openssl`. If it has none, the file is read through the session.
+- `net.download` and `net.upload` speak `http` and `https`. The schemes `ftp`, `ftps` and `sftp` of GDX came with `curl` and go with it. A file of a machine that speaks SSH is reached with an `ssh` session.
+
+*Trust.*
+
+- Without `ca`, a server is trusted if its certificate leads to a root of the compiled-in set or of the store of the machine. The store is the first of these that exists: the file that `SSL_CERT_FILE` of the machine names, `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`, `/etc/ssl/cert.pem`. It is read as PEM, up to 4 MiB, and a certificate that cannot be read is passed over.
+- Both sets are used, because each fails alone. An empty container has no store. A company puts its own authority into the store of its machines. **Measured**: with the certificate file of macOS alone, one public site failed with an unknown issuer; with the compiled-in set it passed.
+- With `ca`, only the certificates of `ca` are trusted.
+- A certificate is always verified. Nothing turns this off.
+- The compiled-in set is as new as the pack. A newer `webpki-roots` is a new pack.
+- On macOS only `/etc/ssl/cert.pem` is read. An authority that is only in the keychain is given with `ca` or `SSL_CERT_FILE`: reading the keychain needs a system framework, and a program links against `libSystem` only.
+
+*Proxy.*
+
+- For an `https` address: `https_proxy`, `HTTPS_PROXY`, `all_proxy`, `ALL_PROXY`, the first that is set. For an `http` address: `http_proxy` in lower case only, then the two `all_proxy` names. `no_proxy` or `NO_PROXY` lists what goes direct: `*`, names with their subdomains, addresses, and blocks in CIDR form, each with an optional port.
+- The proxy is reached through `connect`, so it is the proxy as the machine of the session sees it. For `https` the client asks the proxy for a tunnel with `CONNECT`.
+- A user name and a password in the address of the proxy are sent as Basic authentication. They are never shown.
+- A proxy with another scheme than `http` fails the operation with `RCL5501`. It is not passed over in silence. Proxies over TLS and SOCKS can follow.
+
+*The client.*
+
+- A body with a known length has `Content-Length`. A stream of unknown length is sent in chunks. The client asks for no compression.
+- A redirection is followed as `network.md` says for the operation. `user`, `password` and the headers `Authorization` and `Cookie` go only to the scheme, host and port of the first address.
+- `connectTimeout` limits `connect`. The deadline of the operation and a cancellation end the channel.
+- The address, the headers, the body and the credentials go to the server and nowhere else. No process gets them.
+
+*Cost.* **Measured**, static programs for `x86_64` with musl, stripped:
+
+| Program | Size |
+|---|---|
+| A TCP connection and a request written by hand | 418 KB |
+| The same over `rustls`, `ring`, `webpki-roots` and `httparse` | 1,418 KB |
+| That without the compiled-in roots | 1,352 KB |
+| The same request with `ureq` | 1,684 KB |
+
+A network step costs about 1.0 MB, of which the roots are 66 KB. A program without such a step pays nothing: the operations are reached by symbol. **Measured**: a scenario without the TLS operation had no symbol of `rustls`, `webpki` or `ring`, with merged bitcode and with native objects.
+
+Rejected:
+
+| Option | Reason |
+|---|---|
+| `curl` on the machine | The first design, and what GDX does. Nothing to link, and the data of a transfer stays on the machine. But a bare host has no `curl`, and the owner decided against it |
+| `ureq` | **Measured**: 266 KB larger. It opens its own sockets; a connection that a machine opens would go through a part of its interface that it does not keep stable |
+| `rustls` with `aws-lc-rs` | The default of `rustls`. A second and larger C library next to `ring`, which `ssh` needs |
+| `native-tls`, OpenSSL | A C library to build for every target |
+| Always connect from the program | `localhost` and the private names of a target would mean the controller. It breaks the rule of `network.md` |
+| The store of the machine alone, or the compiled-in set alone | See "Trust" |
+
+A known risk: `rustls` 0.23.49 marks its provider for `ring` as deprecated, because `ring` has no key exchange that resists a quantum computer. It works, and the code allows the warning at one place. If `rustls` removes the provider, the choice is made again for `ssh` and TLS together.
+
+**Streams.** A stream is a small value: a path and a session, or bytes. An operation that takes one asks the machine of its file for a reader and copies in pieces of 64 KiB, with a test for cancellation between two pieces. When the file and its reader are on one machine, the path is handed to the machine and the bytes never reach the program. A request body and a download are the exception: the client is in the program.
 
 ## 7. Concurrency
 
@@ -264,18 +369,19 @@ A run reports events to a sink. There are two.
 **Text, for a person**, on standard error. This is the default.
 
 - One line for each step that has a description, when it ends: its status (`ok`, `changed`, `skipped`, `failed`), the description, and the duration if it is above one second.
+- A step whose guard is false prints no line. The description is evaluated after the guard, as `language.md` says, and it can need values that exist only when the guard is true. The last line counts the step as skipped. With `--verbose` it prints `skipped`, the name of the operation and the position.
 - A group prints its name, and its steps are indented under it.
 - On a terminal, the step that is running is shown with its elapsed time, and the line is rewritten when it ends. Without a terminal, only finished lines are written.
 - A step with `each` shows a counter: 3 of 12.
 - The text of `message` is printed as it is.
 - A failure prints the code, the position, the description, and the end of the standard error of a process, unless the result is sensitive.
 - The last line counts the steps by status and gives the duration.
-- Color only on a terminal, and never when `NO_COLOR` is set.
+- Color only on a terminal, and never when `NO_COLOR` is set to a value that is not empty.
 - `--verbose` also shows the output of processes while they run.
 
 **JSON lines**, with `--events json`: the event stream of `events.md`. A program that embeds a built scenario reads this stream and draws its own progress.
 
-The output of the scenario goes to standard output, as JSON, and nothing else does. A host program reads the versions and states that a scenario collected from there.
+The output of the scenario goes to standard output, as JSON, and nothing else of a run does. A host program reads the versions and states that a scenario collected from there. `--help` and `--version` print to standard output, end with the status 0 and run nothing. An option that the program does not know is an error of the command line: standard error, and the status 2.
 
 Both sinks are part of every built program. A program has the same options as `runcil run`.
 
@@ -291,6 +397,8 @@ Both sinks are part of every built program. A program has the same options as `r
 | The same with `regex` | 1,578 KB |
 | `tokio`, one thread, a process and a timer | 521 KB |
 | `russh` with `ring`, a login and a command | 1,591 KB |
+| A request over TLS: `rustls` with `ring`, `webpki-roots`, `httparse` (Rust 1.100.1) | 1,418 KB, against 418 KB for the same request without TLS |
+| A YAML document read as events with `saphyr-parser` (Rust 1.100.1) | 451 KB, against 418 KB |
 | The probe runtime with a scenario of two steps, linked from bitcode | 411 KB (`amd64`), 374 KB (`arm64`), 304 KB (macOS `arm64`) |
 
 Consequences:
@@ -304,7 +412,9 @@ The budget. The first column is what CI enforces. The second is the aim.
 |---|---|---|
 | One `message` | 600 KB | 450 KB |
 | A local installer: processes, files, templates, regular expressions, JSON, `package`, `service`, `user` | 1.5 MB | 1.0 MB |
-| The same with `ssh` and `sudo` | 3.5 MB | 2.8 MB |
+| The local installer with `http.get` and `net.download` | 2.7 MB | 2.2 MB |
+| The local installer with `ssh` and `sudo` | 3.5 MB | 2.8 MB |
+| With `ssh`, `sudo` and network steps. `ring` is counted once | 4.6 MB | 3.8 MB |
 
 The aims are estimates. The limits are generous on purpose and are lowered as numbers arrive.
 
@@ -320,7 +430,21 @@ For comparison: the Go implementation gave 1.8 MB for the smallest scenario.
 | The machine matrix of section 4.6 | Drift between `local` and `posix` |
 | The scripts of `posix` against three shells | A shell that reads a script differently |
 | A real SSH server and a real `sudo` in a container | Logging in, keys of machines, lost connections |
+| Real HTTP and HTTPS servers and a proxy in containers, on `local` and through `ssh` | Trust, redirections, proxies, a server that forbids forwarding |
 | No secret in an argument | A leak through a side channel |
 | Symbols of a sample program | An operation that stays in a program that does not use it |
 | The size limits | Growth |
 | A fuzz test: random valid plans, evaluated | A crash, and a difference between the checker's promise and the runtime |
+
+## 12. Points that the first implementation raised
+
+| Point | Decision |
+|---|---|
+| The YAML crate | `saphyr-parser`, as the first pull requests use it (section 2.1) |
+| The text sink prints no `skipped` line for a step whose guard is false | Confirmed (section 9). `--verbose` shows such a step |
+| `--help` prints to standard output | Confirmed. It ends with 0 and runs nothing |
+| `NO_COLOR` acts only when it is not empty | Confirmed |
+| `exec` fails with `RCL4005` when `env` is bound | Confirmed as a guard of the first version, until `exec` is completed in milestone 3. No run case of slice 1 binds `env` |
+| An unknown option ends with the status 2 | Confirmed |
+| The toolchain is Rust 1.100.1 with LLVM 23, and the first measurements used 1.96 with LLVM 22 | Fine. The kit comes from the same release as the packs, so nothing can differ. The probe was repeated with 1.100.1 ([architecture.md](architecture.md), section 12, rows 19 to 23). Three things changed, and the pack and kit tasks follow them: the stub for macOS needs one more name, the tools for macOS load a shared LLVM, and cargo writes the bitcode to another place |
+| The tables of `docs/abi.md` | Reviewed: [architecture.md](architecture.md), section 5.6 |
