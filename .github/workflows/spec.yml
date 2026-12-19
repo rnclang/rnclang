@@ -1,0 +1,69 @@
+name: Specification
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  links:
+    name: Links of Markdown files resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Check links
+        run: python3 tools/check_links.py
+
+  yaml:
+    name: YAML files parse
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check YAML files
+        run: python3 tools/check_yaml.py
+
+  words:
+    name: No implementation is named outside design/
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Show that the check finds a word
+        run: python3 tools/check_words.py --self-test
+
+      - name: Search spec/, std/ and conformance/
+        run: python3 tools/check_words.py
