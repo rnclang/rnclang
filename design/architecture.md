@@ -49,7 +49,7 @@ plan  (target-independent; `--emit=plan` writes it as JSON) ---> rcl-lint (advic
 
 | Crate | Job | Depends on |
 |---|---|---|
-| `rcl-diag` | Codes, positions, spans, rendering of diagnostics. The table of codes is generated from `spec/diagnostics.yaml` | |
+| `rcl-diag` | Codes, positions, spans, rendering of diagnostics. The table of codes is generated from `diagnostics.yaml` of the specification | |
 | `rcl-syntax` | Lexer, parser, tree, comments, positions | `rcl-diag` |
 | `rcl-fmt` | The formatter. Works on the tokens and the tree | `rcl-syntax` |
 | `rcl-contract` | Loads contract files and package manifests | `rcl-syntax` (types) |
@@ -71,7 +71,7 @@ Rules for the crates:
 
 - `rcl-plan` names nothing of LLVM and nothing of `rcl-rt`. [backends.md](backends.md) says why.
 - `rcl-llvm` does not depend on `rcl-rt`. It learns the functions of the runtime from the file `abi.json` of the pack.
-- The specification repository is a git submodule at `spec/`, pinned to a tag. Contracts, `std/` modules and the table of codes are compiled into `runcil` from there.
+- The specification repository is a git submodule at `rnclang/`, pinned to a tag. It has `spec/`, `std/` and `conformance/` at its root, so its files are `rnclang/spec/diagnostics.yaml`, `rnclang/std/prelude/` and `rnclang/conformance/` in this repository. Contracts, `std/` modules and the table of codes are compiled into `runcil` from there. The runtime repository mounts it at the same place, for the contract files.
 
 ### 2.2. The parser, shared
 
@@ -153,7 +153,7 @@ Later targets, each a pack and a profile: `linux/riscv64`, a position-independen
 | Part | Form |
 |---|---|
 | Text, positions, names, types of records | Constants |
-| Static resources | Constants. The runtime reads them in place |
+| Static resources | Constants. The runtime reads them in place. The plan names a resource by its digest; the generator takes the bytes from the resource store ([backends.md](backends.md), section 3.3) |
 | Each expression: a guard, an argument, a description, a policy, an output, a default, a value | One function. It calls runtime functions and branches for `and`, `or`, `??` and `if … else` |
 | Each step | A row of a table: the operation, its position, and pointers to the functions of its expressions |
 | Each sequence: the steps of a scenario, a group, a case, a hook, a handler, a module | A table of steps |

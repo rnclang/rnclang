@@ -13,7 +13,7 @@ This document defines the package, its three kinds of content, how a package is 
 | 3 | Runcil modules are the first choice and the only kind in the first package milestone. The standard packages are written this way |
 | 4 | A separate program is for an operation that needs code: an API of a cloud, a database client. It runs on the machine of the program, speaks JSON lines, and can be written in any language |
 | 5 | Native code is Rust, compiled to bitcode like the runtime. It is for operations that must be inside a small static program. It comes last |
-| 6 | A package is named in `runcil.yaml`, pinned by a digest in `runcil.lock`, and fetched by a command of its own. A check, a run and a build never read the network |
+| 6 | A package is named in `runcil.yaml`, pinned by a digest in `runcil.lock`, and fetched by a command of its own. A check, a run and a build never fetch a package |
 | 7 | Code of a package that is not Runcil runs only if the project allows that package by name |
 
 ## 2. The three kinds
@@ -191,7 +191,8 @@ packages:
 
 - A package comes from a git repository at a tag, or from a directory of the project. There is no registry in this design. A registry can be added as a third source without a change to anything else.
 - The digest is computed over the files of the package in a fixed order. It does not depend on git.
-- `runcil pkg add name`, `runcil pkg fetch`, `runcil pkg update` and `runcil pkg verify` are the commands. Only they use the network.
+- `runcil pkg add name`, `runcil pkg fetch`, `runcil pkg update` and `runcil pkg verify` are the commands. Only they fetch packages.
+- This rule is about packages. `runcil build` from the bare binary can still fetch a missing kit or pack of its own toolchain, pinned by a digest in the binary, and `--offline` forbids that ([architecture.md](architecture.md), section 7.3). No code and no module of a scenario ever comes from that fetch.
 - Fetched packages are stored in `.runcil/packages/` of the project. A project can commit that directory, and then it needs no network at all.
 - A check, a run and a build read that directory and the lock file. A package whose files do not have the digest of the lock file is the error `RCL2102`, at the `import`.
 - The standard packages are part of `runcil`. They need no entry and no fetch. Their version is the version of `runcil`.
@@ -201,7 +202,7 @@ packages:
 
 1. **Nothing is fetched or started by a check.** Opening, formatting, linting or checking a scenario runs no code of a package and reads no network.
 2. **Pinned by content.** Every package that is not a directory of the project has a digest in the lock file. A mismatch is an error before anything runs.
-3. **Code needs a name on a list.** A package with a program or with native code is used only if `allow` in `runcil.yaml` names it. Otherwise its `import` is the error `RCL2104`. A package of Runcil modules needs no entry.
+3. **Code needs a name on a list.** A package with a program or with native code is used only if `allow` in `runcil.yaml` names it. Otherwise its `import` is the error `RCL2108 PackageNotAllowed`. This is a code of its own: `RCL2104` means that a target lacks an operation, and a caller must be able to tell the two apart. A package of Runcil modules needs no entry.
 4. **A module gets what it is given.** A module of a package sees its arguments, the target, and the sessions and secrets that the caller binds with `using`. It cannot read a value, a secret or a session of the caller in another way. This is the isolation of every module.
 5. **Secrets flow by the rules of the language.** A parameter of a package operation is a public sink, so a secret cannot reach it by accident. A package that needs a secret declares one, and the caller binds it in plain sight.
 6. **No new names at the top level.** Everything of a package stands behind its alias. A package cannot replace an operation of the prelude.

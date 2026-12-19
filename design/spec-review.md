@@ -175,11 +175,11 @@ Rejected:
 |---|---|---|
 | `import "./x.gdx" as x` and `extension "vendor/name" as x` | `import` for both. The alias can be left out | X2; [sugar.md](sugar.md), S8 |
 | `x arg:`, `include x:` and `include "./x.gdx":` | The direct form only | Three spellings of one invocation |
-| `embed`, `slot`, `fill` | None | K3. A module with a parameter and `match` covers the cases that the tasks have |
+| `embed` as a statement, `slot`, `fill` | None | K3. A module with a parameter and `match` covers the cases that the tasks have. `embed` inside a `type` declaration and a `params` block stays: record embedding is tested and in use |
 | `trait`, `use` | None. `defaults` covers shared arguments and policies | K3 |
 | A group without a policy | `policy` with `timeout` and `allowFail` | C13 |
 
-The words `include`, `embed`, `slot`, `fill`, `trait` and `use` stay reserved, so that they can come back without breaking a scenario.
+The words `include`, `slot`, `fill`, `trait` and `use` stay reserved, so that they can come back without breaking a scenario. `embed` stays a word of the language for records, and it is reserved at the start of a statement.
 
 **Short forms.** [sugar.md](sugar.md) defines them: a caption line as the description, properties on the line of the step, dotted keys, `defaults`, one item where a list is expected, the fields of an output read through the result, and cases on one line.
 
@@ -256,7 +256,7 @@ Everything else is a package. The standard packages have names that start with `
 
 **Advice.** The codes `RCL7xxx`. [architecture.md](architecture.md), "The linter", lists the first rules.
 
-**Codes.** `RCL2210 OptionCollision` for two parameters with one option, `RCL2211 AmbiguousInventory` for a second parameter of the type `Inventory`, and `RCL5009 NoTerminal` for a prompt without a terminal and without a default.
+**Codes.** `RCL2210 OptionCollision` for two parameters with one option, `RCL2211 AmbiguousInventory` for a second parameter of the type `Inventory`, `RCL5009 NoTerminal` for a prompt without a terminal and without a default, and `RCL2108 PackageNotAllowed` for a package with code that the project does not allow.
 
 **Documents.** `format.md`, `inventory.md`, `project.md`, `tool.md`, `plan.md`, `runtime-contract.md`, `std.md` for the standard packages, and later `extension-protocol.md`.
 

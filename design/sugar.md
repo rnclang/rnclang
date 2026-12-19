@@ -96,7 +96,8 @@ package "nginx":
 package "nginx": policy.allowFail: true
 ```
 
-- A key `a.b` in a block of fields, or among the properties of a step, is the key `a` with a block that holds `b`. Several dotted keys with the same first part form one block, in their order.
+- A key `a.b` in a block of fields, or among the properties of a step, is the key `a` with a block that holds `b`. Several dotted keys with the same first part form one block, in their order. The block stands where the first of them stands.
+- Dotted keys with the same first part must stand next to each other. One that another entry separates from the earlier ones is an error (`RCL1201`), at its first part. Arguments are evaluated in the order of the source, and the first error counts. One block cannot keep the order of `env.A`, `workdir`, `env.B`.
 - A block that has `a` both as a key and as the first part of a dotted key is an error (`RCL1201`).
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 

@@ -8,7 +8,7 @@ This document says what phase 1 must do so that phase 2 needs no redesign. It be
 
 | # | Decision |
 |---|---|
-| 1 | The boundary between everything shared and a backend is the checked plan. A backend reads the plan and nothing else |
+| 1 | The boundary between everything shared and a backend is the checked plan. A backend reads the plan, and the bytes of the static resources that the plan names. It reads nothing else |
 | 2 | The plan has a JSON form with a version of its own. It is specified in `rnclang/rnclang`, as provisional in phase 1 and as version 1 when the second backend exists |
 | 3 | What a runtime provides is listed in one normative document, `runtime-contract.md`, in terms of the language. It names no function of any implementation |
 | 4 | How generated code calls its runtime is the business of each backend. The C interface of [architecture.md](architecture.md), section 5, is that of the LLVM backend only |
@@ -43,11 +43,11 @@ The interpreter counts as a backend. It reads the plan through the same types as
 
 ### 3.1. What it holds
 
-The requirements of the GDX specification for the plan are taken over: complete, explicit in its order, low enough for a simple generator, without a reference to an implementation, typed, with positions, with sensitive values marked, and with resources included or named by a digest.
+The requirements of the GDX specification for the plan are taken over: complete, explicit in its order, low enough for a simple generator, without a reference to an implementation, typed, with positions, with sensitive values marked, and with resources named by a digest.
 
 In detail:
 
-- **Files.** The names of the source files, and for each static resource its content or its digest.
+- **Files.** The names of the source files. Each static resource by its path, its size and its SHA-256 digest. The bytes are not in the plan (section 3.3).
 - **Types.** Every record type once, with its fields in order. Other types are written in the type grammar of the language.
 - **Scenarios.** The entry and every module once: parameters with their defaults, required sessions and secrets, the sequence of steps, handlers, the output.
 - **Variables.** Every parameter, value, result and iteration name is one variable with an identifier, a type, a presence, a level of sensitivity and the scope that owns it. A reference is the identifier, never a name.
@@ -69,10 +69,24 @@ In detail:
 | A path of the build machine | Builds are reproducible |
 | The value of a secret | The plan can be stored and shown |
 | Source text, apart from the positions | A backend needs no parser |
+| The bytes of a static resource | A plan stays small and can be read by a person. An installer can hold a file of hundreds of megabytes |
 
 A frame slot is a detail of one backend. The LLVM backend and the interpreter compute slots from the variables of the plan. A Go backend would declare a local variable for each instead.
 
-### 3.3. Status of the format
+### 3.3. Resources
+
+A backend must put the bytes of every static resource into the program, and the plan does not hold them. So the input of a backend has two parts: the plan, and a resource store.
+
+- The store maps a SHA-256 digest to bytes. It holds every resource that the plan names, and nothing else.
+- Inside `runcil` it is an object that the project loader fills. The interpreter and the LLVM backend read from it.
+- A backend that is a separate program gets it as a directory, with one file for each resource, named by its digest in hexadecimal: `--resources dir`.
+- A backend checks nothing against the project. The digest is the name, so a backend that wants to verify a file can.
+
+Rejected: the bytes inside the plan, in base64. A plan with a large installer payload would be larger than the payload, and `--emit=plan` would no longer be something to read.
+
+Rejected: the path of the resource in the project as the way to the bytes. A backend would then read the project, and the build would depend on where it runs.
+
+### 3.4. Status of the format
 
 - In phase 1 the JSON form is provisional. Its version is 0, and it can change with every release. `runcil build --emit=plan` writes it, and the tests of the checker compare it.
 - `spec/plan.md` describes it from the first milestone, and each change of the format changes that document in the same pull request.
@@ -154,7 +168,7 @@ runcil build --lang go -o deploy_gen.go scenario.rcl   Source in another languag
 
 | Option | Values | Notes |
 |---|---|---|
-| `--lang` | `native` (default). Reserved: `go`, `rust`, `python`, `typescript` | A name that `runcil` does not have is looked up as a program `runcil-backend-<name>` on the path. It gets the plan on its standard input. Reserved; not in phase 1 |
+| `--lang` | `native` (default). Reserved: `go`, `rust`, `python`, `typescript` | A name that `runcil` does not have is looked up as a program `runcil-backend-<name>` on the path. It gets the plan on its standard input and the resources in a directory (section 3.3). Reserved; not in phase 1 |
 | `--target` | `os/arch` | Only with `--lang native` |
 | `--emit` | `plan`, `llvm-ir`, `llvm-bc`, `bin` | `plan` works with every backend. The others are stages of the native backend |
 | `-o` | A file, or a directory for a backend that writes several files | |
@@ -202,7 +216,7 @@ These are not part of the MVP. [plan.md](plan.md) and `issues.yaml` list them wi
 1. Freeze the plan format as version 1, after a review against the first source backend.
 2. Review `runtime-contract.md` for completeness by writing the test list of a second runtime from it alone.
 3. The harness runs a program of any language through the protocol.
-4. Backends as separate programs: `runcil-backend-<name>`, the plan on standard input.
+4. Backends as separate programs: `runcil-backend-<name>`, the plan on standard input, the resources in a directory.
 5. The Go backend: the runtime library, then the generator, then the conformance run.
 6. Further languages, each as the same three steps: TypeScript, Python, Rust source.
 

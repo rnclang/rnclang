@@ -39,6 +39,8 @@ The MVP is what both ways of use need:
 4. Nothing normative names an implementation language. Rust and LLVM are discussed in `design/` only.
 5. A bug fix has a test that fails without it.
 6. An issue of `rnclang/runcil` that adds a construct to the plan changes `spec/plan.md` in the same change, through a pull request in the specification repository that it links.
+7. The specification is a git submodule at `rnclang/` in the two other repositories. A file of the specification that an issue calls `spec/diagnostics.yaml` or `conformance/run/…` is `rnclang/spec/diagnostics.yaml` or `rnclang/conformance/run/…` there.
+8. The runtime repository has no parser and no checker. It tests itself with unit tests and with step tables that a test builds by hand. Where a runtime issue names conformance cases in its acceptance criteria, they are run with the harness of `rnclang/runcil` against the branch of the runtime. If the harness cannot run them yet, the issue of `rnclang/runcil` that depends on the runtime issue closes that criterion.
 
 ### 2.1. Constraints for phase 2
 
@@ -190,9 +192,9 @@ Repository: `rnclang/rnclang`. Labels: `milestone-1`, `spec`, `plan`.
 
 Depends on: "Specify slice 1 of the language: language.md and grammar.ebnf"; "Contracts and operations of slice 1: message and exec".
 
-Write `spec/plan.md`. It defines the JSON form of the checked plan, format version 0, for the constructs of slice 1: files, variables with identifier, type, presence and level, a scenario with parameters, a sequence, a value block, an operation with its contract name and its expressions by role, expression nodes with type and position, and the command-line table.
+Write `spec/plan.md`. It defines the JSON form of the checked plan, format version 0, for the constructs of slice 1: files, variables with identifier, type, presence and level, a scenario with parameters, a sequence, a value block, an operation with its contract name and its expressions by role, expression nodes with type and position, and the command-line table. Define already how a static resource is named, though slice 1 has none: by its path, its size and its SHA-256 digest. Its bytes are never in the plan. A backend receives the bytes of the named resources next to the plan, from a resource store that maps a digest to bytes.
 
-State what must not be in a plan, by design/backends.md, section 3.2, without naming an implementation: nothing of a code generator or of a runtime (no type, instruction, symbol, layout, pointer, offset or size of one), no path of the build machine, no value of a secret, no source text apart from positions. State that version 0 gives no compatibility promise.
+State what must not be in a plan, by design/backends.md, section 3.2, without naming an implementation: nothing of a code generator or of a runtime (no type, instruction, symbol, layout, pointer, offset or size of one), no path of the build machine, no value of a secret, no bytes of a resource, no source text apart from positions. State that version 0 gives no compatibility promise.
 
 Acceptance criteria:
 
@@ -206,9 +208,9 @@ Repository: `rnclang/runtime`. Labels: `milestone-1`, `ci`.
 
 Depends on: nothing.
 
-Create a cargo workspace with the crates `rcl-rt`, `rcl-rt-pack` and `xtask`. Pin the toolchain in `rust-toolchain.toml` to the current stable release, with the targets `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Use edition 2024. License: MIT, as the LICENSE file of the repository says.
+Create a cargo workspace with the crates `rcl-rt`, `rcl-rt-pack` and `xtask`. Pin the toolchain in `rust-toolchain.toml` to the current stable release, with the targets `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Use edition 2024. License: MIT, as the LICENSE file of the repository says. Add `rnclang/rnclang` as a git submodule at `rnclang/`: build scripts read the contract files from `rnclang/spec/contracts/`.
 
-CI: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, and `cargo deny check` with a list of allowed licenses (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib). Add AGENTS.md: every module has a module comment; no global state; no `unsafe` outside the module `abi` without a comment that says why it is sound.
+CI: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, and `cargo deny check` with a list of allowed licenses (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib). Add AGENTS.md: every module has a module comment; no global state; no `unsafe` outside the module `abi` without a comment that says why it is sound. Also write down how conformance cases are used here: this repository has no parser and no checker, so it tests itself with unit tests and with step tables that a test builds by hand. Where an acceptance criterion of a runtime issue names conformance cases, run the harness of `rnclang/runcil` with `rcl-rt` patched to the branch. If that harness cannot run the cases yet, say so in the pull request; the issue of `rnclang/runcil` that depends on this one then closes the criterion.
 
 Acceptance criteria:
 
@@ -272,7 +274,7 @@ Implement the operations `message` and `exec`. `sh` and `probe` are not operatio
 Acceptance criteria:
 
 - Tests run real processes on Linux and macOS: exit codes, a program that is not found, a working directory that does not exist, output that is not valid UTF-8.
-- The run cases of `conformance/run/slice1.yaml` pass with a scripted machine that implements the interface.
+- A scripted machine that implements the interface exists for tests, and the engine runs a step table that a test builds by hand against it: an accepted and an unaccepted exit code, a program that is not found, a false guard. The run cases of slice 1 themselves are run by the issue "rcl-eval and rcl-interp: `runcil run` for slice 1".
 
 #### 12. Events and the text sink
 
@@ -343,7 +345,7 @@ Repository: `rnclang/runcil`. Labels: `milestone-1`, `ci`.
 
 Depends on: "Set up the specification repository"; "Set up the runtime repository".
 
-Create a cargo workspace with the crates of design/architecture.md, section 2.1, as empty libraries, and the binary `runcil`. Pin the same toolchain as the runtime. Add `rnclang/rnclang` as a git submodule at `spec/`, and `rcl-rt` as a git dependency on a tag. License: MIT, as the LICENSE file of the repository says.
+Create a cargo workspace with the crates of design/architecture.md, section 2.1, as empty libraries, and the binary `runcil`. Pin the same toolchain as the runtime. Add `rnclang/rnclang` as a git submodule at `rnclang/`, and `rcl-rt` as a git dependency on a tag. The specification repository has the directories `spec/`, `std/` and `conformance/` at its root, so its files are `rnclang/spec/diagnostics.yaml`, `rnclang/std/prelude/` and `rnclang/conformance/` here. Where another issue of this repository names a file of the specification without this prefix, the prefix is meant. License: MIT, as the LICENSE file of the repository says.
 
 CI as in the runtime repository, plus a test of the dependency graph: `rcl-plan` depends on no crate whose name contains `llvm` and not on `rcl-rt`; `rcl-llvm` does not depend on `rcl-rt` (constraints B1 and B2 of design/backends.md).
 
@@ -358,7 +360,7 @@ Repository: `rnclang/runcil`. Labels: `milestone-1`, `syntax`.
 
 Depends on: "Set up the runcil repository"; "Port values.md, diagnostics.yaml and the conformance README".
 
-Generate the table of codes from `spec/diagnostics.yaml` in a build script: code, name, title. Implement positions by values.md, section 17: line and column in code points, the name of the file from the project root. Implement a diagnostic with code, position, message and an optional second position, and its rendering with the source line.
+Generate the table of codes from `rnclang/spec/diagnostics.yaml`, the file of the specification submodule, in a build script: code, name, title. Implement positions by values.md, section 17: line and column in code points, the name of the file from the project root. Implement a diagnostic with code, position, message and an optional second position, and its rendering with the source line.
 
 Acceptance criteria:
 
@@ -419,7 +421,7 @@ Implement the types of `spec/plan.md` and their JSON form, with a writer whose o
 Acceptance criteria:
 
 - Every example plan of `spec/plan.md` reads and writes back to the same bytes.
-- The JSON output validates against `spec/plan.schema.json` in a test.
+- The JSON output validates against `rnclang/spec/plan.schema.json`, the schema of the specification submodule, in a test.
 
 #### 22. Checker, part 1: names and types of slice 1, message and exec
 
@@ -431,7 +433,7 @@ Implement `rcl-contract` for `core.yaml`, and `rcl-check` for slice 1: declared 
 
 Diagnostics are ordered by position and then by code. An expression with an error has no type and causes no second diagnostic.
 
-The checker takes a profile from `spec/profiles/` as data and reports `RCL2104` for an operation outside it. It has no name of a target in its code (constraint B8).
+The checker takes a profile from `rnclang/spec/profiles/`, the directory of the specification submodule, as data and reports `RCL2104` for an operation outside it. It has no name of a target in its code (constraint B8).
 
 Acceptance criteria:
 
@@ -558,7 +560,7 @@ Repository: `rnclang/runcil`. Labels: `milestone-2`, `conformance`.
 
 Depends on: "End-to-end test of milestone 1".
 
-Implement `rcl-conformance`: it reads the case files of `spec/conformance/` strictly (an unknown key is an error) and runs the stages `syntax`, `check` and `evaluate` by `conformance/README.md`. It prints one line for each failed case with the file, the name, and the expected and the actual result. A file `conformance/expected-failures.txt` in the runcil repository lists cases that are known to fail; the test fails for a case that fails and is not listed, and for a listed case that passes.
+Implement `rcl-conformance`: it reads the case files of `rnclang/conformance/`, the directory of the specification submodule, strictly (an unknown key is an error) and runs the stages `syntax`, `check` and `evaluate` by the README of that directory. It prints one line for each failed case with the file, the name, and the expected and the actual result. A file `conformance/expected-failures.txt` in the runcil repository lists cases that are known to fail; the test fails for a case that fails and is not listed, and for a listed case that passes.
 
 Acceptance criteria:
 
@@ -599,7 +601,7 @@ Repository: `rnclang/rnclang`. Labels: `milestone-2`, `spec`, `sugar`.
 
 Depends on: "Port language.md: types, presence, parameters, expressions, pipelines, collections".
 
-Add a section "Short forms" to language.md with the five rules of design/sugar.md, section 1, and one subsection for each of S1, S2, S3, S6, S7, S8, S9 and S10: the short form, the canonical form, and the diagnostics. S4 and S5 belong to the issue about sessions.
+Add a section "Short forms" to language.md with the five rules of design/sugar.md, section 1, and one subsection for each of S1, S2, S3, S6, S7, S8, S9 and S10: the short form, the canonical form, and the diagnostics. For S3, dotted keys with the same first part must stand next to each other (`RCL1201` otherwise), so that the canonical block keeps the order of evaluation; a syntax case shows the error. S4 and S5 belong to the issue about sessions.
 
 Grammar: a caption; properties and fields on a line; dotted keys; `defaults` with `for`; `as` optional in `import`; an invocation after the patterns of a case. Contracts: the key `single` of an argument. Add the codes that the short forms use, with their positions.
 
@@ -835,7 +837,7 @@ Repository: `rnclang/runcil`. Labels: `milestone-2`, `check`.
 
 Depends on: "Checker, part 4: calls, overloads, pipelines, constants".
 
-Implement templates with parameters, values, sections, the three kinds of body and external files, the rules for names inside a template, `render`, template tests, and `resources`. Add the project loader for files that a template or a resource names, with the path rules of language.md. Add the command `runcil test` by tool.md.
+Implement templates with parameters, values, sections, the three kinds of body and external files, the rules for names inside a template, `render`, template tests, and `resources`. Add the project loader for files that a template or a resource names, with the path rules of language.md. The plan names a resource by its path, its size and its SHA-256 digest and holds no bytes. `rcl-plan` gets a resource store, a map from a digest to bytes that the loader fills; `rcl-eval`, `rcl-interp` and `rcl-llvm` take the bytes from it. Add the command `runcil test` by tool.md.
 
 Acceptance criteria:
 
@@ -908,12 +910,13 @@ Repository: `rnclang/rnclang`. Labels: `milestone-3`, `spec`.
 
 Depends on: "Port language.md: strings, block literals, conversion, templates, resources".
 
-Port gdx.md, sections 13 and 18. Changes: `import` is the only statement that brings names in; a path that starts with `./` or `../` names a module file, every other path names a package; the direct form is the only form of a module invocation; `include`, `embed`, `slot`, `fill`, `trait` and `use` are reserved words without a meaning. Remove the rule that a file name selects a YAML form.
+Port gdx.md, sections 13 and 18. Changes: `import` is the only statement that brings names in; a path that starts with `./` or `../` names a module file, every other path names a package; the direct form is the only form of a module invocation; `include`, `slot`, `fill`, `trait` and `use` are reserved words without a meaning. `embed` keeps its meaning in a `type` declaration and in a `params` block: record embedding stays. At the start of a statement `embed` is reserved, because scenario embedding is not part of Runcil. Remove the rule that a file name selects a YAML form.
 
 Acceptance criteria:
 
 - The reserved words are in the token classes of the grammar.
 - A syntax case shows that `include x:` is an error with the code for a reserved name.
+- A syntax case shows the same error for `embed "./x.rcl":` as a statement, and another one accepts `embed` in a `type` declaration and in a `params` block.
 
 #### 57. Port events.md; add the event output
 
@@ -1143,11 +1146,12 @@ Depends on: "operations.md: sleep, fail, sh, probe, creates and removes".
 
 Port operations.md of godexer, section 4, with the names of design/spec-review.md, section 5.2: `file` (was `writefile`), `fs.read` (was `readfile`), `fs.stat`, `fs.list`, and `mode` (was `permissions`).
 
-Add to `file`: `owner` and `group`, each a name or a number; `state` with `"present"` (the default) and `"absent"`; without `content`, the operation sets owner, group and mode of a file that exists and fails with `RCL5201` otherwise. Add `fs.bytes`: a path and `limit` (default 1048576), output `bytes`, failure `RCL5008` above the limit. Make `directory` a primitive operation with `owner`, `group`, `mode` and `state`; `"absent"` removes an empty directory and fails with `RCL5204` for one that is not empty. Add `link` with `to`: it makes a symbolic link, replaces a link that points elsewhere, and fails with `RCL5203` if the path is something else. State for each what it compares in a dry run.
+Replace one rule of GDX. There, a new file has its final permissions before it has its content. With an owner or a group to set, that mode could let a group read the content that the scenario did not name. In Runcil a new file is created so that only the user of the session can read it; it gets its content, then its owner and its group, then its mode, and only then takes the place of the target. `content` is a `string` or `bytes` in this issue; the type `stream` arrives with the network milestone. Add to `file`: `owner` and `group`, each a name or a number; `state` with `"present"` (the default) and `"absent"`; without `content`, the operation sets owner, group and mode of a file that exists and fails with `RCL5201` otherwise. Add `fs.bytes`: a path and `limit` (default 1048576), output `bytes`, failure `RCL5008` above the limit. Make `directory` a primitive operation with `owner`, `group`, `mode` and `state`; `"absent"` removes an empty directory and fails with `RCL5204` for one that is not empty. Add `link` with `to`: it makes a symbolic link, replaces a link that points elsewhere, and fails with `RCL5203` if the path is something else. State for each what it compares in a dry run.
 
 Acceptance criteria:
 
 - Each operation has its contract in `core.yaml` and a table of results and failures.
+- The section on `file` gives the order for a new file: private, content, owner and group, mode, replace.
 - Run cases cover every row of those tables.
 
 #### 75. Port secrets.md; add prompt, prompt.secret, random.string and the record run
@@ -1156,7 +1160,7 @@ Repository: `rnclang/rnclang`. Labels: `milestone-4`, `spec`.
 
 Depends on: "Port execution.md and the language text on steps and control".
 
-Port secrets.md and gdx.md, section 24. The environment variable of a secret is `RUNCIL_SECRET_` and the name.
+Port secrets.md and gdx.md, section 24. The environment variable of a secret is `RUNCIL_SECRET_` and the name. In the part of section 24.4 about files, replace "final permissions from the moment it holds the content" by the rule of operations.md: a new file is readable by the user of the session only, until it has its owner, its group and its mode.
 
 Add to operations.md: `prompt` with the primary argument `text`, `default` and `allowEmpty`, output `string`; `prompt.secret` with `text`, `confirm` and `default`, output sensitive. Both read a line from the terminal of the program; without a terminal they give the default or fail with the new code `RCL5009 NoTerminal`. A dry run performs both. `random.string` with `length` (1 to 4096) and `alphabet` (default: letters and digits), output sensitive; a dry run gives an unknown output.
 
@@ -1206,15 +1210,15 @@ Depends on: "operations.md: facts, package, service, user".
 
 Define and write as modules in `std/prelude/`:
 
-`file.line path`: `line` (required), `match` (a pattern), `state`. Present without `match`: if no line equals `line`, append it. Present with `match`: replace the last line that matches; if none matches, append. Absent: remove every line that equals `line`, or that matches. The file must exist. A final line feed is kept or added.
+`file.line path`: `line` (required), `match` (a pattern), `state`, `create` (default false), and `owner`, `group` and `mode`, which are passed on to `file`. Present without `match`: if no line equals `line`, append it. Present with `match`: replace the last line that matches; if none matches, append. Absent: remove every line that equals `line`, or that matches. The file must exist (`RCL5201`), unless `create` is true: then a file that does not exist counts as empty, and the present state creates it. A final line feed is kept or added.
 
-`file.block path`: `content` (required), `marker` (default `# {mark} MANAGED BLOCK`, where `{mark}` becomes `BEGIN` and `END`), `state`. It replaces the lines between the two markers, or appends markers and content.
+`file.block path`: `content` (required), `marker` (default `# {mark} MANAGED BLOCK`, where `{mark}` becomes `BEGIN` and `END`), `state`, and `create`, `owner`, `group` and `mode` as for `file.line`. It replaces the lines between the two markers, or appends markers and content.
 
 Both read with `fs.read`, compute the new text with pure functions, and write with `file`, so a dry run shows a diff.
 
 Acceptance criteria:
 
-- Run cases: the line is there, is not there, replaces a match; the block is new, is changed, is equal; a file that does not exist.
+- Run cases: the line is there, is not there, replaces a match; the block is new, is changed, is equal; a file that does not exist, without `create` (a failure) and with it (the file is made with the given owner, group and mode).
 
 #### 79. local: stat, list, read, write, remove, link, owners and groups
 
@@ -1222,12 +1226,13 @@ Repository: `rnclang/runtime`. Labels: `milestone-4`, `runtime`, `host`.
 
 Depends on: "The machine interface, `local`, and the operations message and exec".
 
-Implement the file calls of the machine interface for `local` by design/runtime.md, section 6: describing a path without following a link, listing in the order of names, reading through a reader, and writing by the six steps: compare, a new file with its final mode from the first moment, content, owner and group, flush, rename. Resolve an owner or group name through the files of the system, then through `getent`.
+Implement the file calls of the machine interface for `local` by design/runtime.md, section 6: describing a path without following a link, listing in the order of names, reading through a reader, and writing by its steps: compare; a new file with the mode `0o600`; content; flush; owner and group; the final mode; rename. Before it has its final owner, group and mode, the new file is readable by the user of the session only. Resolve an owner or group name through the files of the system, then through `getent`.
 
 Acceptance criteria:
 
 - Tests with a temporary directory cover every rule of operations.md for files: links, a missing directory, wrong kinds, a file that is not text, an owner that cannot be kept.
 - After every failure the target is unchanged and no temporary file is left.
+- A test writes a file with a group and the mode `0o640` into a directory with the set-group-ID bit and another group. A hook between the steps asserts that the new file has no permission bit for group or others until it has the requested group.
 
 #### 80. Operations: file, fs.read, fs.bytes, fs.stat, fs.list, directory, link
 
@@ -1426,11 +1431,12 @@ Depends on: "operations.md: file.line and file.block".
 
 `systemd.unit name`: `content` (required), `state` (`present`, `absent`). It writes `/etc/systemd/system/<name>` with mode `0o644` and runs `systemctl daemon-reload` when the file changed. `systemd.reload`: runs `systemctl daemon-reload`.
 
-`openssh.authorizedKey user`: `key` (one public key line), `state`. It finds the home directory with `getent passwd`, makes `.ssh` with mode `0o700` and the owner of the user, and keeps one line in `authorized_keys` (mode `0o600`) with `file.line`.
+`openssh.authorizedKey user`: `key` (one public key line), `state`. It finds the home directory with `getent passwd`, makes `.ssh` with mode `0o700` and the owner of the user, and keeps one line in `authorized_keys` with `file.line` and `create: true`, with the user as the owner, the primary group of the user as the group, and the mode `0o600`. A file that does not exist is created with that one line. A file that exists keeps its other lines.
 
 Acceptance criteria:
 
 - Run cases for each operation: nothing to do, changes, and a user that does not exist.
+- A run case adds the first key of a user who has no `authorized_keys` file, and one adds a second key and keeps the first.
 
 #### 95. Standard packages: imports that start with std/
 
@@ -1489,7 +1495,7 @@ Repository: `rnclang/runtime`. Labels: `milestone-7`, `runtime`, `host`.
 
 Depends on: "local: stat, list, read, write, remove, link, owners and groups".
 
-Implement design/runtime.md, section 4.3: the bootstrap, one script for each call of the machine interface, the random mark, the failure records, the search in `PATH`, GNU and BSD `stat`, writing through a new file and `mv`. No value is part of a command line; `env`, the script and the input travel on standard input. The transport is an interface: start a command, write its input, read its two outputs, end it.
+Implement design/runtime.md, section 4.3: the bootstrap, one script for each call of the machine interface, the random mark, the failure records, the search in `PATH`, GNU and BSD `stat`, and writing through a new file: it is created under `umask 077`, gets its content, then its owner and group, then its mode, and then replaces the target with `mv`. No value is part of a command line; `env`, the script and the input travel on standard input. The transport is an interface: start a command, write its input, read its two outputs, end it.
 
 Tests run every script through a local transport with `dash`, `bash` and the shell of BusyBox.
 
@@ -1671,7 +1677,7 @@ Repository: `rnclang/rnclang`. Labels: `milestone-9`, `spec`.
 
 Depends on: "How a module is an operation; the layout of std/".
 
-Write `spec/project.md` (finding C11) from design/extensions.md, sections 3 and 6: every key of `runcil.yaml` (`language`, `packages`, `allow`, `secrets`, `limits`, `lint`), `package.yaml`, `runcil.lock`, the digest of a package (SHA-256 over the sorted list of relative paths, each with the SHA-256 of its bytes), the directory `.runcil/packages/`, and the rule that a check, a run and a build never read the network. Define the errors `RCL2102` for a package that is missing or does not have its digest.
+Write `spec/project.md` (finding C11) from design/extensions.md, sections 3 and 6: every key of `runcil.yaml` (`language`, `packages`, `allow`, `secrets`, `limits`, `lint`), `package.yaml`, `runcil.lock`, the digest of a package (SHA-256 over the sorted list of relative paths, each with the SHA-256 of its bytes), the directory `.runcil/packages/`, and the rule that a check, a run and a build never fetch a package: they read that directory and the lock file, and nothing else. The rule is about packages. Whether a tool fetches a part of its own toolchain for a build is its own business and is not a matter of this document. Define the error `RCL2102` for a package that is missing or does not have its digest, and the new error `RCL2108 PackageNotAllowed`, at the `import`, for a package with a program or with native code that `allow` does not name.
 
 Acceptance criteria:
 
@@ -1795,12 +1801,12 @@ Repository: `rnclang/runcil`. Labels: `milestone-12`, `check`.
 
 Depends on: "Operations that are programs"; "Operations of packages in the checker and in build".
 
-Load the contract files of a package. Refuse a package with a program unless `allow.programs` of `runcil.yaml` names it (`RCL2104` at the `import`). `runcil build` embeds the executable of the target platform.
+Load the contract files of a package. Refuse a package with a program unless `allow.programs` of `runcil.yaml` names it (`RCL2108` at the `import`). `runcil build` embeds the executable of the target platform.
 
 Acceptance criteria:
 
 - A project with the sample extension runs and builds.
-- Without the entry in `allow`, the check fails.
+- Without the entry in `allow`, the check fails with `RCL2108`, not with the code of an operation that a profile lacks.
 
 ### Later, not scheduled
 
@@ -1901,11 +1907,11 @@ Repository: `rnclang/runcil`. Labels: `phase-2`, `build`.
 
 Depends on: "Freeze the plan format as version 1".
 
-`runcil build --lang name` starts the program `runcil-backend-<name>` from the path, writes the plan to its standard input, and passes `-o` and the options after `--`. Document the contract of such a program in `docs/backends.md` of the runcil repository.
+`runcil build --lang name` starts the program `runcil-backend-<name>` from the path, writes the plan to its standard input, and passes `-o`, the options after `--`, and `--resources dir`. That directory holds every static resource that the plan names, each in a file whose name is its SHA-256 digest in hexadecimal. Document the contract of such a program in `docs/backends.md` of the runcil repository.
 
 Acceptance criteria:
 
-- A sample backend that prints the number of steps of the plan works through `--lang`.
+- A sample backend that prints the number of steps of the plan, and the size of each resource from the directory, works through `--lang`.
 
 #### 129. Go backend: the runtime library
 

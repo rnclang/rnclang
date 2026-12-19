@@ -114,7 +114,8 @@ values:
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
 | `copy` with `content` | Prelude | MVP | `file "/etc/app.conf": content: text, owner: "app", mode: 0o640` | One operation for the content, the owner and the mode |
-| `copy` of a local file | Prelude | MVP | `content: resources.motd`. For a large file: `content: source.output`, with `local.fs.stream "./dist/app.tar.gz" as source` | A resource is part of a built program. A stream does not pass through memory |
+| `copy` of a local file | Prelude | MVP | `content: resources.motd`, for a text resource and for a `bytes` resource | A resource is part of a built program |
+| `copy` of a large file that should not be held in memory | Prelude | later | `local.fs.stream "./dist/app.tar.gz" as source`, then `file path: content: source.output` | Streams are milestone 8 |
 | `template` | Language and prelude | MVP | `content: f\|` with insertions, or `content: render(conf, port: port)` | Templates are typed, checked before the run, and can be tested |
 | `file` with `state: directory` | Prelude | MVP | `directory "/var/lib/app": owner: "app", mode: 0o750` | |
 | `file` with `state: absent` | Prelude | MVP | `file "/tmp/x": state: "absent"`; `directory "/opt/old": state: "absent"` | |
@@ -124,7 +125,8 @@ values:
 | `blockinfile` | Prelude | MVP | `file.block "/etc/hosts": content: entries` | |
 | `stat` | Prelude | MVP | `fs.stat "/etc/app.conf" as info`, then `info.output != null` | |
 | `find` | Prelude | MVP | `fs.list "/opt/releases" as entries: kind: "directory"`, then a filter with `collect` | One directory. A search below it is `exec "find …"` |
-| `slurp`, `fetch` | Prelude | MVP | `fs.read path as conf`; to the controller: `fs.stream path as remote`, then `local.file "./copy": content: remote.output` | |
+| `slurp`, `fetch` | Prelude | MVP | `fs.read path as conf` for text, `fs.bytes path as raw` for bytes; to the controller: `local.file "./copy": content: raw.output` | The file is held in memory, up to the limit of `fs.bytes` |
+| `fetch` of a large file | Prelude | later | `fs.stream path as remote`, then `local.file "./copy": content: remote.output` | Streams are milestone 8 |
 | `get_url` | Prelude | after the MVP | `net.download url: to: "/opt/app.tar.gz", sha256: digest` | Network operations are milestone 8 |
 | `unarchive` | Standard package | later | `archive.extract "/opt/app.tar.gz": to: "/opt/app", creates: "/opt/app/bin"` | It runs `tar` or `unzip` on the machine |
 | `synchronize` | Extension | | A package around `rsync` | |
@@ -265,11 +267,26 @@ group "Rolling update":
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| Vault variables | Language and the tool | MVP | `secret name: string`, with a source in `runcil.yaml`: `env`, `file` or `command` | A scenario never holds a secret, not even encrypted |
-| An encrypted file | The tool | MVP | `command: ["sops", "--decrypt", "--extract", "[\"db\"]", "secrets.yaml"]`, or `age`, or `pass` | Existing tools do the encryption. Runcil has no format of its own and no key management |
-| `--ask-vault-pass` | The tool | MVP | A secret without a source is asked for on the terminal | |
+| Vault variables | Language and the tool | MVP | `secret name: string`. `runcil run` takes the value from a source in `runcil.yaml`: `env`, `file` or `command`. A built program reads no manifest: see below | A scenario never holds a secret, not even encrypted |
+| An encrypted file | The tool | MVP | With `runcil run`: `command: ["sops", "--decrypt", "--extract", "[\"db\"]", "secrets.yaml"]` in `runcil.yaml`, or `age`, or `pass`. With a built program: whoever starts it decrypts, and passes the value in a variable or a file | Existing tools do the encryption. Runcil has no format of its own and no key management |
+| `--ask-vault-pass` | The tool | MVP | A secret without a source is asked for on the terminal, by `runcil run` and by a built program | |
 | `no_log` | Language | MVP | `sensitive: true`, or the names of result fields | The checker also knows where a secret flows, and rejects a public place before the run |
 | A secret in a command line | Language | MVP | An error, unless the author writes `expose(secret)` | Other users of the machine can read arguments |
+
+The sources of a secret differ between the two ways of use:
+
+| Source, in this order | `runcil run` | A built program |
+|---|---|---|
+| `--secret-env name=VARIABLE`, `--secret-file name=path` | Yes | Yes |
+| The entry in `runcil.yaml`: `env`, `file`, `command` | Yes | No. A built program has no project and reads no manifest |
+| The variable `RUNCIL_SECRET_name` | Yes | Yes |
+| A prompt on the terminal | Yes | Yes |
+
+A program that is built for an installer gets its secrets from the installer, in the environment or in a file that only its user can read:
+
+```text
+RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./install-app
+```
 
 ## 13. Reuse
 
@@ -313,6 +330,6 @@ These come with the language and cost nothing to use.
 | | In the MVP | After it |
 |---|---|---|
 | Language | Everything of sections 8 to 13 that is marked "Language" | |
-| Prelude | Processes, files, lines and blocks, directories, links, packages, services, users, facts, prompts | Network operations, `facts.hardware` |
+| Prelude | Processes, files, lines and blocks, directories, links, packages, services, users, facts, prompts | Network operations, streams (`fs.stream`), `facts.hardware` |
 | Standard packages | `std/apt`, `std/yum`, `std/systemd`, `std/openssh` | Archives, scheduled jobs, firewalls, mounts, kernel settings, version control, the system, reboots |
 | The tool | Inventory, `--limit`, `--become`, `--forks`, dry run with diffs, secret sources | History and resume, `--diff` during a run, packages from other people |

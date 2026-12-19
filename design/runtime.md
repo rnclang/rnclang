@@ -200,10 +200,15 @@ A single set of tests describes the behavior of a machine: every call, with the 
 
 1. Describe the target. Follow a link as `operations.md` says.
 2. If the content is a value, read the target and compare.
-3. Create a new file in the directory of the target, with the final mode from its first moment.
-4. Write the content, set the owner and the group, flush to the disk.
+3. Create a new file in the directory of the target with the mode `0o600`. Only the user of the session can read it.
+4. Write the content and flush it to the disk.
 5. If the content was a stream, compare the two files now.
-6. Rename the new file over the target, or remove it if nothing differs.
+6. Set the owner and the group, and then the final mode.
+7. Rename the new file over the target, or remove it if nothing differs.
+
+The order of steps 3 to 6 is a security rule. A new file gets its group from the directory or from the user. With the final mode from the first moment, say `0o640`, that group could read the content before the requested group is set. The mode comes after the owner for a second reason: changing the owner clears the set-user-ID and set-group-ID bits.
+
+`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, `mv`.
 
 After a failure the target is as it was, and no temporary file stays.
 
