@@ -12,7 +12,13 @@
 (* Files *)
 
 File
-    = Decl* Item* Output? EOF
+    = Import* Decl* Item* Output? EOF
+
+(* An import: language.md, section 13.2 of a later part. The alias can be
+   left out: section 39.7. *)
+
+Import
+    = "import" Path ("as" ID)? NL
 
 Decl
     = Input
@@ -21,6 +27,7 @@ Decl
     | Resources
     | Template
     | TestDecl
+    | Defaults
 
 Item
     = Caption
@@ -29,6 +36,7 @@ Item
 
 Step
     = Invoke
+    | MatchStep
 
 Caption
     = (STR | RAW) NL
@@ -104,14 +112,18 @@ Value
 
 
 (* Blocks of fields: language.md, section 11.2. A key in quotes inserts no
-   value: section 33.15. *)
+   value: section 33.15. A dotted key (section 39.4) stands in a block, not
+   on a line. *)
 
 Fields
     = NL IN Field+ OUT
     | LineField ("," LineField)* NL
 
 Field
-    = Key ":" Value
+    = (Key | Dotted) ":" Value
+
+Dotted
+    = ID ("." ID)+
 
 LineField
     = Key ":" Expr
@@ -220,18 +232,58 @@ Alias
     = "as" ID
 
 Tail
-    = NL
+    = LineTail
     | ":" NL IN Part+ OUT
+
+LineTail
+    = NL
     | ":" LinePart ("," LinePart)* NL
 
 Part
     = Guard
     | Describe
     | Output
-    | ArgKey ":" Value
+    | (ArgKey | PartKey) ":" Value
 
 LinePart
-    = ("when" | "description" | "output" | ArgKey) ":" Expr
+    = ("when" | "description" | "output" | ArgKey | PartKey) ":" Expr
+
+(* A dotted key: language.md, section 39.4. A later part adds the structural
+   properties whose value is a block, such as policy, also as the first part
+   of a dotted key and as an entry of defaults. *)
+
+PartKey
+    = ArgKey ("." ID)+
+
+
+(* Defaults: language.md, section 39.5. The entries are arguments, in the
+   forms of the properties of an invocation. A later part adds policies. *)
+
+Defaults
+    = "defaults" ("for" QName ("," QName)*)? ":" Entries
+
+Entries
+    = NL IN (EntryKey ":" Value)+ OUT
+    | EntryKey ":" Expr ("," EntryKey ":" Expr)* NL
+
+EntryKey
+    = ArgKey ("." ID)*
+
+
+(* match steps: language.md, section 14.9 of a later part. A case can hold
+   one invocation on its line: section 39.9. *)
+
+MatchStep
+    = "match" Expr Alias? ":" NL IN Case+ ElseCase? OUT
+
+Case
+    = Patterns ":" (CaseBody | Head Expr? Alias? LineTail)
+
+ElseCase
+    = "else" ":" CaseBody
+
+CaseBody
+    = NL IN (Item+ Output? | Output) OUT
 
 Guard
     = "when" ":" Expr NL

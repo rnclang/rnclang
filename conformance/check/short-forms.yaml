@@ -1,0 +1,178 @@
+# The short forms S3, S6, S7 and S9 (language.md, chapter 39). The case "one
+# name for package" needs the contract of package, which comes with a later
+# part.
+cases:
+  # S3: dotted keys
+  - name: key that two dotted keys repeat
+    source: |
+      exec "a":
+          env.A: "1"
+          env.A: "2"
+    error: {code: RCL2204, at: "3:9"}
+
+  # S6: defaults
+  - name: defaults for an operation
+    source: |
+      defaults for exec:
+          workdir: "/opt/app"
+          env.LANG: "C"
+
+      exec "make"
+      exec "make install": workdir: "/srv"
+    ok: true
+  - name: default that reads a parameter
+    source: |
+      param dir: string
+
+      defaults for exec: workdir: dir
+
+      exec "make"
+    ok: true
+  - name: entry that the operation does not have
+    source: |
+      defaults for exec:
+          color: "red"
+    error: {code: RCL2202, at: "2:5"}
+  - name: entry that another operation of the list does not have
+    source: |
+      defaults for exec, message:
+          workdir: "/opt/app"
+    error: {code: RCL2202, at: "2:5"}
+  - name: entry of the wrong type
+    source: |
+      defaults for exec:
+          workdir: 1
+    error: {code: RCL2301, at: "2:14"}
+  - name: argument in defaults without for
+    source: |
+      defaults:
+          workdir: "/opt/app"
+    error: {code: RCL2202, at: "2:5"}
+  - name: name after for that is no operation
+    source: |
+      defaults for deploy:
+          workdir: "/opt/app"
+    error: {code: RCL2004, at: "1:14"}
+  - name: entry that two blocks give
+    source: |
+      defaults for exec:
+          workdir: "/a"
+
+      defaults for exec:
+          workdir: "/b"
+    error: {code: RCL2204, at: "5:5"}
+
+  # S7: one item where a list is expected. The contract of the case marks
+  # an argument as the prelude marks names of package.
+  - name: one name where a list is expected
+    source: |
+      install "nginx"
+    contracts: &install
+      - contract: 1
+        name: case
+        commands:
+          install:
+            primary: names
+            arguments:
+              names:
+                type: list[string]
+                required: true
+                minItems: 1
+                single: true
+              hosts:
+                type: list[string]
+    ok: true
+  - name: list where a list is expected
+    source: |
+      install ["nginx", "curl"]
+    contracts: *install
+    ok: true
+  - name: parameter of the element type
+    source: |
+      param name: string
+
+      install name
+    contracts: *install
+    ok: true
+  - name: value of another type
+    source: |
+      install 80
+    contracts: *install
+    error: {code: RCL2301, at: "1:9"}
+  - name: element of another type
+    source: |
+      install [80]
+    contracts: *install
+    error: {code: RCL2301, at: "1:10"}
+  - name: value that can be null
+    source: |
+      param name: string? = null
+
+      install name
+    contracts: *install
+    error: {code: RCL2304, at: "3:9"}
+  - name: argument that is not marked
+    source: |
+      install "nginx": hosts: "web01"
+    contracts: *install
+    error: {code: RCL2301, at: "1:25"}
+  - name: no conversion outside a contract
+    source: |
+      param names: list[string] = "nginx"
+    error: {code: RCL2301, at: "1:29"}
+  - name: one name for package
+    source: |
+      package "nginx"
+    ok: true
+
+  # S9: the fields of an output, read through the result
+  - name: field of the output read through the result
+    source: |
+      type Release:
+          version: string
+
+      exec "app-release --json" as site:
+          output: json.decode[Release](result.stdout)
+
+      message site.version
+      message site.output.version
+    ok: true
+  - name: field that the output does not have
+    source: |
+      type Release:
+          version: string
+
+      exec "app-release --json" as site:
+          output: json.decode[Release](result.stdout)
+
+      message site.name
+    error: {code: RCL2002, at: "7:14"}
+  - name: result without an output
+    source: |
+      exec "hostname" as host
+
+      message host.version
+    error: {code: RCL2002, at: "3:14"}
+  - name: result field wins over a field of the output
+    source: |
+      type Info:
+          succeeded: string
+
+      exec "app-info --json" as info:
+          output: json.decode[Info](result.stdout)
+
+      message info.succeeded
+    error: {code: RCL2301, at: "7:9"}
+  - name: field of the output after an operation with a guard
+    source: |
+      param enabled: bool
+
+      type Release:
+          version: string
+
+      exec "app-release --json" as site:
+          when: enabled
+          output: json.decode[Release](result.stdout)
+
+      message site.version
+    error: {code: RCL2303, at: "10:9"}

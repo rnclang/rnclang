@@ -128,7 +128,8 @@
         "maximum": {},
         "minItems": {"$ref": "#/$defs/limits/properties/minItems"},
         "sensitive": {"enum": ["accept", "expose", "reject"]},
-        "literal": {"enum": ["command", "script"]}
+        "literal": {"enum": ["command", "script"]},
+        "single": {"type": "boolean"}
       },
       "not": {"required": ["required", "default"]}
     },

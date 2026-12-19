@@ -646,13 +646,6 @@ cases:
     source: |
       exec "make install": env: PREFIX: "/opt/app"
     error: {code: RCL1101, at: "1:33"}
-  - name: block of fields in a block of fields
-    source: |
-      exec "make install":
-          env:
-              A:
-                  B: "x"
-    error: {code: RCL1101, at: "3:11"}
   - name: block of fields without fields
     source: |
       exec "make install":
@@ -668,16 +661,13 @@ cases:
     formatted: |
       exec "make install":
           env: PREFIX: "/opt/app", JOBS: "4"
-  - name: block of fields with one entry stays a block
+  - name: block of fields with one entry becomes a dotted key
     source: |
       exec "make install":
           env: PREFIX: "/opt/app"
           workdir: "/opt/app"
     formatted: |
-      exec "make install":
-          env:
-              PREFIX: "/opt/app"
-          workdir: "/opt/app"
+      exec "make install": env.PREFIX: "/opt/app", workdir: "/opt/app"
   - name: block of fields with a comment stays a block
     source: |
       exec "make install":

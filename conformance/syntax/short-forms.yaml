@@ -1,0 +1,249 @@
+# The short forms S1, S2, S3, S8 and S10 (language.md, chapter 39). The
+# cases of slice1.yaml cover the first forms of S1 and S2. The heads of
+# operations are not checked in this stage.
+cases:
+  # S1: captions with match steps
+  - name: caption before a match step
+    source: |
+      "Choosing"
+      match a:
+          "x": message "x"
+    error: {code: RCL1202, at: "1:1"}
+  - name: caption in a case
+    source: |
+      match a:
+          "x":
+              "Saying x"
+              message "x"
+    formatted: |
+      match a:
+          "x":
+              "Saying x"
+              message "x"
+  - name: caption at the end of a case
+    source: |
+      match a:
+          "x":
+              message "x"
+              "Saying x"
+    error: {code: RCL1202, at: "4:9"}
+
+  # S2: properties on the line
+  - name: dotted key on the line of the head
+    source: |
+      exec "make install": env.PREFIX: "/opt/app", workdir: "/opt"
+  - name: dotted key in a block of fields on a line
+    source: |
+      exec "a":
+          env: A.B: "1"
+    error: {code: RCL1101, at: "2:11"}
+  - name: block literal on the line of the head
+    source: |
+      message: text: |
+          x
+    error: {code: RCL1101, at: "1:16"}
+
+  # S3: dotted keys
+  - name: dotted keys in the block of an invocation
+    source: |
+      exec "make install":
+          env.PREFIX: "/opt/app"
+          env.JOBS: "4"
+          workdir: "/opt"
+  - name: dotted keys with the same first part are printed as one block
+    source: |
+      exec "make install":
+          env.PREFIX: "/opt/app"
+          env.JOBS: "4"
+    formatted: |
+      exec "make install":
+          env: PREFIX: "/opt/app", JOBS: "4"
+  - name: block with one entry goes on the line of the head
+    source: |
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+    formatted: |
+      exec "make install": env.PREFIX: "/opt/app"
+  - name: blocks with one entry become one dotted key
+    source: |
+      deploy "app":
+          config:
+              server:
+                  port: 22
+    formatted: |
+      deploy "app": config.server.port: 22
+  - name: dotted key in a block of a key of values
+    source: |
+      values:
+          settings:
+              server:
+                  port: 22
+    formatted: |
+      values:
+          settings:
+              server.port: 22
+  - name: dotted key in a block of fields
+    source: |
+      values:
+          settings:
+              server.name: "web01"
+              server.port: 22
+    formatted: |
+      values:
+          settings:
+              server: name: "web01", port: 22
+  - name: block of a key of values keeps its block
+    source: |
+      values:
+          settings:
+              port: 22
+    formatted: |
+      values:
+          settings:
+              port: 22
+  - name: key in quotes is not split
+    source: |
+      exec "a":
+          env:
+              "my.var": "1"
+    formatted: |
+      exec "a":
+          env:
+              "my.var": "1"
+  - name: block with a comment keeps its block
+    source: |
+      exec "a":
+          env:
+              # The build reads A.
+              A: "1"
+    formatted: |
+      exec "a":
+          env:
+              # The build reads A.
+              A: "1"
+  - name: dotted keys separated by another entry
+    source: |
+      exec "make install":
+          env.A: "1"
+          workdir: "/opt"
+          env.B: "2"
+    error: {code: RCL1201, at: "4:5"}
+  - name: key and dotted key with the same first part
+    source: |
+      exec "a":
+          env:
+              A: "1"
+          env.B: "2"
+    error: {code: RCL1201, at: "4:5"}
+  - name: dotted key in values
+    source: |
+      values:
+          a.b: 1
+    error: {code: RCL1101, at: "2:6"}
+  - name: dotted key after when
+    source: |
+      exec "a":
+          when.x: 1
+    error: {code: RCL1101, at: "2:9"}
+
+  # S8: the alias of an import
+  - name: import without an alias
+    source: |
+      import "./lib/retention.rcl"
+      import "std/apt"
+
+      retention "/var/backups"
+  - name: default alias is left out
+    source: |
+      import "./lib/retention.rcl" as retention
+      import "std/apt" as apt
+      import "acme/postgres" as pg
+    formatted: |
+      import "./lib/retention.rcl"
+      import "std/apt"
+      import "acme/postgres" as pg
+  - name: alias for a path that gives no name
+    source: |
+      import "./lib/my-lib.rcl" as myLib
+  - name: path whose last part is no identifier
+    source: |
+      import "./lib/my-lib.rcl"
+    error: {code: RCL1202, at: "1:8"}
+  - name: path whose last part is a word of the language
+    source: |
+      import "./lib/match.rcl"
+    error: {code: RCL1202, at: "1:8"}
+  - name: path whose last part is a reserved word
+    source: |
+      import "std/include"
+    error: {code: RCL1202, at: "1:8"}
+  - name: path with an insertion
+    source: |
+      import "./lib/$name.rcl" as lib
+    error: {code: RCL1204, at: "1:8"}
+  - name: import after a declaration
+    source: |
+      param a: int
+      import "std/apt"
+    error: {code: RCL1101, at: "2:1"}
+
+  # S10: a case on one line
+  - name: cases on one line
+    source: |
+      match family:
+          "debian": message "Debian"
+          "redhat", "fedora": exec "dnf makecache": when: refresh
+          else:
+              message "Other"
+  - name: case with one invocation goes on its line
+    source: |
+      match family:
+          "debian":
+              message "Debian"
+          else:
+              message "Other"
+    formatted: |
+      match family:
+          "debian": message "Debian"
+          else:
+              message "Other"
+  - name: case with two steps keeps its block
+    source: |
+      match family:
+          "debian":
+              message "Debian"
+              message "apt"
+    formatted: |
+      match family:
+          "debian":
+              message "Debian"
+              message "apt"
+  - name: case with an invocation that has a block keeps its block
+    source: |
+      match family:
+          "debian":
+              exec "apt-get update":
+                  output: string = result.text
+    formatted: |
+      match family:
+          "debian":
+              exec "apt-get update":
+                  output: string = result.text
+  - name: line indented after a case on one line
+    source: |
+      match family:
+          "debian": message "Debian"
+              when: debian
+    error: {code: RCL1002, at: "3:9"}
+  - name: values on the line of a case
+    source: |
+      match family:
+          "debian": values: a: 1
+    error: {code: RCL1101, at: "2:15"}
+  - name: else on one line
+    source: |
+      match family:
+          "debian": message "Debian"
+          else: message "Other"
+    error: {code: RCL1101, at: "3:11"}

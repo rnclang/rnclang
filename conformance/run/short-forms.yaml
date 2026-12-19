@@ -1,0 +1,186 @@
+# The short forms S1, S3, S6, S7, S9 and S10 (language.md, chapter 39) run
+# as their canonical forms: each source holds both forms, and both make the
+# same calls. The case of S7 needs the operation package, and the case of
+# S10 the match step; both come with a later part.
+cases:
+  # S1: a caption is the description
+  - name: caption and description
+    source: |
+      "Restarting the web server"
+      exec "systemctl restart nginx"
+
+      exec "systemctl restart nginx":
+          description: "Restarting the web server"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+        description: "Restarting the web server"
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+        description: "Restarting the web server"
+
+  # S3: dotted keys
+  - name: dotted key and nested block
+    source: |
+      exec "make install": env.PREFIX: "/opt/app", workdir: "/src"
+
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+          workdir: "/src"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+
+  # S6: defaults
+  - name: arguments from defaults
+    source: |
+      defaults for exec:
+          workdir: "/opt/app"
+          env.LANG: "C"
+
+      exec "make"
+
+      exec "make":
+          workdir: "/opt/app"
+          env.LANG: "C"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+  - name: argument of the invocation wins over defaults
+    source: |
+      defaults for exec:
+          workdir: "/opt/app"
+          env.LANG: "C"
+
+      exec "make": env.HOME: "/root"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {HOME: "/root"}, workdir: "/opt/app"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {HOME: "/root"}, workdir: "/opt/app"}
+
+  # S7: one item where a list is expected
+  - name: one name and a list with one name
+    source: |
+      package "nginx" as short: manager: "apt"
+
+      package ["nginx"] as canonical: manager: "apt"
+
+      output: [short.installed, canonical.installed]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status}\\n", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: "dpkg-query: no packages found matching nginx\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status}\\n", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: "dpkg-query: no packages found matching nginx\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: [["nginx"], ["nginx"]]
+    calls:
+      - machine: local
+        operation: package
+        args: {names: ["nginx"], manager: "apt"}
+      - machine: local
+        operation: package
+        args: {names: ["nginx"], manager: "apt"}
+
+  # S9: the fields of an output, read through the result
+  - name: field of the output with and without output
+    source: |
+      type Release:
+          version: string
+
+      exec "app-release --json" as site:
+          output: json.decode[Release](result.stdout)
+
+      output: [site.version, site.output.version]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-release", "--json"]}
+        result: {exitCode: 0, stdout: "{\"version\": \"1.4.2\"}\n", stderr: ""}
+    status: success
+    output: ["1.4.2", "1.4.2"]
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-release", "--json"]}
+
+  # S10: a case on one line
+  - name: case on one line and case with a block
+    source: |
+      param family: string
+
+      match family:
+          "debian": message "Debian"
+          "redhat": message "Red Hat"
+
+      match family:
+          "debian":
+              message "Debian"
+          "redhat":
+              message "Red Hat"
+    args: {family: "debian"}
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "Debian"}
+      - operation: message
+        args: {text: "Debian"}

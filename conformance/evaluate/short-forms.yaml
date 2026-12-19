@@ -1,0 +1,109 @@
+# The short forms S2, S3 and S8 (language.md, chapter 39) give the same
+# values as their canonical forms. The cases of S8 use import, whose
+# meaning comes with a later part (language.md, section 13.2).
+cases:
+  # S2: fields on the line
+  - name: block of fields on the line of its key
+    source: |
+      values:
+          short: name: "web01", port: 22
+          canonical:
+              name: "web01"
+              port: 22
+
+      output:
+          short: short
+          canonical: canonical
+    output:
+      short: {name: "web01", port: 22}
+      canonical: {name: "web01", port: 22}
+  - name: values on the line
+    source: |
+      values: name: "web01", port: 22
+
+      output: "$name:$port"
+    output: "web01:22"
+  - name: values in a block
+    source: |
+      values:
+          name: "web01"
+          port: 22
+
+      output: "$name:$port"
+    output: "web01:22"
+
+  # S3: dotted keys
+  - name: dotted keys in a block of fields
+    source: |
+      values:
+          short:
+              server.name: "web01"
+              server.port: 22
+              mode: "fast"
+          canonical:
+              server:
+                  name: "web01"
+                  port: 22
+              mode: "fast"
+
+      output:
+          short: short
+          canonical: canonical
+    output:
+      short: {server: {name: "web01", port: 22}, mode: "fast"}
+      canonical: {server: {name: "web01", port: 22}, mode: "fast"}
+  - name: dotted key with three parts
+    source: |
+      type Port:
+          number: int
+
+      type Server:
+          port: Port
+
+      type Settings:
+          server: Server
+
+      values:
+          short: Settings
+              server.port.number: 22
+          canonical: Settings
+              server:
+                  port:
+                      number: 22
+
+      output: short == canonical
+    output: true
+  - name: key in quotes is one key
+    source: |
+      values:
+          env:
+              "a.b": "1"
+
+      output: env
+    output: {"a.b": "1"}
+
+  # S8: the alias of an import
+  - name: import without an alias
+    files:
+      main.rcl: |
+        import "./lib/greeting.rcl"
+
+        output: render(greeting.hello, "web01")
+      lib/greeting.rcl: |
+        template hello:
+            param name: string
+
+            text: "Hello, $name"
+    output: "Hello, web01"
+  - name: import with the default alias
+    files:
+      main.rcl: |
+        import "./lib/greeting.rcl" as greeting
+
+        output: render(greeting.hello, "web01")
+      lib/greeting.rcl: |
+        template hello:
+            param name: string
+
+            text: "Hello, $name"
+    output: "Hello, web01"
