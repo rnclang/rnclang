@@ -42,6 +42,8 @@ python3 -m pip install --requirement tools/requirements.txt
 python3 tools/check_links.py
 python3 tools/check_yaml.py
 python3 tools/check_words.py
+python3 tools/check_diagnostics.py
+python3 tools/port.py --godexer ../godexer --check
 ```
 
 - `check_links.py`: every relative link of a Markdown file names a file that
@@ -49,6 +51,19 @@ python3 tools/check_words.py
 - `check_yaml.py`: every YAML file parses, and no mapping has a key twice.
 - `check_words.py`: `spec/`, `std/` and `conformance/` name no
   implementation.
+- `check_diagnostics.py`: every code of `spec/diagnostics.yaml` has a name, a
+  title and a position, in a range that the file names.
+- `port.py --check`: the files that were moved from the GDX specification are
+  what the script writes. It needs a checkout of
+  [godexer](https://github.com/go-extras/godexer); CI takes the commit that
+  `port.py --commit` prints.
+
+## Moved files
+
+Some files are moved from the GDX specification by `tools/port.py`. Their
+first line says so. Change such a file through the script: a replacement in
+the function of the file, or a rename for all of them. Then run the script
+and commit its output with the script.
 
 ## Text
 

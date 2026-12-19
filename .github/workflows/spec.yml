@@ -67,3 +67,50 @@ jobs:
 
       - name: Search spec/, std/ and conformance/
         run: python3 tools/check_words.py
+
+  diagnostics:
+    name: Codes of diagnostics are well-formed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check spec/diagnostics.yaml
+        run: python3 tools/check_diagnostics.py
+
+  port:
+    name: Moved files are what tools/port.py writes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Find the commit of godexer
+        id: source
+        run: echo "commit=$(python3 tools/port.py --commit)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout godexer
+        uses: actions/checkout@v7
+        with:
+          repository: go-extras/godexer
+          ref: ${{ steps.source.outputs.commit }}
+          path: .port/godexer
+          persist-credentials: false
+
+      - name: Compare the moved files
+        run: python3 tools/port.py --godexer .port/godexer --check
