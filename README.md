@@ -11,8 +11,11 @@ implementation and does not depend on one: the rules, the grammar, the
 diagnostic codes, the contracts of the operations, and the conformance cases
 are text and data.
 
-Runcil carries over the design of GDX, the language of
-[godexer](https://github.com/go-extras/godexer).
+Runcil is a new language. It takes ideas and experience from GDX, the language
+of [godexer](https://github.com/go-extras/godexer), and is not compatible with
+it: a GDX scenario does not run unchanged, and there is no converter.
+
+The design decisions and the plan of work are in [design/](design/README.md).
 
 **Status:** design. The specification is being moved over from GDX and
 reviewed. Nothing is stable yet.
