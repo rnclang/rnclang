@@ -232,7 +232,7 @@ A program in the cache holds the literals of a scenario, as every built program 
 | What | How it reaches the program |
 |---|---|
 | The arguments of the scenario | They are the arguments of the program. A built program has the command line that the parameters of its scenario declare (`spec/tool.md`) |
-| Options of the tool that a program also has: `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--args-file`, `--secret-env`, `--secret-file`, `--inventory`, `--limit`, `--history`, `--no-history` | `runcil` puts them before the arguments of the scenario |
+| Options of the tool that a program also has: `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--args-file`, `--secret-env`, `--secret-file`, `--inventory`, `--limit`, `--max-failures`, `--run-handlers`, `--history`, `--no-history` | `runcil` puts them before the arguments of the scenario |
 | Options that only `runcil` has: `--project-root`, the size limits, `--no-cache`, `--offline`, `--link` | `runcil` uses them and does not pass them on |
 | The name in the help text | The first element of the arguments is `runcil run <path>`. The program prints it in its usage line |
 | Standard input, output and error, the terminal, the working directory, the environment | Inherited. The process is the same |
@@ -696,6 +696,7 @@ The first rules:
 | `RCL7012` | `local.` in a group that has `on` | Check |
 | `RCL7013` | A name is not in camel case | Tree |
 | `RCL7014` | An operation or an argument that its contract marks as deprecated | Check |
+| `RCL7015` | A process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`: a second run does the same again | Check |
 
 The codes and their meanings are data in `spec/diagnostics.yaml`. A tool need not report them.
 
@@ -728,14 +729,14 @@ A template test renders a template and compares the result with an expected valu
 | A resumed run: `--resume`, a journal of steps, the rules for continuing a run with a scenario that changed | The owner's decision. Operations describe a state, so a second run skips what the first one did. A resume needs digests of the program, rules for a step with an unknown outcome and for two resumes at once, about 500 lines of specification in GDX, and it refuses in the most common case: a scenario that was fixed after it failed |
 | A debugger: a debug adapter, a debug variant of every pack, a protocol between the two, and helper programs for expressions | A high cost for a tool whose scenarios are lists of steps. A dry run shows what a run would do, `--verbose` and the event stream show what it does, and `message` prints a value |
 
-Both were in the first plan. A value that must be the same in every run, such as a generated password, is kept on the machine by `random.string` with `path` ([spec-review.md](spec-review.md), section 5.4).
+Both were in the first plan. A value that must be the same in every run, such as a generated password, is kept on the machine by `random.string` with `path` ([spec-review.md](spec-review.md), section 5.4). A handler that a failed run left pending is reported, and `--run-handlers` performs it in the next run ([spec-review.md](spec-review.md), section 5.7).
 
 ### 10.3. Dry runs and the history of runs
 
 Both are done by the engine, and the engine is in the program.
 
 - `runcil run --dry-run` passes the option on. The program goes through the scenario in the dry-run mode and prints the report.
-- Every run writes a record: who ran what, where, with which arguments, how it ended, and what it changed ([runtime.md](runtime.md), section 3.4). It needs no option. The program writes it, so a built program that is started without `runcil` writes it too. `--history dir` names another directory, and `--no-history` turns the record off. `runcil run` passes both on.
+- Every run writes a record: who ran what, where, with which arguments, how it ended, and what it changed ([runtime.md](runtime.md), section 3.4). It needs no option. The record is written line by line while the run goes on, so a run that was killed leaves what it did. The program writes it, so a built program that is started without `runcil` writes it too. `--history dir` names another directory, and `--no-history` turns the record off. `runcil run` passes both on.
 - The record names the program by the names and SHA-256 digests of its source files. `rcl-llvm` writes these into the generated module, so the program knows them without the sources.
 - `runcil history` reads the records of the default place, or of a directory that it is given. `runcil` does that itself.
 

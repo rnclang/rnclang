@@ -96,7 +96,7 @@ This is the mechanism that the GDX specification planned for the composed operat
 - **The checker** binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of the prelude.
 - **The formatter** needs nothing. An invocation of a package operation is an invocation.
 - **A dry run** goes through the module. Its probes run, its operations that describe a state compare, and the rest is left out. The operation is planned if one of its steps is.
-- **`recovery: "reconcile"`** is allowed for the operation if its manifest says `reconcile: true`. The author of the package states with it that the module can be performed again after an unknown outcome. The checker verifies what it can: every step of the module is an operation with that capability, a `probe`, or a process with `creates` or `removes`.
+- **After an unknown outcome**, the operation is tried again only if its manifest says `reconcile: true`. The author of the package states with it that the module can be performed again after an unknown outcome. The checker verifies what it can: every step of the module is an operation with that capability, a `probe`, or a process with `creates` or `removes`.
 - **The linter** reports an import of a package that the project does not name.
 
 ## 4. An operation that is a program
@@ -126,7 +126,7 @@ programs:
 | `ready` | Program | The name and the version of the package, and the digest of its contract. If the digests differ, the engine ends the program and fails the step |
 | `call` | Engine | An id, the operation, the arguments, the mode (`run` or `compare`), and the deadline |
 | `result` | Program | The id, `changed`, the result fields, the output |
-| `failure` | Program | The id, a code of the package, a message, the outcome, the category for retries |
+| `failure` | Program | The id, a code of the package, a message, the outcome |
 | `cancel` | Engine | The id |
 | `log` | Program | A text for the trace of the run |
 

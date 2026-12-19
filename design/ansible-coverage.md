@@ -121,7 +121,8 @@ values:
 | `file` with `state: absent` | Prelude | MVP | `file "/tmp/x": state: "absent"`; `directory "/opt/old": state: "absent"` | |
 | `file` with `state: link` | Prelude | MVP | `link "/usr/local/bin/app": to: "/opt/app/bin/app"` | |
 | `file` to set owner and mode only | Prelude | MVP | `file "/etc/app.key": owner: "app", mode: 0o600` | |
-| `lineinfile` | Prelude | MVP | `file.line "/etc/ssh/sshd_config": match: '^#?PermitRootLogin', line: "PermitRootLogin no"` | About 9% of the real commands are `echo >>` and `sed -i` |
+| `lineinfile` | Prelude | MVP | `file.line "/etc/ssh/sshd_config": match: '^#?PermitRootLogin', line: "PermitRootLogin no"` | About 9% of the real commands are `echo >>` and `sed -i`. Two rules that `lineinfile` lacks: `line` must match `match`, so a second run cannot append it again; and a pattern that matches several lines is a failure, not a choice of one |
+| `validate` of `copy` and `template` | Prelude | MVP | `file "/etc/sudoers.d/app": content: text, validate: "visudo -cf"` | The command gets the path of the new file as its last argument. If it fails, the old file stays |
 | `blockinfile` | Prelude | MVP | `file.block "/etc/hosts": content: entries` | |
 | `stat` | Prelude | MVP | `fs.stat "/etc/app.conf" as info`, then `info.output != null` | |
 | `find` | Prelude | MVP | `fs.list "/opt/releases" as entries: kind: "directory"`, then a filter with `collect` | One directory. A search below it is `exec "find …"` |
@@ -165,12 +166,14 @@ values:
 | `set_fact`, `vars` | Language | MVP | `values:` | Values are immutable |
 | `loop`, `with_items` | Language | MVP | `each: p in paths` on any step | |
 | `loop` with `dict2items` | Language | MVP | `each: key, value in labels` | |
-| `until`, `retries`, `delay` | Language | MVP | `policy: attempts: 30, delay: 2s` with `failedWhen` | |
+| `until`, `retries`, `delay` | Language | MVP | `policy: attempts: 30, delay: 2s` with `failedWhen` | Three words. The engine decides what is safe to try again |
+| `timeout` of a task | Language | MVP | `policy.timeout: 2h` | Every operation has a deadline without it: 10 minutes, 30 for `package` and for transfers. A run that hangs without a word is among the most discussed problems of Ansible (ansible/ansible#30411) |
 | `ignore_errors` | Language | MVP | `policy.allowFail: true` | |
 | `changed_when`, `failed_when` | Language | MVP | `policy.changedWhen`, `policy.failedWhen` | |
 | `block` | Language | MVP | `group "name":` | |
 | `rescue`, `always` | Language | MVP | `on failure:` and `always:` of a group or a step. `policy.allowFail: true` on the group lets the run go on | |
 | `handlers`, `notify` | Language | MVP | `handler restart:` and `notify: restart` | A handler runs once, at the end of its scope, after a definite change |
+| `force_handlers` | The tool | MVP | A failed run lists the handlers that were notified and did not run. `--run-handlers` in the next run performs every handler | A handler does not run after a failure: a restart in the middle of a change that failed can take a service down. But it must not be lost without a word |
 | `meta: flush_handlers` | Language | MVP | Put the steps and their handler into a group. Handlers run when the group ends | No statement for it |
 | `include_tasks`, `import_tasks` | Language | MVP | `import "./tasks/install.rcl"`, then `install: version: v` | A file is a module with typed parameters and an output |
 | An include with a computed name | Language | MVP | `match` with one case for each file | Every file is checked, whichever a run takes |
@@ -215,14 +218,14 @@ group "Upgrade":
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
 | `serial` | Language | MVP | `each: batch in chunk(hosts, 2)`, with a group over the batch inside | No keyword. A check between two batches is a step after the inner group |
-| `max_fail_percentage`, `any_errors_fatal` | Language | MVP | `maxFailures: n` | A percentage is an expression: `len(hosts) / 10` |
+| `max_fail_percentage`, `any_errors_fatal` | Language and the tool | MVP | `maxFailures: n`; with an inventory, `--max-failures n` | The default is 1: after the first host that failed, no new host starts. A percentage is an expression: `len(hosts) / 10` |
 | `strategy: free` | Language | MVP | `concurrency` on the group over the hosts | Each host goes through its steps at its own speed |
 | `delegate_to` | Language | MVP | The session before the step: `balancer.exec "…"` | |
 | `local_action`, `delegate_to: localhost` | Language | MVP | `local.exec "…"` | |
 | `run_once` | Language | MVP | The step stands outside the loop over the hosts | |
-| Unreachable hosts | Language | MVP | The iteration of that host fails with `RCL5301`. The others go on within `maxFailures` | |
-| Retry files, `--start-at-task` | Out of scope | | Run the scenario again | Operations describe a state, so a second run skips what is done |
-| `wait_for_connection`, `reboot` | Standard package | later | `machine.reboot` | Until then: `reconnect` of the session, and a `probe` with a policy |
+| Unreachable hosts | The tool | MVP | Before the first step, a run over an inventory opens the session of every selected host, with `sudo`. A host that cannot be reached, or that refuses the login or `sudo`, is found then, before any host changes | |
+| Retry files, `--start-at-task` | Out of scope | | Run the scenario again. A run over an inventory prints the value for `--limit` that covers the hosts that failed or did not start | Operations describe a state, so a second run skips what is done. One thing it does not do again is a handler that was notified before the failure: the failed run lists it as pending, and `--run-handlers` performs it |
+| `wait_for_connection`, `reboot` | Prelude | MVP | `reboot` | It reads the boot id, starts the reboot, expects the loss of the connection, and comes back when the machine has a new boot id. Reboots written by hand are a known source of failures (ansible/ansible#10616) |
 
 A rolling update:
 
@@ -333,7 +336,7 @@ These come with the language and cost nothing to use.
 |---|---|---|
 | Language | Everything of sections 8 to 13 that is marked "Language" | |
 | Prelude | Processes, files, lines and blocks, directories, links, packages, services, users, facts, prompts | Network operations, streams (`fs.stream`), `facts.hardware` |
-| Standard packages | `std/apt`, `std/yum`, `std/systemd`, `std/openssh` | Archives, scheduled jobs, firewalls, mounts, kernel settings, version control, the system, reboots |
+| Standard packages | `std/apt`, `std/yum`, `std/systemd`, `std/openssh` | Archives, scheduled jobs, firewalls, mounts, kernel settings, version control, the system |
 | The tool | Inventory, `--limit`, `--become`, `--forks`, dry run with diffs, secret sources | The record of every run, `--diff` during a run, packages from other people, `runcil convert` for playbooks |
 
 ## 17. Coming from Ansible
