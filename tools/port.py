@@ -256,6 +256,17 @@ def edit_diagnostics(text, read):
     text = cut(text, "GDX2207:\n", "GDX2208:\n")
     text = cut(text, "GDX2209:\n", "# ---------------------------------------------------------------------------\n"
                                    "# Checking: types")
+    # Runcil has packages and no extension declaration
+    # (design/spec-review.md, section 5.6). The number stays.
+    text = replace(
+        text,
+        "  name: ExtensionNotAvailable\n"
+        "  title: An extension is not available\n"
+        "  at: the name of the extension in its declaration\n",
+        "  name: PackageNotAvailable\n"
+        "  title: A package is not available\n"
+        "  at: the path of the import\n",
+    )
     text = replace(text, "parameters, record types, traits, templates, handlers or modules",
                    "parameters, record types, templates, handlers or modules")
     text = replace(text, "at: the head of the invocation, or the target of the include",

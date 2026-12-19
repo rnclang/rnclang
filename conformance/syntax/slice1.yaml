@@ -92,6 +92,33 @@ cases:
       # why
       "Reloading"
       exec "reload"
+  - name: comment between a caption and its invocation
+    source: |
+      "Reloading"
+      # The unit file changed.
+      # So did its timer.
+      exec "reload":
+          when: changed
+  - name: output on the line of the head
+    source: |
+      exec "nproc" as cpus: output: result.text
+      exec "hostname" as host: when: ready, output: result.stdout, description: "Naming"
+  - name: values with one entry on the line
+    source: |
+      values: revision: "abc"
+  - name: keys of a block of fields in quotes
+    source: |
+      exec "make install":
+          env:
+              "my.var": "1"
+              'b-c': "2"
+              "a$$b": "3"
+              PREFIX: "/opt/app"
+          workdir: "/"
+  - name: keys in quotes on the line of their name
+    source: |
+      exec "make install":
+          env: "my.var": "1", 'b-c': "2"
 
   # Text
   - name: carriage return without a line feed
@@ -256,6 +283,24 @@ cases:
     source: |
       values: a: b: 1
     error: {code: RCL1101, at: "1:13"}
+  - name: output with a type on the line of the head
+    source: |
+      exec "nproc" as cpus: output: string = result.text
+    error: {code: RCL1101, at: "1:38"}
+  - name: values on one line with a comma at the end
+    source: |
+      values: a: 1,
+    error: {code: RCL1101, at: "1:14"}
+  - name: key of values in quotes
+    source: |
+      values: "a": 1
+    error: {code: RCL1101, at: "1:9"}
+  - name: key of values in quotes in a block
+    source: |
+      values:
+          a: 1
+          'b.c': 2
+    error: {code: RCL1101, at: "3:5"}
   - name: two strings as a caption
     source: |
       "x" "y"
@@ -284,6 +329,21 @@ cases:
     source: |
       a: when: b, when: c
     error: {code: RCL1201, at: "1:13"}
+  - name: output given twice on the line
+    source: |
+      a: output: b, output: c
+    error: {code: RCL1201, at: "1:15"}
+  - name: key with an insertion
+    source: |
+      exec "a":
+          env:
+              "$name": "1"
+    error: {code: RCL1204, at: "3:9"}
+  - name: key with an insertion on the line
+    source: |
+      exec "a":
+          env: A: "1", "x$(b)y": "2"
+    error: {code: RCL1204, at: "2:18"}
   - name: reserved word as the name of a parameter
     source: |
       param in: string
@@ -315,6 +375,19 @@ cases:
       "x"
 
       a
+    error: {code: RCL1202, at: "1:1"}
+  - name: caption separated by an empty line after a comment
+    source: |
+      "x"
+      # y
+
+      a
+    error: {code: RCL1202, at: "1:1"}
+  - name: caption and a comment before values
+    source: |
+      "x"
+      # y
+      values: a: 1
     error: {code: RCL1202, at: "1:1"}
   - name: caption before a caption
     source: |
@@ -378,9 +451,7 @@ cases:
           output: result.stdout
     formatted: |
       "Counting"
-      exec "nproc" as cpus:
-          when: ready
-          output: result.stdout
+      exec "nproc" as cpus: when: ready, output: result.stdout
   - name: steps keep their empty lines
     source: |
       exec "a":
@@ -406,6 +477,16 @@ cases:
       # Reload
       "Reloading"
       exec "reload"
+  - name: comment between a caption and its invocation stays
+    source: |
+      "Reloading"
+      # The unit file changed.
+      exec "reload":
+          when: changed
+    formatted: |
+      "Reloading"
+      # The unit file changed.
+      exec "reload": when: changed
 
   # Canonical text: properties on the line (S2)
   - name: block that fits on a line
@@ -453,6 +534,28 @@ cases:
           when: x
     formatted: |
       exec: cmd: ["a", "b"], when: x
+  - name: output without a type goes on the line
+    source: |
+      exec "nproc" as cpus:
+          output: result.text
+    formatted: |
+      exec "nproc" as cpus: output: result.text
+  - name: output with a type stays in a block
+    source: |
+      exec "nproc" as cpus:
+          output :string=result.text
+    formatted: |
+      exec "nproc" as cpus:
+          output: string = result.text
+  - name: output counts as one of three properties
+    source: |
+      exec "a" as x: when: b, workdir: "/", user: "c", output: result.text
+    formatted: |
+      exec "a" as x:
+          when: b
+          workdir: "/"
+          user: "c"
+          output: result.text
   - name: values with two entries
     source: |
       values:
@@ -462,9 +565,38 @@ cases:
       values: a: 1, b: "x"
   - name: values with one entry
     source: |
+      values:
+          a: 1
+    formatted: |
       values: a: 1
+  - name: values with three entries
+    source: |
+      values:
+          a: 1
+          b: "x"
+          c: true
+    formatted: |
+      values: a: 1, b: "x", c: true
+  - name: values with one entry of 100 columns
+    source: |
+      values:
+          motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/app."
+    formatted: |
+      values: motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/app."
+  - name: values with one entry of 101 columns
+    source: |
+      values: motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/apps."
     formatted: |
       values:
+          motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/apps."
+  - name: values with a comment stay a block
+    source: |
+      values:
+          # The release that runs now.
+          a: 1
+    formatted: |
+      values:
+          # The release that runs now.
           a: 1
   - name: values with four entries
     source: |
@@ -546,6 +678,28 @@ cases:
           env:
               PREFIX: "/opt/app"
           workdir: "/opt/app"
+  - name: block of fields with a comment stays a block
+    source: |
+      exec "make install":
+          env:
+              A: "1"
+              # The build reads B.
+              B: "2"
+    formatted: |
+      exec "make install":
+          env:
+              A: "1"
+              # The build reads B.
+              B: "2"
+  - name: keys in quotes keep their quotes
+    source: |
+      exec "make install":
+          env:
+              "my.var": "1"
+              'b-c': "2"
+    formatted: |
+      exec "make install":
+          env: "my.var": "1", 'b-c': "2"
   - name: invocation with a block of fields stays a block
     source: |
       exec "make install":

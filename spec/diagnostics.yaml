@@ -194,9 +194,9 @@ RCL2101:
   at: the path
 
 RCL2102:
-  name: ExtensionNotAvailable
-  title: An extension is not available
-  at: the name of the extension in its declaration
+  name: PackageNotAvailable
+  title: A package is not available
+  at: the path of the import
 
 RCL2103:
   name: NoEntryPoint
