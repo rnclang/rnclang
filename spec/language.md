@@ -6,15 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has one file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, invocations of operations with a result and an output, command lines, and the short forms S1 and S2. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, and the short forms S1 and S2. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
 
-It has these chapters and sections: 3; 4 to 9; 10.1 to 10.4; 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 28.8; 33; 39.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 17; 22; 23; 28.8; 33; 39.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
 A construct of a later part is not in the grammar of this part. An implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added.
 
-Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, secrets, streams, static resources, templates, and the contracts of the standard functions. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, policies, secrets, streams, the operation `file`, and the contracts of the standard functions. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -1319,12 +1319,16 @@ A pipeline runs no operation and no scenario, and it has no effect on a machine.
 
 ## 10.1. String forms
 
-| Form | Insertions | Escapes |
-|---|---|---|
-| `"..."` | Yes | Yes |
-| `'...'` | No | A doubled apostrophe |
+| Form | Insertions | Escapes | Lines |
+|---|---|---|---|
+| `"..."` | Yes | Yes | One |
+| `'...'` | No | A doubled apostrophe | One |
+| `\|` | No | No | Several |
+| `f\|` | Yes | `$$` only | Several |
+| `>` | No | No | Several, folded |
+| `f>` | Yes | `$$` only | Several, folded |
 
-A string literal stands on one line.
+A string in quotes stands on one line. The last four forms are block literals: a marker at the end of a line, and the lines of text below it (section 10.5).
 
 ## 10.2. Quoted strings
 
@@ -1360,17 +1364,20 @@ Backslashes and dollar signs have no special meaning. Two apostrophes stand for 
 
 ## 10.4. Insertions
 
-A quoted string can insert values.
+A string in double quotes, and a block literal whose marker starts with `f`, can insert values.
 
 | Form | Inserts |
 |---|---|
 | `$name` | The value of the name. The name is one identifier |
 | `$(expression)` | The value of the expression |
+| `$[expression]` | Fragments: the texts of a list, each on lines of its own. Only in a block literal (section 22.2) |
 | `$$` | A dollar sign, and nothing is inserted |
 
 ```rcl
 message "Configuration: $name.conf"
 message "Version: $(check.stdout)"
+message "Found $(len(servers)) servers"
+message "Region: $(region ?? 'default')"
 ```
 
 `$name.conf` inserts `name` and keeps `.conf` as text. A field is inserted with `$(...)`.
@@ -1379,16 +1386,128 @@ message "Version: $(check.stdout)"
 |---|---|
 | `"$name"` | `web01` |
 | `"$$name"` | `$name` |
+| `"$$(name)"` | `$(name)` |
 | `"$$$name"` | `$web01` |
 | `'$name'` | `$name` |
 
-- A `$` that is not followed by a letter, `_`, `(` or `$` is the error `RCL1005`, at the dollar sign.
-- `$(` must be closed on the line where it starts. Otherwise the string is not closed: `RCL1004`, at its opening quote.
-- The inserted value is a `string`, an `int` or a `bool`. A value of another type is the error `RCL2301`, at the expression: for `$name`, at the name. A value that can be missing is `RCL2303`, and one that can be null is `RCL2304`, at the same position.
-- The text of an inserted value is the text that [values.md](values.md), section 9, gives: a string itself, an integer in decimal digits with `-` for a negative number, and `true` or `false`.
-- Every insertion is evaluated once, from left to right.
+- A `$` that is not followed by a letter, `_`, `(` or `$` is the error `RCL1005`, at the dollar sign. In a block literal, `[` can follow it too. `$[` in a string in quotes is therefore `RCL1005`.
+- `$(` must be closed on the line where it starts. In a string in quotes, the string is then not closed: `RCL1004`, at its opening quote. In a block literal it is `RCL1005`, at the dollar sign.
+- The inserted value has a scalar type: `string`, `int`, `float`, `bool`, `duration` or `datetime` (section 4.8). A value of another type is the error `RCL2301`, at the expression: for `$name`, at the name. A list, a map, a record, `bytes` and a value of the type `any` are such values; they are converted or joined first. A value that can be missing is `RCL2303`, and one that can be null is `RCL2304`, at the same position.
+- The text of an inserted value is the text that `convert[string]` gives for it ([values.md](values.md), section 9).
+- Every insertion is evaluated once, in the order of the source. The text that it inserts is never read again for insertions.
+
+| Type | Text | Example |
+|---|---|---|
+| `string` | The string itself | `web01` |
+| `int` | Decimal digits, with `-` for a negative number | `8080` |
+| `float` | The shortest decimal number that gives the same float, always with a `.` or an exponent | `0.75`, `2.0`, `1e+21` |
+| `bool` | `true` or `false` | `true` |
+| `duration` | Whole numbers and units from `h` down to `ns`, without zero parts | `1h30m`, `1s500ms`, `0s` |
+| `datetime` | RFC 3339 in UTC with `Z` | `2026-03-01T12:00:00Z` |
 
 In a command line the value of an insertion is not part of a text. It becomes a word of the command (section 12.10).
+
+## 10.5. Block literals
+
+A block literal is a string of several lines. Its marker ends the line of its key, and its text is the lines below, indented further.
+
+```rcl
+file "/usr/local/bin/hello":
+    mode: 0o755
+
+    content: |
+        #!/bin/sh
+
+        echo "Hello, $USER"
+        echo "Directory: $(pwd)"
+```
+
+The text of a block literal without `f` is opaque to the language. Comments, keywords, dollar signs, quotes, backslashes and pipeline operators are text.
+
+- The marker is `|`, `f|`, `>` or `f>`, optionally followed by `+` or `-` (section 10.7). It is the last token of its line: only spaces and a comment can follow it. Such a comment belongs to the source, not to the text.
+- A marker stands where the grammar takes a value that can be a block, the production `Value` of [grammar.ebnf](grammar.ebnf): a field, a value of `values`, an argument in the block of an invocation, `output`, `item` of `collect`, a case of `match`, an element of a list block, the body of a template and its sections (section 22), and the input and the expected value of a test. After `output` with a type, it follows the `=`.
+- In every other place, such as after `when:`, on the line of a head (section 39.3) and as the default of a parameter, a marker is the error `RCL1101`, at the marker. Inside parentheses and square brackets `|` and `>` are never a marker.
+- A block literal is the whole value. A pipeline cannot continue it (section 33.14).
+
+## 10.6. Runcil inside Runcil
+
+```rcl
+file "generated.rcl":
+    content: |
+        param name: string = "world"
+
+        file "greeting.txt":
+            content: f|-
+                Hello, $name!
+                Price: $$5
+```
+
+The outer scenario does not evaluate the expressions of the generated scenario. Only the indentation ends a block literal, so its text can hold further block literals without new delimiters.
+
+`quote.rcl` writes a value as a string literal of Runcil, for a scenario that a text with insertions generates ([values.md](values.md), section 15.2).
+
+## 10.7. Indentation and chomping
+
+The text of a block literal is indented by four spaces more than the key that introduces it. This indentation is its margin. The key is the first token of the line of the marker. On the line of a `-`, it is the key of the block of fields that starts there (section 11.3), or the `-` itself.
+
+- The margin is removed from every line of the text. Spaces after the margin, and spaces and tabs at the end of a line, are text.
+- The text ends before the first line that holds a character other than a space or a tab and is indented less than the margin. That line continues the source. If no line of text comes before it and it is indented further than the key, it is the error `RCL1006`, at the start of the line.
+- A line that holds only spaces and tabs keeps what stands after the margin. If nothing stands there, it is an empty line.
+- Every line break of the text is one line feed, also where the source has a carriage return and a line feed.
+- Empty lines before the first line of text and between lines of text belong to the text.
+
+The marker decides what happens at the end of the text:
+
+| Marker | The end of the text |
+|---|---|
+| `\|-` | No line feed |
+| `\|` | One line feed, if the text has a line that is not empty |
+| `\|+` | One line feed after the last line that is not empty, and one for each empty line after it |
+
+The same modifiers apply to `f|`, `>` and `f>`. A block literal without a line that is not empty is the empty string, unless its marker has `+`.
+
+Empty lines at the end of a block literal belong to its text only with `+`. Otherwise they are empty lines of the source.
+
+## 10.8. Folded blocks
+
+```rcl
+message:
+    text: f>-
+        Version $release of $application has been
+        deployed to $(len(servers)) servers
+        in the $environment environment.
+```
+
+A folded block joins lines into paragraphs. An ordinary line is not empty, starts with neither a space nor a tab, and is not the line of a fragment insertion (section 22.2).
+
+- One line break between two ordinary lines becomes a space.
+- Between two ordinary lines, each empty line gives one line feed. An empty line separates paragraphs.
+- Every other line break stays: around a line that is indented further than the margin, around the line of a fragment insertion, and at the start of the text.
+
+Folding works on the lines of the source. A line feed that an insertion brings is never folded.
+
+## 10.9. Exact long strings
+
+```rcl
+values:
+    endpoint: (
+        "https://$host/api/v2"
+        + "/applications/$application"
+        + "/releases/$release"
+    )
+```
+
+A long string of one line is written as strings in quotes joined with `+`, inside parentheses (section 3.5). Two string literals next to each other are never joined: `"a" "b"` is the error `RCL1101`, at the second.
+
+## 10.10. Processing order
+
+1. The scanner finds the lines of the text and removes the margin.
+2. Every line break becomes a line feed.
+3. Folding joins lines, for `>` and `f>`.
+4. The marker decides the end of the text.
+5. Insertions and fragments are evaluated, in the order of the source.
+
+An inserted value is never evaluated again.
 
 ---
 
@@ -1707,17 +1826,23 @@ exec ["curl", "-sS", "-T", archive, "ftp://backup.example.com/incoming/"]
 
 A command line is a string literal in the place of an argument whose contract allows one: the key `literal` with the value `command` ([contracts/README.md](contracts/README.md)). `cmd` of `exec` is such an argument. The checker splits the literal into words, and the words are the elements of the list. No shell reads the line, neither during the check nor during the run.
 
-The literal can be in double or in single quotes (section 10.1). It is the whole value of the argument: the primary argument, or the value after the name of the argument. Every other expression of the type `string` is an ordinary value in this place, and it does not fit the type of the argument (`RCL2301`). That holds for a name, for a string in parentheses and for two strings that are joined with `+`.
+The literal can have every form of section 10.1. It is the whole value of the argument: the primary argument, or the value after the name of the argument. Every other expression of the type `string` is an ordinary value in this place, and it does not fit the type of the argument (`RCL2301`). That holds for a name, for a string in parentheses and for two strings that are joined with `+`.
 
 ```rcl
 exec as build:
     cmd: "make --jobs 4 install"
     workdir: "/opt/app"
+
+exec as backup:
+    cmd: f>
+        docker run --rm
+        --volume $dataDir:/data
+        $image backup
 ```
 
 ### Words
 
-The rules work on the text of the literal after its escapes (section 10.2), with its insertions. In a string in double quotes, `\"` is a quote of the command line, and `$$` is a dollar sign. In a string in single quotes, `''` is a quote of the command line.
+The rules work on the text of the literal after its escapes (section 10.2), or after the steps 1 to 4 of section 10.10 for a block literal, with its insertions. In a string in double quotes, `\"` is a quote of the command line, and `$$` is a dollar sign. In a string in single quotes, `''` is a quote of the command line. In a block literal every character is itself, and `$$` of `f|` and `f>` is a dollar sign. A line feed of a block literal is white space.
 
 | In the text | Meaning |
 |---|---|
@@ -1743,7 +1868,8 @@ The program `git` gets three arguments: `commit`, `--message` and the note.
 - An insertion that is a word by itself gives a word also when its value is empty.
 - An insertion works between quotes as it works outside.
 - An insertion of the type `list[string]` gives one word for every element, in their order, and no word for an empty list. It must be a word by itself: outside quotes, with white space or an end of the literal on each side (`RCL2503`).
-- A dollar sign that the literal holds as a character, `$$` in double quotes or `$` in single quotes, is no insertion. It is a character of the command line, and the next table decides if it may stand where it stands.
+- `$[...]` has no meaning in a command line. In a block literal with `f` it is the error `RCL2503`, at its dollar sign.
+- A dollar sign that the literal holds as a character, `$$` in double quotes and in a block literal with `f`, or `$` in single quotes and in a block literal without `f`, is no insertion. It is a character of the command line, and the next table decides if it may stand where it stands.
 
 ```rcl
 values:
@@ -1777,11 +1903,11 @@ A pattern such as `*.log` and a `~` are plain characters everywhere. Nothing exp
 |---|---|---|
 | A quote is not closed | `RCL2501` | The quote |
 | A character of a shell where the table above has an error | `RCL2502` | The character |
-| A list that is not a word by itself | `RCL2503` | The dollar sign of the insertion |
-| An insertion whose type is neither `string`, `int`, `bool` nor `list[string]`, or whose value can be null or missing | As in every string (section 10.4) | The expression |
+| A list that is not a word by itself; `$[...]` | `RCL2503` | The dollar sign of the insertion |
+| An insertion whose type is neither a scalar type nor `list[string]`, or whose value can be null or missing | As in every string (section 10.4) | The expression |
 | No word at all, or a first word that is empty | `RCL4005` | The literal |
 
-A character that an escape gives has the position of the first character of the escape: `\"` at its backslash, `$$` at its first dollar sign, `''` at its first apostrophe. The position of a literal is its opening quote.
+A character that an escape gives has the position of the first character of the escape: `\"` at its backslash, `$$` at its first dollar sign, `''` at its first apostrophe. The position of a literal is its opening quote, or its marker.
 
 The words follow the rules of the argument. For `cmd` there is at least one word, and the first word is not empty (operations.md, section 3.1). The checker tests the words that have no insertion. A word with an insertion is tested when the operation is about to start, like every computed value (section 12.9).
 
@@ -1789,7 +1915,7 @@ The plan holds the words, not the literal: each word as the sequence of its piec
 
 ### Grammar
 
-[grammar.ebnf](grammar.ebnf) gives the form of the text of a command line, from the production `CommandLine` on. The productions read the text of the literal after its escapes. An insertion of the literal is one item of that text, `LineInsertion`, and not its characters.
+[grammar.ebnf](grammar.ebnf) gives the form of the text of a command line, from the production `CommandLine` on. The productions read the text of the literal after its escapes, or of a block literal after its folding and chomping. An insertion of the literal is one item of that text, `LineInsertion`, and not its characters.
 
 | Production | Holds |
 |---|---|
@@ -1872,6 +1998,456 @@ A result has the field `output` only if its operation has an output. Reading `ou
 
 ---
 
+# 17. Conversion and external data
+
+## 17.1. Conversion functions
+
+| Function | Purpose |
+|---|---|
+| `parse[T](text)` | Reads a value from its text |
+| `convert[T](value)` | Converts a typed value to another type |
+| `bind[T](value)` | Checks decoded data and builds a value of a record type from it |
+| `json.decode[T](value)` | Decodes JSON |
+| `yaml.decode[T](value)` | Decodes YAML |
+| `json(value)` | Writes JSON |
+| `yaml(value)` | Writes YAML |
+
+[values.md](values.md), sections 10, 12 and 13, defines them exactly.
+
+## 17.2. Text parsing
+
+```rcl
+values:
+    port: parse[int]("8080")
+    interval: parse[duration]("30s")
+    enabled: parse[bool]("true")
+    ratio: parse[float]("0.75")
+```
+
+Parsing is strict.
+
+| Target | Accepted text | Examples |
+|---|---|---|
+| `int` | Decimal digits with an optional `-` | `8080`, `-1`, `007` |
+| `float` | A decimal number with an optional `-`, fraction and exponent | `0.75`, `3`, `1e-3` |
+| `bool` | `true` or `false` | `true` |
+| `duration` | The form of a duration literal with an optional `-` | `30s`, `1h30m`, `-1.5s` |
+| `datetime` | RFC 3339 with `T`, and with `Z` or a numeric offset | `2026-03-01T12:00:00+01:00` |
+| `string` | Any text | |
+
+Nothing else is accepted: no white space around the value, no `+`, no digit separators, no other spelling of a truth value. Text that does not fit is the error `RCL4006`, at the name of the function. [values.md](values.md), section 10.1, gives the exact grammar for each type.
+
+White space is removed explicitly:
+
+```rcl
+exec ["appctl", "port"] as appctl
+
+values:
+    port: appctl.stdout
+        |> trim
+        |> parse[int]
+```
+
+## 17.3. Typed conversion
+
+```rcl
+values:
+    a: convert[float](42)
+    b: convert[string](8080)
+    c: convert[int](42.0)
+```
+
+A conversion never loses information. `convert[int](42.7)` is the error `RCL4006`.
+
+`convert` never reads text as a number; that is the task of `parse`. These conversions exist:
+
+| From | To | Condition |
+|---|---|---|
+| `int` | `float` | The float has exactly the value of the integer |
+| `float` | `int` | The float has no fraction and is in the range of `int` |
+| A scalar type | `string` | Always; the text form of section 10.4 |
+| `string` | `bytes` | Always; the UTF-8 encoding |
+| `bytes` | `string` | The bytes are valid UTF-8 |
+| `T?` | `T` | The value is not null |
+| `any` | `T` | The value has the type `T`, or converts to it by a rule of this table |
+| `list[A]`, `map[A]` | `list[B]`, `map[B]` | Every element converts from `A` to `B` |
+| `T` | `T`, `T?` or `any` | Always |
+
+A pair that is not in the table is the error `RCL2301`. A value that does not meet the condition is the error `RCL4006`.
+
+`bind[T]` builds a value of a record type, or of a type that contains records, from data that is already decoded: a value of the type `any`, a map, or another record. It follows the rules of `json.decode[T]`: it applies the defaults of missing fields, and it rejects unknown fields, missing required fields and values of a wrong type with the error `RCL6103`.
+
+## 17.4. Decoding a document
+
+```rcl
+type Server:
+    name: string
+    address: string
+    enabled: bool = true
+
+exec "inventory --format json" as inventory:
+    output: json.decode[list[Server]](result.stdout, at: "/data/servers")
+```
+
+The optional argument `at` selects a part of the document with a JSON Pointer (RFC 6901). The decoder checks that part against the type, and only that part.
+
+## 17.5. External data for the contract of a scenario
+
+```rcl
+import "./deploy.rcl" as deploy
+
+exec "config-tool --json" as config:
+    output: json.decode[deploy.Args](result.stdout)
+
+deploy:
+    forward config.output
+```
+
+The input contract of a scenario is also the schema of a decoded document (section 6.5).
+
+## 17.6. Partial configuration
+
+```rcl
+exec "config-tool --json" as config:
+    output: json.decode[partial[deploy.Args]](result.stdout)
+
+deploy:
+    forward config.output
+
+    servers: servers
+    release: release
+```
+
+The whole contract of the invoked scenario is checked before the invocation. If a required field can be missing from the document, the caller gives it, or builds and checks a complete record before the invocation.
+
+## 17.7. Conversion errors
+
+Data that is not well formed, a field of the wrong type and a conversion that is not valid are errors with a code and a position.
+
+```rcl
+values:
+    port: parse[int]("invalid") ?? 8080
+```
+
+This value fails with `RCL4006`. `??` replaces a missing value or null, never an error (section 5.5).
+
+## 17.8. Extracting values from text
+
+The output of a program is text. Regular expressions extract values from it.
+
+```rcl
+exec ["nginx", "-v"] as nginx:
+    readOnly: true
+
+    policy:
+        allowFail: true
+
+values:
+    found: regex.find(nginx.stderr ?? "", 'nginx/([0-9]+\.[0-9]+\.[0-9]+)')
+    installed: found[1] if found is present else ""
+    outdated: installed == "" or version.lt(installed, "1.26.0")
+```
+
+| Function | Result |
+|---|---|
+| `regex.matches(text, pattern)` | Whether the pattern matches somewhere in the text |
+| `regex.find(text, pattern)` | The first match as a list: the whole match, then one element for every group. Missing if there is no match |
+| `regex.findAll(text, pattern)` | All matches, each as for `regex.find` |
+| `regex.replace(text, pattern, replacement)` | The text with every match replaced; `$1` in the replacement inserts a group |
+| `regex.split(text, pattern)` | The parts of the text between the matches |
+| `regex.escape(text)` | A pattern that matches the text literally |
+
+The syntax is a fixed subset of the RE2 syntax, with the same meaning in every implementation. It has no backreferences and no lookaround. `\d`, `\w`, `\s` and `\b` cover ASCII only. [values.md](values.md), section 14, defines the syntax and the matching rules.
+
+A pattern is best written as a literal string in single quotes, where a backslash has no other meaning. The checker validates a pattern that is a constant (`RCL2310`, at the pattern). A pattern that is computed is validated when it is used (`RCL4011`, at the name of the function).
+
+A document in JSON or YAML is decoded, not matched (section 17.4).
+
+---
+
+# 22. Templates
+
+A template is a pure function, declared in a scenario, that gives a text or typed data.
+
+## 22.1. Text templates
+
+```rcl
+template greeting:
+    param name: string
+
+    text: f|
+        Hello, $name!
+        Welcome to the application.
+```
+
+```rcl
+message render(greeting, "John")
+```
+
+Arguments can be named:
+
+```rcl
+message render(greeting, name: "John")
+```
+
+The first argument of `render` is the name of a template, not a value: a name, or `alias.name` for a template of an imported file or package (section 13.2). It is looked up among the templates (section 28.8), so a value with the same name is not found there.
+
+| Error | Code | Position |
+|---|---|---|
+| The call has no argument, or its first argument is a named one | `RCL2203` | The name `render` |
+| The first argument is no name: a string, a call or another expression | `RCL2001` | The argument |
+| The name cannot be resolved | `RCL2001` | The first part that cannot be resolved: the name if the file has no such template, the alias if it is not the alias of an import, the name after the dot if the import has no such template |
+| `render` is a stage of a pipeline | `RCL2302` | The name `render` |
+| `render` has type arguments | `RCL2305` | The first type argument |
+
+The other arguments bind to the parameters of the template, by position in the order of their declaration, or by name. The errors are those of every call: `RCL2201`, `RCL2202`, `RCL2203` and `RCL2204` (section 8.6). The result has the type of the template (section 22.5).
+
+## 22.2. Fragment insertion
+
+```rcl
+template backend:
+    param name: string
+    param nodes: list[Node]
+
+    values:
+        members: collect
+            each: node in nodes
+            when: node.enabled
+            item: "server $(node.name) $(node.address) check"
+
+    text: f|
+        backend $name
+            balance roundrobin
+            $[members]
+```
+
+`$[expression]` inserts a list of texts as lines, in a block literal with `f` and in a template file (section 22.6).
+
+- The expression has the type `list[string]`, or it is the name of a section (section 22.3). Another type is the error `RCL2301`, at the expression.
+- The insertion is the only thing on its line. Only spaces can stand before it, and they are its indentation. Spaces after it are allowed and give nothing. Other text on the line is the error `RCL1005`: at the dollar sign if the text stands before the insertion, and at the first character after the insertion that is not a space otherwise.
+- The texts are never read again for insertions.
+
+The insertion is made in these steps:
+
+1. One line feed at the end of every text is removed.
+2. The texts are joined with the separator. It is one line feed, or the separator of a section (section 22.4).
+3. The result is split into lines, and every line that is not empty gets the indentation of the insertion.
+4. The lines take the place of the insertion. The line feed after the insertion stays.
+
+An empty text in the list is a text: it gives an empty line. If the list is empty, the insertion disappears together with the line feed after it, or with the line feed before it if it is the last line of the text.
+
+In a folded literal (`f>`) the line of an insertion is never joined with the line before it or after it.
+
+## 22.3. Sections
+
+```rcl
+template backend:
+    param name: string
+    param nodes: list[Node]
+
+    section members:
+        each: node in nodes
+        when: node.enabled
+        text: "server $(node.name) $(node.address) check"
+
+    text: f|
+        backend $name
+            balance roundrobin
+            $[members]
+```
+
+A section builds a list of texts, like `collect` with `item`. A section without `each` gives zero texts or one.
+
+```rcl
+section proxyConfig:
+    when: proxy has value
+
+    text: f|
+        proxy.enabled=true
+        proxy.url=$proxy
+```
+
+- `when` of a section sees the names of its `each`, and it narrows for `text` as a guard does (section 8.7).
+- The name of a section is a value of the type `list[string]` in the values, the other sections and the body of the template: `len(members)` is the number of its texts.
+- A parameter, a value and a section of one template cannot have the same name (`RCL2006`, at the second).
+
+The separator of a section is used only where `$[...]` holds nothing but the name of the section. Parentheses around the name change nothing. `$[sort(members)]` joins with a line feed.
+
+## 22.4. Separators
+
+```rcl
+section hosts:
+    each: server in servers
+    separator: "\n\n"
+
+    text: f|-
+        Host $(server.name)
+            HostName $(server.address)
+            User deploy
+```
+
+`separator` is a `string`. It can read what the template can read, but not the names of `each`. It is evaluated once each time that its section is evaluated, after the texts, also if no insertion uses it.
+
+## 22.5. Structured templates
+
+```rcl
+type Target:
+    host: string
+    port: int
+    enabled: bool = true
+
+type InventoryServer:
+    ip: string
+    port: string
+    active: bool
+
+template normalizeServer returns Target:
+    param source: InventoryServer
+
+    data:
+        host: source.ip
+        port: parse[int](source.port)
+        enabled: source.active
+
+values:
+    targets: collect
+        each: server in inventory
+        item: render(normalizeServer, server)
+```
+
+A template has exactly one body: `text`, `data` or `source`.
+
+| Body | `returns` | Type of the result |
+|---|---|---|
+| `text`, `source` | None, or `string` | `string`. Another type after `returns` is the error `RCL2301`, at that type |
+| `data` | A type | That type. The data has it as its expected type (section 4.11) and must fit it (`RCL2301`) |
+| `data` | None | The type of the data. The data must have a type of its own (`RCL2307`) and must be present (`RCL2303`) |
+
+A structured template keeps the presence and the nullability of its values.
+
+## 22.6. Template files
+
+```rcl
+template upstream:
+    param name: string
+    param servers: list[Server]
+
+    section members:
+        each: server in servers
+        when: server.enabled
+        text: "server $(server.address);"
+
+    source: "./upstream.conf.rclt"
+```
+
+The file `upstream.conf.rclt`:
+
+```text
+upstream $name {
+    least_conn;
+
+    $[members]
+
+    keepalive 32;
+}
+```
+
+The name of a template file ends in `.rclt`. The file is read and checked with the scenario that names it.
+
+The whole file is the text of the template, with the insertions of an `f|` literal: `$$` is a dollar sign, and a backslash has no special meaning. An error in the file is reported at its place in the file.
+
+- The path follows the rules of section 13.2. A file that cannot be read is the error `RCL2101`, at the path.
+- The file must be valid text, as a scenario must (`RCL1001`). A byte order mark at its start is the error `RCL1007`.
+- Every line break becomes one line feed.
+- No margin is removed, and nothing is added or removed at the end. A file that ends with a line feed gives a text that ends with one. A file that does not gives a text that does not.
+- A file is read only if a template names it.
+
+## 22.7. Restrictions
+
+A template can use functions, static resources, collections and other templates. It cannot run an operation, invoke a scenario, open a session, obtain a secret, or evaluate source that it builds.
+
+A template that depends on itself, through other templates too, is the error `RCL2008`, at the name of the first template in the source that is part of the cycle.
+
+A template is closed: its result depends on its arguments and on static resources only. This is why a template of an imported file can be rendered without an invocation of that file, and why a test needs nothing but an input.
+
+| Name inside a template | Meaning |
+|---|---|
+| A parameter, a value or a section of the template | Visible |
+| `resources` | The resources of the file that declares the template |
+| A parameter, a value, a result, a secret or a session of the scenario; `args`, `params`, `result` | The error `RCL2009`, at the name |
+| A type, a function, a template; the alias of an import before one of them | As everywhere in the file |
+
+So a template can give a parameter the name that a parameter of the scenario has.
+
+The default of a parameter of a template sees the other parameters of the template and `resources`. A value or a section of the template in a default is the error `RCL2009`, as in a scenario (section 6.3). Defaults that read each other in a cycle are the error `RCL2008`.
+
+The values and the sections of a template can use each other in any order, but not in a cycle (`RCL2008`).
+
+A template is evaluated each time that `render` is evaluated, in these steps:
+
+1. The arguments, in the order of the source, in the scope of the caller.
+2. The defaults of the parameters that were not given: in the order of their declaration, each after the parameters that it reads.
+3. The values and the sections: in the order of the source, each after those that it reads. All of them are evaluated, also one that nothing reads. A section gives its texts and then its separator.
+4. The body.
+
+An error inside a template has its position in the template. The call of `render` is listed among the invocations that led there (section 13.14), with the position of the name `render`.
+
+A call of `render` is not a constant expression (section 8.10). Its result has the highest level of its arguments (secrets.md, section 2).
+
+## 22.8. Template tests
+
+```rcl
+template greeting:
+    param name: string
+    text: "Hello, $name!"
+
+test "Basic greeting":
+    template: greeting
+
+    input:
+        name: "Ada"
+
+    expect: "Hello, Ada!"
+```
+
+A test compares the result of a template with an expected text or expected data.
+
+- `input` is a block with the parameters of the template by name. Another value is the error `RCL2301`, at the value. A parameter with a default can be left out, and so can `input` if every parameter has a default. A required parameter that is not given is the error `RCL2203`, at the name of the template.
+- `expect` has the type of the result as its expected type.
+- Both can use `resources`, and like a template they do not see the names of the scenario.
+- The result and the expected value are compared as `==` compares them. A test whose template or expected value cannot be evaluated has failed.
+- Two tests of one file cannot have the same name (`RCL2006`, at the second name).
+
+The check of a scenario checks its tests, but does not run them. A run of the scenario does not run them either, and a program that a tool builds does not contain them. A tool has its own command for tests; a later part of [tool.md](tool.md) defines it.
+
+---
+
+# 23. Static resources
+
+```rcl
+resources:
+    startupScript: text "./scripts/start.sh"
+    application: bytes "./dist/application"
+    certificate: bytes "./certificates/server.crt"
+
+file "/usr/local/bin/start":
+    content: resources.startupScript
+    mode: 0o755
+```
+
+`resources` is a record with a field for every declared file: a `string` for `text`, `bytes` for `bytes`. A scenario sees its own resources only. Parameters, templates and steps can use them.
+
+- The block stands at the top of the file, with the declarations. A name is declared once (`RCL2006`, at the second).
+- The path is a string literal without insertions (section 33.15). It follows the rules of section 13.2. A file that cannot be read is the error `RCL2101`, at the path.
+- A tool reads the files when it checks the scenario, not during the run.
+- A text resource is UTF-8. The text is the content of the file with nothing changed: it keeps its line breaks as they are, and a byte order mark if the file has one. A file that is not valid UTF-8 is the error `RCL1001`, at the path.
+- A binary resource keeps its bytes as they are.
+- A resource is not a constant expression, so nothing that depends on its content is evaluated by the check (section 8.10).
+
+A program that a tool builds from a scenario can contain its resources. A tool never puts the value of a secret into a program as a resource.
+
+---
+
 # 28. Names
 
 ## 28.8. Name spaces
@@ -1880,17 +2456,18 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, values, results, the variables of `collect`, and the predeclared `args`, `params` and `result` | In expressions |
+| Values | Parameters, values, results, the variables of `collect` and of a section, the parameters, values and sections of a template, and the predeclared `args`, `params`, `resources` and `result` | In expressions |
 | Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream` | Where the grammar has `Type` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
 | Operations | The operations of the contracts | As the head of an invocation |
+| Templates | Declared templates | As the first argument of `render`, and after `template:` in a test |
 
 Names in different name spaces do not collide. A value can be called `len`.
 
 Within one name space:
 
 - A name that is declared twice in one scope is the error `RCL2006`, at the second declaration.
-- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect` is such an inner scope.
+- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect` and a section of a template are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
 - Two scopes that do not contain each other, such as two cases of a `match`, can declare the same name.
 
 The predeclared names and the built-in types belong to the scope of the scenario. `param args: string` and `type list:` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
@@ -1948,12 +2525,13 @@ Outside these places the words are ordinary identifiers: `when` is a valid name 
 | `IN` | The start of a block: a line indented further than the line before |
 | `OUT` | The end of a block: a line indented less, or the end of the file |
 | `DASH` | A `-` that starts an element of a list block (section 11.1) |
+| `BLOCK` | A block literal: its marker, the rest of the line of the marker, and the lines of its text (sections 10.5 and 10.7). It ends with its last line, and no `NL` follows it |
 | `EOF` | The end of the file |
 | `NonNewline` | A Unicode scalar value other than a carriage return and a line feed |
 | `StringCharacter` | A `NonNewline` other than `"`, `\` and `$` |
 | `RawCharacter` | A `NonNewline` other than `'` |
 
-The position of a token is the position of its first character. `NL` stands at the end of its line: the position after the last character of the line that is neither a space nor part of a comment. `OUT` stands at the first character of the line that is indented less, or at `EOF`. `EOF` stands at column 1 of the line after the last one.
+The position of a token is the position of its first character. The position of a `BLOCK` is its marker. `NL` stands at the end of its line: the position after the last character of the line that is neither a space nor part of a comment. `OUT` stands at the first character of the line that is indented less, or at `EOF`. `EOF` stands at column 1 of the line after the last one.
 
 `RCL1101` stands at the first token that cannot continue the source. Two cases are `RCL1002` instead, because the indentation is wrong rather than a token: an `IN` that the grammar does not accept (section 3.2: at the first character of its line), and a missing `IN` where the grammar requires one (at the position after the colon that opens the block).
 
@@ -1969,11 +2547,11 @@ The scanner:
 4. Rejects a decimal integer with a leading zero, such as `0644`: `RCL1003`, at the start of the number. It means 420 in some languages and 644 in others. The octal form is `0o644`.
 5. Ignores line breaks and indentation inside parentheses and square brackets. A bracket without a partner is the error `RCL1008`, at the bracket; a bracket that is not closed at the end of the file is such a bracket.
 6. Requires at least one space between the head of an invocation and its primary argument.
-7. Reads an insertion `$(…)` with the ordinary rules of expressions, including nested strings. An insertion is closed on its line.
+7. Reads an insertion `$(…)` with the ordinary rules of expressions, including nested strings. An insertion is closed on its line, also in a block literal.
 8. Emits a final `NL` if the file does not end with a line break, and the remaining `OUT` tokens before `EOF`.
 9. Reads a sign as the operator of a unary minus. A number never has a sign: `-1` is two tokens.
-10. Reads `|` as a token. A later part uses it for block literals (section 10.5). The grammar of this part does not, so it is `RCL1101` where it stands.
-11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
+10. Makes a `BLOCK` of a marker `|`, `f|`, `>` or `f>`, with an optional `+` or `-`, that follows a colon, an `=` or a `DASH`, stands outside parentheses and square brackets, and ends its line, before an optional comment (section 10.5). The token takes the lines of the text by the rules of section 10.7, and reads the insertions of a marker with `f` by rule 7. A `|` in another place is a token that the grammar does not accept: `RCL1101`.
+11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). A `BLOCK` is never continued. Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
 12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
 13. Rejects a character that starts no token, such as `{`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
 
@@ -1996,6 +2574,10 @@ The syntax stage checks these constraints after the grammar.
 | Call | Positional arguments come before named arguments | `RCL1203`, at the first positional argument after a named one |
 | Typed construction | At most one `forward` | `RCL1201`, at the second |
 | `collect` | Exactly one `each` and one `item`; at most one `when` and one `key` | `RCL1202`, at the word `collect`, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Template | Exactly one body: `text`, `data` or `source` | `RCL1202`, at the name of the template, if it has none; `RCL1203`, at the name of the template, if it has more |
+| Section | Exactly one `text`; at most one `each`, `when` and `separator` | `RCL1202`, at the name of the section, if `text` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Test | Exactly one `template` and one `expect`; at most one `input` | `RCL1202`, at the name of the test, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Path of a resource or of a template file; name of a test | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
 
@@ -2070,3 +2652,4 @@ The formatter prints every source in one canonical text. Until `format.md` exist
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
 - A comment on its own line keeps its line, with the indentation of its block.
 - Literals and the order of declarations, steps and properties never change.
+- The text of a block literal never changes. Its lines move with its margin. Empty lines at the end of a block literal without `+` are empty lines of the source.
