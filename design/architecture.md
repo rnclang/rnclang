@@ -232,7 +232,7 @@ A program in the cache holds the literals of a scenario, as every built program 
 | What | How it reaches the program |
 |---|---|
 | The arguments of the scenario | They are the arguments of the program. A built program has the command line that the parameters of its scenario declare (`spec/tool.md`) |
-| Options of the tool that a program also has: `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--args-file`, `--secret-env`, `--secret-file`, `--inventory`, `--limit`, `--max-failures`, `--run-handlers`, `--history`, `--no-history` | `runcil` puts them before the arguments of the scenario |
+| Options of the tool that a program also has: `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--args-file`, `--secret-env`, `--secret-file`, `--inventory`, `--limit`, `--forks`, `--max-failures`, `--run-handlers`, `--history`, `--no-history` | `runcil` puts them before the arguments of the scenario |
 | Options that only `runcil` has: `--project-root`, the size limits, `--no-cache`, `--offline`, `--link` | `runcil` uses them and does not pass them on |
 | The name in the help text | The first element of the arguments is `runcil run <path>`. The program prints it in its usage line |
 | Standard input, output and error, the terminal, the working directory, the environment | Inherited. The process is the same |
