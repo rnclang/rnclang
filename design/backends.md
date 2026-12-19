@@ -21,12 +21,11 @@ This document says what phase 1 must do so that phase 2 needs no redesign. It be
 source text      rcl-syntax      shared
 tree             rcl-check       shared
 plan  ------------------------- the boundary -------------------------
-   |                |                    |
-   interpreter      LLVM backend         source backend for a language
-   (rcl-interp)     (rcl-llvm)           (phase 2)
-   |                |                    |
-   Rust runtime     Rust runtime         a runtime in that language
-   as a library     as a pack
+   |                            |
+   LLVM backend                 source backend for a language
+   (rcl-llvm)                   (phase 2)
+   |                            |
+   Rust runtime, as a pack      a runtime in that language
 ```
 
 | Layer | Depends on a target | Holds |
@@ -37,7 +36,7 @@ plan  ------------------------- the boundary -------------------------
 | Backend | Yes | The mapping of the plan to code and to calls of one runtime |
 | Runtime | Yes | The services of section 4, in one programming language |
 
-The interpreter counts as a backend. It reads the plan through the same types as the LLVM backend. Two readers exist from the first milestone, and that keeps the plan honest.
+In phase 1 the plan has one reader that generates code, the LLVM backend. `runcil run`, `test` and `debug` all go through it ([architecture.md](architecture.md), section 3). The first version of this design had a second reader, an interpreter; the owner removed it. Three things keep the plan honest without it: the JSON form with its schema, which tests compare; the rule that the backend reads nothing but the plan and the resource store; and the helper programs of the debugger, which are generated from single expressions of a plan.
 
 ## 3. The plan
 
@@ -71,14 +70,14 @@ In detail:
 | Source text, apart from the positions | A backend needs no parser |
 | The bytes of a static resource | A plan stays small and can be read by a person. An installer can hold a file of hundreds of megabytes |
 
-A frame slot is a detail of one backend. The LLVM backend and the interpreter compute slots from the variables of the plan. A Go backend would declare a local variable for each instead.
+A frame slot is a detail of one backend. The LLVM backend computes slots from the variables of the plan. A Go backend would declare a local variable for each instead.
 
 ### 3.3. Resources
 
 A backend must put the bytes of every static resource into the program, and the plan does not hold them. So the input of a backend has two parts: the plan, and a resource store.
 
 - The store maps a SHA-256 digest to bytes. It holds every resource that the plan names, and nothing else.
-- Inside `runcil` it is an object that the project loader fills. The interpreter and the LLVM backend read from it.
+- Inside `runcil` it is an object that the project loader fills. The LLVM backend reads from it.
 - A backend that is a separate program gets it as a directory, with one file for each resource, named by its digest in hexadecimal: `--resources dir`.
 - A backend checks nothing against the project. The digest is the name, so a backend that wants to verify a file can.
 
@@ -134,7 +133,7 @@ The composed operations are not part of a runtime. They are Runcil modules in `s
 
 ### 4.1. Testing a runtime of any language
 
-The run cases replace the machines with a script. For an engine in the process of the harness, the script is an object. For a compiled program, it is a protocol.
+The run cases replace the machines with a script. A case is always run as a compiled program, so the script reaches the program through a protocol.
 
 A runtime that takes part in the conformance tests has one more session provider, the scripted host. It is used when the program is started with `RUNCIL_WORLD` set.
 
@@ -196,8 +195,8 @@ Each of these is a rule for the issues of phase 1. [plan.md](plan.md) repeats th
 
 | # | Constraint | Applies to |
 |---|---|---|
-| B1 | `rcl-plan` depends on no crate of LLVM and not on `rcl-rt`. A test checks the dependency graph | The plan crate |
-| B2 | The interpreter and the LLVM backend read the plan through its public types only. Neither reaches back into the tree or the checker | `rcl-interp`, `rcl-llvm` |
+| B1 | `rcl-plan` depends on no crate of LLVM and on no crate of the runtime. A test checks the dependency graph | The plan crate |
+| B2 | A backend reads the plan through its public types only, and the bytes of resources from the resource store. It never reaches back into the tree or the checker | `rcl-llvm` |
 | B3 | Every change of the plan types changes `spec/plan.md` and the JSON form in the same pull request | Every issue that adds a construct |
 | B4 | An operation is named by its contract in the plan. The mapping from that name to a symbol is in the backend | `rcl-check`, `rcl-llvm` |
 | B5 | Every fact about an operation that the engine needs is in its contract file: `changed` after a success, safe to repeat, what a dry run does. The engine has no list of operation names | The contracts, the engine |

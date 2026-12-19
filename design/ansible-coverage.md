@@ -4,7 +4,7 @@ The long-term goal of Runcil is a light alternative to Ansible. This document li
 
 Runcil has two ways of use, and neither ranks above the other:
 
-- **The executor.** `runcil run` runs scenario files against hosts, as `ansible-playbook` does.
+- **The executor.** `runcil run` runs scenario files against hosts, as `ansible-playbook` does. Like `go run`, it builds a program first and keeps it in a cache, so a second run of the same scenario starts at once.
 - **The program.** `runcil build` makes one small static program from a scenario. It is copied to a host and run there, or it is part of the installer of a product.
 
 A scenario file is the same for both. This is the reason for the target ([spec-review.md](spec-review.md), section 5.2): a module describes work on one machine and does not say how that machine is reached.

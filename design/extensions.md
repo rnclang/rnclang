@@ -23,7 +23,7 @@ This document defines the package, its three kinds of content, how a package is 
 | What it is | `.rcl` files, with templates and resources | An executable for each platform | Rust, as bitcode for each target |
 | Use | An operation that is made of other operations: a repository, a unit file, a firewall rule, a product of a team | An operation that needs a library or a protocol, on the controller | The same, inside a static program without a second file |
 | Works on a target | Yes. It uses the target and the sessions that it is given | No. It works on the machine that runs the program | Yes, through the interface of a machine |
-| `runcil run` | Yes | Yes | Through a build: see section 6 |
+| `runcil run` | Yes | Yes | Yes. `run` builds a program in every case |
 | `runcil build` | Compiled like the scenario | The executable becomes a resource of the program | Linked like the runtime |
 | Every target, every backend | Yes, with no extra work | Each platform needs its executable | Each target needs its bitcode; LLVM backend only |
 | Dry run | Follows from its steps | The program says what it would do | The code says what it would do |
@@ -153,7 +153,7 @@ The cost is a hard binding: a native pack fits one version of the runtime interf
 - The interface `rcl-ext` is kept much smaller than the runtime: values, the machine interface, failures.
 - It is not part of the MVP. The format is reserved: `native:` in `package.yaml`.
 
-`runcil run` cannot load native code into its own process. For a project that uses a native operation, `run` builds the program into a cache and executes it. This needs the kit. The same scenario without the native operation needs none.
+`runcil run` needs nothing special for native code. It builds a program for every scenario ([architecture.md](architecture.md), section 3), and the bitcode of the extension is one more input of that link. The digest of the extension pack is part of the key of the build cache.
 
 Rejected: a shared library that `runcil` loads. It would not exist for a static program, and it would need a stable binary interface between two Rust builds.
 
