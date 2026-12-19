@@ -1,0 +1,10 @@
+# The target of the command "run" of a tool (tool.md): the tool performs the
+# scenario itself, on the machine that runs it.
+
+profile: 1
+name: run
+
+contracts:
+  core:
+    sessions: [local]
+    operations: [message, exec]

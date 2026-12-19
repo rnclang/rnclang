@@ -497,3 +497,61 @@ cases:
       message "a"
 
       message "b"
+
+  # A block of fields as an argument (language.md, section 11.2)
+  - name: block of fields under an argument
+    source: |
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+              JOBS: "4"
+          workdir: "/opt/app"
+  - name: block of fields on the line of its name
+    source: |
+      exec "make install":
+          env: PREFIX: "/opt/app", JOBS: "4"
+  - name: block of fields on the line of the head
+    source: |
+      exec "make install": env: PREFIX: "/opt/app"
+    error: {code: RCL1101, at: "1:33"}
+  - name: block of fields in a block of fields
+    source: |
+      exec "make install":
+          env:
+              A:
+                  B: "x"
+    error: {code: RCL1101, at: "3:11"}
+  - name: block of fields without fields
+    source: |
+      exec "make install":
+          env:
+      message "done"
+    error: {code: RCL1002, at: "2:9"}
+  - name: block of fields with two entries goes on one line
+    source: |
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+              JOBS: "4"
+    formatted: |
+      exec "make install":
+          env: PREFIX: "/opt/app", JOBS: "4"
+  - name: block of fields with one entry stays a block
+    source: |
+      exec "make install":
+          env: PREFIX: "/opt/app"
+          workdir: "/opt/app"
+    formatted: |
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+          workdir: "/opt/app"
+  - name: invocation with a block of fields stays a block
+    source: |
+      exec "make install":
+          when: enabled
+          env: A: "1", B: "2"
+    formatted: |
+      exec "make install":
+          when: enabled
+          env: A: "1", B: "2"

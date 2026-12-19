@@ -1,0 +1,87 @@
+# Contracts
+
+A scenario is checked against contracts, never against code. A contract file describes operations, session interfaces, session types and types, with the types of the language only. It names no type, package or symbol of a programming language. How a contract maps to code is the business of each implementation.
+
+| File | Holds |
+|---|---|
+| [core.yaml](core.yaml) | The core operations. [operations.md](../operations.md) defines what they do |
+| [schema.json](schema.json) | The form of a contract file, as a JSON Schema |
+
+The contract decides where it and a table of the text differ.
+
+## Keys of a file
+
+| Key | Meaning |
+|---|---|
+| `contract` | The version of the format of the file: `1` |
+| `name` | The name of the contract |
+| `version` | The version of the package that the contract belongs to. The core has none |
+| `types` | Record types and scalar types, by name |
+| `interfaces` | Session interfaces, by name |
+| `sessions` | Session types, by name |
+| `commands` | Operations that belong to no interface, by name |
+
+## Operations
+
+An operation is a command of the file or of an interface. Its name is the key under `commands`, and the head of an invocation writes it so: `message`, `exec`.
+
+| Key | Meaning |
+|---|---|
+| `receiver` | The interface whose session the operation needs. A command of an interface has none: it belongs to the interface |
+| `primary` | The argument that the primary argument of an invocation binds ([language.md](../language.md), section 12.4) |
+| `arguments` | The arguments, by name |
+| `result` | The fields of the result that the operation adds to the common fields of operations.md, section 1, in their order |
+| `capabilities` | What the operation can do besides its work. See below |
+
+## Arguments
+
+| Key | Meaning |
+|---|---|
+| `type` | The type of the argument |
+| `required` | `true` if an invocation must bind the argument |
+| `default` | The value of an argument that is not bound, in the notation of [values.md](../values.md), section 16 |
+| `enum` | The strings that a `string` argument can have |
+| `minimum`, `maximum` | Limits of an `int` or a `duration` argument |
+| `minItems` | The smallest length of a list argument |
+| `sensitive` | How the argument treats a sensitive value: `accept` keeps it protected, `expose` passes it on where it can be seen, `reject` or no key accepts none |
+| `literal` | How a string literal in the place of the argument is read: `command` as a command line ([language.md](../language.md), section 12.10). It belongs to an argument of the type `list[string]` |
+
+A value outside `enum`, `minimum`, `maximum` or `minItems` is the error `RCL4005`, at the value ([language.md](../language.md), section 12.9). For a list or a map, `sensitive` holds for every element. The keys of a map are always public.
+
+## Result fields
+
+| Key | Meaning |
+|---|---|
+| `type` | The type of the field |
+| `optional` | `true` if the field can be missing: it is present only if the operation ran to its end. [language.md](../language.md), section 16.9, says where the checker treats it as present |
+| `sensitive` | `true` if the field is always sensitive, or the name of an argument: the field is sensitive if the value of that argument is |
+
+## Interfaces and session types
+
+| Key | Meaning |
+|---|---|
+| `interfaces.<name>.commands` | The operations of the interface. They have the form of an operation without `receiver` |
+| `interfaces.<name>.default` | The session type of the target when nothing else sets it. It needs no arguments |
+| `sessions.<name>.implements` | The interfaces that the session type implements. It provides their operations |
+| `sessions.<name>.arguments` | The arguments of a session of this type, with the keys of the arguments of an operation |
+| `sessions.<name>.capabilities` | What a session of this type can do. See below |
+
+## Types
+
+A record type has `fields`. A field has `type`, and optionally `optional` or `default`, and the limits of an argument. A type with `scalar: string` in the place of `fields` is a scalar type: its values are text, and it is assignable only to itself.
+
+## Capabilities
+
+The set of capabilities is closed.
+
+| Capability | Of | Values | Meaning |
+|---|---|---|---|
+| `planning` | Operation | `true`, `false`, `conditional` | How a dry run treats the operation: `true` performs it, `conditional` performs it if its argument `readOnly` is `true`, and `false` or no key leaves it out |
+| `application` | Operation | `true`, `false` | With `planning: true`, a dry run reads and compares, and leaves the change out |
+| `reconciliation` | Operation | `true`, `false` | The operation can be performed again after an outcome that is unknown |
+| `cancellation` | Operation | `true`, `false` | The operation can be stopped while it runs |
+| `diff` | Operation | `true`, `false` | The operation can describe its change |
+| `concurrentOperations` | Session type | `true`, `false` | A session can perform several operations at the same time |
+| `reconnect` | Session type | `true`, `false` | A session can connect again after it lost its machine |
+
+The documents of dry runs, of resumed runs and of sessions define their effect. They are later parts of the specification.

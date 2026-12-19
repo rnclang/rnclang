@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/contracts/schema.json",
+  "title": "A contract file of Runcil, format version 1",
+  "description": "The form of a contract file. README.md in this directory defines the meaning of the keys.",
+  "type": "object",
+  "required": ["contract", "name"],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "description": "The version of the format of the file.",
+      "const": 1
+    },
+    "name": {
+      "$ref": "#/$defs/name"
+    },
+    "version": {
+      "description": "The version of the package that the contract belongs to.",
+      "type": "string",
+      "minLength": 1
+    },
+    "types": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/typeName"},
+      "additionalProperties": {"$ref": "#/$defs/typeDeclaration"}
+    },
+    "interfaces": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/interface"}
+    },
+    "sessions": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/session"}
+    },
+    "commands": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/operationName"},
+      "additionalProperties": {"$ref": "#/$defs/command"}
+    }
+  },
+  "$defs": {
+    "name": {
+      "description": "An identifier of language.md, section 3.3.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "typeName": {
+      "description": "The name of a record type or a scalar type: an identifier that starts with an upper-case letter.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9_]*$"
+    },
+    "operationName": {
+      "description": "One or more identifiers, separated by dots, as the head of an invocation writes them.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "type": {
+      "description": "A type in the notation of language.md, chapter 4.",
+      "type": "string",
+      "minLength": 1
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "enum": {
+          "type": "array",
+          "items": {"type": "string"},
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "minimum": {},
+        "maximum": {},
+        "minItems": {"type": "integer", "minimum": 0}
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"$ref": "#/$defs/type"},
+        "optional": {"type": "boolean"},
+        "default": {},
+        "enum": {"$ref": "#/$defs/limits/properties/enum"},
+        "minimum": {},
+        "maximum": {},
+        "minItems": {"$ref": "#/$defs/limits/properties/minItems"}
+      },
+      "not": {"required": ["optional", "default"]}
+    },
+    "typeDeclaration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["fields"],
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {"$ref": "#/$defs/name"},
+              "additionalProperties": {"$ref": "#/$defs/field"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["scalar"],
+          "additionalProperties": false,
+          "properties": {
+            "scalar": {"const": "string"}
+          }
+        }
+      ]
+    },
+    "argument": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"$ref": "#/$defs/type"},
+        "required": {"type": "boolean"},
+        "default": {},
+        "enum": {"$ref": "#/$defs/limits/properties/enum"},
+        "minimum": {},
+        "maximum": {},
+        "minItems": {"$ref": "#/$defs/limits/properties/minItems"},
+        "sensitive": {"enum": ["accept", "expose", "reject"]},
+        "literal": {"enum": ["command", "script"]}
+      },
+      "not": {"required": ["required", "default"]}
+    },
+    "resultField": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"$ref": "#/$defs/type"},
+        "optional": {"type": "boolean"},
+        "sensitive": {
+          "description": "true, or the name of an argument whose level the field has.",
+          "oneOf": [
+            {"const": true},
+            {"$ref": "#/$defs/name"}
+          ]
+        }
+      }
+    },
+    "arguments": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/argument"}
+    },
+    "commandCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "planning": {"enum": [true, false, "conditional"]},
+        "application": {"type": "boolean"},
+        "reconciliation": {"type": "boolean"},
+        "cancellation": {"type": "boolean"},
+        "diff": {"type": "boolean"}
+      }
+    },
+    "sessionCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "concurrentOperations": {"type": "boolean"},
+        "reconnect": {"type": "boolean"}
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "receiver": {"$ref": "#/$defs/name"},
+        "primary": {"$ref": "#/$defs/name"},
+        "arguments": {"$ref": "#/$defs/arguments"},
+        "result": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {"$ref": "#/$defs/resultField"}
+        },
+        "capabilities": {"$ref": "#/$defs/commandCapabilities"}
+      }
+    },
+    "interfaceCommand": {
+      "allOf": [
+        {"$ref": "#/$defs/command"},
+        {"not": {"required": ["receiver"]}}
+      ]
+    },
+    "interface": {
+      "type": "object",
+      "required": ["commands"],
+      "additionalProperties": false,
+      "properties": {
+        "default": {"$ref": "#/$defs/name"},
+        "commands": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/operationName"},
+          "additionalProperties": {"$ref": "#/$defs/interfaceCommand"}
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "required": ["implements"],
+      "additionalProperties": false,
+      "properties": {
+        "implements": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/name"}
+        },
+        "arguments": {"$ref": "#/$defs/arguments"},
+        "capabilities": {"$ref": "#/$defs/sessionCapabilities"}
+      }
+    }
+  }
+}

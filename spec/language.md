@@ -6,9 +6,9 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part is slice 1: one file, parameters of the types `string`, `int` and `bool`, `values` blocks, a few operators, strings with insertions, invocations of operations with a result and an output, and the short forms S1 and S2.
+The text is written in parts. This part is slice 1: one file, parameters of the types `string`, `int` and `bool`, `values` blocks, a few operators, strings with insertions, invocations of operations with a result and an output, command lines, maps as arguments, and the short forms S1 and S2. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
 
-It has these chapters and sections: 3; 4.1, 4.10 and 4.11; 5.7; 6.1 and 6.4; 8.1 to 8.5, 8.8 and 8.10; 10.1 to 10.4; 11.1; 12.1 to 12.5, 12.8, 12.9 and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 28.8; 33; 39.
+It has these chapters and sections: 3; 4.1, 4.10 and 4.11; 5.7; 6.1 and 6.4; 8.1 to 8.5, 8.8 and 8.10; 10.1 to 10.4; 11.1 and 11.2; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 28.8; 33; 39.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
@@ -103,10 +103,11 @@ There is no continuation with a backslash.
 | `int` | A whole number of 64 bits | `42`, `0o644` |
 | `bool` | `true` or `false` | `true`, `false` |
 | `list[T]` | A list of values of the type `T` | `["a", "b"]` (section 11.1) |
+| `map[T]` | A map from strings to values of the type `T` | A block of fields (section 11.2) |
 
 The result of an operation is a record (section 16.1). Some of its fields can be null, such as `exitCode`: their type is the nullable form `T?` of a type `T`. This part cannot write a nullable type; a contract can. A field of a type of a later part, such as `duration`, is the error `RCL2104` where it is read, at the name of the field.
 
-A parameter has the type `string`, `int` or `bool`. Another name of a type is the error `RCL2005`, at the name, and `list` without its type argument is `RCL2305`, at the name. A list comes from a list display and from the result of an operation. A contract can declare an argument of the type `list[string]` or `list[int]`.
+A parameter has the type `string`, `int` or `bool`. Another name of a type is the error `RCL2005`, at the name, and `list` or `map` without a type argument is `RCL2305`, at the name. A list comes from a list display and from the result of an operation. A map is written only as an argument (section 11.2). A contract can declare an argument of the type `list[string]`, `list[int]` or `map[string]`.
 
 The grammar also reads a float such as `1.5`, a duration such as `30s`, and `null`. Their types belong to a later part. In this part such a literal is the error `RCL2104`, at the literal.
 
@@ -355,6 +356,26 @@ exec ["systemctl", "restart", unit]
 
 The elements have a common type, or get the expected type (section 4.11). Elements are evaluated from left to right.
 
+## 11.2. Maps
+
+A map has keys that are strings, and values of one type. In this part a map is written only as the value of an argument whose type is a map: a block of fields under the name of the argument.
+
+```rcl
+exec "make install":
+    env:
+        PREFIX: "/opt/app"
+        JOBS: "4"
+```
+
+- A field is a key, a colon and a value. In this part the key is an identifier, and it is the key of the entry as a string.
+- For an argument of the type `map[E]`, every value has the expected type `E`.
+- The values are evaluated in the order of the source. The order of the entries of the map is the order of its keys ([values.md](values.md), section 8.2).
+- A key that occurs twice in one block is the error `RCL2204`, at the second key.
+- A block of fields in the place of an argument whose type is not a map is the error `RCL2301`, at its first key.
+- A block of fields can also stand on the line of its name: `env: PREFIX: "/opt/app", JOBS: "4"` (section 39.3). It cannot stand on the line of the head of the invocation.
+
+A block has at least one field, so an empty map has no literal in this part. An argument that is not bound has its default.
+
 ---
 
 # 12. Operations
@@ -423,6 +444,19 @@ Each structural property occurs at most once. A second one is the error `RCL1201
 
 The guard is evaluated first. If it is false, the operation is skipped: it does not run, and its other properties are not evaluated.
 
+## 12.6. Environment variables
+
+`env` of `exec` is a map of the type `map[string]`. Its entries are added to the environment of the process, and an entry replaces a variable with the same name (operations.md, section 3.2).
+
+```rcl
+param environment: string
+
+exec ["deploy", "--all"]:
+    env:
+        APP_ENV: environment
+        LOG_LEVEL: "info"
+```
+
 ## 12.8. Descriptions
 
 An operation can say what it does, for the person who watches the run.
@@ -467,9 +501,126 @@ A contract can limit an argument with `enum`, `minimum`, `maximum` and `minItems
 
 The position of `RCL2004` is the first part of the head with which the head is no longer the beginning of the name of an operation: `foo` in `foo.bar`, in `fs.foo` and in `exec.foo`. A head that is only the beginning of a name, such as `fs` alone, has the position of its first part.
 
+## 12.10. Command lines
+
+A program and its arguments can be written as one line of text.
+
+```rcl
+param archive: string
+
+exec "curl -sS -T $archive ftp://backup.example.com/incoming/"
+```
+
+This is the same operation as the list:
+
+```rcl
+param archive: string
+
+exec ["curl", "-sS", "-T", archive, "ftp://backup.example.com/incoming/"]
+```
+
+A command line is a string literal in the place of an argument whose contract allows one: the key `literal` with the value `command` ([contracts/README.md](contracts/README.md)). `cmd` of `exec` is such an argument. The checker splits the literal into words, and the words are the elements of the list. No shell reads the line, neither during the check nor during the run.
+
+The literal can be in double or in single quotes (section 10.1). It is the whole value of the argument: the primary argument, or the value after the name of the argument. Every other expression of the type `string` is an ordinary value in this place, and it does not fit the type of the argument (`RCL2301`). That holds for a name, for a string in parentheses and for two strings that are joined with `+`.
+
+```rcl
+exec as build:
+    cmd: "make --jobs 4 install"
+    workdir: "/opt/app"
+```
+
+### Words
+
+The rules work on the text of the literal after its escapes (section 10.2), with its insertions. In a string in double quotes, `\"` is a quote of the command line, and `$$` is a dollar sign. In a string in single quotes, `''` is a quote of the command line.
+
+| In the text | Meaning |
+|---|---|
+| White space outside quotes ([values.md](values.md), section 2.3) | Ends a word. White space at the start, at the end, or after other white space gives no word |
+| `'` or `"` outside quotes | Opens quotes. The next character of the same kind closes them. The text between them belongs to the word as it is, with its white space and with quotes of the other kind. The two quotes themselves do not belong to the word |
+| `$name` or `$(expression)` | An insertion. The text of its value (section 10.4) belongs to the word |
+| Every other character | Belongs to the word |
+
+A word holds everything between two ends: characters, quoted parts and insertions, in any mix. `--label='release candidate'` is one word, and so is `$dir/app.log`. A pair of quotes with nothing between them and nothing next to it is an empty word.
+
+### Insertions
+
+The value of an insertion is never searched for white space or quotes. A value with spaces, with quotes or with a `;` is one argument of the program, or a part of one.
+
+```rcl
+param note: string = "Fix the build; see 'notes'"
+
+exec "git commit --message $note"
+```
+
+The program `git` gets three arguments: `commit`, `--message` and the note.
+
+- An insertion that is a word by itself gives a word also when its value is empty.
+- An insertion works between quotes as it works outside.
+- An insertion of the type `list[string]` gives one word for every element, in their order, and no word for an empty list. It must be a word by itself: outside quotes, with white space or an end of the literal on each side (`RCL2503`).
+- A dollar sign that the literal holds as a character, `$$` in double quotes or `$` in single quotes, is no insertion. It is a character of the command line, and the next table decides if it may stand where it stands.
+
+```rcl
+values:
+    packages: ["nginx", "curl"]
+
+exec "apt-get install --yes $packages"
+```
+
+### Characters of a shell
+
+Some characters do something in a shell and nothing here. A line must not look as if it did more than it does, so these characters are errors in the places where a shell would act on them (`RCL2502`).
+
+| Characters | Outside quotes | Between `"` | Between `'` |
+|---|---|---|---|
+| `\|` `&` `;` `<` `>` `(` `)` | Error | Plain | Plain |
+| `$` `` ` `` `\` | Error | Error | Plain |
+
+A pipeline, a redirection or a variable of the environment needs a shell, which a later part provides. To give one of these characters to the program, write it between `'`.
+
+```rcl
+exec "grep --count '^root:' /etc/passwd"
+
+exec "find /var/log -name '*.log' -exec gzip {} ';'"
+```
+
+A pattern such as `*.log` and a `~` are plain characters everywhere. Nothing expands them (operations.md, section 2).
+
+### Diagnostics of a command line
+
+| Situation | Code | Position |
+|---|---|---|
+| A quote is not closed | `RCL2501` | The quote |
+| A character of a shell where the table above has an error | `RCL2502` | The character |
+| A list that is not a word by itself | `RCL2503` | The dollar sign of the insertion |
+| An insertion whose type is neither `string`, `int`, `bool` nor `list[string]`, or whose value can be null or missing | As in every string (section 10.4) | The expression |
+| No word at all, or a first word that is empty | `RCL4005` | The literal |
+
+A character that an escape gives has the position of the first character of the escape: `\"` at its backslash, `$$` at its first dollar sign, `''` at its first apostrophe. The position of a literal is its opening quote.
+
+The words follow the rules of the argument. For `cmd` there is at least one word, and the first word is not empty (operations.md, section 3.1). The checker tests the words that have no insertion. A word with an insertion is tested when the operation is about to start, like every computed value (section 12.9).
+
+The plan holds the words, not the literal: each word as the sequence of its pieces of text and its insertions. An implementation never splits a line while a scenario runs.
+
+### Grammar
+
+[grammar.ebnf](grammar.ebnf) gives the form of the text of a command line, from the production `CommandLine` on. The productions read the text of the literal after its escapes. An insertion of the literal is one item of that text, `LineInsertion`, and not its characters.
+
+| Production | Holds |
+|---|---|
+| `Blank` | A character of white space |
+| `Plain` | A character that is not white space, not a quote, and none of the ten characters of a shell (`ShellCharacter`) |
+| `InSingle` | A character other than `'` |
+| `InDouble` | A character other than `"`, `$`, `` ` `` and `\` |
+
+A text that does not match `CommandLine` has an error of the table above: a quote that is not closed, or a character of a shell.
+
 ## 12.12. The target
 
 An operation without a session works on the target. The target of the entry scenario is the machine that runs the program. In this part no operation names a session, so every operation works on that machine.
+
+In this part the target is a session of the type `local`, the default of the interface `host` ([contracts/core.yaml](contracts/core.yaml)). An operation of `host`, such as `exec`, works on it. `message` belongs to no interface and needs no session.
+
+The check takes the profile of the target as an input ([profiles/README.md](profiles/README.md)). An invocation of an operation that the profile does not provide, or of an operation of `host` when the profile does not provide the session type `local`, is the error `RCL2104`, at the first word of the head.
 
 ---
 
@@ -542,7 +693,7 @@ A name is looked up in the name space that its place selects.
 | Name space | Holds | Used |
 |---|---|---|
 | Values | Parameters, values, results, and the predeclared `args`, `params` and `result` | In expressions |
-| Types | `string`, `int`, `bool` and `list` | Where the grammar has `Type` |
+| Types | `string`, `int`, `bool`, `list` and `map` | Where the grammar has `Type` |
 | Operations | The operations of the contracts | As the head of an invocation |
 
 Names in different name spaces do not collide.
@@ -686,16 +837,16 @@ exec "systemctl daemon-reload": when: changed, workdir: "/"
 
 - After the colon of a head, properties can follow on the same line, separated by commas. The line ends the invocation: a line indented further after it is the error `RCL1002`.
 - A property on the line is an argument, `when` or `description`. Its value is an expression.
-- `output` cannot stand on the line. An invocation with an `output` is written as a block.
-- A `values` block takes the same form: `values: a: 1, b: 2`. A block of fields on a line cannot hold another one.
+- `output` cannot stand on the line, and neither can an argument whose value is a block of fields, such as `env`. An invocation with one of them is written as a block.
+- A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, and `env: A: "1", B: "2"` in the block of an invocation (section 11.2). A block of fields on a line cannot hold another one.
 
 Canonical form: one property on each line, in the order of the source.
 
 Formatter:
 
 - It prints an invocation on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form. A description that the formatter prints as a caption is not a property here.
-- It prints a `values` block on one line when it has two or three entries and the line is at most 100 columns long. Otherwise it prints the block form, also for a block with one entry.
-- A property can stand on the line if its expression stands on one line in the canonical text.
+- It prints a block of fields, of `values` or of an argument, on one line when it has two or three entries and the line is at most 100 columns long. Otherwise it prints the block form, also for a block with one entry.
+- A property can stand on the line of the head if its value is an expression that stands on one line in the canonical text.
 - It never changes the order of properties.
 
 ## 39.4. The canonical text

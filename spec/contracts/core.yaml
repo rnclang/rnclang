@@ -1,0 +1,100 @@
+# Contracts of the core operations of Runcil.
+#
+# README.md in this directory defines the keys, and schema.json their form.
+# operations.md defines what the operations do, what their results hold and
+# how they fail. Every result also has the common fields of operations.md,
+# section 1.
+#
+# This part of the specification has the operations of slice 1 of the
+# language: "message", and "exec" of the interface "host". Later parts add
+# the other operations of the core.
+
+contract: 1
+name: core
+
+types:
+  # The failure of an operation (operations.md, section 1.2).
+  Error:
+    fields:
+      code:
+        type: string
+      name:
+        type: string
+      message:
+        type: string
+
+interfaces:
+  # A machine that runs processes.
+  host:
+    default: local
+
+    commands:
+      # Runs a program and waits for it (operations.md, section 3).
+      exec:
+        primary: cmd
+
+        arguments:
+          cmd:
+            type: list[string]
+            required: true
+            minItems: 1
+            sensitive: expose
+            literal: command    # a string literal is a command line
+
+          env:
+            type: map[string]
+            sensitive: accept
+
+          workdir:
+            type: string
+
+          okCodes:
+            type: list[int]
+            default: [0]
+
+          readOnly:
+            type: bool
+            default: false
+
+        result:
+          stdout:
+            type: string
+            optional: true
+
+          stderr:
+            type: string
+            optional: true
+
+          exitCode:
+            type: int?
+            optional: true
+
+          text:                 # stdout without white space at its end
+            type: string
+            optional: true
+
+        capabilities:
+          cancellation: true
+          planning: conditional
+          reconciliation: false
+
+sessions:
+  # The machine that runs the scenario.
+  local:
+    implements: [host]
+
+    capabilities:
+      concurrentOperations: true
+
+commands:
+  # Reports a text (operations.md, section 5).
+  message:
+    primary: text
+
+    arguments:
+      text:
+        type: string
+        required: true
+
+    capabilities:
+      planning: true

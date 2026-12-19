@@ -1,0 +1,444 @@
+# Slice 1: message and exec (operations.md, sections 1 to 7), command lines
+# (language.md, section 12.10) and the output of a scenario.
+cases:
+  # message
+  - name: message
+    source: |
+      message "Hello"
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "Hello"}
+  - name: message and the output of the scenario
+    source: |
+      param name: string = "web"
+
+      message "Hello, $name"
+
+      output: name + "01"
+    world: []
+    status: success
+    output: "web01"
+    calls:
+      - operation: message
+        args: {text: "Hello, web"}
+
+  # Exit codes
+  - name: exit code that is not accepted
+    source: |
+      exec ["false"]
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["false"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["false"]}
+  - name: failure after an earlier step
+    source: |
+      message "before"
+
+      "Stopping the service"
+      exec "systemctl stop app"
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "stop", "app"]}
+        result: {exitCode: 5, stdout: "", stderr: "Unit app.service not loaded.\n"}
+    status: failed
+    error: {code: RCL5101, at: "4:1"}
+    calls:
+      - operation: message
+        args: {text: "before"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "stop", "app"]}
+        description: "Stopping the service"
+  - name: exit code that okCodes accepts
+    source: |
+      exec ["test", "-e", "/etc/app.conf"] as check:
+          okCodes: [0, 1]
+
+      message "missing": when: check.exitCode == 1
+
+      output: check.succeeded
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-e", "/etc/app.conf"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-e", "/etc/app.conf"]}
+      - operation: message
+        args: {text: "missing"}
+  - name: exit code zero that okCodes does not accept
+    source: |
+      exec ["grep", "-q", "error", "/var/log/app.log"]:
+          okCodes: [1]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["grep", "-q", "error", "/var/log/app.log"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["grep", "-q", "error", "/var/log/app.log"]}
+
+  # Failures of the machine
+  - name: program not found
+    source: |
+      exec ["nope"]
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nope"]}
+        failure: {code: "RCL5102"}
+    status: failed
+    error: {code: RCL5102, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nope"]}
+  - name: working directory that does not exist
+    source: |
+      exec "make install":
+          workdir: "/srv/missing"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], workdir: "/srv/missing"}
+        failure: {code: "RCL5103"}
+    status: failed
+    error: {code: RCL5103, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], workdir: "/srv/missing"}
+  - name: process ended by a signal
+    source: |
+      exec ["worker"] as job
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["worker"]}
+        result: {stdout: "part", stderr: ""}
+        failure: {code: "RCL5104"}
+    status: failed
+    error: {code: RCL5104, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["worker"]}
+
+  # Guards and descriptions
+  - name: guard that is false
+    source: |
+      param install: bool
+
+      exec ["install"] as done:
+          when: install
+
+      output: done.status + " " + done.outcome
+    args: {install: false}
+    world: []
+    status: success
+    output: "skipped notStarted"
+    calls: []
+  - name: guard that is true
+    source: |
+      param install: bool
+
+      exec ["install"] as done: when: install
+
+      output: done.succeeded
+    args: {install: true}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["install"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["install"]}
+  - name: caption with an insertion
+    source: |
+      param unit: string
+
+      "Restarting $unit"
+      exec "systemctl restart $unit"
+    args: {unit: "nginx"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+        description: "Restarting nginx"
+
+  # Results
+  - name: text of a process
+    source: |
+      exec "hostname" as host
+
+      output: host.text
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"]}
+        result: {exitCode: 0, stdout: "web01\n", stderr: ""}
+    status: success
+    output: "web01"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"]}
+  - name: text keeps white space at its start
+    source: |
+      exec ["cat", "/etc/motd"] as motd
+
+      output: motd.text
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/etc/motd"]}
+        result: {exitCode: 0, stdout: "  Welcome\n\n \t\r\n", stderr: ""}
+    status: success
+    output: "  Welcome"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/etc/motd"]}
+  - name: stdout stays as it is
+    source: |
+      exec ["cat", "/etc/motd"] as motd
+
+      output: motd.stdout
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/etc/motd"]}
+        result: {exitCode: 0, stdout: "  Welcome\n\n", stderr: ""}
+    status: success
+    output: "  Welcome\n\n"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/etc/motd"]}
+  - name: output of an operation
+    source: |
+      exec "nproc" as cpus:
+          description: "Counting processors"
+          output: result.text
+
+      output: cpus.output
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nproc"]}
+        result: {exitCode: 0, stdout: "8\n", stderr: ""}
+    status: success
+    output: "8"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nproc"]}
+        description: "Counting processors"
+  - name: result of a success
+    source: |
+      exec ["a"] as x
+
+      output: x.status + " " + x.outcome
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+        result: {exitCode: 0, stdout: "x", stderr: ""}
+    status: success
+    output: "success completed"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+  - name: changed of a process
+    source: |
+      exec ["a"] as x
+
+      exec ["b"] as y:
+          readOnly: true
+
+      output: [x.changed == true, x.changed == false, y.changed == false]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: [false, false, true]
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["b"]}
+
+  # Command lines
+  - name: words of a command line
+    source: |
+      param archive: string
+
+      exec "curl -sS -T $archive ftp://backup.example.com/incoming/"
+    args: {archive: "/var/backups/db 1.tgz"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["curl", "-sS", "-T", "/var/backups/db 1.tgz", "ftp://backup.example.com/incoming/"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["curl", "-sS", "-T", "/var/backups/db 1.tgz", "ftp://backup.example.com/incoming/"]}
+  - name: quotes and empty words
+    source: |
+      param dir: string
+      param note: string
+
+      exec "tool --out=$dir/report.txt 'two  words' \"$note\" $note '' end"
+    args: {dir: "/tmp/my dir", note: ""}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["tool", "--out=/tmp/my dir/report.txt", "two  words", "", "", "", "end"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["tool", "--out=/tmp/my dir/report.txt", "two  words", "", "", "", "end"]}
+  - name: value with characters of a shell is one word
+    source: |
+      param note: string
+
+      exec "git commit --message $note"
+    args: {note: "Fix; rm -rf / 'x' \"y\" $(id) | *"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "commit", "--message", "Fix; rm -rf / 'x' \"y\" $(id) | *"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "commit", "--message", "Fix; rm -rf / 'x' \"y\" $(id) | *"]}
+  - name: list in a command line
+    source: |
+      values:
+          packages: ["nginx", "lib x"]
+
+      exec "apt-get install --yes $packages"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "nginx", "lib x"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "nginx", "lib x"]}
+  - name: number and expression in a command line
+    source: |
+      param port: int
+
+      exec "nc -z localhost $port --label=$("p" + "1")"
+    args: {port: 8080}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nc", "-z", "localhost", "8080", "--label=p1"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nc", "-z", "localhost", "8080", "--label=p1"]}
+  - name: characters between quotes reach the program
+    source: |
+      exec "find /var/log -name '*.log' -exec gzip {} ';'"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["find", "/var/log", "-name", "*.log", "-exec", "gzip", "{}", ";"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["find", "/var/log", "-name", "*.log", "-exec", "gzip", "{}", ";"]}
+  - name: first word that is empty when the operation starts
+    source: |
+      param tool: string
+
+      exec "$tool --version"
+
+      message "after"
+    args: {tool: ""}
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:6"}
+    calls: []
+
+  # Arguments
+  - name: environment and working directory
+    source: |
+      param environment: string
+
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+              APP_ENV: environment
+          workdir: "/srv/app"
+    args: {environment: "production"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app", APP_ENV: "production"}, workdir: "/srv/app"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app", APP_ENV: "production"}, workdir: "/srv/app"}

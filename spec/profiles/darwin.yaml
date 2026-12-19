@@ -1,0 +1,10 @@
+# A program for macOS that a tool compiles from a scenario. It runs on the
+# machine where it is started.
+
+profile: 1
+name: darwin
+
+contracts:
+  core:
+    sessions: [local]
+    operations: [message, exec]

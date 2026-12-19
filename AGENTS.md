@@ -45,6 +45,7 @@ python3 tools/check_words.py
 python3 tools/check_diagnostics.py
 python3 tools/ebnf_check.py
 python3 tools/check_cases.py
+python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
 ```
 
@@ -59,6 +60,9 @@ python3 tools/port.py --godexer ../godexer --check
   every production is used.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position.
+- `check_contracts.py`: every contract file and every profile validates
+  against its JSON Schema, and names only arguments, interfaces, session
+  types and operations that exist.
 - `port.py --check`: the files that were moved from the GDX specification are
   what the script writes. It needs a checkout of
   [godexer](https://github.com/go-extras/godexer); CI takes the commit that
