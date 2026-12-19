@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Move text of the GDX specification of godexer into this repository.
+
+Runcil takes some text and some conformance cases of GDX over, renamed by
+design/spec-review.md, sections 5.1, 5.2 and 6.1. This script makes every
+such move, so that it can be repeated and reviewed as a diff of this script
+instead of a diff of the text.
+
+The source is a checkout of godexer. The script reads the files of the
+commit GODEXER_COMMIT with "git show", so the state of the working tree of
+the checkout does not matter.
+
+A moved file is generated: change this script, not the file. Each change of
+a moved file is one of these:
+
+- RENAMES, applied to every moved file: codes, file names, extensions,
+  names of operations.
+- An edit of one file, in the function for that file: an exact replacement
+  that must match a given number of times, or the removal of a part. An edit
+  that no longer matches stops the script, so a change of the source cannot
+  go unnoticed.
+- Links. A link to a file of GDX becomes a link to the file that Runcil has
+  in its place. If Runcil has no such file yet, or drops it, the link becomes
+  its plain text. Run the script again when such a file is added.
+
+Usage:
+    port.py --godexer DIR           write the moved files
+    port.py --godexer DIR --check   change nothing; exit 1 if a file differs
+    port.py --commit                print the commit of godexer that is read
+"""
+
+import argparse
+import difflib
+import posixpath
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+GODEXER_COMMIT = "b657d6f48129d320e0f95a787c2867bca2132a22"
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Where each file of the GDX specification goes. None: Runcil drops it.
+PATHS = {
+    "spec/README.md": "README.md",
+    "spec/gdx.md": "spec/language.md",
+    "spec/portability.md": "spec/values.md",
+    "spec/command-line.md": "spec/tool.md",
+    "spec/operations.md": "spec/operations.md",
+    "spec/execution.md": "spec/execution.md",
+    "spec/dry-run.md": "spec/dry-run.md",
+    "spec/resume.md": "spec/resume.md",
+    "spec/secrets.md": "spec/secrets.md",
+    "spec/sessions.md": "spec/sessions.md",
+    "spec/events.md": "spec/events.md",
+    "spec/network.md": "spec/network.md",
+    "spec/diagnostics.yaml": "spec/diagnostics.yaml",
+    "spec/contracts/": "spec/contracts/",
+    "spec/contracts/core.yaml": "spec/contracts/core.yaml",
+    "spec/contracts/functions.yaml": "spec/contracts/functions.yaml",
+    "spec/contracts/ssh.yaml": "spec/contracts/ssh.yaml",
+    "spec/contracts/http.yaml": "spec/contracts/net.yaml",
+    "spec/conformance/": "conformance/",
+    "spec/conformance/README.md": "conformance/README.md",
+    "spec/yaml.md": None,
+    "spec/roadmap.md": None,
+}
+
+# Renames of design/spec-review.md, sections 5.1 and 5.2, in this order.
+RENAMES = [
+    (r"\bGDX(\d{4})\b", r"RCL\1"),
+    (r"\bGDX(\d)xxx\b", r"RCL\1xxx"),
+    (r"\bGDX_SECRET_", "RUNCIL_SECRET_"),
+    (r"\bgdx_(\d+)\b", r"rcl_\1"),
+    (r"\bquote\.gdx\b", "quote.rcl"),
+    (r"\bgodexer\.yaml\b", "runcil.yaml"),
+    (r"\bgdx\.md\b", "language.md"),
+    (r"\bportability\.md\b", "values.md"),
+    (r"\bcommand-line\.md\b", "tool.md"),
+    (r"\bhttp\.yaml\b", "net.yaml"),
+    (r"\.gdxt\b", ".rclt"),
+    (r"\.gdx\b", ".rcl"),
+    (r"^```gdx$", "```rcl"),
+    (r"\bGDX\b", "Runcil"),
+    (r"\bgodexer\b", "runcil"),
+    (r"\bwritefile\b", "file"),
+    (r"\breadfile\b", "fs.read"),
+    (r"\bhttp\.download\b", "net.download"),
+    (r"\bhttp\.upload\b", "net.upload"),
+    (r"`permissions`", "`mode`"),
+]
+
+# Nothing of these names may be left in a moved file.
+LEFTOVER = re.compile(r"GDX|gdx|godexer")
+
+LINK = re.compile(r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)")
+FENCE = re.compile(r"^(```|~~~)")
+CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")
+
+
+def outside_code(text, function):
+    """Apply function to the parts of Markdown text that are not code."""
+    out = []
+    fence = False
+    for line in text.splitlines(keepends=True):
+        if FENCE.match(line):
+            fence = not fence
+            out.append(line)
+        elif fence:
+            out.append(line)
+        else:
+            parts = []
+            last = 0
+            for match in CODE.finditer(line):
+                parts.append(function(line[last:match.start()]))
+                parts.append(match.group(0))
+                last = match.end()
+            parts.append(function(line[last:]))
+            out.append("".join(parts))
+    return "".join(out)
+
+
+class PortError(Exception):
+    """An edit no longer matches its source."""
+
+
+def replace(text, old, new, count=1):
+    """Replace old with new; old must occur exactly count times."""
+    found = text.count(old)
+    if found != count:
+        raise PortError(f"expected {count} of {old!r}, found {found}")
+    return text.replace(old, new)
+
+
+def cut(text, start, end):
+    """Remove the text from start up to end; end stays."""
+    i = text.find(start)
+    if i < 0 or text.find(start, i + 1) >= 0:
+        raise PortError(f"the start must occur once: {start!r}")
+    j = text.find(end, i + len(start))
+    if j < 0:
+        raise PortError(f"no end after the start: {end!r}")
+    return text[:i] + text[j:]
+
+
+def between(text, start, end):
+    """The text from start up to end, without end."""
+    i = text.find(start)
+    if i < 0 or text.find(start, i + 1) >= 0:
+        raise PortError(f"the start must occur once: {start!r}")
+    j = text.find(end, i + len(start))
+    if j < 0:
+        raise PortError(f"no end after the start: {end!r}")
+    return text[i:j]
+
+
+def runcil_path(gdx_path):
+    """The path in this repository for a path of godexer, or None."""
+    if gdx_path in PATHS:
+        return PATHS[gdx_path]
+    for prefix in ("spec/conformance/", "spec/contracts/"):
+        if gdx_path.startswith(prefix):
+            return PATHS[prefix] + gdx_path[len(prefix):]
+    return None
+
+
+def relink(text, source, destination):
+    """Point the relative links of text from source in godexer to the
+    files of Runcil, as seen from destination in this repository."""
+
+    def one(match):
+        label, target = match.group(1), match.group(2)
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target) or target.startswith("#"):
+            return match.group(0)
+        path, sep, anchor = target.partition("#")
+        gdx = posixpath.normpath(posixpath.join(posixpath.dirname(source), path))
+        if path.endswith("/"):
+            gdx += "/"
+        new = runcil_path(gdx)
+        if new is None or anchor or not (new in WRITTEN or (ROOT / new).exists()):
+            return label
+        rel = posixpath.relpath(new, posixpath.dirname(destination) or ".")
+        if new.endswith("/"):
+            rel += "/"
+        return f"[{label}]({rel})"
+
+    return outside_code(text, lambda part: LINK.sub(one, part))
+
+
+def rebase(text, source, other):
+    """Point the relative links of text from source in godexer as if the
+    text stood in the file other of godexer."""
+
+    def one(match):
+        label, target = match.group(1), match.group(2)
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target) or target.startswith("#"):
+            return match.group(0)
+        path, sep, anchor = target.partition("#")
+        gdx = posixpath.normpath(posixpath.join(posixpath.dirname(source), path))
+        rel = posixpath.relpath(gdx, posixpath.dirname(other))
+        return f"[{label}]({rel}{sep}{anchor})"
+
+    return outside_code(text, lambda part: LINK.sub(one, part))
+
+
+def rename(text):
+    for pattern, new in RENAMES:
+        text = re.sub(pattern, new, text, flags=re.MULTILINE)
+    return text
+
+
+def header(destination):
+    note = "Generated by tools/port.py. Change the script, not this file."
+    if destination.endswith(".md"):
+        return f"<!-- {note} -->\n\n"
+    return f"# {note}\n\n"
+
+
+# ---------------------------------------------------------------------------
+# Edits of single files. Each gets the text of godexer and returns the text
+# before the renames.
+
+def edit_values(text, read):
+    text = replace(text, "# GDX portability rules\n", "# Values\n")
+    text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
+                   "It belongs to [gdx.md](gdx.md), language version 1.")
+    # Only design/ names an implementation language of Runcil.
+    text = replace(text, "or as bytes (Go, Rust)", "or as bytes (Go, C)")
+    return text
+
+
+def edit_diagnostics(text, read):
+    text = replace(
+        text,
+        "# GDX6xxx  external data\n",
+        "# GDX6xxx  external data\n"
+        "# GDX7xxx  advice: reported by a linter, never an error\n"
+        "#\n"
+        "# The ranges 3xxx, 8xxx and 9xxx are not used.\n",
+    )
+    # The YAML form, slots and traits are not part of Runcil
+    # (design/spec-review.md, section 5.3). Their numbers stay free.
+    text = cut(text, "# ---------------------------------------------------------------------------\n"
+                     "# The YAML form", "# ---------------------------------------------------------------------------\n"
+                                         "# Checking: names")
+    text = cut(text, "GDX2207:\n", "GDX2208:\n")
+    text = cut(text, "GDX2209:\n", "# ---------------------------------------------------------------------------\n"
+                                   "# Checking: types")
+    text = replace(text, "parameters, record types, traits, templates, handlers or modules",
+                   "parameters, record types, templates, handlers or modules")
+    text = replace(text, "at: the head of the invocation, or the target of the include",
+                   "at: the head of the invocation")
+    text = replace(text, "title: An argument, a field of a block or a slot is bound twice",
+                   "title: An argument or a field of a block is bound twice")
+    text += (
+        "\n"
+        "# ---------------------------------------------------------------------------\n"
+        "# Advice\n"
+        "#\n"
+        "# A linter reports advice with a code of the range GDX7xxx. Advice is not\n"
+        "# an error: a source with advice is accepted, and a tool need not report\n"
+        "# it. No code of this range is defined yet.\n"
+    )
+    return text
+
+
+def edit_conformance_readme(text, read):
+    readme = read("spec/README.md")
+
+    text = replace(text, "| `yaml` | Reading the YAML form | Rejected, or the GDX text that a YAML file denotes |\n", "")
+    text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
+
+    # The overview of godexer defined two more keys of a check case.
+    text = replace(
+        text,
+        "| `files` | Instead of `source`: the texts of several files by their names. The entry is `main.gdx` |\n",
+        "| `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.gdx` |\n"
+        "| `contracts` | Contract documents in addition to those of the specification |\n"
+        "| `profile` | A profile, for a case about `GDX2104` |\n",
+    )
+
+    # The overview of godexer defined the keys of a run case. Runcil keeps
+    # them here, with the cases.
+    run = between(readme, "A run case replaces the machines with a script.\n", "**Which stages")
+    run = replace(run, "for a network operation, see [conformance/README.md](conformance/README.md)",
+                  "for a network operation, see below")
+    run = rebase(run, "spec/README.md", "spec/conformance/README.md")
+    text = replace(
+        text,
+        "A script stands for the machines that a scenario works on. [The overview of\n"
+        "the specification](../README.md) defines the keys of a case and the rules of\n"
+        "the script.\n",
+        run.rstrip("\n") + "\n",
+    )
+    text = replace(text,
+                   "A network operation of the extension `godexer/http` (network.md) is an entry\n"
+                   "of `world` with its name, such as `http.get`, as an operation of `host` is.\n",
+                   "A network operation (network.md) is an entry of `world` with its name, such\n"
+                   "as `http.get`, as an operation of `host` is.\n")
+    text = replace(text, "It is a stream as the README of the specification says for every\nstream:",
+                   "It is a stream as the rules above say for every\nstream:")
+    # "read" is not part of Runcil (design/spec-review.md, section 5.2).
+    text = cut(text, "`read` has no machine.", "The engine under test judges")
+
+    stages = between(readme, "**Which stages an implementation must pass**\n", "## Versions")
+    stages = rebase(stages, "spec/README.md", "spec/conformance/README.md")
+    stages = stages.replace("**Which stages an implementation must pass**\n",
+                            "## Which stages an implementation must pass\n")
+    text = text.rstrip("\n") + "\n\n" + stages.rstrip("\n") + "\n"
+    return text
+
+
+# (source in godexer, destination here, edit)
+MOVES = [
+    ("spec/portability.md", "spec/values.md", edit_values),
+    ("spec/diagnostics.yaml", "spec/diagnostics.yaml", edit_diagnostics),
+    ("spec/conformance/README.md", "conformance/README.md", edit_conformance_readme),
+]
+
+# The files that this script writes. A link to one of them is kept.
+WRITTEN = {destination for _, destination, _ in MOVES}
+
+
+def port(godexer):
+    def read(path):
+        return subprocess.run(
+            ["git", "-C", str(godexer), "show", f"{GODEXER_COMMIT}:{path}"],
+            check=True, capture_output=True,
+        ).stdout.decode("utf-8")
+
+    out = {}
+    for source, destination, edit in MOVES:
+        text = edit(read(source), read)
+        if source.endswith(".md"):
+            text = relink(text, source, destination)
+        text = header(destination) + rename(text)
+        left = LEFTOVER.search(text)
+        if left:
+            line = text.count("\n", 0, left.start()) + 1
+            raise PortError(f"{destination}:{line}: {left.group(0)!r} is left after the renames")
+        out[destination] = text
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--godexer", help="a checkout of godexer")
+    parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if a file differs")
+    parser.add_argument("--commit", action="store_true", help="print the commit of godexer that is read")
+    args = parser.parse_args()
+    if args.commit:
+        print(GODEXER_COMMIT)
+        return 0
+    if not args.godexer:
+        parser.error("--godexer is required")
+
+    try:
+        files = port(Path(args.godexer))
+    except PortError as err:
+        print(f"port.py: {err}", file=sys.stderr)
+        return 2
+
+    differ = 0
+    for destination, text in files.items():
+        path = ROOT / destination
+        old = path.read_text(encoding="utf-8") if path.exists() else ""
+        if old == text:
+            continue
+        if args.check:
+            differ += 1
+            sys.stdout.writelines(difflib.unified_diff(
+                old.splitlines(keepends=True), text.splitlines(keepends=True),
+                f"a/{destination}", f"b/{destination}"))
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            print(f"wrote {destination}", file=sys.stderr)
+    if differ:
+        print(f"port.py: {differ} files differ from what the script writes", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
