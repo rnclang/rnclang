@@ -1,6 +1,6 @@
 # The Runcil runtime
 
-The runtime is a Rust library in the repository `rnclang/runtime`. It performs scenarios. `runcil run` links it as an ordinary library, and `runcil build` links it into every program as bitcode ([architecture.md](architecture.md), section 7).
+The runtime is a Rust library in the repository `rnclang/runtime`. It performs scenarios. `runcil build` links it into every program as bitcode ([architecture.md](architecture.md), section 7), and `runcil run` executes such a program. `runcil` itself does not load the runtime. It links one crate of it, the value library, to fold constants.
 
 This document is not normative for the language. What a runtime must do is defined in `spec/`, and `spec/runtime-contract.md` is the index ([backends.md](backends.md), section 4).
 
@@ -10,7 +10,7 @@ Facts that were measured are marked **Measured**.
 
 | # | Decision |
 |---|---|
-| 1 | One engine performs steps for `run` and for built programs. It has one execution path. A mode object decides what "perform" means: a run, a dry run, a resumed run |
+| 1 | One engine performs steps, in a built program. `runcil run` executes a built program, so there is no second place where a scenario runs. The engine has one execution path. A mode object decides what "perform" means: a run, a dry run, a resumed run |
 | 2 | The engine is blocking code on threads of the operating system. It has no async runtime |
 | 3 | `local` is written against the operating system. `ssh` and `sudo` share one implementation that drives a POSIX shell on the machine |
 | 4 | SSH is the crate `russh`, with `ring` for cryptography. It is the only part of the runtime that uses `tokio`, on one thread |
@@ -23,11 +23,12 @@ Facts that were measured are marked **Measured**.
 
 | Crate | Job |
 |---|---|
-| `rcl-rt` | The runtime |
+| `rcl-value` | The value library: values, operators, standard functions, template services. No input or output, no dependency on the rest. It is the one crate that `runcil` links, for constant folding |
+| `rcl-rt` | The rest of the runtime. It depends on `rcl-value` |
 | `rcl-rt-pack` | A static library that exports the C interface. Building it gives the bitcode of a pack |
 | `xtask` | Builds packs: bitcode, native objects, the interface files, the manifest |
 
-Modules of `rcl-rt`:
+Modules. The first four are the crate `rcl-value`; the others are `rcl-rt`.
 
 | Module | Job | Uses |
 |---|---|---|
@@ -46,12 +47,13 @@ Modules of `rcl-rt`:
 | `secret` | Buffers that are wiped, the sources of secrets | |
 | `cli` | The command line of a scenario: options from the parameter table, the argument file, the inventory options, help, exit statuses | `value`, `secret` |
 | `abi` | The exported C functions. Thin wrappers around the modules above | all |
-| `world` | The scripted host of the conformance protocol. Only in the `test` variant | `host` |
-| `registry` | A table from names to operations, functions and session types. Only in the build that `runcil` links | all |
+| `world` | The scripted host of the conformance protocol. Only in the `test` variant of a pack | `host` |
+| `debug` | The hook before each step and the debug protocol. Only in the `debug` variant of a pack ([architecture.md](architecture.md), section 10.2) | `engine` |
 
 Rules:
 
-- `registry` is a cargo feature that a pack never has. A test builds a sample program and fails if a symbol of an unused operation is in it.
+- Nothing maps a name to an operation, a function or a session type at run time. Such a table would keep all of them in every program. A test builds a sample program and fails if a symbol of an unused operation is in it.
+- `rcl-value` uses no process, no file, no socket and no clock. A test of its dependency list holds this. It is what makes the crate safe to link into the checker.
 - No module uses a global. The engine gets its clock, its event sink and its session providers as parameters. This is what lets a test, the debugger and the scripted host replace them.
 - A change of an exported function changes the number of the interface, unless it only adds a function.
 
@@ -59,7 +61,7 @@ Rules:
 
 ### 3.1. Tables in, events out
 
-The engine reads step tables. A table row has the operation, the position, and a function for each expression of the step. The LLVM backend writes the tables as constants. The interpreter of `runcil` builds them in memory, with closures in the place of generated functions.
+The engine reads step tables. A table row has the operation, the position, and a function for each expression of the step. The LLVM backend writes the tables as constants of the program. A unit test of the engine builds them by hand, with closures in the place of generated functions.
 
 The engine publishes results into frames and reports events to a sink. It returns the status of the run, its error and its output.
 
@@ -248,6 +250,7 @@ Rejected: an async engine on `tokio`. It is only 90 KB larger, so size does not 
 
 - The level of a value is a fact of the source. The tables say which expressions are not public. The engine sets a flag while it evaluates such an expression, and every piece of memory that is allocated under the flag is wiped when it is freed.
 - The buffers that hold a secret from its source are wiped in the same way.
+- A program takes a secret from `--secret-env`, `--secret-file`, `--secret-fd`, the variable `RUNCIL_SECRET_name`, or a prompt. `--secret-fd name=N` reads the value from an open file descriptor to its end; this is how `runcil run` and an installer hand over a value without a file and without the environment. The variables `RUNCIL_SECRET_…` are removed from the environment that the processes of the scenario inherit.
 - A secret reaches a process through its input or its environment, and a remote machine through the input of the channel. It is never part of a command line. A test in CI runs a scenario with a secret and searches the arguments of every process that was started.
 - When a program loads its first secret, it turns off core dumps for itself.
 - Redaction in events uses the marks of the tables. The runtime does not search output for secrets.
@@ -311,9 +314,9 @@ For comparison: the Go implementation gave 1.8 MB for the smallest scenario.
 
 | Test | Catches |
 |---|---|
-| The cases of `evaluate`, against `value`, `ops`, `func` | A function that differs from `values.md` |
-| The cases of `run`, in the process, with the scripted host | A rule of execution that differs from `execution.md` |
-| The same cases with built programs, through the world protocol | A difference between `run` and `build` |
+| Unit tests of `value`, `ops`, `func`, from the tables of `values.md` | A function that differs from the specification |
+| Unit tests of the engine with step tables that a test builds by hand, and a scripted machine | A rule of execution that differs from `execution.md` |
+| The cases of `evaluate` and `run`, with built programs, through the harness of `rnclang/runcil` and the world protocol | The same, end to end. This is the only way a case is run |
 | The machine matrix of section 4.6 | Drift between `local` and `posix` |
 | The scripts of `posix` against three shells | A shell that reads a script differently |
 | A real SSH server and a real `sudo` in a container | Logging in, keys of machines, lost connections |

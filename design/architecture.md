@@ -10,14 +10,16 @@ Facts that were measured are marked **Measured**. They come from throwaway proto
 
 | # | Decision |
 |---|---|
-| 1 | `runcil run` interprets the checked plan in its own process, with the runtime linked in as an ordinary Rust library. It needs no LLVM |
-| 2 | `runcil build` turns the same plan into LLVM IR, merges it with the bitcode of the runtime, and lets `lld` optimize and link the whole program |
-| 3 | The engine that performs steps is the same code in both. Only the evaluation of expressions exists twice: once as an evaluator in `runcil`, once as generated IR. Both call the same runtime functions |
+| 1 | `runcil run` works like `go run`. It builds the program exactly as `runcil build` does, keeps it in a build cache, and replaces itself with it. `runcil` has no interpreter of the plan. This is the owner's decision |
+| 2 | `runcil build` turns the plan into LLVM IR, merges it with the bitcode of the runtime, and lets `lld` optimize and link the whole program |
+| 3 | One piece of code executes a scenario: the generated module with the runtime, in a built program. The checker folds constant expressions with the value library of the runtime and writes the result into the plan, so no expression is evaluated by two pieces of code |
 | 4 | `runcil` has no LLVM library inside. It writes IR as text. Two programs do the rest: `llvm-as` and `lld` |
 | 5 | These two programs come from the Rust distribution that built the runtime, so their LLVM is exactly the LLVM that wrote the bitcode. `runcil` ships them as a "kit" for each host |
 | 6 | The runtime ships as a "pack" for each target: bitcode, a few native objects, the C library and the start files. A user needs no Rust, no system linker, no system LLVM and no SDK |
-| 7 | A release has two forms: a full archive with the kit and all packs, which works offline, and the bare binary, which fetches a part on its first use and checks it against a digest that is compiled into the binary |
+| 7 | `run` needs the kit and the pack of the host. The full archive, which holds them, is the normal way to install. The bare binary still checks, formats and lints alone, and fetches the rest on its first `run` or `build` |
 | 8 | Targets of the MVP: `linux/amd64`, `linux/arm64` (static, musl), `darwin/arm64`, `darwin/amd64`. Every host builds for every target |
+| 9 | The build cache is addressed by content: the digest of the generated IR, of the pack and of the kit, and the link mode. Runs at the same time share it through a lock and a rename |
+| 10 | A debug session runs a built program with a debug variant of the runtime. An expression that a person types is compiled into a small helper program. No second evaluator exists for it |
 
 ## 2. The pipeline
 
@@ -27,23 +29,21 @@ source files (.rcl, .rclt, resources)
     v
 tree ------------------------------> rcl-fmt  (canonical text)
     |  rcl-check       names, types, presence, levels, short forms -> canonical form
-    |                  constant folding with rcl-eval   RCL2xxx, RCL4xxx for constants
+    |  rcl-fold        constant expressions, with the value library   RCL2xxx, RCL4xxx for constants
     v
 plan  (target-independent; `--emit=plan` writes it as JSON) ---> rcl-lint (advice)
-    |
-    +--> rcl-interp    builds the step tables of the engine in memory
-    |        |         expressions are closures over rcl-eval
-    |        v
-    |    rcl-rt engine, linked into runcil            `runcil run`, `test`, `debug`
-    |
-    +--> rcl-llvm      writes scenario.ll: constants, step tables, one function per expression
-             |  llvm-as
-             v
-         scenario.bc  +  pack of the target (rt.bc, native objects, libc, start files)
-             |  lld, with link-time optimization
-             v
-         one program                                  `runcil build`
+    |  rcl-llvm        scenario.ll: constants, step tables, one function per expression
+    |  llvm-as
+    v
+scenario.bc  +  pack of the target (rt.bc, native objects, libc, start files)
+    |  lld, with link-time optimization
+    v
+one program  ------>  the build cache
+    |                      |
+    `runcil build -o`      `runcil run`, `test`, `debug`: execute it
 ```
+
+There is one way from a plan to behavior. Every command that executes a scenario executes a built program.
 
 ### 2.1. Crates of `rnclang/runcil`
 
@@ -54,23 +54,25 @@ plan  (target-independent; `--emit=plan` writes it as JSON) ---> rcl-lint (advic
 | `rcl-fmt` | The formatter. Works on the tokens and the tree | `rcl-syntax` |
 | `rcl-contract` | Loads contract files and package manifests | `rcl-syntax` (types) |
 | `rcl-plan` | The plan: data types, JSON form, a stable dump for tests | `rcl-diag` |
-| `rcl-eval` | Evaluates an expression of the plan. Used for constants, for `run`, for `test` and by the debugger | `rcl-plan`, `rcl-rt` |
-| `rcl-check` | Names, types, presence, sensitivity, command lines and scripts, short forms. Produces the plan | `rcl-syntax`, `rcl-contract`, `rcl-plan`, `rcl-eval` |
+| `rcl-fold` | Folds constant expressions for the checker: literals, operators, standard functions, lists and records of constants | `rcl-plan`, `rcl-value` |
+| `rcl-check` | Names, types, presence, sensitivity, command lines and scripts, short forms. Produces the plan | `rcl-syntax`, `rcl-contract`, `rcl-plan`, `rcl-fold` |
 | `rcl-lint` | Advice | `rcl-syntax`, `rcl-check` |
 | `rcl-project` | The project root, the manifest, the lock file, size limits, packages | `rcl-check` |
-| `rcl-interp` | Loads a plan into the engine | `rcl-plan`, `rcl-eval`, `rcl-rt` |
-| `rcl-llvm` | Writes IR for a plan. Runs the kit | `rcl-plan` |
+| `rcl-llvm` | Writes IR for a plan. Runs the kit. One function goes from a plan and a target to a program | `rcl-plan` |
+| `rcl-cache` | The build cache | |
 | `rcl-toolchain` | Finds, fetches and verifies kits and packs | |
+| `rcl-debug` | The debug adapter (milestone 11) | `rcl-check`, `rcl-llvm`, `rcl-cache` |
 | `rcl-conformance` | The harness for the cases of `rnclang/rnclang` | all |
 | `runcil` | The command | all |
 | `xtask` | Builds kits and release archives | |
 
-`rcl-rt` is the runtime. It lives in `rnclang/runtime` ([runtime.md](runtime.md)). `runcil` uses it as a library, pinned to a tag.
+The runtime lives in `rnclang/runtime` ([runtime.md](runtime.md)). `runcil` does not load it. It links one crate of that repository, `rcl-value`: the values, the operators and the standard functions, without the engine, the machines, the operations, the sessions and the events. Section 3.5 says why.
 
 Rules for the crates:
 
-- `rcl-plan` names nothing of LLVM and nothing of `rcl-rt`. [backends.md](backends.md) says why.
-- `rcl-llvm` does not depend on `rcl-rt`. It learns the functions of the runtime from the file `abi.json` of the pack.
+- `rcl-plan` names nothing of LLVM and nothing of the runtime. [backends.md](backends.md) says why.
+- No crate of the workspace depends on `rcl-rt`. `rcl-llvm` learns the functions of the runtime from the file `abi.json` of the pack.
+- `rcl-value` is pinned to the same tag of the runtime as the packs. `xtask` refuses a release in which they differ.
 - The specification repository is a git submodule at `rnclang/`, pinned to a tag. It has `spec/`, `std/` and `conformance/` at its root, so its files are `rnclang/spec/diagnostics.yaml`, `rnclang/std/prelude/` and `rnclang/conformance/` in this repository. Contracts, `std/` modules and the table of codes are compiled into `runcil` from there. The runtime repository mounts it at the same place, for the contract files.
 
 ### 2.2. The parser, shared
@@ -85,31 +87,140 @@ One parser serves the compiler, the formatter, the linter and the debugger.
 
 ## 3. `runcil run`
 
-Decision: interpret the plan in the process of `runcil`.
+Decision, by the owner: `runcil run` works like `go run`. It builds the program in the way `runcil build` does, and then executes it. `runcil` has no interpreter of the plan.
 
-`rcl-interp` builds the same step tables that a compiled program holds as constants. Where a compiled program has a pointer to a generated function, the interpreter has a closure that calls `rcl-eval` on a node of the plan. The engine does not know the difference.
+The first version of this design interpreted the plan in the process of `runcil`. Expressions then had two executors, an evaluator in `runcil` and generated code, and a scenario that passed `run` could behave differently as a built program. The owner chose one executor over a start without a link.
 
-Reasons:
+### 3.1. What happens
 
-- The executor needs nothing but one binary. It starts at once and works offline.
-- The checker needs an evaluator anyway, for constant expressions. So does the debugger, for expressions that a person types.
-- Stepping through a scenario, breakpoints and the inspection of values are simple in an interpreter.
+1. Load the project, parse and check, with the profile of the host target. An error ends here, with the exit status 3. This happens on every run and takes milliseconds.
+2. Write the IR of the scenario for the host target, in memory, and compute the cache key (section 3.2).
+3. If the cache holds the program for the key, go to step 5.
+4. Build: `llvm-as`, then `lld`, with the function that `runcil build` calls. Put the program into the cache.
+5. Replace the process of `runcil` with the program (section 3.3).
 
-What it costs: expressions are executed by two pieces of code. The limit on that cost:
+The program that `run` executes and the program that `runcil build` writes for the host are the same bytes. `build` uses the same cache: after a `run`, `runcil build -o file` copies the program and links nothing.
 
-- Both call the same runtime functions for every operator and every standard function. The two pieces differ only in how they walk the tree.
-- Guards, tries, hooks, handlers, repetition, dry runs and events are in the engine, once.
-- The conformance cases of the stages `evaluate` and `run` are run in both ways. For the built way, all cases of a file are compiled into one program, so a file costs one link.
+`runcil test` and `runcil debug` follow the same steps with another program (sections 10.1 and 10.2).
+
+### 3.2. The build cache
+
+**The key** is the SHA-256 digest of these, in this order:
+
+| Part | Covers |
+|---|---|
+| The text `runcil cache 1` | The layout of the cache |
+| The SHA-256 of `scenario.ll` | The plan, the generator, the target (the IR holds the triple), every literal and position, and the bytes of the resources |
+| The digest of the pack | The runtime, the C library, the start files, the arguments for the linker, the interface |
+| The digest of the kit | `llvm-as` and `lld` |
+| The link mode and the variant of the pack | `merged` or `objects` (section 4.3); normal, `test` or `debug` |
+
+The digest of the IR is used in the place of a digest of the plan, because it also changes when the generator changes. Writing the IR costs milliseconds. An option that does not change the program, such as `-o`, is not part of the key.
+
+**The place** is `build/` in the cache directory of `runcil`: the directory that `RUNCIL_CACHE` names, or `$XDG_CACHE_HOME/runcil`, or the place that the system has for caches. The directory and everything in it can be read by its owner only. `runcil` refuses a cache directory that another user can write.
+
+```text
+build/
+    ab/abcdef…/program     The program. Read and execute, for the owner
+    ab/abcdef…/used        An empty file. Its time is the time of the last use
+    work/<random>/         One build: scenario.ll, scenario.bc, the program before it is published
+    lock/abcdef…           One lock file for each key that is being built
+```
+
+**Runs at the same time.**
+
+- A build happens under an exclusive lock on the lock file of its key. A second process that needs the same key waits, then finds the program and builds nothing.
+- A finished build is published by renaming its directory from `work/` to its place. A reader therefore never sees half a program. If the place is taken, the builder removes its own copy and uses the one that is there: the bytes are equal.
+- Where the file system has no locks, two processes can build the same program at the same time. The rename settles it, and both run.
+- Runs of different scenarios do not wait for each other.
+
+**Eviction.** After a build that added an entry, and at most once a day, `runcil` trims the cache:
+
+1. Work directories older than one day are removed. They belong to builds that were killed, and to runs with `--no-cache`.
+2. Entries that were not used for 30 days are removed.
+3. If the entries together are larger than 1 GiB, the least recently used ones are removed until they fit. `RUNCIL_CACHE_SIZE` sets another limit.
+
+An entry that was used in the last hour is never removed. A program that is removed while it runs keeps running; the system keeps its file until it ends. If `runcil` finds an entry gone between the lookup and the start, it builds once more.
+
+```text
+runcil cache dir       Print the directory
+runcil cache trim      Trim now
+runcil cache clean     Remove every entry
+```
+
+`--no-cache` builds into a work directory and executes from there. The next trim removes the program.
+
+A program in the cache holds the literals of a scenario, as every built program does. It holds no secret: a scenario has none.
+
+### 3.3. Executing the program
+
+`runcil` does not start the program as a child. It replaces itself with it (`execve`). From that moment there is one process, the program, and nothing has to be passed through.
+
+| What | How it reaches the program |
+|---|---|
+| The arguments of the scenario | They are the arguments of the program. A built program has the command line that the parameters of its scenario declare (`spec/tool.md`) |
+| Options of the tool that a program also has: `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--args-file`, `--secret-env`, `--secret-file`, `--inventory`, `--limit`, `--history`, `--resume` | `runcil` puts them before the arguments of the scenario |
+| Options that only `runcil` has: `--project-root`, the size limits, `--no-cache`, `--offline`, `--link` | `runcil` uses them and does not pass them on |
+| The name in the help text | The first element of the arguments is `runcil run <path>`. The program prints it in its usage line |
+| Standard input, output and error, the terminal, the working directory, the environment | Inherited. The process is the same |
+| Signals | The program has the process id that `runcil` had. `SIGINT`, `SIGTERM` and `SIGHUP` reach it and cancel the run by the rules of `spec/tool.md` |
+| The exit status | That of the program |
+| The event stream and the progress | The program writes them itself |
+| Secrets from `runcil.yaml` | A built program reads no manifest. `runcil` turns each source into an option of the program: `env` into `--secret-env`, `file` into `--secret-file`, and `command` into `--secret-fd name=N`, after it ran the command and wrote the output into a pipe that the program inherits. A value from a command can have at most 16 KiB |
+
+What `runcil` itself prints before the start:
+
+- The diagnostics of the check.
+- If a build is needed and takes more than half a second, one line on standard error, on a terminal only: `Building <path>`. It is removed when the build ends. With `--events json` nothing is printed.
+- An error of the build. This is a bug of `runcil` or a broken toolchain, never an error of the scenario, and it says so.
+
+The temporary files of a build are in its work directory. The program stays in the cache until a trim removes it.
+
+### 3.4. What `run` needs
+
+`run` needs the kit of the host and the pack of the host target. Section 7.3 says where they come from.
+
+The cost of this model is the first run of a new or changed scenario, which waits for a link. Later runs of the same scenario start the cached program.
+
+| Step | Time |
+|---|---|
+| Parse, check, write the IR, hash | Milliseconds (estimate) |
+| A link that merges the bitcode of the probe runtime, at optimization level 2 | 2.0 to 3.3 seconds of processor time (**measured**) |
+| The same at level 1 or 0 | About 1.05 seconds (**measured**). The program has the same size, because the bitcode of the pack is already optimized |
+| A link of the scenario against the same runtime as native objects | 0.01 seconds (**measured**). The program has the same size |
+| A merged link of the full runtime | 5 to 15 seconds (estimate: the runtime will be several times larger than the probe) |
+
+Decisions that follow:
+
+- The arguments for the linker ask for optimization level 1. Level 2 doubles the time and gains nothing.
+- A pack also holds the runtime as native objects, and `--link objects` uses them (section 4.3). The default stays `merged`, because the owner's requirement is that the LLVM of the scenario and of the runtime are merged. Milestone 3 measures both modes with the full runtime and reports the numbers. Which mode is the default is the owner's choice then.
+- The link-time cache of `lld` did not help. **Measured**: with a summary added to the bitcode, the cache directory stayed empty and the time did not change.
+
+### 3.5. Constants, and what `runcil` still evaluates
+
+The language requires that the checker evaluates every constant expression and reports its error before the run: `1 / 0`, a pattern that is not valid, an argument outside a limit. So `runcil` must compute values in one place.
+
+- `rcl-fold` does it, and only for constant expressions as `language.md` defines them: literals, and operators, standard functions, lists and records applied to constants.
+- It calls the crate `rcl-value` of the runtime repository. These are the same functions, from the same revision, that a built program runs.
+- The result replaces the expression in the plan, as a literal. A built program never evaluates that expression. So each expression is evaluated by exactly one piece of code: a constant by the checker, everything else by generated code.
+- What exists twice is small: how to walk `and`, `or`, `??`, `if … else` and a call. A test guards it. With folding turned off by a switch that only tests have, the checker still reports the errors of constants but leaves the expressions in the plan. All evaluate cases must then give the same outputs as with folding.
+
+`runcil` links nothing else of the runtime. It has no engine, no machines, no operations and no SSH inside.
 
 Rejected:
 
-- Compile, then execute, for every run: the executor would need the kit, a changed scenario would wait for a link of several seconds, and a debugger would have to map machine code back.
-- A JIT: it needs LLVM as a library inside `runcil`. Section 6 rejects that.
+| Option | Reason |
+|---|---|
+| An interpreter of the plan in `runcil`, for `run` | The first design. Two executors of expressions, which the owner rejected |
+| The value functions written a second time in `runcil` | Certain to drift |
+| Constants evaluated by building and running a program during the check | A link for every check |
+| `runcil` stays the parent of the program and forwards input, output and signals | Code for forwarding, a second process, and a terminal that belongs to the wrong one |
+| A JIT | It needs LLVM as a library inside `runcil`. Section 6 rejects that |
 
 ## 4. `runcil build`
 
 ```text
-runcil build [-o file] [--target os/arch] [--emit kind] [--lang name] scenario.rcl
+runcil build [-o file] [--target os/arch] [--emit kind] [--link mode] [--lang name] scenario.rcl
 ```
 
 | Option | Meaning |
@@ -117,8 +228,10 @@ runcil build [-o file] [--target os/arch] [--emit kind] [--lang name] scenario.r
 | `-o file` | The output. Without it, the name of the scenario without `.rcl`, in the working directory |
 | `--target os/arch` | The target. Without it, the host |
 | `--emit kind` | Stop early and write an intermediate: `plan` (JSON), `llvm-ir` (text), `llvm-bc`. The default is `bin` |
+| `--link mode` | `merged` (default) or `objects`: section 4.3 |
 | `--lang name` | Reserved for other target languages. `native` is the default and the only value in phase 1 ([backends.md](backends.md)) |
 | `--offline` | Never fetch a kit or a pack |
+| `--no-cache` | Do not use the build cache |
 
 The steps:
 
@@ -126,7 +239,9 @@ The steps:
 2. `rcl-llvm` writes `scenario.ll`. It starts with the triple and the data layout of the target, which the pack gives, and with the declarations of the runtime functions, which the pack gives as `abi.ll`.
 3. `llvm-as` turns the text into bitcode.
 4. `lld` links `scenario.bc`, `rt.bc` and the native parts of the pack, with link-time optimization. Everything that the scenario does not reach is removed.
-5. The program is written without debug sections.
+5. The program is written without debug sections, into the build cache (section 3.2), and copied to the place that `-o` names.
+
+Steps 2 to 5 are one function of `rcl-llvm`. `run`, `test`, `debug` and the conformance harness call the same function.
 
 A build does not read the network, apart from fetching a missing part of the toolchain (section 7).
 
@@ -162,9 +277,21 @@ Later targets, each a pack and a profile: `linux/riscv64`, a position-independen
 
 A step names its operation by the symbol of the runtime: `@rcl_op_exec`, `@rcl_op_file`. A call of a standard function names `@rcl_fn_trim`. A session names `@rcl_session_ssh`. A program therefore refers only to what its scenario uses, and the link removes the rest. **Measured**: an operation that the probe scenario did not use was absent from every linked program.
 
-The runtime has no table that maps a name to an operation in a pack. Such a table would keep everything alive. The table exists only in the build of the runtime that `runcil` links for `run`.
+The runtime has no table that maps a name to an operation. Such a table would keep everything alive, and nothing needs one: `runcil` does not load the runtime.
 
 Repetition, `collect` and templates do not become loops in IR. The runtime walks the collection and calls a function of the module for each element. The generated code is therefore straight lines with a few branches, and its text is easy to write and to read.
+
+### 4.3. Link modes
+
+| Mode | Inputs of `lld` | Use |
+|---|---|---|
+| `merged`, the default | `scenario.bc` and `rt.bc`: the bitcode of the scenario and of the runtime become one module | The owner's requirement. Code of the runtime can be inlined into the scenario |
+| `objects` | `scenario.bc` and `rt.a`: the same runtime, compiled to native objects when the pack was built, one section for each function | A link in a fraction of a second. The linker still removes every function that the scenario does not reach |
+
+- Both modes give the same behavior: the runtime is the same source, built by the same compiler.
+- **Measured** on the probe: 303,600 bytes merged, 303,696 bytes with objects. The operation that the scenario did not use was absent in both.
+- `run` and `build` use the same mode unless told otherwise, so they stay the same bytes. `RUNCIL_LINK` sets the mode for both.
+- The helper programs of the debugger are linked with `objects` (section 10.2).
 
 ## 5. The interface between generated code and the runtime
 
@@ -282,7 +409,7 @@ A later issue, not part of the MVP, builds a kit of our own: one static program 
 
 | Option | Reason |
 |---|---|
-| LLVM inside `runcil`, through `inkwell` or `llvm-sys`, with `lld` as a library | A static LLVM must be built for every host in CI. The binary grows by the size of LLVM: the whole shared library is 136 MB for LLVM 22 (**measured**). Each of these crates supports a fixed list of LLVM versions, so every Rust release that moves LLVM would wait for the crate. `lld` as a library has no maintained Rust binding. And `run`, `check`, `fmt` and `lint` would carry all of it for nothing |
+| LLVM inside `runcil`, through `inkwell` or `llvm-sys`, with `lld` as a library | A static LLVM must be built for every host in CI. The binary grows by the size of LLVM: the whole shared library is 136 MB for LLVM 22 (**measured**). Each of these crates supports a fixed list of LLVM versions, so every Rust release that moves LLVM would wait for the crate. `lld` as a library has no maintained Rust binding. And `check`, `fmt` and `lint` would carry all of it for nothing |
 | The LLVM of the system | A user would have to install it, and its version can be older than the bitcode |
 | Another code generator for some modes | It is not LLVM, and it could not merge with the bitcode of the runtime |
 | Writing bitcode from `runcil`, to drop `llvm-as` | A bitcode writer is a risk with no user-visible gain while `llvm-as` is 1.5 MB. It stays possible |
@@ -316,6 +443,7 @@ with the profile `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic =
 - **Measured**: this writes one bitcode file that holds the runtime, its crates, and every part of Rust std that they reach. No Rust library is needed at the link. The standard library ships with bitcode, so stable Rust is enough.
 - The C library and the start files are copied from the same Rust release: `lib/rustlib/<triple>/lib/self-contained/` holds `crt1.o`, `crti.o`, `crtn.o`, `libc.a` and `libunwind.a` for the musl targets (**measured**).
 - `libcompiler_builtins` is copied from the same place. It is native code; Rust keeps it out of link-time optimization.
+- The same build also writes a static library with the runtime as native objects. It goes into the pack as `rt.a`, for the link mode `objects` (section 4.3).
 - Code that is not Rust, which today is the C and assembly of `ring` for SSH, is compiled by the C cross compiler of the CI and collected in `rt-native.a`. `lld` takes from it only what a program refers to.
 - `abi.ll` and `abi.json` are extracted from `rt.bc`.
 - For `darwin`, `libSystem.tbd` is written from the list of symbols that a link of the whole runtime imports.
@@ -323,6 +451,7 @@ with the profile `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic =
 | File of a pack | Linux | macOS |
 |---|---|---|
 | `rt.bc` | Yes | Yes |
+| `rt.a`: the runtime as native objects, for the link mode `objects` | Yes | Yes |
 | `rt-native.a`, `libcompiler_builtins.a` | Yes | Yes |
 | `crt1.o`, `crti.o`, `crtn.o`, `libc.a`, `libunwind.a` | Yes | |
 | `libSystem.tbd` | | Yes |
@@ -332,7 +461,7 @@ with the profile `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic =
 
 The arguments for `lld` are data in `pack.json`. A new target is a new pack, and `runcil` does not change.
 
-A second variant of each pack, `test`, also holds the scripted machines of the conformance harness ([backends.md](backends.md), section 4). It is never used for a program that a user builds.
+Each pack has two more variants. `test` also holds the scripted machines of the conformance harness ([backends.md](backends.md), section 4). `debug` also holds the debug hook (section 10.2). Neither is used for a program that a user builds or runs.
 
 ### 7.2. Size of a pack
 
@@ -342,8 +471,9 @@ A second variant of each pack, `test`, also holds the scripted machines of the c
 | `libc.a` (musl) | 6.4 MB (**measured**) | The same; about 1.5 MB compressed (estimate) |
 | `libcompiler_builtins.a` | 4.6 MB (**measured**) | The same; about 1 MB compressed (estimate) |
 | `libunwind.a`, start files | 0.2 MB (**measured**) | The same |
+| `rt.a` | 6.0 MB (**measured**) | 20 to 30 MB; 5 to 8 MB compressed (estimate) |
 | `rt-native.a` | None | About 1.5 MB (estimate) |
-| A pack as a download | | 7 to 9 MB for Linux, 5 to 7 MB for macOS (estimate) |
+| A pack as a download | | 12 to 17 MB for Linux, 10 to 15 MB for macOS (estimate) |
 
 The CI of the runtime reports the real numbers with every build and fails above a limit ([runtime.md](runtime.md), section 9).
 
@@ -353,10 +483,14 @@ Decision: the binary `runcil` carries no kit and no pack inside itself. A releas
 
 | Form | Holds | For | Size |
 |---|---|---|---|
-| Full archive, `runcil-<version>-<host>.tar.zst` | `bin/runcil`, the kit of the host, the packs of all four targets | The default. Builds offline from the first minute | 65 to 85 MB (estimate) |
-| Bare binary | `runcil` | A user who only runs, checks and formats; a container image | 8 to 15 MB (estimate) |
+| Full archive, `runcil-<version>-<host>.tar.zst` | `bin/runcil`, the kit of the host, the packs of all four targets | The normal way to install. `run` and `build` work offline from the first minute | 85 to 110 MB (estimate) |
+| Bare binary | `runcil` | `check`, `fmt` and `lint` in an editor, a hook or a CI job; a start for `toolchain fetch` | 5 to 10 MB (estimate) |
 
-The bare binary fetches a kit or a pack when a build first needs it.
+`run` builds a program, so it needs the kit and the pack of the host, as `build` does. With the bare binary, the first `run`, `build`, `test` or `debug` fetches them: downloads of 40 to 60 MB together (estimate). With `--offline` that command fails and names the archives to install.
+
+The bare binary is still worth having. A check, a format and a lint need nothing but it, and these are the commands that an editor and a commit hook call. `docs/install.md` recommends the full archive to everyone who runs scenarios.
+
+A host needs a kit to run a scenario. In the MVP that means Linux with glibc, on `amd64` and `arm64`, and macOS. A host with another C library, such as Alpine, can check and format, and it can run every built program, which is static. It cannot `run` or `build` until the kit is a static program of our own (a later issue).
 
 Rejected: to put the archives into the executable. Every user would carry them, and the first build would have to unpack them all the same.
 
@@ -364,7 +498,7 @@ Rejected: to put the archives into the executable. Every user would carry them, 
 
 1. The directory that `RUNCIL_TOOLCHAIN` names.
 2. `../lib/runcil/` next to the binary. This is the full archive.
-3. The cache of the user: `$XDG_CACHE_HOME/runcil/<version>/`, or the place that the system has for caches.
+3. The cache of the user: `toolchain/<version>/` in the cache directory of section 3.2.
 4. The release of this `runcil` version, on the network, into the cache. Not with `--offline` or `RUNCIL_OFFLINE=1`.
 
 ```text
@@ -387,9 +521,9 @@ runcil toolchain verify                Check every present part against its dige
 
 | Command | Needs on the machine of the user |
 |---|---|
-| `run`, `check`, `fmt`, `lint`, `test` | The `runcil` binary |
-| `build`, with the full archive | The archive. No network |
-| `build`, with the bare binary | The network once for each target, or archives installed by hand |
+| `check`, `fmt`, `lint` | The `runcil` binary |
+| `run`, `test`, `debug`, `build`, with the full archive | The archive. No network |
+| The same, with the bare binary | The network once for the kit and once for each target, or archives installed by hand |
 | A built program | Nothing on Linux. `libSystem` on macOS, which every Mac has |
 
 No mode needs Rust, a C compiler, a system linker, a system LLVM or an SDK.
@@ -462,14 +596,90 @@ The codes and their meanings are data in `spec/diagnostics.yaml`. A tool need no
 ## 10. The other commands
 
 ```text
-runcil run [options] scenario.rcl [arguments]     Run; --dry-run, --inventory, --limit, --events
+runcil run [options] scenario.rcl [arguments]     Build into the cache and execute
 runcil check [path...]                            Syntax and check; exit 3 on an error
 runcil test [path...]                             The template tests of the files
+runcil debug                                      The debug adapter
+runcil cache dir | trim | clean                   The build cache
 runcil version                                    Versions of runcil, the language, the runtime, LLVM
 runcil licenses [--target os/arch]                Notices for a built program
 ```
 
-`spec/tool.md` defines `run`, `check`, `test` and `fmt`, and the command line that a scenario has by its parameters. A built program accepts the same arguments as `runcil run` after the path. `build`, `toolchain` and `licenses` belong to this implementation. They are documented in the repository of `runcil`, not in the specification.
+`spec/tool.md` defines `run`, `check`, `test` and `fmt`, and the command line that a scenario has by its parameters. A built program accepts the same arguments as `runcil run` after the path. `build`, `toolchain`, `cache` and `licenses` belong to this implementation. They are documented in the repository of `runcil`, not in the specification.
+
+### 10.1. `runcil test`
+
+A template test renders a template and compares the result with an expected value. Both are expressions, so generated code must evaluate them.
+
+- `runcil test` checks the given files and writes one test program: one function for each test, which renders, compares with the rule of `==`, and reports.
+- It builds the program through the cache and executes it. The program prints the file, the position and the name of every test that failed, and ends with 0 or 1.
+- A file whose tests did not change is not built again.
+
+### 10.2. `runcil debug`
+
+A debug session runs a built program. `runcil` is the debug adapter between the editor and that program.
+
+**The program.** It is built from the same plan, with two differences. It is linked with the `debug` variant of the pack, and the generated module also holds the names and types of the variables of every frame. The debug variant has one more module: before every step, the engine calls a hook. When the program is started with `RUNCIL_DEBUG=fd:R,W`, the hook serves a protocol of JSON lines over these two descriptors. A normal program has neither the module nor the tables.
+
+**The protocol** between the adapter and the program:
+
+| The adapter asks | The program answers |
+|---|---|
+| Set these breakpoints (positions of steps) | Which of them are steps |
+| Continue; step over, into or out | `paused`, with the position and the reason, when it next stops; or `ended`, with the status |
+| The frames | The logical frames of `language.md`: scenario, invocation, group, iteration, case, handler, hook, each with the step where it is |
+| The variables of a frame | Names, types and values in the typed notation of `values.md`. A value that is not public is redacted by the program |
+| The values of these variables, for a helper | The values as they are, written to a pipe that the adapter names. They never reach the editor |
+| Terminate | The run is canceled, and the hooks run |
+
+The program pauses before a step only, as `spec/tool.md` says for a debugger. Positions come from the tables that every program has for its errors.
+
+**Evaluating an expression.** A person types an expression in the editor, or sets a condition on a breakpoint. No interpreter exists for it, and none is added.
+
+1. The adapter checks the expression with `rcl-check`, in the scope of the paused step. The plan of the session gives it every variable that is visible there, with its type and its level.
+2. If the expression is not public, the answer is `[redacted]`, and nothing is evaluated.
+3. Otherwise the adapter writes a helper program: one generated function for the expression, and a `main` that reads the values of the variables it uses, calls the function and prints the result in the typed notation.
+4. The helper is built with the link mode `objects`, through the build cache. The same expression in the same scope is built once.
+5. The adapter asks the program for the values, starts the helper with them on its input, and shows the result.
+
+A condition of a breakpoint is evaluated the same way each time the step is reached. A condition that is not public is still evaluated: the helper gets the values over the pipe, and only "true" or "false" comes back.
+
+The expression is executed by generated code and by the runtime functions, like every expression of the scenario. With the native-object link, a helper costs tens of milliseconds to build (estimate, from the measured link time).
+
+What a debug session cannot do: change a value, and evaluate an expression that calls an operation. The language has neither.
+
+Rejected:
+
+| Option | Reason |
+|---|---|
+| An expression interpreter in the debug variant of the runtime | A second executor of expressions, for the one use where a person checks what the first one does |
+| A machine-level debugger with debug information for `.rcl` lines | It steps through instructions, not through steps of a scenario, and it cannot show the logical frames |
+| Compiling every condition into the program before the start | A condition that is added while the program runs would need another way all the same |
+
+### 10.3. Dry runs, history and resumed runs
+
+These are modes of the engine, and the engine is in the program.
+
+- `runcil run --dry-run` passes the option on. The program goes through the scenario in the dry-run mode and prints the report.
+- `runcil run --history dir` and `--resume id` are passed on as well. The program writes the record, tests an earlier record before it starts, and continues from it.
+- The record names the program by the names and SHA-256 digests of its source files. `rcl-llvm` writes these into the generated module, so the program knows them without the sources.
+- `runcil history dir` only reads records. `runcil` does that itself.
+
+A built program that is started without `runcil` has the same three options.
+
+### 10.4. The conformance harness
+
+| Stage | How the harness runs it |
+|---|---|
+| `syntax`, `check`, `lint` | In the process of the harness: they need the parser, the checker and the linter only |
+| `evaluate` | All cases of a file become one program, one scenario function for each case. The harness runs the program once for each case, with the case index and the arguments |
+| `run` | The same, with the `test` variant of the pack. The program talks to the harness over the world protocol ([backends.md](backends.md), section 4.1), which stands for the machines |
+| `tool` | `runcil run` with the arguments of the case, on a scenario that prints its parameters |
+
+- A case file costs one link. All files together cost about 30 links.
+- There is no second way to run a case. What the harness tests is what a user runs.
+- The evaluate cases are run a second time with constant folding turned off (section 3.5).
+- The runtime repository has no parser and no checker. It tests itself with unit tests and with step tables that a test builds by hand. Its issues are verified against the conformance cases by running this harness with packs that are built from a branch of the runtime.
 
 ## 11. What is carried over from godexer, and when
 
@@ -477,9 +687,9 @@ runcil licenses [--target os/arch]                Notices for a built program
 |---|---|---|
 | Progress for a person, on standard error | Carried over. Every step shows its description and its status | Milestone 1 |
 | The event stream, `--events json` | Carried over, with the event `output` | Milestone 3 |
-| Dry runs, `--dry-run`, `--exit-code` | Carried over. A built program has them too | Milestone 5 |
+| Dry runs, `--dry-run`, `--exit-code` | Carried over. They are a mode of the engine, so every program has them | Milestone 5 |
 | The history of runs and resumed runs | Carried over, after the MVP. The engine is built so that a mode can be added: the mode object of [runtime.md](runtime.md), section 3 | Milestone 10 |
-| The debug adapter | Carried over, after the MVP, on the interpreter. A built program is not debugged; its errors name positions in `.rcl` files | Milestone 11 |
+| The debug adapter | Carried over, after the MVP. It drives a built program through a debug variant of the runtime (section 10.2) | Milestone 11 |
 | The YAML form | Not carried over ([spec-review.md](spec-review.md), section 5.3) | |
 | The Go API and `compile` to Go | Not carried over. Other languages are phase 2 ([backends.md](backends.md)) | |
 
@@ -504,5 +714,9 @@ All on 2026-12-19. Sizes are in bytes of 1,000 for KB and 1,000,000 for MB.
 | 13 | Tools in the component `llvm-tools` of Rust 1.96.0 for macOS arm64 | `llvm-as` 4.6 MB, `llvm-link` 5.2 MB, `llc` 125 MB, `opt` 125 MB, and others. The download is 47 MB |
 | 14 | `rust-lld` | macOS arm64: 131 MB, 27.7 MB with zstd. Linux x86-64: 11.6 MB, and it loads a `libLLVM.so` of 199.5 MB |
 | 15 | The whole LLVM as a shared library | 136 MB for LLVM 22, 169 MB for LLVM 23 |
+
+| 16 | Processor time of a merged link of the probe runtime with `rust-lld`, by optimization level | Level 2: 2.0 to 3.3 seconds. Levels 1 and 0: about 1.05 seconds. The stripped program has 303,616 bytes at every level |
+| 17 | A link of the scenario bitcode against the probe runtime as a native static library | 0.01 seconds of processor time, 0.03 seconds elapsed. 303,696 bytes stripped. The unused operation is absent |
+| 18 | The link-time cache of `lld`, with a summary added to the bitcode of the runtime by `opt` | No entry was written, and the time did not change. The bitcode that the Rust compiler writes for a merged build is not of the kind that this cache serves |
 
 [runtime.md](runtime.md), section 9, has the measurements of program sizes with regular expressions, threads, an async runtime and SSH.
