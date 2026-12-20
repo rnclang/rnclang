@@ -86,7 +86,7 @@ Rejected: a guard after the step without a colon (`exec "x" when changed`): a se
 
 ### S3. Dotted keys
 
-Need: a policy with one setting, an environment with one variable.
+Need: a policy with one setting.
 
 ```rcl
 # Canonical
@@ -102,8 +102,9 @@ package "nginx": policy.allowFail: true
 - Dotted keys with the same first part must stand next to each other. One that another entry separates from the earlier ones is an error (`RCL1201`), at its first part. Arguments are evaluated in the order of the source, and the first error counts. One block cannot keep the order of `env.A`, `workdir`, `env.B`.
 - A block that has `a` both as a key and as the first part of a dotted key is an error (`RCL1201`).
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
+- A dotted key is nesting and nothing else, also in a map: `env.name: "1"` is `env` with a block that holds `name: "1"`, where `name` is a name of the program ([spec-review.md](spec-review.md), section 5.2, keys of a map). A string key of a map has no dotted form: an environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the step. A member access as a key of a map is written in parentheses.
 
-Formatter: prints a nested block that has exactly one entry as a dotted key, if the key of that entry is a name. A key in quotes, such as `"my.var"` of `env`, has no dotted form, so its block stays a block. A block with more entries follows S2.
+Formatter: prints a nested block that has exactly one entry as a dotted key, if the key of that entry is a name. A key in quotes, such as `"PREFIX"` of `env`, and a key in parentheses have no dotted form, so their block stays a block, or stands on the line of its key. A block with more entries follows S2.
 
 ### S4. The target
 

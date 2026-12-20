@@ -77,7 +77,7 @@
     - **`output` on the line of a head.** `output: expr` can stand on the line, like every property whose value is one expression: `exec "nproc" as cpus: output: result.text`. The form with a type, `output: string = expr`, cannot: it is `RCL1101`, at the `=`. Change sections 12.5 and 39.3 of language.md and the grammar. The formatter counts `output` without a type as one of the at most three properties of a line, and prints an invocation whose `output` has a type as a block.
     - **A comment after a caption.** Comment lines between a caption and its invocation do not separate them. An empty line still does (`RCL1202`). The formatter keeps the comment where it is.
     - **A `values` block on one line.** The formatter prints a `values` block on one line when it has one to three entries, each of them stands on one line, and the line is at most 100 columns long. A block with one entry was printed as a block before. A block of fields that holds a comment line is always printed as a block.
-    - **Keys of a block of fields.** A key of a block of fields that builds a map, such as `env`, is an identifier or a string literal without insertions: `"my.var": "1"`. Change section 11.2 and the grammar.
+    - **Keys of a block of fields.** Superseded by the issue "Keys of a map are expressions: language.md, the grammar, format.md and the cases": a key of a map is an expression, and a string key is written in quotes.
     - **`RCL2102`.** Rename it to `PackageNotAvailable`, with the title "A package is not available" and the position "the path of the import". It no longer describes the `extension` declaration of GDX, which Runcil does not have. Change the list of replacements of `tools/port.py`, so that the script still produces the file. Its cases come with the packages.
     - **Optional fields of a result.** The table of section 16.9 names two places in one row: a step that follows the operation, and the output of the scenario. Say that the condition "if the operation has no guard" holds for both.
     - **A profile** can list any part of the operations of a contract file. Say so in `spec/profiles/README.md`.
@@ -89,6 +89,29 @@
     - `conformance/syntax/slice1.yaml` has cases for each of the first four points: accepted, rejected with code and position, and `formatted`.
     - The cases that held the old rules are changed, not kept next to the new ones.
     - `tools/check_diagnostics.py` passes.
+
+- repo: rnclang/rnclang
+  title: "Keys of a map are expressions: language.md, the grammar, format.md and the cases"
+  labels: [milestone-1, spec]
+  depends_on:
+    - "Slice 1, corrections: `output` on a line, comments after a caption, one-entry `values`, RCL2102"
+  body: |
+    The owner decided that a key of a map follows the general rules of the language (design/spec-review.md, section 5.2, keys of a map). Change language.md, grammar.ebnf, format.md, diagnostics.yaml and the cases.
+
+    - **language.md, section 11.2.** The expected type still decides what a block of fields is. In a map (`map[E]`, also under `?`), a key is an expression of the type `string`: a string literal in double quotes, which can hold insertions, or in single quotes; a name; or any expression in parentheses. A name without quotes is the name of a parameter, a value or a result, and not a string. The value of a key is present (`RCL2303`) and public (`RCL2401`). For each entry the key is evaluated and then the value, in the order of the source.
+    - **Other blocks.** In a record, in an anonymous record (no expected type, or `any`), in a `values` block and among the properties of an invocation, a key stays a name: an identifier, or a string literal without an insertion. An insertion or parentheses there are `RCL1204`, at the opening quote or parenthesis.
+    - **Two equal keys.** Two keys of a map that are equal constants, or the same name, are `RCL2204` at the second. Two keys that are equal only when the scenario runs are `RCL4007`, at the second of them. Change the position of `RCL4007` in diagnostics.yaml to: the word "collect", or the second of two equal keys of a block.
+    - **Section 39.4.** A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`, and in a map both parts are then names. It is never a member access; a member access as a key is `(a.b): v`. Replace the example `env.PREFIX` by one with `policy`. A string key of a map has no dotted form.
+    - **grammar.ebnf and section 33.** `Key = ID | STR | RAW | "(" Expr ")"`, and a key in double quotes can hold insertions. The rule `RCL1204` for a key becomes a rule of the check, because only the expected type says whether a block is a map.
+    - **format.md.** The formatter never changes a key. Section 9.4 stays: a dotted key is printed only if both keys are identifiers. A block with one entry whose key is in quotes or in parentheses stands on the line of its key if it fits, by section 9.3.
+    - **Every example and every case** with a block that builds a map, such as `env`. A key that meant a string gets quotes: `env: "PREFIX": "/opt/app"`.
+
+    Acceptance criteria:
+
+    - Check cases: a name as a key that is not declared (`RCL2001`); a key of the type `int` (`RCL2301`); a key that can be missing (`RCL2303`); a secret as a key (`RCL2401`); two equal string keys, and the same name twice (`RCL2204`); an insertion and parentheses in a key of a record (`RCL1204`).
+    - Evaluate or run cases: a key with an insertion, a key from a name, a key from an expression in parentheses, and two keys that are equal only at run time (`RCL4007` at the second).
+    - Syntax cases with `formatted`: keys in quotes and in parentheses stay as they are, and `a.b: v` in a block of a map is printed as it is written.
+    - No example and no case has a key of a map without quotes that means a string. The checks of `tools/` pass.
 
 - repo: rnclang/rnclang
   title: "tool.md, part 1: run, build, check, fmt, and the command line of a scenario"
@@ -332,7 +355,7 @@
   body: |
     The generator of `runcil` found three things that interface 1 cannot express (design/architecture.md, section 5.7). Each answer is an added function or a change of data in `abi.json`, so the number of the interface stays 1.
 
-    - **Maps.** Export `void rcl_map_new(ptr entries, i64 count, ptr out)`. `entries` points to `count` pairs of values: a key, which is a string, and then its value. The function writes a map. The checker has made the keys distinct, so it cannot fail; two equal keys are a panic.
+    - **Maps.** Export `i32 rcl_map_new(ptr ctx, ptr positions, ptr entries, i64 count, ptr out)`. `entries` points to `count` pairs of values: a key, which is a string, and then its value. `positions` points to `count` position indexes of 32 bits, one for each key. The function writes a map and returns 0. A key of a map is an expression (design/spec-review.md, section 5.2, keys of a map), so two keys can be equal at run time: the function then stores `RCL4007` at the position of the later of the two keys, and returns 1.
     - **Joined lists.** Export `void rcl_list_concat(ptr lists, i64 count, ptr out)`. It writes one list with the elements of `count` lists, in their order. The generator uses it for a command line in which a `list[string]` spreads into words.
     - **One layout of a result.** A result has the common fields, then `output`, then the fields of the contract, whether its step has an output or not. Without an output, the field is Missing. Take out the second record type of each operation, and `result_with_output` of `OpInfo` and of `abi.json`. `abi.json` gives one list, `result`. The record that the output of a step reads as `result` has no `output` yet; the result that the step publishes is a new record with the output in that field.
     - **Names.** `OpInfo` gets the contract of its operation. `abi.json` gives the name of an operation as a plan has it: `core/message`, `core/exec`.
@@ -347,6 +370,7 @@
     - `abi.json` names the operations `core/message` and `core/exec`, and has no key `result_with_output`.
     - For a step with `output: result`, the output is a record without `output`, and a later step reads `stdout` of it.
     - A test of `exec` with the scripted machine sees the entries of `env`. A test on `local` sees the variable in the process. A name with `=` fails with `RCL4005` before a process starts.
+    - A test with two equal keys gets the status 1, and `RCL4007` at the position of the second key.
 
 - repo: rnclang/runcil
   title: "Set up the runcil repository"
@@ -411,7 +435,7 @@
 
     The parser recovers at the next statement after an error. Every node has a span.
 
-    Three rules of the corrected slice 1 text: comment lines between a caption and its invocation do not separate them; `output` without a type can stand on the line of a head, and with a type there it is `RCL1101` at the `=`; a key of a block of fields that builds a map is an identifier or a string literal without insertions.
+    Three rules of the corrected slice 1 text: comment lines between a caption and its invocation do not separate them; `output` without a type can stand on the line of a head, and with a type there it is `RCL1101` at the `=`; a key of a block of fields is an identifier or a string literal. The issue "Keys of a map are expressions: parser, checker, formatter and plan" later makes a key of a map an expression.
 
     Acceptance criteria:
 
@@ -520,15 +544,38 @@
     - A build against a pack whose `abi.json` lacks an argument of `exec` fails with that message, and no program is written.
 
 - repo: rnclang/runcil
+  title: "Keys of a map are expressions: parser, checker, formatter and plan"
+  labels: [milestone-1, syntax, check]
+  depends_on:
+    - "Keys of a map are expressions: language.md, the grammar, format.md and the cases"
+    - "Checker, part 1: names and types of slice 1, message and exec"
+    - "Formatter, part 1: slice 1"
+    - "rcl-plan: the plan types and their JSON form, for slice 1"
+  body: |
+    Follow the change of the specification (design/spec-review.md, section 5.2, keys of a map). Move `spec.lock` to a commit that has it.
+
+    - **Parser.** A key of a block of fields is an identifier, a string literal, which can hold insertions, or an expression in parentheses. A dotted key stays nesting and is never a member access.
+    - **Checker.** In a block that builds a map, a key is an expression of the type `string`: the string, the name of the program, or the expression in parentheses, with `RCL2001`, `RCL2301`, `RCL2303` and `RCL2401` at the key. Two keys that are equal constants, or the same name, are `RCL2204`. In every other block a key is a name, and an insertion or parentheses are `RCL1204`.
+    - **Plan.** An entry of a `map` node has an expression for its key, with its position. The crate documents it.
+    - **Formatter.** It prints a key as it is written. The rule for dotted keys does not change.
+
+    Acceptance criteria:
+
+    - The check and syntax cases of the pinned specification pass.
+    - `runcil fmt` changes no `formatted` case of map keys.
+    - The plan of a block with a key in parentheses reads and writes back to the same bytes.
+
+- repo: rnclang/runcil
   title: "rcl-llvm, slice 1, part 2: maps, lists that spread, fields of a result value"
   labels: [milestone-1, build]
   depends_on:
     - "rcl-llvm, part 1: IR text for slice 1"
     - "The C interface for slice 1, part 2: maps, joined lists, one layout of a result"
+    - "Keys of a map are expressions: parser, checker, formatter and plan"
   body: |
     Complete the generator for slice 1 with the additions of interface 1 (design/architecture.md, section 5.7).
 
-    - A `map` node becomes one call of `rcl_map_new`, with the keys and the values as an array of pairs.
+    - A `map` node becomes one call of `rcl_map_new`. Each key is an expression of the plan and is evaluated before its value. The keys and the values go into an array of pairs, and the position indexes of the keys into a constant array. A status that is not 0 jumps to the exit, as for every call that can fail.
     - A `command` node without a spread value is one call of `rcl_list_new`. With one, each run of plain words becomes a list, and `rcl_list_concat` joins these lists and the spread values in the order of the source.
     - A `field` node on any value of a result type is read by the index of its name in the list `result` of the operation in `abi.json`. The generator no longer needs a variable to know the layout, and `result_with_output` is gone.
     - An operation of the plan is matched by its full name, such as `core/exec`.
@@ -538,7 +585,7 @@
     Acceptance criteria:
 
     - Every source of `conformance/check/slice1.yaml` and `conformance/run/slice1.yaml` that the checker accepts gives a module that the IR assembler accepts. None is refused for a map, a list in a command line or a field of a result value.
-    - Golden tests cover `env` with a key in quotes, a command line with a `list[string]`, and `output: result` with a field that a later step reads.
+    - Golden tests cover `env` with a key in quotes, with a key from a name and with a key in parentheses, a command line with a `list[string]`, and `output: result` with a field that a later step reads.
     - A build against a pack without `rcl_map_new` fails with the message that names the pack.
 
 - repo: rnclang/runcil
@@ -2033,7 +2080,7 @@
   depends_on:
     - "How a module is an operation; the layout of std/"
   body: |
-    Write `spec/project.md` (finding C11) from design/extensions.md, sections 3 and 6: every key of `runcil.yaml` (`language`, `packages`, `allow`, `secrets`, `limits`, `lint`), `package.yaml`, `runcil.lock`, the digest of a package (SHA-256 over the sorted list of relative paths, each with the SHA-256 of its bytes), the directory `.runcil/packages/`, and the rule that a check, a run and a build never fetch a package: they read that directory and the lock file, and nothing else. The rule is about packages. Whether a tool fetches a part of its own toolchain for a build is its own business and is not a matter of this document. Define the error `RCL2102` for a package that is missing or does not have its digest, and the new error `RCL2108 PackageNotAllowed`, at the `import`, for a package with a program or with native code that `allow` does not name.
+    Write `spec/project.md` (finding C11) from design/extensions.md, sections 3 and 5: every key of `runcil.yaml` (`language`, `packages`, `allow`, `secrets`, `limits`, `lint`), `package.yaml`, `runcil.lock`, the digest of a package (SHA-256 over the sorted list of relative paths, each with the SHA-256 of its bytes), the directory `.runcil/packages/`, and the rule that a check, a run and a build never fetch a package: they read that directory and the lock file, and nothing else. The rule is about packages. Whether a tool fetches a part of its own toolchain for a build is its own business and is not a matter of this document. Define the error `RCL2102` for a package that is missing or does not have its digest, and the new error `RCL2108 PackageNotAllowed`, at the `import`, for a package with an LLVM extension that `allow.native` does not name.
 
     Acceptance criteria:
 
@@ -2172,127 +2219,90 @@
 
 - repo: rnclang/rnclang
   title: "extension-protocol.md, version 1"
-  labels: [milestone-12, spec]
-  depends_on:
-    - "project.md: runcil.yaml, runcil.lock and packages"
-    - "Specify the world protocol for built programs"
+  labels: [milestone-12, spec, obsolete]
+  depends_on: []
   body: |
-    Write `spec/extension-protocol.md` from design/extensions.md, section 4: the messages `hello`, `ready`, `call`, `result`, `failure`, `cancel` and `log`, the modes `run` and `compare`, the digest of a contract, the environment and the working directory of the program, and the keys `program`, `contract` and `programs` of `package.yaml`.
+    Obsolete. Operations as separate programs with a protocol are not built. The owner replaced them with LLVM extensions: code that is linked into the program, for each target (design/extensions.md, section 4). The three issues that start with "LLVM extensions: the manifest, the contract and the extension interface" hold that proposal, without a milestone.
 
     Acceptance criteria:
 
-    - One complete exchange for a call, a failure and a cancellation.
-    - A schema for each message.
+    - None. Close this issue.
 
 - repo: rnclang/runtime
   title: "Operations that are programs"
-  labels: [milestone-12, runtime]
-  depends_on:
-    - "extension-protocol.md, version 1"
+  labels: [milestone-12, runtime, obsolete]
+  depends_on: []
   body: |
-    Implement the engine side of the protocol: start at the first use, the handshake, calls with deadlines, cancellation, the end of the program with the run. In a built program the executable is a resource that is written into a private directory and removed at the end.
+    Obsolete. Operations as separate programs with a protocol are not built. The owner replaced them with LLVM extensions: code that is linked into the program, for each target (design/extensions.md, section 4). The three issues that start with "LLVM extensions: the manifest, the contract and the extension interface" hold that proposal, without a milestone.
 
     Acceptance criteria:
 
-    - Tests with a sample extension program: a call, a failure that is tried again and one that is not, a cancellation, a wrong contract digest.
+    - None. Close this issue.
 
 - repo: rnclang/runcil
   title: "Packages with programs: contracts and the allow list"
-  labels: [milestone-12, check]
-  depends_on:
-    - "Operations that are programs"
-    - "Operations of packages in the checker and in build"
+  labels: [milestone-12, check, obsolete]
+  depends_on: []
   body: |
-    Load the contract files of a package. Refuse a package with a program unless `allow.programs` of `runcil.yaml` names it (`RCL2108` at the `import`). `runcil build` embeds the executable of the target platform.
+    Obsolete. Operations as separate programs with a protocol are not built. The owner replaced them with LLVM extensions: code that is linked into the program, for each target (design/extensions.md, section 4). The three issues that start with "LLVM extensions: the manifest, the contract and the extension interface" hold that proposal, without a milestone.
 
     Acceptance criteria:
 
-    - A project with the sample extension runs and builds.
-    - Without the entry in `allow`, the check fails with `RCL2108`, not with the code of an operation that a profile lacks.
+    - None. Close this issue.
 
 - repo: rnclang/rnclang
   title: "Modules of Ansible collections as operations: the text of the extension and its cases"
-  labels: [migration, spec]
-  depends_on:
-    - "project.md: runcil.yaml, runcil.lock and packages"
+  labels: [migration, spec, obsolete]
+  depends_on: []
   body: |
-    Write `std/ansible/README.md` from design/ansible.md, section 2. It is the text of an extension: nothing under `spec/` names it, and a tool need not have it.
-
-    Define: the package name `ansible/<namespace>.<collection>`; the sources and the entry of the lock file; `allow.ansible`; how a contract follows from the documentation of a module, with the table of types, `required`, `choices`, the primary argument, the argument `extra`, and the result with `changed`, `msg`, the return values as optional fields, and `raw`; which modules have no contract, and the code `RCL2109 NoContract` at the invocation; the canonical operation `ansible.module` that the checker makes of an invocation; the archive of module files; what a run does on the machine; the failures `RCL5601 ModuleFailed` and `RCL5602 ModuleBroken`, and `RCL5103` for a machine without Python or without `ansible.module_utils`; and a dry run by the attributes `check_mode` and `diff_mode`. State that a module of `ansible.builtin` is not called.
+    Obsolete. The owner decided that Runcil runs no Python, on no machine (design/ansible.md, section 1). A module of an Ansible collection is Python, so it is never run. The most common tasks of Ansible have operations of Runcil, and `runcil convert` covers that basic subset.
 
     Acceptance criteria:
 
-    - The document has one complete example: the documentation of a module, its contract, an invocation, the input of the module, and the result.
-    - `conformance/ansible/` has check cases for the contract rules, with small module files that are written for the cases.
-    - No file under `spec/` names Ansible.
+    - None. Close this issue.
 
 - repo: rnclang/runcil
   title: "`runcil pkg`: Ansible collections from Galaxy"
-  labels: [migration, tool]
-  depends_on:
-    - "Packages from a directory and from git: `runcil pkg`"
-    - "Modules of Ansible collections as operations: the text of the extension and its cases"
+  labels: [migration, tool, obsolete]
+  depends_on: []
   body: |
-    Add the source `galaxy` to `runcil pkg` (design/ansible.md, section 2.1). `runcil pkg add ansible/community.postgresql` asks the Galaxy server (`https://galaxy.ansible.com`, or `server` of the entry in `runcil.yaml`) for the versions, takes the newest that fits `version`, downloads the artifact, and checks it against the SHA-256 that the server gives. It unpacks `plugins/modules`, `plugins/module_utils`, `plugins/doc_fragments`, the names of `plugins/action`, `meta/` and `MANIFEST.json` into `.runcil/packages/ansible/<namespace>.<collection>/`, and adds the collections that the manifest names as dependencies. `runcil.lock` gets the version, the address and the SHA-256 of each artifact, and the digest of the unpacked files. A git repository at a tag and a directory are the other two sources, as for every package. Artifacts are kept in the cache of the user, so `runcil pkg fetch` needs no network for a version that it has seen. The package is used only if `allow.ansible` of `runcil.yaml` names it (`RCL2108`). A package `ansible/ansible.builtin` is refused: its modules are not called.
+    Obsolete. The owner decided that Runcil runs no Python, on no machine (design/ansible.md, section 1). A module of an Ansible collection is Python, so it is never run. The most common tasks of Ansible have operations of Runcil, and `runcil convert` covers that basic subset. No collection is fetched.
 
     Acceptance criteria:
 
-    - Tests with a local server in the place of Galaxy: add, fetch into an empty project, a changed file that `verify` finds, a dependency.
-    - `runcil check` works with the network off for a fetched project.
-    - An import of a collection that `allow.ansible` does not name is `RCL2108`.
+    - None. Close this issue.
 
 - repo: rnclang/runcil
   title: "Ansible modules in the checker: contracts from documentation, and the module archive"
-  labels: [migration, check, build]
-  depends_on:
-    - "`runcil pkg`: Ansible collections from Galaxy"
-    - "Operations of packages in the checker and in build"
+  labels: [migration, check, build, obsolete]
+  depends_on: []
   body: |
-    Add the crate `rcl-ansible` (design/ansible.md, sections 2.2 and 2.3).
-
-    Contracts: for a module that a scenario invokes, read `DOCUMENTATION` and `RETURN` from the module file, or from the YAML file next to it. They are string literals of Python at the top level of the file; read them with a small scanner for the strings and comments of Python, and run no Python. Merge the documentation fragments that a fetched collection has, and pass over the others. Build the contract by the rules of `std/ansible/README.md`, and keep it in the cache of the user by the digest of the files that it came from. `runcil pkg contract <package> [module]` prints a contract. The checker binds an invocation against it like against any contract, and turns it into the canonical operation `ansible.module`.
-
-    The archive: find the files of fetched collections that a module imports, by its `import` and `from … import` statements, and the same for each file found. An import of `ansible.module_utils` is left to the machine. Write one zip archive for the program, with every module that the scenario uses and all files found, with entries in a fixed order and without times. It is a static resource of the plan, named by its digest. `runcil build` and `runcil run` embed it.
+    Obsolete. The owner decided that Runcil runs no Python, on no machine (design/ansible.md, section 1). A module of an Ansible collection is Python, so it is never run. The most common tasks of Ansible have operations of Runcil, and `runcil convert` covers that basic subset.
 
     Acceptance criteria:
 
-    - The check cases of `conformance/ansible/` pass.
-    - For two modules of `community.postgresql` and one of `community.general`, the archive holds the module and every file of a collection that it imports. The test downloads the collections.
-    - Two builds give the same archive bytes.
+    - None. Close this issue.
 
 - repo: rnclang/runtime
   title: "The operation ansible.module: run a module on a machine"
-  labels: [migration, runtime]
-  depends_on:
-    - "Modules of Ansible collections as operations: the text of the extension and its cases"
-    - "Sessions in the engine: targets, opening, sharing, closing, lost connections"
+  labels: [migration, runtime, obsolete]
+  depends_on: []
   body: |
-    Implement the operation `ansible.module` by `std/ansible/README.md` (design/ansible.md, section 2.3).
-
-    At the first use in a session: find Python on the machine (`python3`, then `/usr/libexec/platform-python`), and test that it can import `ansible.module_utils.basic`. A machine without Python or without that package fails the step with `RCL5103`, and the message says which of the two is missing. Create a directory that only the user of the session can enter, and write the archive of the program into it. Remove the directory when the session closes.
-
-    For each execution: start Python with the option `-m` and the name of the module, with the archive first on the module path. The arguments go to the input of the process as the JSON object that a module reads when it is started alone, with the settings for check mode, diff and no log. Read the JSON object of the answer from standard output, and pass over lines before it. Map it: `failed` to `RCL5601` with `msg`; no object to `RCL5602` with the end of standard error; `changed`; the return values by the contract, where a value of another type than documented is null in its field and stays in `raw`; warnings as log lines; `diff` for the report of a dry run. If an argument is not public, the module is told not to log, and the result is not public.
-
-    A dry run starts a module in check mode only if its contract says that the module has it. Every other module is left out.
-
-    Only a program that uses such a module holds this operation.
+    Obsolete. The owner decided that Runcil runs no Python, on no machine (design/ansible.md, section 1). A module of an Ansible collection is Python, so it is never run. The most common tasks of Ansible have operations of Runcil, and `runcil convert` covers that basic subset.
 
     Acceptance criteria:
 
-    - Tests in containers with the oldest and the newest Python that the test images offer, with Ansible installed in the image: one module of a collection on `local`, through `sudo`, through `ssh`, and through `sudo` over `ssh`; a module that fails; a module that prints a traceback; a machine without Python; a machine without `ansible.module_utils`.
-    - After the session closes, the machine has no file of the run.
-    - A dry run of a module without check mode starts no process.
-    - A sample program without such a module has no symbol of this operation.
+    - None. Close this issue.
 
 - repo: rnclang/runcil
   title: "`runcil convert`, part 1: tasks, handlers and variables"
   labels: [migration, tool]
   depends_on:
-    - "Ansible modules in the checker: contracts from documentation, and the module archive"
+    - "Release 0.1: binaries, kits, full archives, signatures"
   body: |
     Add `runcil convert <playbook or role directory> -o <directory>` (design/ansible.md, section 3). It reads YAML and writes `.rcl` text. It runs nothing and evaluates nothing, and it uses no code of Ansible.
 
-    A play becomes a scenario file, and a task becomes a step, in the order of the source. A short module name is a module of `ansible.builtin`. The table of design/ansible.md, section 3, gives the Runcil operation for a module of `ansible.builtin`, with a mapping of its options that this issue writes down in `docs/convert.md`. A module of `ansible.builtin` that is not in the table, or an option that the Runcil operation does not have, makes the task not converted. A module of another collection becomes an invocation through `import "ansible/…"`.
+    A play becomes a scenario file, and a task becomes a step, in the order of the source. The table of design/ansible.md, section 2, is the basic subset. It gives the Runcil operation for each module that the converter knows, and this issue writes the mapping of their options down in `docs/convert.md`. A module that the table does not have, of Ansible itself or of a collection, or an option that the Runcil operation does not have, makes the task not converted. No module of Ansible is ever called: Runcil runs no Python.
 
     Keywords: `name` as the caption; `when`; `loop` and `with_items` as `each`; `register` as `as`; `notify` and `handlers`; `block`, `rescue` and `always` as a group with hooks; `become` and `become_user` as a `sudo` session; `ignore_errors`, `failed_when`, `changed_when`, `retries`, `delay` and `until` as policies; `tags` as a `bool` parameter for each tag, with `when` on the tasks; `vars` as `values`; `environment` as `env` of the steps that take it.
 
@@ -2324,7 +2334,7 @@
 
     - A table test for every filter and test of the list, with the Runcil expression.
     - Golden tests for templates: five that convert, and five that are reported with the reason.
-    - For three playbooks, the converted scenario and the playbook give the same files in a container. The job installs Ansible in that container for the comparison.
+    - For three playbooks, the converted scenario gives the files that the test expects, in a container. The expected files are written by hand, and the job runs no Ansible.
 
 - repo: rnclang/runcil
   title: "`runcil convert`, part 3: roles and inventories"
@@ -2342,6 +2352,7 @@
 
     - Three public roles of different authors convert; the job downloads them. The report of each is a golden file.
     - `docs/convert.md` lists every keyword of a playbook as converted, converted in part, or reported.
+    - The pull request counts the modules of twenty public roles by their use, and lists those that the table of design/ansible.md, section 2, lacks.
 
 - repo: rnclang/runcil
   title: "A kit of our own: one static program for assembling and linking"
@@ -2432,6 +2443,53 @@
 
     - Run cases: the unit is older than a file; it is newer than all; it is not active; a path does not exist, which is a failure.
     - The document of the package shows one task twice: with a handler, and with `ifNewer`.
+
+- repo: rnclang/rnclang
+  title: "LLVM extensions: the manifest, the contract and the extension interface"
+  labels: [later, spec]
+  depends_on:
+    - "project.md: runcil.yaml, runcil.lock and packages"
+  body: |
+    A proposal for later, from design/extensions.md, section 4. It takes the place of the extension protocol for separate programs, which is not built. It starts when the first operation that needs code is wanted, and it belongs to no milestone.
+
+    Write the text for a package whose operations are LLVM modules: the keys `native` and `operations.<name>.native` of `package.yaml`, with the pack of each target and its SHA-256; the files of an extension pack, `ext.bc`, `ext.a` and `ext.json`; the contract of such an operation, in the format of `spec/contracts/`; `allow.native` of `runcil.yaml`, and `RCL2108` without it; and `RCL2104` for a target that the package has no pack for.
+
+    Describe the extension interface in terms of the language, without a symbol of one runtime: an operation performs with its bound arguments, gives its result fields or a failure with an outcome, can compare for a dry run, and works on its target only through the calls of a machine.
+
+    Acceptance criteria:
+
+    - A schema for the new keys of `package.yaml`.
+    - One example package, with its contract and with what its operation does, in words.
+
+- repo: rnclang/runtime
+  title: "The extension interface: operations and machine functions with C linkage"
+  labels: [later, runtime, abi]
+  depends_on:
+    - "LLVM extensions: the manifest, the contract and the extension interface"
+    - "Sessions in the engine: targets, opening, sharing, closing, lost connections"
+  body: |
+    Export the extension interface of design/extensions.md, section 4.3, next to interface 1 and with a number of its own, `rcl_ext_abi_1`: the layout of an operation symbol with its two function pointers; perform as `i32 (ptr ctx, ptr args, ptr result)`; the machine functions for a process, a file, a path and a connection, over the machine interface, so that an extension works through `local`, `ssh` and `sudo` alike; and the function that stores a failure with a code of the package, a text and an outcome. The engine wraps such a symbol as an operation. Guards, tries, deadlines, hooks, redaction and events stay its own. Write `docs/ext-abi.md`, and add the functions to `abi.json`.
+
+    Acceptance criteria:
+
+    - A sample extension in C and one in Rust, each with one operation that writes a file on its target, link into a program and pass the same test on `local` and through `ssh`.
+    - A program that uses no extension has no symbol of the extension interface.
+    - An extension that was built for another interface number does not link.
+
+- repo: rnclang/runcil
+  title: "LLVM extensions in runcil: fetch, verify, check and link"
+  labels: [later, build]
+  depends_on:
+    - "The extension interface: operations and machine functions with C linkage"
+    - "Operations of packages in the checker and in build"
+  body: |
+    Implement design/extensions.md, sections 4.1 and 4.4. `runcil pkg` fetches the extension packs of a package for the targets that the project builds for, checks each against its SHA-256, and unpacks it under its digest. The checker binds an operation of an extension against its contract file. It reports `RCL2108` unless `allow.native` names the package, and `RCL2104` for a target without a pack. `rcl-llvm` names the operation by its symbol from `ext.json`, and the build gives `ext.bc` or `ext.a` to the linker next to the runtime. `runcil` refuses a pack whose LLVM is newer than that of the kit, and one with another interface number. The digest of the pack is part of the key of the build cache.
+
+    Acceptance criteria:
+
+    - A project with the sample extension of the runtime runs and builds for two targets.
+    - A scenario that imports the package and uses none of its operations gives a program without a symbol of the extension.
+    - A pack with one changed byte is refused.
 
 - repo: rnclang/rnclang
   title: "plan.md: the provisional format of the plan, for slice 1"
@@ -2547,7 +2605,7 @@
   depends_on:
     - "Go backend: the generator"
   body: |
-    Decide the order of TypeScript, Python and Rust source as targets, and open the three issues for each: runtime, generator, conformance run.
+    Decide the order of TypeScript and Rust source as targets, and open the three issues for each: runtime, generator, conformance run.
 
     Acceptance criteria:
 

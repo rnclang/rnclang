@@ -183,6 +183,36 @@ The words `include`, `slot`, `fill`, `trait` and `use` stay reserved, so that th
 
 **Network operations.** The rule of `network.md` stays: a network operation runs on the machine of its session. How it is met changes. GDX runs `curl` on that machine. A Runcil program has the client inside and opens the connection from the machine of the session, through the session ([runtime.md](runtime.md), section 6). So a machine needs no program for a network operation, and the table of programs in `network.md` goes. `net.download` and `net.upload` speak `http` and `https` only: `ftp`, `ftps` and `sftp` came with `curl`. The data of a transfer can pass through the program. A server is trusted by the roots that a runtime carries, joined with the store of the machine.
 
+**Keys of a map.** Decision, by the owner: a key of a map follows the general rules of the language. A name without quotes is a name of the program and not a string. A string is written in quotes. Insertions and expressions are allowed. The fields of a record keep their rules.
+
+```rcl
+exec "make install":
+    env:
+        "PREFIX": "/opt/app"          # a string
+        "APP_$stage": level           # a string with an insertion
+        variable: "1"                 # the value of the name `variable` is the key
+        (host.name + "_DIR"): dir     # any expression, in parentheses
+```
+
+| Point | Rule |
+|---|---|
+| What a block is | The expected type decides, as before: a map for `map[E]`, also under `?`; a record for a record type; an anonymous record for `any` and without an expected type |
+| A key of a map | A string literal, with insertions; or a name; or any expression in parentheses. Nothing else: an operator, a call or a member access stands in parentheses |
+| The type of a key | `string`. There is no conversion: an `int` is written `"$n"`. The value is present (`RCL2303`) and public (`RCL2401`): keys show in events |
+| Order | For each entry the key is evaluated, and then the value, in the order of the source |
+| `a.b: v` | Always the dotted key of [sugar.md](sugar.md), S3: `a` with a block that holds `b: v`. It is never a member access. In a map, `a` and `b` are then names, each a key. A member access as a key is `(a.b): v` |
+| A key of a record, of `values`, of the properties of a step | A name, as before: an identifier, or a string literal without an insertion for a name that is no identifier. An insertion or parentheses there are `RCL1204` |
+| Two equal keys | Two keys that the checker knows to be equal, which are equal constants or the same name, are `RCL2204` at the second, as before. Two keys that are equal only at run time are `RCL4007` at the second of them. No entry wins in silence |
+| On a line | `env: "PREFIX": "/opt/app", "JOBS": "4"` |
+| The formatter | It never changes a key. A nested block with one entry is printed as a dotted key only if both keys are identifiers, as before; this needs no types, because a dotted key is nesting and nothing else |
+| `collect` with `key` | No change: `key` was an expression already |
+| Contracts, YAML and JSON | No change. `env` of `exec` and `headers` are maps, and a scenario writes their keys in quotes. A map that is read from YAML or JSON has the keys of the data |
+
+- The parser accepts the three forms of a key in every block of fields. The checker knows from the expected type whether the block is a map, and applies the rules of that kind. So `RCL1204` for a key becomes a diagnostic of the check.
+- A name without quotes where a string was meant is the mistake that this rule will cause: `PATH: "/bin"`. It is an error and not a wrong program, because `PATH` is then a name that is not declared (`RCL2001`).
+- Rejected: any expression without parentheses. `a.b: v` would have two meanings, the formatter would need types to tell them apart, and a key such as `a if c else b: v` would be hard to read.
+- Rejected: a defined winner for two equal keys. A map that loses an entry without a word is the kind of result that the rules of section 5.7 are there to prevent.
+
 **Short forms.** [sugar.md](sugar.md) defines them: a caption line as the description, properties on the line of the step, dotted keys, `defaults`, one item where a list is expected, the fields of an output read through the result, and cases on one line.
 
 **The command line of a scenario.** The option of a parameter is its name in lower case with hyphens: `configDir` is `--config-dir`. GDX uses the name as it is declared, `--configDir`, so that no option of the tool can hide a parameter. In Runcil the end user of an installer types these options, and they should look like every other command. Two parameters that give the same option are an error of the check. So is a parameter whose option is an option of the tool. `tool.md` lists those.
@@ -280,7 +310,7 @@ This replaces the resumed run for the one thing that a second run cannot do agai
 
 **Codes.** `RCL2210 OptionCollision` for two parameters with one option, `RCL2211 AmbiguousInventory` for a second parameter of the type `Inventory`, `RCL5009 NoTerminal` for a prompt without a terminal and without a default, and `RCL2108 PackageNotAllowed` for a package with code that the project does not allow.
 
-**Documents.** `format.md`, `inventory.md`, `project.md`, `tool.md`, `std.md` for the standard packages, and later `extension-protocol.md`. `plan.md` and `runtime-contract.md` are written when phase 2 starts ([backends.md](backends.md), sections 3.4 and 4).
+**Documents.** `format.md`, `inventory.md`, `project.md`, `tool.md`, `std.md` for the standard packages, and later the text for LLVM extensions ([extensions.md](extensions.md), section 4). `plan.md` and `runtime-contract.md` are written when phase 2 starts ([backends.md](backends.md), sections 3.4 and 4).
 
 ### 5.5. Packages and the closed prelude
 
@@ -308,7 +338,7 @@ The rule that keeps scenarios valid: a new name at the top level arrives only wi
 | A comment line between a caption and its step | Allowed. It does not separate them; an empty line does ([sugar.md](sugar.md), S1) |
 | `output` on the line of a step | Allowed without a type. With a type it is written in a block ([sugar.md](sugar.md), S2) |
 | `RCL2102 ExtensionNotAvailable` still describes the `extension` declaration of GDX | Redefined, with its number: `RCL2102 PackageNotAvailable`, "A package is not available", at the path of the `import`. It is reported for a package that the project does not name, that was not fetched, or whose files do not have the digest of the lock file. `RCL2101` stays the code for a file |
-| Keys of `env`: identifiers only, or also strings in quotes | Both, as in every block of fields that builds a map: an identifier, or a string literal without insertions, as GDX has it in section 11.6. The name of a variable can hold a dot or a hyphen |
+| Keys of `env`: identifiers only, or also strings in quotes | Decided again by the owner: a key of a map is an expression (section 5.2, keys of a map). A string key is written in quotes, and a name without quotes is a variable |
 | `stdin`, `creates` and `removes` of `exec` | They come back in milestone 3: the text and the contract with the issue "operations.md: sleep, fail, sh, probe, creates and removes", the code with "Processes complete: environment, working directory, input, creates and removes" |
 | Can a profile list a part of the operations of an interface | Yes. An interface is not a unit of a profile, and a later target can lack `exec`. An operation that is a module is in a profile only if every operation that its module can reach is, so that `RCL2104` is reported at the invocation in the scenario |
 | `--help`, and an option that a tool does not know | `--help` and `--version` print to standard output, end with 0 and run nothing. An unknown option is an error of the command line, with the status 2. `tool.md` says both |

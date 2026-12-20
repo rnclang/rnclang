@@ -1,6 +1,6 @@
 # Backends: compiling Runcil to other languages
 
-A scenario can be compiled to LLVM, and later to source code in another programming language: Go, Rust, Python, TypeScript. Each target language needs a runtime of its own. That is phase 2, and it is not part of the MVP.
+A scenario can be compiled to LLVM, and later to source code in another programming language: Go, Rust, TypeScript. Each target language needs a runtime of its own. That is phase 2, and it is not part of the MVP.
 
 This document says what phase 1 must do so that phase 2 needs no redesign. It belongs to [architecture.md](architecture.md).
 
@@ -168,7 +168,7 @@ runcil build --lang go -o deploy_gen.go scenario.rcl   Source in another languag
 
 | Option | Values | Notes |
 |---|---|---|
-| `--lang` | `native` (default). Reserved: `go`, `rust`, `python`, `typescript` | A name that `runcil` does not have is looked up as a program `runcil-backend-<name>` on the path. It gets the plan on its standard input and the resources in a directory (section 3.3). Reserved; not in phase 1 |
+| `--lang` | `native` (default). Reserved: `go`, `rust`, `typescript` | A name that `runcil` does not have is looked up as a program `runcil-backend-<name>` on the path. It gets the plan on its standard input and the resources in a directory (section 3.3). Reserved; not in phase 1 |
 | `--target` | `os/arch` | Only with `--lang native` |
 | `--emit` | `plan`, `llvm-ir`, `llvm-bc`, `bin` | `plan` works with every backend. The others are stages of the native backend |
 | `-o` | A file, or a directory for a backend that writes several files | |
@@ -218,6 +218,6 @@ These are not part of the MVP. [plan.md](plan.md) and `issues.yaml` list them wi
 3. The harness runs a program of any language through the protocol.
 4. Backends as separate programs: `runcil-backend-<name>`, the plan on standard input, the resources in a directory.
 5. The Go backend: the runtime library, then the generator, then the conformance run.
-6. Further languages, each as the same three steps: TypeScript, Python, Rust source.
+6. Further languages, each as the same three steps: TypeScript, Rust source.
 
 The order of languages is the owner's choice when phase 2 starts. Go is the suggested first one, because the research for it exists.
