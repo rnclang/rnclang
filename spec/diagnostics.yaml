@@ -59,6 +59,11 @@ RCL1005:
   title: Invalid "$" in a string
   at: the dollar sign, or the first character that cannot follow $[...] on its line
 
+RCL1006:
+  name: InvalidBlockLiteral
+  title: The text of a block literal is not indented far enough
+  at: the start of the line
+
 RCL1007:
   name: InvalidCharacter
   title: Unexpected character
@@ -186,6 +191,11 @@ RCL2009:
 
 # ---------------------------------------------------------------------------
 # Checking: modules, extensions and targets
+
+RCL2101:
+  name: ModuleNotFound
+  title: A module, a resource or an external template cannot be found
+  at: the path
 
 RCL2104:
   name: NotSupported

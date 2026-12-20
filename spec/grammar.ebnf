@@ -4,9 +4,9 @@
    scanner makes and the rules that the productions do not express.
    tools/ebnf_check.py reads the two marked comments below. *)
 
-(* scanner: NL IN OUT DASH EOF NonNewline StringCharacter RawCharacter *)
+(* scanner: NL IN OUT DASH BLOCK EOF NonNewline StringCharacter RawCharacter *)
 
-(* roots: File CommandLine Comment Space Newline *)
+(* roots: File CommandLine TemplateFile BlockMarker Comment Space Newline *)
 
 
 (* Files *)
@@ -18,6 +18,9 @@ Decl
     = Input
     | Params
     | Record
+    | Resources
+    | Template
+    | TestDecl
 
 Item
     = Caption
@@ -97,6 +100,7 @@ Value
     | Collect
     | MatchValue
     | Expr NL
+    | BLOCK
 
 
 (* Blocks of fields: language.md, section 11.2. A key in quotes inserts no
@@ -160,6 +164,48 @@ Pattern
     | RAW
     | "true"
     | "false"
+
+
+(* Templates and static resources: language.md, chapters 22 and 23. A path
+   and the name of a test insert no value, and a template, a section and a
+   test have each part as often as section 33.15 says. *)
+
+Resources
+    = "resources" ":" NL IN Asset+ OUT
+
+Asset
+    = ID ":" ("text" | "bytes") Path NL
+
+Path
+    = STR
+    | RAW
+
+Template
+    = "template" ID ("returns" Type)? ":" NL IN TemplatePart* Body* OUT
+
+TemplatePart
+    = Param
+    | Values
+    | Section
+
+Body
+    = "source" ":" Path NL
+    | ("text" | "data") ":" Value
+
+Section
+    = "section" ID ":" NL IN SectionPart* ("text" ":" Value)* OUT
+
+SectionPart
+    = Each
+    | Guard
+    | "separator" ":" Expr NL
+
+TestDecl
+    = "test" (STR | RAW) ":" NL IN
+      ("template" ":" QName NL)*
+      ("input" ":" Value)*
+      ("expect" ":" Value)*
+      OUT
 
 
 (* Invocations *)
@@ -329,6 +375,29 @@ TextCharacter
     = NonNewline
     | CR
     | LF
+
+
+(* Block literals: language.md, sections 10.5 to 10.10. The scanner makes
+   the token BLOCK of a marker and of the lines of its text (section 33.14).
+   BlockMarker is the form of the marker. TemplateLine is a line of the text
+   of f| and f> after the margin is removed, and a line of a template file
+   (section 22.6). *)
+
+BlockMarker
+    = ("f|" | "f>" | "|" | ">") ("+" | "-")?
+
+TemplateFile
+    = TemplateLine (Newline TemplateLine)*
+
+TemplateLine
+    = Space* FragmentInsertion Space*
+    | (Insertion | TemplateCharacter)*
+
+FragmentInsertion
+    = "$[" Expr "]"
+
+TemplateCharacter
+    = NonNewline - "$"
 
 
 (* Contextual token classes: language.md, section 33.12 *)
