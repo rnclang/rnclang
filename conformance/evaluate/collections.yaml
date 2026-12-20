@@ -67,10 +67,10 @@ cases:
     source: |
       values:
           a: map[int]
-              x: 1
-              y: 2
+              "x": 1
+              "y": 2
           b: map[int]
-              y: 3
+              "y": 3
 
       output: merge(a, b)
     output: {$map: {x: 1, y: 3}}
@@ -195,7 +195,7 @@ cases:
 
           source: omit(values, [])
           values: map[string]
-              other: "y"
+              "other": "y"
 
           c: Config
               a: source["a"]

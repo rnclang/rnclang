@@ -111,9 +111,10 @@ Value
     | BLOCK
 
 
-(* Blocks of fields: language.md, section 11.2. A key in quotes inserts no
-   value: section 33.15. A dotted key (section 39.4) stands in a block, not
-   on a line. *)
+(* Blocks of fields: language.md, section 11.2. Every block accepts every
+   form of a key, also a key in double quotes with insertions. The check
+   decides by the expected type which forms the block allows: section
+   33.15. A dotted key (section 39.4) stands in a block, not on a line. *)
 
 Fields
     = NL IN Field+ OUT
@@ -132,6 +133,7 @@ Key
     = ID
     | STR
     | RAW
+    | "(" Expr ")"
 
 
 (* Lists as blocks, typed construction, collect and match: language.md,

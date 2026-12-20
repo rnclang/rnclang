@@ -133,8 +133,8 @@ cases:
 
       exec ["deploy", "--all"]:
           env:
-              APP_ENV: environment
-              LOG_LEVEL: "info"
+              "APP_ENV": environment
+              "LOG_LEVEL": "info"
           workdir: "/srv/app"
           okCodes: [0, 3]
           readOnly: false
@@ -162,8 +162,8 @@ cases:
     source: |
       exec "a":
           env:
-              A: "1"
-              A: "2"
+              "A": "1"
+              "A": "2"
     error: {code: RCL2204, at: "4:9"}
   - name: keys of env in quotes
     source: |
@@ -171,18 +171,18 @@ cases:
           env:
               "my.var": "1"
               'my-var': "2"
-              PATH: "/usr/bin"
+              "PATH": "/usr/bin"
     ok: true
-  - name: key of env as a name and in quotes
+  - name: key of env in double and in single quotes
     source: |
       exec "a":
-          env: A: "1", "A": "2"
-    error: {code: RCL2204, at: "2:18"}
+          env: "A": "1", 'A': "2"
+    error: {code: RCL2204, at: "2:20"}
   - name: value of env that is not a string
     source: |
       exec "a":
-          env: A: 1
-    error: {code: RCL2301, at: "2:13"}
+          env: "A": 1
+    error: {code: RCL2301, at: "2:15"}
   - name: block of fields for an argument that is not a map
     source: |
       exec "a":

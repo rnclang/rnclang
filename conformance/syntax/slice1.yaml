@@ -113,12 +113,40 @@ cases:
               "my.var": "1"
               'b-c': "2"
               "a$$b": "3"
-              PREFIX: "/opt/app"
+              "PREFIX": "/opt/app"
           workdir: "/"
   - name: keys in quotes on the line of their name
     source: |
       exec "make install":
           env: "my.var": "1", 'b-c': "2"
+  - name: key with an insertion
+    source: |
+      exec "a":
+          env:
+              "$name": "1"
+              "x$(b)y": "2"
+  - name: key with an insertion on the line
+    source: |
+      exec "a":
+          env: "A": "1", "x$(b)y": "2"
+  - name: key in parentheses
+    source: |
+      exec "a":
+          env:
+              (name): "1"
+              (dir + "_BIN"): "2"
+              (server.name): "3"
+              (upper(name)): "4"
+  - name: key in parentheses on the line
+    source: |
+      exec "a":
+          env: (name): "1", (server.name): "2"
+  - name: name as a key
+    source: |
+      exec "a":
+          env:
+              name: "1"
+              server.name: "2"
 
   # Text
   - name: carriage return without a line feed
@@ -333,17 +361,24 @@ cases:
     source: |
       a: output: b, output: c
     error: {code: RCL1201, at: "1:15"}
-  - name: key with an insertion
+  - name: key in empty parentheses
     source: |
       exec "a":
           env:
-              "$name": "1"
-    error: {code: RCL1204, at: "3:9"}
-  - name: key with an insertion on the line
+              (): "1"
+    error: {code: RCL1101, at: "3:10"}
+  - name: call as a key without parentheses
     source: |
       exec "a":
-          env: A: "1", "x$(b)y": "2"
-    error: {code: RCL1204, at: "2:18"}
+          env:
+              upper(name): "1"
+    error: {code: RCL1101, at: "3:14"}
+  - name: operator in a key without parentheses
+    source: |
+      exec "a":
+          env:
+              dir + "_BIN": "1"
+    error: {code: RCL1101, at: "3:13"}
   - name: reserved word as the name of a parameter
     source: |
       param in: string
@@ -635,17 +670,17 @@ cases:
     source: |
       exec "make install":
           env:
-              PREFIX: "/opt/app"
-              JOBS: "4"
+              "PREFIX": "/opt/app"
+              "JOBS": "4"
           workdir: "/opt/app"
   - name: block of fields on the line of its name
     source: |
       exec "make install":
-          env: PREFIX: "/opt/app", JOBS: "4"
+          env: "PREFIX": "/opt/app", "JOBS": "4"
   - name: block of fields on the line of the head
     source: |
-      exec "make install": env: PREFIX: "/opt/app"
-    error: {code: RCL1101, at: "1:33"}
+      exec "make install": env: "PREFIX": "/opt/app"
+    error: {code: RCL1101, at: "1:35"}
   - name: block of fields without fields
     source: |
       exec "make install":
@@ -656,31 +691,41 @@ cases:
     source: |
       exec "make install":
           env:
-              PREFIX: "/opt/app"
-              JOBS: "4"
+              "PREFIX": "/opt/app"
+              "JOBS": "4"
     formatted: |
       exec "make install":
-          env: PREFIX: "/opt/app", JOBS: "4"
+          env: "PREFIX": "/opt/app", "JOBS": "4"
   - name: block of fields with one entry becomes a dotted key
     source: |
-      exec "make install":
-          env: PREFIX: "/opt/app"
+      deploy "app":
+          config: port: 22
           workdir: "/opt/app"
     formatted: |
-      exec "make install": env.PREFIX: "/opt/app", workdir: "/opt/app"
+      deploy "app": config.port: 22, workdir: "/opt/app"
+  - name: block of fields with one key in quotes stays on the line of its key
+    source: |
+      exec "make install":
+          env:
+              "PREFIX": "/opt/app"
+          workdir: "/opt/app"
+    formatted: |
+      exec "make install":
+          env: "PREFIX": "/opt/app"
+          workdir: "/opt/app"
   - name: block of fields with a comment stays a block
     source: |
       exec "make install":
           env:
-              A: "1"
+              "A": "1"
               # The build reads B.
-              B: "2"
+              "B": "2"
     formatted: |
       exec "make install":
           env:
-              A: "1"
+              "A": "1"
               # The build reads B.
-              B: "2"
+              "B": "2"
   - name: keys in quotes keep their quotes
     source: |
       exec "make install":
@@ -694,8 +739,8 @@ cases:
     source: |
       exec "make install":
           when: enabled
-          env: A: "1", B: "2"
+          env: "A": "1", "B": "2"
     formatted: |
       exec "make install":
           when: enabled
-          env: A: "1", B: "2"
+          env: "A": "1", "B": "2"

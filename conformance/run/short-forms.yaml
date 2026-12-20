@@ -34,76 +34,79 @@ cases:
   # S3: dotted keys
   - name: dotted key and nested block
     source: |
-      exec "make install": env.PREFIX: "/opt/app", workdir: "/src"
+      values: name: "PREFIX"
+
+      exec "make install": env.name: "/opt/app", workdir: "/src"
 
       exec "make install":
           env:
-              PREFIX: "/opt/app"
+              name: "/opt/app"
           workdir: "/src"
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     calls:
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app"}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
 
   # S6: defaults
   - name: arguments from defaults
     source: |
       defaults for exec:
           workdir: "/opt/app"
-          env.LANG: "C"
+          env: "LANG": "C"
 
       exec "make"
 
       exec "make":
           workdir: "/opt/app"
-          env.LANG: "C"
+          env: "LANG": "C"
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     calls:
       - machine: local
         operation: exec
-        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
       - machine: local
         operation: exec
-        args: {cmd: ["make"], workdir: "/opt/app", env: {LANG: "C"}}
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
   - name: argument of the invocation wins over defaults
     source: |
       defaults for exec:
           workdir: "/opt/app"
-          env.LANG: "C"
+          env: "LANG": "C"
 
-      exec "make": env.HOME: "/root"
+      exec "make":
+          env: "HOME": "/root"
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["make"], env: {HOME: "/root"}, workdir: "/opt/app"}
+        args: {cmd: ["make"], env: {$map: {HOME: "/root"}}, workdir: "/opt/app"}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     calls:
       - machine: local
         operation: exec
-        args: {cmd: ["make"], env: {HOME: "/root"}, workdir: "/opt/app"}
+        args: {cmd: ["make"], env: {$map: {HOME: "/root"}}, workdir: "/opt/app"}
 
   # S7: one item where a list is expected
   - name: one name and a list with one name

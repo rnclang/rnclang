@@ -183,7 +183,7 @@ The type is a record type or a map type. Another type is the error `RCL2301`, at
 
 For a record type:
 
-- Every key of the block names a field of the type. Another key is the error `RCL2002`, at the key.
+- Every key of the block names a field of the type, by the rules of a record in section 11.2. Another key is the error `RCL2002`, at the key.
 - A key that occurs twice is the error `RCL2204`, at the second key.
 - The value of a field has the type of the field as its expected type (section 4.11).
 - A field that the block does not give takes its default. Without a default, an optional field stays missing, and a required field is the error `RCL2203`, at the type.
@@ -191,7 +191,7 @@ For a record type:
 
 The defaults of the fields are applied during the construction.
 
-For a map type the keys are free, and every value has the element type of the map as its expected type.
+For a map type, the block is a map. Its keys are expressions of the type `string` (section 11.2), and every value has the element type of the map as its expected type.
 
 ## 4.5. Structural embedding
 
@@ -1538,12 +1538,24 @@ values:
 A block of fields is a key, a colon and a value on each line.
 
 ```rcl
+param stage: string
+param variable: string
+param dir: string
+
 values:
-    environment:
-        LOG_LEVEL: "info"
-        APP_ENV: "production"
-        "custom-key": "value"
+    server:
+        name: "web01"
+        "max-connections": 100
+
+exec "make install":
+    env:
+        "PREFIX": "/opt/app"
+        "APP_$stage": "1"
+        variable: "1"
+        (stage + "_DIR"): dir
 ```
+
+`server` has no expected type, so its block is a record with the fields `name` and `max-connections`. `env` of `exec` has the type `map[string]`, so its block is a map. Its keys are the string `PREFIX`, a string with an insertion, the value of the parameter `variable`, and the value of an expression.
 
 The expected type decides what the block is.
 
@@ -1556,12 +1568,32 @@ The expected type decides what the block is.
 | None | An anonymous record | The fields have the types of their values, in the order of the source. A possibly missing value makes its field optional |
 | Another type | | `RCL2301`, at the first key of the block |
 
-- The key is an identifier, or a string literal in double or in single quotes. An identifier is the key of the entry as a string. A string literal is the key as its value, so a key can hold characters that an identifier cannot, such as a dot or a hyphen: `"my.var": "1"`.
-- A key in double quotes inserts no value: `$name` and `$(…)` in a key are the error `RCL1204`, at the opening quote. `$$` is a dollar sign, as in every quoted string.
-- The values are evaluated in the order of the source. A map has no order of its own: its entries are traversed in the order of their keys ([values.md](values.md), section 8.2).
-- A key that occurs twice in one block is the error `RCL2204`, at the second key. An identifier and a string literal with the same text are the same key: `JOBS` and `"JOBS"`.
-- A block of fields can also stand on the line of its key: `env: PREFIX: "/opt/app", JOBS: "4"` (section 39.3). It cannot stand on the line of the head of an invocation.
-- A key `a.b` is the key `a` with a block of fields that holds the key `b` (section 39.4).
+A key of a map is an expression of the type `string`:
+
+- A key is a string literal in double or in single quotes, a name, or any other expression in parentheses. An operator, a call and a member access stand in parentheses: `(stage + "_DIR")`, `(server.name)`.
+- A string literal in double quotes can insert values: `"APP_$stage"`.
+- A name without quotes is a name of the program, such as a parameter, a value or a result, and not a string. The key is the value of the name. A name that is not declared is the error `RCL2001`, at the name, so `PATH: "/bin"` in place of `"PATH": "/bin"` is an error.
+- The type of a key is `string`. No other type is converted: an `int` is written `"$n"`. A key of another type is the error `RCL2301` (section 4.11).
+- The value of a key is present and public, because keys show in events. A key that can be missing is the error `RCL2303` (section 5.7). A sensitive key is the error `RCL2401` (section 24).
+- The parentheses of a key belong to the key, not to its expression. `RCL2301`, `RCL2303` and `RCL2401` stand in the expression, by the rules of their sections, and never at the opening parenthesis.
+- For each entry, the key is evaluated and then the value, in the order of the source. The map is built when all its entries are evaluated.
+- Two keys that are equal constants (section 8.10), or that are the same name, are the error `RCL2204`, at the second key. Two keys that are equal only when the scenario runs are the error `RCL4007`, at the second of them. No entry replaces another.
+
+A key of a record, of a typed construction of a record type and of an anonymous record is the name of a field:
+
+- A key is an identifier, or a string literal in double or in single quotes for a name that is no identifier, such as `"max-connections"`. An identifier and a string literal with the same text are the same name: `port` and `"port"`.
+- Such a string literal inserts no value: `$name` and `$(…)` in the key are the error `RCL1204`, at the opening quote. `$$` is a dollar sign, as in every quoted string. A key in parentheses is the error `RCL1204`, at the opening parenthesis.
+- The check reports `RCL1204` for a key, and not the syntax, because only the expected type says whether a block is a map (section 33.15).
+- A key that occurs twice in one block is the error `RCL2204`, at the second key.
+- The values are evaluated in the order of the source.
+
+The keys of a `values` block and the properties of an invocation are names as well. Their grammar has no other form (sections 8.1 and 12.5).
+
+For every block of fields:
+
+- A map has no order of its own: its entries are traversed in the order of their keys ([values.md](values.md), section 8.2).
+- A block of fields can also stand on the line of its key: `env: "PREFIX": "/opt/app", "JOBS": "4"` (section 39.3). It cannot stand on the line of the head of an invocation.
+- A key `a.b` is the key `a` with a block of fields that holds the key `b` (section 39.4). In a map, `a` and `b` are both names.
 
 The values of a map have one type. The fields of a record can have different types.
 
@@ -1752,15 +1784,15 @@ The guard is evaluated first. If it is false, the operation is skipped: it does 
 
 ## 12.6. Environment variables
 
-`env` of `exec` is a map of the type `map[string]`. Its entries are added to the environment of the process, and an entry replaces a variable with the same name (operations.md, section 3.2).
+`env` of `exec` is a map of the type `map[string]`. Its entries are added to the environment of the process, and an entry replaces a variable with the same name (operations.md, section 3.2). The name of a variable is a key of the map, so it is written in quotes, or as an expression (section 11.2).
 
 ```rcl
 param environment: string
 
 exec ["deploy", "--all"]:
     env:
-        APP_ENV: environment
-        LOG_LEVEL: "info"
+        "APP_ENV": environment
+        "LOG_LEVEL": "info"
 ```
 
 ## 12.8. Descriptions
@@ -2567,7 +2599,6 @@ The syntax stage checks these constraints after the grammar.
 | Invocation | `when`, `description` and `output` at most once each, in the block and on the line together | `RCL1201`, at the second |
 | Caption | The next line of the source that is not a comment line holds an invocation, not a `match` step | `RCL1202`, at the opening quote of the caption |
 | Caption | The invocation has no `description` | `RCL1203`, at the word `description` |
-| Key of a block of fields | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
@@ -2579,10 +2610,12 @@ The syntax stage checks these constraints after the grammar.
 | Section | Exactly one `text`; at most one `each`, `when` and `separator` | `RCL1202`, at the name of the section, if `text` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Test | Exactly one `template` and one `expect`; at most one `input` | `RCL1202`, at the name of the test, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Path of an import, of a resource or of a template file; name of a test | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
-| Dotted keys of one block | Keys with the same first part stand next to each other, and the first part is not also a key of the block | `RCL1201`: at the first part of a dotted key that another entry separates from the earlier ones; at the second of a key and a dotted key with the same first part |
+| Dotted keys of one block | Keys with the same first part stand next to each other, and the first part is not also a key of the block that is written as an identifier | `RCL1201`: at the first part of a dotted key that another entry separates from the earlier ones; at the second of a key and a dotted key with the same first part |
 | `import` without `as` | The last part of the path, without `.rcl`, is an identifier and a name that a declaration can have | `RCL1202`, at the path |
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
+
+A key of a block of fields can be a string literal with insertions, or an expression in parentheses, in every block. The check decides if the block accepts such a key, because only the expected type says whether the block is a map (section 11.2). A key of a record with an insertion or in parentheses is therefore `RCL1204` of the check, not of the syntax.
 
 ---
 
@@ -2634,8 +2667,8 @@ exec "systemctl daemon-reload": when: changed, workdir: "/"
 - After the colon of a head, properties can follow on the same line, separated by commas. The line ends the invocation: a line indented further after it is the error `RCL1002`.
 - A property on the line is an argument, `when`, `description`, `output` without a type, or a dotted key (section 39.4). A later part adds `each`, `concurrency`, `maxFailures`, `sensitive`, `notify` and `forward`. The value of a property is an expression: `exec "nproc" as cpus: output: result.text`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
-- An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `env.PREFIX: "/opt/app"`.
-- A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: A: "1", B: "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
+- An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
+- A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
 
 Canonical form: one property on each line, in the order of the source.
 
@@ -2645,20 +2678,22 @@ Formatter: [format.md](format.md), sections 9.2 and 9.3.
 
 ```rcl
 # Canonical
-exec "make install":
-    env:
-        PREFIX: "/opt/app"
+package "nginx":
+    policy:
+        allowFail: true
 
 # Short
-exec "make install": env.PREFIX: "/opt/app"
+package "nginx": policy.allowFail: true
 ```
 
 - A key `a.b` in a block of fields, or among the properties of an invocation, is the key `a` with a block of fields that holds the key `b`. A dotted key can have more parts: `a.b.c` is `a` with a block that holds `b.c`. Every part is an identifier.
 - Several dotted keys with the same first part form one block, with their entries in the order of the source. The block stands where the first of them stands.
 - Dotted keys with the same first part stand next to each other. One that another entry separates from the earlier ones is the error `RCL1201`, at its first part. Arguments are evaluated in the order of the source, and the first error counts, so one block cannot keep the order of `env.A`, `workdir`, `env.B`.
-- A block that has `a` both as a key and as the first part of a dotted key is the error `RCL1201`, at the second of the two.
+- A block that has the identifier `a` both as a key and as the first part of a dotted key is the error `RCL1201`, at the second of the two. The syntax does not compare a key in quotes or in parentheses with a name: in a record, `"a"` and `a.b` bind the field `a` twice, which is `RCL2204` of the check (section 11.2).
 - The block that dotted keys form follows the rules of its place. A key that occurs twice in it is the error `RCL2204` of section 11.2, at the part that repeats it: `env.A` after `env.A` is the error at the second `A`.
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
+- A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, `a` and `b` are then names, each a key (section 11.2). In the same way `env.name: "1"` is `env` with a block that holds `name: "1"`, where `name` is a name of the program. A dotted key is never a member access: a member access as a key of a map is written in parentheses, `(a.b): v`.
+- A string key of a map has no dotted form. An environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the invocation.
 - Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy`, `using`, `args` or `outputs` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
 
@@ -2672,16 +2707,16 @@ Formatter: [format.md](format.md), section 9.4.
 # Canonical
 exec "make":
     workdir: "/opt/app"
-    env.LANG: "C"
+    env: "LANG": "C"
 
 exec "make install":
     workdir: "/opt/app"
-    env.LANG: "C"
+    env: "LANG": "C"
 
 # Short
 defaults for exec:
     workdir: "/opt/app"
-    env.LANG: "C"
+    env: "LANG": "C"
 
 exec "make"
 exec "make install"

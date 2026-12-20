@@ -21,7 +21,7 @@ cases:
       exec "systemctl restart nginx": when: name != "", workdir: "/"
 
       exec ["sh", "-c", "echo $$HOME"] as shell:
-          env: HOME: "/root", LANG: "C"
+          env: "HOME": "/root", "LANG": "C"
           output: string = result.text
 
       match name:
@@ -46,7 +46,7 @@ cases:
       exec "systemctl restart nginx": when: name != "", workdir: "/"
 
       exec ["sh", "-c", "echo $$HOME"] as shell:
-          env: HOME: "/root", LANG: "C"
+          env: "HOME": "/root", "LANG": "C"
           output: string = result.text
 
       match name:
@@ -523,24 +523,59 @@ cases:
     source: |
       exec "make install":
           env:
-              PREFIX: "/opt/app"
-              JOBS: "4"
+              "PREFIX": "/opt/app"
+              "JOBS": "4"
           output: string = result.text
     formatted: |
       exec "make install":
-          env: PREFIX: "/opt/app", JOBS: "4"
+          env: "PREFIX": "/opt/app", "JOBS": "4"
           output: string = result.text
   - name: nested block with four entries stays a block
     source: |
       exec "make install":
-          env: A: "1", B: "2", C: "3", D: "4"
+          env: "A": "1", "B": "2", "C": "3", "D": "4"
     formatted: |
       exec "make install":
           env:
-              A: "1"
-              B: "2"
-              C: "3"
-              D: "4"
+              "A": "1"
+              "B": "2"
+              "C": "3"
+              "D": "4"
+  - name: nested block with one key in quotes goes on the line of its key
+    source: |
+      exec "make install":
+          env:
+              "PREFIX": "/opt/app"
+    formatted: |
+      exec "make install":
+          env: "PREFIX": "/opt/app"
+  - name: nested block with one key in parentheses goes on the line of its key
+    source: |
+      exec "make install":
+          env:
+              (dir+"_BIN"):   "/opt/app/bin"
+    formatted: |
+      exec "make install":
+          env: (dir + "_BIN"): "/opt/app/bin"
+  - name: nested block with one key in quotes that does not fit stays a block
+    source: |
+      exec "make install":
+          env:
+              "CLASSPATH": "/opt/app/lib/core.jar:/opt/app/lib/extensions.jar:/opt/app/lib/plugins.jar:/opt/app/lib/tools.jar"
+    formatted: |
+      exec "make install":
+          env:
+              "CLASSPATH": "/opt/app/lib/core.jar:/opt/app/lib/extensions.jar:/opt/app/lib/plugins.jar:/opt/app/lib/tools.jar"
+  - name: nested block with one key in quotes in values goes on the line of its key
+    source: |
+      values:
+          settings:
+              "max-connections": 100
+          name: "web01"
+    formatted: |
+      values:
+          settings: "max-connections": 100
+          name: "web01"
   - name: block with a comment stays a block
     source: |
       values:
@@ -554,11 +589,18 @@ cases:
   # 9.4. S3: dotted keys
   - name: nested block with one entry becomes a dotted key
     source: |
+      deploy "app":
+          config:
+              port: 22
+    formatted: |
+      deploy "app": config.port: 22
+  - name: nested block of a map with one name becomes a dotted key
+    source: |
       exec "make install":
           env:
-              PREFIX: "/opt/app"
+              name: "/opt/app"
     formatted: |
-      exec "make install": env.PREFIX: "/opt/app"
+      exec "make install": env.name: "/opt/app"
   - name: chain of blocks with one entry
     source: |
       deploy "app":
@@ -574,14 +616,43 @@ cases:
               "my.var": "1"
     formatted: |
       exec "a":
-          env:
-              "my.var": "1"
-  - name: dotted keys with the same first part become one block
+          env: "my.var": "1"
+  - name: key in parentheses has no dotted form
     source: |
-      exec "a": env.A: "1", env.B: "2"
+      exec "a":
+          env:
+              (server.name): "1"
     formatted: |
       exec "a":
-          env: A: "1", B: "2"
+          env: (server.name): "1"
+  - name: keys in quotes and in parentheses stay as they are
+    source: |
+      exec "a":
+          env:
+              "A": "1"
+              'B': "2"
+              "C_$name": "3"
+              (prefix + "_D"): "4"
+    formatted: |
+      exec "a":
+          env:
+              "A": "1"
+              'B': "2"
+              "C_$name": "3"
+              (prefix + "_D"): "4"
+  - name: dotted key into a map stays as it is written
+    source: |
+      exec "a":
+          env.name: "1"
+          workdir: "/opt/app"
+    formatted: |
+      exec "a": env.name: "1", workdir: "/opt/app"
+  - name: dotted keys with the same first part become one block
+    source: |
+      deploy "a": config.host: "web01", config.port: 22
+    formatted: |
+      deploy "a":
+          config: host: "web01", port: 22
 
   # 9.5. S4: the prefix target
   - name: prefix target is removed
@@ -613,16 +684,24 @@ cases:
     source: |
       defaults for exec:
           env:
-              LANG: "C"
+              "LANG": "C"
           workdir: "/opt/app"
           okCodes: [0, 1]
           readOnly: true
     formatted: |
       defaults for exec:
-          env.LANG: "C"
+          env: "LANG": "C"
           workdir: "/opt/app"
           okCodes: [0, 1]
           readOnly: true
+  - name: entries of defaults with a dotted key
+    source: |
+      defaults for deploy:
+          config:
+              port: 22
+          workdir: "/opt/app"
+    formatted: |
+      defaults for deploy: config.port: 22, workdir: "/opt/app"
 
   # 9.7. S8: the alias of an import
   - name: default alias is left out
