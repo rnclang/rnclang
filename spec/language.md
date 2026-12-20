@@ -6,15 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, and the short forms S1 and S2. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
 
 It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 17; 22; 23; 28.8; 33; 39.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
-A construct of a later part is not in the grammar of this part. An implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added.
+A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. `import` and `match` steps are in the grammar, because the short forms S8 and S10 change them. A later part gives their meaning (sections 13.2 and 14.9). The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, policies, secrets, streams, the operation `file`, and the contracts of the standard functions. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, policies, secrets, streams, the operations `file` and `package`, `match` steps, groups, and the contracts of the standard functions. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -43,7 +43,7 @@ exec "make install":
 - A block has at least one line. A line that opens a block and is not followed by a line that is indented further is the error `RCL1002`, at the position after its colon.
 - Empty lines and lines that hold only a comment do not open, continue or close a block.
 
-The canonical text uses four spaces for each level (section 39.4).
+The canonical text uses four spaces for each level (section 39.10).
 
 ## 3.3. Identifiers
 
@@ -1561,6 +1561,7 @@ The expected type decides what the block is.
 - The values are evaluated in the order of the source. A map has no order of its own: its entries are traversed in the order of their keys ([values.md](values.md), section 8.2).
 - A key that occurs twice in one block is the error `RCL2204`, at the second key. An identifier and a string literal with the same text are the same key: `JOBS` and `"JOBS"`.
 - A block of fields can also stand on the line of its key: `env: PREFIX: "/opt/app", JOBS: "4"` (section 39.3). It cannot stand on the line of the head of an invocation.
+- A key `a.b` is the key `a` with a block of fields that holds the key `b` (section 39.4).
 
 The values of a map have one type. The fields of a record can have different types.
 
@@ -2511,7 +2512,7 @@ Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID
 | `ROOT` | The first word of the head of an invocation | The words of `VarWord` and `RootWord` |
 | `VAR` | The first word of a name in an expression | The words of `VarWord` |
 | `TID` | A type | The words of `VarWord` and `TypeWord` |
-| `ArgKey` | The name of an argument in the block or on the line of an invocation | The words of `PropertyWord` |
+| `ArgKey` | The name of an argument in the block or on the line of an invocation, and in `defaults` | The words of `PropertyWord` |
 
 The grammar lists the words. The lists hold the words of the whole language, also those whose constructs belong to a later part, so that a scenario of this part keeps its meaning when the parts are added.
 
@@ -2564,7 +2565,7 @@ The syntax stage checks these constraints after the grammar.
 | Construct | Constraint | Code and position |
 |---|---|---|
 | Invocation | `when`, `description` and `output` at most once each, in the block and on the line together | `RCL1201`, at the second |
-| Caption | The next line of the source that is not a comment line holds an invocation | `RCL1202`, at the opening quote of the caption |
+| Caption | The next line of the source that is not a comment line holds an invocation, not a `match` step | `RCL1202`, at the opening quote of the caption |
 | Caption | The invocation has no `description` | `RCL1203`, at the word `description` |
 | Key of a block of fields | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
@@ -2577,7 +2578,9 @@ The syntax stage checks these constraints after the grammar.
 | Template | Exactly one body: `text`, `data` or `source` | `RCL1202`, at the name of the template, if it has none; `RCL1203`, at the name of the template, if it has more |
 | Section | Exactly one `text`; at most one `each`, `when` and `separator` | `RCL1202`, at the name of the section, if `text` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Test | Exactly one `template` and one `expect`; at most one `input` | `RCL1202`, at the name of the test, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
-| Path of a resource or of a template file; name of a test | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
+| Path of an import, of a resource or of a template file; name of a test | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
+| Dotted keys of one block | Keys with the same first part stand next to each other, and the first part is not also a key of the block | `RCL1201`: at the first part of a dotted key that another entry separates from the earlier ones; at the second of a key and a dotted key with the same first part |
+| `import` without `as` | The last part of the path, without `.rcl`, is an identifier and a name that a declaration can have | `RCL1202`, at the path |
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
 
@@ -2588,9 +2591,12 @@ A word that the grammar reads as a structural property never falls back to the n
 ## 39.1. Rules for a short form
 
 1. A short form has one canonical form, and this chapter gives it. The checker turns the short form into the canonical form before anything else looks at it. The plan, a dry run, the events and the record of a run hold the canonical form only.
-2. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
+2. Each short form says which of the two forms the formatter prints, and when. The answer depends on the text alone, never on a setting. A later document, `format.md`, will hold these rules together with the rest of the canonical text.
+3. The linter can advise the short form where the formatter cannot choose it, because the choice needs types.
+4. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
+5. A short form must pay for itself on the real tasks. A form that saves two characters, or that serves a rare case, is not part of the language.
 
-Each short form says which of the two forms the formatter prints. The answer depends on the text alone, never on a setting. A later document, `format.md`, will hold these rules together with the rest of the canonical text.
+The short forms of this part are S1, S2, S3 and S6 to S10. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
 
 ## 39.2. S1: A caption is the description
 
@@ -2606,7 +2612,7 @@ exec "systemctl restart nginx"
 
 - A caption is a line that holds one string literal, in double or in single quotes, in the place of a step. It can have insertions: `"Restarting $unit"`.
 - The caption is the description of the invocation on the next line of the source that is not a comment line. Comment lines between a caption and its invocation do not separate the two. An empty line does.
-- A caption without such an invocation is the error `RCL1202`, at its opening quote: a caption before a `values` block, before the output of the scenario, before another caption, at the end of the file, and a caption that an empty line separates from its invocation.
+- The invocation is an operation or a module invocation. A caption without such an invocation is the error `RCL1202`, at its opening quote: a caption before a `values` block, a `match` step or a group, before the output of the scenario, before another caption, at the end of a sequence of steps such as the end of the file, and a caption that an empty line separates from its invocation.
 - An invocation with a caption and a `description` is the error `RCL1203`, at the word `description`.
 
 Canonical form: the property `description` with the literal as its value, as the first property of the invocation.
@@ -2626,10 +2632,10 @@ exec "systemctl daemon-reload": when: changed, workdir: "/"
 ```
 
 - After the colon of a head, properties can follow on the same line, separated by commas. The line ends the invocation: a line indented further after it is the error `RCL1002`.
-- A property on the line is an argument, `when`, `description`, or `output` without a type. Its value is an expression: `exec "nproc" as cpus: output: result.text`.
+- A property on the line is an argument, `when`, `description`, `output` without a type, or a dotted key (section 39.4). A later part adds `each`, `concurrency`, `maxFailures`, `sensitive`, `notify` and `forward`. The value of a property is an expression: `exec "nproc" as cpus: output: result.text`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
-- An argument whose value is a block of fields, such as `env`, cannot stand on the line. An invocation with one is written as a block.
-- A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, and `env: A: "1", B: "2"` in the block of an invocation (section 11.2). A block of fields on a line cannot hold another one.
+- An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `env.PREFIX: "/opt/app"`.
+- A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: A: "1", B: "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
 
 Canonical form: one property on each line, in the order of the source.
 
@@ -2637,17 +2643,170 @@ Formatter:
 
 - It prints an invocation on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form. A description that the formatter prints as a caption is not a property here. `output` without a type counts as a property. An invocation whose `output` has a type is printed as a block.
 - It prints a `values` block on one line when it has one to three entries, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form.
-- It prints a block of fields of an argument on one line when it has two or three entries, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form, also for a block with one entry.
-- A block that holds a comment line is always printed as a block: the comment keeps its line (section 39.4).
+- It prints a nested block of fields, such as the block of an argument, on one line when it has two or three entries, each of them can stand on the line, and the line is at most 100 columns long. It prints a nested block with one entry as a dotted key (section 39.4). Otherwise it prints the block form.
+- A block that holds a comment line is always printed as a block: the comment keeps its line (section 39.10).
 - A property or an entry can stand on the line if its value is an expression that stands on one line in the canonical text.
 - It never changes the order of properties.
 
-## 39.4. The canonical text
+## 39.4. S3: Dotted keys
+
+```rcl
+# Canonical
+exec "make install":
+    env:
+        PREFIX: "/opt/app"
+
+# Short
+exec "make install": env.PREFIX: "/opt/app"
+```
+
+- A key `a.b` in a block of fields, or among the properties of an invocation, is the key `a` with a block of fields that holds the key `b`. A dotted key can have more parts: `a.b.c` is `a` with a block that holds `b.c`. Every part is an identifier.
+- Several dotted keys with the same first part form one block, with their entries in the order of the source. The block stands where the first of them stands.
+- Dotted keys with the same first part stand next to each other. One that another entry separates from the earlier ones is the error `RCL1201`, at its first part. Arguments are evaluated in the order of the source, and the first error counts, so one block cannot keep the order of `env.A`, `workdir`, `env.B`.
+- A block that has `a` both as a key and as the first part of a dotted key is the error `RCL1201`, at the second of the two.
+- The block that dotted keys form follows the rules of its place. A key that occurs twice in it is the error `RCL2204` of section 11.2, at the part that repeats it: `env.A` after `env.A` is the error at the second `A`.
+- A key in quotes is never split: `"a.b": 1` is the key `a.b`.
+- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy`, `using`, `args` or `outputs` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
+- A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
+
+Canonical form: the nested blocks, in the order of the source.
+
+Formatter: prints a key whose value is a block of fields with exactly one entry as a dotted key, when both keys are identifiers, a dotted key can stand at that place, and the block holds no comment line. The rule applies again to the value of the entry, so a chain of such blocks is one dotted key: `config.server.port: 22`. A key in quotes, such as `"my.var"` of `env`, has no dotted form, so its block stays a block. So does the block of a key of `values`. A block with more entries follows section 39.3. A typed construction and an element of a list are not such blocks.
+
+## 39.5. S6: Defaults
+
+```rcl
+# Canonical
+exec "make":
+    workdir: "/opt/app"
+    env.LANG: "C"
+
+exec "make install":
+    workdir: "/opt/app"
+    env.LANG: "C"
+
+# Short
+defaults for exec:
+    workdir: "/opt/app"
+    env.LANG: "C"
+
+exec "make"
+exec "make install"
+```
+
+- `defaults for a, b:` stands among the declarations at the top of a scenario, or in a group of a later part. It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
+- `defaults:` without `for` holds policies only. It applies to every operation.
+- The entries take the forms of the properties of an invocation: one on each line, or all on the line of `defaults`, with dotted keys for a block: `defaults: policy.timeout: 30m`.
+- An invocation of a named operation in the scope, at any depth, gets every entry that it does not give itself. An inner `defaults` wins over an outer one, entry by entry. In one scope, `defaults for` wins over `defaults` without `for`.
+- An argument is one entry, also when its value is a block of fields: an invocation that gives `env` gets no part of `env` from `defaults`. Every policy is an entry of its own: an invocation that gives `policy.attempts` still gets `policy.timeout` from `defaults`.
+- `defaults` does not reach into an invoked module, and it does not apply to the invocation of a module that a file imports. An operation of a package counts as an operation, also when a module implements it.
+- A default is an expression, or a block of fields. It is checked where it stands and can read the names that are visible there. It is evaluated for each execution that takes it, as if it were written in the invocation.
+
+| Situation | Code | Position |
+|---|---|---|
+| A name after `for` is no operation | `RCL2004` | The name |
+| An entry that an operation of the list does not have, or an entry of `defaults` without `for` that is no policy | `RCL2202` | The name of the entry |
+| An entry of the wrong type for an operation of the list | The error of the argument (section 12.9) | The value |
+| One scope gives one entry to one operation twice: in one block, or in two blocks of the same kind | `RCL2204` | The second entry |
+
+Canonical form: the entries, written in each invocation, after its own properties.
+
+Formatter: prints what is written.
+
+## 39.6. S7: One item where a list is expected
+
+```rcl
+# Canonical
+package ["nginx"]
+
+# Short
+package "nginx"
+```
+
+- A contract can mark an argument of the type `list[T]` with `single: true` ([contracts/README.md](contracts/README.md)). Such an argument also accepts an expression of the type `T`. It means the list with that one element.
+- A value that is assignable to `list[T]` is the list. Any other value is checked against `T`: a value that does not fit is the error `RCL2301`, and a value that can be missing or null is `RCL2303` or `RCL2304`, at the value (section 4.10).
+- The rule holds for the marked argument only. It is no conversion of the language: a `string` is not assignable to a `list[string]` anywhere else (`RCL2301`).
+- Marked in the prelude: `names` of `package`, `groups` of `user`.
+
+Canonical form: a list literal with the value as its element.
+
+Formatter: prints what is written. The linter advises the short form for a list literal with one element.
+
+## 39.7. S8: The alias of an import
+
+```rcl
+# Canonical
+import "./lib/retention.rcl" as retention
+import "std/apt" as apt
+
+# Short
+import "./lib/retention.rcl"
+import "std/apt"
+```
+
+- Without `as`, the alias is the last part of the path, without `.rcl`.
+- If that is not an identifier, or is a name that a declaration cannot have (section 33.15), the alias must be written: `RCL1202`, at the path.
+
+Canonical form: the import with `as` and the alias.
+
+Formatter: leaves out an alias that equals the default.
+
+## 39.8. S9: The fields of an output, read through the result
+
+```rcl
+type Release:
+    version: string
+
+exec "app-release --json" as site:
+    output: json.decode[Release](result.stdout)
+
+# Canonical
+message site.output.version
+
+# Short
+message site.version
+```
+
+- If `x` is a result and `name` is not a field of the result, `x.name` means `x.output.name`. The presence and the type are those of the canonical form.
+- The fields of a result win. They are the common fields, which are a closed set (operations.md, section 1), and the result fields of the contract.
+- If the output has a field with the name of a result field, the short form reads the result field, and the linter says so.
+- A result without an output, and an output without a field `name`, make `x.name` the error `RCL2002`, at `name`.
+
+Canonical form: the read through `output`.
+
+Formatter: prints what is written, because the choice needs types. The linter advises the short form.
+
+## 39.9. S10: A case on one line
+
+```rcl
+param family: string
+
+# Canonical
+match family:
+    "debian":
+        message "Debian"
+    "redhat":
+        message "Red Hat"
+
+# Short
+match family:
+    "debian": message "Debian"
+    "redhat": message "Red Hat"
+```
+
+- A case of a `match` step whose body is one invocation can stand on the line of its patterns. The invocation can have properties on its line (section 39.3), and nothing below it: a line indented further after it is the error `RCL1002`.
+- The case holds an invocation only. A `values` block, a `match` step, a group or a caption on the line of the patterns is the error `RCL1101`, at its first token. `else` keeps its block.
+
+Canonical form: the case with the invocation as the only step of its block.
+
+Formatter: prints a case on one line when its body is one invocation without a caption and without a block, and the line is at most 100 columns long.
+
+## 39.10. The canonical text
 
 The formatter prints every source in one canonical text. Until `format.md` exists, these rules hold, and the cases of the stage `syntax` depend on no other rule:
 
 - A block is indented by four spaces more than the line that opens it.
-- One space separates the head of an invocation, its primary argument, `as` and the name after it. One space follows a colon and a comma. One space stands on each side of `=`, `==`, `!=`, `+`, `and` and `or`, and after `not`. No space stands inside parentheses and square brackets, before a colon, a comma or a `.`, or after a `.`.
+- One space separates the head of an invocation, its primary argument, `as` and the name after it, and the words of `import` and `defaults`. One space follows a colon and a comma. One space stands on each side of `=`, `==`, `!=`, `+`, `and` and `or`, and after `not`. No space stands inside parentheses and square brackets, before a colon, a comma or a `.`, or after a `.`.
 - A line has no spaces at its end. A line break is a line feed. The file ends with one line feed.
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
 - A comment on its own line keeps its line, with the indentation of its block.

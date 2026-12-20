@@ -45,6 +45,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `minItems` | The smallest length of a list argument |
 | `sensitive` | How the argument treats a sensitive value: `accept` keeps it protected, `expose` passes it on where it can be seen, `reject` or no key accepts none |
 | `literal` | How a string literal in the place of the argument is read: `command` as a command line ([language.md](../language.md), section 12.10). It belongs to an argument of the type `list[string]` |
+| `single` | `true` if the argument also accepts one value of the type `T` and means the list with that element ([language.md](../language.md), section 39.6). It belongs to an argument of the type `list[T]` |
 
 A value outside `enum`, `minimum`, `maximum` or `minItems` is the error `RCL4005`, at the value ([language.md](../language.md), section 12.9). For a list or a map, `sensitive` holds for every element. The keys of a map are always public.
 
