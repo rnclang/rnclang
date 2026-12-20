@@ -6,15 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions.
+The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, guards, repetition, groups, `match` steps, policies, hooks and handlers, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 17; 22; 23; 28.8; 33; 39; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 14 to 17; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
-A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. `import` and `match` steps are in the grammar, because the short forms S8 and S10 change them. A later part gives their meaning (sections 13.2 and 14.9). The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
+A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. `import` is in the grammar, because the short form S8 changes it. A later part gives its meaning (section 13.2). The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, policies, secrets, streams, the operations `file` and `package`, `match` steps and groups. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -1766,19 +1766,24 @@ exec:
 
 ## 12.5. Structural properties
 
-The block of an invocation holds arguments and structural properties. A structural property belongs to the language, not to the contract of the operation. This part has three:
+The block of an invocation holds arguments and structural properties. A structural property belongs to the language, not to the contract of the operation. This part has these:
 
 | Property | Meaning |
 |---|---|
-| `when` | The guard: the operation runs only if it is true |
+| `when` | The guard: the operation runs only if it is true (section 14.1) |
 | `description` | What the operation does, in words (section 12.8) |
-| `output` | The published output of the operation (section 16.5) |
+| `each` | Runs the operation once for every element of a collection (section 14.2) |
+| `concurrency`, `maxFailures` | How many iterations run at the same time, and after how many failures no further one starts (sections 15.4 and 15.5) |
+| `policy` | The policies (chapter 21) |
+| `notify` | The handlers that a change notifies (section 27.1) |
+| `on failure`, `always` | The hooks (section 27.3) |
+| `output`, `outputs` | The published output of the operation (sections 16.5 and 16.6) |
 
-A later part adds `each`, `concurrency`, `maxFailures`, `sensitive`, `using`, `always`, `policy`, `notify`, `args` and `outputs`. These words are never names of arguments in the block (section 33.12).
+A later part adds `sensitive`, `using` and `args`. These words are never names of arguments in the block (section 33.12).
 
-Each structural property occurs at most once. A second one is the error `RCL1201`, at the second.
+Each structural property occurs at most once. A second one is the error `RCL1201`, at the second. `output` and `outputs` exclude each other (section 16.6).
 
-`when`, `description` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
+`when`, `description`, `each`, `concurrency`, `maxFailures`, `notify` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
 
 The guard is evaluated first. If it is false, the operation is skipped: it does not run, and its other properties are not evaluated.
 
@@ -1987,11 +1992,471 @@ A tool prints the output when the run succeeds ([tool.md](tool.md)). A scenario 
 
 ---
 
+# 14. Guards and repetition
+
+## 14.1. Guards
+
+```rcl
+exec "id app" as account:
+    okCodes: [0, 1]
+
+exec "useradd --system app":
+    when: account.exitCode == 1
+```
+
+The guard `when` is evaluated first, before the description, the policies and the arguments. If it is false:
+
+- The operation does not run, and it is not tried.
+- Its description, policies and arguments are not evaluated.
+- A name after `as` gets a skipped result ([operations.md](operations.md), section 1.3).
+- The operation notifies no handler, and its hooks do not run.
+
+The guard is checked like every expression, also when a run never evaluates it. [execution.md](execution.md), section 2, gives the steps of one execution.
+
+## 14.2. Repeated operations
+
+An operation, a module invocation and a group can have `each`. The step then runs once for every element of a collection.
+
+```rcl
+param servers: list[string]
+
+message "Deploying to $server":
+    each: server in servers
+```
+
+The name of `each` is visible in the whole step, also in its primary argument and in properties that stand before `each`. Where `each` stands in the block does not matter.
+
+## 14.3. Repeated modules
+
+```rcl
+import "./retention.rcl"
+
+param directories: list[string]
+
+retention directory:
+    each: directory in directories
+    keep: 10
+```
+
+Every iteration is an invocation of its own, with its own arguments and its own result.
+
+## 14.4. Filtering
+
+```rcl
+type Entry:
+    path: string
+    kind: string
+
+param entries: list[Entry]
+
+file entry.path:
+    each: entry in entries
+    when: entry.kind == "file"
+    state: "absent"
+```
+
+The guard is evaluated for every element and can read the name of `each`. An element whose guard is false is skipped. The others run.
+
+## 14.5. Iteration over pipelines
+
+```rcl
+param releases: list[string]
+param keep: int = 5
+
+exec ["rm", "-r", "--", "/opt/app/releases/$release"]:
+    each: release in releases
+        |> sort
+        |> reverse
+        |> drop(keep)
+```
+
+The collection is evaluated once, before the first iteration.
+
+## 14.6. Index and key bindings
+
+```rcl
+param servers: list[string]
+param labels: map[string]
+
+message "$(index + 1): $server":
+    each: index, server in servers
+
+message "$key = $value":
+    each: key, value in labels
+```
+
+| Collection | One name | Two names |
+|---|---|---|
+| `list[T]` | The element | The index, an `int` that starts at 0, and the element |
+| `map[T]` | The value | The key, a `string`, and the value |
+
+A list is gone through in its order, a map in ascending order of its keys.
+
+## 14.7. Execution order
+
+A repeated step runs in this order:
+
+1. The collection is evaluated once, in the scope around the step. Then `concurrency` and `maxFailures`.
+2. For every element, a scope of its own binds the names of `each`.
+3. In that scope, the guard is evaluated, and the step runs as one execution.
+4. The results of the iterations make the result of the step.
+
+[execution.md](execution.md), section 5, defines repetition exactly: the order of work, the scheduling, and every field of the result.
+
+## 14.8. Repeated operation results
+
+```rcl
+param obsolete: list[string]
+
+file path as removed:
+    each: path in obsolete
+    state: "absent"
+
+    outputs:
+        path: path
+        changed: result.changed
+
+message "Processed $(len(removed.items)) files"
+```
+
+The name after `as` is bound to the result of the whole step. It is visible after the step. The output of each iteration is evaluated on its own.
+
+| Field | Value |
+|---|---|
+| `items` | The outputs of the iterations that succeeded, in the order of the collection |
+| `iterations` | The result of every iteration that was reached, in the order of the collection |
+| `changed` | The aggregate of the iterations (section 16.3) |
+| `failed` | Whether an iteration failed without being tolerated |
+| `skipped` | Whether every iteration was skipped |
+| `duration` | The time of the whole step |
+
+The result of a repeated step has `items` and `iterations` in the place of `output` and of the result fields of the contract. An iteration that was skipped or failed adds nothing to `items`, so the number of items says nothing about the number of changes. An empty collection gives a success with two empty lists.
+
+## 14.9. Choosing steps with match
+
+A `match` step runs the steps of one case. The cases follow the rules of section 8.9.
+
+```rcl
+import "./install-debian.rcl" as installDebian
+import "./install-redhat.rcl" as installRedhat
+
+param family: string
+param release: string
+
+match family as install:
+    "debian", "ubuntu":
+        installDebian release as done
+        output: done.output
+
+    "rhel", "rocky", "almalinux":
+        installRedhat release as done
+        output: done.output
+
+message "Installed $(install.output)"
+```
+
+Every module is imported with a path that is known before the run, and every case is checked, whichever case a run takes.
+
+- The subject is evaluated once, when the run reaches the step.
+- The steps of the chosen case run in their order. The other cases do not run and publish nothing.
+- Without `else`, a subject that equals no pattern fails the step with the error `RCL4010`, at the subject. Its outcome is `notStarted`.
+- Every case has its own scope. The names that it binds are private, and two cases can bind the same name.
+- A case can end with `output` or `outputs`. The outputs of all cases must have a common type (`RCL2301`).
+- The result of the step has the common result fields. `changed` and `failed` follow the rules of a group. `output` is the output of the chosen case. It is possibly missing if a case has no output.
+- A `match` step has no guard, no `each`, no policy and no hooks. A group around it gives it a guard, repetition and hooks.
+
+When no case should apply for some values, write a guard instead:
+
+```rcl
+param family: string
+
+exec "setenforce 0":
+    when: family == "redhat"
+    description: "Switching SELinux to permissive mode"
+```
+
+[execution.md](execution.md), section 7, defines the run of a `match` step.
+
+---
+
+# 15. Groups and concurrency
+
+## 15.1. Groups
+
+A group runs its steps as one step.
+
+```rcl
+param installed: bool
+param release: string
+
+group "Install the application":
+    when: not installed
+
+    steps:
+        exec ["install-app", release]
+        exec "systemctl enable app"
+        exec "systemctl start app"
+```
+
+- The name of a group is a string. It can have insertions, and it says what the group does: a group has no `description`.
+- `steps` holds the steps. A group has exactly one `steps` block.
+- A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, handlers, `on failure`, `always`, and `output` or `outputs`.
+- A group is a scope. The names that its steps bind are private to it.
+
+Groups can be nested. An inner group is a step of the outer one.
+
+## 15.2. Repeated groups
+
+```rcl
+import "./deploy.rcl"
+
+param servers: list[string]
+param release: string
+
+group "Deploy the servers":
+    each: server in servers
+
+    steps:
+        message "Deploying to $server"
+        deploy: host: server, release: release
+```
+
+Every iteration has its own names.
+
+## 15.3. Group-local values
+
+```rcl
+param servers: list[string]
+
+group "Check the servers":
+    each: server in servers
+
+    values:
+        endpoint: "https://$server/health"
+
+    steps:
+        http.check endpoint as health
+
+        values:
+            status: health.statusCode
+
+        message "Received $status"
+```
+
+The `values` blocks of a group are evaluated after the names of `each` are bound and the guard was found true. A `values` block among the steps can read the results of the steps before it.
+
+## 15.4. Concurrency
+
+```rcl
+import "./deploy.rcl"
+
+param servers: list[string]
+
+group "Deploy":
+    each: server in servers
+    concurrency: 5
+
+    steps:
+        deploy: host: server
+```
+
+`concurrency` is the largest number of iterations that run at the same time. It is an `int` of at least 1, and 1 without it. An iteration counts until all its work has ended, with its hooks and its handlers.
+
+A repeated operation is scheduled in the same way:
+
+```rcl
+param obsolete: list[string]
+
+file path:
+    each: path in obsolete
+    concurrency: 5
+    state: "absent"
+```
+
+An operation and a module invocation can have `concurrency` and `maxFailures` only together with `each`.
+
+In a group without `each`, `concurrency` above 1 lets the steps of the group run at the same time. The `values` blocks among the steps divide them into batches, and a step cannot read the result of another step of its own batch. [execution.md](execution.md), section 6, defines groups exactly, with these batches.
+
+## 15.5. Failure limits
+
+```rcl
+import "./deploy.rcl"
+
+param servers: list[string]
+
+group "Rolling deployment":
+    each: server in servers
+    concurrency: 3
+    maxFailures: 1
+
+    steps:
+        deploy: host: server
+```
+
+When `maxFailures` iterations have failed without being tolerated:
+
+- No further iteration starts.
+- The iterations that run go on to their end, unless the run is canceled.
+- The step fails.
+- The results of the iterations that ended stay in `iterations`.
+
+`maxFailures` is 1 without it. It decides what is scheduled. It does not turn a failure into a success.
+
+## 15.6. Group outputs
+
+```rcl
+param servers: list[string]
+
+group "Check the servers" as checks:
+    each: server in servers
+    concurrency: 10
+
+    steps:
+        http.check "https://$server/health" as health:
+            policy.allowFail: true
+
+    outputs:
+        host: server
+        healthy: health.succeeded
+```
+
+A repeated group publishes the outputs of the iterations that succeeded in the order of the collection: `checks.items`. The names inside the iterations stay private.
+
+## 15.7. Semantic equivalence
+
+The operation
+
+```rcl
+param obsolete: list[string]
+
+file path:
+    each: path in obsolete
+    concurrency: 3
+    state: "absent"
+```
+
+means the same as a group with that iteration and scheduling, with the operation as its only step. Both have the same result.
+
+## 15.8. Batches
+
+`concurrency` is a sliding window: a new iteration starts as soon as one has ended. Work in batches, with a check after every batch, goes over the batches that `chunk` makes.
+
+```rcl
+import "./update.rcl"
+
+param servers: list[string]
+
+group "Rolling update":
+    each: batch in chunk(servers, 2)
+
+    steps:
+        group "Batch":
+            each: server in batch
+            concurrency: 2
+
+            steps:
+                update: host: server
+
+        http.check "https://$(batch[0])/health"
+```
+
+The outer group has the concurrency 1, so the batches run one after the other. A batch that fails ends the run before the next batch starts.
+
+## 15.9. Policies of a group
+
+A group can have the policies `timeout` and `allowFail`. They mean what they mean for a module invocation ([execution.md](execution.md), section 6).
+
+```rcl
+param previous: string
+
+group "Upgrade":
+    policy:
+        timeout: 30m
+        allowFail: true
+
+    steps:
+        exec "app-upgrade --latest"
+        exec "systemctl restart app"
+
+    on failure:
+        exec ["app-upgrade", "--version", previous]
+        exec "systemctl restart app"
+
+message "The run goes on"
+```
+
+- With `allowFail: true`, a failure inside the group ends the group, its hooks run, and the run goes on with the next step. This is how several steps are rescued together.
+- With `timeout`, all steps of the group share one deadline. When it passes, the step that runs is ended, and the group fails with `RCL5003`.
+- Another policy on a group is the error `RCL2105`, at the name of the policy.
+
+---
+
 # 16. Results
 
 ## 16.1. Common result fields
 
-The result of an operation is a record. Every result has the common fields that operations.md, section 1, defines, such as `succeeded`, `failed`, `skipped` and `changed`. A contract adds the fields of its operation, such as `stdout`, `stderr` and `exitCode` of `exec`.
+The result of an operation is a record. Every result has the common fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | `string` | `"success"`, `"failed"` or `"skipped"` |
+| `outcome` | `string` | `"notStarted"`, `"completed"` or `"unknown"` |
+| `succeeded`, `failed`, `skipped` | `bool` | One of them is true, by `status` |
+| `changed` | `bool?` | Whether the operation changed something; null if it cannot tell |
+| `attempts` | `int` | How many tries were made |
+| `duration` | `duration` | The time that the operation took |
+| `error` | `Error?` | The failure |
+| `output` | The type of the output | The published output, possibly missing |
+
+[operations.md](operations.md), section 1, defines the result exactly: the order of the fields, their values, and the type `Error` with `code`, `name` and `message`.
+
+The common fields are a closed set for a language version. A later version of the language can add one; a package or a contract cannot. So a field of an output that is read through the result (section 39.8) keeps its meaning.
+
+## 16.2. Results of an operation
+
+A contract adds the fields of its operation after the common fields. `exec` adds `stdout`, `stderr`, `exitCode` and `text`. They are optional: a process that never started has none of them.
+
+| Field | Type |
+|---|---|
+| `stdout` | `string` |
+| `stderr` | `string` |
+| `exitCode` | `int?` |
+| `text` | `string` |
+
+The result of a module invocation has the common fields and the output that the module declares. The results of the steps inside the module stay private.
+
+## 16.3. The values of a result
+
+| Situation | `status` | `outcome` | `exitCode` | `changed` |
+|---|---|---|---|---|
+| A process ended with an accepted code | `success` | `completed` | The code | As the operation says |
+| A process ended with another code | `failed` | `completed` | The code | As the operation says |
+| A process could not start | `failed` | `notStarted` | null | `false` |
+| The connection was lost after the process was started | `failed` | `unknown` | null | null, unless something else tells |
+| The guard is false | `skipped` | `notStarted` | Missing | `false` |
+| The output cannot be evaluated | `failed` | `completed` | As the process gave it | As the operation gave it |
+
+`changed` of a process is null, because the engine cannot know what a program did, unless `readOnly: true` or `changedWhen` says it. An operation that only reads has `changed: false`.
+
+Several results, of tries, of iterations or of the steps of a group, make one value of `changed`:
+
+1. `true` if one of them changed something for certain.
+2. Otherwise null, if one of them is null.
+3. Otherwise `false`.
+
+In a dry run, `changed` has one more state: the value that only a run can give (dry-run.md, section 5).
+
+## 16.4. Accepted exit codes
+
+```rcl
+exec ["test", "-x", "/usr/sbin/nginx"] as check:
+    okCodes: [0, 1]
+
+exec "apt-get install --yes nginx":
+    when: check.exitCode == 1
+```
+
+`okCodes` applies only to a process that ended with an exit code.
 
 ## 16.5. Single output
 
@@ -2004,15 +2469,44 @@ An optional type stands before the value: `output: string = result.stdout`. The 
 
 `output` without a type can also stand on the line of the head: `exec "nproc" as cpus: output: result.text` (section 39.3).
 
+## 16.6. Multiple outputs
+
+```rcl
+exec "git rev-parse HEAD" as git:
+    outputs:
+        revision: result.text
+        code: result.exitCode
+```
+
+`outputs` is a short way to write an output that is a record. Each entry is a field of the record.
+
+- `output` and `outputs` exclude each other. The second of them is the error `RCL1203`.
+- An entry of `outputs` can be possibly missing. Its field is then optional in the output record.
+
 ## 16.7. The result binding
 
-`result` is the result of the operation itself. It can be used only in the `output` of the operation. Anywhere else it is the error `RCL2009`, at the name.
+`result` is the result of the operation itself. It can be used in these places of the operation only:
 
-The field `output` of a result holds the output of the operation, if it has one.
+- `output` and `outputs`;
+- the policies `changedWhen` and `failedWhen`;
+- the steps of its hooks, `on failure` and `always`.
+
+Anywhere else it is the error `RCL2009`, at the name.
+
+```rcl
+exec "app-status --json" as status:
+    output: json.decode[map[string]](result.stdout)
+
+message status.stdout
+```
+
+The field `output` of a result holds the output of the operation, if it has one. The other fields of the result stay readable next to it.
 
 ## 16.8. Publication rules
 
-The output is published after it has been evaluated. A failed or a skipped operation has no output.
+The output is published after it has been evaluated. A failed or a skipped operation has no output. The other fields of its result, such as `stderr` of a process that failed, stay readable.
+
+A step that reads an optional field needs a test of its presence, a fallback such as `??`, or a place where the checker knows that the field is present (section 16.9).
 
 ## 16.9. Result fields in the checker
 
@@ -2022,12 +2516,21 @@ The checker treats the optional fields of a result `x` as present in these place
 
 | Place | Present |
 |---|---|
-| A step that follows the operation in the same sequence, if the operation has no guard, and the output of the scenario | The optional fields of `x` |
-| `output` of the operation itself | The optional fields of `result` |
+| A step that follows the operation in the same sequence, if the operation has no guard and does not allow failure, and the output of the scenario | The optional fields of `x` |
+| `output` and `outputs` of the operation itself | The optional fields of `result` |
+| Where `x.succeeded` is known to be true (section 8.7) | The optional fields of `x` |
 
-Everywhere else they can be missing. This holds after an operation with a guard: it may have been skipped. A `values` block between two steps changes nothing: a step after it still follows the operation.
+Everywhere else they can be missing. This holds after an operation with a guard: it may have been skipped. It also holds after an operation with `allowFail`: it may have failed. A `values` block between two steps changes nothing: a step after it still follows the operation.
+
+The types do not change with the presence. `exitCode` of a process stays an `int?`.
+
+Where `x.failed` is known to be true, `x.error` is not null. No other test of a result narrows: `not x.failed`, `not x.skipped` and a comparison of `x.status` with a string tell nothing.
+
+These two tests work on the name that `as` binds, and on `result`. A value that holds a copy of a result, as `y` after `values:` with `y: x`, is an ordinary record: `y.succeeded` narrows nothing, and `y.stdout is present` works as for every optional field.
 
 A result has the field `output` only if its operation has an output. Reading `output` of another result is the error `RCL2002`, at the name of the field.
+
+[execution.md](execution.md), section 9, extends these rules to groups, module invocations, `match` steps, repeated steps and hooks.
 
 ---
 
@@ -2195,6 +2698,69 @@ The syntax is a fixed subset of the RE2 syntax, with the same meaning in every i
 A pattern is best written as a literal string in single quotes, where a backslash has no other meaning. The checker validates a pattern that is a constant (`RCL2310`, at the pattern). A pattern that is computed is validated when it is used (`RCL4011`, at the name of the function).
 
 A document in JSON or YAML is decoded, not matched (section 17.4).
+
+---
+
+# 21. Policies
+
+```rcl
+exec "make test" as tests:
+    description: "Running the tests"
+
+    policy:
+        timeout: 5m
+        attempts: 3
+        delay: 5s
+```
+
+`policy` says how long a step may take, how often it is tried, whether its failure ends the run, and when it counts as changed or failed.
+
+## 21.1. The policies
+
+There are six policies: `timeout`, `attempts`, `delay`, `allowFail`, `changedWhen` and `failedWhen`. [execution.md](execution.md), section 3.1, defines them in one table: their types, their values without the policy, their limits, and which steps can have them. An operation can have all six. A group and a module invocation can have `timeout` and `allowFail`.
+
+`attempts` counts the first try. The description of an operation is not a policy. It is a property of the operation (section 12.8).
+
+`defaults` gives policies to the operations of a scope: `defaults: policy.timeout: 30m` (section 39.5).
+
+## 21.2. Timeout
+
+Every operation has a deadline. Without the policy `timeout`, its contract gives the default, which is 10 minutes unless the contract says otherwise. The policy is a duration: a scenario cannot write "no deadline", and a long job gets a long deadline. A group and a module invocation have a deadline only with the policy.
+
+An operation has the earliest of its own deadline and the deadlines of the groups and invocations around it. The deadline covers all tries, the waits between them and the evaluation of the output ([execution.md](execution.md), section 3.5).
+
+## 21.3. Tries
+
+The author gives the number of tries and the wait between them. The engine decides whether a try that failed is made again:
+
+- A try whose outcome is `notStarted` or `completed` is made again.
+- A try whose outcome is `unknown` is made again only if the operation is safe to repeat: its contract says so, it only reads (`readOnly: true`, `probe`), or it has `creates` or `removes`. The engine cannot tell how far such a try got, and a process with an effect must not run twice unless the author says that this is safe.
+- An error of the scenario, such as an argument outside its limits or an output that cannot be evaluated, is never tried again. Neither is `fail`, a deadline that passed, or a cancellation.
+
+The tries belong to one execution. A try never changes the program. [execution.md](execution.md), section 3.2, gives the rule exactly.
+
+## 21.4. Tolerated failure
+
+```rcl
+exec "app-selftest" as check:
+    policy.allowFail: true
+
+message "The self test failed":
+    when: check.failed
+```
+
+A failure that `allowFail` tolerates does not end the run. The result keeps its status `failed` and its error.
+
+## 21.5. Conditions after a try
+
+```rcl
+exec "appctl update" as update:
+    policy:
+        changedWhen: result.stdout == "updated"
+        failedWhen: result.exitCode == 2
+```
+
+`changedWhen` and `failedWhen` can read `result`. They cannot turn a try without evidence, such as a program that was not found or an outcome that is unknown, into a success ([execution.md](execution.md), section 3.3).
 
 ---
 
@@ -2481,6 +3047,156 @@ A program that a tool builds from a scenario can contain its resources. A tool n
 
 ---
 
+# 27. Handlers and failures
+
+## 27.1. Handlers
+
+```rcl
+param mainConfig: string
+param appConfig: string
+
+handler reloadNginx:
+    exec "nginx -t"
+    exec "systemctl reload nginx"
+
+file "/etc/nginx/nginx.conf":
+    content: mainConfig
+    notify: reloadNginx
+
+file "/etc/nginx/conf.d/app.conf":
+    content: appConfig
+    notify: reloadNginx
+```
+
+A handler is declared among the declarations at the top of a file, or in a group. Its name is unique among the handlers of that scope (`RCL2006`, at the second name). Handlers have a name space of their own (section 28.8).
+
+`notify` stands in an operation or a module invocation. It names one handler, or a list of them in brackets. A name is looked up among the handlers of the scope of the step and of the scopes around it in the same file. Another name is the error `RCL2001`, at the name. A module does not see the handlers of its caller, and the caller does not see those of the module.
+
+A handler is notified when an execution of the notifying step succeeds and its `changed` is `true`. A step with `each` notifies for every iteration that changed something. `changed: false`, an unknown `changed` and a tolerated failure notify nothing.
+
+A handler runs at most once for one execution of the scope that declares it. A group with `each` executes its scope once for every iteration, and a module once for every invocation.
+
+A dry run predicts the handlers: one that a certain change notifies would run, and one whose notifying step has an unknown `changed` may run (dry-run.md, section 7).
+
+## 27.2. Handler ordering
+
+The handlers that were notified run at the end of their scope: after its last step, before its output is evaluated. They run only if the steps of the scope succeeded. A failure or a cancellation before the end leaves them out, and they are pending (section 27.7).
+
+Handlers run in the order of their first notification, one after the other. A handler that a handler notifies runs after those that are already waiting. In a group whose iterations run at the same time, the order of notifications is the order in which the notifying executions end.
+
+The steps of a handler see what the last step of its scope sees: the results of the steps are published, and a result that can be skipped can be missing. A result inside a handler is not visible outside it.
+
+A failure of a step of a handler is the failure of the scope, with the position of that step. The changes of the handlers count for the result of the scope.
+
+Handlers that notify each other in a cycle are the error `RCL2008`, at the name of the first handler in the source that is part of the cycle.
+
+## 27.3. Failure handling
+
+```rcl
+param release: string
+
+exec ["deploy", release] as deployment:
+    policy.attempts: 3
+
+    on failure:
+        message "The deployment failed"
+
+        exec "rollback":
+            when: result.outcome == "completed"
+
+    always:
+        exec "cleanup"
+```
+
+- `on failure` runs after all tries are over.
+- `result` is the result of the failed operation or group.
+- A recovery that succeeds does not undo the failure.
+
+The hooks are the means of recovery. There are no separate rescue blocks and no checkpoints:
+
+| Need | In Runcil |
+|---|---|
+| Rescue and cleanup for several steps | A group with `on failure` and `always` |
+| Rescue after which the run goes on | A group with `allowFail` and `on failure` (section 15.9) |
+| The old version of a file for a rollback | `file` with `backup`; the hook puts the copy back |
+| Rollback in phases | One group or module for each phase, each with its own `on failure` |
+
+```rcl
+param config: string
+
+fs.stat "/etc/nginx/nginx.conf" as before
+
+file "/etc/nginx/nginx.conf" as conf:
+    content: config
+    backup: "/etc/nginx/nginx.conf.bak"
+
+exec "systemctl restart nginx":
+    on failure:
+        exec "mv /etc/nginx/nginx.conf.bak /etc/nginx/nginx.conf":
+            when: conf.changed == true and before.output != null
+
+        exec "rm /etc/nginx/nginx.conf":
+            when: conf.changed == true and before.output == null
+
+        exec "systemctl restart nginx"
+```
+
+A backup is made only when a file that exists changes. The hook therefore puts the copy back only if the file was there before the run; a file that the run created is removed.
+
+[execution.md](execution.md), section 4, defines when the hooks run, what `result` is in them, and what a failure inside a hook means for the run.
+
+## 27.4. Lifecycle
+
+```mermaid
+flowchart TD
+    Start["Evaluate the guard"] --> Applicable{"True?"}
+    Applicable -->|No| Skip["Publish a skipped result"]
+    Applicable -->|Yes| Bind["Evaluate the description, the policies and the arguments"]
+    Bind --> Execute["Try the operation"]
+    Execute --> Result{"Outcome"}
+    Result -->|Failed| Again{"Try again?"}
+    Again -->|Yes| Execute
+    Again -->|No| Failure["Run on failure"]
+    Result -->|Succeeded| Transform["Evaluate changedWhen and the output"]
+    Transform --> Valid{"Evaluated?"}
+    Valid -->|No| Failure
+    Valid -->|Yes| Notify["Notify the handlers"]
+    Notify --> Cleanup["Run always"]
+    Failure --> Cleanup
+    Cleanup --> Publish["Publish the result"]
+```
+
+A failure of the binding runs the hooks without a try of the operation.
+
+## 27.5. Cancellation
+
+A cancellation starts no further step, ends the operations that run, and lets the hooks clean up for a limited time. The errors that were reported before stay. A skipped operation runs no hook.
+
+[execution.md](execution.md), section 8, defines cancellation: which operations get `RCL5004`, which hooks still run and for how long, and where the error of the run points.
+
+## 27.6. The first failure
+
+The first step that fails ends the run, unless `allowFail` tolerates its failure. No later step runs, and the error of the run is the error of that step. [operations.md](operations.md), section 6, gives the code and the position for every kind of failure. A hook does not let the run go on; it only runs before the end.
+
+## 27.7. Handlers that did not run
+
+A handler that was notified and did not run, because a step of its scope failed or the run was canceled, is pending. When its scope ends, the run reports it in an event `handler` with these fields (events.md):
+
+| Field | Value |
+|---|---|
+| `at` | The position of the name of the handler in its declaration |
+| `name` | The name of the handler |
+| `state` | `"pending"` |
+| `machine` | The machine of the target of the scope of the handler |
+
+A tool also lists the pending handlers, each with its machine, at the end of the run ([tool.md](tool.md)).
+
+A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). With the option, every handler counts as notified when its scope starts, in the order of the declarations of the scope. A handler then runs at the end of each execution of its scope by the rules of section 27.2, whether a step changed something or not.
+
+Handlers do not run after a failure, also not with the option: a restart in the middle of a change that failed can stop a service that ran.
+
+---
+
 # 28. Names
 
 ## 28.8. Name spaces
@@ -2489,18 +3205,19 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, values, results, the variables of `collect` and of a section, the parameters, values and sections of a template, and the predeclared `args`, `params`, `resources` and `result` | In expressions |
+| Values | Parameters, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, and the predeclared `args`, `params`, `resources` and `result` | In expressions |
 | Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream` | Where the grammar has `Type` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
 | Operations | The operations of the contracts | As the head of an invocation |
 | Templates | Declared templates | As the first argument of `render`, and after `template:` in a test |
+| Handlers | Declared handlers | After `notify:` (section 27.1) |
 
 Names in different name spaces do not collide. A value can be called `len`.
 
 Within one name space:
 
 - A name that is declared twice in one scope is the error `RCL2006`, at the second declaration.
-- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect` and a section of a template are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
+- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect`, a section of a template, a repeated step, a group, a case of a `match` step, a hook and a handler are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
 - Two scopes that do not contain each other, such as two cases of a `match`, can declare the same name.
 
 The predeclared names and the built-in types belong to the scope of the scenario. `param args: string` and `type list:` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
@@ -2596,7 +3313,10 @@ The syntax stage checks these constraints after the grammar.
 
 | Construct | Constraint | Code and position |
 |---|---|---|
-| Invocation | `when`, `description` and `output` at most once each, in the block and on the line together | `RCL1201`, at the second |
+| Invocation | `when`, `description`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `on failure`, `always`, `output` and `outputs` at most once each, in the block and on the line together | `RCL1201`, at the second |
+| Invocation, group, case | `output` and `outputs` exclude each other | `RCL1203`, at the second |
+| Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
+| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on failure`, `always`, `output` and `outputs` | `RCL1202`, at the name of the group, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Caption | The next line of the source that is not a comment line holds an invocation, not a `match` step | `RCL1202`, at the opening quote of the caption |
 | Caption | The invocation has no `description` | `RCL1203`, at the word `description` |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
@@ -2665,7 +3385,7 @@ exec "systemctl daemon-reload": when: changed, workdir: "/"
 ```
 
 - After the colon of a head, properties can follow on the same line, separated by commas. The line ends the invocation: a line indented further after it is the error `RCL1002`.
-- A property on the line is an argument, `when`, `description`, `output` without a type, or a dotted key (section 39.4). A later part adds `each`, `concurrency`, `maxFailures`, `sensitive`, `notify` and `forward`. The value of a property is an expression: `exec "nproc" as cpus: output: result.text`.
+- A property on the line is an argument, `when`, `description`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive` and `forward`. The value of a property is an expression: `exec "nproc" as cpus: output: result.text`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
@@ -2694,7 +3414,7 @@ package "nginx": policy.allowFail: true
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 - A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, `a` and `b` are then names, each a key (section 11.2). In the same way `env.name: "1"` is `env` with a block that holds `name: "1"`, where `name` is a name of the program. A dotted key is never a member access: a member access as a key of a map is written in parentheses, `(a.b): v`.
 - A string key of a map has no dotted form. An environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the invocation.
-- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy`, `using`, `args` or `outputs` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
+- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy` or `outputs`, and `using` or `args` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
 
 Canonical form: the nested blocks, in the order of the source.
@@ -2722,7 +3442,7 @@ exec "make"
 exec "make install"
 ```
 
-- `defaults for a, b:` stands among the declarations at the top of a scenario, or in a group of a later part. It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
+- `defaults for a, b:` stands among the declarations at the top of a scenario, or in a group (section 15.1). It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
 - `defaults:` without `for` holds policies only. It applies to every operation.
 - The entries take the forms of the properties of an invocation: one on each line, or all on the line of `defaults`, with dotted keys for a block: `defaults: policy.timeout: 30m`.
 - An invocation of a named operation in the scope, at any depth, gets every entry that it does not give itself. An inner `defaults` wins over an outer one, entry by entry. In one scope, `defaults for` wins over `defaults` without `for`.
@@ -2969,3 +3689,23 @@ values:
 ```
 
 The first value is a pipeline. The second is a block literal with two lines of text. A marker that ends its line makes a `BLOCK`, which takes the lines of its text, and a `BLOCK` is never continued (section 33.14, rules 10 and 11).
+
+## A.13. A hook against an argument
+
+```rcl
+exec "make install":
+    on failure:
+        message "The installation failed"
+```
+
+`on` is not a word of `PropertyWord`, so it can be the name of an argument. As an argument, a colon follows it: `on: value`. In a hook, the word `failure` follows it. The second token decides, and `on failure:` is always the hook.
+
+## A.14. The names of `each` on a line against the next property
+
+```rcl
+param labels: map[string]
+
+message "$key = $value": each: key, value in labels, when: key != "internal"
+```
+
+On the line of the head, a comma separates the properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property. A property always has a colon after its key, and the names of `each` never have one.

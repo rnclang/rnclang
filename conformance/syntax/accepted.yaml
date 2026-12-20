@@ -34,7 +34,6 @@ cases:
   - name: word before a parenthesized argument
     source: |
       retention (dir)
-  # Needs each, a later part (section 14.2).
   - name: membership inside repetition
     source: |
       a:
@@ -53,7 +52,6 @@ cases:
           b: x is null
           c: x has value
           d: x is list[string]?
-  # Needs handlers and hooks, a later part (sections 27.1 and 27.3).
   - name: handler and hooks hold values
     source: |
       handler h:

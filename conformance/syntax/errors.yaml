@@ -73,7 +73,6 @@ cases:
       param a: string = |
           text
     error: {code: RCL1101, at: "1:19"}
-  # Needs groups, a later part (section 15.1).
   - name: unknown property of a group
     source: |
       group "g":
@@ -103,7 +102,6 @@ cases:
           primary a: string
           primary b: string
     error: {code: RCL1201, at: "3:5"}
-  # Needs groups, a later part (section 15.1).
   - name: group without steps
     source: |
       group "g":
@@ -120,7 +118,6 @@ cases:
       template t:
           param a: int
     error: {code: RCL1202, at: "1:10"}
-  # Needs concurrency, a later part (section 15.4).
   - name: limit without repetition
     source: |
       a:
@@ -223,7 +220,6 @@ cases:
           a: match x:
               "a": 1
     error: {code: RCL1101, at: "2:15"}
-  # Needs groups, a later part (section 15.1).
   - name: description of a group
     source: |
       group "g":
@@ -285,7 +281,7 @@ cases:
           sensitive: |
               x
     error: {code: RCL1101, at: "2:16"}
-  # Needs sensitive, a later part (section 24.3). Needs groups (section 15.1).
+  # Needs sensitive, a later part (section 24.3).
   - name: sensitive on a group
     source: |
       group "g":

@@ -209,6 +209,13 @@ RCL2104:
     session type or a feature that the scenario uses
   at: the name of the operation or the session type, or the first word of the construct
 
+RCL2105:
+  name: CapabilityNotSupported
+  title: >-
+    A group or a module invocation has a policy that only an operation can
+    have
+  at: the name of the policy
+
 RCL2107:
   name: FileTooLarge
   title: >-
@@ -470,9 +477,19 @@ RCL5004:
   title: The run was canceled while the operation ran
   at: the operation
 
+RCL5005:
+  name: ConditionFailed
+  title: The condition "failedWhen" of an operation was true
+  at: the operation
+
 RCL5006:
   name: OperationFailed
   title: An operation failed in a way that has no code of its own
+  at: the operation
+
+RCL5007:
+  name: UnsupportedSystem
+  title: A state operation has no tool for the operating system of the machine
   at: the operation
 
 RCL5008:

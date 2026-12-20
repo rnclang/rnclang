@@ -402,6 +402,17 @@ def edit_diagnostics(text, read):
         "  title: A package is not available\n"
         "  at: the path of the import\n",
     )
+    # No policy needs a capability any more (design/spec-review.md, section
+    # 5.7), and a group has policies (finding C13).
+    text = replace(
+        text,
+        "  title: >-\n"
+        "    An operation does not have the capability that a policy needs, or a\n"
+        "    module invocation has a policy that only an operation can have\n",
+        "  title: >-\n"
+        "    A group or a module invocation has a policy that only an operation can\n"
+        "    have\n",
+    )
     text = replace(text, "parameters, record types, traits, templates, handlers or modules",
                    "parameters, record types, templates, handlers or modules")
     text = replace(text, "at: the head of the invocation, or the target of the include",
@@ -451,16 +462,16 @@ def edit_operations(text, read):
     text = replace(text, "`Status` and `Outcome` in gdx.md, section 16.1, are names for the type "
                    "`string` with the values above.",
                    "`status` and `outcome` are strings with the values above.")
-    text = replace(text, "if the invocation declares `output` or `outputs`. A declaration",
-                   "if the invocation declares `output`. A declaration")
-    text = replace(text, "Inside `output` and `outputs`, `result.output`", "Inside `output`, `result.output`")
+    text = replace(text, "The checker does not test the string on the other side.",
+                   "The checker does not test the string on the other side.\n\n"
+                   "The common fields, from `status` to `output`, are a closed set for a language "
+                   "version. A contract cannot add one; only a later version of the language can "
+                   "(gdx.md, section 16.1).")
     text = replace(text, "It can also be an argument of `json`, an element of a list or an argument of a module.",
                    "It can also be an element of a list.")
     text = replace(text, ". A failure of an extension has the code that the extension gives it |", " |")
     text = replace(text, "It is not normative, except for `fail`, where it is the text of the operation |",
                    "It is not normative |")
-    text = replace(text, "| The operation succeeded, and `output` or `outputs` cannot be evaluated |",
-                   "| The operation succeeded, and `output` cannot be evaluated |")
 
     # 3. exec: no standard input in slice 1, and the result field text.
     text = replace(text,
@@ -490,8 +501,6 @@ def edit_operations(text, read):
     text = replace(text, "None of them has an output.", "It has no output.")
 
     # 6. The end of a run
-    text = replace(text, "| The guard, the description, an argument, `output` or `outputs` of an operation;",
-                   "| The guard, the description, an argument or `output` of an operation;")
     text = cut(text, "`allowFail` lets a run go on", "---\n\n# 7. Failures")
 
     # 7. Failures: the codes of slice 1. Sections 8 and 9 belong to later parts.
@@ -499,6 +508,164 @@ def edit_operations(text, read):
     for code in ("5001", "5005", "5007", "5201", "5202", "5203", "5204", "5205"):
         text = replace(text, between(text, f"| `GDX{code}` |", "\n") + "\n", "")
     text = cut(text, "`readfile` on a path that does not exist", "A timeout and a cancellation")
+    return text
+
+
+POLICIES = """\
+| Policy | Type | Without it | Limits |
+|---|---|---|---|
+| `timeout` | `duration` | For an operation, the default deadline of its contract (section 3.5). For a group and a module invocation, no deadline | Above `0s` |
+| `attempts` | `int` | 1 | At least 1 |
+| `delay` | `duration` | `0s` | Not negative |
+| `allowFail` | `bool` | `false` | |
+| `changedWhen` | `bool` | The operation decides | |
+| `failedWhen` | `bool` | The operation decides | |
+"""
+
+TRIES = """\
+## 3.2. Tries
+
+`attempts` is the largest number of tries. After a try that failed, the operation is tried again if all of this holds:
+
+- Fewer than `attempts` tries were made.
+- The failure is a failure of the operation, and not one of the failures below that are never tried again.
+- The outcome of the try is `notStarted` or `completed`; or it is `unknown`, and the operation is safe to repeat.
+- The deadline has not passed, and the run is not canceled.
+
+An operation is safe to repeat if one of these holds:
+
+- Its contract has the capability `reconciliation` ([contracts/README.md](contracts/README.md)).
+- It has the argument `readOnly` with the value `true`.
+- It is a `probe`.
+- It has the argument `creates` or `removes`.
+
+The outcome `unknown` means that the engine cannot tell how far the try got. A process that may have changed something is not safe to repeat unless the author says so, with `readOnly`, `creates` or `removes`.
+
+These failures are never tried again:
+
+- A failure of the guard or of the binding.
+- `GDX5001`, the failure of the operation `fail`.
+- `GDX5003` when the deadline of the execution passed (section 3.5).
+- `GDX5004`, a cancellation (section 8).
+- `GDX5007`, a system that the operation does not support.
+- A machine whose key is not the expected one, and a login or a change of the user that the machine refuses (sessions.md).
+- `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
+
+Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
+
+"""
+
+DEADLINE = """\
+## 3.5. Deadline
+
+Every operation has a timeout: its policy `timeout`, or else the default deadline of its contract, the key `timeout` ([contracts/README.md](contracts/README.md)). A contract without the key gives 10 minutes. A contract with `timeout: none` gives no default: the operation has a deadline only if its step has the policy. The only such operations are `sleep`, which ends by itself, and `prompt` and `prompt.secret`, which wait for a person.
+
+The policy is always a duration. A scenario cannot write "no deadline": a long job gets a long deadline.
+
+A group and a module invocation have a timeout only if they have the policy `timeout`.
+
+The deadline of an execution is the moment when its guard was found true, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
+
+"""
+
+GROUP_POLICIES = """\
+A group can have the policies `timeout` and `allowFail` (section 3.1), with the meaning that they have for a module invocation.
+
+- With `allowFail: true`, a failure of the group is tolerated as a whole. The steps of the group end at the first failure, as in every sequence; the hooks of the group run; and the step after the group runs next (section 3.4).
+- With `timeout`, the group has a deadline for all its steps (section 3.5).
+
+A step inside the group can also allow its own failure; the group then goes on and can succeed.
+"""
+
+
+def edit_execution(text, read):
+    """Groups with policies (design/spec-review.md, finding C13), the six
+    policies and the default deadline of section 5.7, and no resumed run."""
+    text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
+                   "It belongs to [gdx.md](gdx.md), language version 1.")
+    text = replace(text, "[resume.md](resume.md) says what is different in a run that continues an "
+                   "earlier run from its record.\n", "")
+
+    # 2. A failure of a group.
+    text = replace(text, "A failure of its own arguments or defaults is a failure of the binding.\n",
+                   "A failure of its own arguments or defaults is a failure of the binding.\n\n"
+                   "For a group, a failure of its name, of a policy, or of `concurrency` or "
+                   "`maxFailures` is a failure of the binding. A failure of a `values` block, of "
+                   "a step, of a handler or of the output of the group is a failure of the "
+                   "operation (section 6).\n")
+
+    # 3.1. Six policies; a group has two of them.
+    text = replace(text, between(text, "| Policy | Type | Without it | Limits |", "\nA value outside"),
+                   POLICIES)
+    text = replace(text, "`policy` is a property of an operation and of a module invocation. "
+                   "A group and a `match` step have none.",
+                   "`policy` is a property of an operation, of a module invocation and of a group. "
+                   "A `match` step has none.")
+    text = replace(text, "| Policy | Operation | Module invocation |",
+                   "| Policy | Operation | Group, module invocation |")
+    text = replace(text, "| All others | Yes | No: `GDX2105`, at the name of the policy |",
+                   "| `attempts`, `delay`, `changedWhen`, `failedWhen` | Yes | No: `GDX2105`, "
+                   "at the name of the policy |")
+    text = replace(text, between(text, "A module is never run again by the engine", "With `each`, a policy"),
+                   "A group and a module are never tried again by the engine, and nothing judges "
+                   "their result from outside (gdx.md, section 13.12).\n\n")
+    text = replace(text, "its own tries and its own tolerance.\n",
+                   "its own tries and its own tolerance.\n\n"
+                   "An operation that does not give a policy can take it from `defaults` "
+                   "(gdx.md, section 39.5).\n")
+
+    # 3.2. The outcome of a try decides. The categories, the backoff and
+    # recovery are gone.
+    text = replace(text, between(text, "## 3.2. Tries\n", "In the result, `attempts` is"), TRIES)
+
+    # 3.4. No resumed runs.
+    text = replace(text, " In a resumed run it does not cover `GDX4013` and `GDX5401` either, also not on "
+                   "a module invocation around the step that failed (resume.md, sections 7.2 and 8.4).", "")
+
+    # 3.5. A default deadline for every operation.
+    text = replace(text, between(text, "## 3.5. Deadline\n", "When the deadline passes:"), DEADLINE)
+    text = replace(text, "The deadline of a module invocation holds for everything inside the module.",
+                   "The deadline of a group or of a module invocation holds for everything inside it.")
+    text = replace(text, "Inside the module this failure is not tolerated",
+                   "Inside the group or the module this failure is not tolerated")
+    text = replace(text, "The invocation fails with that error, and its own `allowFail` can cover it.",
+                   "The group or the invocation fails with that error, and its own `allowFail` "
+                   "can cover it.")
+    text = replace(text, "An operation has the earliest deadline of its own policy and of the invocations "
+                   "around it.",
+                   "An operation has the earliest of its own deadline and the deadlines of the groups "
+                   "and module invocations around it.")
+
+    # 6. Groups with policies.
+    text = replace(text, "Then the name of the group is evaluated, and for a group without `each` "
+                   "`concurrency` and `maxFailures`.",
+                   "Then the name of the group and its policies are evaluated, and for a group "
+                   "without `each` also `concurrency` and `maxFailures`.")
+    text = replace(text, between(text, "A group has no policy.", "Groups can be nested."),
+                   GROUP_POLICIES + "\n")
+    text = replace(text, "3. The steps run.\n",
+                   "3. The steps run, and then the handlers that they notified (gdx.md, section 27.2).\n")
+    text = replace(text, "if the guard, a value, a step or the output failed",
+                   "if the guard, a policy, a value, a step, a handler or the output failed")
+
+    # 8. Cancellation: handlers, and the deadline of a group.
+    text = replace(text, "- The run ends with the status `failed` and the error `GDX5004`.\n",
+                   "- The run ends with the status `failed` and the error `GDX5004`.\n"
+                   "- A handler that was notified and did not run is pending (gdx.md, section 27.7).\n")
+    text = replace(text, "after the deadline of an invocation around them has passed.",
+                   "after the deadline of a group or of a module invocation around them has passed.")
+
+    # 9 and 10.
+    text = replace(text, "if it has no guard and, for a module, does not allow failure.",
+                   "if it has no guard and does not allow failure.")
+    text = replace(text, "| A policy that a module invocation cannot have | `GDX2105` | The name of the policy |\n"
+                   "| `recovery: \"reconcile\"` without the capability | `GDX2105` | The word `recovery` |\n",
+                   "| A policy that a group or a module invocation cannot have | `GDX2105` | "
+                   "The name of the policy |\n")
+    text = replace(text, "`concurrency` and `maxFailures` on an operation without `each`, and a `policy` "
+                   "in a group, are errors of syntax (gdx.md, section 33).",
+                   "`concurrency` and `maxFailures` on an operation without `each` are errors of "
+                   "syntax (gdx.md, section 33.15).")
     return text
 
 
@@ -607,28 +774,21 @@ def note_cases(text, notes):
 # The cases that need a construct of a later part of gdx.md (language.md,
 # section 1, scope). The sections are those of gdx.md, which language.md keeps.
 LATER_ARGS = "Needs args, a later part (section 13.15)."
-LATER_GROUPS = "Needs groups, a later part (section 15.1)."
 LATER_SENSITIVE = "Needs sensitive, a later part (section 24.3)."
 LATER_SESSIONS = "Needs sessions, a later part (chapter 25)."
 LATER_SYNTAX = {
     "accepted.yaml": {
         "structural words as arguments": LATER_ARGS,
-        "membership inside repetition": "Needs each, a later part (section 14.2).",
-        "handler and hooks hold values": "Needs handlers and hooks, a later part (sections 27.1 and 27.3).",
         "session without settings": LATER_SESSIONS,
         "sensitive results": LATER_SENSITIVE,
         "sensitive as an ordinary argument": LATER_ARGS,
     },
     "errors.yaml": {
-        "unknown property of a group": LATER_GROUPS,
-        "group without steps": LATER_GROUPS,
-        "limit without repetition": "Needs concurrency, a later part (section 15.4).",
-        "description of a group": LATER_GROUPS,
         "session without a type": LATER_SESSIONS,
         "sensitive given twice": LATER_SENSITIVE,
         "sensitive with a block": LATER_SENSITIVE,
         "sensitive with a text block": LATER_SENSITIVE,
-        "sensitive on a group": LATER_SENSITIVE + " Needs groups (section 15.1).",
+        "sensitive on a group": LATER_SENSITIVE,
     },
 }
 
@@ -805,6 +965,19 @@ def edit_conformance_readme(text, read):
     run = replace(run, "for a network operation, see [conformance/README.md](conformance/README.md)",
                   "for a network operation, see below")
     run = rebase(run, "spec/README.md", "spec/conformance/README.md")
+    # Options of the program, and the events of a run (execution.md, section
+    # 8; language.md, section 27.7).
+    run = replace(run, "| `cancelAt` | The time on the clock of the case at which the run is canceled |\n",
+                  "| `cancelAt` | The time on the clock of the case at which the run is canceled |\n"
+                  "| `options` | Options of the program for the run, a list of strings, such as "
+                  "`--run-handlers` (command-line.md) |\n"
+                  "| `events` | Events that the run must report, in their order. See below |\n")
+    run = replace(run, "The steps of a hook are entries like all others.\n",
+                  "The steps of a hook are entries like all others.\n\n"
+                  "An entry of `events` is an event of the run, as `--events json` writes it "
+                  "(events.md), with `event` and the fields that the case compares. Only the "
+                  "events of the kinds that `events` names are compared: the run reports exactly "
+                  "these, in this order. A field that an entry does not have is not compared.\n")
     text = replace(
         text,
         "A script stands for the machines that a scenario works on. [The overview of\n"
@@ -1002,6 +1175,7 @@ MOVES = [
     ("spec/diagnostics.yaml", "spec/diagnostics.yaml", edit_diagnostics),
     ("spec/conformance/README.md", "conformance/README.md", edit_conformance_readme),
     ("spec/operations.md", "spec/operations.md", edit_operations),
+    ("spec/execution.md", "spec/execution.md", edit_execution),
     ("spec/contracts/functions.yaml", "spec/contracts/functions.yaml", edit_functions),
     ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
      edit_evaluate(outputs=11,

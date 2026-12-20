@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a type, an optional default and 
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses and cancellation. Later parts add secrets, dry runs, the inventory, handlers, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+The text is written in parts. This part has the commands `run`, `check`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. Later parts add secrets, dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
 
 ## Commands
 
@@ -152,7 +152,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--inventory`, `--limit` | Name the hosts of a run | A later part |
 | `--forks` | How many hosts of an inventory run at the same time | A later part |
 | `--max-failures` | After how many failed hosts of an inventory no new host starts | A later part |
-| `--run-handlers` | Makes every handler of the run count as notified | A later part |
+| `--run-handlers` | Makes every handler of the run count as notified | Section "Handlers that did not run" |
 | `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | A later part |
 
 `--help` and `--version` print to standard output, end with the status 0 and run nothing. With one of them, the arguments are not bound, so a required parameter that is missing is no error.
@@ -204,7 +204,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 | The `output` of the entry scenario | Standard output |
 | The help and the version | Standard output |
 | The text of `message` | Standard error |
-| Progress: the steps with a description and their status, and a summary at the end | Standard error |
+| Progress: the steps with a description and their status, the handlers that did not run, and a summary at the end | Standard error |
 | The error of a run that failed, and every error of the command line, of the arguments and of the check | Standard error |
 | The output of processes | Nowhere, unless `--verbose` is given |
 
@@ -213,6 +213,12 @@ A tool keeps the result of a scenario apart from what it tells a person.
 - The error of a failed run names its code and its position as `file:line:column`. The rest of that line, and the form of the progress, are the choice of the tool.
 - `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive.
 - `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, and the error of a failed run is its last event; no text follows it. A later part defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
+
+## Handlers that did not run
+
+A run that fails or is canceled can leave handlers that were notified and did not run ([language.md](language.md), section 27.7). At the end of such a run, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead.
+
+`--run-handlers` takes no value. With it, every handler of the run counts as notified when its scope starts, so it runs at the end of its scope if the steps of the scope succeed. A second run with the option performs the handlers that the first run left, together with every other handler of the scenario.
 
 ## Exit status
 
@@ -228,6 +234,6 @@ A program never ends with 3: its scenario passed the check before it was built. 
 
 ## Cancellation
 
-The first interrupt or termination signal (`SIGINT`, `SIGTERM`) cancels the run. So does a hang-up signal (`SIGHUP`), unless the program was started with this signal ignored: a run whose terminal went away ends in order. Hooks then have a limited time to clean up (execution.md, section 8, a later document). A second signal ends the cleanup at once. A time limit that the tool puts on the whole run cancels it in the same way.
+The first interrupt or termination signal (`SIGINT`, `SIGTERM`) cancels the run. So does a hang-up signal (`SIGHUP`), unless the program was started with this signal ignored: a run whose terminal went away ends in order. Hooks then have a limited time to clean up ([execution.md](execution.md), section 8). A second signal ends the cleanup at once. A time limit that the tool puts on the whole run cancels it in the same way.
 
 A canceled run ends with the status 1.
