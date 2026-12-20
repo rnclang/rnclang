@@ -134,8 +134,11 @@
         "minItems": {"$ref": "#/$defs/limits/properties/minItems"},
         "sensitive": {"enum": ["accept", "expose", "reject"]},
         "literal": {"enum": ["command", "script"]},
+        "utf8": {"const": true},
         "single": {"type": "boolean"}
       },
+      "if": {"required": ["utf8"]},
+      "then": {"properties": {"type": {"const": "bytes"}}},
       "not": {"required": ["required", "default"]}
     },
     "resultField": {
@@ -180,9 +183,12 @@
     },
     "command": {
       "type": "object",
+      "required": ["changed"],
       "additionalProperties": false,
       "properties": {
         "receiver": {"$ref": "#/$defs/name"},
+        "formOf": {"const": "exec"},
+        "changed": {"enum": [false, null, "computed"]},
         "primary": {"$ref": "#/$defs/name"},
         "arguments": {"$ref": "#/$defs/arguments"},
         "result": {

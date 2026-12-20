@@ -7,4 +7,4 @@ name: linux
 contracts:
   core:
     sessions: [local]
-    operations: [message, exec]
+    operations: [message, sleep, fail, exec, sh, probe]

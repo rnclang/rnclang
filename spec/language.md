@@ -6,9 +6,9 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, guards, repetition, groups, `match` steps, policies, hooks and handlers, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 14 to 17; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.7; 14 to 17; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
@@ -1842,6 +1842,8 @@ The rows do not exclude each other. An invocation with a primary argument that i
 
 A contract can limit an argument with `enum`, `minimum`, `maximum` and `minItems`. The checker tests a constant value against them. A computed value is tested when the operation is about to start. The operation then fails with the same code at the same position, and does not start.
 
+An argument of type `bytes` with `utf8: true` also accepts a `string`. Its value becomes the UTF-8 bytes of the string, without an added line feed. Other arguments of type `bytes` still require bytes.
+
 The position of `RCL2004` is the first part of the head with which the head is no longer the beginning of the name of an operation: `foo` in `foo.bar`, in `fs.foo` and in `exec.foo`. A head that is only the beginning of a name, such as `fs` alone, has the position of its first part.
 
 ## 12.10. Command lines
@@ -1925,7 +1927,7 @@ Some characters do something in a shell and nothing here. A line must not look a
 | `\|` `&` `;` `<` `>` `(` `)` | Error | Plain | Plain |
 | `$` `` ` `` `\` | Error | Error | Plain |
 
-A pipeline, a redirection or a variable of the environment needs a shell, which a later part provides. To give one of these characters to the program, write it between `'`.
+A pipeline, a redirection or a variable of the environment needs a shell (section 12.11). To give one of these characters to the program, write it between `'`.
 
 ```rcl
 exec "grep --count '^root:' /etc/passwd"
@@ -1963,6 +1965,148 @@ The plan holds the words, not the literal: each word as the sequence of its piec
 | `InDouble` | A character other than `"`, `$`, `` ` `` and `\` |
 
 A text that does not match `CommandLine` has an error of the table above: a quote that is not closed, or a character of a shell.
+
+## 12.11. Scripts
+
+The operation `sh` runs a shell script. A script can use pipelines, redirections or several commands.
+
+```rcl
+sh "pg_dump $database | gzip > $file"
+```
+
+A script is a string literal in the place of an argument whose contract allows one (`literal: script` in [contracts/README.md](contracts/README.md)). `script` of `sh` is such an argument. The checker prepares the script text and the variables for the shell.
+
+- The text of the script is the text of the literal after its escapes, with a reference to a variable in the place of every insertion.
+- Every insertion is a variable. The insertions of a literal are counted from 1 in the order of the source. Insertion `n` has the name `rcl_n`, and its value is the text of the inserted value (section 10.4).
+
+The script above has two variables, `rcl_1` with the value of `database` and `rcl_2` with the value of `file`, and this text:
+
+```text
+pg_dump "${rcl_1}" | gzip > "${rcl_2}"
+```
+
+Three things follow.
+
+- The text of the script is known before the run, and it is the same in every run. It is part of the plan. No value is ever a part of it.
+- The shell receives each value in a variable. During normal expansion a semicolon, a quote or `$(...)` in a value stays data.
+- The operation receives the variables in its argument `env`, after the entries that the invocation gives. A variable replaces an entry with the same name. The names `rcl_` with digits behind them belong to scripts.
+
+[operations.md](operations.md), section 3.7, defines the operation `sh` and its shell. `sh` has the arguments `env`, `stdin`, `workdir`, `readOnly` and `okCodes` of `exec`, and its result.
+
+### The reference
+
+A shell splits the content of a variable into words, unless quotes around it forbid that. The checker therefore writes the reference to fit the quotes of the shell around the insertion.
+
+It reads the text of the literal from its start and keeps a list of open contexts. The last one is the current context. At the start the list holds one context, `plain`.
+
+| Current context | In the text | Effect |
+|---|---|---|
+| `plain` | `\` and the character after it | Both are passed over |
+| `plain` | `'` | Opens `single` |
+| `plain` | `"` | Opens `double` |
+| `plain` | `#` at the start of a word | Opens `comment` |
+| `plain` | `(` | Opens `plain` |
+| `plain` | `)` | Closes the current context, unless it is the only one |
+| `plain` | `<<` | A here-document follows: see below |
+| `single` | `'` | Closes `single` |
+| `double` | `\` and the character after it | Both are passed over |
+| `double` | `"` | Closes `double` |
+| `double` | `$(` | Opens `plain` |
+| `comment` | A line feed | Closes `comment` |
+
+Every other character changes nothing. `#` is at the start of a word when it is the first character of the text, or when the character before it is white space or one of `;`, `&`, `|`, `(`, `)`, `<` and `>`.
+
+A character that is passed over has no effect of this table. It is not the `$` of `$(`, not a `<` of `<<`, and not the character before a `#`.
+
+| Context of the insertion | Reference | The shell |
+|---|---|---|
+| `plain` | `"${rcl_n}"` | Takes the value as one word, or as a part of the word that the text around it forms |
+| `double` | `${rcl_n}` | Takes the value as a part of the quoted text |
+| `single` | `'"${rcl_n}"'` | The same: the quotes end before the value and begin again after it |
+| `comment` | `${rcl_n}` | Reads nothing |
+
+In the first three contexts the result is one and the same. The value becomes a part of the word of the shell in which the insertion stands, exactly as it is. The shell does not split it and expands no pattern in it.
+
+```rcl
+sh "tar -czf $archive --directory=$root 'data files' \"logs of $name\""
+```
+
+```text
+tar -czf "${rcl_1}" --directory="${rcl_2}" 'data files' "logs of ${rcl_3}"
+```
+
+A dollar sign that the shell should read is written `$$`, as in every literal with insertions.
+
+```rcl
+sh "echo \"$$(date +%F): backup of $database done\" >> $$HOME/backup.log"
+```
+
+```text
+echo "$(date +%F): backup of ${rcl_1} done" >> $HOME/backup.log
+```
+
+### The forms of the literal
+
+| Literal | Insertions | Use |
+|---|---|---|
+| `"..."` | Yes | A script of one line |
+| `f\|` | Yes | A script of several lines |
+| `'...'`, `\|` | No | A script with many variables of its own. Values reach it through `env`, under names that the author chooses |
+| `>`, `f>` | As `\|` and `f\|` | The lines are joined with spaces first (section 10.8). A script rarely wants that |
+
+```rcl
+sh as dump:
+    script: f|
+        cd $backupDir
+        pg_dump $database | gzip > $database.sql.gz
+        ls -l $database.sql.gz
+
+    env:
+        "PGPASSWORD": databasePassword
+```
+
+```rcl
+sh:
+    script: |
+        for f in "$DIR"/*.log; do
+            gzip "$f"
+        done
+
+    env:
+        "DIR": logDir
+```
+
+The script is a string literal, or another constant expression (section 8.10). The value of a constant expression is the text of the script, and it has no variables. Every other expression is the error `RCL2208`: a script that is computed from values cannot be protected. A scenario that needs one writes the list, `exec ["sh", "-c", text]`, and answers for the text itself.
+
+### What the rule does not follow
+
+The rule knows the quotes, the backslash, the comments and the command substitution `$(...)` of a POSIX shell. It is not a parser of the shell.
+
+- **Fragments.** `$[...]` has no meaning in a script. On a line of a block literal it is the error `RCL2503`. In a string in quotes it is an error of syntax, as in every such string (`RCL1005`).
+- **Here-documents.** After the two characters `<<` in the context `plain`, the rule cannot tell the script from the text of the document. An insertion after them is the error `RCL2503`. A script with a here-document gets its values through `env`.
+- **A backslash before an insertion.** In the contexts `plain` and `double` a backslash would take the first character of the reference. An insertion directly after a backslash is the error `RCL2503`.
+- **Backticks.** A command substitution in backticks is not followed. An insertion inside it has the context around the backticks.
+- **Arithmetic.** Inside `$((...))` an insertion is in the context `plain`, and a shell does not accept the quotes of the reference there. Give the value to a variable of the script first: `n=$count; echo $$((n + 1))`.
+- **Other languages.** Text that the script hands to another interpreter is a script of that interpreter: an `awk` program, the argument of `eval`, a command for `ssh`. A value that is inserted there is one word for the shell and still text of the other language.
+
+The checker fixes the text of the outer script. A command in that script can still interpret its arguments as source code.
+
+### Sensitive values
+
+An insertion of a script is an exposing sink (section 24.4): a sensitive value needs `expose`. The value reaches the shell privately, as a variable. But a script usually passes an inserted value on as an argument of a program, and there other users of the machine can see it.
+
+An author can pass a sensitive value directly through `env` or `stdin`. The rules of section 24 belong to a later part.
+
+### Diagnostics of a script
+
+| Situation | Code | Position |
+|---|---|---|
+| An insertion directly after a backslash, in the contexts `plain` and `double` | `RCL2503` | The dollar sign of the insertion |
+| An insertion after a here-document operator | `RCL2503` | The dollar sign of the insertion |
+| `$[...]` | `RCL2503` | The dollar sign of the insertion |
+| An insertion whose type is not a scalar, or whose value can be null or missing | As in every string (section 10.4) | The expression |
+| A sensitive insertion without `expose` | `RCL2401` | The expression of the insertion |
+| A script that is neither a string literal nor a constant expression | `RCL2208` | The first name or call that is not constant |
 
 ## 12.12. The target
 
@@ -2414,7 +2558,7 @@ The common fields are a closed set for a language version. A later version of th
 
 ## 16.2. Results of an operation
 
-A contract adds the fields of its operation after the common fields. `exec` adds `stdout`, `stderr`, `exitCode` and `text`. They are optional: a process that never started has none of them.
+A contract adds the fields of its operation after the common fields. `exec` and `sh` add `stdout`, `stderr`, `exitCode` and `text`. A `probe` also adds `ok`. They are optional: a process that never started has none of them.
 
 | Field | Type |
 |---|---|
@@ -2520,7 +2664,9 @@ The checker treats the optional fields of a result `x` as present in these place
 | `output` and `outputs` of the operation itself | The optional fields of `result` |
 | Where `x.succeeded` is known to be true (section 8.7) | The optional fields of `x` |
 
-Everywhere else they can be missing. This holds after an operation with a guard: it may have been skipped. It also holds after an operation with `allowFail`: it may have failed. A `values` block between two steps changes nothing: a step after it still follows the operation.
+For this rule, `creates` or `removes` on `exec` or `probe` counts as a guard ([operations.md](operations.md), section 3.6).
+
+Everywhere else they can be missing. This holds after an operation with a guard because it may have been skipped. It also holds after an operation with `allowFail`: it may have failed. A `values` block between two steps changes nothing: a step after it still follows the operation.
 
 The types do not change with the presence. `exitCode` of a process stays an `int?`.
 

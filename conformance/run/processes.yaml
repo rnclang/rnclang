@@ -1,0 +1,225 @@
+# Operations on the clock and the machine of a case (operations.md).
+cases:
+  - name: a sleep beyond the normal deadline finishes on the clock of the case
+    source: |
+      sleep 20m as nap
+
+      output: nap.changed
+    world: []
+    status: success
+    output: false
+    calls:
+      - operation: sleep
+        args: {duration: {"$duration": "20m"}}
+
+  - name: a sleep with a shorter deadline ends at the deadline
+    source: |
+      sleep 20m:
+          policy.timeout: 2m
+
+      message "after"
+    world: []
+    status: failed
+    error: {code: RCL5003, at: "1:1"}
+    calls:
+      - operation: sleep
+        args: {duration: {"$duration": "20m"}}
+
+  - name: a canceled sleep ends the run
+    source: |
+      sleep 20m
+    world: []
+    cancelAt: {"$duration": "1s"}
+    status: failed
+    error: {code: RCL5004, at: "1:1"}
+    calls:
+      - operation: sleep
+        args: {duration: {"$duration": "20m"}}
+
+  - name: fail keeps its message and never retries
+    source: |
+      fail "no host selected":
+          policy.attempts: 3
+    world: []
+    status: failed
+    error: {code: RCL5001, at: "1:1", message: "no host selected"}
+    calls:
+      - operation: fail
+        args: {text: "no host selected"}
+
+  - name: a probe of a program that exits with zero
+    source: |
+      probe "id -u app" as account
+
+      output:
+          ok: account.ok
+          uid: account.text
+          changed: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u", "app"]}
+        result: {exitCode: 0, stdout: "501\n", stderr: ""}
+    status: success
+    output: {ok: true, uid: "501", changed: false}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u", "app"]}
+
+  - name: a nonzero probe result does not fail the run
+    source: |
+      probe ["lookup", "app"] as lookup
+
+      output:
+          ok: lookup.ok
+          status: lookup.status
+          code: lookup.exitCode
+          changed: lookup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["lookup", "app"]}
+        result: {exitCode: 127, stdout: "", stderr: "no account"}
+    status: success
+    output: {ok: false, status: "success", code: 127, changed: false}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["lookup", "app"]}
+
+  - name: a missing program fails the probe
+    source: |
+      probe "lookup app"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["lookup", "app"]}
+        failure: {code: RCL5102}
+    status: failed
+    error: {code: RCL5102, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["lookup", "app"]}
+
+  - name: exec encodes text as UTF-8 without a line feed
+    source: |
+      exec "cat" as echo:
+          stdin: "café"
+
+      output: echo.stdout
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat"], stdin: {"$bytes": "Y2Fmw6k="}}
+        result: {exitCode: 0, stdout: "café", stderr: ""}
+    status: success
+    output: "café"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat"], stdin: {"$bytes": "Y2Fmw6k="}}
+
+  - name: exec passes binary input unchanged
+    source: |
+      exec "count" as count:
+          stdin: base64.decode("AP8=")
+
+      output: count.text
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["count"], stdin: {"$bytes": "AP8="}}
+        result: {exitCode: 0, stdout: "2\n", stderr: ""}
+    status: success
+    output: "2"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["count"], stdin: {"$bytes": "AP8="}}
+
+  - name: creates skips before testing removes and leaves text missing
+    source: |
+      exec "restore" as restore:
+          creates: "/srv/ready"
+          removes: "/srv/backup"
+
+      output:
+          status: restore.status
+          text: restore.text ?? "none"
+          changed: restore.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/ready"}
+        result: {output: {name: "ready", path: "/srv/ready", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+    status: success
+    output: {status: "skipped", text: "none", changed: false}
+    calls: []
+
+  - name: removes skips when the path is missing
+    source: |
+      exec "restore" as restore:
+          removes: "/srv/backup"
+
+          always:
+              message "finished"
+
+      output: restore.status
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/backup"}
+        result: {output: null}
+    status: success
+    output: "skipped"
+    calls: []
+
+  - name: creates and removes allow the command in order
+    source: |
+      exec "restore":
+          creates: "/srv/ready"
+          removes: "/srv/backup"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/ready"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/backup"}
+        result: {output: {name: "backup", path: "/srv/backup", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restore"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["restore"]}
+
+  - name: sh numbers substitutions and overrides matching environment entries
+    source: |
+      param note: string = "a b"
+
+      sh "echo $note \"to $note\"":
+          env: "rcl_1": "old"
+          stdin: "hello"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", 'echo "${rcl_1}" "to ${rcl_2}"']
+          env: {"$map": {rcl_1: "a b", rcl_2: "a b"}}
+          stdin: "hello"
+        result: {exitCode: 0, stdout: "a b to a b\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", 'echo "${rcl_1}" "to ${rcl_2}"']
+          env: {"$map": {rcl_1: "a b", rcl_2: "a b"}}
+          stdin: "hello"

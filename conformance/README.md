@@ -122,6 +122,9 @@ Rules:
 - `calls` lists every operation that started, also `message`, `sleep` and `fail`. An operation that was skipped is not listed. Neither is one that a resumed run took from the record.
 - A composed operation, such as `facts` or `package`, has one entry in `calls`. The calls of `host` that it makes are answered by entries of `world` and are not listed in `calls`.
 - An invocation of `sh` is an `exec` (operations.md, section 3.7). In `world` and in `calls` it is an entry of `exec`, with the `cmd` and the `env` of that section. A command line is the list of its words.
+- A `probe` also uses `exec` in `world` and `calls`. The engine accepts every exit code and computes `ok` (operations.md, section 3.8).
+- A process receives `stdin` as bytes. The case uses `$bytes` for binary input and may write UTF-8 input as a string.
+- The path checks of `creates` and `removes` use `fs.stat` in `world`. The checks are absent from `calls`, even when they skip the process.
 - The `duration` of a result is never part of a case.
 - A stream (network.md, section 10) is read by the operation that takes it. If its file is on the machine of that operation, the argument of `world` is `{$stream: {file: …}}` and the machine reads the file itself. Otherwise the engine reads the stream through `fs.open` of the machine of the file, and the argument is the content that it read. `fs.stream` itself makes no call of `host`; its entry in `calls` has no `machine` when its session is not open yet.
 
