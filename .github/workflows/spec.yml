@@ -103,6 +103,25 @@ jobs:
       - name: Check spec/grammar.ebnf
         run: python3 tools/ebnf_check.py
 
+  grammar-review:
+    name: No source has two parses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Parse the cases and the fenced blocks
+        run: python3 tools/grammar_review.py
+
   cases:
     name: Conformance cases are well-formed
     runs-on: ubuntu-latest

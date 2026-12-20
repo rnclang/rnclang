@@ -44,6 +44,7 @@ python3 tools/check_yaml.py
 python3 tools/check_words.py
 python3 tools/check_diagnostics.py
 python3 tools/ebnf_check.py
+python3 tools/grammar_review.py
 python3 tools/check_cases.py
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
@@ -60,6 +61,10 @@ python3 tools/port.py --godexer ../godexer --check
   and every code of the file is named by such a document.
 - `ebnf_check.py`: every name that `spec/grammar.ebnf` uses is defined, and
   every production is used.
+- `grammar_review.py`: no source of a case and no fenced `rcl` block has two
+  parses by `spec/grammar.ebnf`, and every case source of this part has one
+  (`spec/language.md`, appendix A). `--verbose` lists the sources that need
+  not parse and do not.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position.
 - `check_contracts.py`: every contract file and every profile validates

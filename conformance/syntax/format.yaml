@@ -458,15 +458,6 @@ cases:
           description: "Restarting " + unit
     formatted: |
       exec "a": description: "Restarting " + unit
-  - name: description in a block literal stays a property
-    source: |
-      exec "a":
-          description: |
-              Restarting
-    formatted: |
-      exec "a":
-          description: |
-              Restarting
 
   # 9.2. S2: properties on the line of the head
   - name: three properties go on the line

@@ -339,6 +339,12 @@ cases:
       "x" + y
       a
     error: {code: RCL1101, at: "1:5"}
+  - name: block literal as a description
+    source: |
+      exec "a":
+          description: |
+              Restarting
+    error: {code: RCL1101, at: "2:18"}
 
   # Constraints
   - name: property given twice

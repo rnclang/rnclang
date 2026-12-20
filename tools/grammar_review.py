@@ -1,0 +1,888 @@
+#!/usr/bin/env python3
+"""Review the grammar for ambiguity.
+
+The script reads spec/grammar.ebnf and parses sources with a chart parser
+that keeps every parse. A source with more than one parse is an error: the
+script reports the smallest part of it that has two, and both readings.
+language.md, appendix A, explains the places where a contextual token class
+or a token decides between two readings.
+
+The scanner makes the tokens of language.md, sections 33.13 and 33.14. The
+productions of tokens, from ID to the end of the grammar, are not parsed:
+the scanner applies them. An insertion $(...) of a string, and an insertion
+of a block literal with f or of a template file, is parsed as an Expr of
+its own.
+
+The sources are:
+
+- the sources and canonical texts of the syntax cases without an error;
+- the sources and the .rcl and .rclt files of the check cases;
+- the fenced rcl blocks of the Markdown files of spec/, std/ and
+  conformance/.
+
+A case source that does not parse is an error too, because the case says
+that the source is valid. A case that a comment of its file marks as
+needing a later part (language.md, "Scope of this part") and a fenced block
+need not parse: a fenced block can show a part of a file. They are counted,
+and listed with --verbose.
+
+Usage: grammar_review.py [--verbose] [root]
+"""
+
+import argparse
+import re
+import sys
+import threading
+from pathlib import Path
+
+from check_yaml import load
+from ebnf_check import tokenize as ebnf_tokens
+
+
+# ---------------------------------------------------------------------------
+# The grammar
+
+class Node:
+    """A node of a definition: kind, children and text."""
+
+    def __init__(self, kind, children=(), text=None):
+        self.kind = kind
+        self.children = list(children)
+        self.text = text
+
+    def __str__(self):
+        if self.kind == "name":
+            return self.text
+        if self.kind == "string":
+            return f'"{self.text}"'
+        if self.kind in ("opt", "star", "plus"):
+            inner = self.children[0]
+            inner_text = str(inner)
+            if inner.kind in ("seq", "alt"):
+                inner_text = f"({inner_text})"
+            return inner_text + {"opt": "?", "star": "*", "plus": "+"}[self.kind]
+        if self.kind == "minus":
+            return f"{self.children[0]} - {self.children[1]}"
+        if self.kind == "seq":
+            return " ".join(str(c) if c.kind != "alt" else f"({c})" for c in self.children)
+        if self.kind == "alt":
+            return " | ".join(str(c) for c in self.children)
+        return self.text or self.kind
+
+
+class GrammarParser:
+    """Build the definitions of grammar.ebnf as trees."""
+
+    def __init__(self, text):
+        self.tokens, self.marked = ebnf_tokens(text)
+        self.at = 0
+
+    def peek(self, offset=0):
+        index = self.at + offset
+        return self.tokens[index] if index < len(self.tokens) else ("end", "", 0)
+
+    def is_op(self, value, offset=0):
+        return self.peek(offset)[:2] == ("op", value)
+
+    def starts_production(self):
+        return self.peek()[0] == "name" and self.is_op("=", 1)
+
+    def productions(self):
+        out = {}
+        while self.peek()[0] != "end":
+            name = self.peek()[1]
+            self.at += 2
+            out[name] = self.alternatives()
+        return out
+
+    def alternatives(self):
+        alts = [self.sequence()]
+        while self.is_op("|"):
+            self.at += 1
+            alts.append(self.sequence())
+        return alts[0] if len(alts) == 1 else Node("alt", alts)
+
+    def sequence(self):
+        terms = []
+        while True:
+            kind, value, _ = self.peek()
+            if kind == "end" or (kind == "op" and value in "|)") or self.starts_production():
+                break
+            terms.append(self.term())
+        return terms[0] if len(terms) == 1 else Node("seq", terms)
+
+    def term(self):
+        node = self.factor()
+        while self.peek()[:2] in (("op", "?"), ("op", "*"), ("op", "+")):
+            node = Node({"?": "opt", "*": "star", "+": "plus"}[self.peek()[1]], [node])
+            self.at += 1
+        if self.is_op("-"):
+            self.at += 1
+            node = Node("minus", [node, self.factor()])
+        return node
+
+    def factor(self):
+        kind, value, _ = self.peek()
+        self.at += 1
+        if kind == "name":
+            return Node("name", text=value)
+        if kind == "string":
+            if self.peek()[0] == "range":
+                self.at += 2
+                return Node("range", text=value)
+            return Node("string", text=value[1:-1])
+        if kind == "code":
+            return Node("code", text=value)
+        if (kind, value) == ("op", "("):
+            node = self.alternatives()
+            self.at += 1
+            return node
+        raise ValueError(f"unexpected {value!r} in the grammar")
+
+
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+TOKEN_KINDS = {"ID", "NUM", "DUR", "STR", "RAW"}
+
+
+class Grammar:
+    """The productions of the tokens, as rules of plain BNF.
+
+    A terminal is a tuple: ("kind", K) for a token of the kind K, ("lit", T)
+    for a token with the text T, and ("class", name, words) for an
+    identifier that is not one of the words. A nonterminal is a string.
+    Each ?, * and + gets a nonterminal of its own, whose name is the EBNF
+    text that it stands for.
+    """
+
+    def __init__(self, text):
+        parser = GrammarParser(text)
+        self.definitions = parser.productions()
+        self.scanner = set(parser.marked.get("scanner", []))
+        self.rules = []
+        self.by_lhs = {}
+        self.literals = set()
+        self.made = {}
+        self.queue = []
+        for start in ("File", "Expr"):
+            self.nonterminal(start)
+        while self.queue:
+            name, node = self.queue.pop()
+            for alternative in (node.children if node.kind == "alt" else [node]):
+                self.add(name, self.symbols(alternative))
+        self.nullable = self.find_nullable()
+
+    def words(self, node):
+        """The words of a node that lists words, such as VarWord."""
+        if node.kind == "string":
+            return {node.text}
+        if node.kind == "alt":
+            return set().union(*(self.words(c) for c in node.children))
+        if node.kind == "name":
+            return self.words(self.definitions[node.text])
+        raise ValueError(f"not a list of words: {node}")
+
+    def token_class(self, name):
+        """The terminal of a name that is defined as ID minus words, or None."""
+        node = self.definitions.get(name)
+        if node is not None and node.kind == "minus" and str(node.children[0]) == "ID":
+            return ("class", name, frozenset(self.words(node.children[1])))
+        return None
+
+    def nonterminal(self, name, node=None):
+        if name not in self.made:
+            self.made[name] = True
+            self.by_lhs[name] = []
+            self.queue.append((name, node if node is not None else self.definitions[name]))
+        return name
+
+    def add(self, lhs, rhs):
+        self.by_lhs[lhs].append(len(self.rules))
+        self.rules.append((lhs, tuple(rhs)))
+
+    def symbols(self, node):
+        if node.kind == "seq":
+            return [self.symbol(c) for c in node.children]
+        return [self.symbol(node)]
+
+    def symbol(self, node):
+        if node.kind == "name":
+            name = node.text
+            found = self.token_class(name)
+            if found:
+                return found
+            if name in self.scanner or name in TOKEN_KINDS:
+                return ("kind", name)
+            if name.isupper():
+                raise ValueError(f"{name} is neither a token nor a class of identifiers")
+            return self.nonterminal(name)
+        if node.kind == "string":
+            self.literals.add(node.text)
+            return ("lit", node.text)
+        if node.kind in ("alt", "seq"):
+            return self.nonterminal(f"({node})", node)
+        if node.kind in ("opt", "star", "plus"):
+            name = str(node)
+            if name not in self.made:
+                self.made[name] = True
+                self.by_lhs[name] = []
+                inner = self.symbols(node.children[0])
+                if node.kind == "opt":
+                    self.add(name, [])
+                    self.add(name, inner)
+                elif node.kind == "star":
+                    self.add(name, [])
+                    self.add(name, [name] + inner)
+                else:
+                    self.add(name, inner)
+                    self.add(name, [name] + inner)
+            return name
+        if node.kind == "minus":
+            raise ValueError(f"{node}: only ID minus words can stand among tokens")
+        raise ValueError(f"{node}: no token can stand for it")
+
+    def find_nullable(self):
+        nullable = set()
+        changed = True
+        while changed:
+            changed = False
+            for lhs, rhs in self.rules:
+                if lhs not in nullable and all(isinstance(s, str) and s in nullable for s in rhs):
+                    nullable.add(lhs)
+                    changed = True
+        return nullable
+
+
+def matches(symbol, token):
+    kind = symbol[0]
+    if kind == "kind":
+        return token.kind == symbol[1]
+    if kind == "lit":
+        return token.text == symbol[1] and token.kind in ("ID", "PUNCT")
+    return token.kind == "ID" and token.text not in symbol[2]
+
+
+def symbol_name(symbol):
+    if isinstance(symbol, str):
+        return symbol
+    if symbol[0] == "lit":
+        return f'"{symbol[1]}"'
+    return symbol[1]
+
+
+# ---------------------------------------------------------------------------
+# The scanner: language.md, sections 33.13 and 33.14
+
+class Token:
+    def __init__(self, kind, text, line, column):
+        self.kind = kind
+        self.text = text
+        self.line = line
+        self.column = column
+
+    def __repr__(self):
+        return f"{self.kind}:{self.text!r}@{self.line}:{self.column}"
+
+
+class ScanError(Exception):
+    pass
+
+
+PUNCTUATION = ["==", "!=", "<=", ">=", "??", "|>", ":", ",", ".", "(", ")", "[", "]",
+               "=", "?", "-", "+", "*", "/", "%", "<", ">"]
+DURATION = re.compile(r"(?:\d+(?:\.\d+)?(?:ns|us|ms|s|m|h))+")
+NUMBER = re.compile(r"0o[0-7]+|(?:0|[1-9]\d*)(?:\.\d+)?")
+DIGITS = set("0123456789")
+LETTERS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
+MARKER = re.compile(r"(f?[|>][+-]?)[ \t]*(?:#.*)?$")
+FIELD_START = re.compile(
+    r"""(?:[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*|"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')[ ]*:""")
+
+
+class Scanner:
+    """Turn a source into tokens. Each insertion becomes a list of tokens
+    of its own, in self.insertions."""
+
+    def __init__(self, text, insertions):
+        if text.startswith("\ufeff"):
+            raise ScanError("byte order mark")
+        self.lines = text.replace("\r\n", "\n").split("\n")
+        if self.lines and self.lines[-1] == "":
+            self.lines.pop()
+        self.insertions = insertions
+        self.tokens = []
+
+    def scan(self):
+        stack = [0]
+        depth = 0
+        line_indent = 0
+        ended_with_block = False
+        number = 0
+        while number < len(self.lines):
+            text = self.lines[number]
+            row = number + 1
+            number += 1
+            if depth > 0:
+                depth, number = self.scan_line(text, 0, row, depth, number, line_indent)
+                if depth == 0:
+                    self.end_line()
+                continue
+            stripped = text.lstrip(" ")
+            if stripped == "" or stripped.startswith("#"):
+                continue
+            indent = len(text) - len(stripped)
+            if stripped.startswith("\t"):
+                raise ScanError(f"{row}:{indent + 1}: a tab in the indentation")
+            if stripped.startswith("|>") and self.tokens and not ended_with_block and indent > line_indent:
+                if self.tokens[-1].kind == "NL":
+                    self.tokens.pop()
+                depth, number = self.scan_line(text, indent, row, 0, number, line_indent)
+                if depth == 0:
+                    ended_with_block = self.tokens[-1].kind == "BLOCK"
+                    if not ended_with_block:
+                        self.end_line()
+                continue
+            self.indent(stack, indent, row)
+            line_indent = indent
+            column = indent
+            if stripped.startswith("-") and (len(stripped) == 1 or stripped[1] == " "):
+                self.tokens.append(Token("DASH", "-", row, indent + 1))
+                column = indent + 1
+                while column < len(text) and text[column] == " ":
+                    column += 1
+                rest = text[column:]
+                if rest == "" or rest.startswith("#"):
+                    self.end_line()
+                    ended_with_block = False
+                    continue
+                if FIELD_START.match(rest):
+                    # A block of fields on the line of a DASH is read as if it
+                    # started on the next line (rule 12).
+                    self.end_line()
+                    self.indent(stack, column, row)
+                    line_indent = column
+                else:
+                    line_indent = indent
+            depth, number = self.scan_line(text, column, row, 0, number, line_indent)
+            ended_with_block = bool(self.tokens) and self.tokens[-1].kind == "BLOCK"
+            if depth == 0 and not ended_with_block:
+                self.end_line()
+        if depth > 0:
+            raise ScanError("a bracket is not closed")
+        while len(stack) > 1:
+            stack.pop()
+            self.tokens.append(Token("OUT", "", len(self.lines) + 1, 1))
+        self.tokens.append(Token("EOF", "", len(self.lines) + 1, 1))
+        return self.tokens
+
+    def end_line(self):
+        """Add NL after the last token of the line."""
+        last = self.tokens[-1]
+        self.tokens.append(Token("NL", "", last.line, last.column + len(last.text)))
+
+    def indent(self, stack, indent, row):
+        if indent > stack[-1]:
+            stack.append(indent)
+            self.tokens.append(Token("IN", "", row, indent + 1))
+            return
+        while indent < stack[-1]:
+            stack.pop()
+            self.tokens.append(Token("OUT", "", row, indent + 1))
+        if indent != stack[-1]:
+            raise ScanError(f"{row}:{indent + 1}: a dedent to an unknown column")
+
+    def scan_line(self, text, column, row, depth, number, line_indent):
+        """Scan the tokens of one physical line from column. Return the
+        depth of brackets at its end, and the number of the next line to
+        scan, which is later if a block literal took lines."""
+        while column < len(text):
+            char = text[column]
+            if char == " ":
+                column += 1
+                continue
+            if char == "\t":
+                raise ScanError(f"{row}:{column + 1}: a tab outside the indentation")
+            if char == "#":
+                break
+            if depth == 0 and self.tokens and (
+                    self.tokens[-1].text in (":", "=") and self.tokens[-1].kind == "PUNCT"
+                    or self.tokens[-1].kind == "DASH"):
+                marker = MARKER.match(text, column)
+                if marker:
+                    self.tokens.append(Token("BLOCK", marker.group(1), row, column + 1))
+                    return 0, self.block(number, line_indent + 4, marker.group(1).startswith("f"))
+            if char in DIGITS or char in LETTERS:
+                if char in DIGITS:
+                    found = DURATION.match(text, column)
+                    kind = "DUR"
+                    if not found:
+                        found = NUMBER.match(text, column)
+                        kind = "NUM"
+                else:
+                    found = IDENT.match(text, column)
+                    kind = "ID"
+                end = found.end()
+                if kind != "ID" and end < len(text) and (text[end].isalnum() or text[end] == "_"):
+                    raise ScanError(f"{row}:{column + 1}: a number that a letter follows")
+                self.tokens.append(Token(kind, found.group(), row, column + 1))
+                column = end
+                continue
+            if char == '"':
+                end = self.quoted(text, column, row)
+                self.tokens.append(Token("STR", text[column:end], row, column + 1))
+                column = end
+                continue
+            if char == "'":
+                end = column + 1
+                while True:
+                    end = text.find("'", end)
+                    if end < 0:
+                        raise ScanError(f"{row}:{column + 1}: a string that is not closed")
+                    if text.startswith("''", end):
+                        end += 2
+                        continue
+                    break
+                self.tokens.append(Token("RAW", text[column:end + 1], row, column + 1))
+                column = end + 1
+                continue
+            for punct in PUNCTUATION:
+                if text.startswith(punct, column):
+                    break
+            else:
+                raise ScanError(f"{row}:{column + 1}: the character {char!r} starts no token")
+            if punct in ("(", "["):
+                depth += 1
+            elif punct in (")", "]"):
+                depth -= 1
+                if depth < 0:
+                    raise ScanError(f"{row}:{column + 1}: a bracket without a partner")
+            self.tokens.append(Token("PUNCT", punct, row, column + 1))
+            column += len(punct)
+        return depth, number
+
+    def quoted(self, text, column, row):
+        """The end of the string in double quotes that starts at column.
+        Each insertion $(...) of the string is scanned."""
+        at = column + 1
+        while at < len(text):
+            char = text[at]
+            if char == "\\":
+                at += 2
+            elif char == '"':
+                return at + 1
+            elif text.startswith("$$", at):
+                at += 2
+            elif text.startswith("$(", at):
+                at = self.insertion(text, at + 2, row, ")")
+            else:
+                at += 1
+        raise ScanError(f"{row}:{column + 1}: a string that is not closed")
+
+    def insertion(self, text, start, row, close):
+        """Scan the expression of an insertion that starts at start, up to
+        its closing bracket. Return the position after the bracket."""
+        end = closing(text, start, close)
+        inner = Scanner("", self.insertions)
+        # The depth 1 keeps the scanner from reading a block marker.
+        inner.scan_line(text[:end], start, row, 1, 0, 0)
+        self.insertions.append(inner.tokens)
+        return end + 1
+
+    def block(self, number, margin, with_insertions):
+        """Skip the lines of the text of a block literal. Return the number
+        of the first line after it."""
+        while number < len(self.lines):
+            line = self.lines[number]
+            content = line.lstrip(" \t")
+            if content and len(line) - len(line.lstrip(" ")) < margin:
+                break
+            if with_insertions:
+                self.template_line(line, number + 1)
+            number += 1
+        return number
+
+    def template_line(self, line, row):
+        """Scan the insertions of a line of an f| text or of a template file."""
+        at = 0
+        while True:
+            at = line.find("$", at)
+            if at < 0:
+                return
+            if line.startswith("$$", at):
+                at += 2
+            elif line.startswith("$(", at):
+                at = self.insertion(line, at + 2, row, ")")
+            elif line.startswith("$[", at):
+                at = self.insertion(line, at + 2, row, "]")
+            else:
+                at += 1
+
+
+def skip_quoted(text, at):
+    """The end of the string in double quotes that starts at at."""
+    at += 1
+    while at < len(text):
+        if text[at] == "\\":
+            at += 2
+        elif text[at] == '"':
+            return at + 1
+        elif text.startswith("$$", at):
+            at += 2
+        elif text.startswith("$(", at):
+            at = closing(text, at + 2, ")") + 1
+        else:
+            at += 1
+    raise ScanError("a string in an insertion is not closed")
+
+
+def closing(text, start, close):
+    """The position of the bracket that closes an insertion: language.md,
+    section 33.14, rule 7. It is on the same line."""
+    depth = 0
+    at = start
+    while at < len(text):
+        char = text[at]
+        if char == '"':
+            at = skip_quoted(text, at)
+            continue
+        if char == "'":
+            end = text.find("'", at + 1)
+            while end >= 0 and text.startswith("''", end):
+                end = text.find("'", end + 2)
+            if end < 0:
+                raise ScanError("a string in an insertion is not closed")
+            at = end + 1
+            continue
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            if depth == 0:
+                if char != close:
+                    raise ScanError("an insertion is closed by the wrong bracket")
+                return at
+            depth -= 1
+        at += 1
+    raise ScanError("an insertion is not closed on its line")
+
+
+def scan(text):
+    """The tokens of a source, and the token lists of its insertions."""
+    insertions = []
+    tokens = Scanner(text, insertions).scan()
+    return tokens, insertions
+
+
+def scan_template(text):
+    """The token lists of the insertions of a template file."""
+    insertions = []
+    scanner = Scanner("", insertions)
+    for number, line in enumerate(text.replace("\r\n", "\n").split("\n"), 1):
+        scanner.template_line(line, number)
+    return insertions
+
+
+# ---------------------------------------------------------------------------
+# The chart parser
+
+class Chart:
+    """An Earley chart of a token list, with the number of parses of every
+    part, counted up to two."""
+
+    def __init__(self, grammar, tokens, start):
+        self.grammar = grammar
+        self.tokens = tokens
+        self.start = start
+        self.ends = {}
+        self.parse()
+        self.memo = {}
+        self.seq_memo = {}
+        self.busy = set()
+
+    def parse(self):
+        g = self.grammar
+        n = len(self.tokens)
+        sets = [[] for _ in range(n + 1)]
+        seen = [set() for _ in range(n + 1)]
+        waiting = [{} for _ in range(n + 1)]
+
+        def add(i, item):
+            if item not in seen[i]:
+                seen[i].add(item)
+                sets[i].append(item)
+
+        for r in g.by_lhs[self.start]:
+            add(0, (r, 0, 0))
+        for i in range(n + 1):
+            k = 0
+            while k < len(sets[i]):
+                r, d, o = sets[i][k]
+                k += 1
+                lhs, rhs = g.rules[r]
+                if d < len(rhs):
+                    symbol = rhs[d]
+                    if isinstance(symbol, str):
+                        waiting[i].setdefault(symbol, []).append((r, d, o))
+                        for r2 in g.by_lhs[symbol]:
+                            add(i, (r2, 0, i))
+                        if symbol in g.nullable:
+                            add(i, (r, d + 1, o))
+                        if i in self.ends.get((symbol, i), ()):
+                            add(i, (r, d + 1, o))
+                    elif i < n and matches(symbol, self.tokens[i]):
+                        add(i + 1, (r, d + 1, o))
+                else:
+                    self.ends.setdefault((lhs, o), set()).add(i)
+                    for r3, d3, o3 in list(waiting[o].get(lhs, ())):
+                        add(i, (r3, d3 + 1, o3))
+        self.accepted = n in self.ends.get((self.start, 0), ())
+        self.furthest = max((i for i in range(n + 1) if sets[i]), default=0)
+
+    def count(self, name, i, j):
+        key = (name, i, j)
+        if key in self.memo:
+            return self.memo[key]
+        if key in self.busy:
+            return 2
+        self.busy.add(key)
+        total = 0
+        for r in self.grammar.by_lhs[name]:
+            total = min(2, total + self.count_seq(r, 0, i, j))
+            if total == 2:
+                break
+        self.busy.discard(key)
+        self.memo[key] = total
+        return total
+
+    def count_seq(self, r, k, i, j):
+        key = (r, k, i, j)
+        if key in self.seq_memo:
+            return self.seq_memo[key]
+        rhs = self.grammar.rules[r][1]
+        if k == len(rhs):
+            result = 1 if i == j else 0
+        else:
+            symbol = rhs[k]
+            result = 0
+            if not isinstance(symbol, str):
+                if i < j and matches(symbol, self.tokens[i]):
+                    result = self.count_seq(r, k + 1, i + 1, j)
+            else:
+                for m in sorted(self.ends.get((symbol, i), ())):
+                    if m > j:
+                        continue
+                    rest = self.count_seq(r, k + 1, m, j)
+                    if rest:
+                        result = min(2, result + rest * self.count(symbol, i, m))
+                    if result == 2:
+                        break
+        self.seq_memo[key] = result
+        return result
+
+    def readings(self, r, k, i, j, limit=2):
+        """Up to limit splits of the symbols of rule r from k over i..j:
+        lists of (symbol, start, end)."""
+        rhs = self.grammar.rules[r][1]
+        if k == len(rhs):
+            return [[]] if i == j else []
+        symbol = rhs[k]
+        out = []
+        if not isinstance(symbol, str):
+            if i < j and matches(symbol, self.tokens[i]):
+                for rest in self.readings(r, k + 1, i + 1, j, limit):
+                    out.append([(symbol, i, i + 1)] + rest)
+            return out[:limit]
+        for m in sorted(self.ends.get((symbol, i), ())):
+            if m > j or not self.count(symbol, i, m):
+                continue
+            for rest in self.readings(r, k + 1, m, j, limit):
+                out.append([(symbol, i, m)] + rest)
+                if len(out) >= limit:
+                    return out
+        return out
+
+    def locate(self, name, i, j):
+        """The smallest part with two parses inside a part that has them:
+        the name, the span, and two readings as (rule, children)."""
+        for r in self.grammar.by_lhs[name]:
+            if not self.count_seq(r, 0, i, j):
+                continue
+            for reading in self.readings(r, 0, i, j, limit=8):
+                for symbol, a, b in reading:
+                    if isinstance(symbol, str) and self.count(symbol, a, b) >= 2:
+                        return self.locate(symbol, a, b)
+        found = []
+        for r in self.grammar.by_lhs[name]:
+            for reading in self.readings(r, 0, i, j, limit=2):
+                found.append((r, reading))
+                if len(found) == 2:
+                    return name, i, j, found
+        return name, i, j, found
+
+
+def describe(chart, found):
+    name, i, j, readings = found
+    tokens = chart.tokens
+    first = tokens[i] if i < len(tokens) else tokens[-1]
+    text = " ".join(t.text or t.kind for t in tokens[i:j])
+    lines = [f"{first.line}:{first.column}: {name} has two parses of: {text}"]
+    for number, (_rule, reading) in enumerate(readings, 1):
+        parts = []
+        for symbol, a, b in reading:
+            words = " ".join(t.text or t.kind for t in tokens[a:b])
+            parts.append(f"{symbol_name(symbol)}[{words}]")
+        lines.append(f"  reading {number}: {' '.join(parts) or '(empty)'}")
+    return lines
+
+
+# ---------------------------------------------------------------------------
+# The sources
+
+LATER = re.compile(r"^  # .*\ba later part\b")
+CASE_NAME = re.compile(r"^  - name: (.*)$")
+NAMED_LATER = re.compile(r'\bcase "([^"]+)" needs\b')
+
+
+def later_cases(text):
+    """The names of the cases that a comment marks as needing a later part:
+    a comment line before the case that names a later part, or a comment of
+    the file that says: the case "name" needs ..."""
+    comments = " ".join(line.strip().lstrip("#").strip()
+                        for line in text.splitlines() if line.lstrip().startswith("#"))
+    names = set(NAMED_LATER.findall(comments))
+    marked = False
+    for line in text.splitlines():
+        if LATER.match(line):
+            marked = True
+            continue
+        found = CASE_NAME.match(line)
+        if found:
+            if marked:
+                name = found.group(1)
+                if len(name) > 1 and name[0] == name[-1] and name[0] in "\"'":
+                    name = name[1:-1]
+                names.add(name)
+            marked = False
+        elif line.strip() and not line.lstrip().startswith("#"):
+            marked = False
+    return names
+
+
+# The files of a case that are parsed, by their extension. Other files, such
+# as the files of resources, are data.
+FILE_KINDS = {".rcl": "file", ".rclt": "template"}
+
+
+def case_sources(root):
+    """Yield (label, kind, text, required) for the sources of the cases.
+    kind is "file" for a scenario and "template" for a template file.
+    required is false for a case of a later part, which this grammar need
+    not accept."""
+    for stage in ("syntax", "check"):
+        for path in sorted((root / "conformance" / stage).glob("*.yaml")):
+            later = later_cases(path.read_text(encoding="utf-8"))
+            for case in load(path)[0]["cases"]:
+                label = f"{path.relative_to(root)}: {case['name']}"
+                required = case["name"] not in later
+                if stage == "syntax":
+                    if "error" in case:
+                        continue
+                    yield label, "file", case["source"], required
+                    if "formatted" in case:
+                        yield label + " (formatted)", "file", case["formatted"], required
+                    continue
+                if "source" in case:
+                    yield label, "file", case["source"], required
+                for file, source in sorted(case.get("files", {}).items()):
+                    kind = FILE_KINDS.get(Path(file).suffix)
+                    if kind:
+                        yield f"{label} ({file})", kind, source, required
+
+
+FENCE = re.compile(r"^```rcl[ \t]*$")
+
+
+def fenced_sources(root):
+    """Yield (label, kind, text, required) for the fenced rcl blocks of the
+    documents. A block need not be a whole file of this part."""
+    for top in ("spec", "std", "conformance"):
+        for path in sorted((root / top).rglob("*.md")):
+            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            number = 0
+            while number < len(lines):
+                if FENCE.match(lines[number].rstrip("\n")):
+                    start = number + 1
+                    end = start
+                    while end < len(lines) and not lines[end].startswith("```"):
+                        end += 1
+                    yield f"{path.relative_to(root)}:{start}", "file", "".join(lines[start:end]), False
+                    number = end
+                number += 1
+
+
+# ---------------------------------------------------------------------------
+
+def review(grammar, text, kind):
+    """Return (parses, messages) for a source: the number of parses up to
+    two, counted for the file and every insertion; 0 if any part has none."""
+    try:
+        if kind == "template":
+            tokens, insertions = None, scan_template(text)
+        else:
+            tokens, insertions = scan(text)
+    except ScanError as error:
+        return 0, [f"scanner: {error}"]
+    parts = ([("File", tokens)] if tokens is not None else []) + [("Expr", t) for t in insertions]
+    worst = 1
+    messages = []
+    for start, part in parts:
+        chart = Chart(grammar, part, start)
+        if not chart.accepted:
+            if not part:
+                return 0, [f"an empty {start}"]
+            at = part[min(chart.furthest, len(part) - 1)]
+            return 0, [f"{at.line}:{at.column}: no parse as {start}, at {at.text or at.kind}"]
+        if chart.count(start, 0, len(part)) >= 2:
+            worst = 2
+            messages += describe(chart, chart.locate(start, 0, len(part)))
+    return worst, messages
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--verbose", action="store_true",
+                        help="also list the sources without a parse that are no error")
+    parser.add_argument("root", nargs="?", default=".")
+    args = parser.parse_args()
+    root = Path(args.root).resolve()
+    grammar = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
+
+    reviewed = 0
+    unparsed = 0
+    errors = 0
+    for label, kind, text, required in [*case_sources(root), *fenced_sources(root)]:
+        reviewed += 1
+        parses, messages = review(grammar, text, kind)
+        if parses == 1:
+            continue
+        if parses == 0 and not required:
+            unparsed += 1
+            if not args.verbose:
+                continue
+            print(f"{label}: no parse, which is no error here")
+        else:
+            errors += 1
+            print(f"{label}: {'two parses' if parses == 2 else 'no parse'}")
+        for message in messages:
+            print(f"  {message}")
+    print(f"{reviewed} sources reviewed, {unparsed} of them a part of a file or of a later part, "
+          f"{errors} errors", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.setrecursionlimit(100000)
+    threading.stack_size(256 * 1024 * 1024)
+    result = []
+    worker = threading.Thread(target=lambda: result.append(main()))
+    worker.start()
+    worker.join()
+    sys.exit(result[0] if result else 2)
