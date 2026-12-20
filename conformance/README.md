@@ -16,6 +16,7 @@ stages runs only their directories.
 | `check` | Names, types and constants | Accepted or rejected |
 | `evaluate` | Parameters, values and expressions, without operations | The output, or an error |
 | `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |
+| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |
 
 ## Files
 
@@ -160,6 +161,33 @@ A case with `earlier` makes two runs: an earlier run, and a run that
 continues it from its record. resume.md, section 12, defines
 the keys of such a case.
 
+## Cases of the `tool` stage
+
+A tool case gives a scenario a command line ([tool.md](../spec/tool.md)). It tests
+which arguments the command line binds, not what the scenario does.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `source` | Text of the entry scenario. The check accepts it |
+| `argv` | The arguments after the path of the scenario, a list of strings |
+| `argsFile` | A file for `--args-file`: `name`, the name of the file, and `text`, its content. The file is in the working directory of the run, and `argv` names it |
+| `args` | The arguments that the command line binds, by the names of the parameters, in the notation of values.md, section 16 |
+| `status` | The exit status |
+
+A case has `args` or `status`, never both.
+
+- With `args`, the command line is valid, and the scenario starts with exactly
+  these arguments: what `args` holds in the scenario (language.md, section
+  6.4). A parameter that the command line does not give is not listed.
+- With `status`, the tool runs nothing and ends with this status: 2 for a
+  command line or arguments that are not valid, 0 for `--help` and
+  `--version`.
+
+A case gives the same result with `run` on the source and with a program that
+a tool builds from the source. How an implementation observes the arguments is
+its own choice, for example a scenario that writes them as its output.
+
 ## Which stages an implementation must pass
 
 | Implementation | Stages |
@@ -167,5 +195,5 @@ the keys of such a case.
 | Formatter | Syntax |
 | Checker | Syntax, Check |
 | Engine that reads source | All |
-| Engine that reads plans | Evaluate, Run, with plans from a conforming checker |
-| Compilation target | Evaluate, Run: each case is compiled and the program is run |
+| Engine that reads plans | Evaluate, Run, Tool, with plans from a conforming checker |
+| Compilation target | Evaluate, Run, Tool: each case is compiled and the program is run |

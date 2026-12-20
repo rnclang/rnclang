@@ -1,0 +1,81 @@
+# The options of the parameters of the entry scenario (language.md, section
+# 6.1; tool.md, section "Options").
+cases:
+  - name: two parameters with one option
+    source: |
+      param configDir: string
+      param config_dir: string
+    error: {code: RCL2210, at: "2:7"}
+  - name: third parameter with the option of the first
+    source: |
+      param dir: string
+      param port: int = 22
+      param Dir: string = "/srv"
+    error: {code: RCL2210, at: "3:7"}
+  - name: parameter with the option help
+    source: |
+      param help: bool = false
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option verbose
+    source: |
+      param name: string
+      param verbose: bool = false
+    error: {code: RCL2210, at: "2:7"}
+  - name: parameter with the option of the argument file
+    source: |
+      param argsFile: string
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with an option that a later part defines
+    source: |
+      param dry_run: bool = false
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option forks
+    source: |
+      param forks: int = 5
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option max-failures
+    source: |
+      param maxFailures: int = 1
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option of the handlers
+    source: |
+      param runHandlers: bool = false
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option of the record of runs
+    source: |
+      param no_history: bool = false
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option limit
+    source: |
+      param limit: int = 10
+    error: {code: RCL2210, at: "1:7"}
+  - name: name that starts with an underscore
+    source: |
+      param _dir: string
+    error: {code: RCL2210, at: "1:7"}
+  - name: name that ends with an underscore
+    source: |
+      param name: string
+      param dir_: string
+    error: {code: RCL2210, at: "2:7"}
+  - name: name that holds two underscores
+    source: |
+      param config__dir: string
+    error: {code: RCL2210, at: "1:7"}
+  - name: name with single underscores
+    source: |
+      param config_dir_path: string
+      param a_b_c: int = 1
+    ok: true
+  - name: names that give different options
+    source: |
+      param httpPort: int = 80
+      param HTTPPort: int = 8080
+      param configDir: string = "/etc/app"
+      param configDirs: string = "/etc/app.d"
+    ok: true
+  - name: parameter with the option of run before the path
+    source: |
+      param projectRoot: string
+      param maxFileSize: int = 10
+    ok: true

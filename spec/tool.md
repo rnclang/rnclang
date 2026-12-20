@@ -1,0 +1,233 @@
+# The commands of a tool and the command line of a scenario
+
+This document is normative for tools. It belongs to [language.md](language.md), language version 1.
+
+A tool checks, formats and runs scenarios. This document defines the commands that every tool has, and the command line that a scenario has by its parameters.
+
+A scenario declares its parameters with a name, a type, an optional default and a documentation comment. That is all a command line needs. The options of the command line follow from these declarations, so that `run` and a program that a tool builds from the scenario accept the same arguments and print the same help, with no extra work by the author.
+
+## Scope of this part
+
+The text is written in parts. This part has the commands `run`, `check`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses and cancellation. Later parts add secrets, dry runs, the inventory, handlers, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+
+## Commands
+
+In the forms below, `tool` stands for the name of the command of a tool, `scenario.rcl` for the path of a scenario, and `path...` for one or more paths.
+
+```text
+tool run [options of run] scenario.rcl [arguments of the scenario]
+tool check path...
+tool fmt path...
+tool fmt --check path...
+tool fmt --diff path...
+tool fmt -
+tool version
+```
+
+A command line that names no command, a command that the tool does not have, or an option that the tool does not know, is an error of the command line, with the status 2 (section "Exit status"). `--help` without a command prints the help of the tool, and `--help` after the name of a command prints the help of the command. `--version` without a command prints what `version` prints. Both options print to standard output, end with the status 0, and do nothing else.
+
+A tool can have more commands and more options. This document does not define them, and they do not change the meaning of the commands that it defines.
+
+### run
+
+`run` checks the scenario, builds it into a program for the machine that runs the tool, and executes the program with the arguments after the path. The check uses the profile of that machine ([profiles/README.md](profiles/README.md)). The program runs on that machine, and its exit status is the exit status of `run`.
+
+- A scenario with an error of syntax or of the check is not built. The tool reports the errors and ends with the status 3.
+- Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
+- The options of `run` itself stand before the path: `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), and options of the tool that this document does not define.
+- The options of a program can also stand before the path, except `--help` and `--version`, which belong to the tool there. Before the path they mean the same as after it.
+
+A program that a tool builds from a scenario accepts the arguments that `run` accepts after the path.
+
+### check
+
+`check` checks each file that a path names, as the entry file of a scenario, with the files that it imports. A path is a file or a directory. A directory means every file with the extension `.rcl` below it. A path that does not exist is an error of the command line.
+
+- It reports the diagnostics of syntax and of the check on standard error, each with its code and its position as `file:line:column`. It writes nothing to standard output.
+- It uses the profile of the machine that runs the tool, as `run` does.
+- It reports errors only. Advice, the codes `RCL7xxx`, is for a linter.
+
+The exit status is 0 if no file has an error, and 3 if one has. With several files, the exit status is the greatest status that one of them gives.
+
+### fmt
+
+`fmt` writes the canonical text of a file: language.md, section 39.4, and the rules of the short forms in chapter 39. It needs the syntax only, so it also formats a file that does not pass the check. A path is a file or a directory, as for `check`, and a path that does not exist is an error of the command line.
+
+| Form | What it does |
+|---|---|
+| `fmt path...` | Rewrites every file whose text is not canonical, and prints the path of each such file on standard output, one on each line |
+| `fmt --check path...` | Changes nothing. Prints the path of every file that would change, one on each line, and ends with 1 if there is one |
+| `fmt --diff path...` | Changes nothing. Prints the differences between each file and its canonical text on standard output, and ends with 0. The form of the differences is the choice of the tool |
+| `fmt -` | Reads one source from standard input and writes its canonical text to standard output. `-` is the only argument |
+
+- A file with an error of syntax is not changed. Its error goes to standard error, and the status is 3. The other files are formatted. With `-`, nothing is written to standard output.
+- With several files, the exit status is the greatest status that one of them gives.
+
+### version
+
+`version` prints the version of the tool and the language version that it implements to standard output, and ends with the status 0. The form of the text is the choice of the tool.
+
+## The project
+
+The root of the project limits what a scenario can import and read (language.md, section 13.2). A tool finds it by the first rule that applies:
+
+1. `--project-root=dir` names it.
+2. It is the nearest directory, from the directory of the entry file upward, that holds a file with the name `runcil.yaml`.
+3. It is the directory of the entry file.
+
+The entry file must lie inside the root.
+
+A scenario that imports files from a directory above its own therefore needs a `runcil.yaml` in a directory that contains them all, or the option. The working directory plays no part: the same command line finds the same root from every directory.
+
+The name of a file is its path from the root. Conformance cases and events use the name. In a diagnostic for a person, a tool can show the path as it is seen from the working directory instead, so that an editor can open it.
+
+### Limits of size
+
+A project has limits for the size of one file and for the size of all its files together ([values.md](values.md), section 18). A file above a limit is the error `RCL2107`, at its path, and the exit status is 3. An entry file above the limit cannot be read, like a missing one, and the exit status is 2. A tool finds each limit by the first rule that applies:
+
+1. `--max-file-size=size` and `--max-project-size=size` on the command line.
+2. The limits that `runcil.yaml` at the root of the project sets. A later part defines that file.
+3. The default of values.md, section 18: 256 MiB for one file and 1 GiB for the project.
+
+A size is digits with an optional unit: `B`, `KiB` (1024 bytes), `MiB`, `GiB` or `TiB`, as in `512MiB`, `2GiB` or `1000000`. The units are binary and case-sensitive, and there is no space before the unit. A size is greater than zero. Any other value is an error of the command line: the exit status is 2, and nothing is checked.
+
+The options belong to every command that loads a scenario: `run` and `check`.
+
+## The command line of a scenario
+
+The arguments after the path of `run`, and the arguments of a program, form the command line of the scenario. They are options of the parameters, positional arguments, and the options of a program.
+
+### Options
+
+Every parameter of the entry scenario has an option: `--` and the name of the parameter in lower case with hyphens. The name becomes the option by three rules:
+
+1. A hyphen goes before every upper-case letter that follows a lower-case letter or a digit.
+2. An underscore becomes a hyphen.
+3. All letters become lower case.
+
+| Parameter | Option |
+|---|---|
+| `dir` | `--dir` |
+| `configDir` | `--config-dir` |
+| `config_dir` | `--config-dir` |
+| `ipv6Only` | `--ipv6-only` |
+| `HTTPPort` | `--httpport` |
+| `httpPort` | `--http-port` |
+
+No other spelling is accepted: the parameter `configDir` has no option `--configDir`.
+
+Only the parameters of the entry scenario become options, so the check applies these rules to them only:
+
+- Two parameters with the same option are the error `RCL2210`, at the name of the second parameter in the source.
+- A parameter whose option is one of the options of a program (section "Options of a program") is the error `RCL2210`, at the name of the parameter.
+- A parameter whose name starts or ends with `_`, or holds `__`, gives no valid option: `_dir` would give `---dir`. It is the error `RCL2210`, at the name of the parameter.
+
+| Form | Meaning |
+|---|---|
+| `--name=value` | The value |
+| `--name value` | The same. Not for a `bool` parameter |
+| `--name` | `true`, for a `bool` parameter |
+| `--name=true`, `--name=false` | A `bool` value |
+| `--` | Ends the options. What follows is positional |
+
+The primary parameter can also be given as the positional argument. It can be given by its option instead, but not both ways. A scenario without a primary parameter accepts no positional argument.
+
+Before `--`, an argument that starts with a hyphen is an option, unless it is the value of the option before it. An option that needs a value takes the next argument as its value, whatever it looks like: `--keep -3` gives -3. A positional argument that starts with a hyphen must stand after `--`. A single `-` is an ordinary value.
+
+There are no short options for parameters. An option that neither a parameter nor a program has is an error of the command line, with the status 2.
+
+### Options of a program
+
+A program has these options next to the options of its parameters. An option of this table that takes a value takes it in the same two forms as the option of a parameter: `--args-file=path` and `--args-file path`.
+
+| Option | Meaning | Defined |
+|---|---|---|
+| `--help` | Prints the help of the scenario | Section "Help" |
+| `--version` | Prints the version of the program. The form of the text is the choice of the tool that built it | This section |
+| `--args-file` | Reads arguments from a file | Section "Argument file" |
+| `--events` | `text` or `json`: what the run reports on standard error | Section "What a tool writes" |
+| `--verbose` | Shows the output of processes | Section "What a tool writes" |
+| `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret | A later part |
+| `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | A later part |
+| `--inventory`, `--limit` | Name the hosts of a run | A later part |
+| `--forks` | How many hosts of an inventory run at the same time | A later part |
+| `--max-failures` | After how many failed hosts of an inventory no new host starts | A later part |
+| `--run-handlers` | Makes every handler of the run count as notified | A later part |
+| `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | A later part |
+
+`--help` and `--version` print to standard output, end with the status 0 and run nothing. With one of them, the arguments are not bound, so a required parameter that is missing is no error.
+
+### Values
+
+The text of a value is read with the rules of `parse[T]` ([values.md](values.md), section 10.1). No other text forms exist.
+
+| Type of the parameter | On the command line |
+|---|---|
+| `string` | The text as it is |
+| `int`, `float`, `bool`, `duration`, `datetime` | The text that `parse[T]` accepts |
+| `T?` | As for `T`. Null cannot be given as an option |
+| `list[T]` for one of the types above | The option once for every element, in order. As the primary parameter: every positional argument is one element |
+| `map[T]` for one of the types above | The option once for every entry, as `--name key=value`. The text is split at the first `=` |
+| Every other type | Not on the command line. It goes through the argument file |
+
+An empty list, an empty map, null, a record, a nested list and a value of the type `any` are given through the argument file.
+
+An option that is given twice is an error, except for a list or a map. A key that the option of a map gives twice is an error, also with the same value: `--label env=prod --label env=test`. The error names the option and the key, and the status is 2.
+
+### Argument file
+
+`--args-file=path` names a file with arguments. It is YAML, or JSON if its name ends in `.json`, and it is read by the rules of [values.md](values.md), section 13.2 or 12.2. The file holds a mapping from the names of parameters, as the scenario declares them, to their values. Each value is converted to the type of its parameter by values.md, section 12.3, with the differences for YAML of section 13.2. A key that is not the name of a parameter is an error. An error names the place in the file.
+
+The option can be given once. A file that is empty gives no arguments.
+
+An option or a positional argument wins over the file for the same parameter. It replaces the value as a whole: a list or a map from the command line is not merged with the one in the file.
+
+After that, the parameters are bound (language.md, chapter 6): a parameter that got no argument takes its default, and a required parameter without an argument is an error. All errors of the arguments are reported together, and nothing runs.
+
+### Help
+
+`--help` prints what the declarations of the scenario say, and adds nothing to them that the author did not write:
+
+- For every parameter: its option, its type, whether it is required, its default as the source writes it, and its documentation comment.
+- The primary parameter, marked as the positional argument.
+
+It also lists the options of a program.
+
+The layout of the help text is the choice of the tool.
+
+## What a tool writes
+
+A tool keeps the result of a scenario apart from what it tells a person.
+
+| What | Where |
+|---|---|
+| The `output` of the entry scenario | Standard output |
+| The help and the version | Standard output |
+| The text of `message` | Standard error |
+| Progress: the steps with a description and their status, and a summary at the end | Standard error |
+| The error of a run that failed, and every error of the command line, of the arguments and of the check | Standard error |
+| The output of processes | Nowhere, unless `--verbose` is given |
+
+- After a run that succeeded, the output of the scenario is written as the text of `json(output)` ([values.md](values.md), section 12.1) and a line feed. Nothing else is ever written to standard output during a run, so the output can be piped into another program. A scenario without an output writes nothing there.
+- The text of `message` is written with a line feed after it, in the order of the run.
+- The error of a failed run names its code and its position as `file:line:column`. The rest of that line, and the form of the progress, are the choice of the tool.
+- `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive.
+- `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, and the error of a failed run is its last event; no text follows it. A later part defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | The command did its work: the run succeeded, the check found no error, or the formatter is done. Help or a version was printed. A dry run came to its end |
+| 1 | The scenario ran and failed, or the run was canceled. `fmt --check` found a file that would change. A dry run failed or was canceled |
+| 2 | The command line or the arguments are not valid, or a file that the command needs cannot be read. Nothing ran |
+| 3 | A scenario has errors of syntax or of the check. Nothing ran |
+| 4 | A dry run with `--exit-code` came to its end, and work is left |
+
+A program never ends with 3: its scenario passed the check before it was built. The statuses of a dry run belong to a later part.
+
+## Cancellation
+
+The first interrupt or termination signal (`SIGINT`, `SIGTERM`) cancels the run. So does a hang-up signal (`SIGHUP`), unless the program was started with this signal ignored: a run whose terminal went away ends in order. Hooks then have a limited time to clean up (execution.md, section 8, a later document). A second signal ends the cleanup at once. A time limit that the tool puts on the whole run cancels it in the same way.
+
+A canceled run ends with the status 1.

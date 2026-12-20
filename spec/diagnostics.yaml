@@ -277,6 +277,16 @@ RCL2208:
   title: An expression that must be constant is not
   at: the first name or call that is not constant
 
+RCL2210:
+  name: OptionCollision
+  title: >-
+    Two parameters of the entry scenario have the same option, the option of
+    a parameter is an option of a program, or the name of a parameter gives
+    no valid option: it starts or ends with "_", or holds "__"
+  at: >-
+    the name of the second parameter; for the other causes, the name of the
+    parameter
+
 # ---------------------------------------------------------------------------
 # Checking: types
 

@@ -7,7 +7,8 @@ that it is one mapping with the key "cases", that the names of its cases
 are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
 For a run case it also checks the status and the keys of the entries of
-"world" and "calls".
+"world" and "calls". For a tool case it checks the form of "argv",
+"argsFile", "args" and "status".
 
 Usage: check_cases.py [root]
 """
@@ -40,6 +41,10 @@ STAGES = {
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
+    "tool": {
+        "case": {"name", "source", "argv", "argsFile", "args", "status"},
+        "error": set(),
+    },
 }
 POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 
@@ -47,6 +52,10 @@ POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
 CALL = {"machine", "operation", "module", "args", "description", "file"}
 STATUS = {"success", "failed", "refused"}
+
+# The exit statuses of a tool case that runs nothing: help and version, and
+# a command line that is not valid (spec/tool.md, section "Exit status").
+TOOL_STATUS = {0, 2}
 
 
 def check_run(case, codes):
@@ -102,6 +111,30 @@ def call_errors(calls, label):
     return errors
 
 
+def check_tool(case):
+    """Return the errors of the keys that only a tool case has."""
+    errors = []
+    if not isinstance(case.get("source"), str):
+        errors.append("source must be a text")
+    argv = case.get("argv")
+    if not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv):
+        errors.append("argv must be a list of strings")
+    if "argsFile" in case:
+        file = case["argsFile"]
+        if (not isinstance(file, dict) or set(file) != {"name", "text"}
+                or not all(isinstance(value, str) for value in file.values())):
+            errors.append("argsFile must have the texts name and text")
+    if ("args" in case) == ("status" in case):
+        errors.append("a tool case has args or status")
+    if "args" in case and not isinstance(case["args"], dict):
+        errors.append("args must be a mapping")
+    if "status" in case:
+        status = case["status"]
+        if isinstance(status, bool) or status not in TOOL_STATUS:
+            errors.append(f"status must be one of {sorted(TOOL_STATUS)}")
+    return errors
+
+
 def check_case(stage, case, codes):
     """Return the errors of one case."""
     errors = []
@@ -110,7 +143,9 @@ def check_case(stage, case, codes):
         errors.append(f"unknown key {key}")
     if not isinstance(case.get("name"), str) or not case["name"]:
         errors.append("the name is missing")
-    if stage == "syntax":
+    if stage == "tool":
+        errors.extend(check_tool(case))
+    elif stage == "syntax":
         if not isinstance(case.get("source"), str):
             errors.append("source must be a text")
         if "formatted" in case and "error" in case:

@@ -38,4 +38,4 @@ In this part every operation of `host` works on the target, and the target is a 
 
 The check reports only what the scenario uses. A scenario that passes the check with a profile uses nothing outside it, so it does not fail later because the target lacks something.
 
-A tool chooses the profile of its target (tool.md). A check case of the conformance suite that has no `profile` is checked with a profile that provides every session type and every operation of the contracts of the specification.
+A tool chooses the profile of its target ([tool.md](../tool.md)). A check case of the conformance suite that has no `profile` is checked with a profile that provides every session type and every operation of the contracts of the specification.

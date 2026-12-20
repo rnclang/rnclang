@@ -854,6 +854,6 @@ An implementation accepts at least the sizes below. Beyond them it can stop with
 | Size of one file of a project (language.md, section 13.2) | 256 MiB (268,435,456 bytes) | `RCL2107` |
 | Size of all files of a project together | 1 GiB (1,073,741,824 bytes) | `RCL2107` |
 
-The sizes of a project are the defaults. A tool can let a person set other limits for a project (tool.md, "The project"); a file above a limit that a person set is `RCL2107` as well.
+The sizes of a project are the defaults. A tool can let a person set other limits for a project ([tool.md](tool.md), "The project"); a file above a limit that a person set is `RCL2107` as well.
 
 A conformance case does not test the space between a guaranteed size and the point where an implementation stops.

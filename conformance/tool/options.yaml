@@ -1,0 +1,240 @@
+# The command line of a scenario (tool.md, section "The command line of a
+# scenario"). The parameters are those of slice 1: string, int and bool.
+cases:
+  # Forms of an option
+  - name: option with an equals sign
+    source: |
+      param name: string
+    argv: ["--name=web"]
+    args: {name: web}
+  - name: option and its value as two arguments
+    source: |
+      param name: string
+    argv: ["--name", "web"]
+    args: {name: web}
+  - name: empty value
+    source: |
+      param name: string
+    argv: ["--name="]
+    args: {name: ""}
+  - name: value with an equals sign
+    source: |
+      param name: string
+    argv: ["--name=a=b"]
+    args: {name: a=b}
+  - name: value that starts with a hyphen
+    source: |
+      param name: string
+      param keep: int = 5
+    argv: ["--name", "a", "--keep", "-3"]
+    args: {name: a, keep: -3}
+  - name: single hyphen as a value
+    source: |
+      param name: string
+    argv: ["--name", "-"]
+    args: {name: "-"}
+  - name: integer with leading zeros
+    source: |
+      param port: int
+    argv: ["--port=0080"]
+    args: {port: 80}
+  - name: integer that parse does not accept
+    source: |
+      param port: int
+    argv: ["--port=0x50"]
+    status: 2
+  - name: integer outside the range
+    source: |
+      param port: int
+    argv: ["--port=9223372036854775808"]
+    status: 2
+  - name: option without its value at the end
+    source: |
+      param name: string
+    argv: ["--name"]
+    status: 2
+  - name: parameter with a default left out
+    source: |
+      param name: string
+      param port: int = 8080
+    argv: ["--name=web"]
+    args: {name: web}
+
+  # Booleans
+  - name: bool option alone
+    source: |
+      param force: bool = false
+    argv: ["--force"]
+    args: {force: true}
+  - name: bool option with true
+    source: |
+      param force: bool = false
+    argv: ["--force=true"]
+    args: {force: true}
+  - name: bool option with false
+    source: |
+      param force: bool = true
+    argv: ["--force=false"]
+    args: {force: false}
+  - name: bool option takes no next argument
+    source: |
+      param force: bool = false
+    argv: ["--force", "false"]
+    status: 2
+  - name: bool option with another spelling
+    source: |
+      param force: bool = false
+    argv: ["--force=yes"]
+    status: 2
+
+  # Names of options
+  - name: option of a name in camel case
+    source: |
+      param configDir: string
+    argv: ["--config-dir=/etc/app"]
+    args: {configDir: /etc/app}
+  - name: option of a name with an underscore
+    source: |
+      param config_dir: string
+    argv: ["--config-dir=/etc/app"]
+    args: {config_dir: /etc/app}
+  - name: option of a name with a digit before an upper-case letter
+    source: |
+      param ipv6Only: bool = false
+    argv: ["--ipv6-only"]
+    args: {ipv6Only: true}
+  - name: option of a name with several upper-case letters in a row
+    source: |
+      param HTTPPort: int = 80
+    argv: ["--httpport=8080"]
+    args: {HTTPPort: 8080}
+  - name: name of the parameter as the option
+    source: |
+      param configDir: string
+    argv: ["--configDir=/etc/app"]
+    status: 2
+
+  # Errors of the command line
+  - name: missing required parameter
+    source: |
+      param name: string
+      param port: int = 8080
+    argv: ["--port=1"]
+    status: 2
+  - name: duplicate option
+    source: |
+      param name: string
+    argv: ["--name=a", "--name=b"]
+    status: 2
+  - name: duplicate bool option
+    source: |
+      param force: bool = false
+    argv: ["--force", "--force"]
+    status: 2
+  - name: unknown option
+    source: |
+      param name: string = "web"
+    argv: ["--nmae=x"]
+    status: 2
+  - name: short option
+    source: |
+      param name: string = "web"
+    argv: ["-n", "x"]
+    status: 2
+  - name: positional argument without a primary parameter
+    source: |
+      param name: string = "web"
+    argv: ["x"]
+    status: 2
+  - name: end of the options without a positional argument
+    source: |
+      param name: string
+    argv: ["--name=web", "--"]
+    args: {name: web}
+
+  # Help and version
+  - name: help with a required parameter missing
+    source: |
+      ## The name of the host.
+      param name: string
+    argv: ["--help"]
+    status: 0
+  - name: version
+    source: |
+      param name: string
+    argv: ["--version"]
+    status: 0
+
+  # Argument file
+  - name: argument file in YAML
+    source: |
+      param name: string
+      param port: int = 8080
+    argsFile:
+      name: args.yaml
+      text: |
+        name: web
+        port: 9090
+    argv: ["--args-file=args.yaml"]
+    args: {name: web, port: 9090}
+  - name: argument file in JSON
+    source: |
+      param name: string
+    argsFile:
+      name: args.json
+      text: |
+        {"name": "web"}
+    argv: ["--args-file", "args.json"]
+    args: {name: web}
+  - name: option wins over the argument file
+    source: |
+      param name: string
+      param port: int = 8080
+    argsFile:
+      name: args.yaml
+      text: |
+        name: web
+        port: 9090
+    argv: ["--port=1", "--args-file=args.yaml"]
+    args: {name: web, port: 1}
+  - name: empty argument file
+    source: |
+      param name: string
+    argsFile:
+      name: args.yaml
+      text: ""
+    argv: ["--args-file=args.yaml", "--name=web"]
+    args: {name: web}
+  - name: argument file with an unknown key
+    source: |
+      param name: string
+    argsFile:
+      name: args.yaml
+      text: |
+        name: web
+        nmae: x
+    argv: ["--args-file=args.yaml"]
+    status: 2
+  - name: argument file with a value of another type
+    source: |
+      param port: int
+    argsFile:
+      name: args.yaml
+      text: |
+        port: eighty
+    argv: ["--args-file=args.yaml"]
+    status: 2
+  - name: argument file given twice
+    source: |
+      param name: string = "web"
+    argsFile:
+      name: args.yaml
+      text: |
+        name: web
+    argv: ["--args-file=args.yaml", "--args-file=args.yaml"]
+    status: 2
+  - name: argument file that does not exist
+    source: |
+      param name: string = "web"
+    argv: ["--args-file=missing.yaml"]
+    status: 2

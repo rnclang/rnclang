@@ -148,7 +148,7 @@ A value that can be null, used where a value is required, is the error `RCL2304`
 ```rcl
 param application: string
 param port: int = 8080
-param verbose: bool = false
+param restart: bool = false
 ```
 
 A scenario accepts only the inputs that it declares. Parameters come before every other statement of the file.
@@ -160,6 +160,8 @@ A scenario accepts only the inputs that it declares. Parameters come before ever
 A default that names a parameter is a computed default, which belongs to a later part. An implementation of this part reports it as `RCL2104`, at the name. A default that names a value or a result is the error `RCL2009`, at the name.
 
 A parameter cannot be optional without a default: `param x?: string` is the error `RCL1101`, at the `?`.
+
+Every parameter of the entry scenario is an option of its command line, such as `--config-dir` for `configDir` ([tool.md](tool.md), section "Options"). Two parameters with the same option are the error `RCL2210`, at the name of the second. So is a parameter whose option is an option of a program, such as `param verbose: bool`, and a parameter whose name starts or ends with `_` or holds `__`, which gives no valid option.
 
 ## 6.4. Arguments and parameters
 
@@ -641,7 +643,7 @@ output: git.stdout
 
 The output is a value of any type of section 4.1. An optional type stands before it: `output: string = git.stdout`. The value must be present (`RCL2303`).
 
-A tool prints the output when the run succeeds (tool.md). A scenario without an output has none.
+A tool prints the output when the run succeeds ([tool.md](tool.md)). A scenario without an output has none.
 
 ---
 
