@@ -2,6 +2,8 @@
 
 A scenario can be compiled to LLVM, and later to source code in another programming language: Go, Rust, TypeScript. Each target language needs a runtime of its own. That is phase 2, and it is not part of the MVP.
 
+A shell backend is a later issue of the plan: it makes a script that runs on the target itself, so that nothing binary runs there.
+
 This document says what phase 1 must do so that phase 2 needs no redesign. It belongs to [architecture.md](architecture.md).
 
 ## 1. Decisions

@@ -355,14 +355,15 @@ A study of the problems of Ansible, with its sources, was the input for these ru
 | An operation | 10 minutes | `policy.timeout` on the step, or `defaults: policy.timeout: 30m` for a scope |
 | `package`, `net.download`, `net.upload` | 30 minutes | The same |
 | `reboot` | 15 minutes | The same |
-| `sleep`, `prompt`, `prompt.secret` | None: `sleep` ends by itself, and a prompt waits for a person | |
+| `sleep`, `prompt`, `prompt.secret` | None: `sleep` ends by itself, and a prompt waits for a person | `policy.timeout` gives them one, as for every operation |
 | Opening a session: reach, login, the test of `sudo` | 30 seconds for each of three tries | `connectTimeout` of the session |
 | A connection that goes quiet | Lost after three checks, 30 seconds apart | `keepAlive` of the session |
 | A group, a module invocation | None | `policy.timeout` |
 | A run | None | |
 
-- The default of an operation is a key of its contract, `timeout`. An operation that is a module has it in its manifest, and its inner steps have no deadline of their own.
-- `timeout` is a `duration`, and there is no value for "no deadline". A long job gets a long deadline.
+- The default of an operation is a key of its contract, `timeout`: a duration, or `none`. A contract without the key means 10 minutes. `none` means that the operation has no default deadline. Three contracts say it, and no other: `sleep`, `prompt` and `prompt.secret`. None of them waits for a machine: `sleep` ends by itself, and a prompt without a terminal gives its default or fails at once.
+- An operation that is a module has the key in its manifest, where it is always a duration. Its inner steps have no deadline of their own.
+- The policy `timeout` of a step is a `duration`. A scenario cannot write "no deadline": a long job gets a long deadline. The policy also gives `sleep` or a prompt a deadline.
 - Reason: a run that hangs without a word is one of the most discussed failures of Ansible (ansible/ansible#30411, #18305). Puppet gives `exec` 300 seconds.
 
 **Tries.** A step has three policies for them: `attempts`, `delay` and `failedWhen`. The wait is `delay`, always the same. The engine decides what is tried again:
@@ -394,7 +395,7 @@ A study of the problems of Ansible, with its sources, was the input for these ru
 | `package` | Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`. A held package is never overridden | `apt-get` fails at once while a timer of the system holds the lock (ansible/ansible#51663, open since 2019) |
 | `facts`, and the operations that need the system of a machine | The system is read once for each session. The manifest of the prelude marks `facts` with `once: session`, and `package`, `service` and `user` call `facts` | One read for each call is a round trip for nothing |
 | `file`, `file.line`, `file.block` | The argument `validate`: a command that gets the path of the new file as its last argument, before the file takes the place of the target. If it fails, the operation fails with the new code `RCL5206 ValidationFailed`, and the target is as it was. A dry run does not validate | A wrong `sudoers` or `sshd_config` locks the operator out |
-| `file` | A file that replaces another keeps its SELinux label. The new file is flushed to the disk before it takes the place, and the directory after it | [runtime.md](runtime.md), section 6 |
+| `file` | A file that replaces another keeps its SELinux label. The new file is flushed to the disk before it takes the place, and the directory after it. Every failure comes before the file takes the place, so the target is then as it was; a problem after that is a warning, and the step reports its change. On a Mac that is reached through `ssh` or `sudo` the flush is `sync`, which does not promise that the data is on the disk | [runtime.md](runtime.md), section 6 |
 | `file.line` | `line` must match `match`: the checker reports it for constants (`RCL4005`), and otherwise the operation fails before it writes. If `match` matches more than one line, the operation fails and names the lines. With one match the line is replaced; with none it is added | `lineinfile` adds the line again on every run when the pattern does not match its own line, and it replaces the last match where a program such as `sshd` reads the first. To remove the other matches would delete lines that a wide pattern hits by mistake |
 | `exec`, `sh`, `probe` | `stdout`, `stderr` and `text` are not public if the process got a value that is not public, in `env`, in `stdin` or through `expose`. `sensitive: false` on the step says that the output holds no secret | `no_log` of Ansible leaked through loops, verbose output and failures (CVE-2019-14846, CVE-2024-0690) |
 | `reboot` | New, in the prelude. It reads the boot id of the target, starts the reboot, expects the loss of the connection, opens the session again within its deadline, and succeeds when the boot id is another one. On the machine that runs the program it fails before it starts. A dry run leaves it out | The one planned loss of a connection. Versions written by hand end with a lost connection or go on too early (ansible/ansible#10616, #16186) |

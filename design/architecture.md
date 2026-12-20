@@ -124,7 +124,7 @@ The `file` lines are sorted by path. A path has no space and no `..`.
 5. Rename `rnclang/`, if it exists, to `rnclang.old/`, rename `rnclang.new/` to `rnclang/`, and remove `rnclang.old/`. One rename cannot replace a directory that has files.
 
 - Steps 2 to 5 hold an exclusive lock on the file `rnclang.lock` next to `rnclang/` (`std::fs::File::lock`). A second process waits, then finds the directory complete in step 2.
-- A process that dies leaves at most `rnclang.new/` or `rnclang.old/`. If it died between the two renames, `rnclang/` is missing: the next call first renames `rnclang.old/` back and then verifies it as usual. Otherwise the next call removes the leftovers first.
+- A process that dies can leave `rnclang.new/`, `rnclang.old/` or both. The next call cleans up under the lock, at the start of step 2. If `rnclang/` is missing and `rnclang.old/` exists, the process died between the two renames, and the call renames `rnclang.old/` back. Then it removes `rnclang.new/` and `rnclang.old/`, whichever exist. A first extraction that was interrupted has left only `rnclang.new/`: it is removed, and steps 2 to 5 fetch the files again.
 - `.gitignore` lists `/rnclang/`, `/rnclang.new/`, `/rnclang.old/` and `/rnclang.lock`.
 - With `RUNCIL_OFFLINE=1` or `CARGO_NET_OFFLINE=true`, step 3 does not download. It fails and names the commit, the address and `RUNCIL_SPEC_DIR`. A machine without a network therefore builds if `rnclang/` is complete or the cache has the archive.
 - `curl` and `tar` are on every developer machine and CI runner. A user of `runcil` never needs them: a released `runcil` has the data inside.
@@ -755,7 +755,9 @@ The first rules:
 | `RCL7012` | `local.` in a group that has `on` | Check |
 | `RCL7013` | A name is not in camel case | Tree |
 | `RCL7014` | An operation or an argument that its contract marks as deprecated | Check |
-| `RCL7015` | A process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`: a second run does the same again | Check |
+| `RCL7015` | A process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`: every run performs it and reports a change | Check |
+
+`RCL7015` is about a step that says nothing about a second run. `creates`, `removes` and `when` can leave the process out. `changedWhen` cannot: the process runs every time, and with it the author says when the process changed something. The rule accepts it all the same. A program that finds out by itself whether there is work is common, and without `changedWhen` in the list each such step would need a `# lint: allow`. The rule `no-changed-when` of ansible-lint accepts `changed_when` for the same reason. Whether an operation is safe to try again is another question, and there `changedWhen` does not count ([spec-review.md](spec-review.md), section 5.7).
 
 The codes and their meanings are data in `spec/diagnostics.yaml`. A tool need not report them.
 

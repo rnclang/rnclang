@@ -167,7 +167,7 @@ values:
 | `loop`, `with_items` | Language | MVP | `each: p in paths` on any step | |
 | `loop` with `dict2items` | Language | MVP | `each: key, value in labels` | |
 | `until`, `retries`, `delay` | Language | MVP | `policy: attempts: 30, delay: 2s` with `failedWhen` | Three words. The engine decides what is safe to try again |
-| `timeout` of a task | Language | MVP | `policy.timeout: 2h` | Every operation has a deadline without it: 10 minutes, 30 for `package` and for transfers. A run that hangs without a word is among the most discussed problems of Ansible (ansible/ansible#30411) |
+| `timeout` of a task | Language | MVP | `policy.timeout: 2h` | Every operation that works on a machine has a deadline without it: 10 minutes, 30 for `package` and for transfers. A run that hangs without a word is among the most discussed problems of Ansible (ansible/ansible#30411) |
 | `ignore_errors` | Language | MVP | `policy.allowFail: true` | |
 | `changed_when`, `failed_when` | Language | MVP | `policy.changedWhen`, `policy.failedWhen` | |
 | `block` | Language | MVP | `group "name":` | |
