@@ -1,6 +1,5 @@
 # The short forms S2, S3 and S8 (language.md, chapter 39) give the same
-# values as their canonical forms. The cases of S8 use import, whose
-# meaning comes with a later part (language.md, section 13.2).
+# values as their canonical forms.
 cases:
   # S2: fields on the line
   - name: block of fields on the line of its key

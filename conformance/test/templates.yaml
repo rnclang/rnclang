@@ -128,7 +128,6 @@ cases:
     error: {file: other.rcl, at: "6:13", code: RCL2301}
     failed: []
 
-  # Needs import, a later part (section 13.2).
   - name: a test of a file that is only imported does not run
     files:
       main.rcl: |
@@ -148,7 +147,6 @@ cases:
     status: 0
     failed: []
 
-  # Needs import, a later part (section 13.2).
   - name: even an unselected test of an import is checked
     files:
       main.rcl: |

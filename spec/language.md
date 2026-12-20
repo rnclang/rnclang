@@ -6,15 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.7; 14 to 17; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.2 and 13.7; 14 to 17; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
-A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. `import` is in the grammar, because the short form S8 changes it. A later part gives its meaning (section 13.2). The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
+A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: module invocations, packages, `forward`, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -2124,6 +2124,40 @@ The check takes the profile of the target as an input ([profiles/README.md](prof
 ---
 
 # 13. Scenarios
+
+## 13.2. Imports
+
+An `import` makes the declarations of another file available under a module alias. It runs no part of the imported scenario.
+
+```rcl
+import "./lib/greeting.rcl" as greetings
+
+output: render(greetings.hello, name: "Ada")
+```
+
+A path that starts with `./` or `../` names a local file. Any other import names a package. A later part defines package resolution. A source file always has the syntax of this language, whatever its name.
+
+The alias is local to the importing file. Without `as` it follows section 39.7. Two imports cannot declare the same alias (`RCL2006`, at the second alias, or at the second path for an implicit alias). Several aliases can name one module.
+
+A template of the imported file is available as `alias.name` in a call of `render` or in the `template` field of a test. It sees the declarations of its own file (section 22.7). An alias of that file is not exported through it. Section 22.1 gives the position of an unknown name. A further part after a template name is `RCL2001` at that part.
+
+### Local paths
+
+The same rules apply to local imports, resources (chapter 23) and external templates (section 22.6). [tool.md](tool.md#the-project) defines the root of the project and the size limits.
+
+- A file path starts with `./` or `../`. It is relative to the directory of the file that contains the reference. The separator is `/` on every system.
+- Resolve `.` and `..` from left to right. A path without the required prefix, with an empty part, or with a step above the project root is `RCL2106` at the path.
+- The resulting name is relative to the root, with `/` between its parts. Comparison is exact and case-sensitive. Load a module once per name, even if several imports reach it.
+- Follow symbolic links. The opened file must be inside the root after following the links in both paths. A link outside the root is `RCL2106` at the path. Two different names that reach the same file through a link are still different modules.
+- A file that cannot be found or read is `RCL2101` at the path. A file that exceeds a size limit is `RCL2107` at the path. Count a file only once toward the total, even if several names reach it.
+
+### Checking a project
+
+The project of an entry file contains that file and the files reachable from it through imports, resources and template sources. A file outside that set plays no part in the check.
+
+A cycle of imports is `RCL2008` at the path of every import in the cycle. Check syntax across the project before checking names and types. If any file has a syntax error, report no diagnostics of the check.
+
+Check the tests in each module. Only the files selected by the [test command](tool.md#test) contribute tests to the run. A module imported by a selected file can itself be selected.
 
 ## 13.7. The output of a scenario
 
