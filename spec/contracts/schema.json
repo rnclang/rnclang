@@ -38,6 +38,11 @@
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/operationName"},
       "additionalProperties": {"$ref": "#/$defs/command"}
+    },
+    "functions": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/operationName"},
+      "additionalProperties": {"$ref": "#/$defs/function"}
     }
   },
   "$defs": {
@@ -222,6 +227,106 @@
         "arguments": {"$ref": "#/$defs/arguments"},
         "capabilities": {"$ref": "#/$defs/sessionCapabilities"}
       }
+    },
+    "typeParameter": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/typeName"},
+        "constraint": {
+          "description": "A constraint of language.md, section 4.8.",
+          "enum": ["any", "scalar", "numeric", "comparable", "ordered", "record", "serializable"]
+        },
+        "explicit": {"type": "boolean"}
+      }
+    },
+    "functionArgument": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "type": {"$ref": "#/$defs/type"},
+        "default": {},
+        "named": {"type": "boolean"},
+        "variadic": {"type": "boolean"},
+        "lazy": {"type": "boolean"},
+        "missing": {"type": "boolean"},
+        "minimum": {"type": "integer"},
+        "maximum": {"type": "integer"},
+        "format": {"enum": ["regex", "json-pointer", "version"]}
+      }
+    },
+    "functionError": {
+      "type": "object",
+      "required": ["code", "when"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {"type": "string", "pattern": "^RCL[0-9]{4}$"},
+        "when": {"type": "string", "minLength": 1}
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": ["arguments", "returns"],
+      "properties": {
+        "typeParameters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/typeParameter"}
+        },
+        "arguments": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/functionArgument"}
+        },
+        "returns": {"$ref": "#/$defs/type"},
+        "returnsMissing": {"type": "boolean"},
+        "errors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/functionError"}
+        }
+      }
+    },
+    "rule": {
+      "description": "A rule that a signature cannot express. The comment at the start of functions.yaml describes each.",
+      "enum": ["convert", "bind", "render", "sortBy", "expose"]
+    },
+    "function": {
+      "description": "One signature, optionally with a rule; several signatures in overloads; or a rule alone.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/signature",
+          "properties": {
+            "rule": {"$ref": "#/$defs/rule"}
+          },
+          "unevaluatedProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["overloads"],
+          "additionalProperties": false,
+          "properties": {
+            "overloads": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/signature",
+                "unevaluatedProperties": false
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["rule"],
+          "additionalProperties": false,
+          "properties": {
+            "rule": {"$ref": "#/$defs/rule"}
+          }
+        }
+      ]
     }
   }
 }
