@@ -414,7 +414,7 @@ A value is 16 bytes: a tag word and a payload word. Generated code treats it as 
 - **Strings** are UTF-8 with a length. A literal of the scenario is a constant of the module; `rcl_v_str` makes a value that points to it and copies nothing.
 - **Lists** are arrays of values.
 - **Maps** are arrays of key and value, sorted by key. This is the order of the language, and maps of scenarios are small.
-- **Records** hold their fields by index, in the order of their type, with the tag Missing for a field that is absent. A record points to a description of its type, which is a constant of the module: the field names, for JSON and for events. The checker turns every field name into an index.
+- **Records** hold their fields by index, in the order of their type, with the tag Missing for a field that is absent. A record points to a description of its type, which is a constant of the module: the field names, for JSON and for events. The checker turns every field name into an index. The result of an operation is such a record, and all results of one operation have one layout (section 5.7).
 - Sensitivity is not in a value. It is a fact of the source. A step table says which of its arguments and result fields are redacted.
 
 ### 5.3. Functions of expressions
@@ -458,7 +458,7 @@ The first tables were written for slice 1, in `docs/abi.md` of the runtime: `rcl
 | Rule | Reason |
 |---|---|
 | `abi.json` describes every table: its name, and the names of its fields in their order, each marked as required or optional. A field is optional when all bits zero is a valid value for it, meaning none or absent; `table!` marks it so. It gives the numbers of the step kinds. `rcl-llvm` builds a table by the names of its fields. A field that it does not know is an error of the build | A call with wrong types fails in `llvm-as`. A table is an array of words, and nothing checks it. Without this rule a changed layout is a crash in a program |
-| `abi.json` lists every operation: its symbol, its contract name, its argument names, and the fields of its result in their order, with and without an output. `abi.ll` declares the data symbols, such as `rcl_op_exec`, with the types that they have in the bitcode | The generator names arguments by contract and reads result fields by index. Both now come from the pack, so they cannot disagree with the runtime |
+| `abi.json` lists every operation: its symbol, its name as a plan has it (`core/exec`), its argument names, and the fields of its result in their order. `abi.ll` declares the data symbols, such as `rcl_op_exec`, with the types that they have in the bitcode | The generator names arguments by contract and reads result fields by index. Both now come from the pack, so they cannot disagree with the runtime |
 | `rcl-llvm` compares the operations, arguments and result fields of the plan with those of `abi.json`. A name that the pack does not know is an error of the build | `runcil` and the runtime pin the specification separately (section 2.3). A difference must stop a build, not a program when it starts |
 | An operation is a data symbol. Generated code takes its address and never reads it | What the symbol holds is the business of the runtime |
 | An argument of a step is named by its contract name, not by an index | An index would bind the generator to the order of one runtime |
@@ -469,6 +469,31 @@ The first tables were written for slice 1, in `docs/abi.md` of the runtime: `rcl
 
 - A change of a layout changes the number of the interface. Until the first release the number stays 1, because `runcil` and the packs are pinned to each other.
 - None of this reaches the plan or the specification, so it does not bind another backend ([backends.md](backends.md), constraint B4). Two rules are the form that constraint B5 takes here: operations and arguments are named by contract, and a type is structure, not text.
+
+### 5.7. Maps, command lines and results
+
+The first generator for slice 1 found three things that interface 1 could not express. These are the answers. Each is an added function or a change of data in `abi.json`, so the number of the interface stays 1.
+
+| Need | Decision |
+|---|---|
+| A map from a block of fields, such as `env` of `exec` | `void rcl_map_new(ptr entries, i64 count, ptr out)`. `entries` points to `count` pairs of values: a key, which is a string, and then its value. It is the shape of `rcl_list_new`. The checker has made the keys distinct (`RCL2204`), so the function cannot fail |
+| A command line in which a `list[string]` spreads into words | `void rcl_list_concat(ptr lists, i64 count, ptr out)` writes one list with the elements of `count` lists, in their order. The generator makes a list of each run of plain words with `rcl_list_new`, and joins these lists and the spread values. A command line without such a value needs `rcl_list_new` alone |
+| A field of a result that is a value and not a variable | Every result of one operation has one layout, whether its step has an output or not: the common fields, then `output`, then the fields of the contract. Without an output, `output` is Missing. `abi.json` gives one list for an operation, `result`, and the generator reads a field of any result value by its index in that list |
+| The name of an operation | `abi.json` gives it as a plan has it: the contract and the operation, such as `core/exec`. Two contracts can each have an operation with the same short name |
+
+- The split of the work on a command line: the checker cuts it into words, the runtime does the spreading, and the generator only calls. Only the runtime knows the length of a list.
+- Why one layout. With `output: result`, a step gives its own result as its output. The type of that value is the result without `output`, but the runtime made the record for a step that has one. With two layouts, the index of `stdout` in such a value depends on where the value came from, and no type says that.
+- `exec` accepts `env` from milestone 1 on. A run case of slice 1 binds it.
+
+Rejected:
+
+| Option | Reason |
+|---|---|
+| A function that finds a field by its name at run time | A comparison of text for every read, and names in every program. The checker already turns names into indexes |
+| Two lists in `abi.json`, with and without `output` | The first form. It is right for a variable and wrong for a value |
+| One more result type in the plan | With `output: result`, the type of the output would name itself |
+| Spreading in generated code | A loop in IR for the one place that needs it. Loops over collections are in the runtime (section 4.2) |
+| A map constructor with keys as text constants | A second shape next to lists, for no gain: a key is a value in every other place |
 
 ## 6. Where the LLVM toolchain comes from
 

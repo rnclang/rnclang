@@ -79,6 +79,7 @@
     - **A `values` block on one line.** The formatter prints a `values` block on one line when it has one to three entries, each of them stands on one line, and the line is at most 100 columns long. A block with one entry was printed as a block before. A block of fields that holds a comment line is always printed as a block.
     - **Keys of a block of fields.** A key of a block of fields that builds a map, such as `env`, is an identifier or a string literal without insertions: `"my.var": "1"`. Change section 11.2 and the grammar.
     - **`RCL2102`.** Rename it to `PackageNotAvailable`, with the title "A package is not available" and the position "the path of the import". It no longer describes the `extension` declaration of GDX, which Runcil does not have. Change the list of replacements of `tools/port.py`, so that the script still produces the file. Its cases come with the packages.
+    - **Optional fields of a result.** The table of section 16.9 names two places in one row: a step that follows the operation, and the output of the scenario. Say that the condition "if the operation has no guard" holds for both.
     - **A profile** can list any part of the operations of a contract file. Say so in `spec/profiles/README.md`.
 
     Unary minus stays out of slice 1.
@@ -206,7 +207,7 @@
 
     Implement the operations `message` and `exec`. `sh` and `probe` are not operations of the runtime.
 
-    Until the issue "Processes complete: environment, working directory, input, creates and removes", `exec` fails with `RCL4005` when `env` is bound. This is a guard of the first version and no rule of the language, and no run case of slice 1 binds `env`.
+    The first version of `exec` failed with `RCL4005` when `env` was bound. That guard goes with the issue "The C interface for slice 1, part 2: maps, joined lists, one layout of a result": a run case of slice 1 binds `env` and `workdir`, so both belong to milestone 1.
 
     Acceptance criteria:
 
@@ -315,11 +316,37 @@
 
     The merged C interface counts the depth of `rcl_frame_get` from the frame of the entry scenario. Change it: the depth counts outward from the frame that the function received, and 0 is that frame (design/architecture.md, section 5.3). Update `docs/abi.md` and the test of the interface.
 
+    The issue "The C interface for slice 1, part 2: maps, joined lists, one layout of a result" later changes two points of this one: an operation has one list of result fields, and `abi.json` gives its name with the contract.
+
     Acceptance criteria:
 
     - `abi.json` of a pack lists the five tables of `docs/abi.md` with all their fields, and both operations with their arguments and result fields.
     - A test adds a field to a table and shows that `abi.json` has it at its place.
     - The hand-written module of the pack test takes the declarations of the operation symbols from `abi.ll` and has none of its own.
+
+- repo: rnclang/runtime
+  title: "The C interface for slice 1, part 2: maps, joined lists, one layout of a result"
+  labels: [milestone-1, runtime, abi]
+  depends_on:
+    - "abi.json: tables, operations and data symbols"
+  body: |
+    The generator of `runcil` found three things that interface 1 cannot express (design/architecture.md, section 5.7). Each answer is an added function or a change of data in `abi.json`, so the number of the interface stays 1.
+
+    - **Maps.** Export `void rcl_map_new(ptr entries, i64 count, ptr out)`. `entries` points to `count` pairs of values: a key, which is a string, and then its value. The function writes a map. The checker has made the keys distinct, so it cannot fail; two equal keys are a panic.
+    - **Joined lists.** Export `void rcl_list_concat(ptr lists, i64 count, ptr out)`. It writes one list with the elements of `count` lists, in their order. The generator uses it for a command line in which a `list[string]` spreads into words.
+    - **One layout of a result.** A result has the common fields, then `output`, then the fields of the contract, whether its step has an output or not. Without an output, the field is Missing. Take out the second record type of each operation, and `result_with_output` of `OpInfo` and of `abi.json`. `abi.json` gives one list, `result`. The record that the output of a step reads as `result` has no `output` yet; the result that the step publishes is a new record with the output in that field.
+    - **Names.** `OpInfo` gets the contract of its operation. `abi.json` gives the name of an operation as a plan has it: `core/message`, `core/exec`.
+    - **`env` of `exec`.** Take out the guard that fails every `env`. `exec` binds `env`, tests its names by operations.md, section 3.2 (not empty, no `=`, no U+0000; `RCL4005` otherwise), and gives the entries to the machine. `local` adds them to the environment of the process. A run case of slice 1 binds `env` and `workdir`.
+
+    Update `docs/abi.md`, the module of the pack test that is written by hand, and the test that compares `abi.json` with the document.
+
+    Acceptance criteria:
+
+    - The module of the pack test builds a map and a joined list and passes them as `env` and `cmd` of `exec`. The program prints the variable and the words.
+    - A test stores the result of a step with an output and of one without, and reads `stdout` of both at the same index.
+    - `abi.json` names the operations `core/message` and `core/exec`, and has no key `result_with_output`.
+    - For a step with `output: result`, the output is a record without `output`, and a later step reads `stdout` of it.
+    - A test of `exec` with the scripted machine sees the entries of `env`. A test on `local` sees the variable in the process. A name with `=` fails with `RCL4005` before a process starts.
 
 - repo: rnclang/runcil
   title: "Set up the runcil repository"
@@ -463,10 +490,13 @@
   body: |
     Implement the command line of `runcil` by tool.md: `check`, `fmt` with `--check`, `--diff` and `-`, and `version`. Implement the exit statuses. `run` and `build` exist as commands and say that they are not implemented yet; the issues "`runcil build` for the host and for another target" and "`runcil run`: build into the cache and execute" add them. `--lang` with any value but `native` is an error of the command line that says the option is reserved (constraint B12).
 
+    From this issue on the checker reports `RCL2210 OptionCollision`, for two parameters with one option and for a parameter whose option is an option of a tool. tool.md is pinned by then. Before that, the plan of such a scenario is refused when it is validated, so it is never built.
+
     Acceptance criteria:
 
     - Integration tests start the binary and compare standard output, standard error and the exit status for each command.
     - `runcil check` on a file with an error ends with 3 and prints the code and `file:line:column`.
+    - Check cases for both causes of `RCL2210` pass.
 
 - repo: rnclang/runcil
   title: "rcl-llvm, part 1: IR text for slice 1"
@@ -480,12 +510,36 @@
 
     The generator learns every runtime function, every table and every operation from `abi.json` (design/architecture.md, section 5.6). It contains no signature and no layout: it builds a table by the names of its fields, and a field that `abi.json` does not have is an error of the build. An operation is named in the plan by its contract; `abi.json` gives its symbol, its argument names and the order of its result fields (constraint B4). An operation, an argument or a result field of the plan that the pack does not know is an error of the build. The message names the pack and the commits of the two `spec.lock` files.
 
+    Part 1 does not write three things, because interface 1 lacked what they need: a map, a command line in which a list spreads into words, and a field of a result value that is not a variable. For these the generator reports an error that names the position. The issue "rcl-llvm, slice 1, part 2: maps, lists that spread, fields of a result value" adds them.
+
     Acceptance criteria:
 
     - Golden tests compare the IR of five small plans.
-    - The IR of every accepted slice 1 case is accepted by the IR assembler of the kit, in CI.
+    - The IR of every accepted slice 1 case that needs none of those three things is accepted by the IR assembler of the pinned Rust release, in CI.
     - The output is the same bytes for the same plan.
     - A build against a pack whose `abi.json` lacks an argument of `exec` fails with that message, and no program is written.
+
+- repo: rnclang/runcil
+  title: "rcl-llvm, slice 1, part 2: maps, lists that spread, fields of a result value"
+  labels: [milestone-1, build]
+  depends_on:
+    - "rcl-llvm, part 1: IR text for slice 1"
+    - "The C interface for slice 1, part 2: maps, joined lists, one layout of a result"
+  body: |
+    Complete the generator for slice 1 with the additions of interface 1 (design/architecture.md, section 5.7).
+
+    - A `map` node becomes one call of `rcl_map_new`, with the keys and the values as an array of pairs.
+    - A `command` node without a spread value is one call of `rcl_list_new`. With one, each run of plain words becomes a list, and `rcl_list_concat` joins these lists and the spread values in the order of the source.
+    - A `field` node on any value of a result type is read by the index of its name in the list `result` of the operation in `abi.json`. The generator no longer needs a variable to know the layout, and `result_with_output` is gone.
+    - An operation of the plan is matched by its full name, such as `core/exec`.
+
+    Update the pack files of the tests to a pack of the runtime that has these changes.
+
+    Acceptance criteria:
+
+    - Every source of `conformance/check/slice1.yaml` and `conformance/run/slice1.yaml` that the checker accepts gives a module that the IR assembler accepts. None is refused for a map, a list in a command line or a field of a result value.
+    - Golden tests cover `env` with a key in quotes, a command line with a `list[string]`, and `output: result` with a field that a later step reads.
+    - A build against a pack without `rcl_map_new` fails with the message that names the pack.
 
 - repo: rnclang/runcil
   title: "rcl-toolchain: find, verify and fetch kits and packs"
@@ -586,6 +640,7 @@
   depends_on:
     - "`runcil build` for the host and for another target"
     - "`runcil run`: build into the cache and execute"
+    - "rcl-llvm, slice 1, part 2: maps, lists that spread, fields of a result value"
   body: |
     Add `examples/hello.rcl` of slice 1 with a parameter, a value, a `message`, an `exec` with a caption and a guard, and an output. A CI job builds the packs with `cargo xtask pack` from the pinned revision of the runtime and the kit with `cargo xtask kit`, makes a lock of them with `cargo xtask lock --from`, builds `runcil` with that lock, and lays the parts out as a full archive has them: `bin/runcil` and `lib/runcil/<digest>/`. No release is needed for this. With that layout the job does: `runcil fmt --check`, `runcil check`, `runcil run`, `runcil build`, `runcil build --target` for one other target, and runs both programs. `run` links with `objects` and `build` with `merged`. The job builds the example in both modes and compares the events, apart from times, the output and the exit status of the two programs. The program in the build cache after `runcil run` and the file that `runcil build --link objects` writes for the host must be the same bytes.
 
@@ -1130,7 +1185,7 @@
   depends_on:
     - "The machine interface, `local`, and the operations message and exec"
   body: |
-    Complete `exec` on `local`: `env` with the rules for names, which removes the guard that failed every `env` with `RCL4005`, `workdir`, `stdin` from a string or from bytes with a writer thread, `creates` and `removes` with the check by `stat`, and the `output` events when the sink asks for them.
+    Complete `exec` on `local`. `env` and `workdir` work since milestone 1. This issue adds `stdin` from a string or from bytes with a writer thread, `creates` and `removes` with the check by `stat`, and the `output` events when the sink asks for them.
 
     Acceptance criteria:
 
