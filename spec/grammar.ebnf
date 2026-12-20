@@ -6,7 +6,7 @@
 
 (* scanner: NL IN OUT EOF NonNewline StringCharacter RawCharacter *)
 
-(* roots: File Comment Space Newline *)
+(* roots: File CommandLine Comment Space Newline *)
 
 
 (* Files *)
@@ -83,7 +83,7 @@ Part
     = Guard
     | Describe
     | Output
-    | ArgKey ":" Value
+    | ArgKey ":" (Fields | Value)
 
 LinePart
     = ("when" | "description" | ArgKey) ":" Expr
@@ -143,6 +143,51 @@ Literal
 
 ExprList
     = Expr ("," Expr)* ","?
+
+
+(* Command lines: language.md, section 12.10. These productions read the
+   text of a string literal after its escapes. An insertion of the literal
+   is one item of that text, not its characters. *)
+
+CommandLine
+    = Blank* (Word (Blank+ Word)*)? Blank*
+
+Word
+    = Piece+
+
+Piece
+    = Plain
+    | LineInsertion
+    | SQuote (LineInsertion | InSingle)* SQuote
+    | DQuote (LineInsertion | InDouble)* DQuote
+
+LineInsertion
+    = Insertion - "$$"
+
+Blank
+    = U+0009
+    | U+000A
+    | U+000C
+    | U+000D
+    | U+0020
+
+ShellCharacter
+    = "|" | "&" | ";" | "<" | ">" | "(" | ")"
+    | "$" | "`" | Backslash
+
+Plain
+    = TextCharacter - (Blank | SQuote | DQuote | ShellCharacter)
+
+InSingle
+    = TextCharacter - SQuote
+
+InDouble
+    = TextCharacter - (DQuote | "$" | "`" | Backslash)
+
+TextCharacter
+    = NonNewline
+    | CR
+    | LF
 
 
 (* Contextual token classes: language.md, section 33.12 *)

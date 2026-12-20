@@ -274,6 +274,72 @@ def edit_diagnostics(text, read):
     return text
 
 
+def edit_operations(text, read):
+    """Slice 1 of the language: message and exec, and the end of a run."""
+    text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
+                   "It belongs to [gdx.md](gdx.md), language version 1.")
+    intro = between(text, "It defines what the primitive operations do", "\n\nThe rules for `host`")
+    text = replace(text, intro,
+                   "It defines what the operations do, what their results hold and how they fail. "
+                   "This part has the operations of slice 1 of the language: `message`, and `exec` "
+                   "of the interface `host`. Later parts add the others. "
+                   "[contracts/core.yaml](contracts/core.yaml) holds their contracts.")
+
+    # 1. The result of an operation
+    text = replace(text, "`Status` and `Outcome` in gdx.md, section 16.1, are names for the type "
+                   "`string` with the values above.",
+                   "`status` and `outcome` are strings with the values above.")
+    text = replace(text, "if the invocation declares `output` or `outputs`. A declaration",
+                   "if the invocation declares `output`. A declaration")
+    text = replace(text, "Inside `output` and `outputs`, `result.output`", "Inside `output`, `result.output`")
+    text = replace(text, "It can also be an argument of `json`, an element of a list or an argument of a module.",
+                   "It can also be an element of a list.")
+    text = replace(text, ". A failure of an extension has the code that the extension gives it |", " |")
+    text = replace(text, "It is not normative, except for `fail`, where it is the text of the operation |",
+                   "It is not normative |")
+    text = replace(text, "| The operation succeeded, and `output` or `outputs` cannot be evaluated |",
+                   "| The operation succeeded, and `output` cannot be evaluated |")
+
+    # 3. exec: no standard input in slice 1, and the result field text.
+    text = replace(text,
+                   between(text, "- The standard input of the process is `stdin`", "\n\n## 3.3."),
+                   "- The standard input of the process is empty: the process reads the end of the "
+                   "input at once. It never reads from the terminal of the engine.")
+    text = replace(text, "as events (README.md)", "as events (events.md)")
+    text = replace(text, "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr` |",
+                   "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr`, `text` |")
+    text = replace(text, "the author's `readOnly: true` makes it `false`.\n",
+                   "the author's `readOnly: true` makes it `false`.\n\n"
+                   "`text` is `stdout` without white space at its end: `trim` of "
+                   "[portability.md](portability.md), section 2.3, applied to the end only. "
+                   "It is present when `stdout` is. A program that prints one line gives that "
+                   "line, without its line feed:\n\n"
+                   "```gdx\n"
+                   "exec \"hostname\" as host\n\n"
+                   "message \"Host: $(host.text)\"\n"
+                   "```\n")
+    text = replace(text, "| `stdout`, `stderr` | Present, with what was read until the process ended |",
+                   "| `stdout`, `stderr`, `text` | Present, with what was read until the process ended |")
+    text = cut(text, "## 3.6. creates and removes", "---\n\n# 5. message, sleep and fail")
+
+    # 5. message
+    text = replace(text, "# 5. message, sleep and fail\n", "# 5. message\n")
+    text = cut(text, "\n| `sleep` | Waits for the duration.", "\n\nNone of them has an output.")
+    text = replace(text, "None of them has an output.", "It has no output.")
+
+    # 6. The end of a run
+    text = replace(text, "| The guard, the description, an argument, `output` or `outputs` of an operation;",
+                   "| The guard, the description, an argument or `output` of an operation;")
+    text = cut(text, "`allowFail` lets a run go on", "---\n\n# 7. Failures")
+
+    # 7. Failures: the codes of slice 1. Sections 8 and 9 belong to later parts.
+    text = text[:text.index("\n---\n\n# 8. facts")] + "\n"
+    for code in ("5001", "5005", "5007", "5201", "5202", "5203", "5204", "5205"):
+        text = replace(text, between(text, f"| `GDX{code}` |", "\n") + "\n", "")
+    text = cut(text, "`readfile` on a path that does not exist", "A timeout and a cancellation")
+    return text
+
+
 def edit_conformance_readme(text, read):
     readme = read("spec/README.md")
 
@@ -325,6 +391,7 @@ MOVES = [
     ("spec/portability.md", "spec/values.md", edit_values),
     ("spec/diagnostics.yaml", "spec/diagnostics.yaml", edit_diagnostics),
     ("spec/conformance/README.md", "conformance/README.md", edit_conformance_readme),
+    ("spec/operations.md", "spec/operations.md", edit_operations),
 ]
 
 # The files that this script writes. A link to one of them is kept.

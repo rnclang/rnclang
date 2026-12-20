@@ -1,0 +1,269 @@
+# Slice 1: invocations of message and exec against contracts/core.yaml,
+# command lines (language.md, section 12.10), maps as arguments (section
+# 11.2), result fields (chapter 16) and profiles (section 12.12).
+cases:
+  # Command lines
+  - name: command line with an insertion
+    source: |
+      param archive: string
+
+      exec "curl -sS -T $archive ftp://backup.example.com/incoming/"
+    ok: true
+  - name: quotes in a command line
+    source: |
+      param name: string
+
+      exec "git commit --message 'Release of $name' --author=\"A B <ab@example.com>\""
+    ok: true
+  - name: command line in single quotes
+    source: |
+      exec 'grep --count ''^root:'' /etc/passwd'
+    ok: true
+  - name: command line as a named argument
+    source: |
+      exec as build:
+          cmd: "make --jobs 4 install"
+          workdir: "/opt/app"
+
+      message build.text
+    ok: true
+  - name: list of strings in a command line
+    source: |
+      values:
+          packages: ["nginx", "curl"]
+
+      exec "apt-get install --yes $packages"
+    ok: true
+  - name: number in a command line
+    source: |
+      param port: int
+
+      exec "nc -z localhost $port"
+    ok: true
+  - name: characters of a shell between single quotes
+    source: |
+      exec "find /var/log -name '*.log' -exec gzip {} ';'"
+      exec "sh -c 'echo $$HOME | wc -c'"
+      exec "awk -F: '{ print $$1 }' /etc/passwd"
+    ok: true
+  - name: characters of a shell between double quotes
+    source: |
+      exec 'tool --filter "a|b" --range "(1;2)" --redirect "<in>" "x&y"'
+    ok: true
+  - name: quote that is not closed
+    source: |
+      exec "echo 'a b"
+    error: {code: RCL2501, at: "1:12"}
+  - name: quote from an escape that is not closed
+    source: |
+      exec "echo \"a b"
+    error: {code: RCL2501, at: "1:12"}
+  - name: quote from two apostrophes that is not closed
+    source: |
+      exec 'echo ''a b'
+    error: {code: RCL2501, at: "1:12"}
+  - name: pipeline in a command line
+    source: |
+      exec "ls -l /var/log | wc -l"
+    error: {code: RCL2502, at: "1:22"}
+  - name: redirection inside a word
+    source: |
+      exec "sort data.txt >sorted.txt"
+    error: {code: RCL2502, at: "1:21"}
+  - name: dollar sign outside quotes
+    source: |
+      exec "echo $$HOME"
+    error: {code: RCL2502, at: "1:12"}
+  - name: dollar sign between double quotes
+    source: |
+      exec 'echo "$HOME"'
+    error: {code: RCL2502, at: "1:13"}
+  - name: backslash in a command line
+    source: |
+      exec 'find . -name \*.log'
+    error: {code: RCL2502, at: "1:20"}
+  - name: backslash from an escape between double quotes
+    source: |
+      exec "printf \"a\\tb\""
+    error: {code: RCL2502, at: "1:17"}
+  - name: list next to other text
+    source: |
+      values:
+          packages: ["nginx", "curl"]
+
+      exec "apt-get install --only=$packages"
+    error: {code: RCL2503, at: "4:30"}
+  - name: list between quotes
+    source: |
+      values:
+          packages: ["nginx", "curl"]
+
+      exec "apt-get install '$packages'"
+    error: {code: RCL2503, at: "4:24"}
+  - name: list of numbers in a command line
+    source: |
+      values:
+          ports: [80, 443]
+
+      exec "tool $ports"
+    error: {code: RCL2301, at: "4:13"}
+  - name: command line without a word
+    source: |
+      exec "  "
+    error: {code: RCL4005, at: "1:6"}
+  - name: empty first word
+    source: |
+      exec "'' --version"
+    error: {code: RCL4005, at: "1:6"}
+  - name: computed string is no command line
+    source: |
+      param line: string
+
+      exec line
+    error: {code: RCL2301, at: "3:6"}
+  - name: string in parentheses is no command line
+    source: |
+      exec ("ls -l")
+    error: {code: RCL2301, at: "1:7"}
+
+  # Arguments
+  - name: arguments of exec
+    source: |
+      param environment: string
+
+      exec ["deploy", "--all"]:
+          env:
+              APP_ENV: environment
+              LOG_LEVEL: "info"
+          workdir: "/srv/app"
+          okCodes: [0, 3]
+          readOnly: false
+    ok: true
+  - name: empty list as cmd
+    source: |
+      exec []
+    error: {code: RCL4005, at: "1:6"}
+  - name: argument that exec does not have
+    source: |
+      exec "true":
+          shell: "bash"
+    error: {code: RCL2202, at: "2:5"}
+  - name: cmd that is not bound
+    source: |
+      exec:
+          workdir: "/tmp"
+    error: {code: RCL2203, at: "1:1"}
+  - name: cmd bound twice
+    source: |
+      exec ["a"]:
+          cmd: ["b"]
+    error: {code: RCL2204, at: "2:5"}
+  - name: key of env twice
+    source: |
+      exec "a":
+          env:
+              A: "1"
+              A: "2"
+    error: {code: RCL2204, at: "4:9"}
+  - name: value of env that is not a string
+    source: |
+      exec "a":
+          env: A: 1
+    error: {code: RCL2301, at: "2:13"}
+  - name: block of fields for an argument that is not a map
+    source: |
+      exec "a":
+          workdir:
+              path: "/tmp"
+    error: {code: RCL2301, at: "3:9"}
+  - name: exit code that is not a number
+    source: |
+      exec "a":
+          okCodes: [0, "1"]
+    error: {code: RCL2301, at: "2:18"}
+  - name: text of message that is not a string
+    source: |
+      message 42
+    error: {code: RCL2301, at: "1:9"}
+
+  # Result fields
+  - name: result fields after an operation without a guard
+    source: |
+      exec "hostname" as host
+
+      message "Host: $(host.text), $(host.stderr)"
+
+      message "zero":
+          when: host.exitCode == 0
+    ok: true
+  - name: result fields after an operation with a guard
+    source: |
+      param enabled: bool
+
+      exec "hostname" as host:
+          when: enabled
+
+      message host.text
+    error: {code: RCL2303, at: "6:9"}
+  - name: exit code that can be null in a string
+    source: |
+      exec "true" as t
+
+      message "code $(t.exitCode)"
+    error: {code: RCL2304, at: "3:17"}
+  - name: output of an operation from its result
+    source: |
+      exec "nproc" as cpus:
+          output: result.text
+
+      output: cpus.output
+    ok: true
+
+  # Profiles
+  - name: profile without exec
+    source: |
+      message "start"
+
+      exec "true"
+    profile:
+      profile: 1
+      name: no-processes
+      contracts:
+        core:
+          sessions: [local]
+          operations: [message]
+    error: {code: RCL2104, at: "3:1"}
+  - name: profile without the session type local
+    source: |
+      exec "true"
+    profile:
+      profile: 1
+      name: no-sessions
+      contracts:
+        core:
+          sessions: []
+          operations: [message, exec]
+    error: {code: RCL2104, at: "1:1"}
+  - name: message needs no session
+    source: |
+      message "start"
+    profile:
+      profile: 1
+      name: messages
+      contracts:
+        core:
+          operations: [message]
+    ok: true
+  - name: profile of a target with local and exec
+    source: |
+      message "start"
+
+      exec "true"
+    profile:
+      profile: 1
+      name: linux
+      contracts:
+        core:
+          sessions: [local]
+          operations: [message, exec]
+    ok: true

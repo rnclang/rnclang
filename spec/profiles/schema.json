@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/profiles/schema.json",
+  "title": "A profile of a target of Runcil, format version 1",
+  "description": "What a target provides. README.md in this directory defines the meaning of the keys.",
+  "type": "object",
+  "required": ["profile", "name", "contracts"],
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "description": "The version of the format of the file.",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "contracts": {
+      "description": "What the target provides of each contract, by the name of the contract.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessions": {"$ref": "#/$defs/names"},
+          "operations": {"$ref": "#/$defs/names"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "names": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/name"}
+    }
+  }
+}

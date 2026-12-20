@@ -6,6 +6,8 @@ directory of conformance/ is a stage. For every case file the script checks
 that it is one mapping with the key "cases", that the names of its cases
 are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
+For a run case it also checks the status and the keys of the entries of
+"world" and "calls".
 
 Usage: check_cases.py [root]
 """
@@ -41,6 +43,64 @@ STAGES = {
 }
 POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 
+# The keys of the entries of "world" and "calls" of a run case.
+WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
+CALL = {"machine", "operation", "module", "args", "description", "file"}
+STATUS = {"success", "failed", "refused"}
+
+
+def check_run(case, codes):
+    """Return the errors of the keys that only a run case has."""
+    errors = []
+    if case.get("status") not in STATUS:
+        errors.append(f"status must be one of {sorted(STATUS)}")
+    if (case.get("status") == "failed") != ("error" in case):
+        errors.append("a run case has an error if and only if its status is failed")
+    world = case.get("world", [])
+    if not isinstance(world, list):
+        errors.append("world must be a list")
+        world = []
+    for number, entry in enumerate(world, 1):
+        if not isinstance(entry, dict) or "operation" not in entry:
+            errors.append(f"world entry {number}: a mapping with an operation is expected")
+            continue
+        for key in sorted(entry.keys() - WORLD):
+            errors.append(f"world entry {number}: unknown key {key}")
+        failure = entry.get("failure")
+        if failure is not None and (not isinstance(failure, dict) or failure.get("code") not in codes):
+            errors.append(f"world entry {number}: the failure has no code of spec/diagnostics.yaml")
+    calls = case.get("calls", [])
+    if not isinstance(calls, list):
+        errors.append("calls must be a list")
+        calls = []
+    errors += call_errors(calls, "call ")
+    return errors
+
+
+def call_errors(calls, label):
+    """Return the errors of a sequence of calls, and of the sequences inside
+    each entry "interleaved"."""
+    errors = []
+    for number, entry in enumerate(calls, 1):
+        where = f"{label}{number}"
+        if not isinstance(entry, dict):
+            errors.append(f"{where}: a mapping is expected")
+        elif set(entry) == {"wait"}:
+            continue
+        elif set(entry) == {"interleaved"}:
+            sequences = entry["interleaved"]
+            if not isinstance(sequences, list) or not all(isinstance(s, list) for s in sequences):
+                errors.append(f"{where}: interleaved must be a list of call sequences")
+                continue
+            for index, sequence in enumerate(sequences, 1):
+                errors += call_errors(sequence, f"{where}, sequence {index}, call ")
+        elif ("operation" in entry) == ("module" in entry):
+            errors.append(f"{where}: a call has operation or module")
+        else:
+            for key in sorted(entry.keys() - CALL):
+                errors.append(f"{where}: unknown key {key}")
+    return errors
+
 
 def check_case(stage, case, codes):
     """Return the errors of one case."""
@@ -64,6 +124,8 @@ def check_case(stage, case, codes):
         errors.append("a check case has ok or error")
     if stage == "check" and "ok" in case and case["ok"] is not True:
         errors.append("ok must be true")
+    if stage == "run":
+        errors.extend(check_run(case, codes))
     error = case.get("error")
     if error is not None:
         if not isinstance(error, dict):

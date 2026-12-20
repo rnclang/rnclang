@@ -1,0 +1,10 @@
+# A program for Linux that a tool compiles from a scenario. It runs on the
+# machine where it is started.
+
+profile: 1
+name: linux
+
+contracts:
+  core:
+    sessions: [local]
+    operations: [message, exec]
