@@ -2626,3 +2626,28 @@
     Acceptance criteria:
 
     - A decision document in `design/`.
+
+- repo: rnclang/rnclang
+  title: "A shell backend: scenarios as scripts that run on the target"
+  labels: [phase-2]
+  depends_on:
+    - "Backends as separate programs"
+  body: |
+    Phase 2, later. The owner asked for it; it is hard and specific, but not impossible.
+
+    A program that `runcil build` makes runs on the machine of the operator and reaches a target through `ssh`. A shell backend makes a script instead, which runs on the target itself, so nothing binary runs there: no program is copied, and nothing is downloaded or executed on the target apart from its own shell and tools. With it, a scenario can run on a machine that refuses to run a foreign binary, and with a server that forbids forwarded connections.
+
+    Write a design document for a backend `runcil build --lang bash`, by design/backends.md. It decides:
+
+    - The shell: bash with a minimum version, or POSIX `sh` (dash, BusyBox). The script cannot rely on tools beyond those of sessions.md, section 5.3, plus a list that the document names.
+    - How the script reaches the target and runs there, for example `ssh host sh -s`. Where its resources and its arguments come from. That secrets are never in the text of the script.
+    - The values of the language in a shell: strings, numbers, lists, maps and records, and the exact rules of values.md that a shell can and cannot keep. The subset of the language that the backend accepts. A scenario outside the subset fails at build time with a diagnostic at the construct, and `runcil check --lang bash` reports the same.
+    - The operations: the POSIX scripts of `host::posix` (design/runtime.md) already perform `exec`, the file operations, `package`, `service` and `user` through a shell. The backend reuses them where it can.
+    - Scenarios with several machines: what a step `on` another machine does, or that the backend rejects it.
+    - What comes back to the operator: the output, the exit status, the events of events.md as JSON lines, and the record of the run.
+    - Deadlines, retries, handlers, `maxFailures` and dry run in a shell.
+
+    Acceptance criteria:
+
+    - A decision document in `design/`, with the subset written as a list of constructs and functions.
+    - The issues of the backend are filed with the label `phase-2`: the runtime library in shell, the generator, and the conformance run. The conformance run uses the harness for any language, against dash, bash and BusyBox in containers.
