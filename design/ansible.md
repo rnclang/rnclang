@@ -26,10 +26,10 @@ Runcil does not use Ansible, and it runs no Python: not on the machine of the op
 | `lineinfile`, `blockinfile` | `file.line`, `file.block` | MVP |
 | `command`, `shell` | `exec`, `sh`, `probe` | MVP |
 | `user`, `group`, `authorized_key` | `user`, `user.group`, `openssh.authorizedKey` | MVP |
-| `stat`, `slurp` | `fs.stat`, `fs.read` | MVP |
+| `stat`, `slurp` | `fs.stat`, `fs.read` for text or `fs.bytes` for binary data | MVP |
 | `debug`, `fail`, `pause`, `set_fact` | `message`, `fail`, `sleep`, `values` | MVP |
 | `apt_repository`, `apt_key`, `yum_repository` | `apt.repository`, `apt.key`, `yum.repository` | MVP |
-| `setup`, `reboot`, `wait_for_connection` | `facts`, `reboot` | MVP |
+| `setup`, `reboot` | `facts`, `reboot` | MVP |
 | `get_url`, `uri` | `net.download`, `http.*` | Milestone 8 |
 | `when`, `loop`, `register`, `notify` and handlers, `block` with `rescue` and `always`, `become`, `ignore_errors`, `failed_when`, `changed_when`, `retries` | The language: `when`, `each`, `as`, `notify`, groups with hooks, `sudo` sessions, policies | MVP |
 | Inventories, groups, `--limit`, `--check`, `--diff` | The tool ([ansible-coverage.md](ansible-coverage.md)) | MVP |

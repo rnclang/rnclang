@@ -225,7 +225,8 @@ group "Upgrade":
 | `run_once` | Language | MVP | The step stands outside the loop over the hosts | |
 | Unreachable hosts | The tool | MVP | Before the first step, a run over an inventory opens the session of every selected host, with `sudo`. A host that cannot be reached, or that refuses the login or `sudo`, is found then, before any host changes | |
 | Retry files, `--start-at-task` | Out of scope | | Run the scenario again. A run over an inventory prints the value for `--limit` that covers the hosts that failed or did not start | Operations describe a state, so a second run skips what is done. One thing it does not do again is a handler that was notified before the failure: the failed run lists it as pending, and `--run-handlers` performs it |
-| `wait_for_connection`, `reboot` | Prelude | MVP | `reboot` | It reads the boot id, starts the reboot, expects the loss of the connection, and comes back when the machine has a new boot id. Reboots written by hand are a known source of failures (ansible/ansible#10616) |
+| `wait_for_connection` | Out of scope | later | The converter reports the task | Waiting for a machine to accept a connection must leave it running. There is no separate operation for that wait in the MVP |
+| `reboot` | Prelude | MVP | `reboot` | It reads the boot id, starts the reboot, expects the loss of the connection, and comes back when the machine has a new boot id. Reboots written by hand are a known source of failures (ansible/ansible#10616) |
 
 A rolling update:
 

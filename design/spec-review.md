@@ -201,7 +201,8 @@ exec "make install":
 | The type of a key | `string`. There is no conversion: an `int` is written `"$n"`. The value is present (`RCL2303`) and public (`RCL2401`): keys show in events |
 | Order | For each entry the key is evaluated, and then the value, in the order of the source |
 | `a.b: v` | Always the dotted key of [sugar.md](sugar.md), S3: `a` with a block that holds `b: v`. It is never a member access. In a map, `a` and `b` are then names, each a key. A member access as a key is `(a.b): v` |
-| A key of a record, of `values`, of the properties of a step | A name, as before: an identifier, or a string literal without an insertion for a name that is no identifier. An insertion or parentheses there are `RCL1204` |
+| A field of a record | An identifier or a string literal without an insertion. An insertion or parentheses there are `RCL1204` |
+| A binding of `values` or a property of a step | An identifier. Quoting it is `RCL1101`. A dotted property has an identifier in each part |
 | Two equal keys | Two keys that the checker knows to be equal, which are equal constants or the same name, are `RCL2204` at the second, as before. Two keys that are equal only at run time are `RCL4007` at the second of them. No entry wins in silence |
 | On a line | `env: "PREFIX": "/opt/app", "JOBS": "4"` |
 | The formatter | It never changes a key. A nested block with one entry is printed as a dotted key only if both keys are identifiers, as before; this needs no types, because a dotted key is nesting and nothing else |
