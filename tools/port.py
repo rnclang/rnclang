@@ -540,6 +540,15 @@ def edit_operations(text, read):
                    "| `stdout`, `stderr`, `text` | Present, with what was read until the process ended |")
     text = replace(text, "has no `stdout`, `stderr`, `exitCode` and no output",
                    "has no `stdout`, `stderr`, `text`, `exitCode`, `ok` or output")
+    text = replace(text, "A skipped process gives the result of a step whose guard is false",
+                   "A process skipped before the first try gives the result of a step whose guard is false")
+    text = replace(text, "The check is made on every try. Policies such as `timeout` cover it.",
+                   "The check is made before each try. Policies such as `timeout` cover it. "
+                   "If the path prevents a retry after a failure, no new try starts. "
+                   "The failure stands, including its error, outcome and process fields. "
+                   "The number of tries and the aggregate of `changed` cover the tries made "
+                   "so far. The time includes the wait and the check. Failure hooks and "
+                   "`allowFail` apply as for any final failure.")
     text = replace(text, "an `exec` with either argument", "an `exec` or `probe` with either argument")
     text = replace(text, "a later read of `stdout`, `stderr`, `exitCode` or `output`",
                    "a later read of `stdout`, `stderr`, `text`, `exitCode`, `ok` or `output`")
@@ -551,6 +560,9 @@ def edit_operations(text, read):
     text = replace(text, "A failure of the check is a failure of the operation, with its code",
                    "A failure of the check is a failure of the operation (`GDX5006` "
                    "if the machine has no more specific code)")
+    text = replace(text, "| A command of the script was not found | `GDX5101`. The shell ends with the code 127 |",
+                   "| A command was not found inside the script | That command gives 127. "
+                   "Only the final exit code of the shell is compared with `okCodes` |")
     text = replace(text, "With `-e` the shell ends the script at the first command that fails, "
                    "with the exit code of that command.",
                    "The shell applies its rules for `-e`. A failing command normally ends the "

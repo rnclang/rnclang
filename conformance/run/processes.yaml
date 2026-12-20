@@ -223,3 +223,114 @@ cases:
           cmd: ["sh", "-e", "-c", 'echo "${rcl_1}" "to ${rcl_2}"']
           env: {"$map": {rcl_1: "a b", rcl_2: "a b"}}
           stdin: "hello"
+
+  - name: a path that prevents a retry preserves the failure
+    source: |
+      exec "restore" as restore:
+          creates: "/srv/ready"
+          policy.attempts: 3
+          policy.allowFail: true
+
+          on failure:
+              message "restore failed"
+
+      output:
+          status: restore.status
+          attempts: restore.attempts
+          code: restore.exitCode ?? 0
+          changed: restore.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/ready"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restore"]}
+        result: {exitCode: 2, stdout: "", stderr: "partial"}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/ready"}
+        result: {output: {name: "ready", path: "/srv/ready", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+    status: success
+    output: {status: "failed", attempts: 1, code: 2, changed: null}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["restore"]}
+      - operation: message
+        args: {text: "restore failed"}
+
+  - name: a hash in a parameter expansion is data
+    source: |
+      param note: string = "a b"
+
+      sh "unset fallback; printf '<%s>' $${fallback:- #$note}"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "unset fallback; printf '<%s>' ${fallback:- #\"${rcl_1}\"}"]
+          env: {"$map": {rcl_1: "a b"}}
+        result: {exitCode: 0, stdout: "<#a b>", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "unset fallback; printf '<%s>' ${fallback:- #\"${rcl_1}\"}"]
+          env: {"$map": {rcl_1: "a b"}}
+
+  - name: a case pattern inside command substitution
+    source: |
+      param note: string = "a b"
+
+      sh "printf '<%s>' \"$$(case x in x) printf '[%s]' $note;; esac)\"":
+          shell: "dash"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["dash", "-e", "-c", "printf '<%s>' \"$(case x in x) printf '[%s]' \"${rcl_1}\";; esac)\""]
+          env: {"$map": {rcl_1: "a b"}}
+        result: {exitCode: 0, stdout: "<[a b]>", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["dash", "-e", "-c", "printf '<%s>' \"$(case x in x) printf '[%s]' \"${rcl_1}\";; esac)\""]
+          env: {"$map": {rcl_1: "a b"}}
+
+  - name: the shell reports a missing command with an accepted final code
+    source: |
+      sh "missing-command":
+          okCodes: [127]
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "missing-command"]
+        result: {exitCode: 127, stdout: "", stderr: "missing command"}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "missing-command"]
+
+  - name: a missing command in an if condition leaves the script running
+    source: |
+      sh "if missing-command; then echo yes; else echo no; fi"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "if missing-command; then echo yes; else echo no; fi"]
+        result: {exitCode: 0, stdout: "no\n", stderr: "missing command"}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "if missing-command; then echo yes; else echo no; fi"]

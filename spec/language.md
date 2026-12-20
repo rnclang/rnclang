@@ -2004,15 +2004,20 @@ It reads the text of the literal from its start and keeps a list of open context
 | `plain` | `\` and the character after it | Both are passed over |
 | `plain` | `'` | Opens `single` |
 | `plain` | `"` | Opens `double` |
-| `plain` | `#` at the start of a word | Opens `comment` |
+| `plain` or `double` | `${` | Opens a parameter expansion with the current quoting context |
+| `plain` | `#` at the start of a word outside a parameter expansion | Opens `comment` |
 | `plain` | `(` | Opens `plain` |
-| `plain` | `)` | Closes the current context, unless it is the only one |
+| `plain` | `)` | Closes the current context, unless it is the only one or this ends a pattern in `case` |
 | `plain` | `<<` | A here-document follows: see below |
 | `single` | `'` | Closes `single` |
 | `double` | `\` and the character after it | Both are passed over |
 | `double` | `"` | Closes `double` |
 | `double` | `$(` | Opens `plain` |
 | `comment` | A line feed | Closes `comment` |
+
+For a parameter expansion, the checker follows the matching `}`, including nested expansions, quotes and escapes. In the word of an expansion such as `${name:-word}`, a `#` after a space is data. An insertion in that word follows the surrounding quotes. A command substitution inside the word starts a new `plain` context with its own words and comments.
+
+Inside a command substitution, the checker recognizes the shell reserved words `case`, `in` and `esac` in their grammatical positions. The `)` after a pattern starts the body of that arm, even if the pattern has no opening `(`. An optional opening `(` of a pattern belongs to the pattern as well. Each nested `case` has its own patterns. For example, in `$(case x in x) echo word;; esac)` only the last `)` closes the substitution. For shells that count parentheses before they parse a substitution, write the optional `(` as in `case x in (x) echo word;; esac`.
 
 Every other character changes nothing. `#` is at the start of a word when it is the first character of the text, or when the character before it is white space or one of `;`, `&`, `|`, `(`, `)`, `<` and `>`.
 
@@ -2080,7 +2085,7 @@ The script is a string literal, or another constant expression (section 8.10). T
 
 ### What the rule does not follow
 
-The rule knows the quotes, the backslash, the comments and the command substitution `$(...)` of a POSIX shell. It is not a parser of the shell.
+The rule knows the quotes, the backslash, comments, parameter expansions, `case` patterns and the command substitution `$(...)` of a POSIX shell. It does not check the syntax of a whole script.
 
 - **Fragments.** `$[...]` has no meaning in a script. On a line of a block literal it is the error `RCL2503`. In a string in quotes it is an error of syntax, as in every such string (`RCL1005`).
 - **Here-documents.** After the two characters `<<` in the context `plain`, the rule cannot tell the script from the text of the document. An insertion after them is the error `RCL2503`. A script with a here-document gets its values through `env`.

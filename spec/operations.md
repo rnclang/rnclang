@@ -183,9 +183,9 @@ exec ["tar", "-xzf", archive, "-C", "/opt/app"]:
 - Before the process starts, the engine checks the path, on the machine of the operation. A link is not followed: a link to nothing is something. With both arguments, `creates` is tested first, and the process is skipped if either says so.
 - The check is part of the operation. It is no operation of its own: it has no event, and the `calls` of a conformance case do not list it. A skipped process has no start either, as a step whose guard is false; the end of the step is reported.
 - A failure of the check is a failure of the operation (`RCL5006` if the machine has no more specific code), and the process does not start. The outcome is `notStarted` and `changed` is `false`.
-- A skipped process gives the result of a step whose guard is false: `status` is `skipped`, `outcome` is `notStarted`, `changed` is `false`, and the result has no `stdout`, `stderr`, `text`, `exitCode`, `ok` or output. Its hooks do not run and it notifies no handler.
+- A process skipped before the first try gives the result of a step whose guard is false: `status` is `skipped`, `outcome` is `notStarted`, `changed` is `false`, and the result has no `stdout`, `stderr`, `text`, `exitCode`, `ok` or output. Its hooks do not run and it notifies no handler.
 - The checker treats an `exec` or `probe` with either argument as a step with a guard: a later read of `stdout`, `stderr`, `text`, `exitCode`, `ok` or `output` must allow for a missing value (language.md, section 16).
-- The check is made on every try. Policies such as `timeout` cover it.
+- The check is made before each try. Policies such as `timeout` cover it. If the path prevents a retry after a failure, no new try starts. The failure stands, including its error, outcome and process fields. The number of tries and the aggregate of `changed` cover the tries made so far. The time includes the wait and the check. Failure hooks and `allowFail` apply as for any final failure.
 - In a dry run the check is made, because it only reads. If it skips the process, the step is skipped as in a run. Otherwise the rules of section 2.1 decide about the process.
 
 The check looks at the path only. It does not look at what the file holds, and a process that failed half-way and left the file behind is skipped next time.
@@ -213,7 +213,7 @@ The plan holds the `exec`, and an engine performs nothing else. The events and t
 |---|---|
 | The script ended with a code in `okCodes` | `success` |
 | The script ended with another code, also because one of its commands failed | `RCL5101`, with the code |
-| A command of the script was not found | `RCL5101`. The shell ends with the code 127 |
+| A command was not found inside the script | That command gives 127. Only the final exit code of the shell is compared with `okCodes` |
 | The shell itself was not found | `RCL5102` |
 
 In a dry run (section 2.1) a command line and `sh` count as the `exec` that they are.
