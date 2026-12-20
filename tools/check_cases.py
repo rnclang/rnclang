@@ -6,8 +6,8 @@ directory of conformance/ is a stage. For every case file the script checks
 that it is one mapping with the key "cases", that the names of its cases
 are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
-For a run case it also checks the status and the keys of the entries of
-"world" and "calls". For a tool case it checks the form of "argv",
+For a run case it also checks the status, the keys of the entries of
+"world" and "calls", and the form of "options" and "events". For a tool case it checks the form of "argv",
 "argsFile", "args" and "status".
 
 Usage: check_cases.py [root]
@@ -37,7 +37,7 @@ STAGES = {
         "case": {
             "name", "source", "files", "args", "world", "status", "output", "error",
             "calls", "cancelAt", "machines", "sessions", "dryRun", "earlier", "unknown",
-            "secrets",
+            "secrets", "options", "events",
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
@@ -83,6 +83,12 @@ def check_run(case, codes):
         errors.append("calls must be a list")
         calls = []
     errors += call_errors(calls, "call ")
+    options = case.get("options", [])
+    if not isinstance(options, list) or not all(isinstance(o, str) and o.startswith("--") for o in options):
+        errors.append("options must be a list of options that start with --")
+    events = case.get("events", [])
+    if not isinstance(events, list) or not all(isinstance(e, dict) and "event" in e for e in events):
+        errors.append("events must be a list of mappings, each with the key event")
     return errors
 
 

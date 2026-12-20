@@ -1,0 +1,157 @@
+# Handlers that did not run, and --run-handlers (language.md, section 27.7;
+# tool.md, section "Handlers that did not run")
+cases:
+  - name: handler of a failed run is pending
+    source: |
+      handler reload:
+          message "reload"
+
+      exec "write-config":
+          notify: reload
+          policy.changedWhen: true
+
+      exec "check-config"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-config"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "7:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-config"]}
+    events:
+      - {event: handler, name: reload, state: pending, machine: local}
+  - name: handler of a group that allows failure is pending
+    source: |
+      group "Configure":
+          policy.allowFail: true
+
+          handler reload:
+              message "reload"
+
+          steps:
+              exec "write-config":
+                  notify: reload
+                  policy.changedWhen: true
+
+              exec "check-config"
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-config"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-config"]}
+      - operation: message
+        args: {text: "after"}
+    events:
+      - {event: handler, name: reload, state: pending, machine: local}
+  - name: no pending handler after a run that succeeded
+    source: |
+      handler reload:
+          message "reload"
+
+      exec "write-config":
+          notify: reload
+          policy.changedWhen: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - operation: message
+        args: {text: "reload"}
+    events: []
+  - name: run-handlers performs a handler that nothing notified
+    options: ["--run-handlers"]
+    source: |
+      handler reload:
+          message "reload"
+
+      exec "write-config":
+          notify: reload
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - operation: message
+        args: {text: "reload"}
+  - name: run-handlers runs the handlers in the order of their declarations
+    options: ["--run-handlers"]
+    source: |
+      handler first:
+          message "first"
+
+      handler second:
+          message "second"
+
+      exec "write-config":
+          notify: second
+          policy.changedWhen: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - operation: message
+        args: {text: "first"}
+      - operation: message
+        args: {text: "second"}
+  - name: run-handlers does not run handlers after a failure
+    options: ["--run-handlers"]
+    source: |
+      handler reload:
+          message "reload"
+
+      exec "check-config"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-config"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "4:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-config"]}
+    events:
+      - {event: handler, name: reload, state: pending, machine: local}

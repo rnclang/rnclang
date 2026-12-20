@@ -34,6 +34,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `arguments` | The arguments, by name |
 | `result` | The fields of the result that the operation adds to the common fields of operations.md, section 1, in their order |
 | `capabilities` | What the operation can do besides its work. See below |
+| `timeout` | The default deadline of the operation: a duration literal such as `30m`, or `none`. Without the key it is 10 minutes. `none` means that the operation has no default deadline, and only `sleep`, `prompt` and `prompt.secret` have it. The policy `timeout` of a step replaces the default ([execution.md](../execution.md), section 3.5) |
 
 ## Arguments
 
@@ -87,7 +88,7 @@ The set of capabilities is closed.
 | `concurrentOperations` | Session type | `true`, `false` | A session can perform several operations at the same time |
 | `reconnect` | Session type | `true`, `false` | A session can connect again after it lost its machine |
 
-The documents of dry runs, of resumed runs and of sessions define their effect. They are later parts of the specification.
+[execution.md](../execution.md), section 3.2, says when `reconciliation` lets the engine try an operation again. The documents of dry runs and of sessions define the effect of the others. They are later parts of the specification.
 
 ## Functions
 

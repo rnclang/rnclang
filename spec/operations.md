@@ -34,7 +34,9 @@ The result of an operation is a record. Its fields have this order.
 
 `status` and `outcome` are strings with the values above. A comparison such as `result.outcome == "completed"` is an ordinary comparison of strings. The checker does not test the string on the other side.
 
-An operation has an output if its contract declares the result field `output`, or if the invocation declares `output`. A declaration in the invocation replaces the output of the contract. Inside `output`, `result.output` is the output of the contract.
+The common fields, from `status` to `output`, are a closed set for a language version. A contract cannot add one; only a later version of the language can (language.md, section 16.1).
+
+An operation has an output if its contract declares the result field `output`, or if the invocation declares `output` or `outputs`. A declaration in the invocation replaces the output of the contract. Inside `output` and `outputs`, `result.output` is the output of the contract.
 
 A result is a value like any other record. It can be read field by field. It can also be an element of a list.
 
@@ -56,7 +58,7 @@ A scenario tells failures apart by `code` or by `name`, never by the message.
 | The guard, the description or an argument cannot be evaluated, or an argument is outside its limits | `failed` | `notStarted` | 0 | The error | Missing | Missing |
 | The operation succeeded | `success` | `completed` | 1 | null | Present | Present |
 | The operation failed | `failed` | See section 7 | 1 | The failure | As the operation says | Missing |
-| The operation succeeded, and `output` cannot be evaluated | `failed` | `completed` | 1 | The evaluation error | Present | Missing |
+| The operation succeeded, and `output` or `outputs` cannot be evaluated | `failed` | `completed` | 1 | The evaluation error | Present | Missing |
 
 `changed` is `false` in the first two rows. In the last row it keeps the value that the operation gave it.
 
@@ -168,7 +170,7 @@ The error of a run has a code, a position and a message.
 
 | What failed | Code | Position |
 |---|---|---|
-| The guard, the description, an argument or `output` of an operation; an entry of `values`; the `output` of the scenario | The code of the evaluation error | The position that diagnostics.yaml gives for that code, inside the expression |
+| The guard, the description, an argument, `output` or `outputs` of an operation; an entry of `values`; the `output` of the scenario | The code of the evaluation error | The position that diagnostics.yaml gives for that code, inside the expression |
 | An argument outside its limits | `RCL4005` | The value of the argument |
 | The operation itself | The code of section 7 | The operation: the first name of its head |
 

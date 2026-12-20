@@ -20,8 +20,8 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - A line has no spaces at its end. The text of a block literal is the exception (section 7).
 - The file ends with one line feed. A file without code and without comments is empty.
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
-- One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test and `defaults`.
-- One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, and a `match` step. A caption is part of its step.
+- One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test, `defaults` and a handler.
+- One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A caption is part of its step.
 - Everywhere else an empty line stays where the source has one, and the formatter adds none.
 
 # 3. Indentation

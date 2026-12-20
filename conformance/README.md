@@ -78,6 +78,8 @@ A run case replaces the machines with a script.
 | `error` | For a failed run: `code` and `at`; `file` if the failure is not in the entry file; `frames` if it is inside a module; `message` for the code `RCL5001` |
 | `calls` | The operations that the run performs, in their order |
 | `cancelAt` | The time on the clock of the case at which the run is canceled |
+| `options` | Options of the program for the run, a list of strings, such as `--run-handlers` (tool.md) |
+| `events` | Events that the run must report, in their order. See below |
 | `machines`, `sessions` | The scripted machines of the case by name, and the machines of the required sessions of the entry scenario (sessions.md, section 9) |
 | `dryRun` | `true` for a dry run. dry-run.md, section 10, gives the keys that such a case adds to the entries of `calls` |
 | `earlier`, `unknown` | For a resumed run: the earlier run that the case continues, and the decision for steps with an unknown outcome (resume.md, section 12) |
@@ -109,6 +111,8 @@ A run case has a clock of its own. It starts at zero and moves only when somethi
 - Where steps run at the same time, their order is not fixed. An entry with the single key `interleaved` holds a list of sequences. The engine must perform all their entries, each sequence in its order; how the sequences mix does not matter. A case gives every iteration, or every step of a batch, as one sequence.
 
 The steps of a hook are entries like all others.
+
+An entry of `events` is an event of the run, as `--events json` writes it (events.md), with `event` and the fields that the case compares. Only the events of the kinds that `events` names are compared: the run reports exactly these, in this order. A field that an entry does not have is not compared.
 
 Rules:
 

@@ -1,0 +1,63 @@
+# The policies (execution.md, section 3.1; language.md, chapter 21)
+cases:
+  - name: all policies of an operation and the policies of a group
+    source: |
+      exec "a":
+          policy:
+              timeout: 5m
+              attempts: 3
+              delay: 5s
+              allowFail: true
+              changedWhen: result.exitCode == 0
+              failedWhen: result.exitCode == 2
+
+      group "g":
+          policy:
+              timeout: 30m
+              allowFail: true
+
+          steps:
+              message "b"
+    ok: true
+  - name: policy that a group cannot have
+    source: |
+      group "g":
+          policy:
+              attempts: 3
+
+          steps:
+              message "a"
+    error: {code: RCL2105, at: "3:9"}
+  - name: dotted policy that a group cannot have
+    source: |
+      group "g":
+          policy.delay: 5s
+
+          steps:
+              message "a"
+    error: {code: RCL2105, at: "2:12"}
+  - name: backoff is no policy
+    source: |
+      exec "a":
+          policy:
+              backoff: "exponential"
+    error: {code: RCL2202, at: "3:9"}
+  - name: recovery is no policy
+    source: |
+      exec "a":
+          policy:
+              recovery: "retry"
+    error: {code: RCL2202, at: "3:9"}
+  - name: timeout of zero
+    source: |
+      exec "a":
+          policy.timeout: 0s
+    error: {code: RCL4005, at: "2:21"}
+  - name: result in a group policy
+    source: |
+      group "g":
+          policy.allowFail: result.failed
+
+          steps:
+              message "a"
+    error: {code: RCL2009, at: "2:23"}

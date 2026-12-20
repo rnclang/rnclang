@@ -1,7 +1,7 @@
 # Sources and their canonical text (spec/format.md). Each rule of format.md
 # has at least one case. The heads of operations are not checked in this
-# stage, and some cases use constructs of later parts, such as import, match
-# steps, defaults and the prefix target.
+# stage, and some cases use constructs of later parts, such as import and the
+# prefix target.
 cases:
   # 1. Principles: a formatted text is not changed by formatting.
   - name: canonical text stays as it is
@@ -138,6 +138,36 @@ cases:
           okCodes: [0, 1]
           readOnly: true
       message "done"
+  - name: groups are blocks
+    source: |
+      exec "a"
+      group "b":
+          steps:
+              message "x"
+      group "c":
+          steps:
+              message "y"
+    formatted: |
+      exec "a"
+      group "b":
+          steps:
+              message "x"
+
+      group "c":
+          steps:
+              message "y"
+  - name: handler after a parameter
+    source: |
+      param a: int
+      handler h:
+          message "x"
+      message "y"
+    formatted: |
+      param a: int
+
+      handler h:
+          message "x"
+      message "y"
   - name: steps on one line get no empty line
     source: |
       message "a"

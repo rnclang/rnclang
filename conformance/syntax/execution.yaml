@@ -1,0 +1,83 @@
+# Groups, properties of a step, hooks and handlers (language.md, chapters 14,
+# 15, 16, 21 and 27, and section 33.15). The heads of operations are not
+# checked in this stage.
+cases:
+  - name: group with policies, values, a handler and hooks
+    source: |
+      group "Upgrade" as upgrade:
+          when: ready
+          policy:
+              timeout: 30m
+              allowFail: true
+
+          values:
+              target: "/opt/app"
+
+          handler restart:
+              exec "systemctl restart app"
+
+          steps:
+              exec "app-upgrade":
+                  notify: restart
+
+          on failure:
+              message "failed"
+
+          always:
+              message "done"
+
+          outputs:
+              path: target
+  - name: dotted policy of a group
+    source: |
+      group "Upgrade":
+          policy.allowFail: true
+
+          steps:
+              message "a"
+  - name: repetition and notification on the line of the head
+    source: |
+      message "$key": each: key, value in labels, when: value != "", notify: [a, b]
+  - name: limits on the line of the head
+    source: |
+      exec "a": each: x in xs, concurrency: 2, maxFailures: 1
+  - name: on as the name of an argument
+    source: |
+      exec "a":
+          on: "b"
+          on failure:
+              message "c"
+  - name: output and outputs
+    source: |
+      exec "a":
+          output: 1
+          outputs:
+              b: 2
+    error: {code: RCL1203, at: "3:5"}
+  - name: hook given twice
+    source: |
+      exec "a":
+          always:
+              message "b"
+          always:
+              message "c"
+    error: {code: RCL1201, at: "4:5"}
+  - name: group with two steps blocks
+    source: |
+      group "g":
+          steps:
+              message "a"
+          steps:
+              message "b"
+    error: {code: RCL1201, at: "4:5"}
+  - name: handler after a step
+    source: |
+      message "a"
+
+      handler h:
+          message "b"
+    error: {code: RCL1101, at: "3:1"}
+  - name: hook on the line of the head
+    source: |
+      exec "a": always: message "b"
+    error: {code: RCL1101, at: "1:11"}

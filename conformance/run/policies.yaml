@@ -1,0 +1,275 @@
+# Policies of groups, tries and deadlines (execution.md, sections 3 and 6;
+# language.md, sections 15.9 and 21). A comment before a case names the
+# construct of a later part that the case needs.
+cases:
+  # A group with policies
+  - name: group that allows failure lets the run go on
+    source: |
+      group "Upgrade" as upgrade:
+          policy.allowFail: true
+
+          steps:
+              exec "app-upgrade"
+              exec "systemctl restart app"
+
+          on failure:
+              message "rolling back"
+
+      message "after"
+
+      output: upgrade.failed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-upgrade"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-upgrade"]}
+      - operation: message
+        args: {text: "rolling back"}
+      - operation: message
+        args: {text: "after"}
+  - name: group whose deadline passes
+    source: |
+      group "Slow":
+          policy.timeout: 1m
+
+          steps:
+              exec "first"
+              exec "second"
+              exec "third"
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "40s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["second"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "40s"}
+    status: failed
+    error: {code: RCL5003, at: "6:9"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["second"]}
+  - name: group with a deadline that allows failure
+    source: |
+      group "Slow" as slow:
+          policy:
+              timeout: 1m
+              allowFail: true
+
+          steps:
+              exec "first"
+
+      output: slow.error.code if slow.failed else ""
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "2m"}
+    status: success
+    output: "RCL5003"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+
+  # Tries
+  - name: try that did not start is made again
+    source: |
+      exec "app-start" as start:
+          policy:
+              attempts: 2
+              delay: 5s
+
+      output: start.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-start"]}
+        failure: {code: RCL5102}
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-start"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-start"]}
+      - wait: {"$duration": "5s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-start"]}
+  - name: unknown outcome of exec is not tried again
+    source: |
+      exec "app-migrate":
+          policy.attempts: 3
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-migrate"]}
+        failure: {code: RCL5006}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-migrate"]}
+  - name: unknown outcome of exec that only reads is tried again
+    source: |
+      exec "app-status" as status:
+          readOnly: true
+          policy.attempts: 3
+
+      output: status.text
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-status"]}
+        failure: {code: RCL5006}
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-status"]}
+        result: {exitCode: 0, stdout: "running\n", stderr: ""}
+    status: success
+    output: "running"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-status"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-status"]}
+  # Needs file, a later part (operations.md, section 4).
+  - name: unknown outcome of file is tried again
+    source: |
+      file "/etc/app.conf" as conf:
+          content: "port=8080\n"
+          policy.attempts: 2
+
+      output: conf.attempts
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=8080\n"}
+        failure: {code: RCL5006}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=8080\n"}
+        result: {changed: true}
+    status: success
+    output: 2
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=8080\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=8080\n"}
+  # Needs creates, a later part (operations.md, section 3.6).
+  - name: unknown outcome of exec with creates is tried again
+    source: |
+      exec "tar -xzf app.tgz -C /opt/app" as unpack:
+          creates: "/opt/app/bin/app"
+          policy.attempts: 2
+
+      output: unpack.status
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/bin/app"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "app.tgz", "-C", "/opt/app"]}
+        failure: {code: RCL5006}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/bin/app"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "app.tgz", "-C", "/opt/app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: "success"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "app.tgz", "-C", "/opt/app"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "app.tgz", "-C", "/opt/app"]}
+  - name: failedWhen that cannot be evaluated is not tried again
+    source: |
+      exec "app-check":
+          policy:
+              attempts: 3
+              failedWhen: parse[int](result.text) > 0
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-check"]}
+        result: {exitCode: 0, stdout: "none\n", stderr: ""}
+    status: failed
+    error: {code: RCL4006, at: "4:21"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-check"]}
+
+  # Deadlines
+  - name: operation without timeout ends at the default deadline
+    source: |
+      exec "app-migrate"
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "15m"}
+    status: failed
+    error: {code: RCL5003, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-migrate"]}
+  - name: timeout replaces the default deadline
+    source: |
+      exec "app-migrate":
+          policy.timeout: 20m
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "15m"}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-migrate"]}
+      - operation: message
+        args: {text: "after"}

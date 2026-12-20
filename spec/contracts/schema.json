@@ -190,7 +190,14 @@
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {"$ref": "#/$defs/resultField"}
         },
-        "capabilities": {"$ref": "#/$defs/commandCapabilities"}
+        "capabilities": {"$ref": "#/$defs/commandCapabilities"},
+        "timeout": {
+          "description": "The default deadline: a duration literal above zero, or none.",
+          "oneOf": [
+            {"const": "none"},
+            {"type": "string", "pattern": "^(?=.*[1-9])([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"}
+          ]
+        }
       }
     },
     "interfaceCommand": {

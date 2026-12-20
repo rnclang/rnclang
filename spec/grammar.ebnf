@@ -28,6 +28,7 @@ Decl
     | Template
     | TestDecl
     | Defaults
+    | Handler
 
 Item
     = Caption
@@ -36,7 +37,11 @@ Item
 
 Step
     = Invoke
+    | Group
     | MatchStep
+
+Suite
+    = NL IN Item+ OUT
 
 Caption
     = (STR | RAW) NL
@@ -244,22 +249,71 @@ LineTail
 Part
     = Guard
     | Describe
+    | Each
+    | Limit
+    | Policy
+    | Notify
+    | Hook
     | Output
     | (ArgKey | PartKey) ":" Value
 
-LinePart
-    = ("when" | "description" | "output" | ArgKey | PartKey) ":" Expr
+(* Properties on the line of the head: language.md, section 39.3. *)
 
-(* A dotted key: language.md, section 39.4. A later part adds the structural
-   properties whose value is a block, such as policy, also as the first part
-   of a dotted key and as an entry of defaults. *)
+LinePart
+    = ( "when" | "description" | "output" | "concurrency" | "maxFailures"
+        | ArgKey | PartKey
+      ) ":" Expr
+    | "each" ":" ID ("," ID)? "in" Expr
+    | "notify" ":" (ID | "[" Names "]")
+
+(* A dotted key: language.md, section 39.4. Its first part is an argument,
+   or a structural property whose value is a block of fields. *)
 
 PartKey
-    = ArgKey ("." ID)+
+    = ("policy" | "outputs" | ArgKey) ("." ID)+
 
 
-(* Defaults: language.md, section 39.5. The entries are arguments, in the
-   forms of the properties of an invocation. A later part adds policies. *)
+(* Repetition, policies, handlers and hooks: language.md, sections 14.2,
+   15.4, 15.5, 21 and 27. *)
+
+Limit
+    = ("concurrency" | "maxFailures") ":" Expr NL
+
+Policy
+    = "policy" ":" Fields
+
+Notify
+    = "notify" ":" (ID | "[" Names "]") NL
+
+Hook
+    = ("on" "failure" | "always") ":" Suite
+
+Handler
+    = "handler" ID ":" Suite
+
+
+(* Groups: language.md, chapter 15. A group has its parts as often as
+   section 33.15 says. *)
+
+Group
+    = "group" (STR | RAW) Alias? ":" NL IN GroupPart+ OUT
+
+GroupPart
+    = Each
+    | Limit
+    | Guard
+    | Policy
+    | "policy" ("." ID)+ ":" Value
+    | Defaults
+    | Values
+    | Handler
+    | Hook
+    | Output
+    | "steps" ":" Suite
+
+
+(* Defaults: language.md, section 39.5. The entries are arguments and
+   policies, in the forms of the properties of an invocation. *)
 
 Defaults
     = "defaults" ("for" QName ("," QName)*)? ":" Entries
@@ -269,11 +323,11 @@ Entries
     | EntryKey ":" Expr ("," EntryKey ":" Expr)* NL
 
 EntryKey
-    = ArgKey ("." ID)*
+    = ("policy" | ArgKey) ("." ID)*
 
 
-(* match steps: language.md, section 14.9 of a later part. A case can hold
-   one invocation on its line: section 39.9. *)
+(* match steps: language.md, section 14.9. A case can hold one invocation
+   on its line: section 39.9. *)
 
 MatchStep
     = "match" Expr Alias? ":" NL IN Case+ ElseCase? OUT
@@ -295,6 +349,7 @@ Describe
 
 Output
     = "output" ":" (Type "=")? Value
+    | "outputs" ":" Fields
 
 
 (* Expressions and pipelines: language.md, chapters 8 and 9 *)
