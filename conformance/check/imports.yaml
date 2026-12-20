@@ -1,0 +1,84 @@
+# Imports and local paths (language.md, section 13.2).
+cases:
+  - name: a template sees imports of its own module
+    files:
+      main.rcl: |
+        import "./app/view.rcl"
+
+        output: render(view.welcome)
+      app/view.rcl: |
+        import "../lib/name.rcl" as names
+
+        template welcome:
+            text: render(names.label)
+      lib/name.rcl: |
+        template label:
+            text: "Ada"
+      unused.rcl: |
+        output: unknown
+    ok: true
+
+  - name: two aliases of one module
+    files:
+      main.rcl: |
+        import "./lib.rcl" as first
+        import "./a/../lib.rcl" as second
+
+        output: render(first.label) + render(second.label)
+      lib.rcl: |
+        template label:
+            text: "Ada"
+    ok: true
+
+  - name: an alias repeated by a short import
+    files:
+      main.rcl: |
+        import "./a.rcl" as label
+        import "./label.rcl"
+      a.rcl: ""
+      label.rcl: ""
+    error: {code: RCL2006, at: "2:8"}
+
+  - name: an import above the root
+    source: |
+      import "../web.rcl" as web
+    error: {code: RCL2106, at: "1:8"}
+
+  - name: an empty path component
+    source: |
+      import "./lib//web.rcl" as web
+    error: {code: RCL2106, at: "1:8"}
+
+  - name: a missing local module
+    source: |
+      import "./absent.rcl"
+    error: {code: RCL2101, at: "1:8"}
+
+  - name: normalized module imports itself
+    files:
+      main.rcl: |
+        import "./dir/lib.rcl"
+      dir/lib.rcl: |
+        import "./../dir/lib.rcl" as again
+    error: {code: RCL2008, at: "1:8", file: "dir/lib.rcl"}
+
+  - name: a cycle through another module
+    files:
+      main.rcl: |
+        import "./a.rcl"
+      a.rcl: |
+        import "./main.rcl" as entry
+    error: {code: RCL2008, at: "1:8", file: "a.rcl"}
+
+  - name: a type error in a test of a module
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+      lib.rcl: |
+        template welcome:
+            text: "welcome"
+
+        test "local":
+            template: welcome
+            expect: 0
+    error: {code: RCL2301, at: "6:13", file: "lib.rcl"}

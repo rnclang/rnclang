@@ -14,8 +14,8 @@
 File
     = Import* Decl* Item* Output? EOF
 
-(* An import: language.md, section 13.2 of a later part. The alias can be
-   left out: section 39.7. *)
+(* See language.md, section 13.2 for imports and section 39.7 for the
+   default alias. *)
 
 Import
     = "import" Path ("as" ID)? NL

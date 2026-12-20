@@ -936,14 +936,9 @@ DROPPED_CHECK = {
         "forward except an unknown field":
             "RCL2205 belongs to forward, a later part (section 18.7), and no document names it yet",
     },
-    "templates.yaml": {
-        "path of a resource that leaves the project":
-            "RCL2106 belongs to the rules of a path, a later part (section 13.2), and no document names it yet",
-    },
 }
 
 LATER_FORWARD = "Needs forward, a later part (section 18.7)."
-LATER_IMPORT = "Needs import, a later part (section 13.2)."
 LATER_CHECK = {
     "errors.yaml": {
         "forward of a record that can be null": LATER_FORWARD,
@@ -951,10 +946,6 @@ LATER_CHECK = {
         "forward of a missing field to a required one": LATER_FORWARD,
         "forward of a field with another type": LATER_FORWARD,
         "a required field that the source does not give": LATER_FORWARD,
-    },
-    "templates.yaml": {
-        "unknown template of a module": LATER_IMPORT,
-        "name of a template with three parts": LATER_IMPORT,
     },
 }
 
@@ -1000,11 +991,8 @@ def edit_check_errors(text, read):
     return replace(text, first, first + CHECK_NOTE)
 
 
-def edit_check_templates(text, read):
-    text = drop_cases(text, DROPPED_CHECK["templates.yaml"])
-    text = note_cases(text, LATER_CHECK["templates.yaml"])
-    first = "# Templates, their tests, and static resources (gdx.md, sections 22 and 23)\n"
-    return replace(text, first, first + CHECK_NOTE)
+def unchanged(text, read):
+    return text
 
 
 TEST_STAGE = """\
@@ -1301,7 +1289,7 @@ MOVES = [
     ("spec/conformance/syntax/format.yaml", "conformance/syntax/canonical.yaml", edit_syntax_format),
     ("spec/conformance/check/accepted.yaml", "conformance/check/accepted.yaml", edit_check_accepted),
     ("spec/conformance/check/errors.yaml", "conformance/check/errors.yaml", edit_check_errors),
-    ("spec/conformance/check/templates.yaml", "conformance/check/templates.yaml", edit_check_templates),
+    ("spec/conformance/check/templates.yaml", "conformance/check/templates.yaml", unchanged),
     ("spec/diagnostics.yaml", "spec/diagnostics.yaml", edit_diagnostics),
     ("spec/conformance/README.md", "conformance/README.md", edit_conformance_readme),
     ("spec/operations.md", "spec/operations.md", edit_operations),
@@ -1319,8 +1307,7 @@ MOVES = [
     ("spec/conformance/evaluate/regex.yaml", "conformance/evaluate/regex.yaml",
      edit_evaluate()),
     ("spec/conformance/evaluate/templates.yaml", "conformance/evaluate/templates.yaml",
-     edit_evaluate(note="# The case \"template of a module\" uses import, whose meaning comes with a\n"
-                        "# later part (gdx.md, section 13.2).\n")),
+     edit_evaluate()),
     ("spec/conformance/evaluate/text.yaml", "conformance/evaluate/text.yaml",
      edit_evaluate(outputs=3)),
 ]
