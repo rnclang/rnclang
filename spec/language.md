@@ -194,6 +194,7 @@ values:
 ```
 
 - Every value is immutable.
+- A key of the block is an identifier, the name that it declares. A key in quotes is the error `RCL1101`, at the opening quote.
 - A value of a block can use the other values of the same block, in any order of the source. A cycle is the error `RCL2008`, at the name of the first value in the source that is part of the cycle.
 - A name is declared once. A second declaration of a name of the scenario is the error `RCL2006`, at the second name.
 
@@ -365,12 +366,14 @@ exec "make install":
     env:
         PREFIX: "/opt/app"
         JOBS: "4"
+        "app.mode": "production"
 ```
 
-- A field is a key, a colon and a value. In this part the key is an identifier, and it is the key of the entry as a string.
+- A field is a key, a colon and a value. The key is an identifier, or a string literal in double or in single quotes. An identifier is the key of the entry as a string. A string literal is the key as its value, so a key can hold characters that an identifier cannot, such as a dot or a hyphen: `"my.var": "1"`.
+- A key in double quotes inserts no value: `$name` and `$(…)` in a key are the error `RCL1204`, at the opening quote. `$$` is a dollar sign, as in every quoted string.
 - For an argument of the type `map[E]`, every value has the expected type `E`.
 - The values are evaluated in the order of the source. The order of the entries of the map is the order of its keys ([values.md](values.md), section 8.2).
-- A key that occurs twice in one block is the error `RCL2204`, at the second key.
+- A key that occurs twice in one block is the error `RCL2204`, at the second key. An identifier and a string literal with the same text are the same key: `JOBS` and `"JOBS"`.
 - A block of fields in the place of an argument whose type is not a map is the error `RCL2301`, at its first key.
 - A block of fields can also stand on the line of its name: `env: PREFIX: "/opt/app", JOBS: "4"` (section 39.3). It cannot stand on the line of the head of the invocation.
 
@@ -440,7 +443,7 @@ A later part adds `each`, `concurrency`, `maxFailures`, `sensitive`, `using`, `a
 
 Each structural property occurs at most once. A second one is the error `RCL1201`, at the second.
 
-`when` and `description` can also stand on the line of the head (section 39.3). `output` cannot.
+`when`, `description` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
 
 The guard is evaluated first. If it is false, the operation is skipped: it does not run, and its other properties are not evaluated.
 
@@ -657,6 +660,8 @@ exec "nproc" as cpus:
 
 An optional type stands before the value: `output: string = result.stdout`. The value must be present (`RCL2303`).
 
+`output` without a type can also stand on the line of the head: `exec "nproc" as cpus: output: result.text` (section 39.3).
+
 ## 16.7. The result binding
 
 `result` is the result of the operation itself. It can be used only in the `output` of the operation. Anywhere else it is the error `RCL2009`, at the name.
@@ -785,8 +790,9 @@ The syntax stage checks these constraints after the grammar.
 | Construct | Constraint | Code and position |
 |---|---|---|
 | Invocation | `when`, `description` and `output` at most once each, in the block and on the line together | `RCL1201`, at the second |
-| Caption | The next line of the source holds an invocation | `RCL1202`, at the opening quote of the caption |
+| Caption | The next line of the source that is not a comment line holds an invocation | `RCL1202`, at the opening quote of the caption |
 | Caption | The invocation has no `description` | `RCL1203`, at the word `description` |
+| Key of a block of fields | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
@@ -815,13 +821,13 @@ exec "systemctl restart nginx"
 ```
 
 - A caption is a line that holds one string literal, in double or in single quotes, in the place of a step. It can have insertions: `"Restarting $unit"`.
-- The caption is the description of the invocation on the next line of the source.
-- A caption that is not directly followed by an invocation is the error `RCL1202`, at its opening quote: a caption before a `values` block, before the output of the scenario, before another caption, at the end of the file, and a caption that an empty line separates from its invocation.
+- The caption is the description of the invocation on the next line of the source that is not a comment line. Comment lines between a caption and its invocation do not separate the two. An empty line does.
+- A caption without such an invocation is the error `RCL1202`, at its opening quote: a caption before a `values` block, before the output of the scenario, before another caption, at the end of the file, and a caption that an empty line separates from its invocation.
 - An invocation with a caption and a `description` is the error `RCL1203`, at the word `description`.
 
 Canonical form: the property `description` with the literal as its value, as the first property of the invocation.
 
-Formatter: prints a caption when the description is a string literal. A description that is another expression stays a property. The caption has the indentation of the head.
+Formatter: prints a caption when the description is a string literal. A description that is another expression stays a property. The caption has the indentation of the head. A comment line between a caption and its invocation stays where it is.
 
 ## 39.3. S2: Properties on the line of the head
 
@@ -836,17 +842,20 @@ exec "systemctl daemon-reload": when: changed, workdir: "/"
 ```
 
 - After the colon of a head, properties can follow on the same line, separated by commas. The line ends the invocation: a line indented further after it is the error `RCL1002`.
-- A property on the line is an argument, `when` or `description`. Its value is an expression.
-- `output` cannot stand on the line, and neither can an argument whose value is a block of fields, such as `env`. An invocation with one of them is written as a block.
+- A property on the line is an argument, `when`, `description`, or `output` without a type. Its value is an expression: `exec "nproc" as cpus: output: result.text`.
+- `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
+- An argument whose value is a block of fields, such as `env`, cannot stand on the line. An invocation with one is written as a block.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, and `env: A: "1", B: "2"` in the block of an invocation (section 11.2). A block of fields on a line cannot hold another one.
 
 Canonical form: one property on each line, in the order of the source.
 
 Formatter:
 
-- It prints an invocation on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form. A description that the formatter prints as a caption is not a property here.
-- It prints a block of fields, of `values` or of an argument, on one line when it has two or three entries and the line is at most 100 columns long. Otherwise it prints the block form, also for a block with one entry.
-- A property can stand on the line of the head if its value is an expression that stands on one line in the canonical text.
+- It prints an invocation on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form. A description that the formatter prints as a caption is not a property here. `output` without a type counts as a property. An invocation whose `output` has a type is printed as a block.
+- It prints a `values` block on one line when it has one to three entries, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form.
+- It prints a block of fields of an argument on one line when it has two or three entries, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form, also for a block with one entry.
+- A block that holds a comment line is always printed as a block: the comment keeps its line (section 39.4).
+- A property or an entry can stand on the line if its value is an expression that stands on one line in the canonical text.
 - It never changes the order of properties.
 
 ## 39.4. The canonical text

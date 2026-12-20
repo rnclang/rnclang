@@ -44,7 +44,24 @@ Type
 (* Values *)
 
 Values
-    = "values" ":" Fields
+    = "values" ":" Bindings
+
+Bindings
+    = NL IN Binding+ OUT
+    | LineBinding ("," LineBinding)* NL
+
+Binding
+    = ID ":" Value
+
+LineBinding
+    = ID ":" Expr
+
+Value
+    = Expr NL
+
+
+(* Blocks of fields that build a map: language.md, section 11.2. A key in
+   quotes inserts no value: section 33.15. *)
 
 Fields
     = NL IN Field+ OUT
@@ -58,9 +75,8 @@ LineField
 
 Key
     = ID
-
-Value
-    = Expr NL
+    | STR
+    | RAW
 
 
 (* Invocations *)
@@ -86,7 +102,7 @@ Part
     | ArgKey ":" (Fields | Value)
 
 LinePart
-    = ("when" | "description" | ArgKey) ":" Expr
+    = ("when" | "description" | "output" | ArgKey) ":" Expr
 
 Guard
     = "when" ":" Expr NL

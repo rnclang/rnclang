@@ -23,6 +23,8 @@ In this part of the specification the two profiles provide the same: the session
 
 [schema.json](schema.json) gives the form of a profile. A profile names only session types and operations that its contracts declare.
 
+A profile can list any part of the operations of a contract, also a part of the operations of one interface. An interface is not a unit of a profile: a target can lack `exec` and provide the other operations of `host` that later parts add.
+
 ## The check
 
 The check takes a profile as an input and reports `RCL2104` for anything outside it:

@@ -165,6 +165,19 @@ cases:
               A: "1"
               A: "2"
     error: {code: RCL2204, at: "4:9"}
+  - name: keys of env in quotes
+    source: |
+      exec "a":
+          env:
+              "my.var": "1"
+              'my-var': "2"
+              PATH: "/usr/bin"
+    ok: true
+  - name: key of env as a name and in quotes
+    source: |
+      exec "a":
+          env: A: "1", "A": "2"
+    error: {code: RCL2204, at: "2:18"}
   - name: value of env that is not a string
     source: |
       exec "a":
