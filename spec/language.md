@@ -43,7 +43,7 @@ exec "make install":
 - A block has at least one line. A line that opens a block and is not followed by a line that is indented further is the error `RCL1002`, at the position after its colon.
 - Empty lines and lines that hold only a comment do not open, continue or close a block.
 
-The canonical text uses four spaces for each level (section 39.10).
+The canonical text uses four spaces for each level ([format.md](format.md)).
 
 ## 3.3. Identifiers
 
@@ -2591,7 +2591,7 @@ A word that the grammar reads as a structural property never falls back to the n
 ## 39.1. Rules for a short form
 
 1. A short form has one canonical form, and this chapter gives it. The checker turns the short form into the canonical form before anything else looks at it. The plan, a dry run, the events and the record of a run hold the canonical form only.
-2. Each short form says which of the two forms the formatter prints, and when. The answer depends on the text alone, never on a setting. A later document, `format.md`, will hold these rules together with the rest of the canonical text.
+2. [format.md](format.md) says for every short form which of the two forms the formatter prints, and when. The answer depends on the text alone, never on a setting.
 3. The linter can advise the short form where the formatter cannot choose it, because the choice needs types.
 4. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
 5. A short form must pay for itself on the real tasks. A form that saves two characters, or that serves a rare case, is not part of the language.
@@ -2617,7 +2617,7 @@ exec "systemctl restart nginx"
 
 Canonical form: the property `description` with the literal as its value, as the first property of the invocation.
 
-Formatter: prints a caption when the description is a string literal. A description that is another expression stays a property. The caption has the indentation of the head. A comment line between a caption and its invocation stays where it is.
+Formatter: [format.md](format.md), section 9.1.
 
 ## 39.3. S2: Properties on the line of the head
 
@@ -2639,14 +2639,7 @@ exec "systemctl daemon-reload": when: changed, workdir: "/"
 
 Canonical form: one property on each line, in the order of the source.
 
-Formatter:
-
-- It prints an invocation on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form. A description that the formatter prints as a caption is not a property here. `output` without a type counts as a property. An invocation whose `output` has a type is printed as a block.
-- It prints a `values` block on one line when it has one to three entries, each of them can stand on the line, and the line is at most 100 columns long. Otherwise it prints the block form.
-- It prints a nested block of fields, such as the block of an argument, on one line when it has two or three entries, each of them can stand on the line, and the line is at most 100 columns long. It prints a nested block with one entry as a dotted key (section 39.4). Otherwise it prints the block form.
-- A block that holds a comment line is always printed as a block: the comment keeps its line (section 39.10).
-- A property or an entry can stand on the line if its value is an expression that stands on one line in the canonical text.
-- It never changes the order of properties.
+Formatter: [format.md](format.md), sections 9.2 and 9.3.
 
 ## 39.4. S3: Dotted keys
 
@@ -2671,7 +2664,7 @@ exec "make install": env.PREFIX: "/opt/app"
 
 Canonical form: the nested blocks, in the order of the source.
 
-Formatter: prints a key whose value is a block of fields with exactly one entry as a dotted key, when both keys are identifiers, a dotted key can stand at that place, and the block holds no comment line. The rule applies again to the value of the entry, so a chain of such blocks is one dotted key: `config.server.port: 22`. A key in quotes, such as `"my.var"` of `env`, has no dotted form, so its block stays a block. So does the block of a key of `values`. A block with more entries follows section 39.3. A typed construction and an element of a list are not such blocks.
+Formatter: [format.md](format.md), section 9.4.
 
 ## 39.5. S6: Defaults
 
@@ -2711,7 +2704,7 @@ exec "make install"
 
 Canonical form: the entries, written in each invocation, after its own properties.
 
-Formatter: prints what is written.
+Formatter: prints what is written ([format.md](format.md), section 9.6).
 
 ## 39.6. S7: One item where a list is expected
 
@@ -2730,7 +2723,7 @@ package "nginx"
 
 Canonical form: a list literal with the value as its element.
 
-Formatter: prints what is written. The linter advises the short form for a list literal with one element.
+Formatter: prints what is written ([format.md](format.md), section 9.6). The linter advises the short form for a list literal with one element.
 
 ## 39.7. S8: The alias of an import
 
@@ -2749,7 +2742,7 @@ import "std/apt"
 
 Canonical form: the import with `as` and the alias.
 
-Formatter: leaves out an alias that equals the default.
+Formatter: [format.md](format.md), section 9.7.
 
 ## 39.8. S9: The fields of an output, read through the result
 
@@ -2774,7 +2767,7 @@ message site.version
 
 Canonical form: the read through `output`.
 
-Formatter: prints what is written, because the choice needs types. The linter advises the short form.
+Formatter: prints what is written ([format.md](format.md), section 9.6). The linter advises the short form.
 
 ## 39.9. S10: A case on one line
 
@@ -2799,16 +2792,8 @@ match family:
 
 Canonical form: the case with the invocation as the only step of its block.
 
-Formatter: prints a case on one line when its body is one invocation without a caption and without a block, and the line is at most 100 columns long.
+Formatter: [format.md](format.md), section 9.8.
 
 ## 39.10. The canonical text
 
-The formatter prints every source in one canonical text. Until `format.md` exists, these rules hold, and the cases of the stage `syntax` depend on no other rule:
-
-- A block is indented by four spaces more than the line that opens it.
-- One space separates the head of an invocation, its primary argument, `as` and the name after it, and the words of `import` and `defaults`. One space follows a colon and a comma. One space stands on each side of `=`, `==`, `!=`, `+`, `and` and `or`, and after `not`. No space stands inside parentheses and square brackets, before a colon, a comma or a `.`, or after a `.`.
-- A line has no spaces at its end. A line break is a line feed. The file ends with one line feed.
-- Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
-- A comment on its own line keeps its line, with the indentation of its block.
-- Literals and the order of declarations, steps and properties never change.
-- The text of a block literal never changes. Its lines move with its margin. Empty lines at the end of a block literal without `+` are empty lines of the source.
+[format.md](format.md) defines the canonical text that the formatter prints, with the rules of the short forms.

@@ -1,0 +1,662 @@
+# Sources and their canonical text (spec/format.md). Each rule of format.md
+# has at least one case. The heads of operations are not checked in this
+# stage, and some cases use constructs of later parts, such as import, match
+# steps, defaults and the prefix target.
+cases:
+  # 1. Principles: a formatted text is not changed by formatting.
+  - name: canonical text stays as it is
+    source: |
+      import "std/apt"
+
+      param name: string
+      param port: int = 22
+
+      type Server:
+          host: string
+          port: int?
+
+      values: greeting: "Hello, $name", ports: [port, 443]
+
+      "Restarting the web server"
+      exec "systemctl restart nginx": when: name != "", workdir: "/"
+
+      exec ["sh", "-c", "echo $$HOME"] as shell:
+          env: HOME: "/root", LANG: "C"
+          output: string = result.text
+
+      match name:
+          "web": message "Web"
+          else:
+              message "Other"
+
+      output: shell.output
+    formatted: |
+      import "std/apt"
+
+      param name: string
+      param port: int = 22
+
+      type Server:
+          host: string
+          port: int?
+
+      values: greeting: "Hello, $name", ports: [port, 443]
+
+      "Restarting the web server"
+      exec "systemctl restart nginx": when: name != "", workdir: "/"
+
+      exec ["sh", "-c", "echo $$HOME"] as shell:
+          env: HOME: "/root", LANG: "C"
+          output: string = result.text
+
+      match name:
+          "web": message "Web"
+          else:
+              message "Other"
+
+      output: shell.output
+
+  # 2. Lines and empty lines
+  - name: windows line endings
+    source: "a\r\nb:\r\n  c: |\r\n      x\r\n"
+    formatted: |
+      a
+      b:
+          c: |
+              x
+  - name: spaces at the end of a line
+    source: "message \"a\"   \nmessage \"b\" \n"
+    formatted: |
+      message "a"
+      message "b"
+  - name: no final line break
+    source: "a:\n  b: |\n      x"
+    formatted: |
+      a:
+          b: |
+              x
+  - name: empty lines at the start, at the end and in a row
+    source: "\n\nmessage \"a\"\n\n\n\nmessage \"b\"\n\n\n"
+    formatted: |
+      message "a"
+
+      message "b"
+  - name: declarations of different kinds
+    source: |
+      import "std/apt"
+      param name: string
+      param port: int = 22
+      type Server:
+          host: string
+      template motd:
+          text: "Hello"
+    formatted: |
+      import "std/apt"
+
+      param name: string
+      param port: int = 22
+
+      type Server:
+          host: string
+
+      template motd:
+          text: "Hello"
+  - name: declarations of one kind keep their empty lines
+    source: |
+      param a: int
+
+      param b: int
+      param c: int
+    formatted: |
+      param a: int
+
+      param b: int
+      param c: int
+  - name: steps that are blocks
+    source: |
+      exec "a":
+          when: x
+          workdir: "/a"
+          okCodes: [0, 1]
+          readOnly: true
+      exec "b":
+          when: y
+          workdir: "/b"
+          okCodes: [0, 1]
+          readOnly: true
+      message "done"
+    formatted: |
+      exec "a":
+          when: x
+          workdir: "/a"
+          okCodes: [0, 1]
+          readOnly: true
+
+      exec "b":
+          when: y
+          workdir: "/b"
+          okCodes: [0, 1]
+          readOnly: true
+      message "done"
+  - name: steps on one line get no empty line
+    source: |
+      message "a"
+      message "b"
+      exec "c": when: x
+    formatted: |
+      message "a"
+      message "b"
+      exec "c": when: x
+
+  # 3. Indentation
+  - name: four spaces for each level
+    source: |
+      exec "a":
+        when: x
+        workdir: "/a"
+        okCodes: [0]
+        readOnly: true
+    formatted: |
+      exec "a":
+          when: x
+          workdir: "/a"
+          okCodes: [0]
+          readOnly: true
+  - name: compact mapping in a list
+    source: |
+      values:
+       a:
+        -   x: 1
+            y: |
+                text
+        - 2
+    formatted: |
+      values:
+          a:
+              - x: 1
+                y: |
+                    text
+              - 2
+  - name: record element in a list
+    source: |
+      values:
+          servers:
+              -
+                  name: "web01"
+                  config:
+                      port: 22
+                      user: "deploy"
+    formatted: |
+      values:
+          servers:
+              - name: "web01"
+                config: port: 22, user: "deploy"
+  - name: block literal in a list
+    source: |
+      values:
+       a:
+        - |
+            text
+    formatted: |
+      values:
+          a:
+              - |
+                  text
+
+  # 4. Spaces within a line
+  - name: spaces
+    source: |
+      exec   [ "a" , "b" ]   as x :
+        when :  not  ( a  ==  - 1 )
+    formatted: |
+      exec ["a", "b"] as x: when: not (a == -1)
+  - name: types
+    source: |
+      param a : map [ list[ string ] ? ] = emptyMap ( )
+    formatted: |
+      param a: map[list[string]?] = emptyMap()
+  - name: optional field
+    source: |
+      type T [ A ] :
+       a ? : A ?
+    formatted: |
+      type T[A]:
+          a?: A?
+  - name: binary operators
+    source: |
+      values: a: 5 if b  else 1, c: d  in[1,2], e: f??"x"
+    formatted: |
+      values: a: 5 if b else 1, c: d in [1, 2], e: f ?? "x"
+  - name: calls, indexes and fields
+    source: |
+      message render (greeting , "a") + a [ 0 ] . name+json . decode [Server] ( b ) . host
+    formatted: |
+      message render(greeting, "a") + a[0].name + json.decode[Server](b).host
+  - name: words of import and defaults
+    source: |
+      import   "./lib/backup.rcl"   as   keep
+      defaults   for   exec ,  sh :
+          workdir: "/srv"
+    formatted: |
+      import "./lib/backup.rcl" as keep
+
+      defaults for exec, sh: workdir: "/srv"
+  - name: text of a string does not change
+    source: |
+      message "a  $( x  +  1 )  b" + 'c  d'
+    formatted: |
+      message "a  $( x  +  1 )  b" + 'c  d'
+
+  # 5. Comments
+  - name: comments
+    source: |
+      a:  # one
+        # two
+        b: 1
+        # three
+      # four
+      c
+    formatted: |
+      a:    # one
+          # two
+          b: 1
+          # three
+      # four
+      c
+  - name: comment at the column of the next line leaves the block
+    source: |
+      exec "a":
+        when: x
+      # next
+      message "b"
+    formatted: |
+      exec "a": when: x
+      # next
+      message "b"
+  - name: comment deeper than the next line keeps its block
+    source: |
+      values:
+          a: 1
+              # deep
+          b: 2
+    formatted: |
+      values:
+          a: 1
+          # deep
+          b: 2
+  - name: comment at the end of the file
+    source: |
+      exec "a":
+        when: x
+        # last
+    formatted: |
+      exec "a":
+          when: x
+          # last
+
+  # 6. Brackets on several lines
+  - name: list on several lines
+    source: |
+      values:
+          ports: [
+              80, 443
+          ]
+    formatted: |
+      values:
+          ports: [
+              80,
+              443,
+          ]
+  - name: comments in brackets
+    source: |
+      exec [
+        # first
+       "a", # why
+        "b", "c",
+        ]
+    formatted: |
+      exec [
+          # first
+          "a",    # why
+          "b",
+          "c",
+      ]
+  - name: list with a comment and no line break after the bracket
+    source: |
+      exec ["a",    # why
+          "b"]
+    formatted: |
+      exec [
+          "a",    # why
+          "b",
+      ]
+  - name: arguments of a call on several lines
+    source: |
+      message join(
+          names, ", ")
+    formatted: |
+      message join(
+          names,
+          ", ",
+      )
+  - name: empty line between elements stays
+    source: |
+      exec [
+          "a",
+
+
+          "b",
+      ]
+    formatted: |
+      exec [
+          "a",
+
+          "b",
+      ]
+  - name: list on one line
+    source: |
+      exec ["a",
+          "b",]
+    formatted: |
+      exec ["a", "b"]
+  - name: parentheses on one line
+    source: |
+      message (a +
+          b)
+    formatted: |
+      message (a + b)
+
+  # 7. Literals
+  - name: numbers and durations keep their form
+    source: |
+      values:
+          mode: 0o755
+          ratio: 1.50
+          wait: 90s
+    formatted: |
+      values: mode: 0o755, ratio: 1.50, wait: 90s
+  - name: text of a block literal
+    source: "a:\n  b: |\n          x   \n\n      # y\n\n\nc\n"
+    formatted: "a:\n    b: |\n            x   \n\n        # y\n\nc\n"
+  - name: kept line breaks
+    source: "a:\n  b: |+\n      x\n\n\nc\n"
+    formatted: "a:\n    b: |+\n        x\n\n\nc\n"
+  - name: comment after a marker
+    source: |
+      message:
+        text: |  # the motd
+            Welcome
+    formatted: |
+      message:
+          text: |    # the motd
+              Welcome
+
+  # 8. Pipelines on several lines
+  - name: pipeline on one line
+    source: |
+      message b|>trim|>split( "," )
+    formatted: |
+      message b |> trim |> split(",")
+  - name: pipeline on several lines
+    source: |
+      values:
+        a: b
+          |> trim
+            |> f (
+           1,
+         )
+
+          # why
+          |> lines   # end
+        c: 1
+    formatted: |
+      values:
+          a: b
+              |> trim
+              |> f(
+                  1,
+              )
+
+              # why
+              |> lines    # end
+          c: 1
+  - name: pipeline in a compact mapping
+    source: |
+      values:
+        a:
+          - b: c
+             |> trim
+          - d
+            |> trim
+    formatted: |
+      values:
+          a:
+              - b: c
+                    |> trim
+              - d
+                  |> trim
+  - name: pipeline of a primary argument
+    source: |
+      exec args
+        |> reverse
+    formatted: |
+      exec args
+          |> reverse
+
+  # 9.1. S1: caption
+  - name: description becomes a caption
+    source: |
+      exec "systemctl restart nginx":
+          description: "Restarting nginx"
+          when: changed
+    formatted: |
+      "Restarting nginx"
+      exec "systemctl restart nginx": when: changed
+  - name: description that is an expression stays a property
+    source: |
+      exec "a":
+          description: "Restarting " + unit
+    formatted: |
+      exec "a": description: "Restarting " + unit
+  - name: description in a block literal stays a property
+    source: |
+      exec "a":
+          description: |
+              Restarting
+    formatted: |
+      exec "a":
+          description: |
+              Restarting
+
+  # 9.2. S2: properties on the line of the head
+  - name: three properties go on the line
+    source: |
+      exec "make":
+          when: ready
+          workdir: "/src"
+          readOnly: true
+    formatted: |
+      exec "make": when: ready, workdir: "/src", readOnly: true
+  - name: four properties stay a block
+    source: |
+      exec "make": when: ready, workdir: "/src", readOnly: true, okCodes: [0]
+    formatted: |
+      exec "make":
+          when: ready
+          workdir: "/src"
+          readOnly: true
+          okCodes: [0]
+  - name: output with a type keeps the block
+    source: |
+      exec "nproc" as cpus:
+          output: int = parse[int](result.text)
+    formatted: |
+      exec "nproc" as cpus:
+          output: int = parse[int](result.text)
+  - name: line longer than 100 columns stays a block
+    source: |
+      exec "/usr/local/bin/installer --prefix /opt/app" as install: when: ready, workdir: "/var/lib/releases"
+    formatted: |
+      exec "/usr/local/bin/installer --prefix /opt/app" as install:
+          when: ready
+          workdir: "/var/lib/releases"
+
+  # 9.3. Blocks of fields and values on a line
+  - name: values with three entries go on the line
+    source: |
+      values:
+          a: 1
+          b: "x"
+          c: [1, 2]
+    formatted: |
+      values: a: 1, b: "x", c: [1, 2]
+  - name: values with four entries stay a block
+    source: |
+      values: a: 1, b: 2, c: 3, d: 4
+    formatted: |
+      values:
+          a: 1
+          b: 2
+          c: 3
+          d: 4
+  - name: nested block with two entries goes on the line of its key
+    source: |
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+              JOBS: "4"
+          output: string = result.text
+    formatted: |
+      exec "make install":
+          env: PREFIX: "/opt/app", JOBS: "4"
+          output: string = result.text
+  - name: nested block with four entries stays a block
+    source: |
+      exec "make install":
+          env: A: "1", B: "2", C: "3", D: "4"
+    formatted: |
+      exec "make install":
+          env:
+              A: "1"
+              B: "2"
+              C: "3"
+              D: "4"
+  - name: block with a comment stays a block
+    source: |
+      values:
+          # The release that runs now.
+          a: 1
+    formatted: |
+      values:
+          # The release that runs now.
+          a: 1
+
+  # 9.4. S3: dotted keys
+  - name: nested block with one entry becomes a dotted key
+    source: |
+      exec "make install":
+          env:
+              PREFIX: "/opt/app"
+    formatted: |
+      exec "make install": env.PREFIX: "/opt/app"
+  - name: chain of blocks with one entry
+    source: |
+      deploy "app":
+          config:
+              server:
+                  port: 22
+    formatted: |
+      deploy "app": config.server.port: 22
+  - name: key in quotes has no dotted form
+    source: |
+      exec "a":
+          env:
+              "my.var": "1"
+    formatted: |
+      exec "a":
+          env:
+              "my.var": "1"
+  - name: dotted keys with the same first part become one block
+    source: |
+      exec "a": env.A: "1", env.B: "2"
+    formatted: |
+      exec "a":
+          env: A: "1", B: "2"
+
+  # 9.5. S4: the prefix target
+  - name: prefix target is removed
+    source: |
+      target.exec "uptime"
+      target.package "nginx": state: "present"
+    formatted: |
+      exec "uptime"
+      package "nginx": state: "present"
+
+  # 9.6. S6, S7 and S9
+  - name: defaults and the forms of S7 and S9 stay as written
+    source: |
+      defaults for exec:
+          workdir: "/opt/app"
+
+      package ["nginx"]
+      package "curl"
+      message site.output.version
+      message site.version
+    formatted: |
+      defaults for exec: workdir: "/opt/app"
+
+      package ["nginx"]
+      package "curl"
+      message site.output.version
+      message site.version
+  - name: entries of defaults with a block
+    source: |
+      defaults for exec:
+          env:
+              LANG: "C"
+          workdir: "/opt/app"
+          okCodes: [0, 1]
+          readOnly: true
+    formatted: |
+      defaults for exec:
+          env.LANG: "C"
+          workdir: "/opt/app"
+          okCodes: [0, 1]
+          readOnly: true
+
+  # 9.7. S8: the alias of an import
+  - name: default alias is left out
+    source: |
+      import "./lib/retention.rcl" as retention
+      import "std/apt" as pkg
+    formatted: |
+      import "./lib/retention.rcl"
+      import "std/apt" as pkg
+
+  # 9.8. S10: a case on one line
+  - name: case with one invocation goes on its line
+    source: |
+      match family:
+          "debian":
+              exec "apt-get update"
+          "redhat", "fedora":
+              exec "dnf makecache": when: refresh
+          else:
+              message "Other"
+    formatted: |
+      match family:
+          "debian": exec "apt-get update"
+          "redhat", "fedora": exec "dnf makecache": when: refresh
+          else:
+              message "Other"
+  - name: case with a comment keeps its block
+    source: |
+      match family:
+          "debian":
+              # Ubuntu too.
+              exec "apt-get update"
+    formatted: |
+      match family:
+          "debian":
+              # Ubuntu too.
+              exec "apt-get update"
