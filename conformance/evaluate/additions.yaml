@@ -1,8 +1,9 @@
 # What Runcil adds to the evaluate cases of GDX: the functions concat
 # (values.md, section 8.5), base64.encode, base64.decode, hex.encode,
-# hex.decode and sha256 (section 15.3), and the two rules that values.md
-# settles: one base64 form of bytes (section 7) and the year 0000 of a
-# datetime (section 6.1). tools/port.py moves the other files of this
+# hex.decode and sha256 (section 15.3), and the three rules that values.md
+# settles: one base64 form of bytes (section 7), the year 0000 of a
+# datetime (section 6.1), and the limit of nested counted repetitions
+# (section 14). tools/port.py moves the other files of this
 # directory from GDX; this one is written here.
 cases:
   # concat
@@ -295,3 +296,29 @@ cases:
       param s: string
       output: parse[datetime](s)
     error: {code: RCL4006, at: "2:9"}
+
+  # Nested counted repetitions (values.md, section 14)
+  - name: nested counted repetitions whose counts multiply to 1000
+    args: {p: "^(?:a{10}){100}$"}
+    source: |
+      param p: string
+      output: regex.matches("a", p)
+    output: false
+  - name: nested counted repetitions whose counts multiply to more than 1000
+    args: {p: "(?:a{1000}){1000}"}
+    source: |
+      param p: string
+      output: regex.matches("a", p)
+    error: {code: RCL4011, at: "2:9"}
+  - name: the count of an open repetition is its lower bound
+    args: {p: "(?:a{2,}){501}"}
+    source: |
+      param p: string
+      output: regex.matches("a", p)
+    error: {code: RCL4011, at: "2:9"}
+  - name: the count of a bounded repetition is its upper bound
+    args: {p: "(?:a{1,11}){100}"}
+    source: |
+      param p: string
+      output: regex.matches("a", p)
+    error: {code: RCL4011, at: "2:9"}

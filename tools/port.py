@@ -267,6 +267,14 @@ def edit_values(text, read):
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     # Only design/ names an implementation language of Runcil.
     text = replace(text, "or as bytes (Go, Rust)", "or as bytes (Go, C)")
+    # Nested counted repetitions are limited as in RE2.
+    text = replace(
+        text,
+        "`n` and `m` are at most 1000, and `n` is not greater than `m` |\n",
+        "`n` and `m` are at most 1000, and `n` is not greater than `m`. "
+        "When counted repetitions are nested, the product of their counts is at most 1000, "
+        "as in RE2: the count of `{n,m}` is `m`, and that of `{n}` and `{n,}` is `n` |\n",
+    )
     # A year 0000 is accepted when the instant after the offset is in range.
     text = replace(
         text,
