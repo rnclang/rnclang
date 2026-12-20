@@ -141,12 +141,6 @@ cases:
     source: |
       a f(x: 1, 2)
     error: {code: RCL1203, at: "1:11"}
-  - name: key with an interpolation
-    source: |
-      values:
-          a:
-              "$b": 1
-    error: {code: RCL1204, at: "3:9"}
 
   # Selection, descriptions and sessions
   - name: else as the first case of a match

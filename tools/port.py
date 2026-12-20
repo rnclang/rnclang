@@ -575,6 +575,9 @@ DROPPED_SYNTAX = {
         "embed without a fill": "scenario embedding is not part of Runcil",
         "fill in an include": "include and fills are not part of Runcil",
         "path with an interpolation": "include is not part of Runcil",
+        "key with an interpolation":
+            "the check, not the syntax, decides the form of a key (language.md, section 11.2); "
+            "check/keys.yaml has the case",
     },
     "format.yaml": {
         "types": SAME_IN_FORMAT,
@@ -734,9 +737,33 @@ def edit_check_accepted(text, read):
     return replace(text, "      outputs:\n          d: t.d\n", "      output:\n          d: t.d\n")
 
 
+# A key of a map is a string in quotes; a name without quotes is a name of
+# the program (design/spec-review.md, section 5.2, keys of a map). These are
+# the blocks of the check cases of GDX that build a map. The quotes move the
+# error of each case by two columns.
+MAP_KEYS_CHECK_ERRORS = [
+    ("          a: map[int]\n"
+     "              x: \"s\"\n"
+     "    error: {code: GDX2301, at: \"3:12\"}\n",
+     "          a: map[int]\n"
+     "              \"x\": \"s\"\n"
+     "    error: {code: GDX2301, at: \"3:14\"}\n"),
+    ("      output: map[list[int]] =\n"
+     "          a: [1]\n"
+     "          b: [2, \"x\"]\n"
+     "    error: {code: GDX2301, at: \"23:12\"}\n",
+     "      output: map[list[int]] =\n"
+     "          \"a\": [1]\n"
+     "          \"b\": [2, \"x\"]\n"
+     "    error: {code: GDX2301, at: \"23:14\"}\n"),
+]
+
+
 def edit_check_errors(text, read):
     text = drop_cases(text, DROPPED_CHECK["errors.yaml"])
     text = note_cases(text, LATER_CHECK["errors.yaml"])
+    for old, new in MAP_KEYS_CHECK_ERRORS:
+        text = replace(text, old, new)
     first = "# The first diagnostic of sources with errors. The sections are those of gdx.md.\n"
     return replace(text, first, first + CHECK_NOTE)
 
