@@ -45,6 +45,7 @@ service.restart "nginx"
 
 - A line that holds one string literal, in a sequence of steps, is the description of the step on the next line. The literal has double or single quotes and is one line long. It can have insertions: `"Restarting $unit"`.
 - The step is an operation or a module invocation. A caption before a group, a `match` step or a `values` block is an error (`RCL1202`). So is a caption at the end of a sequence, and a caption that an empty line separates from its step.
+- Comment lines can stand between a caption and its step. They do not separate the two. A comment changes the meaning of a text nowhere else, so it does not here.
 - A step with a caption and a `description` has both: `RCL1203`.
 - Canonical form: the property `description`, as the first property of the step.
 
@@ -72,13 +73,14 @@ exec "systemctl daemon-reload": when: unit.changed
 ```
 
 - After the colon of a head, properties can follow on the same line, separated by commas. The line ends the step.
-- A property on the line is an argument, `when`, `each`, `concurrency`, `maxFailures`, `description`, `sensitive`, `notify`, `forward`, or a dotted key (S3). Its value is an expression.
+- A property on the line is an argument, `when`, `each`, `concurrency`, `maxFailures`, `description`, `sensitive`, `notify`, `forward`, `output` without a type, or a dotted key (S3). Its value is an expression.
+- `output` with a type, `output: string = x`, is written in a block. On the line it is a syntax error (`RCL1101`), at the `=`.
 - A property whose value is a block (`policy`, `env`, `using`, `args`, `outputs`, a hook, a block literal) does not fit on the line. A step that has one is written as a block. The parts of a block can still be short themselves.
 - The same holds for a block of fields under a key: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. One level only: a block of fields on a line cannot hold another one.
 - A session definition takes the same form: `root: sudo: via: remote`.
 - Canonical form: one property on each line, in the order of the source.
 
-Formatter: prints a step on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. It prints a block of fields on one line when it has two or three entries of single-line expressions and fits in 100 columns. Otherwise it prints the block form. It never changes the order of properties, because arguments are evaluated in the order of the source.
+Formatter: prints a step on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. A nested block of fields with one entry is a dotted key (S3), unless its key is in quotes. With two or three entries of single-line expressions that fit in 100 columns, it stands on one line. A `values` block has no dotted form, so it stands on one line with one to three such entries: `values: revision: git.text`. A block that holds a comment line is always printed as a block. Otherwise the formatter prints the block form. It never changes the order of properties, because arguments are evaluated in the order of the source.
 
 Rejected: a guard after the step without a colon (`exec "x" when changed`): a second syntax for what the line form already gives.
 
@@ -101,7 +103,7 @@ package "nginx": policy.allowFail: true
 - A block that has `a` both as a key and as the first part of a dotted key is an error (`RCL1201`).
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 
-Formatter: prints a nested block that has exactly one entry as a dotted key. A block with more entries follows S2.
+Formatter: prints a nested block that has exactly one entry as a dotted key, if the key of that entry is a name. A key in quotes, such as `"my.var"` of `env`, has no dotted form, so its block stays a block. A block with more entries follows S2.
 
 ### S4. The target
 

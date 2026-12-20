@@ -181,6 +181,8 @@ Rejected:
 
 The words `include`, `slot`, `fill`, `trait` and `use` stay reserved, so that they can come back without breaking a scenario. `embed` stays a word of the language for records, and it is reserved at the start of a statement.
 
+**Network operations.** The rule of `network.md` stays: a network operation runs on the machine of its session. How it is met changes. GDX runs `curl` on that machine. A Runcil program has the client inside and opens the connection from the machine of the session, through the session ([runtime.md](runtime.md), section 6). So a machine needs no program for a network operation, and the table of programs in `network.md` goes. `net.download` and `net.upload` speak `http` and `https` only: `ftp`, `ftps` and `sftp` came with `curl`. The data of a transfer can pass through the program. A server is trusted by the roots that a runtime carries, joined with the store of the machine.
+
 **Short forms.** [sugar.md](sugar.md) defines them: a caption line as the description, properties on the line of the step, dotted keys, `defaults`, one item where a list is expected, the fields of an output read through the result, and cases on one line.
 
 **The command line of a scenario.** The option of a parameter is its name in lower case with hyphens: `configDir` is `--config-dir`. GDX uses the name as it is declared, `--configDir`, so that no option of the tool can hide a parameter. In Runcil the end user of an installer types these options, and they should look like every other command. Two parameters that give the same option are an error of the check. So is a parameter whose option is an option of the tool. `tool.md` lists those.
@@ -197,9 +199,12 @@ The words `include`, `slot`, `fill`, `trait` and `use` stay reserved, so that th
 | `include`, scenario embedding, slots, traits | Section 5.2 | |
 | `extension` declarations, names bound by a profile | Section 5.2 | |
 | `read` | Section 5.2 | |
+| The schemes `ftp`, `ftps` and `sftp` of the transfers, and `RCL5504` | A client on the machine that speaks them | Section 5.2, network operations |
+| Resumed runs: resume.md, `--resume`, `--resume-unknown`, the marks `repeatable`, `taken` and `done` of a record, the cases with `earlier` | A run that failed and should not start from the beginning | The owner's decision. Operations describe a state, so a second run skips what is done. The rules are about 500 lines, and they refuse a record when the scenario was fixed, which is the common case |
+| The debug adapter | Stepping through a scenario in an editor | A high cost for a list of steps. A dry run, `--verbose` and the event stream show what a run does |
 | The roadmap | A plan for godexer | Replaced by the documents in `design/` |
 
-Not dropped, but later than the MVP: resumed runs and the history of runs, the debug adapter, network operations and streams between machines, and extensions in a separate process. [plan.md](plan.md) gives the order.
+Not dropped, but later than the MVP: the history of runs, network operations and streams between machines, and extensions in a separate process. [plan.md](plan.md) gives the order.
 
 No converter from GDX or from Version 1 is planned, and no guide for a move.
 
@@ -246,11 +251,27 @@ Everything else is a package. The standard packages have names that start with `
 
 **Functions.** `base64.encode`, `base64.decode`, `hex.encode`, `hex.decode`, `sha256`, and `concat` for lists. All are pure and have a fixed result.
 
-**The record `run`.** `run.started` is the time at which the run began, and `run.id` is its identifier. Both are fixed for a run and are kept in its record, so a resumed run reads the same values.
+**The record `run`.** `run.started` is the time at which the run began, and `run.id` is its identifier. Both are fixed for a run and stand in its record.
+
+**The history of runs.** Every run writes a record to a default place, without an option: who ran what, where, with which arguments, how it ended and what it changed. `tool.md` defines the file, the place, `--history`, `--no-history` and the command `history` ([runtime.md](runtime.md), section 3.4). Nothing continues from a record.
 
 **Interactive input.** `prompt` asks a question on the terminal of the program and gives the answer as a `string`. `prompt.secret` gives a sensitive value and can ask twice. Without a terminal, each fails unless it has a default.
 
 **Random text.** `random.string` gives a sensitive string of a given length from a given alphabet. It is an operation, not a function: its result differs from run to run, and a function is pure.
+
+A value that must be the same in every run is kept on the machine, with the argument `path`:
+
+```rcl
+random.string 32 as dbPassword: path: "/etc/app/db.password"
+```
+
+- With `path` the operation works on the target. If the file exists, its content is the value, and `changed` is `false`. If not, the value is made and written, and `changed` is `true`.
+- The file holds the value and one line feed. The file is written whole: the value goes into a temporary file in the same directory, which is then linked to the path with `link`, and `link` fails if the path exists. So no run leaves an empty file, and two runs agree on one value. An empty file is an error that names the path. Length and alphabet are used only when the value is made.
+- The file is made with the mode `0o600` and belongs to the user of the session. `owner`, `group` and `mode` change that, with the rules of `file`. It is created in one step and never replaced: if another run made it first, that value is read.
+- A dry run reads the file if it exists. If it does not, nothing is written, the step is planned, and its value is unknown.
+- `local.random.string` keeps the file on the machine that runs the program.
+
+This replaces the resumed run for the one thing that a second run cannot do again.
 
 **Events.** The event `output` carries a piece of the output of a process, with the stream that it belongs to. A tool reports it only when it is asked to.
 
@@ -277,6 +298,20 @@ pg.database "app": owner: "app"
 
 The rule that keeps scenarios valid: a new name at the top level arrives only with a new language version. Within a version, the standard library grows by new packages and by new operations in a package. Both stand behind an alias, so they cannot collide with a name of a scenario.
 
+### 5.6. Points that the first implementation raised
+
+| Point | Decision |
+|---|---|
+| Slice 1 has no unary minus, so a negative integer cannot be written | It stays out of slice 1. It arrives in milestone 2 with the rest of arithmetic. A negative literal needs constant folding or a function of the runtime, and both come then |
+| A `values` block with one entry: a block, or one line | One line. The formatter prints a `values` block on one line when it has one to three entries ([sugar.md](sugar.md), S2) |
+| A comment line between a caption and its step | Allowed. It does not separate them; an empty line does ([sugar.md](sugar.md), S1) |
+| `output` on the line of a step | Allowed without a type. With a type it is written in a block ([sugar.md](sugar.md), S2) |
+| `RCL2102 ExtensionNotAvailable` still describes the `extension` declaration of GDX | Redefined, with its number: `RCL2102 PackageNotAvailable`, "A package is not available", at the path of the `import`. It is reported for a package that the project does not name, that was not fetched, or whose files do not have the digest of the lock file. `RCL2101` stays the code for a file |
+| Keys of `env`: identifiers only, or also strings in quotes | Both, as in every block of fields that builds a map: an identifier, or a string literal without insertions, as GDX has it in section 11.6. The name of a variable can hold a dot or a hyphen |
+| `stdin`, `creates` and `removes` of `exec` | They come back in milestone 3: the text and the contract with the issue "operations.md: sleep, fail, sh, probe, creates and removes", the code with "Processes complete: environment, working directory, input, creates and removes" |
+| Can a profile list a part of the operations of an interface | Yes. An interface is not a unit of a profile, and a later target can lack `exec`. An operation that is a module is in a profile only if every operation that its module can reach is, so that `RCL2104` is reported at the invocation in the scenario |
+| `--help`, and an option that a tool does not know | `--help` and `--version` print to standard output, end with 0 and run nothing. An unknown option is an error of the command line, with the status 2. `tool.md` says both |
+
 ## 6. The layout of `rnclang/rnclang`
 
 ```text
@@ -292,7 +327,6 @@ spec/
     secrets.md
     network.md
     events.md
-    resume.md
     format.md             The canonical text
     inventory.md
     project.md            runcil.yaml, runcil.lock, packages
@@ -323,7 +357,7 @@ Nothing in `spec/`, `std/` and `conformance/` names Rust, LLVM or a crate. The d
 | execution.md | execution.md | Renamed. Plus the policies of a group (C13) |
 | dry-run.md | dry-run.md | Renamed. Section 11 loses the stale points (C5, C6) |
 | secrets.md | secrets.md | Renamed |
-| resume.md | resume.md | Renamed. Marked as not part of the first level of conformance |
+| resume.md | | Not moved (section 5.3) |
 | events.md | events.md | Renamed. Plus the event `output` |
 | contracts/functions.yaml | contracts/functions.yaml | Renamed. Plus the new functions |
 | contracts/ssh.yaml | contracts/ssh.yaml | Renamed. `ssh` is a session type of the prelude |
@@ -333,7 +367,7 @@ Nothing in `spec/`, `std/` and `conformance/` names Rust, LLVM or a crate. The d
 | gdx.md 19, 20, 32, 34 to 38, appendixes | | Not moved. The appendixes are rewritten as `examples/` |
 | operations.md | operations.md | Revised: new names, `file` with owner and state, the new operations |
 | sessions.md | sessions.md | Revised: the target, `on`, sessions without a declaration |
-| network.md, contracts/http.yaml | network.md, contracts/net.yaml | Revised: names, `fs.bytes` in the place of `read` |
+| network.md, contracts/http.yaml | network.md, contracts/net.yaml | Revised: names, `fs.bytes` in the place of `read`, section 3 without a program on the machine, `http` and `https` only |
 | contracts/core.yaml | contracts/core.yaml | Revised |
 | command-line.md | tool.md | Revised: every command, options with hyphens, the inventory options. The parts about Go go |
 | README.md | README.md | Revised: two ways of use, the plan as the boundary of backends |
@@ -346,7 +380,7 @@ Nothing in `spec/`, `std/` and `conformance/` names Rust, LLVM or a crate. The d
 | syntax | 118 | All that do not test `include`, slots, traits or embedding. Cases for each short form and for the canonical text are new |
 | check | 519 | All but those of dropped constructs. Cases with sessions are reviewed: most stay valid, because a prefix and a required session keep their meaning |
 | evaluate | 307 | All. They test values, functions and templates, which do not change |
-| run | 304 | All but resumed runs at first (they come with that milestone). The scripts of the machines keep their calls; the names of the operations in `calls` change |
+| run | 304 | All but the 15 cases of resumed runs. The scripts of the machines keep their calls; the names of the operations in `calls` change |
 | yaml | 103 | None |
 
 The move is mechanical for most files. One issue per stage does it, with a script that is kept in the repository so that the move can be repeated while GDX cases still change.

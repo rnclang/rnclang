@@ -15,6 +15,7 @@ This document defines the package, its three kinds of content, how a package is 
 | 5 | Native code is Rust, compiled to bitcode like the runtime. It is for operations that must be inside a small static program. It comes last |
 | 6 | A package is named in `runcil.yaml`, pinned by a digest in `runcil.lock`, and fetched by a command of its own. A check, a run and a build never fetch a package |
 | 7 | Code of a package that is not Runcil runs only if the project allows that package by name |
+| 8 | An Ansible collection can be a package: its modules run unchanged, in Python, on the target. This is a bridge for people who come from Ansible. [ansible.md](ansible.md) defines it, and nothing else in this design depends on it |
 
 ## 2. The three kinds
 
@@ -176,6 +177,7 @@ packages:
 allow:
   programs: [acme/cloud]
   native: []
+  ansible: []
 ```
 
 `runcil.lock`, written by the tool:
@@ -189,7 +191,7 @@ packages:
     sha256: 5c2d…
 ```
 
-- A package comes from a git repository at a tag, or from a directory of the project. There is no registry in this design. A registry can be added as a third source without a change to anything else.
+- A package comes from a git repository at a tag, or from a directory of the project. There is no registry of Runcil packages in this design. A registry can be added as a third source without a change to anything else. Galaxy is such a source, for Ansible collections only ([ansible.md](ansible.md)).
 - The digest is computed over the files of the package in a fixed order. It does not depend on git.
 - `runcil pkg add name`, `runcil pkg fetch`, `runcil pkg update` and `runcil pkg verify` are the commands. Only they fetch packages.
 - This rule is about packages. `runcil build` from the bare binary can still fetch a missing kit or pack of its own toolchain, pinned by a digest in the binary, and `--offline` forbids that ([architecture.md](architecture.md), section 7.3). No code and no module of a scenario ever comes from that fetch.
@@ -202,7 +204,7 @@ packages:
 
 1. **Nothing is fetched or started by a check.** Opening, formatting, linting or checking a scenario runs no code of a package and reads no network.
 2. **Pinned by content.** Every package that is not a directory of the project has a digest in the lock file. A mismatch is an error before anything runs.
-3. **Code needs a name on a list.** A package with a program or with native code is used only if `allow` in `runcil.yaml` names it. Otherwise its `import` is the error `RCL2108 PackageNotAllowed`. This is a code of its own: `RCL2104` means that a target lacks an operation, and a caller must be able to tell the two apart. A package of Runcil modules needs no entry.
+3. **Code needs a name on a list.** A package with a program, with native code or with Ansible modules is used only if `allow` in `runcil.yaml` names it. Otherwise its `import` is the error `RCL2108 PackageNotAllowed`. This is a code of its own: `RCL2104` means that a target lacks an operation, and a caller must be able to tell the two apart. A package of Runcil modules needs no entry.
 4. **A module gets what it is given.** A module of a package sees its arguments, the target, and the sessions and secrets that the caller binds with `using`. It cannot read a value, a secret or a session of the caller in another way. This is the isolation of every module.
 5. **Secrets flow by the rules of the language.** A parameter of a package operation is a public sink, so a secret cannot reach it by accident. A package that needs a secret declares one, and the caller binds it in plain sight.
 6. **No new names at the top level.** Everything of a package stands behind its alias. A package cannot replace an operation of the prelude.
@@ -221,5 +223,6 @@ What these rules do not give: a program or native code of a package can do whate
 | 2 | `runcil.yaml`, `runcil.lock`, packages from a directory and from git, `runcil pkg` | 9 |
 | 3 | The extension protocol, and operations that are programs | 12 |
 | 4 | Native code | Not scheduled |
+| 5 | Ansible collections as packages ([ansible.md](ansible.md)) | After the MVP, as migration tooling |
 
 [plan.md](plan.md) has the issues.
