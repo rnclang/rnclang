@@ -51,7 +51,7 @@ The exit status is 0 if no file has an error, and 3 if one has. With several fil
 
 ### fmt
 
-`fmt` writes the canonical text of a file: language.md, section 39.10, and the rules of the short forms in chapter 39. It needs the syntax only, so it also formats a file that does not pass the check. A path is a file or a directory, as for `check`, and a path that does not exist is an error of the command line.
+`fmt` writes the canonical text of a file ([format.md](format.md)). It needs the syntax only, so it also formats a file that does not pass the check. A path is a file or a directory, as for `check`, and a path that does not exist is an error of the command line.
 
 | Form | What it does |
 |---|---|

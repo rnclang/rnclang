@@ -32,7 +32,7 @@ Runcil has three repositories:
 
 | Directory | Content | Status |
 |---|---|---|
-| [spec/](spec/) | The language, the values, the operations, the command line of a scenario, the plan, the diagnostic codes, the contracts and the profiles | Normative |
+| [spec/](spec/) | The language, its canonical text, the values, the operations, the command line of a scenario, the plan, the diagnostic codes, the contracts and the profiles | Normative |
 | [std/](std/README.md) | The composed operations and the standard packages, written in Runcil | Normative for what they do; how they do it is one way to meet their contracts |
 | [conformance/](conformance/) | Test cases as data | Tests, not law |
 | [examples/](examples/README.md) | Scenarios that show the language | Not normative |
@@ -48,7 +48,7 @@ Normative:
 
 - Whether a source file is accepted.
 - The code and the position of the first diagnostic.
-- The canonical text that the formatter writes.
+- The canonical text that the formatter writes ([spec/format.md](spec/format.md)).
 - The value of every expression, including its type, its text form and its
   serialized form.
 - The meaning of a plan: every engine runs every valid plan with the same
