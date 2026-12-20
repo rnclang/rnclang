@@ -288,6 +288,7 @@ The `items` of a repeated operation or group stand in the order of the input col
 | `unique` | Keeps the first of several equal elements, in input order |
 | `reverse` | The elements in reverse order |
 | `flatten` | Joins the lists of a list of lists. It removes one level |
+| `concat` | Joins two or more lists of one element type: the elements of each list, in the order of the arguments |
 | `take(x, n)`, `drop(x, n)` | The first `n` elements, and the rest. `n` larger than the length is not an error; a negative `n` is `RCL4005` |
 | `chunk(x, n)` | Lists of `n` elements each, in input order; the last one can be shorter. An empty list gives an empty list. `n` below 1 is `RCL4005` |
 | `first`, `last`, `at` | The element, or a missing value if there is none |
@@ -771,6 +772,29 @@ A version with letters, such as a package version, is reduced to its numbers fir
 | `escape.html(text)` | `&`, `<`, `>`, `"` and `'` replaced by `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&#39;` |
 | `escape.xml(text)` | `&`, `<`, `>`, `"` and `'` replaced by `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;` |
 | `escape.url(text)` | Every byte of the UTF-8 encoding written as `%` and two uppercase hexadecimal digits, except the letters `A` to `Z` and `a` to `z`, the digits, and `-`, `.`, `_`, `~` |
+
+## 15.3. Encodings and digests
+
+| Function | Result |
+|---|---|
+| `base64.encode(data)` | The base64 form of section 7: the alphabet of RFC 4648, section 4, with padding and without line breaks |
+| `base64.decode(text)` | The bytes whose base64 form is the text |
+| `hex.encode(data)` | Two hexadecimal digits for each byte, in lower case |
+| `hex.decode(text)` | The bytes that the text gives, read as two hexadecimal digits for each byte. Digits in upper and in lower case are accepted |
+| `sha256(data)` | The SHA-256 digest of FIPS 180-4, as `hex.encode` writes it: 64 hexadecimal digits in lower case. For a `string`, the digest of its UTF-8 encoding |
+
+`base64.decode` accepts only the form that `base64.encode` writes. Every other text is the error `RCL4006`, for example a text with white space or a line break, with a character of the alphabet for URLs (RFC 4648, section 5), without its padding, or with padding bits that are not zero.
+
+`hex.decode` of a text with an odd number of characters, or with a character that is not a hexadecimal digit, is the error `RCL4006`. White space and a prefix `0x` are such characters.
+
+Empty bytes give the empty text, and the empty text gives empty bytes.
+
+| Expression | Result |
+|---|---|
+| `base64.encode(convert[bytes]("fo"))` | `"Zm8="` |
+| `hex.encode(convert[bytes]("é"))` | `"c3a9"` |
+| `convert[string](hex.decode("C3A9"))` | `"é"` |
+| `sha256("abc")` | `"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"` |
 
 ---
 

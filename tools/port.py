@@ -283,7 +283,43 @@ def edit_values(text, read):
         "with padding and without line breaks. A base64 text whose padding bits are not zero "
         "is not accepted (RFC 4648, section 3.5), so that bytes have one base64 form.\n",
     )
+    # Functions that Runcil adds (design/spec-review.md, section 5.4).
+    text = replace(
+        text,
+        "| `flatten` | Joins the lists of a list of lists. It removes one level |\n",
+        "| `flatten` | Joins the lists of a list of lists. It removes one level |\n"
+        "| `concat` | Joins two or more lists of one element type: the elements of each list, "
+        "in the order of the arguments |\n",
+    )
+    text = replace(text, "---\n\n# 16. Typed values in data files\n",
+                   ENCODINGS + "\n---\n\n# 16. Typed values in data files\n")
     return text
+
+
+ENCODINGS = """\
+## 15.3. Encodings and digests
+
+| Function | Result |
+|---|---|
+| `base64.encode(data)` | The base64 form of section 7: the alphabet of RFC 4648, section 4, with padding and without line breaks |
+| `base64.decode(text)` | The bytes whose base64 form is the text |
+| `hex.encode(data)` | Two hexadecimal digits for each byte, in lower case |
+| `hex.decode(text)` | The bytes that the text gives, read as two hexadecimal digits for each byte. Digits in upper and in lower case are accepted |
+| `sha256(data)` | The SHA-256 digest of FIPS 180-4, as `hex.encode` writes it: 64 hexadecimal digits in lower case. For a `string`, the digest of its UTF-8 encoding |
+
+`base64.decode` accepts only the form that `base64.encode` writes. Every other text is the error `RCL4006`, for example a text with white space or a line break, with a character of the alphabet for URLs (RFC 4648, section 5), without its padding, or with padding bits that are not zero.
+
+`hex.decode` of a text with an odd number of characters, or with a character that is not a hexadecimal digit, is the error `RCL4006`. White space and a prefix `0x` are such characters.
+
+Empty bytes give the empty text, and the empty text gives empty bytes.
+
+| Expression | Result |
+|---|---|
+| `base64.encode(convert[bytes]("fo"))` | `"Zm8="` |
+| `hex.encode(convert[bytes]("é"))` | `"c3a9"` |
+| `convert[string](hex.decode("C3A9"))` | `"é"` |
+| `sha256("abc")` | `"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"` |
+"""
 
 
 def edit_diagnostics(text, read):
@@ -522,12 +558,147 @@ def edit_conformance_readme(text, read):
     return text
 
 
+def edit_functions(text, read):
+    """A contract file of format 1 (contracts/README.md), with the functions
+    that Runcil adds (design/spec-review.md, section 5.4)."""
+    text = replace(
+        text,
+        "# Contracts of the standard functions of GDX, Version 2, Draft 3.\n"
+        "#\n"
+        "# This file is normative. A checker loads it to resolve and to type-check\n"
+        "# calls. gdx.md, section 30.6, defines the keys; section 8.6 says how a call\n"
+        "# is bound. portability.md defines the results.\n",
+        "# Contracts of the standard functions of Runcil.\n"
+        "#\n"
+        "# This file is normative. A checker loads it to resolve and to type-check\n"
+        "# calls. README.md in this directory defines the keys, and schema.json their\n"
+        "# form. gdx.md, section 8.6, says how a call is bound. portability.md defines\n"
+        "# the results.\n",
+    )
+    # language.md writes the notation of types in chapter 4.
+    text = replace(text, "# A type is written in the grammar of gdx.md, section 33.2. The name of a type\n",
+                   "# A type is written in the notation of gdx.md, chapter 4. The name of a type\n")
+    text = replace(text, "\nlanguage: 2\n", "\ncontract: 1\nname: functions\n")
+    text = replace(
+        text,
+        "        type: list[list[T]]\n    returns: list[T]\n",
+        "        type: list[list[T]]\n    returns: list[T]\n"
+        "\n"
+        "  concat:\n"
+        "    typeParameters:\n"
+        "      - name: T\n"
+        "    arguments:\n"
+        "      - name: first\n"
+        "        type: list[T]\n"
+        "      - name: second\n"
+        "        type: list[T]\n"
+        "      - name: others\n"
+        "        type: list[T]\n"
+        "        variadic: true\n"
+        "    returns: list[T]\n",
+    )
+    secrets = ("  # -------------------------------------------------------------------------\n"
+               "  # Secrets (gdx.md, section 24.4)\n")
+    return replace(text, secrets, ENCODING_FUNCTIONS + secrets)
+
+
+ENCODING_FUNCTIONS = """\
+  # -------------------------------------------------------------------------
+  # Encodings and digests (values.md, section 15.3)
+
+  base64.encode:
+    arguments:
+      - name: data
+        type: bytes
+    returns: string
+
+  base64.decode:
+    arguments:
+      - name: text
+        type: string
+    returns: bytes
+    errors:
+      - code: RCL4006
+        when: the text is not the base64 form of bytes
+
+  hex.encode:
+    arguments:
+      - name: data
+        type: bytes
+    returns: string
+
+  hex.decode:
+    arguments:
+      - name: text
+        type: string
+    returns: bytes
+    errors:
+      - code: RCL4006
+        when: the text has an odd length, or a character that is not a hexadecimal digit
+
+  sha256:
+    overloads:
+      - arguments:
+          - name: text
+            type: string
+        returns: string
+      - arguments:
+          - name: data
+            type: bytes
+        returns: string
+
+"""
+
+
+def edit_evaluate(outputs=0, note=None):
+    """The edit of a file of evaluate cases.
+
+    outputs: the number of sources that declare "outputs:". Each becomes
+    "output:" with the same block of fields. The block is an anonymous
+    record whose possibly missing values make optional fields
+    (language.md, section 11.2), which is what "outputs" means in GDX
+    (gdx.md, section 16.6). So the case keeps its result and needs no
+    later part.
+
+    note: a comment for the end of the first comment of the file. It names
+    the constructs of later parts that some cases need (language.md,
+    "Scope of this part").
+    """
+
+    def edit(text, read):
+        text, count = re.subn(r"^      outputs:$", "      output:", text, flags=re.MULTILINE)
+        if count != outputs:
+            raise PortError(f"expected {outputs} sources with outputs, found {count}")
+        if note:
+            first = text[:text.index("\n") + 1]
+            text = replace(text, first, first + note)
+        return text
+
+    return edit
+
+
 # (source in godexer, destination here, edit)
 MOVES = [
     ("spec/portability.md", "spec/values.md", edit_values),
     ("spec/diagnostics.yaml", "spec/diagnostics.yaml", edit_diagnostics),
     ("spec/conformance/README.md", "conformance/README.md", edit_conformance_readme),
     ("spec/operations.md", "spec/operations.md", edit_operations),
+    ("spec/contracts/functions.yaml", "spec/contracts/functions.yaml", edit_functions),
+    ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
+     edit_evaluate(outputs=11,
+                   note="# The case \"forwarding\" uses forward, whose meaning comes with a later part\n"
+                        "# (gdx.md, section 18.7).\n")),
+    ("spec/conformance/evaluate/documents.yaml", "conformance/evaluate/documents.yaml",
+     edit_evaluate()),
+    ("spec/conformance/evaluate/operators.yaml", "conformance/evaluate/operators.yaml",
+     edit_evaluate()),
+    ("spec/conformance/evaluate/regex.yaml", "conformance/evaluate/regex.yaml",
+     edit_evaluate()),
+    ("spec/conformance/evaluate/templates.yaml", "conformance/evaluate/templates.yaml",
+     edit_evaluate(note="# The case \"template of a module\" uses import, whose meaning comes with a\n"
+                        "# later part (gdx.md, section 13.2).\n")),
+    ("spec/conformance/evaluate/text.yaml", "conformance/evaluate/text.yaml",
+     edit_evaluate(outputs=3)),
 ]
 
 # The files that this script writes. A link to one of them is kept.

@@ -13,6 +13,9 @@ schema cannot express:
 - the "receiver" of a command names an interface of the file;
 - a profile names only contracts, session types and operations that exist,
   among those of the specification and those of its own case;
+- a signature of a function names each argument and type parameter once,
+  only its last argument is variadic, and every code of its errors is in
+  spec/diagnostics.yaml;
 - a contract file and a profile file hold exactly one document.
 
 Usage: check_contracts.py [root]
@@ -74,6 +77,28 @@ def contract_errors(contract):
     return errors
 
 
+def function_errors(contract, codes):
+    """The errors of the signatures of the functions of a contract."""
+    errors = []
+    for name, function in contract.get("functions", {}).items():
+        signatures = function.get("overloads", [function])
+        for number, signature in enumerate(signatures, 1):
+            where = name if len(signatures) == 1 else f"{name}, signature {number}"
+            for kind, items in (("argument", signature.get("arguments", [])),
+                                ("type parameter", signature.get("typeParameters", []))):
+                names = [item["name"] for item in items]
+                for twice in sorted({n for n in names if names.count(n) > 1}):
+                    errors.append(f"{where}: the {kind} {twice} is declared twice")
+            arguments = signature.get("arguments", [])
+            for argument in arguments[:-1]:
+                if argument.get("variadic"):
+                    errors.append(f"{where}: the variadic argument {argument['name']} is not the last")
+            for error in signature.get("errors", []):
+                if error["code"] not in codes:
+                    errors.append(f"{where}: the code {error['code']} is not in spec/diagnostics.yaml")
+    return errors
+
+
 def profile_errors(profile, contracts):
     errors = []
     for name, provided in profile.get("contracts", {}).items():
@@ -100,9 +125,10 @@ def single(root, path, errors):
     return documents[0]
 
 
-def checked_contract(validator, contract):
+def checked_contract(validator, contract, codes):
     """The errors of one contract document."""
-    return schema_errors(validator, contract) or contract_errors(contract)
+    return (schema_errors(validator, contract)
+            or contract_errors(contract) + function_errors(contract, codes))
 
 
 def main():
@@ -111,6 +137,7 @@ def main():
         json.loads((root / "spec/contracts/schema.json").read_text(encoding="utf-8")))
     profile_validator = Draft202012Validator(
         json.loads((root / "spec/profiles/schema.json").read_text(encoding="utf-8")))
+    codes = set(load(root / "spec/diagnostics.yaml")[0])
     errors = []
     count = 0
 
@@ -121,7 +148,7 @@ def main():
         contract = single(root, path, errors)
         if contract is None:
             continue
-        found = checked_contract(contract_validator, contract)
+        found = checked_contract(contract_validator, contract, codes)
         if not found:
             contracts[contract["name"]] = contract
         errors += [f"{relative}: {error}" for error in found]
@@ -146,7 +173,7 @@ def main():
                 local = []
             for number, contract in enumerate(local, 1):
                 count += 1
-                found = checked_contract(contract_validator, contract)
+                found = checked_contract(contract_validator, contract, codes)
                 if not found:
                     scope[contract["name"]] = contract
                 errors += [f"{label}: contract {number}: {error}" for error in found]

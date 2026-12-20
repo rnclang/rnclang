@@ -1,0 +1,297 @@
+# What Runcil adds to the evaluate cases of GDX: the functions concat
+# (values.md, section 8.5), base64.encode, base64.decode, hex.encode,
+# hex.decode and sha256 (section 15.3), and the two rules that values.md
+# settles: one base64 form of bytes (section 7) and the year 0000 of a
+# datetime (section 6.1). tools/port.py moves the other files of this
+# directory from GDX; this one is written here.
+cases:
+  # concat
+  - name: concat of two lists
+    args: {a: [1, 2], b: [3]}
+    source: |
+      param a: list[int]
+      param b: list[int]
+      output: concat(a, b)
+    output: [1, 2, 3]
+  - name: concat of more than two lists
+    args: {a: ["x"], b: [], c: ["y", "x"]}
+    source: |
+      param a: list[string]
+      param b: list[string]
+      param c: list[string]
+      output: concat(c, b, a, c)
+    output: ["y", "x", "x", "y", "x"]
+  - name: concat of empty lists
+    source: |
+      param a: list[int] = []
+      output: [concat(a, a), concat(a, [1], a)]
+    output: [[], [1]]
+  - name: concat keeps equal elements
+    args: {a: [1, 1]}
+    source: |
+      param a: list[int]
+      output: concat(a, [1])
+    output: [1, 1, 1]
+  - name: concat of lists of records
+    source: |
+      type Server:
+          name: string
+          port: int = 22
+
+      values:
+          a: Server
+              name: "web01"
+          b: Server
+              name: "web02"
+              port: 80
+
+      output: concat([a], [b, a])
+    output: [{name: "web01", port: 22}, {name: "web02", port: 80}, {name: "web01", port: 22}]
+  - name: concat in a pipeline
+    args: {a: [1], b: [2]}
+    source: |
+      param a: list[int]
+      param b: list[int]
+      output: a |> concat(b)
+    output: [1, 2]
+
+  # base64.encode
+  - name: base64.encode of the examples of RFC 4648
+    source: |
+      output:
+          - base64.encode(convert[bytes](""))
+          - base64.encode(convert[bytes]("f"))
+          - base64.encode(convert[bytes]("fo"))
+          - base64.encode(convert[bytes]("foo"))
+          - base64.encode(convert[bytes]("foob"))
+          - base64.encode(convert[bytes]("fooba"))
+          - base64.encode(convert[bytes]("foobar"))
+    output: ["", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"]
+  - name: base64.encode of bytes that give + and /
+    args: {data: {$bytes: "+/8="}}
+    source: |
+      param data: bytes
+      output: base64.encode(data)
+    output: "+/8="
+  - name: base64.encode of the UTF-8 encoding of a text
+    args: {text: "é"}
+    source: |
+      param text: string
+      output: convert[bytes](text) |> base64.encode
+    output: "w6k="
+  - name: base64.encode writes no line breaks
+    args: {text: "The quick brown fox jumps over the lazy dog, again and again."}
+    source: |
+      param text: string
+      output: base64.encode(convert[bytes](text))
+    output: "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZywgYWdhaW4gYW5kIGFnYWluLg=="
+  - name: base64.encode of empty bytes
+    args: {data: {$bytes: ""}}
+    source: |
+      param data: bytes
+      output: base64.encode(data)
+    output: ""
+
+  # base64.decode
+  - name: base64.decode of the examples of RFC 4648
+    args: {texts: ["", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"]}
+    source: |
+      param texts: list[string]
+      output: collect
+          each: t in texts
+          item: convert[string](base64.decode(t))
+    output: ["", "f", "fo", "foo", "foob", "fooba", "foobar"]
+  - name: base64.decode gives bytes
+    args: {text: "AAF/gP8="}
+    source: |
+      param text: string
+      output: base64.decode(text)
+    output: {$bytes: "AAF/gP8="}
+  - name: base64.decode and base64.encode give back the text
+    args: {text: "+/8="}
+    source: |
+      param text: string
+      output: base64.encode(base64.decode(text)) == text
+    output: true
+  - name: base64 without padding
+    args: {text: "Zm8"}
+    source: |
+      param text: string
+      output: base64.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: base64 with padding bits that are not zero
+    args: {text: "Zm9="}
+    source: |
+      param text: string
+      output: base64.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: base64 with a line break
+    args: {text: "Zm9v\nYmFy"}
+    source: |
+      param text: string
+      output: base64.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: base64 with white space
+    args: {text: " Zm9v"}
+    source: |
+      param text: string
+      output: base64.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: base64 in the alphabet for URLs
+    args: {text: "-_8="}
+    source: |
+      param text: string
+      output: base64.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: base64 with padding inside the text
+    args: {text: "Zg==Zg=="}
+    source: |
+      param text: string
+      output: base64.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: base64 that fails in a pipeline
+    args: {text: "Zm9*"}
+    source: |
+      param text: string
+      output: text |> base64.decode
+    error: {code: RCL4006, at: "2:17"}
+
+  # The one base64 form of bytes in a document (values.md, sections 7 and 12.3)
+  - name: in json, base64 of bytes
+    args: {text: "\"QQ==\""}
+    source: |
+      param text: string
+      output: json.decode[bytes](text)
+    output: {$bytes: "QQ=="}
+  - name: in json, base64 with padding bits that are not zero
+    args: {text: "\"QR==\""}
+    source: |
+      param text: string
+      output: json.decode[bytes](text)
+    error: {code: RCL6103, at: "2:9"}
+
+  # hex.encode
+  - name: hex.encode writes lower case
+    args: {data: {$bytes: "AAF/gP8="}}
+    source: |
+      param data: bytes
+      output: hex.encode(data)
+    output: "00017f80ff"
+  - name: hex.encode of the UTF-8 encoding of a text
+    args: {text: "é"}
+    source: |
+      param text: string
+      output: hex.encode(convert[bytes](text))
+    output: "c3a9"
+  - name: hex.encode of empty bytes
+    args: {data: {$bytes: ""}}
+    source: |
+      param data: bytes
+      output: hex.encode(data)
+    output: ""
+  - name: hex.encode in a pipeline
+    source: |
+      output: convert[bytes]("foobar") |> hex.encode
+    output: "666f6f626172"
+
+  # hex.decode
+  - name: hex.decode gives bytes
+    args: {text: "00017f80ff"}
+    source: |
+      param text: string
+      output: hex.decode(text)
+    output: {$bytes: "AAF/gP8="}
+  - name: hex.decode accepts upper case
+    args: {text: "C3A9"}
+    source: |
+      param text: string
+      output: convert[string](hex.decode(text))
+    output: "é"
+  - name: hex.decode accepts mixed case
+    args: {text: "fBfF"}
+    source: |
+      param text: string
+      output: hex.decode(text)
+    output: {$bytes: "+/8="}
+  - name: hex.decode of the empty text
+    args: {text: ""}
+    source: |
+      param text: string
+      output: hex.decode(text)
+    output: {$bytes: ""}
+  - name: hex with an odd length
+    args: {text: "abc"}
+    source: |
+      param text: string
+      output: hex.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: hex with a character that is not a digit
+    args: {text: "zz"}
+    source: |
+      param text: string
+      output: hex.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: hex with white space
+    args: {text: "c3 a9"}
+    source: |
+      param text: string
+      output: hex.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+  - name: hex with a prefix
+    args: {text: "0xff"}
+    source: |
+      param text: string
+      output: hex.decode(text)
+    error: {code: RCL4006, at: "2:9"}
+
+  # sha256
+  - name: sha256 of texts
+    source: |
+      output:
+          - sha256("")
+          - sha256("abc")
+          - sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")
+    output:
+      - "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      - "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+      - "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+  - name: sha256 of a text is the digest of its UTF-8 encoding
+    args: {text: "é"}
+    source: |
+      param text: string
+      output: [sha256(text), sha256(convert[bytes](text))]
+    output:
+      - "4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c"
+      - "4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c"
+  - name: sha256 of bytes that are not UTF-8
+    args: {data: {$bytes: "/w=="}}
+    source: |
+      param data: bytes
+      output: sha256(data)
+    output: "a8100ae6aa1940d0b663bb31cd466142ebbdbd5187131b92d93818987832eb89"
+  - name: sha256 of empty bytes
+    args: {data: {$bytes: ""}}
+    source: |
+      param data: bytes
+      output: sha256(data)
+    output: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  - name: sha256 gives 64 digits
+    args: {text: "a longer text than the digest"}
+    source: |
+      param text: string
+      output: text |> sha256 |> len
+    output: 64
+
+  # The year 0000 of a datetime (values.md, section 6.1)
+  - name: a datetime text with the year 0000 whose instant is in the range
+    args: {s: "0000-12-31T23:00:00-02:00"}
+    source: |
+      param s: string
+      output: parse[datetime](s)
+    output: {$datetime: "0001-01-01T01:00:00Z"}
+  - name: "0000-12-31T23:00:00Z is no datetime"
+    args: {s: "0000-12-31T23:00:00Z"}
+    source: |
+      param s: string
+      output: parse[datetime](s)
+    error: {code: RCL4006, at: "2:9"}

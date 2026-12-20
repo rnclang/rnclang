@@ -1,10 +1,11 @@
 # Contracts
 
-A scenario is checked against contracts, never against code. A contract file describes operations, session interfaces, session types and types, with the types of the language only. It names no type, package or symbol of a programming language. How a contract maps to code is the business of each implementation.
+A scenario is checked against contracts, never against code. A contract file describes operations, session interfaces, session types, types and functions, with the types of the language only. It names no type, package or symbol of a programming language. How a contract maps to code is the business of each implementation.
 
 | File | Holds |
 |---|---|
 | [core.yaml](core.yaml) | The core operations. [operations.md](../operations.md) defines what they do |
+| [functions.yaml](functions.yaml) | The standard functions. [values.md](../values.md) defines their results |
 | [schema.json](schema.json) | The form of a contract file, as a JSON Schema |
 
 The contract decides where it and a table of the text differ.
@@ -20,6 +21,7 @@ The contract decides where it and a table of the text differ.
 | `interfaces` | Session interfaces, by name |
 | `sessions` | Session types, by name |
 | `commands` | Operations that belong to no interface, by name |
+| `functions` | Functions, by name. See below |
 
 ## Operations
 
@@ -86,3 +88,27 @@ The set of capabilities is closed.
 | `reconnect` | Session type | `true`, `false` | A session can connect again after it lost its machine |
 
 The documents of dry runs, of resumed runs and of sessions define their effect. They are later parts of the specification.
+
+## Functions
+
+A function computes a value from its arguments and has no effect ([language.md](../language.md), section 8.6). Its name is the key under `functions`, and a call writes it so: `trim`, `json.decode`. A function has one signature, several signatures in `overloads`, or only a `rule`.
+
+| Key | Meaning |
+|---|---|
+| `typeParameters` | The type parameters in their order, each with `name` and an optional `constraint` ([language.md](../language.md), section 4.8). The explicit ones come first |
+| `typeParameters[].explicit` | `true` if a call writes the type argument in brackets: `parse[int]` |
+| `arguments` | The arguments in their order, each with `name` and `type` |
+| `arguments[].default` | The value of an argument that a call omits, in the notation of [values.md](../values.md), section 16. An argument without a default is required |
+| `arguments[].named` | `true` if a call binds the argument by its name only |
+| `arguments[].variadic` | `true` for the last argument if it takes zero or more further positional values |
+| `arguments[].lazy` | `true` if the argument is evaluated only when the function needs it |
+| `arguments[].missing` | `true` if the argument accepts a possibly missing value ([language.md](../language.md), section 5.7) |
+| `arguments[].minimum`, `maximum` | Limits of an `int` argument |
+| `arguments[].format` | The form of a `string` argument: `regex`, `json-pointer` or `version` |
+| `returns` | The type of the result |
+| `returnsMissing` | `true` if the result can be missing |
+| `overloads` | Several signatures, each with the keys above except `rule`. A call takes the first one that fits ([language.md](../language.md), section 8.6) |
+| `rule` | A rule that the signature cannot express: `convert`, `bind`, `render`, `sortBy` or `expose`. The comment at the start of functions.yaml describes each |
+| `errors` | The errors of the evaluation, each with `code` and `when` |
+
+The name of a type parameter stands for a type. Every function is pure: its result depends on its arguments only.

@@ -6,7 +6,7 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions.
 
 It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 17; 22; 23; 28.8; 33; 39.
 
@@ -14,7 +14,7 @@ The numbers of chapters and sections follow the GDX specification that Runcil co
 
 A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. `import` and `match` steps are in the grammar, because the short forms S8 and S10 change them. A later part gives their meaning (sections 13.2 and 14.9). The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, policies, secrets, streams, the operations `file` and `package`, `match` steps, groups, and the contracts of the standard functions. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, policies, secrets, streams, the operations `file` and `package`, `match` steps and groups. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -1014,7 +1014,7 @@ values:
 
 Positional arguments come before named arguments. A positional argument after a named one is the error `RCL1203`, at the argument.
 
-A function has no effect: it computes a value from its arguments and nothing else. contracts/functions.yaml holds the contracts of the standard functions.
+A function has no effect: it computes a value from its arguments and nothing else. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions, and [values.md](values.md) defines their results.
 
 A call is checked against the contract of the function in the steps below. The first step that finds an error gives the one diagnostic of the call, and the later steps do not run. Within a step, the first error in the order of the source counts.
 
