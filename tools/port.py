@@ -227,6 +227,22 @@ def edit_values(text, read):
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     # Only design/ names an implementation language of Runcil.
     text = replace(text, "or as bytes (Go, Rust)", "or as bytes (Go, C)")
+    # A year 0000 is accepted when the instant after the offset is in range.
+    text = replace(
+        text,
+        "- The offset is 00:00 to 23:59. `-00:00` means the same as `+00:00`.\n",
+        "- The offset is 00:00 to 23:59. `-00:00` means the same as `+00:00`.\n"
+        "- The year is 0000 to 9999. The instant after the offset is applied must be in the range: "
+        "`0000-12-31T23:00:00-02:00` is accepted and means `0001-01-01T01:00:00Z`; "
+        "`0000-12-31T23:00:00Z` is not accepted.\n",
+    )
+    # Bytes have one base64 form.
+    text = replace(
+        text,
+        "with padding and without line breaks.\n",
+        "with padding and without line breaks. A base64 text whose padding bits are not zero "
+        "is not accepted (RFC 4648, section 3.5), so that bytes have one base64 form.\n",
+    )
     return text
 
 
