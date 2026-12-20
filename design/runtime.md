@@ -478,7 +478,7 @@ For comparison: the Go implementation gave 1.8 MB for the smallest scenario.
 | The text sink prints no `skipped` line for a step whose guard is false | Confirmed (section 9). `--verbose` shows such a step |
 | `--help` prints to standard output | Confirmed. It ends with 0 and runs nothing |
 | `NO_COLOR` acts only when it is not empty | Confirmed |
-| `exec` fails with `RCL4005` when `env` is bound | Confirmed as a guard of the first version, until `exec` is completed in milestone 3. No run case of slice 1 binds `env` |
+| `exec` fails with `RCL4005` when `env` is bound | Changed. A run case of slice 1 binds `env` and `workdir`, so both work from milestone 1 on ([architecture.md](architecture.md), section 5.7). `stdin`, `creates` and `removes` stay in milestone 3 |
 | An unknown option ends with the status 2 | Confirmed |
 | The toolchain is Rust 1.100.1 with LLVM 23, and the first measurements used 1.96 with LLVM 22 | Fine. The kit comes from the same release as the packs, so nothing can differ. The probe was repeated with 1.100.1 ([architecture.md](architecture.md), section 12, rows 19 to 23). Three things changed, and the pack and kit tasks follow them: the stub for macOS needs one more name, the tools for macOS load a shared LLVM, and cargo writes the bitcode to another place |
 | The tables of `docs/abi.md` | Reviewed: [architecture.md](architecture.md), section 5.6 |
