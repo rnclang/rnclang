@@ -24,6 +24,10 @@
 # A code is never reused for another meaning. A code that is not listed here
 # is not part of the language; an extension reports its own failures in the
 # structured error of the operation, not with a Runcil code.
+#
+# A code is listed only if a document of spec/, std/ or conformance/ names
+# it. The codes that the source of this file defines and no document names
+# yet are left out until one does, and their numbers keep their meaning.
 
 RCL1001:
   name: InvalidText
@@ -54,11 +58,6 @@ RCL1005:
   name: InvalidInsertion
   title: Invalid "$" in a string
   at: the dollar sign, or the first character that cannot follow $[...] on its line
-
-RCL1006:
-  name: InvalidBlockLiteral
-  title: The text of a block literal is not indented far enough
-  at: the start of the line
 
 RCL1007:
   name: InvalidCharacter
@@ -188,41 +187,12 @@ RCL2009:
 # ---------------------------------------------------------------------------
 # Checking: modules, extensions and targets
 
-RCL2101:
-  name: ModuleNotFound
-  title: A module, a resource or an external template cannot be found
-  at: the path
-
-RCL2102:
-  name: PackageNotAvailable
-  title: A package is not available
-  at: the path of the import
-
-RCL2103:
-  name: NoEntryPoint
-  title: A module without a scenario is invoked
-  at: the head of the invocation
-
 RCL2104:
   name: NotSupported
   title: >-
     The engine or the compilation target does not provide an operation, a
     session type or a feature that the scenario uses
   at: the name of the operation or the session type, or the first word of the construct
-
-RCL2105:
-  name: CapabilityNotSupported
-  title: >-
-    An operation does not have the capability that a policy needs, or a
-    module invocation has a policy that only an operation can have
-  at: the name of the policy
-
-RCL2106:
-  name: InvalidPath
-  title: >-
-    A path does not start with "./" or "../", has an empty part, or leaves
-    the root of the project, also through a symbolic link
-  at: the path
 
 RCL2107:
   name: FileTooLarge
@@ -259,18 +229,6 @@ RCL2204:
   name: DuplicateBinding
   title: An argument or a field of a block is bound twice
   at: the second binding
-
-RCL2205:
-  name: InvalidForward
-  title: >-
-    The source of "forward" is not a record with a known type, or a name in
-    its filter is not a field of the source
-  at: the source, or the name in the filter
-
-RCL2206:
-  name: MissingResource
-  title: A required secret or session is not bound
-  at: the head of the invocation
 
 RCL2208:
   name: NotConstant
@@ -365,16 +323,6 @@ RCL2310:
 
 # ---------------------------------------------------------------------------
 # Checking: protected values and resources
-
-RCL2401:
-  name: SensitiveValueDisclosed
-  title: >-
-    A sensitive value reaches a public sink, or an exposing sink without
-    "expose"
-  at: >-
-    the expression that the sink receives; in a list or a block that is
-    written in place, the first element or entry that the sink does not
-    accept
 
 RCL2402:
   name: ResourceEscape
@@ -475,16 +423,6 @@ RCL4012:
   title: A value or a computation exceeds a limit of the implementation
   at: the operator or the name of the function
 
-RCL4013:
-  name: ValueNotKept
-  title: >-
-    A resumed run reads a value that the record of the earlier run does not
-    hold
-  at: >-
-    the last selection that leads to the value: the name of the field, or the
-    opening bracket of the index; the name, if nothing is selected (resume.md,
-    section 7.2)
-
 # ---------------------------------------------------------------------------
 # Execution of operations
 #
@@ -497,13 +435,6 @@ RCL5001:
   title: The operation "fail" ran
   at: the operation
 
-RCL5002:
-  name: NoPrivateDelivery
-  title: >-
-    The session cannot pass a sensitive value to the operation without
-    exposing it
-  at: the operation
-
 RCL5003:
   name: Timeout
   title: The operation did not end before its deadline
@@ -514,19 +445,9 @@ RCL5004:
   title: The run was canceled while the operation ran
   at: the operation
 
-RCL5005:
-  name: ConditionFailed
-  title: The condition "failedWhen" of an operation was true
-  at: the operation
-
 RCL5006:
   name: OperationFailed
   title: An operation failed in a way that has no code of its own
-  at: the operation
-
-RCL5007:
-  name: UnsupportedSystem
-  title: A state operation has no tool for the operating system of the machine
   at: the operation
 
 RCL5008:
@@ -556,71 +477,7 @@ RCL5104:
   title: A process was ended by a signal
   at: the operation
 
-RCL5201:
-  name: FileNotFound
-  title: A path, or a directory on the way to it, does not exist
-  at: the operation
-
-RCL5202:
-  name: PermissionDenied
-  title: The system does not allow the operation on a path
-  at: the operation
-
-RCL5203:
-  name: WrongFileKind
-  title: >-
-    A path names a directory where a file is needed, a file where a directory
-    is needed, or another kind of entry
-  at: the operation
-
-RCL5204:
-  name: FileError
-  title: The file system failed in another way
-  at: the operation
-
-RCL5205:
-  name: NotText
-  title: The content of a file, or a file name, is not valid UTF-8
-  at: the operation
-
-RCL5301:
-  name: HostUnreachable
-  title: >-
-    A machine cannot be reached: its name cannot be resolved, it refuses the
-    connection, or it does not answer in time
-  at: the operation
-
-RCL5302:
-  name: HostKeyRejected
-  title: The key of a machine is not the expected one, or the machine is not known
-  at: the operation
-
-RCL5303:
-  name: AuthenticationFailed
-  title: A machine does not accept the user with the given key, agent or password
-  at: the operation
-
-RCL5304:
-  name: ConnectionLost
-  title: The connection to a machine ended while the operation ran
-  at: the operation
-
-RCL5305:
-  name: ElevationFailed
-  title: The machine refused to run the operation as another user
-  at: the operation
-
 # resume.md defines when this failure occurs.
-
-RCL5401:
-  name: UnknownOutcome
-  title: >-
-    A resumed run would perform an operation again whose outcome in the
-    earlier run is unknown, the operation is not safe to perform again, and
-    no decision of a person allows it
-  at: >-
-    the operation; or the group or the module invocation that cannot start
-    again because it holds such an operation
 
 # network.md, section 9.1, defines when these failures occur.
 
@@ -631,21 +488,9 @@ RCL5501:
     connection, or it does not answer in time
   at: the operation
 
-RCL5502:
-  name: ServerNotTrusted
-  title: The certificate or the key of a server is not trusted
-  at: the operation
-
 RCL5503:
   name: UnacceptedStatus
   title: A server answered with a status that is not accepted
-  at: the operation
-
-RCL5504:
-  name: RequestRefused
-  title: >-
-    A server refused a request in a way that is no HTTP status, such as a
-    login that it does not accept or a file that it does not have
   at: the operation
 
 RCL5505:

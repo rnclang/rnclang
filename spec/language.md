@@ -6,13 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part is slice 1: one file, parameters of the types `string`, `int` and `bool`, `values` blocks, a few operators, strings with insertions, invocations of operations with a result and an output, command lines, maps as arguments, and the short forms S1 and S2. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+The text is written in parts. This part has one file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, invocations of operations with a result and an output, command lines, and the short forms S1 and S2. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts.
 
-It has these chapters and sections: 3; 4.1, 4.10 and 4.11; 5.7; 6.1 and 6.4; 8.1 to 8.5, 8.8 and 8.10; 10.1 to 10.4; 11.1 and 11.2; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 28.8; 33; 39.
+It has these chapters and sections: 3; 4 to 9; 10.1 to 10.4; 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 28.8; 33; 39.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
 A construct of a later part is not in the grammar of this part. An implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added.
+
+Some rules of this part name constructs of later parts, because they hold for them too: modules and imports, `forward`, iterations, sessions, secrets, streams, static resources, templates, and the contracts of the standard functions. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -95,49 +97,433 @@ There is no continuation with a backslash.
 
 # 4. Types
 
-## 4.1. Types of this part
+Runcil is statically typed. The checker gives every expression a type. A source writes a type only where the grammar has one: in a declaration, in a typed construction, in a test with `is`, and in the type arguments of a call.
+
+## 4.1. Primitive types
 
 | Type | Values | Literals |
 |---|---|---|
 | `string` | A sequence of Unicode scalar values | `"text"`, `'text'` |
-| `int` | A whole number of 64 bits | `42`, `0o644` |
+| `bytes` | A sequence of octets | None |
+| `int` | A signed whole number of 64 bits | `42`, `0o644` |
+| `float` | An IEEE 754 binary64 number that is finite | `3.14`, `0.5` |
 | `bool` | `true` or `false` | `true`, `false` |
-| `list[T]` | A list of values of the type `T` | `["a", "b"]` (section 11.1) |
-| `map[T]` | A map from strings to values of the type `T` | A block of fields (section 11.2) |
+| `duration` | A signed interval, to the nanosecond | `500ms`, `5s`, `2m`, `1h30m` |
+| `datetime` | An instant. It keeps no offset and no time zone | None |
+| `null` | The value `null` | `null` |
+| `any` | Data whose type is known only during the run, such as a decoded document | None |
 
-The result of an operation is a record (section 16.1). Some of its fields can be null, such as `exitCode`: their type is the nullable form `T?` of a type `T`. This part cannot write a nullable type; a contract can. A field of a type of a later part, such as `duration`, is the error `RCL2104` where it is read, at the name of the field.
+- A negative number is a literal with a unary minus: `-1` (section 8.5).
+- A `string` counts code points. Its length, its order and its text functions never count bytes or UTF-16 units.
+- A `float` is never infinite and never NaN.
+- An overflow, a conversion that is not valid and a division by zero are errors.
+- A `datetime` is compared by its instant. Functions parse it from text and format it as text.
+- `null` is the type of the literal `null` only. It cannot be written as a type: a nullable type `T?` is written instead (section 4.2).
 
-A parameter has the type `string`, `int` or `bool`. Another name of a type is the error `RCL2005`, at the name, and `list` or `map` without a type argument is `RCL2305`, at the name. A list comes from a list display and from the result of an operation. A map is written only as an argument (section 11.2). A contract can declare an argument of the type `list[string]`, `list[int]` or `map[string]`.
+[values.md](values.md), sections 2 to 7, defines the ranges, the arithmetic and the text form of every type. An integer literal outside the range of `int` is the error `RCL2308`.
 
-The grammar also reads a float such as `1.5`, a duration such as `30s`, and `null`. Their types belong to a later part. In this part such a literal is the error `RCL2104`, at the literal.
+## 4.2. Composite types
 
-[values.md](values.md), sections 2, 3 and 7, defines the values of these types exactly. A string counts code points. An integer literal outside the range of `int` is the error `RCL2308`.
+```rcl
+param names: list[string]
+param ports: list[int]
+param labels: map[string]
+param groups: map[list[string]]
+param hosts: list[map[string]]
+param proxy: string?
+param mirrors: list[string]?
+param aliases: list[string?]
+```
+
+A list holds values of one type in an order. A map holds values of one type under keys, and the keys are strings. `T?` is the nullable form of `T`: a value of the type `T`, or `null`.
+
+| Type | Meaning |
+|---|---|
+| `list[string]` | A list of strings |
+| `list[string]?` | A list of strings, or `null` |
+| `list[string?]` | A list whose elements are strings or `null` |
+| `list[string?]?` | A list whose elements are strings or `null`, or `null` |
+
+`list` and `map` take exactly one type argument. Without one, or with more, they are the error `RCL2305` (section 4.6).
+
+## 4.3. Record types
+
+A record type declares named fields.
+
+```rcl
+type Server:
+    name: string
+    host: string
+    port: int = 22
+    enabled: bool = true
+    region?: string
+    description?: string?
+```
+
+- A field is a name, a colon and a type. `?` after the name makes the field optional: it can be missing (section 5.1).
+- A field can have a default after `=`. The default is a constant expression (section 8.10). A field with a default is not optional, so `?` and a default exclude each other: `RCL1203`, at the name of the field.
+- A field is declared once in its type (`RCL2006`).
+
+Records are closed. A construction or a decoding that gives a field that the type does not declare is an error. Two record types are compatible by their structure, not by their names (section 4.10). A value with more fields than a type is not a value of that type; an explicit projection, such as `collect` with a block as its `item`, drops the fields that are not wanted (section 11.5).
+
+A record type is declared at the top of a file, before the steps (section 6.1). Its name is a name of the type name space (section 28.8).
+
+## 4.4. Typed construction
+
+A type before a block of fields builds a value of that type.
+
+```rcl
+values:
+    primaryServer: Server
+        name: "web01"
+        host: "10.0.0.11"
+```
+
+The type is a record type or a map type. Another type is the error `RCL2301`, at the type.
+
+For a record type:
+
+- Every key of the block names a field of the type. Another key is the error `RCL2002`, at the key.
+- A key that occurs twice is the error `RCL2204`, at the second key.
+- The value of a field has the type of the field as its expected type (section 4.11).
+- A field that the block does not give takes its default. Without a default, an optional field stays missing, and a required field is the error `RCL2203`, at the type.
+- `forward` gives the fields that the block does not give and that its source has (section 18.7).
+
+The defaults of the fields are applied during the construction.
+
+For a map type the keys are free, and every value has the element type of the map as its expected type.
+
+## 4.5. Structural embedding
+
+```rcl
+type NetworkTarget:
+    host: string
+    port: int = 22
+
+type ApplicationServer:
+    embed NetworkTarget
+
+    application: string
+    environment: string
+```
+
+`embed` takes the fields of a record type into the record that declares it. They become fields of that record, with their types, their defaults and their presence, at the place of `embed`. Nothing else is taken over: a record has no methods, and embedding is no inheritance.
+
+The type after `embed` is a record type. Another type is the error `RCL2301`, at the type.
+
+Two fields with the same name are the error `RCL2006`, whether they come from two embedded records or from an embedded record and the record itself. The position is the second of the two in the source: the name of the field, or the type after `embed`.
+
+A record type cannot contain itself, neither through `embed` nor through the type of a field, also not inside a list, a map or a nullable type. Such a cycle is the error `RCL2008`, at the name of the first type declaration in the source that is part of the cycle.
+
+## 4.6. Generic types
+
+A record type can have type parameters in square brackets.
+
+```rcl
+type Response[T]:
+    success: bool
+    data: T
+    requestId: string
+
+type Page[T]:
+    items: list[T]
+    total: int
+    next?: string?
+```
+
+A use of the type gives a type argument for every type parameter:
+
+```rcl
+param first: Response[Server]
+param all: Response[list[Server]]
+param page: Page[Server]
+param nested: Response[Page[Server]]
+```
+
+The checker replaces the type parameters by the type arguments. Nothing about a type argument is left to the run.
+
+A generic type is written with all its type arguments. Too few, also none, is the error `RCL2305`, at the name of the type. Too many, or any for a type that has no type parameters, is `RCL2305` at the first one that is too many. A generic type cannot contain itself, as no record type can (section 4.5).
+
+## 4.7. Partial records
+
+`partial[T]` is the record type `T` with every field optional.
+
+```rcl
+type Settings:
+    host: string
+    port: int
+    description: string?
+```
+
+`partial[Settings]` is the same type as this one:
+
+```rcl
+type PartialSettings:
+    host?: string
+    port?: int
+    description?: string?
+```
+
+- A field keeps its type, and a nullable field stays nullable.
+- A field loses its default. A field that a value of `partial[T]` does not have is missing.
+- Only the fields of `T` itself become optional. The fields of a record inside `T` keep their presence.
+- The type argument is a record type. Another type is the error `RCL2305`, at the type argument.
+
+## 4.8. Generic constraints
+
+A generic function of a contract can require that the type of a type parameter has a property. The constraints are:
+
+| Constraint | Types that satisfy it |
+|---|---|
+| `any` | Every data type |
+| `scalar` | `string`, `int`, `float`, `bool`, `duration` and `datetime` |
+| `numeric` | `int` and `float` |
+| `comparable` | Every data type for which `==` is defined (section 8.8) |
+| `ordered` | `int`, `float`, `string`, `duration` and `datetime` |
+| `record` | Record types |
+| `serializable` | Every data type that `json` can write ([values.md](values.md), section 12) |
+
+A data type is a primitive type, a list, a map, a record, the nullable form of one of them, or `any`. Resource types (section 4.9) are not data types and satisfy no constraint.
+
+A nullable type satisfies `comparable` and `serializable` if its base type does. It never satisfies `scalar`, `numeric` or `ordered`.
+
+For example, `reverse` accepts a list of any element type, and `sort` requires an element type that is `ordered`. A type that does not satisfy its constraint is the error `RCL2305` (section 8.6).
+
+## 4.9. Resource types
+
+A resource is something that the scenario uses but does not hold as data: a secret, a session, a stream. Their types are:
+
+```rcl
+secret[string]
+secret[bytes]
+session[ssh]
+session[host]
+stream
+```
+
+- `secret[T]` holds a value of the type `T` that must not be shown (section 24).
+- `session[T]` is a connection to a machine of the session type `T`, or of a session type that implements the interface `T`, such as `host` (section 25).
+- `stream` is a reference to bytes outside the scenario, such as a file on a machine. Only an operation reads it. network.md, section 10, defines it.
+
+Resource types have rules of their own for where a value can go, who can see it, and how long it lives. A session cannot be a value of a `values` block. A stream can: it can be a value of a `values` block and a choice of `if`, `??` and `match`, as network.md, section 10.3, says.
+
+A place for data does not take a resource type (section 4.10).
 
 ## 4.10. Assignability
 
-A value of the type `T` can stand where the type `U` is expected if `T` and `U` are the same type. In this part there is no other case. A value that cannot stand where it stands is the error `RCL2301`, at the value, or at its innermost part that does not fit.
+A place that requires the type `T` accepts an expression of the type `S` when `S` is assignable to `T`.
+
+| `S` | `T` | Condition |
+|---|---|---|
+| Any type | The same type | |
+| A data type | `any` | |
+| `null` | `U?` | |
+| `V` or `V?` | `U?` | `V` is assignable to `U` |
+| `list[A]` | `list[B]` | `A` is assignable to `B` |
+| `map[A]` | `map[B]` | `A` is assignable to `B` |
+| A record type | A record type | See below |
+| `session[A]` | `session[B]` | `A` is `B`, or `A` implements the interface `B` (section 25.8) |
+| `stream`, `string` or `bytes` | `stream` | |
+
+No other pair is assignable. An `int` is not assignable to a `float`. A value of the type `any` is assignable only to `any`. A record is not assignable to a map.
+
+Record types are compared by their structure. Their names do not matter, and an instance of a generic type is the record that results from it. A record type `S` is assignable to a record type `T` when:
+
+- Every field of `S` is a field of `T`.
+- Every field of `T` that is not optional is a field of `S` that is not optional.
+- The type of every field of `S` is assignable to the type of that field in `T`.
+
+An assignment applies no defaults. A field with a default is not optional: every value of the type has it.
+
+An expression that does not fit its place has one of three errors, at the expression, or at its innermost part that does not fit (section 4.11):
+
+1. `RCL2301` if its type is not assignable to the required type when `?` is ignored on both sides.
+2. Otherwise `RCL2303` if it can be missing and the place does not accept a missing value (section 5.7).
+3. Otherwise `RCL2304` if it can be null and the required type is neither nullable nor `any`.
+
+The literal `null` in a place that is not nullable is always `RCL2304`, at the literal: as a default, as an argument and as the operand of an operator.
+
+A place for data does not accept a resource type. A parameter, a value, a field, an element or an output with a type such as `session[ssh]` is the error `RCL2402`, at the type or at the expression.
 
 ## 4.11. Expected types and common types
 
-A place that knows the type it needs gives this expected type to its expression: the default of a parameter, an argument of an operation, the guard, the description, an `output` with a type, and an operand of `and`, `or` and `not`.
+Many places know the type that they need: the default of a parameter or of a field, an argument of a contract, an `output` with a type, the guard and the description of an operation, an operand of `and`, `or` and `not`, and a typed construction. This type is the expected type of the expression that stands there.
 
-The expected type passes into parentheses and into a list display: for an expected `list[E]`, every element gets the expected type `E`. An operator passes it on to no operand, with one exception: for `a == b` and `a != b`, an operand whose own type is unknown, such as `[]`, gets the type of the other operand.
+The expected type passes down into an expression.
 
-Without an expected type, the elements of a list display must have a common type. In this part the common type of two types is the type itself if they are the same, and there is none otherwise. An element that has no common type with the elements before it is the error `RCL2301`, at the element.
+| Expression | Expected type of its parts |
+|---|---|
+| `(x)` | `x` gets the expected type |
+| `x if c else y` | `x` and `y` get the expected type. `c` gets `bool` |
+| `x ?? y` | `y` gets the expected type, `x` its nullable form |
+| A list, in brackets or as a block | For an expected `list[E]`, every element gets `E`. For an expected `any`, every element gets `any` |
+| A block of fields | Section 11.2 |
+| `match` | The value of every case gets the expected type |
+| `collect` | `item` gets the element type of the expected list or map |
 
-`[]` without an expected type is the error `RCL2307`, at the `[`.
+Nothing else passes it on. An operator does not, with two exceptions. A call gives its arguments the types of its contract (section 8.6).
+
+- For `a == b` and `a != b`, an operand whose own type is unknown, such as `[]` or `emptyMap()`, has the type of the other operand as its expected type. `servers == []` is valid. If both are unknown, the error is `RCL2307`, at the first.
+- For `x in c` and `x not in c`, the element type of a list `c` is the expected type of `x`, and the type of `x` is the expected type of the elements of a list that is written in brackets. An integer literal on the left of a `list[float]` is therefore a `float`.
+
+With an expected type, every part is checked against that type alone. The error of section 4.10 is reported at the innermost part that received an expected type and does not fit it. For a parameter of the type `list[int]` with the default `[80, "x"]`, the position is `"x"`.
+
+Without an expected type, parts that must agree get a common type. These are the elements of a list, the values of the cases of a `match`, the two branches of `if ... else`, the operands of `??`, and several arguments that determine one type parameter.
+
+The common type of the types `T` and `U`, in this order, is found by the first rule that applies:
+
+1. If `U` is assignable to `T`, it is `T`.
+2. If `T` is assignable to `U`, it is `U`.
+3. If one of them is `null`, it is the nullable form of the other.
+4. If one of them is nullable, it is the nullable form of the common type of the two types without `?`.
+5. For `list[A]` and `list[B]` it is `list[C]`, where `C` is the common type of `A` and `B`. The same holds for two maps.
+6. For two record types with the same field names, it is the record with the fields of `T` in their order. Each field has the common type of the two field types. It is optional if it is optional in `T` or in `U`.
+7. Otherwise there is no common type.
+
+For more than two parts the common type is formed from left to right: of the first two, then of the result and the third, and so on. A part that has no common type with the parts before it is the error `RCL2301`, at that part. A part that is a block has the position of its first key, or of its first `-`.
+
+For `x ?? y`, the first type is the type of `x` without `?`.
+
+An `int` and a `float` have no common type. Integer literals are the exception, as in section 8.5. If the other parts have a common type that is `float` or `float?`, every part that is an integer literal is a `float`. The literal must itself be the element, the case value, the branch or the argument. Parentheses around it do not matter.
+
+| Expression | Type |
+|---|---|
+| `[1, 2.5]` | `list[float]` |
+| `1 if c else 2.5` | `float` |
+| `max(1, ratio)` for a float `ratio` | `float` |
+| `[1, 2]` | `list[int]` |
+| `[1, null]` | `list[int?]` |
+| `[[1], [2.5]]` | None: `RCL2301` at `[2.5]` |
+| `[1, "a"]` | None: `RCL2301` at `"a"` |
+
+A type that is still unknown in the end is the error `RCL2307`. This holds for the empty list `[]` without an expected type, and for a call such as `emptyMap()` whose type parameter nothing determines. The position is the innermost expression whose own type is unknown: `[]` in `len([])` and in `first([])`, and `emptyMap` in `len(emptyMap())`.
 
 ---
 
 # 5. Presence
 
+Presence and nullability are two separate properties of a value. A value can be missing: it is not there at all. A value can be null: it is there, and it is `null`.
+
+## 5.1. Record field declarations
+
+```rcl
+type Example:
+    a: string
+    b: string?
+    c?: string
+    d?: string?
+```
+
+| Declaration | Missing | Null | A string |
+|---|:---:|:---:|:---:|
+| `a: string` | No | No | Yes |
+| `b: string?` | No | Yes | Yes |
+| `c?: string` | Yes | No | Yes |
+| `d?: string?` | Yes | Yes | Yes |
+
+## 5.2. Missing
+
+Missing is the absence of a value. It has no literal.
+
+A value is missing in these cases:
+
+- An argument that the caller did not give, read through `args`.
+- An optional field of a record that a value does not have.
+- A key that a map does not have.
+- The output of an operation that did not run, or did not succeed.
+
+A missing value cannot be an element of a list, cannot be inserted into a string and cannot be written as a value of its own.
+
+## 5.3. Null
+
+`null` is a value. It is written explicitly.
+
+- A `null` that the caller gives is an argument: the default does not apply.
+- `null` in a place whose type is not nullable is an error (section 4.10).
+
+## 5.4. Presence predicates
+
+```rcl
+param description: string? = null
+
+message "No description": when: args.description is missing
+message "A description was given": when: args.description is present
+message "The description is null": when: description is null
+message "Description: $description": when: description has value
+```
+
+| Value | `is missing` | `is present` | `is null` | `has value` |
+|---|:---:|:---:|:---:|:---:|
+| Missing | true | false | false | false |
+| `null` | false | true | true | false |
+| `""` | false | true | false | true |
+| `false` | false | true | false | true |
+| `0` | false | true | false | true |
+| `[]` | false | true | false | true |
+
+## 5.5. Defaulting
+
+`default(value, fallback)` gives the fallback when the value is missing. `value ?? fallback` gives the fallback when the value is missing or null.
+
+| Input | `default(x, "D")` | `x ?? "D"` |
+|---|---|---|
+| Missing | `"D"` | `"D"` |
+| `null` | `null` | `"D"` |
+| `""` | `""` | `""` |
+| `"value"` | `"value"` | `"value"` |
+
+Both evaluate the fallback only when they use it. Neither turns an error into a fallback: `parse[int]("x") ?? 0` fails ([values.md](values.md), section 11.1).
+
+## 5.6. Propagation
+
+A missing value that is assigned to an optional field leaves the field out.
+
+```rcl
+type User:
+    name: string
+    description?: string
+
+param user: User
+
+values:
+    patch:
+        description: user.description
+```
+
+`patch` has no field `description` when `user` has none. A `null` stays a `null`.
+
+A value that can be missing is handled before it is used where a present value is required (section 5.7).
+
+A name that is not declared, and a field that a record type does not declare, are errors also inside a presence test and a fallback: `undeclared ?? ""` is `RCL2001`.
+
 ## 5.7. Presence in the checker
 
-A field of a record can be optional: it can be missing. In this part the optional fields are the fields of the result of an operation that section 16.9 names.
+The checker gives every expression a type and a presence. The presence is either present or possibly missing.
 
-A value that can be missing, used where a value is required, is the error `RCL2303`, at the expression that can be missing. Every place of this part requires a present value: an operand, an insertion, an element of a list, an argument, a property, a value of a `values` block and an output.
+These expressions are possibly missing:
 
-A value that can be null, used where a value is required, is the error `RCL2304`, at the expression. In this part a value can be null if it is a field of a result whose contract says so, such as `exitCode` of a process. `==` and `!=` accept such a value (section 8.8).
+- A read of an optional field of a record, including a field of `args`.
+- A map lookup `m[key]`.
+- A call of a function whose contract says that it can return a missing value, such as `at`, `first` and `regex.find`.
+- A result field that its contract marks as optional, and `output`, unless the checker knows that the operation ran and succeeded (section 16.9).
+- A field read or an index on a value of the type `any` ([values.md](values.md), section 11.2).
+- `x ?? y` and `default(x, y)` when `y` is possibly missing; `a if c else b` when `a` or `b` is.
+- A name that `values` binds to such an expression.
+
+A possibly missing expression is accepted in these places only:
+
+- As the left operand of `??`, the first argument of `default`, and the operand of `is missing`, `is present`, `is null`, `has value` and `is T`.
+- As the value of an optional field in a record or in a typed construction. A missing value leaves the field out.
+- As the value of a field with a default in a typed construction, and of an argument with a default in an invocation. A missing value leaves it unbound, and the default applies (section 18.7).
+- As an argument of a function whose contract accepts a missing value.
+- As the value of a `values` entry, or of an entry of `outputs`. The field of the output record is then optional.
+- As the value of the type `any` that a field read or an index is applied to.
+
+Every other place requires a present value: for example a required field or argument without a default, an operand of another operator, an insertion, an element of a list, the guard, the description, and `output: x`. A possibly missing value there is the error `RCL2303`, at the expression. An operation that succeeded therefore always has its output.
+
+In the same way an expression of a nullable type `T?` is accepted where `T?` or `any` is expected, as an operand of `??`, `==`, `!=`, `is` and `has value`, and nowhere else. Every other use is the error `RCL2304`, at the expression. A field of a result whose contract makes it nullable, such as `exitCode` of a process, is such an expression.
+
+A test narrows both. After `x is present` the expression `x` is present. After `x has value` it is present and has the type `T`. Section 8.7 lists the tests and the places where their result holds.
 
 ---
 
@@ -147,30 +533,102 @@ A value that can be null, used where a value is required, is the error `RCL2304`
 
 ```rcl
 param application: string
-param port: int = 8080
-param restart: bool = false
+param release: string
+param servers: list[string]
+
+param environment: string = "production"
+param timeout: duration = 30s
+param proxy: string? = null
 ```
 
-A scenario accepts only the inputs that it declares. Parameters come before every other statement of the file.
+A scenario accepts only the inputs that it declares.
 
 - A parameter without a default is required.
 - A parameter with a default can be left out. Its value is then the default.
-- The default is a constant expression (section 8.10) of the type of the parameter.
+- The type of a parameter is a data type (section 4.8). A resource type is the error `RCL2402`, at the type: a secret or a session is declared as such (sections 24 and 25).
 
-A default that names a parameter is a computed default, which belongs to a later part. An implementation of this part reports it as `RCL2104`, at the name. A default that names a value or a result is the error `RCL2009`, at the name.
+| Declaration | Required | Accepts null |
+|---|:---:|:---:|
+| `param x: string` | Yes | No |
+| `param x: string?` | Yes | Yes |
+| `param x: string = "abc"` | No | No |
+| `param x: string? = null` | No | Yes |
 
-A parameter cannot be optional without a default: `param x?: string` is the error `RCL1101`, at the `?`.
+A parameter cannot be optional without a default: `param x?: string` is the error `RCL1101`, at the `?`. A record field can be optional (section 4.3).
+
+The declarations of a file come before its first `values` block and its first step: parameters, parameter blocks and record types, in any order among each other.
 
 Every parameter of the entry scenario is an option of its command line, such as `--config-dir` for `configDir` ([tool.md](tool.md), section "Options"). Two parameters with the same option are the error `RCL2210`, at the name of the second. So is a parameter whose option is an option of a program, such as `param verbose: bool`, and a parameter whose name starts or ends with `_` or holds `__`, which gives no valid option.
 
+## 6.2. Parameter blocks
+
+These two declarations are the same:
+
+```rcl
+param host: string
+param port: int = 22
+```
+
+```rcl
+params:
+    host: string
+    port: int = 22
+```
+
+A block can also embed a record type with `embed`. Each field of the type becomes a parameter, with the name, the type and the default of the field. An optional field cannot become a parameter (section 6.1): a type that has one is the error `RCL2301`, at the type after `embed`.
+
+```rcl
+type Connection:
+    host: string
+    port: int = 22
+
+params:
+    embed Connection
+    user: string
+```
+
+The type `Params` of a module has no optional field, and it brings the defaults of the parameters of the module (section 6.5). Its type `Args` has optional fields and cannot be embedded.
+
+A name that the block declares twice, directly or through `embed`, is the error `RCL2006`, at the second.
+
+## 6.3. Computed defaults
+
+```rcl
+param application: string
+param root: string = "/opt/$application"
+param configDir: string = "$root/config"
+param configFile: string = "$configDir/app.yaml"
+```
+
+A default can read other parameters. The order of the declarations does not matter. A default is evaluated only for a parameter that the caller did not give.
+
+A default can read parameters, `args` and static resources (section 23).
+
+- `params.host` in a default means the parameter `host`.
+- `params` as a whole depends on every parameter, also on the one that is being declared. It is always a cycle.
+- `args` holds what the caller gave, and it depends on no default. A field of `args` is possibly missing.
+- A value of a `values` block, a result, a secret or a session in a default is the error `RCL2009`, at the name.
+
+Defaults that depend on each other in a cycle are the error `RCL2008`, at the name of the first parameter in the source that is part of the cycle.
+
 ## 6.4. Arguments and parameters
 
-Two records are predeclared in every scenario.
+Every scenario has two predeclared records.
 
 | Name | Holds |
 |---|---|
-| `args` | The arguments that the caller supplied, before defaults. A field of a parameter with a default can be missing |
+| `args` | The arguments that the caller gave, before defaults. A field of a parameter with a default can be missing |
 | `params` | The values of all parameters, after defaults |
+
+Both are immutable. Given these parameters:
+
+```rcl
+param application: string
+param environment: string = "production"
+param proxy: string? = null
+```
+
+and the argument `application` with the value `"myapp"`, `args` holds the field `application` with `"myapp"`, and nothing more. `params` holds `application` with `"myapp"`, `environment` with `"production"` and `proxy` with `null`.
 
 The name of a parameter stands for its field in `params`. These two lines say the same:
 
@@ -178,6 +636,214 @@ The name of a parameter stands for its field in `params`. These two lines say th
 message application
 message params.application
 ```
+
+## 6.5. Generated invocation types
+
+Every scenario has three generated types:
+
+| Type | Holds |
+|---|---|
+| `Args` | The input that the scenario accepts, before defaults |
+| `Params` | The input after defaults |
+| `Output` | The output that the scenario publishes (section 13.8) |
+
+A module that imports the scenario reads them as `alias.Args`, `alias.Params` and `alias.Output`. For this scenario:
+
+```rcl
+primary param dir: string
+param keep: int = 5
+```
+
+`Args` is the same type as:
+
+```rcl
+type Args:
+    dir: string
+    keep?: int
+```
+
+and `Params` the same as:
+
+```rcl
+type Params:
+    dir: string
+    keep: int
+```
+
+The primary parameter (chapter 7) is a property of the invocation. It does not change the types. The secrets and the sessions that a scenario requires are not part of these types (sections 24 and 25).
+
+## 6.6. Invocation validation
+
+Before an invocation of a scenario starts, the engine:
+
+1. Resolves the scenario that it invokes.
+2. Binds the primary and the named arguments.
+3. Applies `forward` (section 18).
+4. Rejects an argument that the scenario does not declare.
+5. Checks that every required argument is bound.
+6. Evaluates the defaults that apply.
+7. Checks the types of the arguments.
+8. Checks that every secret and session that the scenario requires is bound.
+9. Creates the scope of the invocation.
+
+The checker reports every error of the input that it can find on its own, together (section 29.7). No step of the invocation starts before its input is valid.
+
+---
+
+# 7. Primary parameters
+
+A primary parameter is the principal input of a scenario. A caller can give it without its name, after the head of the invocation, and a command line as the positional argument ([tool.md](tool.md)).
+
+## 7.1. Declaration
+
+```rcl
+primary param dir: string
+param keep: int = 5
+```
+
+The same in a block:
+
+```rcl
+params:
+    primary dir: string
+    keep: int = 5
+```
+
+A scenario has at most one primary parameter. A second is the error `RCL1201`, at the word `primary` of the second. The word `primary` marks it; the order of the declarations never does.
+
+## 7.2. Invocation
+
+Given:
+
+```rcl
+import "./retention.rcl" as retention
+```
+
+these two invocations are the same:
+
+```rcl
+retention "/opt/releases":
+    keep: 10
+```
+
+```rcl
+retention:
+    dir: "/opt/releases"
+    keep: 10
+```
+
+The value after the head binds the primary parameter, as the primary argument of an operation does (section 12.4).
+
+## 7.3. Optional primary parameter
+
+A primary parameter can have a default.
+
+```rcl
+primary param environment: string = "production"
+```
+
+Both invocations are then valid:
+
+```rcl
+deploy
+```
+
+```rcl
+deploy "staging"
+```
+
+Without the primary argument, the parameter is bound by the usual rules: by its name, or by its default.
+
+## 7.4. Nullable primary parameter
+
+```rcl
+primary param proxy: string? = null
+```
+
+```rcl
+configureProxy null
+```
+
+`args.proxy` tells an explicit `null` from a parameter that the caller left out (section 6.4).
+
+## 7.5. Primary parameters of any data type
+
+A primary parameter can have any data type.
+
+```rcl
+primary param servers: list[Server]
+```
+
+```rcl
+deploy inventory.output.servers
+```
+
+The primary argument can be computed:
+
+```rcl
+retention (root + "/releases"):
+    keep: 10
+```
+
+## 7.6. Restrictions
+
+The primary parameter is a parameter that the scenario declares itself, with `primary param` or with `primary` in a parameter block. These are errors:
+
+```rcl
+primary param dir: string
+primary param keep: int
+```
+
+```rcl
+primary session remote: ssh
+```
+
+```rcl
+primary secret token: string
+```
+
+The first is `RCL1201`. In the two others `primary` cannot stand: `RCL1101`, at the word after it.
+
+`embed` in a parameter block does not take over the primary designation of a module whose `Params` it embeds. A scenario that wraps another one declares its own primary parameter:
+
+```rcl
+import "./retention.rcl" as retention
+
+primary param directory: string
+param count: int = 5
+
+retention directory:
+    keep: count
+```
+
+## 7.7. Duplicate bindings
+
+The primary argument and the named arguments of an invocation form one set of bindings. A parameter that both bind is the error `RCL2204`, at the second binding:
+
+```rcl
+retention "/opt/releases":
+    dir: "/tmp/releases"
+```
+
+This holds also when the two values are equal:
+
+```rcl
+retention "/opt/releases":
+    dir: "/opt/releases"
+```
+
+An explicit binding wins over a binding that `forward` gives (section 18.7).
+
+## 7.8. Compatibility
+
+The primary parameter is part of the interface of a scenario. These changes can break a caller:
+
+- Removing the primary designation.
+- Moving it to another parameter.
+- Changing its type in a way that an argument of the old type is not assignable to.
+- Removing its default when callers leave it out.
+
+Making an existing parameter primary breaks no caller that binds it by its name.
 
 ---
 
@@ -189,9 +855,11 @@ A `values` block binds names to values.
 
 ```rcl
 param application: string
+param release: string
 
 values:
     root: "/opt/$application"
+    image: "registry.example.com/$application:$release"
     config: "$root/config.yaml"
 ```
 
@@ -199,6 +867,7 @@ values:
 - A key of the block is an identifier, the name that it declares. A key in quotes is the error `RCL1101`, at the opening quote.
 - A value of a block can use the other values of the same block, in any order of the source. A cycle is the error `RCL2008`, at the name of the first value in the source that is part of the cycle.
 - A name is declared once. A second declaration of a name of the scenario is the error `RCL2006`, at the second name.
+- A value is an expression, or a block: a list (section 11.1), a block of fields (section 11.2), a typed construction (section 4.4), `collect` (section 11.5) or `match` (section 8.9).
 
 The short form `values: root: "/opt/app", config: "/etc/app"` holds the same block on one line (section 39.3).
 
@@ -210,12 +879,28 @@ A `values` block can stand at any place of the sequence of steps.
 exec "git rev-parse HEAD" as git
 
 values:
-    revision: git.stdout
+    revision: git.text
+    image: "registry.example.com/application:$revision"
 
-message "Revision: $revision"
+exec ["docker", "pull", image]
 ```
 
-A value can use parameters, `args`, `params`, values of earlier blocks, values of its own block, and the results of operations that stand before the block. A name that is bound after the block, such as the result of a later operation, is the error `RCL2009`, at the name.
+A value can use:
+
+- Parameters, `args` and `params`.
+- Values of earlier blocks, and values of its own block.
+- The results of operations that stand before the block.
+- Static resources (section 23).
+- The variables of the iterations that it stands in (section 14.6).
+
+A name that is bound after the block, such as the result of a later operation, is the error `RCL2009`, at the name. This source is not valid:
+
+```rcl
+values:
+    revision: git.text
+
+exec "git rev-parse HEAD" as git
+```
 
 A block is evaluated when the run reaches it. Its values are published together.
 
@@ -225,48 +910,408 @@ From the highest to the lowest:
 
 | Operators | Meaning |
 |---|---|
-| `()` `.` | Grouping and field access |
-| `+` | Addition and concatenation |
-| `==` `!=` | Comparison |
+| `()` `[]` `.` | Call, index and field access |
+| Unary `-` | Negation |
+| `*` `/` `%` | Multiplication, division and remainder |
+| `+` `-` | Addition and subtraction |
+| `==` `!=` `<` `<=` `>` `>=` `in` `not in` `is` `has value` | Comparison, membership, and tests of type and presence |
 | `not` | Logical negation |
 | `and` | Logical conjunction |
 | `or` | Logical disjunction |
+| `??` | Fallback for a missing value or null |
+| `if ... else` | Conditional expression |
+| `\|>` | Pipeline |
 
-`+`, `and` and `or` associate to the left. `==` and `!=` share one level and do not associate: `a == b == c` is the error `RCL1101`, at the second operator.
+```rcl
+values:
+    enabled: environment == "production"
+    replicas: 5 if enabled else 1
+    region: override ?? "eu-west-1"
+    permitted: role in ["admin", "operator"]
+```
+
+- The operators of one level associate to the left: `a - b - c` is `(a - b) - c`.
+- Comparisons, membership and the tests share one level and do not associate. `a == b == c` and `0 < port < 65536` are the error `RCL1101`, at the second operator. The author writes `port > 0 and port < 65536`.
+- `??` associates to the right: `a ?? b ?? c` is `a ?? (b ?? c)`.
+- `x if c else y` takes another conditional expression after `else`: `a if p else b if q else c`.
 
 ## 8.4. Boolean semantics
 
-A condition has the type `bool`. There is no conversion of other types to truth values. An operand of `and`, `or` and `not`, a guard, or another condition of another type is the error `RCL2301`, at the expression.
+A condition has the type `bool`. There is no conversion of other types to truth values. An operand of `and`, `or` and `not`, a guard, or another condition of another type, including `any`, is the error `RCL2301`, at the expression.
 
-`and` and `or` evaluate their right operand only if the left one does not decide the result.
+```rcl
+message "Deploying": when: len(servers) > 0
+```
 
-Operands are evaluated from left to right, each of them once. The first error ends the evaluation of the expression.
+`and` and `or` evaluate their right operand only if the left one does not decide the result. `??` evaluates its right operand only for a missing value or null, and `x if c else y` evaluates `c` first, then one of the two branches.
+
+Operands and arguments are evaluated from left to right, each of them once. The first error ends the evaluation of the expression ([values.md](values.md), section 11.1).
 
 ## 8.5. Arithmetic
 
+The operators are defined for these operand types and for no others.
+
 | Expression | Left | Right | Result |
 |---|---|---|---|
-| `a + b` | `int` | `int` | `int`, the sum |
+| `a + b` `a - b` `a * b` `a / b` `a % b` | `int` | `int` | `int` |
+| `a + b` `a - b` `a * b` `a / b` | `float` | `float` | `float` |
 | `a + b` | `string` | `string` | `string`, `b` appended to `a` |
+| `a + b` `a - b` | `duration` | `duration` | `duration` |
+| `a * b` | `duration` | `int` | `duration` |
+| `a * b` | `int` | `duration` | `duration` |
+| `a / b` | `duration` | `int` | `duration` |
+| `a / b` | `duration` | `duration` | `int` |
+| `a + b` | `datetime` | `duration` | `datetime` |
+| `a + b` | `duration` | `datetime` | `datetime` |
+| `a - b` | `datetime` | `duration` | `datetime` |
+| `a - b` | `datetime` | `datetime` | `duration` |
+| `-a` | `int`, `float` or `duration` | | The type of `a` |
 
-Other operand types are the error `RCL2306`, at the operator. A sum outside the range of `int` is the error `RCL4001` ([values.md](values.md), section 3).
+- The division of integers rounds toward zero. `%` gives the remainder of that division, with the sign of `a`.
+- A `float` and an `int` are not mixed. A conversion from one to the other is written.
 
-## 8.8. Equality
+```rcl
+values:
+    share: convert[float](done) / convert[float](total)
+```
 
-`a == b` and `a != b` have the type `bool`. Both operands have the same type, or one of them has the nullable form of the type of the other, such as `int?` and `int`. Other combinations, such as an `int` with a `string`, are the error `RCL2306`, at the operator.
+The only exception is an integer literal. Where the other operand, or the expected type, is `float`, a decimal integer literal such as `2` is a `float`. The same holds for a literal with a minus sign, for a comparison such as `ratio > 0`, and wherever a common type is formed (section 4.11). Parentheses do not matter: `(2)`, `(-2)` and `-(2)` are such literals too. An octal literal, and a literal inside another expression such as `1 + 1`, stays an `int`.
+
+```rcl
+values:
+    doubled: ratio * 2
+    half: 1 / 2.0
+```
+
+An operand of any other type, including `any`, is the error `RCL2306`. A value of the type `any` is converted first (section 17).
+
+An operator has at most one diagnostic of its own, by the first rule that applies:
+
+1. `RCL2306`, at the operator, if the types of the operands are not a row of the table when `?` is ignored. The literal `null` fits every row.
+2. `RCL2303`, at the first operand that is possibly missing.
+3. `RCL2304`, at the first operand that can be null. `null + 1` has this error at `null`.
+
+An overflow is the error `RCL4001`, a division by zero `RCL4002`, and a float result that is not a finite number `RCL4003`, each at the operator. [values.md](values.md), sections 3 to 6, defines them exactly.
+
+A negative number is written with a unary minus before its literal. The checker evaluates it as a constant expression (section 8.10). `-9223372036854775808`, the smallest `int`, is the one literal that is valid only after a minus sign ([values.md](values.md), section 3).
+
+## 8.6. Function calls
+
+```rcl
+values:
+    count: len(servers)
+    name: trim(result.stdout)
+    joined: join(servers, ", ")
+    old: version.lt(current, required)
+```
+
+A call names a function, then its arguments in parentheses. An argument is positional, or named with its name and a colon:
+
+```rcl
+values:
+    server: json.decode[Server](body, at: "/data")
+```
+
+Positional arguments come before named arguments. A positional argument after a named one is the error `RCL1203`, at the argument.
+
+A function has no effect: it computes a value from its arguments and nothing else. contracts/functions.yaml holds the contracts of the standard functions.
+
+A call is checked against the contract of the function in the steps below. The first step that finds an error gives the one diagnostic of the call, and the later steps do not run. Within a step, the first error in the order of the source counts.
+
+1. The name. A name that is no function is `RCL2003`, at the name. The arguments are still checked as in step 2.
+2. The arguments, from left to right, as far as this does not need their expected type. If an argument has an error inside it, the call has no type and reports nothing more.
+3. The number of type arguments. The brackets hold either the explicit type parameters of the contract, in their order, or all its type parameters. Too few, also none where an explicit one is required, is `RCL2305` at the name of the function. Too many, or any for a function without type parameters, is `RCL2305` at the first one that is too many.
+4. Positional arguments bind to the arguments of the contract in their order. If there are more, they bind to the variadic argument. An argument that cannot be bound, also one that the contract marks as named, is `RCL2201` at that argument.
+5. A named argument binds to the argument of that name. An unknown name is `RCL2202`, at the name. An argument that is bound twice is `RCL2204`, at the second binding.
+6. An argument that is not bound and has no default is `RCL2203`, at the name of the function.
+7. Type parameters that are not written are inferred. Each argument whose contract type contains the parameter gives a type for it, and several of them give their common type (section 4.11). A parameter that no argument determines is taken from the expected type of the call. A parameter that is still unknown is `RCL2307`. A type that does not satisfy its constraint is `RCL2305`: at the type argument if it is written, and at the name of the function if it is inferred, as in `sort([true])`.
+8. Every argument must fit the type that the contract requires, which is its expected type (section 4.10). A possibly missing value fits only an argument that the contract marks with `missing`. A default does not help here: `json(x, indent: n)` with a possibly missing `n` is `RCL2303`, and the author writes `n ?? 0`.
+9. A constant argument is checked against `minimum`, `maximum` and `format` of the contract. A value outside them is `RCL4005`, at the name of the function, as it would be during the run. A constant pattern that is not valid is `RCL2310`, at the pattern.
+
+In a pipeline the value on the left is the first positional argument. If it does not fit in step 8, the error is `RCL2302`, at the name of the function of the stage.
+
+If a function has several signatures, the checker takes the first one that fits, in the order of the contract. A signature fits when steps 3 to 6 pass for it, and every argument can have the type that the signature requires for some choice of its type parameters. `?` and presence are ignored in this test, and an empty list fits every list type. Steps 7 to 9 then run for that signature alone and report their errors as usual.
+
+If no signature fits, the error is `RCL2301` at the name of the function, or `RCL2302` for a pipeline stage.
+
+| Call | Result |
+|---|---|
+| `len(1)` | No signature fits: `RCL2301` at `len` |
+| `len([])` | The signature for a list fits. Its type parameter stays unknown: `RCL2307` at `[]` |
+| `len(note)` for a possibly missing string `note` | The signature for a string fits: `RCL2303` at `note` |
+| `max(1, "a")` | The signature for single values fits. Its arguments have no common type: `RCL2301` at `"a"` |
+
+## 8.7. Flow-sensitive type checking
+
+A condition tells the checker something about the values that it tests.
+
+```rcl
+param description: string? = null
+
+message "Description: $description":
+    when: description has value
+```
+
+In the arguments of the operation, `description` is a string that is not null.
+
+A test tells the checker something about its operand. The operand must be a reference: a name, or a chain of field reads and constant indexes that starts at a name, such as `server.region`, `labels["region"]` or `reply.items[0]`. A test of another expression, such as a call, tells nothing.
+
+| Test | If it is true | If it is false |
+|---|---|---|
+| `r is present` | `r` is present | |
+| `r is missing` | | `r` is present |
+| `r has value` | `r` is present and not null | |
+| `r is null` | `r` is present | `r` is not null |
+| `r == null` | | `r` is not null |
+| `r != null` | `r` is not null | |
+| `r is T` | `r` is present and has the type `T` | |
+| `x.succeeded`, for a result `x` | The optional fields of `x` are present (section 16.9) | |
+| `x.failed`, for a result `x` | `x.error` is not null | |
+| `not t` | What `t` tells if it is false | What `t` tells if it is true |
+| `a and b` | What `a` and `b` tell if they are true | |
+| `a or b` | | What `a` and `b` tell if they are false |
+| `(t)` | As `t` | As `t` |
+
+Every other expression tells nothing. A comparison with a literal other than `null` does not narrow.
+
+"Not null" changes the type of `r` from `T?` to `T`. It says nothing about presence: when `r is null` is false, a possibly missing `r` is still possibly missing.
+
+The result of a test holds in these places.
+
+| Test | Holds in |
+|---|---|
+| `a` of `a and b` | `b`, as true |
+| `a` of `a or b` | `b`, as false |
+| `c` of `x if c else y` | `x` as true, `y` as false |
+| `when` of an operation or a group | The whole operation or group, as true: its description, arguments, policies, outputs, hooks and steps |
+| `when` of `collect` and of a section | `key`, `item` and `text`, as true |
+
+A binding never changes. What is known about a reference stays true everywhere inside that place.
+
+## 8.8. Equality, ordering and membership
+
+`a == b` and `a != b` have the type `bool`. Both operands have the same type, or one of them has the nullable form of the type of the other, such as `int?` and `int`. The literal `null` can be compared with a value of any nullable type. Other combinations, such as an `int` with a `string` or with a `float`, are the error `RCL2306`, at the operator.
 
 | Type | Two values are equal when |
 |---|---|
-| `int`, `bool` | They are the same number or truth value |
+| `int`, `float`, `bool`, `duration` | They are the same number or truth value |
 | `string` | They have the same code points. No normalization takes place |
-| `list[T]` | They have the same length and equal elements at every index |
+| `datetime` | They are the same instant |
+| `bytes` | They have the same octets |
+| `null` | Always |
 | `T?` | Both are null, or neither is and the values are equal |
+| `list[T]` | They have the same length and equal elements at every index |
+| `map[T]` | They have the same keys and equal values for every key |
+| A record | Every field is missing in both, or present in both with equal values |
+| `any` | They have the same dynamic type and are equal by the rule of that type |
+
+Under `any`, the integer `1` and the float `1.0` are different values. A value of the type `any` can be compared with a value of any data type.
+
+A possibly missing operand is the error `RCL2303` (section 5.7). Inside a record a missing field equals a missing field and nothing else.
+
+`<`, `<=`, `>` and `>=` take two operands of the same ordered type (section 4.8). Strings are ordered by code point. Lists, maps, records and `bool` have no order. Other operands are the error `RCL2306`, at the operator.
+
+`x in c` and `x not in c` take:
+
+| Right operand | Left operand | True when |
+|---|---|---|
+| `list[T]` | `T` | An element equals `x` |
+| `map[T]` | `string` | `x` is a key |
+
+Other operands are the error `RCL2306`, at the operator. A test for a part of a string is the function `contains`. For a list that is written in brackets, the type of `x` is the expected type of its elements (section 4.11).
+
+`x is T` is true when `x` has the type `T`. It serves a value of the type `any` or of a nullable type, and it narrows the type of `x` (section 8.7). For `any` the test is dynamic and complete: `x is list[string]` checks every element.
+
+`T` is a data type that the value could have: any data type if `x` has the type `any`, and otherwise a type that is assignable to the type of `x`. Another type is the error `RCL2306`, at the word `is`.
+
+The test is false for a missing `x`. For a value of the type `any`:
+
+| `T` | The test is true when the value |
+|---|---|
+| A scalar type or `bytes` | Has this type |
+| `U?` | Is null, or `is U` |
+| `list[E]` | Is a list and every element `is E` |
+| `map[E]` | Is a map and every entry `is E` |
+| A record type | Is a map, every key is a field of the type, every field that is not optional is a key, and every entry `is` the type of its field. A default does not stand in for a key |
+| `any` | Always |
+
+## 8.9. Choosing a value with match
+
+`match` chooses one of several values by comparing a subject with constant patterns.
+
+```rcl
+param system: string
+
+values:
+    family: match system
+        "debian", "ubuntu": "debian"
+        "rhel", "rocky", "almalinux": "redhat"
+
+    packages: match family
+        "debian": ["apache2", "ca-certificates"]
+        "redhat": ["httpd", "mod_ssl", "ca-certificates"]
+
+    unit: match family
+        "debian": "apache2.service"
+        else: "httpd.service"
+```
+
+- The subject has the type `string`, `int` or `bool`. It is evaluated once. A subject of another type is the error `RCL2301`, at the subject.
+- A pattern is a literal of the type of the subject: a string without insertions, an integer with an optional minus sign, `true` or `false`. A pattern of another type is the error `RCL2301`, at the pattern. A string with an insertion is the error `RCL1204`, at its opening quote.
+- A case can list several patterns. A pattern occurs only once in a `match`: a second one is the error `RCL2309`, at the second.
+- The value of the `match` is the value of the case that has a pattern equal to the subject. Only that value is evaluated.
+- `else` is the last case. It is chosen when no pattern is equal.
+- Without `else`, a subject that equals no pattern is the error `RCL4010` of the evaluation, at the subject. The error names the subject and its value.
+- The values of all cases have a common type, as the elements of a list do (section 4.11). It is the type of the `match`.
+
+A case can hold any value, including a block and another `match`.
+
+```rcl
+values:
+    modules: match family
+        "debian": "/usr/lib/apache2/modules"
+        "redhat": match machine
+            "x86_64", "aarch64": "/usr/lib64/httpd/modules"
+            else: "/usr/lib/httpd/modules"
+```
+
+The subject can be a number or a truth value.
+
+```rcl
+exec ["systemctl", "is-active", "--quiet", unit] as active:
+    readOnly: true
+    okCodes: [0, 3, 4]
+
+values:
+    state: match active.exitCode ?? -1
+        0: "running"
+        3: "stopped"
+        4: "unknown"
+        -1: "not started"
+
+    action: match enabled
+        true: 'enable'
+        false: 'disable'
+```
+
+`match` is written on its own lines, like `collect`. A choice inside a line uses `if ... else`.
+
+A `match` step chooses steps in the same way (section 14.9).
 
 ## 8.10. Constant expressions
 
-A constant expression is a literal, or an operator or a list display applied to constant expressions only. It contains no name.
+A constant expression is a literal, or an operator, a standard function, a list or a record applied to constant expressions only. It contains no name of a parameter, value, result or resource, and no call of `render`.
 
-The checker evaluates every constant expression that is not part of a larger one. If the evaluation fails, the checker reports the error of the evaluation with its own code, such as `RCL4001`. In a constant expression the rules of evaluation hold: `false and x` does not evaluate `x`.
+The checker evaluates every constant expression that is not an operand or an argument of a larger constant expression. If the evaluation fails, the checker reports the error of the evaluation with its own code, for example `RCL4002` for `1 / 0`, or `RCL4001` for a sum outside the range of `int`.
+
+It does so wherever the expression stands, also in a branch or a case that no run may ever take. In a constant expression the rules of evaluation hold: `false and 1 / 0 == 0` is `false` and has no error.
+
+The checker also checks a constant argument of a call that is not constant as a whole against the limits of its contract (section 8.6, step 9). `take(items, -1)` is the error `RCL4005` before the program runs.
+
+The default of a record field must be a constant expression. Another expression is the error `RCL2208`, at the first name or call in it that is not constant.
+
+---
+
+# 9. Pipelines
+
+## 9.1. Basic syntax
+
+A pipeline applies functions to a value, from left to right.
+
+```rcl
+values:
+    old: ls.stdout
+        |> trim
+        |> lines
+        |> sort
+        |> reverse
+        |> drop(keep)
+```
+
+This expression is the same as:
+
+```rcl
+values:
+    old: drop(reverse(sort(lines(trim(ls.stdout)))), keep)
+```
+
+A stage continues the line before it when it starts with `|>` and is indented further than the property or the statement that it continues. Empty lines and comment lines can stand between stages. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
+
+## 9.2. Argument insertion
+
+The value on the left becomes the first positional argument of the function of the stage.
+
+| Pipeline | Equivalent expression |
+|---|---|
+| `x \|> trim` | `trim(x)` |
+| `x \|> trim()` | `trim(x)` |
+| `x \|> drop(5)` | `drop(x, 5)` |
+| `x \|> join(", ")` | `join(x, ", ")` |
+| `x \|> json.decode[Server]` | `json.decode[Server](x)` |
+| `x \|> json.decode[Server](at: "/data")` | `json.decode[Server](x, at: "/data")` |
+
+Each stage is evaluated once.
+
+## 9.3. Generic functions
+
+```rcl
+exec ["list-servers", "--json"] as listing
+
+values:
+    servers: listing.stdout
+        |> json.decode[list[Server]]
+        |> sortBy("name")
+        |> take(10)
+```
+
+The checker gives the type of the result of each stage to the next stage as the type of its first argument:
+
+| Stage | Input | Output |
+|---|---|---|
+| `listing.stdout` | | `string` |
+| `json.decode[list[Server]]` | `string` | `list[Server]` |
+| `sortBy("name")` | `list[Server]` | `list[Server]` |
+| `take(10)` | `list[Server]` | `list[Server]` |
+
+## 9.4. Pipeline precedence
+
+The pipeline has the lowest precedence of all operators and associates to the left.
+
+```rcl
+values:
+    title: primaryTitle ?? fallbackTitle |> trim
+```
+
+is the same as:
+
+```rcl
+values:
+    title: trim(primaryTitle ?? fallbackTitle)
+```
+
+Parentheses apply another operator to the result of a pipeline.
+
+```rcl
+exec ["systemctl", "start", "app"]: when: (status.stdout |> trim) == "inactive"
+```
+
+```rcl
+values:
+    first: (servers |> sortBy("name"))[0]
+```
+
+## 9.5. Restrictions
+
+A stage of a pipeline names a function. A name that is no function is the error `RCL2003`, at the name. An operation or a module is no function: this is not valid.
+
+```rcl
+values:
+    data: endpoint
+        |> http.get
+        |> json.decode[Inventory]
+```
+
+A pipeline runs no operation and no scenario, and it has no effect on a machine.
 
 ---
 
@@ -351,35 +1396,171 @@ In a command line the value of an insertion is not part of a text. It becomes a 
 
 ## 11.1. Lists
 
-A list display writes a list in square brackets. A comma after the last element is allowed.
+A list is written in square brackets, or as a block of elements that each start with `-`.
 
 ```rcl
-exec ["systemctl", "restart", unit]
+values:
+    ports: [80, 443, 8080]
+
+    servers:
+        - "web01"
+        - "web02"
+        - "web03"
 ```
 
-The elements have a common type, or get the expected type (section 4.11). Elements are evaluated from left to right.
+- A comma after the last element in brackets is allowed.
+- A list keeps the order of its elements. They are evaluated from left to right, and from the top down.
+- The elements have a common type, or get the expected type (section 4.11).
+- An empty list needs an expected type: `param servers: list[string] = []`. Without one, `[]` is the error `RCL2307`, at the `[`.
+- A `-` starts an element when a space or the end of the line follows it. The element is an expression on the line of the `-`, or a block of fields that starts there (section 11.3).
 
-## 11.2. Maps
+## 11.2. Maps and records
 
-A map has keys that are strings, and values of one type. In this part a map is written only as the value of an argument whose type is a map: a block of fields under the name of the argument.
+A block of fields is a key, a colon and a value on each line.
 
 ```rcl
-exec "make install":
-    env:
-        PREFIX: "/opt/app"
-        JOBS: "4"
-        "app.mode": "production"
+values:
+    environment:
+        LOG_LEVEL: "info"
+        APP_ENV: "production"
+        "custom-key": "value"
 ```
 
-- A field is a key, a colon and a value. The key is an identifier, or a string literal in double or in single quotes. An identifier is the key of the entry as a string. A string literal is the key as its value, so a key can hold characters that an identifier cannot, such as a dot or a hyphen: `"my.var": "1"`.
+The expected type decides what the block is.
+
+| Expected type | The block is | Rules |
+|---|---|---|
+| A record type | A construction of that type | The rules of section 4.4. A required field that is not given is `RCL2203`, at the first key of the block |
+| `map[E]` | A map | Every value has the expected type `E` |
+| `T?` | As for `T` | |
+| `any` | An anonymous record that is assigned to `any` | It becomes a map ([values.md](values.md), section 11.2) |
+| None | An anonymous record | The fields have the types of their values, in the order of the source. A possibly missing value makes its field optional |
+| Another type | | `RCL2301`, at the first key of the block |
+
+- The key is an identifier, or a string literal in double or in single quotes. An identifier is the key of the entry as a string. A string literal is the key as its value, so a key can hold characters that an identifier cannot, such as a dot or a hyphen: `"my.var": "1"`.
 - A key in double quotes inserts no value: `$name` and `$(…)` in a key are the error `RCL1204`, at the opening quote. `$$` is a dollar sign, as in every quoted string.
-- For an argument of the type `map[E]`, every value has the expected type `E`.
-- The values are evaluated in the order of the source. The order of the entries of the map is the order of its keys ([values.md](values.md), section 8.2).
+- The values are evaluated in the order of the source. A map has no order of its own: its entries are traversed in the order of their keys ([values.md](values.md), section 8.2).
 - A key that occurs twice in one block is the error `RCL2204`, at the second key. An identifier and a string literal with the same text are the same key: `JOBS` and `"JOBS"`.
-- A block of fields in the place of an argument whose type is not a map is the error `RCL2301`, at its first key.
-- A block of fields can also stand on the line of its name: `env: PREFIX: "/opt/app", JOBS: "4"` (section 39.3). It cannot stand on the line of the head of the invocation.
+- A block of fields can also stand on the line of its key: `env: PREFIX: "/opt/app", JOBS: "4"` (section 39.3). It cannot stand on the line of the head of an invocation.
 
-A block has at least one field, so an empty map has no literal in this part. An argument that is not bound has its default.
+The values of a map have one type. The fields of a record can have different types.
+
+A block has at least one field, so an empty map has no literal. It is the call `emptyMap()`. Its value type comes from the expected type, as in `param ports: map[int] = emptyMap()`, or it is written: `emptyMap[int]()`.
+
+## 11.3. Lists of records
+
+An element of a list can be a block of fields. Its first field stands on the line of the `-`, and the other fields stand in the column of the first key.
+
+```rcl
+values:
+    servers:
+        - name: "web01"
+          address: "10.0.0.11"
+
+        - name: "web02"
+          address: "10.0.0.12"
+```
+
+This is the same list as:
+
+```rcl
+values:
+    servers:
+        -
+            name: "web01"
+            address: "10.0.0.11"
+        -
+            name: "web02"
+            address: "10.0.0.12"
+```
+
+## 11.4. Indexing
+
+```rcl
+values:
+    first: servers[0]
+    region: labels["region"]
+```
+
+| Value | Index | Result |
+|---|---|---|
+| `list[T]` | `int` | The element. An index outside the list is the error `RCL4004`, at the opening bracket |
+| `map[T]` | `string` | The entry, or a missing value |
+| A record | A constant string | The field with this name, as `r.name` gives it. An unknown name is `RCL2002` |
+| `any` | `int` or `string` | [values.md](values.md), section 11.2 |
+
+An index of another type is `RCL2301`, at the index. An index on a record that is not constant is `RCL2208`. A value of another type cannot be indexed: `RCL2306`, at the opening bracket.
+
+A field read `x.name` applies to a record, a result, a value of the type `any`, and an alias. On another value, and for a name that is not a field, it is the error `RCL2002`, at the name. The entry of a map is read with an index.
+
+The function `at` reads an element that may not be there, and gives a missing value instead of an error:
+
+```rcl
+values:
+    first: at(servers, 0) ?? "localhost"
+```
+
+## 11.5. Building a list with collect
+
+`collect` builds a list from another collection.
+
+```rcl
+values:
+    endpoints: collect
+        each: server in servers
+        item: "https://$server:8080"
+```
+
+`when` keeps only some elements:
+
+```rcl
+values:
+    activeServers: collect
+        each: server in servers
+        when: server.enabled
+        item: server.host
+```
+
+`item` can be a block, which builds a record for each element:
+
+```rcl
+values:
+    targets: collect
+        each: server in servers
+        when: server.enabled
+
+        item:
+            name: server.name
+            address: "$(server.host):$(server.port)"
+```
+
+- `each` names the variable of an element. A second variable before it gets the index of a list or the key of a map: `each: i, server in servers` (section 14.6).
+- `collect` has exactly one `each` and one `item`, and at most one `when` and one `key`. A part that is missing is the error `RCL1202`, at the word `collect`. A part that occurs twice is `RCL1201`, at the second.
+- The variables are visible in `when`, `key` and `item`.
+
+## 11.6. Building a map with collect
+
+```rcl
+values:
+    addresses: collect
+        each: server in servers
+        key: server.name
+        item: server.host
+```
+
+With `key`, the result is a map. A key has the type `string`. Two elements that give the same key are the error `RCL4007` ([values.md](values.md), section 11.3).
+
+## 11.7. Evaluation order
+
+`collect`:
+
+1. Evaluates its source once.
+2. Binds an element, and its index or key.
+3. Evaluates `when`.
+4. Evaluates `key` and `item` for an element whose `when` is true, or for every element without `when`.
+5. Publishes the collection when every element is done.
+
+A list is traversed in its order. A map is traversed in the ascending order of its keys by code point ([values.md](values.md), section 8.2).
 
 ---
 
@@ -641,7 +1822,7 @@ exec "git rev-parse HEAD" as git
 output: git.stdout
 ```
 
-The output is a value of any type of section 4.1. An optional type stands before it: `output: string = git.stdout`. The value must be present (`RCL2303`).
+The output is a value of any data type (section 4.8). An optional type stands before it: `output: string = git.stdout`. The value must be present (`RCL2303`).
 
 A tool prints the output when the run succeeds ([tool.md](tool.md)). A scenario without an output has none.
 
@@ -699,15 +1880,24 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, values, results, and the predeclared `args`, `params` and `result` | In expressions |
-| Types | `string`, `int`, `bool`, `list` and `map` | Where the grammar has `Type` |
+| Values | Parameters, values, results, the variables of `collect`, and the predeclared `args`, `params` and `result` | In expressions |
+| Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream` | Where the grammar has `Type` |
+| Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
 | Operations | The operations of the contracts | As the head of an invocation |
 
-Names in different name spaces do not collide.
+Names in different name spaces do not collide. A value can be called `len`.
 
-- A name that is declared twice in the scenario is the error `RCL2006`, at the second declaration.
-- The predeclared names belong to the scenario: `param args: string` is `RCL2006`.
-- A name that is not declared is the error `RCL2001`, at the name. A type that is not declared is `RCL2005`.
+Within one name space:
+
+- A name that is declared twice in one scope is the error `RCL2006`, at the second declaration.
+- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect` is such an inner scope.
+- Two scopes that do not contain each other, such as two cases of a `match`, can declare the same name.
+
+The predeclared names and the built-in types belong to the scope of the scenario. `param args: string` and `type list:` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
+
+A type parameter belongs to the scope of its type declaration. `type Page[string]:` is `RCL2007`, and so is `type Page[Server]:` if a type `Server` is declared. `type Page[T, T]:` is `RCL2006`.
+
+A name that is not declared is the error `RCL2001`, at the name. A type that is not declared is `RCL2005`, and a function that is not declared is `RCL2003`.
 
 ---
 
@@ -757,6 +1947,7 @@ Outside these places the words are ordinary identifiers: `when` is a valid name 
 | `NL` | The end of a logical line |
 | `IN` | The start of a block: a line indented further than the line before |
 | `OUT` | The end of a block: a line indented less, or the end of the file |
+| `DASH` | A `-` that starts an element of a list block (section 11.1) |
 | `EOF` | The end of the file |
 | `NonNewline` | A Unicode scalar value other than a carriage return and a line feed |
 | `StringCharacter` | A `NonNewline` other than `"`, `\` and `$` |
@@ -772,7 +1963,7 @@ An error of the scanner, such as `RCL1003`, stands where the scanner cannot make
 
 The scanner:
 
-1. Recognizes `==`, `!=` and `$$` before their prefixes.
+1. Recognizes `==`, `!=`, `<=`, `>=`, `??`, `|>` and `$$` before their prefixes.
 2. Recognizes a duration before a number.
 3. Rejects a number that is directly followed by a letter, a digit or `_` that is not part of it: `RCL1003`, at the start of the number. So are `5min`, `1h30` and `0o78`.
 4. Rejects a decimal integer with a leading zero, such as `0644`: `RCL1003`, at the start of the number. It means 420 in some languages and 644 in others. The octal form is `0o644`.
@@ -780,8 +1971,11 @@ The scanner:
 6. Requires at least one space between the head of an invocation and its primary argument.
 7. Reads an insertion `$(…)` with the ordinary rules of expressions, including nested strings. An insertion is closed on its line.
 8. Emits a final `NL` if the file does not end with a line break, and the remaining `OUT` tokens before `EOF`.
-9. Reads the operators of later parts as tokens: `-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, `?`, `??`, `|` and `|>`. The grammar of this part uses none of them, so each is `RCL1101` where it stands.
-10. Rejects a character that starts no token, such as `{`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
+9. Reads a sign as the operator of a unary minus. A number never has a sign: `-1` is two tokens.
+10. Reads `|` as a token. A later part uses it for block literals (section 10.5). The grammar of this part does not, so it is `RCL1101` where it stands.
+11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
+12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
+13. Rejects a character that starts no token, such as `{`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
 
 A comment on its own line belongs to the innermost block that it is indented for.
 
@@ -795,7 +1989,13 @@ The syntax stage checks these constraints after the grammar.
 | Caption | The next line of the source that is not a comment line holds an invocation | `RCL1202`, at the opening quote of the caption |
 | Caption | The invocation has no `description` | `RCL1203`, at the word `description` |
 | Key of a block of fields | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
+| Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
+| Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
+| Field of a record type | `?` and a default exclude each other | `RCL1203`, at the name of the field |
+| Call | Positional arguments come before named arguments | `RCL1203`, at the first positional argument after a named one |
+| Typed construction | At most one `forward` | `RCL1201`, at the second |
+| `collect` | Exactly one `each` and one `item`; at most one `when` and one `key` | `RCL1202`, at the word `collect`, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
 
