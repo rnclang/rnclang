@@ -55,7 +55,7 @@ There is one way from a plan to behavior. Every command that executes a scenario
 | `rcl-syntax` | Lexer, parser, tree, comments, positions | `rcl-diag` |
 | `rcl-fmt` | The formatter. Works on the tokens and the tree | `rcl-syntax` |
 | `rcl-contract` | Loads contract files and package manifests | `rcl-syntax` (types) |
-| `rcl-plan` | The plan: data types, JSON form, a stable dump for tests | `rcl-diag` |
+| `rcl-plan` | The plan: data types with their documentation, a JSON form, a stable dump for tests. It is the definition of the plan in phase 1 ([backends.md](backends.md), section 3.4) | `rcl-diag` |
 | `rcl-fold` | Folds constant expressions for the checker: literals, operators, standard functions, lists and records of constants | `rcl-plan`, `rcl-value` |
 | `rcl-check` | Names, types, presence, sensitivity, command lines and scripts, short forms. Produces the plan | `rcl-syntax`, `rcl-contract`, `rcl-plan`, `rcl-fold` |
 | `rcl-lint` | Advice | `rcl-syntax`, `rcl-check` |
@@ -184,8 +184,8 @@ The first version of this design interpreted the plan in the process of `runcil`
 |---|---|
 | The text `runcil cache 1` | The layout of the cache |
 | The SHA-256 of `scenario.ll` | The plan, the generator, the target (the IR holds the triple), every literal and position, and the bytes of the resources |
-| The digest of the pack | The runtime, the C library, the start files, the arguments for the linker, the interface |
-| The digest of the kit | `llvm-as` and `lld` |
+| The digest of the pack | The runtime, the C library, the start files, the arguments for the linker, the interface. It is the SHA-256 of the pack archive. For a pack from `RUNCIL_TOOLCHAIN` it is the SHA-256 of its `pack.json`, which holds the digest of every file |
+| The digest of the kit | `llvm-as` and `lld`. The SHA-256 of the kit archive, or of `kit.json` for a kit from `RUNCIL_TOOLCHAIN` |
 | The link mode and the variant of the pack | `merged` or `objects` (section 4.3); normal or `test`. `run` and `build` have different default modes, so one scenario has an entry for each |
 
 The digest of the IR is used in the place of a digest of the plan, because it also changes when the generator changes. Writing the IR costs milliseconds. An option that does not change the program, such as `-o`, is not part of the key.
@@ -588,7 +588,7 @@ Decision: the binary `runcil` carries no kit and no pack inside itself. A releas
 
 | Form | Holds | For | Size |
 |---|---|---|---|
-| Full archive, `runcil-<version>-<host>.tar.zst` | `bin/runcil`, the kit of the host, the packs of all four targets | The normal way to install. `run` and `build` work offline from the first minute | 85 to 110 MB (estimate) |
+| Full archive, `runcil-<version>-<host>.tar.zst` | `bin/runcil`, and in `lib/runcil/` the kit of the host and the packs of all four targets, unpacked | The normal way to install. `run` and `build` work offline from the first minute | 85 to 110 MB (estimate) |
 | Bare binary | `runcil` | `check`, `fmt` and `lint` in an editor, a hook or a CI job; a start for `toolchain fetch` | 5 to 10 MB (estimate) |
 
 `run` builds a program, so it needs the kit and the pack of the host, as `build` does. With the bare binary, the first `run`, `build` or `test` fetches them: downloads of 40 to 60 MB together (estimate). With `--offline` that command fails and names the archives to install.
@@ -599,12 +599,21 @@ A host needs a kit to run a scenario. In the MVP that means Linux with glibc, on
 
 Rejected: to put the archives into the executable. Every user would carry them, and the first build would have to unpack them all the same.
 
-`runcil` looks for a part in this order:
+A part is a pack or a kit. `toolchain.lock` names each part by the SHA-256 of its archive (section 7.4), and `runcil` looks for it in this order:
 
-1. The directory that `RUNCIL_TOOLCHAIN` names.
-2. `../lib/runcil/` next to the binary. This is the full archive.
-3. The cache of the user: `toolchain/<version>/` in the cache directory of section 3.2.
-4. The release of this `runcil` version, on the network, into the cache. Not with `--offline` or `RUNCIL_OFFLINE=1`.
+1. `../lib/runcil/<digest>/` next to the binary. This is the full archive, which holds its parts unpacked.
+2. `toolchain/<digest>/` in the cache directory of section 3.2.
+3. The address that `toolchain.lock` gives, on the network. The archive is checked against its digest and unpacked into the cache. Not with `--offline` or `RUNCIL_OFFLINE=1`.
+
+`runcil toolchain install` does the check and the unpacking for archives that were copied by hand.
+
+**For development**, `RUNCIL_TOOLCHAIN` names one or more directories, separated by `:`. A part is taken from them first. A pack is a directory below one of them that has a `pack.json` for the target, and a kit is one that has a `kit.json` for the host. This is what `cargo xtask pack` of the runtime writes to `target/packs/`, and `cargo xtask kit` to `target/kits/`.
+
+- Nothing in these directories is verified. A pack that was built from a branch of the runtime has no digest in any lock file. `runcil` prints a warning when it builds a program with such a part.
+- A `runcil` that was built for a release fails with a message if the variable is set.
+- A part that the directories do not have comes from the three places above.
+- The LLVM versions of the kit and of the pack must be equal, whatever their sources. `runcil` compares `kit.json` with `pack.json` before a build.
+- This is the rule of `RUNCIL_SPEC_DIR` (section 2.3): a way to work on two repositories side by side, with a warning, and never in a release.
 
 ```text
 runcil toolchain list                  What is present, for which targets
@@ -615,9 +624,33 @@ runcil toolchain verify                Check every present part against its dige
 
 ### 7.4. Pinning and verification
 
-- A `runcil` binary is built for one revision of the runtime. The file `toolchain.lock` of the repository lists, for that revision, the SHA-256 digest of the kit archive of every host and of the pack archive of every target. The table is compiled into the binary.
-- `runcil` accepts a part only if its digest is in the table. This holds for every source: the directory next to the binary, the cache, a file given to `install`, and the network. A part of another `runcil` version is refused, even if it would work.
-- The digest is checked when a part is installed, and again by `toolchain verify`. An installed part is stored under its digest and is read-only.
+A `runcil` binary is built for one revision of the runtime and one Rust release. `toolchain.lock`, at the root of the repository, names their archives. It is text in the form of `spec.lock`:
+
+```text
+# The packs and kits of this runcil. Written by `cargo xtask lock`.
+runtime v0.1.0
+packs https://github.com/rnclang/runtime/releases/download/v0.1.0
+pack 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 pack-linux-amd64.tar.zst
+pack 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae pack-darwin-arm64.tar.zst
+rust 1.100.1
+kits https://github.com/rnclang/runcil/releases/download/kit-1.100.1
+kit fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9 kit-aarch64-apple-darwin.tar.zst
+```
+
+- A pack archive is `pack-<os>-<arch>.tar.zst`. The runtime attaches the four of them, with a file `SHA256SUMS`, to the release of a tag `v*`.
+- A kit archive is `kit-<host>.tar.zst`. A kit belongs to a Rust release and not to a release of `runcil`. It is published once, under the tag `kit-<rust version>` of `rnclang/runcil`, and every `runcil` that pins that Rust release uses it.
+- Before the first release the file has its comment line only. `runcil` then has no part that it can verify. It says so, and it works with `RUNCIL_TOOLCHAIN`.
+- `cargo xtask lock --from <directory>` writes the file from archives on the disk, with a `file:` address. CI uses it to test the verified way without a release. `cargo xtask lock --runtime <tag> --kits <tag>` writes it from two releases.
+- The table is compiled into the binary. `runcil` accepts an archive only if its digest is in the table: from the network, and from a file given to `install`. An archive of another `runcil` version is refused, even if it would work.
+- The digest is checked once, when the archive is unpacked. The unpacked part is in a directory that is named by that digest and is read-only. A download and an unpacking happen in `toolchain/tmp/`, and a rename puts the directory in its place.
+
+```text
+<cache>/toolchain/
+    <digest>/       One unpacked pack or kit, with its pack.json or kit.json
+    tmp/<random>/   A download or an unpacking that is going on
+```
+
+- `toolchain verify` checks the files of every unpacked part against the digests in its `pack.json` or `kit.json`.
 - Trust therefore rests on the `runcil` binary alone. A release signs the binaries and the archives (a signature and a provenance attestation of the forge), and a user verifies the binary with the usual tools. `runcil` needs no key and no signature code.
 - At the link, the number of the interface is checked a second time: the symbol `rcl_abi_N` must resolve.
 - The pack records the Rust and LLVM versions that built it, and the kit records its LLVM version. `xtask` refuses to make a release in which they differ.

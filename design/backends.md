@@ -9,8 +9,8 @@ This document says what phase 1 must do so that phase 2 needs no redesign. It be
 | # | Decision |
 |---|---|
 | 1 | The boundary between everything shared and a backend is the checked plan. A backend reads the plan, and the bytes of the static resources that the plan names. It reads nothing else |
-| 2 | The plan has a JSON form with a version of its own. It is specified in `rnclang/rnclang`, as provisional in phase 1 and as version 1 when the second backend exists |
-| 3 | What a runtime provides is listed in one normative document, `runtime-contract.md`, in terms of the language. It names no function of any implementation |
+| 2 | The plan has a JSON form with a version of its own. In phase 1 the crate `rcl-plan` defines and documents it, without a promise of compatibility. It is specified in `rnclang/rnclang` when phase 2 starts |
+| 3 | What a runtime provides is defined by the documents of the specification, in terms of the language. They name no function of any implementation. One document that lists them all, `runtime-contract.md`, is written when phase 2 starts |
 | 4 | How generated code calls its runtime is the business of each backend. The C interface of [architecture.md](architecture.md), section 5, is that of the LLVM backend only |
 | 5 | A compiled program of any language is tested with the same conformance cases, through a protocol between the program and the harness |
 | 6 | A backend is chosen with `runcil build --lang name`. The spelling is reserved now |
@@ -88,18 +88,19 @@ Rejected: the path of the resource in the project as the way to the bytes. A bac
 ### 3.4. Status of the format
 
 - In phase 1 the JSON form is provisional. Its version is 0, and it can change with every release. `runcil build --emit=plan` writes it, and the tests of the checker compare it.
-- `spec/plan.md` describes it from the first milestone, and each change of the format changes that document in the same pull request.
+- The crate `rcl-plan` is its definition: the types, the JSON writer and reader, and the documentation of every node kind next to its type. A change of the plan is a change of that crate, in one repository.
+- `spec/plan.md` and its JSON Schema are written when phase 2 starts, from the crate.
 - It becomes version 1, and a compatibility promise, when a second backend that is not in the `runcil` repository reads it.
 
 Rejected: to freeze the format before a backend generates code from it. The largest risk that the GDX roadmap names is a specification that runs ahead of the implementation.
 
-Rejected: to keep the plan as an internal structure of `runcil` without a document. Phase 2 would then start by reading Rust code.
+The first design had `spec/plan.md` from the first milestone, and every issue that added a construct changed it through a pull request in a second repository. That was a cost on every checker issue for a phase that has not started, so the document was moved to phase 2. What keeps the plan fit for another backend costs nothing and stays: the constraints B1, B2, B4 and B6 of section 7, and the table of section 3.2.
 
 ## 4. The runtime contract
 
-`spec/runtime-contract.md` is the list of everything that a runtime provides. A runtime in any language implements it. The Rust runtime is the first.
+This table is the list of everything that a runtime provides. A runtime in any language implements it. The Rust runtime is the first.
 
-It is an index. The rules themselves stay where they are, and the contract names them.
+The rules themselves are in the documents of the specification that the table names. In phase 1 this section is the only index. `spec/runtime-contract.md`, the same list as a document of the specification with the levels below, is written when phase 2 starts. The facts about each operation are in the contract files from phase 1 on.
 
 | Service | Inputs, outputs, errors | Defined in |
 |---|---|---|
@@ -197,14 +198,14 @@ Each of these is a rule for the issues of phase 1. [plan.md](plan.md) repeats th
 |---|---|---|
 | B1 | `rcl-plan` depends on no crate of LLVM and on no crate of the runtime. A test checks the dependency graph | The plan crate |
 | B2 | A backend reads the plan through its public types only, and the bytes of resources from the resource store. It never reaches back into the tree or the checker | `rcl-llvm` |
-| B3 | Every change of the plan types changes `spec/plan.md` and the JSON form in the same pull request | Every issue that adds a construct |
+| B3 | Removed. It said that every change of the plan types changes `spec/plan.md` in the same pull request. The document is written in phase 2 (section 3.4) | |
 | B4 | An operation is named by its contract in the plan. The mapping from that name to a symbol is in the backend | `rcl-check`, `rcl-llvm` |
 | B5 | Every fact about an operation that the engine needs is in its contract file: `changed` after a success, safe to repeat, what a dry run does. The engine has no list of operation names | The contracts, the engine |
 | B6 | The checker removes every short form. A backend never sees one | `rcl-check` |
 | B7 | The composed operations are Runcil modules in `std/`. The runtime has none of them in Rust, unless a measured need arises | `std/`, the runtime |
 | B8 | The profile of a target is a data file. The checker has no target names in its code | `rcl-check` |
 | B9 | The built form of a scenario is tested through the protocol of section 4.1, not through a Rust interface | The harness, the runtime |
-| B10 | A document of the specification names no symbol of the Rust runtime. `runtime-contract.md` is written in terms of the language | The specification |
+| B10 | A document of the specification names no symbol of the Rust runtime. What a runtime provides is written in terms of the language | The specification |
 | B11 | The command line of a scenario, the sources of secrets and the exit statuses are specified in `tool.md` and tested by cases, so that a program in any language behaves the same | The specification, the runtime |
 | B12 | The option `--lang` exists and refuses every value but `native` | The command |
 
@@ -212,8 +213,8 @@ Each of these is a rule for the issues of phase 1. [plan.md](plan.md) repeats th
 
 These are not part of the MVP. [plan.md](plan.md) and `issues.yaml` list them with the label `phase-2`.
 
-1. Freeze the plan format as version 1, after a review against the first source backend.
-2. Review `runtime-contract.md` for completeness by writing the test list of a second runtime from it alone.
+1. Write `spec/plan.md` and its schema from the crate `rcl-plan`. Freeze the plan format as version 1, after a review against the first source backend.
+2. Write `runtime-contract.md`. Review it for completeness by writing the test list of a second runtime from it alone.
 3. The harness runs a program of any language through the protocol.
 4. Backends as separate programs: `runcil-backend-<name>`, the plan on standard input, the resources in a directory.
 5. The Go backend: the runtime library, then the generator, then the conformance run.

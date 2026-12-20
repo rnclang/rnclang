@@ -110,23 +110,6 @@
     - `RCL2210` is in `diagnostics.yaml` with a check case for each of its two causes.
     - A table lists every exit status: 0, 1, 2, 3, 4.
 
-- repo: rnclang/rnclang
-  title: "plan.md: the provisional format of the plan, for slice 1"
-  labels: [milestone-1, spec, plan]
-  depends_on:
-    - "Specify slice 1 of the language: language.md and grammar.ebnf"
-    - "Contracts and operations of slice 1: message and exec"
-  body: |
-    Write `spec/plan.md`. It defines the JSON form of the checked plan, format version 0, for the constructs of slice 1: files, variables with identifier, type, presence and level, a scenario with parameters, a sequence, a value block, an operation with its contract name and its expressions by role, expression nodes with type and position, and the command-line table. Define already how a static resource is named, though slice 1 has none: by its path, its size and its SHA-256 digest. Its bytes are never in the plan. A backend receives the bytes of the named resources next to the plan, from a resource store that maps a digest to bytes.
-
-    State what must not be in a plan, by design/backends.md, section 3.2, without naming an implementation: nothing of a code generator or of a runtime (no type, instruction, symbol, layout, pointer, offset or size of one), no path of the build machine, no value of a secret, no bytes of a resource, no source text apart from positions. State that version 0 gives no compatibility promise.
-
-    Acceptance criteria:
-
-    - A JSON Schema `spec/plan.schema.json` accepts the example plans of the document.
-    - The document says for every node kind which fields it has and what their order means.
-    - Constraint B3 of design/backends.md is written into AGENTS.md: a change of the plan changes this document in the same pull request.
-
 - repo: rnclang/runtime
   title: "Set up the runtime repository"
   labels: [milestone-1, ci]
@@ -426,14 +409,18 @@
   labels: [milestone-1, plan]
   depends_on:
     - "Set up the runcil repository"
-    - "plan.md: the provisional format of the plan, for slice 1"
   body: |
-    Implement the types of `spec/plan.md` and their JSON form, with a writer whose output is stable: fixed order of keys, no floating point. The crate has no dependency on the syntax tree: a plan holds positions, not nodes.
+    Implement the plan for slice 1 by design/backends.md, section 3: files, variables with identifier, type, presence and level, a scenario with parameters, a sequence, a value block, an operation with its contract name and its expressions by role, expression nodes with type and position, and the command-line table. A static resource is named by its path, its size and its SHA-256 digest; its bytes are not in the plan. The crate has no dependency on the syntax tree: a plan holds positions, not nodes.
+
+    The crate is the definition of the plan in phase 1. Give it a JSON form with a writer whose output is stable: a fixed order of keys and no floating point. The form has the version 0 and no promise of compatibility. Document every node kind next to its type, with its fields and what their order means. `spec/plan.md` is not written in phase 1, and no issue changes a document of the specification when it adds a node (design/backends.md, section 3.4).
+
+    The plan holds nothing of design/backends.md, section 3.2: no type of LLVM or of the runtime, no symbol, no slot, no path of the build machine, no bytes of a resource (constraints B1 and B2).
 
     Acceptance criteria:
 
-    - Every example plan of `spec/plan.md` reads and writes back to the same bytes.
-    - The JSON output validates against `rnclang/spec/plan.schema.json`, the schema in the pinned files of the specification, in a test.
+    - Every example plan in the tests of the crate reads and writes back to the same bytes.
+    - The documentation of the crate names every node kind and its fields; `cargo doc` has no warning for the crate.
+    - The dependency graph test of the workspace passes: the crate depends on `rcl-diag` and on nothing of LLVM or of the runtime.
 
 - repo: rnclang/runcil
   title: "Checker, part 1: names and types of slice 1, message and exec"
@@ -506,15 +493,25 @@
   depends_on:
     - "Set up the runcil repository"
   body: |
-    Implement design/architecture.md, sections 7.3 and 7.4. `toolchain.lock` in the repository lists the SHA-256 of the kit archive of each host and of the pack archive of each target, for the pinned runtime; a build script compiles it into the binary. A part is looked for in `RUNCIL_TOOLCHAIN`, then in `../lib/runcil/` next to the binary, then in the cache of the user, then on the release page of this version. `--offline` and `RUNCIL_OFFLINE=1` forbid the last step. An archive is accepted only if its digest is in the table; it is unpacked into a directory named by the digest and made read-only. Downloads use the crate `ureq` with `rustls` on `ring` and the roots of `webpki-roots`, and follow the proxy variables of the environment.
+    Implement design/architecture.md, sections 7.3 and 7.4.
 
-    Commands: `runcil toolchain list`, `fetch [--target t | --all]`, `install file…`, `verify`.
+    **The lock.** `toolchain.lock` in the repository has the form of section 7.4: the tag and the address of the packs, the Rust release and the address of the kits, and one line with the SHA-256 and the name of each archive. A build script compiles it into the binary. Commit the file with its comment line only: no release of the runtime and no kit exist yet, and the issue "toolchain.lock from the first published packs and kits" fills it. Add `cargo xtask lock --from <directory>`, which writes the file from the archives `pack-*.tar.zst` and `kit-*.tar.zst` of a directory, with a `file:` address.
+
+    **Verified parts.** A part is found by the digest of its archive: in `../lib/runcil/<digest>/` next to the binary, then in `toolchain/<digest>/` of the cache, then at the address of the lock. A downloaded archive is checked against its digest, unpacked in `toolchain/tmp/`, made read-only, and renamed to its place. `--offline` and `RUNCIL_OFFLINE=1` forbid the download. With a lock that names no archive, a build without `RUNCIL_TOOLCHAIN` fails and says that this `runcil` has no released toolchain.
+
+    **Downloads** use the crate `ureq` with `rustls` on `ring` and the roots of `webpki-roots`, and follow the proxy variables of the environment. `webpki-roots` has the license `CDLA-Permissive-2.0`, which is not in the list of `deny.toml`. Add an exception for that one crate, and leave the list as it is.
+
+    **For development.** `RUNCIL_TOOLCHAIN` names one or more directories, separated by `:`. A pack is a directory below one of them that has a `pack.json` for the target, and a kit is one that has a `kit.json` for the host. This is what `cargo xtask pack` of the runtime and `cargo xtask kit` write. Such a part is used first and is not verified, and `runcil` prints a warning when it builds a program with it. A part that the directories do not have is a verified one. `xtask` builds a release with `RUNCIL_RELEASE=1`, which the build script turns into a `cfg`; such a `runcil` fails with a message if `RUNCIL_TOOLCHAIN` is set. Before a build, `runcil` compares the LLVM version of `kit.json` with that of `pack.json` and refuses a pair that differs. For the key of the build cache, the digest of such a part is the SHA-256 of its `pack.json` or `kit.json`.
+
+    **Commands:** `runcil toolchain list`, `fetch [--target t | --all]`, `install file…`, `verify`. `verify` checks the files of every unpacked part against the digests in its `pack.json` or `kit.json`.
 
     Acceptance criteria:
 
-    - An archive with one changed byte is refused by `install` and by `fetch`.
+    - The tests of the verified way need no release: they write small archives, make a lock of them with `cargo xtask lock --from`, and serve them from a local HTTP server in the place of the release address. An archive with one changed byte is refused by `install` and by `fetch`.
     - With `--offline` and an empty cache, `fetch` fails with a message that names the files to install by hand.
-    - Tests use a local HTTP server in the place of the release page.
+    - A test with `RUNCIL_TOOLCHAIN` finds a pack and a kit in two directories. A CI job does the same with a pack that it built with `cargo xtask pack` from the pinned revision of the runtime. The warning is printed.
+    - A `runcil` that is built with `RUNCIL_RELEASE=1` fails when `RUNCIL_TOOLCHAIN` is set.
+    - `cargo deny check` passes, and fails without the exception for `webpki-roots`.
 
 - repo: rnclang/runcil
   title: "xtask kit: the kit of a host from the Rust distribution"
@@ -522,16 +519,19 @@
   depends_on:
     - "Set up the runcil repository"
   body: |
-    Implement `xtask kit --host <triple>` by design/architecture.md, section 6.2. It reads the channel manifest of the pinned Rust release, downloads the components `rustc` and `llvm-tools` for the host, and checks them against the digests of the manifest. It takes `rust-lld`, `llvm-as`, the LLVM shared library where `rust-lld` needs one, and the license files. It keeps the relative paths of the distribution, so that the programs find their library. Since Rust 1.100 this also holds for macOS: `rust-lld` and `llvm-as` load `libLLVM.dylib` and look for it in `../lib`, so the kit for macOS holds the library too (design/architecture.md, section 6.2). It writes `kit.json` with the host, the versions of Rust and LLVM, and the path of each program, and packs `kit-<host>.tar.zst`.
+    Implement `cargo xtask kit --host <triple>` by design/architecture.md, section 6.2. It reads the channel manifest of the pinned Rust release, downloads the components `rustc` and `llvm-tools` for the host, and checks them against the digests of the manifest. It takes `rust-lld`, `llvm-as`, the LLVM shared library that they load, and the license files, and keeps the relative paths of the distribution, so that the programs find their library. Since Rust 1.100 this also holds for macOS: `rust-lld` and `llvm-as` load `libLLVM.dylib` and look for it in `../lib`, so the kit for macOS holds the library too.
+
+    It writes `kit.json` with the host, the versions of Rust and LLVM, the path of each program, and the SHA-256 of every file. It writes the directory `target/kits/<host>/` and the archive `target/kits/kit-<host>.tar.zst`. The archive has its entries in the order of their names, no times and no owners, and a fixed level of compression, so that two builds give the same bytes.
 
     Hosts: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-apple-darwin`. A kit for hosts with musl is a later issue.
 
-    `xtask lock` downloads the packs of the pinned runtime release and the kits, and writes `toolchain.lock`. It refuses if the LLVM version of a kit differs from that of a pack.
+    Nothing here needs a release. A kit is used through `RUNCIL_TOOLCHAIN=target/kits`, and the packs for the tests are built in the same CI job with `cargo xtask pack` from the pinned revision of the runtime. Publishing the kits and filling `toolchain.lock` is the issue "toolchain.lock from the first published packs and kits".
 
     Acceptance criteria:
 
     - CI builds the four kits and reports their sizes.
-    - Each kit assembles and links the two-step sample of the pack tests for all four targets.
+    - Two builds of one kit give the same archive bytes.
+    - On a macOS runner, the kit of the host assembles and links the two-step sample of the pack tests for all four targets, with packs that the job built. On a Linux runner it does so for the two Linux targets.
 
 - repo: rnclang/runcil
   title: "`runcil build` for the host and for another target"
@@ -587,7 +587,7 @@
     - "`runcil build` for the host and for another target"
     - "`runcil run`: build into the cache and execute"
   body: |
-    Add `examples/hello.rcl` of slice 1 with a parameter, a value, a `message`, an `exec` with a caption and a guard, and an output. A CI job does, with the released binary layout of a full archive: `runcil fmt --check`, `runcil check`, `runcil run`, `runcil build`, `runcil build --target` for one other target, and runs both programs. `run` links with `objects` and `build` with `merged`. The job builds the example in both modes and compares the events, apart from times, the output and the exit status of the two programs. The program in the build cache after `runcil run` and the file that `runcil build --link objects` writes for the host must be the same bytes.
+    Add `examples/hello.rcl` of slice 1 with a parameter, a value, a `message`, an `exec` with a caption and a guard, and an output. A CI job builds the packs with `cargo xtask pack` from the pinned revision of the runtime and the kit with `cargo xtask kit`, makes a lock of them with `cargo xtask lock --from`, builds `runcil` with that lock, and lays the parts out as a full archive has them: `bin/runcil` and `lib/runcil/<digest>/`. No release is needed for this. With that layout the job does: `runcil fmt --check`, `runcil check`, `runcil run`, `runcil build`, `runcil build --target` for one other target, and runs both programs. `run` links with `objects` and `build` with `merged`. The job builds the example in both modes and compares the events, apart from times, the output and the exit status of the two programs. The program in the build cache after `runcil run` and the file that `runcil build --link objects` writes for the host must be the same bytes.
 
     Add the size test of design/runtime.md, section 10: the program for one `message` is at most 600 KB on `linux/amd64`.
 
@@ -931,7 +931,7 @@
   labels: [milestone-2, run, obsolete]
   depends_on: []
   body: |
-    Obsolete. `runcil` has no evaluator for the expressions of a plan. Expressions are executed by generated code only; the issue "rcl-llvm, part 2: every expression; evaluate cases in built form" covers them. The plan types and `spec/plan.md` are extended by the checker issues that produce each node (constraint B3 of design/backends.md).
+    Obsolete. `runcil` has no evaluator for the expressions of a plan. Expressions are executed by generated code only; the issue "rcl-llvm, part 2: every expression; evaluate cases in built form" covers them. The plan types are extended by the checker issues that produce each node.
 
     Acceptance criteria:
 
@@ -946,7 +946,7 @@
   body: |
     Extend the generator to every expression node. Loops stay in the runtime: `collect`, sections and `match` values call `rcl_collect`, `rcl_match` and the template services with functions of the module.
 
-    Extend the harness: for the stage `evaluate`, compile all cases of a file into one program, one scenario function for each case, and run the program once for each case with the case index and the arguments in the typed notation on standard input. The harness links with `objects`; the issue "Link modes merged and objects; measure the link of the full runtime" adds the runs with `merged`. Run the evaluate cases a second time with `RUNCIL_FOLD=off`: the outputs must equal those with folding (design/architecture.md, section 3.5). Extend the plan types and `spec/plan.md` where a node is still missing (constraint B3).
+    Extend the harness: for the stage `evaluate`, compile all cases of a file into one program, one scenario function for each case, and run the program once for each case with the case index and the arguments in the typed notation on standard input. The harness links with `objects`; the issue "Link modes merged and objects; measure the link of the full runtime" adds the runs with `merged`. Run the evaluate cases a second time with `RUNCIL_FOLD=off`: the outputs must equal those with folding (design/architecture.md, section 3.5). Extend the plan types where a node is still missing, with their documentation in the crate `rcl-plan`.
 
     Acceptance criteria:
 
@@ -1000,11 +1000,14 @@
 
     Add `probe` (design/sugar.md, section 4): it has the arguments of `exec` without `okCodes` and `readOnly`; it is performed as an `exec` with `readOnly: true` that accepts every exit code; its result has the fields of `exec` and `ok`, a `bool` that is true for the exit code 0. A dry run performs it. Add the contract key that marks an operation as another form of `exec`.
 
+    Two things are needed in phase 1 that the issue "Write runtime-contract.md, first version" was to do, and they are done here (constraint B5). Add the contract key `changed`, the value of `changed` after a success: `false`, `null` or `computed`. State the closed list of capabilities in operations.md, with what each means for a dry run and for a new try (finding X4 of design/spec-review.md).
+
     Acceptance criteria:
 
     - Contracts of `sleep`, `fail`, `sh` and `probe` are in `core.yaml`.
     - Run cases for `probe`: exit code 0, another code, a program that is not found.
     - Run cases for `stdin`, `creates` and `removes` of `exec`.
+    - For each operation of `core.yaml`, the contract answers: what does a dry run do, what is `changed` after a success, is it safe to perform again.
 
 - repo: rnclang/rnclang
   title: "Port the language text on modules; one import statement"
@@ -1062,20 +1065,6 @@
 
     - All files validate against the case schema.
     - The pull request lists every case that was changed by hand, with the reason.
-
-- repo: rnclang/rnclang
-  title: "Write runtime-contract.md, first version"
-  labels: [milestone-3, spec]
-  depends_on:
-    - "Port execution.md and the language text on steps and control"
-    - "operations.md: sleep, fail, sh, probe, creates and removes"
-  body: |
-    Write `spec/runtime-contract.md` by design/backends.md, section 4: the table of services with the document that defines each, the levels 1 to 3 with the optional parts, and the closed list of capabilities (finding X4). Move every fact about an operation that an engine needs into the contract files, as new keys: `changed` after a success (`false`, `null` or `computed`), and `form` for an operation that is another form of `exec` (constraint B5).
-
-    Acceptance criteria:
-
-    - For each operation of `core.yaml`, the contract answers: what does a dry run do, what is `changed` after a success, is it safe to perform again.
-    - The document names no symbol of an implementation (constraint B10).
 
 - repo: rnclang/runtime
   title: "Engine, part 2: policies, tries, deadline, conditions, output"
@@ -1183,7 +1172,7 @@
     - "Checker, part 5: templates, tests, resources; `runcil test`"
     - "Port the run and check cases of execution, processes and modules"
   body: |
-    Parse and check: `each` with one or two names, `concurrency`, `maxFailures`, `policy`, `notify`, `sensitive`, `on failure`, `always`, `group` with its parts and its policies, `match` steps, `handler`. Implement what the checker knows about results (language.md and execution.md, section 9), the rule for steps of one batch, and the diagnostics of execution.md, section 10. Turn `sh` and `probe` into `exec` by the contract key `form`. Extend the plan and `spec/plan.md`.
+    Parse and check: `each` with one or two names, `concurrency`, `maxFailures`, `policy`, `notify`, `sensitive`, `on failure`, `always`, `group` with its parts and its policies, `match` steps, `handler`. Implement what the checker knows about results (language.md and execution.md, section 9), the rule for steps of one batch, and the diagnostics of execution.md, section 10. Turn `sh` and `probe` into `exec` by the contract key `form`. Extend the plan types, with their documentation in the crate `rcl-plan`.
 
     Acceptance criteria:
 
@@ -1328,7 +1317,6 @@
   labels: [milestone-4, spec, std]
   depends_on:
     - "Port the language text on modules; one import statement"
-    - "Write runtime-contract.md, first version"
   body: |
     Add to language.md the rules of design/extensions.md, section 3.1: a manifest maps an operation name to a module; the parameters, the primary parameter and the output of the module are the contract; the operation is one step in the events; a failure inside is reported at the invocation with the inner position as a detail; its calls of `host` are not listed in `calls` of a run case.
 
@@ -1804,20 +1792,39 @@
     - An integration test with three containers, one of them stopped: no file is changed on the two others, and the output names the stopped one and the value for `--limit`.
 
 - repo: rnclang/runcil
+  title: "toolchain.lock from the first published packs and kits"
+  labels: [milestone-7, build, release]
+  depends_on:
+    - "rcl-toolchain: find, verify and fetch kits and packs"
+    - "xtask kit: the kit of a host from the Rust distribution"
+    - "Packs: bitcode and native parts for the four targets"
+    - "Packs: the runtime also as native objects"
+  body: |
+    This issue needs two releases, and making them is the owner's decision: a tag `v*` of `rnclang/runtime`, which attaches the four packs and `SHA256SUMS`, and the kits of the pinned Rust release under the tag `kit-<rust version>` of this repository (design/architecture.md, section 7.4).
+
+    Add the workflow that builds the four kits with `cargo xtask kit` on such a tag, builds each a second time and compares the bytes, and attaches them with `SHA256SUMS`. Implement `cargo xtask lock --runtime <tag> --kits <tag>`: it reads `SHA256SUMS` of both releases, downloads the archives and checks them, compares the LLVM version of every kit with that of every pack, compares the contract files that the packs record with `rnclang/spec/contracts/`, and writes `toolchain.lock`. Commit the file.
+
+    Acceptance criteria:
+
+    - With the committed `toolchain.lock`, a `runcil` without `RUNCIL_TOOLCHAIN` fetches the kit and the pack of the host and builds `examples/hello.rcl`.
+    - `cargo xtask lock` refuses a kit whose LLVM version differs from that of the packs.
+
+- repo: rnclang/runcil
   title: "Release 0.1: binaries, kits, full archives, signatures"
   labels: [milestone-7, ci, release]
   depends_on:
     - "Inventory in `runcil run`: selection, the wrapper, connection options"
     - "rcl-lint: the rules that need the check"
     - "Standard packages: imports that start with std/"
+    - "toolchain.lock from the first published packs and kits"
   body: |
-    Add the release job. On a tag it builds `runcil` for the four hosts (the Linux binaries statically, with musl), the four kits, the full archive of each host with all four packs in the layout `bin/` and `lib/runcil/`, a file of SHA-256 digests, a signature of that file, and a provenance attestation of the forge. Add `runcil licenses --target os/arch`, which prints the notices from the license files of the pack. `runcil version` prints the commit of `spec.lock` and the tag of the runtime. `xtask` refuses a release when `RUNCIL_SPEC_DIR` is set, and when a contract file under `rnclang/spec/contracts/` differs from the digest that a pack of `toolchain.lock` records for it. Write `docs/install.md`: the full archive is the way to install for everyone who runs or builds scenarios, because `run` builds a program and needs the kit and the pack of the host. The bare binary serves `check`, `fmt` and `lint`, and it fetches the rest on its first `run` or `build`.
+    Add the release job. On a tag it builds `runcil` for the four hosts (the Linux binaries statically, with musl), the full archive of each host, with `bin/runcil` and, unpacked under their digests in `lib/runcil/`, the kit of the host and the four packs that `toolchain.lock` names, a file of SHA-256 digests, a signature of that file, and a provenance attestation of the forge. Add `runcil licenses --target os/arch`, which prints the notices from the license files of the pack. `runcil version` prints the commit of `spec.lock` and the tag of the runtime. `xtask` refuses a release when `RUNCIL_SPEC_DIR` is set, and when a contract file under `rnclang/spec/contracts/` differs from the digest that a pack of `toolchain.lock` records for it. Write `docs/install.md`: the full archive is the way to install for everyone who runs or builds scenarios, because `run` builds a program and needs the kit and the pack of the host. The bare binary serves `check`, `fmt` and `lint`, and it fetches the rest on its first `run` or `build`.
 
     Acceptance criteria:
 
     - From a full archive on a machine without Rust and without a network: `runcil run` works, and `runcil build` works for all four targets.
     - From the bare binary: `check` and `fmt` work without a network, and the first `run` fetches the kit and the pack of the host and verifies both.
-    - `toolchain.lock` of the tag matches the attached archives.
+    - Every part in a full archive is unpacked from an archive whose digest is in `toolchain.lock` of the tag.
 
 - repo: rnclang/rnclang
   title: "Check every example of the specification with a released runcil"
@@ -1901,7 +1908,7 @@
   body: |
     Add the module `net` by design/runtime.md, section 6: a client for HTTP/1.1 over a channel that `connect` of a machine gives.
 
-    Crates: `rustls` 0.23 with `default-features = false` and the features `ring`, `std` and `tls12`; `webpki-roots` 1; `httparse` 1 without its default features. Build the configuration with `ClientConfig::builder_with_provider` and the provider of `ring`, and install no default provider for the process. `rustls` marks that provider as deprecated, because it has no post-quantum key exchange; allow the warning at that one place, with a comment that says so. Add `CDLA-Permissive-2.0` to the allowed licenses of `deny.toml`: it is the license of the certificate data. `xtask pack` compiles the C parts of `ring` for the system version of the pack (`MACOSX_DEPLOYMENT_TARGET=11.0` for `darwin`).
+    Crates: `rustls` 0.23 with `default-features = false` and the features `ring`, `std` and `tls12`; `webpki-roots` 1; `httparse` 1 without its default features. Build the configuration with `ClientConfig::builder_with_provider` and the provider of `ring`, and install no default provider for the process. `rustls` marks that provider as deprecated, because it has no post-quantum key exchange; allow the warning at that one place, with a comment that says so. Add an exception for the crate `webpki-roots` to `deny.toml`, with the license `CDLA-Permissive-2.0`: it is the license of the certificate data, and the list of allowed licenses stays as it is. `xtask pack` compiles the C parts of `ring` for the system version of the pack (`MACOSX_DEPLOYMENT_TARGET=11.0` for `darwin`).
 
     The client: one request on each connection, with `Connection: close` and `Accept-Encoding: identity`. A body from bytes has `Content-Length`; a body from a reader of unknown length is sent in chunks. The head of an answer is read with `httparse`, up to 64 KiB and 100 headers, and an answer with a status below 200 is passed over. The body is read by `Content-Length`, in chunks, or to the end of the connection, and is given as a reader.
 
@@ -2370,6 +2377,40 @@
 
     - Run cases: the unit is older than a file; it is newer than all; it is not active; a path does not exist, which is a failure.
     - The document of the package shows one task twice: with a handler, and with `ifNewer`.
+
+- repo: rnclang/rnclang
+  title: "plan.md: the provisional format of the plan, for slice 1"
+  labels: [phase-2, spec, plan]
+  depends_on:
+    - "Specify slice 1 of the language: language.md and grammar.ebnf"
+    - "Contracts and operations of slice 1: message and exec"
+  body: |
+    Phase 2. In phase 1 the plan is defined and documented by the crate `rcl-plan` of `rnclang/runcil`, without a promise of compatibility (design/backends.md, section 3.4). No issue of phase 1 depends on this one.
+
+    When a backend for another language is planned, write `spec/plan.md` from that crate. It defines the JSON form of the checked plan: files, variables with identifier, type, presence and level, scenarios with parameters, sequences, value blocks, operations with their contract names and their expressions by role, expression nodes with type and position, the command-line table, and every other node that the crate has by then. A static resource is named by its path, its size and its SHA-256 digest. Its bytes are never in the plan: a backend receives them next to the plan, from a resource store that maps a digest to bytes.
+
+    State what must not be in a plan, by design/backends.md, section 3.2, without naming an implementation: nothing of a code generator or of a runtime (no type, instruction, symbol, layout, pointer, offset or size of one), no path of the build machine, no value of a secret, no bytes of a resource, no source text apart from positions.
+
+    Acceptance criteria:
+
+    - A JSON Schema `spec/plan.schema.json` accepts the example plans of the document, and the plans that `runcil build --emit=plan` writes for the examples of the specification.
+    - The document says for every node kind which fields it has and what their order means.
+
+- repo: rnclang/rnclang
+  title: "Write runtime-contract.md, first version"
+  labels: [phase-2, spec]
+  depends_on:
+    - "Port execution.md and the language text on steps and control"
+    - "operations.md: sleep, fail, sh, probe, creates and removes"
+  body: |
+    Phase 2. In phase 1, design/backends.md, section 4, is the list of what a runtime provides, and the facts about each operation are in the contract files. No issue of phase 1 depends on this one.
+
+    When a runtime in another language is planned, write `spec/runtime-contract.md` by that section: the table of services with the document that defines each, and the levels 1 to 3 with the optional parts.
+
+    Acceptance criteria:
+
+    - Every service of the table names the document and the section that define it.
+    - The document names no symbol of an implementation (constraint B10).
 
 - repo: rnclang/rnclang
   title: "Freeze the plan format as version 1"
