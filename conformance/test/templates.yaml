@@ -1,0 +1,170 @@
+# Built-in test command (tool.md, "test" and language.md, section 22.8)
+cases:
+  - name: the tests do not bind scenario arguments or run steps
+    files:
+      main.rcl: |
+        param service: string
+
+        template greeting:
+            param name: string = "world"
+            text: "Hello, $name!"
+
+        test "default":
+            template: greeting
+            expect: "Hello, world!"
+
+        test "explicit":
+            template: greeting
+            input:
+                name: "Ada"
+            expect: "Hello, Ada!"
+
+        exec ["restart", service]
+    paths: []
+    status: 0
+    failed: []
+
+  - name: an evaluation error and a mismatch both reach the report
+    files:
+      main.rcl: |
+        template count:
+            param text: string
+            text: "$(parse[int](text) * 2)"
+
+        test "bad count":
+            template: count
+            input:
+                text: "none"
+            expect: "0"
+
+        test "twice":
+            template: count
+            input:
+                text: "3"
+            expect: "3"
+    paths: ["main.rcl"]
+    status: 1
+    failed:
+      - {file: main.rcl, at: "5:1", name: "bad count"}
+      - {file: main.rcl, at: "11:1", name: "twice"}
+
+  - name: no paths selects subdirectories
+    files:
+      web/config.rcl: |
+        template label:
+            text: "web"
+
+        test "name":
+            template: label
+            expect: "db"
+    paths: []
+    status: 1
+    failed:
+      - {file: web/config.rcl, at: "4:1", name: "name"}
+
+  - name: overlapping paths select each test once
+    files:
+      web/config.rcl: |
+        template label:
+            text: "web"
+
+        test "name":
+            template: label
+            expect: "db"
+      db/config.rcl: |
+        template label:
+            text: "db"
+
+        test "name":
+            template: label
+            expect: "web"
+    paths: [web, web/config.rcl, db/config.rcl]
+    status: 1
+    failed:
+      - {file: web/config.rcl, at: "4:1", name: "name"}
+      - {file: db/config.rcl, at: "4:1", name: "name"}
+
+  - name: a project with no tests needs no scenario arguments
+    files:
+      main.rcl: |
+        param name: string
+
+        output: name
+    paths: ["."]
+    status: 0
+    failed: []
+
+  - name: a missing path prevents the tests from running
+    files:
+      main.rcl: |
+        template label:
+            text: "web"
+
+        test "name":
+            template: label
+            expect: "db"
+    paths: [main.rcl, absent.rcl]
+    status: 2
+    failed: []
+
+  - name: check all files before running any test
+    files:
+      main.rcl: |
+        template label:
+            text: "web"
+
+        test "name":
+            template: label
+            expect: "db"
+      other.rcl: |
+        template label:
+            text: "db"
+
+        test "wrong type":
+            template: label
+            expect: 1
+    paths: [main.rcl, other.rcl]
+    status: 3
+    error: {file: other.rcl, at: "6:13", code: RCL2301}
+    failed: []
+
+  # Needs import, a later part (section 13.2).
+  - name: a test of a file that is only imported does not run
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        test "selected":
+            template: lib.greeting
+            expect: "Hello"
+      lib.rcl: |
+        template greeting:
+            text: "Hello"
+
+        test "imported":
+            template: greeting
+            expect: "Hi"
+    paths: [main.rcl]
+    status: 0
+    failed: []
+
+  # Needs import, a later part (section 13.2).
+  - name: even an unselected test of an import is checked
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        test "selected":
+            template: lib.greeting
+            expect: "Hello"
+      lib.rcl: |
+        template greeting:
+            text: "Hello"
+
+        test "imported":
+            template: greeting
+            expect: 1
+    paths: [main.rcl]
+    status: 3
+    error: {file: lib.rcl, at: "6:13", code: RCL2301}
+    failed: []

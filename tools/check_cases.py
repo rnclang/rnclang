@@ -41,6 +41,10 @@ STAGES = {
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
+    "test": {
+        "case": {"name", "files", "paths", "status", "failed", "error"},
+        "error": {"code", "at", "file"},
+    },
     "tool": {
         "case": {"name", "source", "argv", "argsFile", "args", "status"},
         "error": set(),
@@ -141,6 +145,56 @@ def check_tool(case):
     return errors
 
 
+def check_tests(case):
+    """Check a project and the expected reports of the test command."""
+    errors = []
+
+    def path(name):
+        return (isinstance(name, str) and name and "\\" not in name
+                and ":" not in name and "\0" not in name
+                and all(part not in ("", ".", "..") for part in name.split("/")))
+
+    files = case.get("files")
+    if not isinstance(files, dict) or not all(path(k) and isinstance(v, str) for k, v in files.items()):
+        errors.append("files must map project paths to texts")
+        files = {}
+    paths = case.get("paths")
+    if not isinstance(paths, list) or not all(p == "." or path(p) for p in paths):
+        errors.append("paths must list project paths")
+    status = case.get("status")
+    if type(status) is not int or status not in (0, 1, 2, 3):
+        errors.append("status must be 0, 1, 2 or 3")
+    if ("error" in case) != (status == 3) or (status == 3 and not isinstance(case.get("error"), dict)):
+        errors.append("a test case has a check error exactly when the status is 3")
+    elif status == 3:
+        file = case["error"].get("file", "main.rcl")
+        if not isinstance(file, str) or file not in files:
+            errors.append("the file of the check error must be in files")
+    failed = case.get("failed")
+    if not isinstance(failed, list) or bool(failed) != (status == 1):
+        errors.append("failed must be a list and have entries exactly when the status is 1")
+        return errors
+    seen = set()
+    for failure in failed:
+        if (not isinstance(failure, dict) or set(failure) != {"file", "at", "name"}
+                or not all(isinstance(s, str) for s in failure.values())):
+            errors.append("a failed test must have the texts file, at and name")
+            continue
+        file, at = failure["file"], failure["at"]
+        if file not in files or not POSITION.fullmatch(at):
+            errors.append("a failed test needs a file in files and a position line:column")
+        elif (file, at) in seen:
+            errors.append(f"the failed test at {file}:{at} is listed twice")
+        else:
+            line, column = (int(n) for n in at.split(":"))
+            lines = files[file].splitlines()
+            if (not file.endswith(".rcl") or line > len(lines)
+                    or not re.match(r"test\b", lines[line - 1][column - 1:])):
+                errors.append(f"{file}:{at} does not point to a test declaration")
+        seen.add((file, at))
+    return errors
+
+
 def check_case(stage, case, codes):
     """Return the errors of one case."""
     errors = []
@@ -151,6 +205,8 @@ def check_case(stage, case, codes):
         errors.append("the name is missing")
     if stage == "tool":
         errors.extend(check_tool(case))
+    elif stage == "test":
+        errors.extend(check_tests(case))
     elif stage == "syntax":
         if not isinstance(case.get("source"), str):
             errors.append("source must be a text")

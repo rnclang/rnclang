@@ -17,6 +17,7 @@ stages runs only their directories.
 | `evaluate` | Parameters, values and expressions, without operations | The output, or an error |
 | `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |
 | `tool` | The command line of a scenario | The arguments that it binds, or the exit status |
+| `test` | The tests of selected files | The exit status and the tests that failed |
 
 ## Files
 
@@ -195,12 +196,30 @@ A case gives the same result with `run` on the source and with a program that
 a tool builds from the source. How an implementation observes the arguments is
 its own choice, for example a scenario that writes them as its output.
 
+## Cases of the `test` stage
+
+A case runs the built-in `test` command in a new project with the files of
+the case. Compare all reported failures, including their number, in any order.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files` | A mapping from paths relative to the project root to their texts |
+| `paths` | The paths after the command name. An empty list selects the working directory |
+| `status` | The exit status, from 0 to 3 |
+| `failed` | One entry for each failed test, with its `file`, the position `at` of the keyword as `line:column`, and its `name`. Empty unless the status is 1 |
+| `error` | For status 3, the first diagnostic of the check, as in a check case |
+
+The files and the paths use `/` as a separator. The project root is the
+working directory. No path in the case can leave it.
+
 ## Which stages an implementation must pass
 
 | Implementation | Stages |
 |---|---|
 | Formatter | Syntax |
 | Checker | Syntax, Check |
+| Built-in test command | Test |
 | Engine that reads source | All |
 | Engine that reads plans | Evaluate, Run, Tool, with plans from a conforming checker |
 | Compilation target | Evaluate, Run, Tool: each case is compiled and the program is run |

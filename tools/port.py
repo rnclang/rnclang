@@ -1007,6 +1007,26 @@ def edit_check_templates(text, read):
     return replace(text, first, first + CHECK_NOTE)
 
 
+TEST_STAGE = """\
+## Cases of the `test` stage
+
+A case runs the built-in `test` command in a new project with the files of
+the case. Compare all reported failures, including their number, in any order.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files` | A mapping from paths relative to the project root to their texts |
+| `paths` | The paths after the command name. An empty list selects the working directory |
+| `status` | The exit status, from 0 to 3 |
+| `failed` | One entry for each failed test, with its `file`, the position `at` of the keyword as `line:column`, and its `name`. Empty unless the status is 1 |
+| `error` | For status 3, the first diagnostic of the check, as in a check case |
+
+The files and the paths use `/` as a separator. The project root is the
+working directory. No path in the case can leave it.
+"""
+
+
 TOOL_STAGE = """\
 ## Cases of the `tool` stage
 
@@ -1045,7 +1065,8 @@ def edit_conformance_readme(text, read):
         text,
         "| `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |\n",
         "| `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |\n"
-        "| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |\n",
+        "| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |\n"
+        "| `test` | The tests of selected files | The exit status and the tests that failed |\n",
     )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
 
@@ -1104,12 +1125,14 @@ def edit_conformance_readme(text, read):
 
     # The stage tool is new in Runcil: the command line of a scenario is
     # tested as data (design/backends.md, constraint B11).
-    text = text.rstrip("\n") + "\n\n" + TOOL_STAGE
+    text = text.rstrip("\n") + "\n\n" + TOOL_STAGE + "\n" + TEST_STAGE
 
     stages = between(readme, "**Which stages an implementation must pass**\n", "## Versions")
     stages = rebase(stages, "spec/README.md", "spec/conformance/README.md")
     stages = stages.replace("**Which stages an implementation must pass**\n",
                             "## Which stages an implementation must pass\n")
+    stages = replace(stages, "| Checker | Syntax, Check |",
+                     "| Checker | Syntax, Check |\n| Built-in test command | Test |")
     stages = replace(stages, "| Engine that reads plans | Evaluate, Run, with plans",
                      "| Engine that reads plans | Evaluate, Run, Tool, with plans")
     stages = replace(stages, "| Compilation target | Evaluate, Run: each case",
