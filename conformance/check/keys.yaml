@@ -140,6 +140,12 @@ cases:
               "server": "web01"
               server.port: 22
     error: {code: RCL2204, at: "4:9"}
+  - name: key with an interpolation
+    source: |
+      values:
+          a:
+              "$b": 1
+    error: {code: RCL1204, at: "3:9"}
   - name: insertion in a key of a record
     source: |
       param stage: string

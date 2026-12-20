@@ -200,8 +200,8 @@ cases:
     source: |
       values:
           a: map[int]
-              x: "s"
-    error: {code: RCL2301, at: "3:12"}
+              "x": "s"
+    error: {code: RCL2301, at: "3:14"}
   - name: predeclared name as a parameter
     source: |
       param args: string
@@ -2472,9 +2472,9 @@ cases:
       param ratio: float
 
       output: map[list[int]] =
-          a: [1]
-          b: [2, "x"]
-    error: {code: RCL2301, at: "23:12"}
+          "a": [1]
+          "b": [2, "x"]
+    error: {code: RCL2301, at: "23:14"}
   - name: embed of a map
     source: |
       type S:
