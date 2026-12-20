@@ -432,6 +432,193 @@ def edit_operations(text, read):
     return text
 
 
+def drop_cases(text, names):
+    """Remove the cases with the given names from the text of a case file.
+    A case runs from its line "  - name: ..." up to the next line that is
+    indented by less than four spaces. Empty lines at its end stay."""
+    lines = text.splitlines(keepends=True)
+    out = []
+    found = set()
+    i = 0
+    while i < len(lines):
+        match = re.match(r"^  - name: (.*)$", lines[i].rstrip("\n"))
+        if match and match.group(1) in names:
+            found.add(match.group(1))
+            j = i + 1
+            while j < len(lines) and (not lines[j].strip() or lines[j].startswith("    ")):
+                j += 1
+            while j > i + 1 and not lines[j - 1].strip():
+                j -= 1
+            i = j
+            continue
+        out.append(lines[i])
+        i += 1
+    if found != set(names):
+        raise PortError(f"no cases named {sorted(set(names) - found)}")
+    return "".join(out)
+
+
+# The syntax cases of GDX that Runcil does not take over, by file, with the
+# reason. The pull request that ports them lists the same.
+SAME_IN_SLICE1 = "slice1.yaml has the same source and result"
+SAME_IN_FORMAT = "format.yaml has the same source and canonical text"
+HEAD_IN_SLICE1 = "slice1.yaml has the same case with another head"
+HEAD_IN_FORMAT = "format.yaml has the same case with another head"
+DROPPED_SYNTAX = {
+    "accepted.yaml": {
+        "empty file": SAME_IN_SLICE1,
+        "description as an argument of a slot": "slots are not part of Runcil",
+    },
+    "errors.yaml": {
+        "carriage return without a line feed": SAME_IN_SLICE1,
+        "NUL character": SAME_IN_SLICE1,
+        "tab as indentation": SAME_IN_SLICE1,
+        "dedent to an unknown column": SAME_IN_SLICE1,
+        "indented line without a block": SAME_IN_SLICE1,
+        "block without lines": SAME_IN_SLICE1,
+        "octal number with the digit 8": SAME_IN_SLICE1,
+        "string that is not closed": SAME_IN_SLICE1,
+        "unknown escape": SAME_IN_SLICE1,
+        "half of a surrogate pair": SAME_IN_SLICE1,
+        "dollar sign without a name": SAME_IN_SLICE1,
+        "interpolation that is not closed before the end of the string": SAME_IN_SLICE1,
+        "fragment in a string in quotes": SAME_IN_SLICE1,
+        "expression in a string": SAME_IN_SLICE1,
+        "braces": SAME_IN_SLICE1,
+        "bracket that is not closed": SAME_IN_SLICE1,
+        "bracket without a partner": SAME_IN_SLICE1,
+        "assignment": SAME_IN_SLICE1,
+        "two arguments": SAME_IN_SLICE1,
+        "argument without a space": SAME_IN_SLICE1,
+        "reserved word as a value": SAME_IN_SLICE1,
+        "reserved word as a command": SAME_IN_SLICE1,
+        "quoted name of an argument": SAME_IN_SLICE1,
+        "optional parameter": SAME_IN_SLICE1,
+        "unknown duration unit": HEAD_IN_SLICE1,
+        "duration that ends with a number": HEAD_IN_SLICE1,
+        "parameter after values": SAME_IN_SLICE1,
+        "step after the output": SAME_IN_SLICE1,
+        "property given twice": SAME_IN_SLICE1,
+        "reserved word as a name": SAME_IN_SLICE1,
+        "description given twice": SAME_IN_SLICE1,
+        "result named match": SAME_IN_SLICE1,
+        "embed without a fill": "scenario embedding is not part of Runcil",
+        "fill in an include": "include and fills are not part of Runcil",
+        "path with an interpolation": "include is not part of Runcil",
+    },
+    "format.yaml": {
+        "types": SAME_IN_FORMAT,
+        "optional field": SAME_IN_FORMAT,
+        "comments": SAME_IN_FORMAT,
+        "compact mapping in a list": SAME_IN_FORMAT,
+        "block literal in a list": SAME_IN_FORMAT,
+        "text of a block literal": SAME_IN_FORMAT,
+        "kept line breaks": SAME_IN_FORMAT,
+        "windows line endings": SAME_IN_FORMAT,
+        "no final line break": SAME_IN_FORMAT,
+        "pipeline on several lines": SAME_IN_FORMAT,
+        "pipeline in a compact mapping": SAME_IN_FORMAT,
+        "pipeline in a command": SAME_IN_FORMAT,
+        "empty lines": HEAD_IN_SLICE1,
+        "pipeline on one line": HEAD_IN_FORMAT,
+        "spaces": "format.yaml has the same source; format.md puts when on the line of the head (section 9.2)",
+        "comments in brackets": "format.yaml has the same source; format.md puts each element on its own line (section 6)",
+    },
+}
+
+
+def note_cases(text, notes):
+    """Put a comment line before each named case."""
+    for name, note in notes.items():
+        text = replace(text, f"  - name: {name}\n", f"  # {note}\n  - name: {name}\n")
+    return text
+
+
+# The cases that need a construct of a later part of gdx.md (language.md,
+# section 1, scope). The sections are those of gdx.md, which language.md keeps.
+LATER_ARGS = "Needs args, a later part (section 13.15)."
+LATER_GROUPS = "Needs groups, a later part (section 15.1)."
+LATER_SENSITIVE = "Needs sensitive, a later part (section 24.3)."
+LATER_SESSIONS = "Needs sessions, a later part (chapter 25)."
+LATER_SYNTAX = {
+    "accepted.yaml": {
+        "structural words as arguments": LATER_ARGS,
+        "membership inside repetition": "Needs each, a later part (section 14.2).",
+        "handler and hooks hold values": "Needs handlers and hooks, a later part (sections 27.1 and 27.3).",
+        "session without settings": LATER_SESSIONS,
+        "sensitive results": LATER_SENSITIVE,
+        "sensitive as an ordinary argument": LATER_ARGS,
+    },
+    "errors.yaml": {
+        "unknown property of a group": LATER_GROUPS,
+        "group without steps": LATER_GROUPS,
+        "limit without repetition": "Needs concurrency, a later part (section 15.4).",
+        "description of a group": LATER_GROUPS,
+        "session without a type": LATER_SESSIONS,
+        "sensitive given twice": LATER_SENSITIVE,
+        "sensitive with a block": LATER_SENSITIVE,
+        "sensitive with a text block": LATER_SENSITIVE,
+        "sensitive on a group": LATER_SENSITIVE + " Needs groups (section 15.1).",
+    },
+}
+
+SYNTAX_HEADER = (
+    "# The heads of operations are not checked in this stage. A comment before a\n"
+    "# case names the construct of a later part that the case needs.\n"
+)
+
+
+def edit_syntax_accepted(text, read):
+    text = drop_cases(text, DROPPED_SYNTAX["accepted.yaml"])
+    text = note_cases(text, LATER_SYNTAX["accepted.yaml"])
+    text = replace(text, "# Sources that an implementation must accept.\n",
+                   "# Sources that an implementation must accept.\n" + SYNTAX_HEADER)
+    # A value named match is RCL1205 (language.md, section 33.15). The case
+    # keeps match as the name of a field.
+    text = replace(text, "      values:\n          match: 1\n          b: x.match\n",
+                   "      values:\n          a:\n              match: 1\n          b: x.match\n")
+    # Include, embedding and slots are not part of Runcil (design/spec-review.md,
+    # section 5.3). The cases keep their other invocations.
+    text = cut(text, "\n      include \"./b.gdx\":\n", "  # " + LATER_SENSITIVE + "\n  - name: sensitive results\n")
+    text = cut(text, "\n      include \"c.gdx\":\n", "  # " + LATER_ARGS + "\n  - name: sensitive as an ordinary argument\n")
+    text = cut(text, "      slot s:\n", "      a:\n          args:\n")
+    return text
+
+
+def edit_syntax_errors(text, read):
+    text = drop_cases(text, DROPPED_SYNTAX["errors.yaml"])
+    text = note_cases(text, LATER_SYNTAX["errors.yaml"])
+    text = replace(
+        text, "cases:\n  # Text\n\n",
+        "# Sources that an implementation must reject, with the code and the position\n"
+        "# of the first error.\n" + SYNTAX_HEADER + "cases:\n")
+    text = replace(text, "\n  # Characters and brackets\n", "")
+    text = replace(text, "  # Selection, descriptions and sessions (draft 3)\n",
+                   "  # Selection, descriptions and sessions\n")
+    text = replace(text, "  # Sensitive results (gdx.md, section 34.16)\n", "  # Sensitive results\n")
+    # A line that starts with |> and does not continue a pipeline is RCL1101
+    # (language.md, section 9.1, and section 33.14, rule 11).
+    text = replace(text, "          |> trim\n    error: {code: GDX1002, at: \"3:5\"}\n",
+                   "          |> trim\n    error: {code: GDX1101, at: \"3:5\"}\n")
+    text = replace(text, "          |> trim\n    error: {code: GDX1002, at: \"5:5\"}\n",
+                   "          |> trim\n    error: {code: GDX1101, at: \"5:5\"}\n")
+    return text
+
+
+def edit_syntax_format(text, read):
+    text = drop_cases(text, DROPPED_SYNTAX["format.yaml"])
+    text = replace(text, "# Sources and their canonical text.\n",
+                   "# Sources and their canonical text. format.yaml has a case for each rule\n"
+                   "# of format.md.\n")
+    # A description that is a string literal is printed as a caption
+    # (format.md, section 9.1), and a case with a caption keeps its block
+    # (section 9.8).
+    text = replace(text,
+                   "          \"a\", -1:\n              b:\n                  description: \"c\"\n",
+                   "          \"a\", -1:\n              \"c\"\n              b\n")
+    return text
+
+
 TOOL_STAGE = """\
 ## Cases of the `tool` stage
 
@@ -525,6 +712,9 @@ def edit_conformance_readme(text, read):
 # (source in godexer, destination here, edit)
 MOVES = [
     ("spec/portability.md", "spec/values.md", edit_values),
+    ("spec/conformance/syntax/accepted.yaml", "conformance/syntax/accepted.yaml", edit_syntax_accepted),
+    ("spec/conformance/syntax/errors.yaml", "conformance/syntax/errors.yaml", edit_syntax_errors),
+    ("spec/conformance/syntax/format.yaml", "conformance/syntax/canonical.yaml", edit_syntax_format),
     ("spec/diagnostics.yaml", "spec/diagnostics.yaml", edit_diagnostics),
     ("spec/conformance/README.md", "conformance/README.md", edit_conformance_readme),
     ("spec/operations.md", "spec/operations.md", edit_operations),
