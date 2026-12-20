@@ -1,0 +1,103 @@
+# Keys of a map (language.md, section 11.2): a string literal, a name or an
+# expression in parentheses, evaluated in the order of the source. A typed
+# construction of a map type (section 4.4) builds the maps.
+cases:
+  - name: key with an insertion
+    source: |
+      param stage: string
+
+      values:
+          labels: map[string]
+              "stage_$stage": "1"
+              "tier": "web"
+
+      output: labels
+    args: {stage: "prod"}
+    output: {$map: {stage_prod: "1", tier: "web"}}
+  - name: key from a name
+    source: |
+      param variable: string
+
+      values:
+          labels: map[string]
+              variable: "1"
+
+      output: labels
+    args: {variable: "owner"}
+    output: {$map: {owner: "1"}}
+  - name: key from an expression in parentheses
+    source: |
+      param stage: string
+
+      values:
+          server: name: "web01"
+          labels: map[string]
+              (stage + "_DIR"): "/srv"
+              (server.name): "2"
+
+      output: labels
+    args: {stage: "prod"}
+    output: {$map: {prod_DIR: "/srv", web01: "2"}}
+  - name: name and string with the same text are different keys
+    source: |
+      param name: string
+
+      values:
+          labels: map[string]
+              name: "1"
+              "name": "2"
+
+      output: labels
+    args: {name: "owner"}
+    output: {$map: {owner: "1", name: "2"}}
+  - name: dotted key in a map is two names
+    source: |
+      param group: string
+      param role: string
+
+      values:
+          groups: map[map[string]]
+              group.role: "web"
+
+      output: groups
+    args: {group: "frontend", role: "owner"}
+    output: {$map: {frontend: {$map: {owner: "web"}}}}
+  - name: two names that are equal when the scenario runs
+    source: |
+      param first: string
+      param second: string
+
+      values:
+          labels: map[string]
+              first: "1"
+              second: "2"
+
+      output: labels
+    args: {first: "a", second: "a"}
+    error: {code: RCL4007, at: "7:9"}
+  - name: name that equals a string key when the scenario runs
+    source: |
+      param name: string
+
+      values:
+          labels: map[string]
+              "a": "1"
+              name: "2"
+
+      output: labels
+    args: {name: "a"}
+    error: {code: RCL4007, at: "6:9"}
+  - name: map is built after all its entries are evaluated
+    source: |
+      param first: string
+      param n: int
+
+      values:
+          counts: map[int]
+              first: 1
+              "a": 2
+              "b": 10 / n
+
+      output: counts
+    args: {first: "a", n: 0}
+    error: {code: RCL4002, at: "8:17"}

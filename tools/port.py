@@ -338,7 +338,33 @@ def edit_diagnostics(text, read):
         "# GDX6xxx  external data\n"
         "# GDX7xxx  advice: reported by a linter, never an error\n"
         "#\n"
-        "# The ranges 3xxx, 8xxx and 9xxx are not used.\n",
+        "# The ranges 3xxx, 8xxx and 9xxx are not used.\n"
+        "#\n"
+        "# The check, not the parser, reports GDX1204 for a key of a block of\n"
+        "# fields, because only the expected type says whether the block is a map\n"
+        "# (language.md, section 11.2).\n",
+    )
+    # A key of a map is an expression (design/spec-review.md, section 5.2,
+    # keys of a map). A key that names a field stays static, and two keys of
+    # a map can be equal at run time.
+    text = replace(
+        text,
+        "  title: >-\n"
+        "    A string that must be known before execution contains an interpolation: a\n"
+        "    path, a key, the name of a test or a pattern of a match\n"
+        "  at: the string\n",
+        "  title: >-\n"
+        "    A string that must be known before execution contains an interpolation,\n"
+        "    or a key that names a field is in parentheses: a path, a key that names a\n"
+        "    field, the name of a test or a pattern of a match\n"
+        "  at: the string; for a key in parentheses, the opening parenthesis\n",
+    )
+    text = replace(
+        text,
+        "  title: A computed map has two entries with the same key\n"
+        "  at: the word \"collect\"\n",
+        "  title: A computed map has two entries with the same key\n"
+        "  at: the word \"collect\", or the second of two equal keys of a block\n",
     )
     text = replace(
         text,
@@ -896,7 +922,7 @@ ENCODING_FUNCTIONS = """\
 """
 
 
-def edit_evaluate(outputs=0, note=None):
+def edit_evaluate(outputs=0, note=None, edits=()):
     """The edit of a file of evaluate cases.
 
     outputs: the number of sources that declare "outputs:". Each becomes
@@ -909,12 +935,17 @@ def edit_evaluate(outputs=0, note=None):
     note: a comment for the end of the first comment of the file. It names
     the constructs of later parts that some cases need (language.md,
     "Scope of this part").
+
+    edits: replacements (old, new, count) of the file, each of which must
+    match count times.
     """
 
     def edit(text, read):
         text, count = re.subn(r"^      outputs:$", "      output:", text, flags=re.MULTILINE)
         if count != outputs:
             raise PortError(f"expected {outputs} sources with outputs, found {count}")
+        for old, new, times in edits:
+            text = replace(text, old, new, times)
         if note:
             first = text[:text.index("\n") + 1]
             text = replace(text, first, first + note)
@@ -922,6 +953,34 @@ def edit_evaluate(outputs=0, note=None):
 
     return edit
 
+
+# A key of a map is a string in quotes; a name without quotes is a name of
+# the program (design/spec-review.md, section 5.2, keys of a map). These are
+# the blocks of the evaluate cases of GDX that build a map.
+MAP_KEYS_COLLECTIONS = [
+    ("          a: map[int]\n"
+     "              x: 1\n"
+     "              y: 2\n"
+     "          b: map[int]\n"
+     "              y: 3\n",
+     "          a: map[int]\n"
+     "              \"x\": 1\n"
+     "              \"y\": 2\n"
+     "          b: map[int]\n"
+     "              \"y\": 3\n", 1),
+    ("          values: map[string]\n"
+     "              other: \"y\"\n",
+     "          values: map[string]\n"
+     "              \"other\": \"y\"\n", 1),
+]
+MAP_KEYS_DOCUMENTS = [
+    ("              labels:\n"
+     "                  b: \"2\"\n"
+     "                  a: \"1\"\n",
+     "              labels:\n"
+     "                  \"b\": \"2\"\n"
+     "                  \"a\": \"1\"\n", 4),
+]
 
 # (source in godexer, destination here, edit)
 MOVES = [
@@ -939,9 +998,10 @@ MOVES = [
     ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
      edit_evaluate(outputs=11,
                    note="# The case \"forwarding\" uses forward, whose meaning comes with a later part\n"
-                        "# (gdx.md, section 18.7).\n")),
+                        "# (gdx.md, section 18.7).\n",
+                   edits=MAP_KEYS_COLLECTIONS)),
     ("spec/conformance/evaluate/documents.yaml", "conformance/evaluate/documents.yaml",
-     edit_evaluate()),
+     edit_evaluate(edits=MAP_KEYS_DOCUMENTS)),
     ("spec/conformance/evaluate/operators.yaml", "conformance/evaluate/operators.yaml",
      edit_evaluate()),
     ("spec/conformance/evaluate/regex.yaml", "conformance/evaluate/regex.yaml",

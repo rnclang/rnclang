@@ -31,12 +31,12 @@ cases:
   # S2: properties on the line
   - name: dotted key on the line of the head
     source: |
-      exec "make install": env.PREFIX: "/opt/app", workdir: "/opt"
+      deploy "app": config.port: 22, workdir: "/opt"
   - name: dotted key in a block of fields on a line
     source: |
-      exec "a":
-          env: A.B: "1"
-    error: {code: RCL1101, at: "2:11"}
+      deploy "app":
+          config: server.port: 22
+    error: {code: RCL1101, at: "2:19"}
   - name: block literal on the line of the head
     source: |
       message: text: |
@@ -46,25 +46,56 @@ cases:
   # S3: dotted keys
   - name: dotted keys in the block of an invocation
     source: |
-      exec "make install":
-          env.PREFIX: "/opt/app"
-          env.JOBS: "4"
+      deploy "app":
+          config.host: "web01"
+          config.port: 22
           workdir: "/opt"
   - name: dotted keys with the same first part are printed as one block
     source: |
-      exec "make install":
-          env.PREFIX: "/opt/app"
-          env.JOBS: "4"
+      deploy "app":
+          config.host: "web01"
+          config.port: 22
     formatted: |
-      exec "make install":
-          env: PREFIX: "/opt/app", JOBS: "4"
+      deploy "app":
+          config: host: "web01", port: 22
   - name: block with one entry goes on the line of the head
+    source: |
+      deploy "app":
+          config:
+              port: 22
+    formatted: |
+      deploy "app": config.port: 22
+  - name: block with one entry on the line of its key becomes a dotted key
+    source: |
+      deploy "app":
+          config: port: 22
+          workdir: "/opt/app"
+    formatted: |
+      deploy "app": config.port: 22, workdir: "/opt/app"
+  - name: block of a map with one name as its key becomes a dotted key
     source: |
       exec "make install":
           env:
-              PREFIX: "/opt/app"
+              name: "/opt/app"
     formatted: |
-      exec "make install": env.PREFIX: "/opt/app"
+      exec "make install": env.name: "/opt/app"
+  - name: dotted key into a map is printed as it is written
+    source: |
+      exec "make install": env.name: "/opt/app"
+    formatted: |
+      exec "make install": env.name: "/opt/app"
+  - name: dotted key in a block of a map is printed as it is written
+    source: |
+      values:
+          groups: map[map[string]]
+              web.role: "frontend"
+              "db":
+                  "role": "backend"
+    formatted: |
+      values:
+          groups: map[map[string]]
+              web.role: "frontend"
+              "db": "role": "backend"
   - name: blocks with one entry become one dotted key
     source: |
       deploy "app":
@@ -109,33 +140,46 @@ cases:
               "my.var": "1"
     formatted: |
       exec "a":
+          env: "my.var": "1"
+  - name: key in parentheses is not split
+    source: |
+      exec "a":
           env:
-              "my.var": "1"
+              (server.name): "1"
+    formatted: |
+      exec "a":
+          env: (server.name): "1"
   - name: block with a comment keeps its block
     source: |
       exec "a":
           env:
               # The build reads A.
-              A: "1"
+              "A": "1"
     formatted: |
       exec "a":
           env:
               # The build reads A.
-              A: "1"
+              "A": "1"
   - name: dotted keys separated by another entry
     source: |
-      exec "make install":
-          env.A: "1"
+      deploy "app":
+          config.host: "web01"
           workdir: "/opt"
-          env.B: "2"
+          config.port: 22
     error: {code: RCL1201, at: "4:5"}
   - name: key and dotted key with the same first part
     source: |
-      exec "a":
-          env:
-              A: "1"
-          env.B: "2"
+      deploy "app":
+          config:
+              host: "web01"
+          config.port: 22
     error: {code: RCL1201, at: "4:5"}
+  - name: key in quotes and dotted key with the same text
+    source: |
+      values:
+          settings:
+              "server": "web01"
+              server.port: 22
   - name: dotted key in values
     source: |
       values:

@@ -5,17 +5,23 @@ cases:
   # S3: dotted keys
   - name: key that two dotted keys repeat
     source: |
+      param name: string
+
       exec "a":
-          env.A: "1"
-          env.A: "2"
-    error: {code: RCL2204, at: "3:9"}
+          env.name: "1"
+          env.name: "2"
+    error: {code: RCL2204, at: "5:9"}
+  - name: dotted key into a map with a name that is not declared
+    source: |
+      exec "make install": env.PREFIX: "/opt/app"
+    error: {code: RCL2001, at: "1:26"}
 
   # S6: defaults
   - name: defaults for an operation
     source: |
       defaults for exec:
           workdir: "/opt/app"
-          env.LANG: "C"
+          env: "LANG": "C"
 
       exec "make"
       exec "make install": workdir: "/srv"

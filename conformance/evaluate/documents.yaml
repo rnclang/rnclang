@@ -21,8 +21,8 @@ cases:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:
-                  b: "2"
-                  a: "1"
+                  "b": "2"
+                  "a": "1"
               checks:
                   - path: "/health"
                     interval: 90s
@@ -49,8 +49,8 @@ cases:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:
-                  b: "2"
-                  a: "1"
+                  "b": "2"
+                  "a": "1"
               checks:
                   - path: "/health"
                     interval: 90s
@@ -77,8 +77,8 @@ cases:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:
-                  b: "2"
-                  a: "1"
+                  "b": "2"
+                  "a": "1"
               checks:
                   - path: "/health"
                     interval: 90s
@@ -577,8 +577,8 @@ cases:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:
-                  b: "2"
-                  a: "1"
+                  "b": "2"
+                  "a": "1"
               checks:
                   - path: "/health"
                     interval: 90s

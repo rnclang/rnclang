@@ -10,7 +10,7 @@ The canonical text is normative: two conforming formatters print the same text f
 2. The formatter needs the syntax only. It formats a file that does not pass the check. A file with a syntax error has no canonical text: the formatter reports the error and prints nothing for that file.
 3. Formatting changes no meaning. The canonical text has the same syntax tree as the source once the short forms are turned into their canonical forms ([language.md](language.md), section 39.1). It has the same comments, in the same order.
 4. A formatted text is not changed by formatting. Formatting the canonical text gives the same text, byte for byte.
-5. The formatter changes white space, and it chooses between a short form and its canonical form where section 9 says so. It changes nothing else: no literal, no name, and not the order of declarations, steps, properties, entries, elements and comments.
+5. The formatter changes white space, and it chooses between a short form and its canonical form where section 9 says so. It changes nothing else: no literal, no name, no key, and not the order of declarations, steps, properties, entries, elements and comments. A key keeps its quotes and its parentheses.
 
 The rules below hold for a `.rcl` file. The formatter does not change a template file (`.rclt`): it is text with insertions ([language.md](language.md), section 22.6).
 
@@ -107,18 +107,20 @@ Otherwise the invocation is printed as a block, with one property on each line. 
 
 - A `values` block is printed on the line of `values` when it has one to three entries, each can stand on a line, and the line is at most 100 columns long.
 - A nested block of fields, which is the value of a key in a block or of an argument, is printed on the line of its key when it has two or three entries, each can stand on a line, and the line is at most 100 columns long.
-- A block of fields with one entry is printed as a dotted key where section 9.4 allows it. Otherwise it is a block.
+- A nested block of fields with one entry is printed as a dotted key where section 9.4 allows it.
+- A nested block of fields with one entry whose key is in quotes or in parentheses has no dotted form. It is printed on the line of its key when the entry can stand on a line and the line is at most 100 columns long: `env: "PREFIX": "/opt/app"`.
+- Any other block of fields with one entry is a block.
 - A block that holds a comment line is printed as a block. So is every block that the rules above do not put on a line.
 
 ## 9.4. S3: Dotted keys
 
 A key whose value is a block of fields with exactly one entry is printed as a dotted key `a.b` when all of these hold:
 
-- Both keys are identifiers. A key in quotes, such as `"my.var"`, has no dotted form.
+- Both keys are identifiers. A key in quotes or in parentheses, such as `"my.var"` or `(dir + "/bin")`, has no dotted form.
 - A dotted key can stand at that place ([language.md](language.md), section 39.4): in a block of fields, among the properties of an invocation, or among the entries of `defaults`; not as a key of `values`.
 - The block holds no comment.
 
-The rule applies again to the value of the entry, so a chain of such blocks is one key: `config.server.port: 22`. A typed construction and an element of a list are not such blocks. Several dotted keys with the same first part in the source become one block, which is printed by section 9.3.
+The rule needs no types: a dotted key is nesting and nothing else, also in a map ([language.md](language.md), section 39.4). The rule applies again to the value of the entry, so a chain of such blocks is one key: `config.server.port: 22`. A typed construction and an element of a list are not such blocks. Several dotted keys with the same first part in the source become one block, which is printed by section 9.3.
 
 ## 9.5. S4: The prefix `target.`
 

@@ -428,17 +428,17 @@ cases:
 
       exec "make install":
           env:
-              PREFIX: "/opt/app"
-              APP_ENV: environment
+              "PREFIX": "/opt/app"
+              "APP_ENV": environment
           workdir: "/srv/app"
     args: {environment: "production"}
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app", APP_ENV: "production"}, workdir: "/srv/app"}
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app", APP_ENV: "production"}}, workdir: "/srv/app"}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     calls:
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {PREFIX: "/opt/app", APP_ENV: "production"}, workdir: "/srv/app"}
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app", APP_ENV: "production"}}, workdir: "/srv/app"}
