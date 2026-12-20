@@ -3168,7 +3168,7 @@ A test compares the result of a template with an expected text or expected data.
 - The result and the expected value are compared as `==` compares them. A test whose template or expected value cannot be evaluated has failed.
 - Two tests of one file cannot have the same name (`RCL2006`, at the second name).
 
-The check of a scenario checks its tests, but does not run them. A run of the scenario does not run them either, and a program that a tool builds does not contain them. A tool has its own command for tests; a later part of [tool.md](tool.md) defines it.
+The check of a scenario checks its tests, but does not run them. A run of the scenario does not run them either, and a program that a tool builds does not contain them. The built-in [test command](tool.md#test) runs the tests of the selected files.
 
 ---
 

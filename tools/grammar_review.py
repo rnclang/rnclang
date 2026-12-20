@@ -16,7 +16,7 @@ its own.
 The sources are:
 
 - the sources and canonical texts of the syntax cases without an error;
-- the sources and the .rcl and .rclt files of the check cases;
+- the sources and the .rcl and .rclt files of the check and test cases;
 - the fenced rcl blocks of the Markdown files of spec/, std/ and
   conformance/.
 
@@ -776,7 +776,7 @@ def case_sources(root):
     kind is "file" for a scenario and "template" for a template file.
     required is false for a case of a later part, which this grammar need
     not accept."""
-    for stage in ("syntax", "check"):
+    for stage in ("syntax", "check", "test"):
         for path in sorted((root / "conformance" / stage).glob("*.yaml")):
             later = later_cases(path.read_text(encoding="utf-8"))
             for case in load(path)[0]["cases"]:
@@ -792,6 +792,10 @@ def case_sources(root):
                 if "source" in case:
                     yield label, "file", case["source"], required
                 for file, source in sorted(case.get("files", {}).items()):
+                    error = case.get("error", {})
+                    if (stage == "test" and error.get("code", "").startswith("RCL1")
+                            and file == error.get("file", "main.rcl")):
+                        continue
                     kind = FILE_KINDS.get(Path(file).suffix)
                     if kind:
                         yield f"{label} ({file})", kind, source, required

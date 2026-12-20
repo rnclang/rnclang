@@ -2,13 +2,13 @@
 
 This document is normative for tools. It belongs to [language.md](language.md), language version 1.
 
-A tool checks, formats and runs scenarios. This document defines the commands that every tool has, and the command line that a scenario has by its parameters.
+A tool checks, formats, tests and runs scenarios. This document defines the commands that every tool has, and the command line that a scenario has by its parameters.
 
 A scenario declares its parameters with a name, a type, an optional default and a documentation comment. That is all a command line needs. The options of the command line follow from these declarations, so that `run` and a program that a tool builds from the scenario accept the same arguments and print the same help, with no extra work by the author.
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. Later parts add secrets, dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. Later parts add secrets, dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
 
 ## Commands
 
@@ -17,6 +17,7 @@ In the forms below, `tool` stands for the name of the command of a tool, `scenar
 ```text
 tool run [options of run] scenario.rcl [arguments of the scenario]
 tool check path...
+tool test [path...]
 tool fmt path...
 tool fmt --check path...
 tool fmt --diff path...
@@ -48,6 +49,16 @@ A program that a tool builds from a scenario accepts the arguments that `run` ac
 - It reports errors only. Advice, the codes `RCL7xxx`, is for a linter.
 
 The exit status is 0 if no file has an error, and 3 if one has. With several files, the exit status is the greatest status that one of them gives.
+
+### test
+
+`test` is a built-in command. It runs the `test` declarations of [language.md](language.md#228-template-tests), section 22.8. For example, `tool test` runs the tests below the working directory. `tool test web.rcl db.rcl` selects just those two files.
+
+- A path names a file or directory as for `check`. With no path, the path is `.`. A file selected by several paths contributes its tests only once.
+- The tool checks all selected files and their imports before it runs a test. It reports errors as `check` does. A file that is only imported contributes no tests. If the command line is invalid or a file cannot be read, the status is 2. A syntax or check error gives status 3. In either case no test runs.
+- The command runs each selected test once. It needs no arguments of the scenario and runs no step of the scenario. It does not evaluate the output of the scenario.
+- A comparison that is false or an error evaluating the input, the template or the expected value fails that test. The tool continues with the remaining tests. It reports every failure on standard error with the file, the position of the `test` keyword as `file:line:column`, and the test name. For an evaluation error it also reports the diagnostic with its own code and position.
+- The status is 1 if any test failed and 0 otherwise, including when there are no tests.
 
 ### fmt
 
@@ -224,8 +235,8 @@ A run that fails or is canceled can leave handlers that were notified and did no
 
 | Status | Meaning |
 |---|---|
-| 0 | The command did its work: the run succeeded, the check found no error, or the formatter is done. Help or a version was printed. A dry run came to its end |
-| 1 | The scenario ran and failed, or the run was canceled. `fmt --check` found a file that would change. A dry run failed or was canceled |
+| 0 | The run succeeded, the check found no error, all tests passed, or the formatter is done. Help or a version was printed. A dry run came to its end |
+| 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled |
 | 2 | The command line or the arguments are not valid, or a file that the command needs cannot be read. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
 | 4 | A dry run with `--exit-code` came to its end, and work is left |

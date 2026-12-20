@@ -1,0 +1,16 @@
+# A normal program has no test code (language.md, section 22.8).
+cases:
+  - name: a failing test is not part of the scenario
+    source: |
+      template greeting:
+          text: "Hello"
+
+      test "wrong expectation":
+          template: greeting
+          expect: "Hi"
+
+      output: 42
+    world: []
+    status: success
+    output: 42
+    calls: []
