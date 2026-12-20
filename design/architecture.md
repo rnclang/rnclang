@@ -124,7 +124,7 @@ The `file` lines are sorted by path. A path has no space and no `..`.
 5. Rename `rnclang/`, if it exists, to `rnclang.old/`, rename `rnclang.new/` to `rnclang/`, and remove `rnclang.old/`. One rename cannot replace a directory that has files.
 
 - Steps 2 to 5 hold an exclusive lock on the file `rnclang.lock` next to `rnclang/` (`std::fs::File::lock`). A second process waits, then finds the directory complete in step 2.
-- A process that dies leaves at most `rnclang.new/` or `rnclang.old/`, and the next call removes them first. If it died between the two renames, `rnclang/` is missing, and the next call fills it again.
+- A process that dies leaves at most `rnclang.new/` or `rnclang.old/`. If it died between the two renames, `rnclang/` is missing: the next call first renames `rnclang.old/` back and then verifies it as usual. Otherwise the next call removes the leftovers first.
 - `.gitignore` lists `/rnclang/`, `/rnclang.new/`, `/rnclang.old/` and `/rnclang.lock`.
 - With `RUNCIL_OFFLINE=1` or `CARGO_NET_OFFLINE=true`, step 3 does not download. It fails and names the commit, the address and `RUNCIL_SPEC_DIR`. A machine without a network therefore builds if `rnclang/` is complete or the cache has the archive.
 - `curl` and `tar` are on every developer machine and CI runner. A user of `runcil` never needs them: a released `runcil` has the data inside.
@@ -133,7 +133,7 @@ The `file` lines are sorted by path. A path has no space and no `..`.
 
 | Who | How |
 |---|---|
-| A build script | `rcl_spec::for_build()`. It finds the root of the repository from `CARGO_MANIFEST_DIR`, calls `ensure`, tells cargo to run the script again when `spec.lock` or `rnclang/.pin` changes, or, with `RUNCIL_SPEC_DIR`, when the variable or any file below its directory changes, and returns the directory. So `cargo build` in a new clone downloads the files by itself |
+| A build script | `rcl_spec::for_build()`. It finds the root of the repository from `CARGO_MANIFEST_DIR`, calls `ensure`, tells cargo to run the script again when `spec.lock` or `rnclang/.pin` changes, when a file below `rnclang/` changes, so that the next build restores it, or, with `RUNCIL_SPEC_DIR`, when the variable or any file below its directory changes, and returns the directory. So `cargo build` in a new clone downloads the files by itself |
 | A test, the conformance harness | `rcl_spec::dir()`, the same at run time |
 | A person, an editor, an agent | The directory `rnclang/` in the working tree, after the first build or after `cargo xtask spec` |
 | CI | `cargo xtask spec` as a step of its own, before the build, so that a failed download is a clear failure. The checkout has no submodules |
@@ -232,7 +232,7 @@ A program in the cache holds the literals of a scenario, as every built program 
 | What | How it reaches the program |
 |---|---|
 | The arguments of the scenario | They are the arguments of the program. A built program has the command line that the parameters of its scenario declare (`spec/tool.md`) |
-| Options of the tool that a program also has: `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--args-file`, `--secret-env`, `--secret-file`, `--inventory`, `--limit`, `--history`, `--no-history` | `runcil` puts them before the arguments of the scenario |
+| Options of the tool that a program also has: `--dry-run`, `--exit-code`, `--events`, `--verbose`, `--args-file`, `--secret-env`, `--secret-file`, `--inventory`, `--limit`, `--forks`, `--max-failures`, `--run-handlers`, `--history`, `--no-history` | `runcil` puts them before the arguments of the scenario |
 | Options that only `runcil` has: `--project-root`, the size limits, `--no-cache`, `--offline`, `--link` | `runcil` uses them and does not pass them on |
 | The name in the help text | The first element of the arguments is `runcil run <path>`. The program prints it in its usage line |
 | Standard input, output and error, the terminal, the working directory, the environment | Inherited. The process is the same |
@@ -401,7 +401,7 @@ A value is 16 bytes: a tag word and a payload word. Generated code treats it as 
 | 3 | `int` | The integer |
 | 4 | `float` | The bits of the double |
 | 5 | `duration` | Nanoseconds |
-| 6 | `datetime` | Seconds since 1970; the nanoseconds stand in the tag word |
+| 6 | `datetime` | Seconds since 1970; the nanoseconds stand in bits 32 to 63 of the tag word |
 | 7 | `string` | A pointer |
 | 8 | `bytes` | A pointer |
 | 9 | List | A pointer |
@@ -457,7 +457,7 @@ The first tables were written for slice 1, in `docs/abi.md` of the runtime: `rcl
 
 | Rule | Reason |
 |---|---|
-| `abi.json` describes every table: its name, and the names of its fields in their order, each marked as required or optional. It gives the numbers of the step kinds. `rcl-llvm` builds a table by the names of its fields. A field that it does not know is an error of the build | A call with wrong types fails in `llvm-as`. A table is an array of words, and nothing checks it. Without this rule a changed layout is a crash in a program |
+| `abi.json` describes every table: its name, and the names of its fields in their order, each marked as required or optional. A field is optional when all bits zero is a valid value for it, meaning none or absent; `table!` marks it so. It gives the numbers of the step kinds. `rcl-llvm` builds a table by the names of its fields. A field that it does not know is an error of the build | A call with wrong types fails in `llvm-as`. A table is an array of words, and nothing checks it. Without this rule a changed layout is a crash in a program |
 | `abi.json` lists every operation: its symbol, its contract name, its argument names, and the fields of its result in their order, with and without an output. `abi.ll` declares the data symbols, such as `rcl_op_exec`, with the types that they have in the bitcode | The generator names arguments by contract and reads result fields by index. Both now come from the pack, so they cannot disagree with the runtime |
 | `rcl-llvm` compares the operations, arguments and result fields of the plan with those of `abi.json`. A name that the pack does not know is an error of the build | `runcil` and the runtime pin the specification separately (section 2.3). A difference must stop a build, not a program when it starts |
 | An operation is a data symbol. Generated code takes its address and never reads it | What the symbol holds is the business of the runtime |
@@ -696,6 +696,7 @@ The first rules:
 | `RCL7012` | `local.` in a group that has `on` | Check |
 | `RCL7013` | A name is not in camel case | Tree |
 | `RCL7014` | An operation or an argument that its contract marks as deprecated | Check |
+| `RCL7015` | A process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`: a second run does the same again | Check |
 
 The codes and their meanings are data in `spec/diagnostics.yaml`. A tool need not report them.
 
@@ -728,14 +729,14 @@ A template test renders a template and compares the result with an expected valu
 | A resumed run: `--resume`, a journal of steps, the rules for continuing a run with a scenario that changed | The owner's decision. Operations describe a state, so a second run skips what the first one did. A resume needs digests of the program, rules for a step with an unknown outcome and for two resumes at once, about 500 lines of specification in GDX, and it refuses in the most common case: a scenario that was fixed after it failed |
 | A debugger: a debug adapter, a debug variant of every pack, a protocol between the two, and helper programs for expressions | A high cost for a tool whose scenarios are lists of steps. A dry run shows what a run would do, `--verbose` and the event stream show what it does, and `message` prints a value |
 
-Both were in the first plan. A value that must be the same in every run, such as a generated password, is kept on the machine by `random.string` with `path` ([spec-review.md](spec-review.md), section 5.4).
+Both were in the first plan. A value that must be the same in every run, such as a generated password, is kept on the machine by `random.string` with `path` ([spec-review.md](spec-review.md), section 5.4). A handler that a failed run left pending is reported, and `--run-handlers` performs it in the next run ([spec-review.md](spec-review.md), section 5.7).
 
 ### 10.3. Dry runs and the history of runs
 
 Both are done by the engine, and the engine is in the program.
 
 - `runcil run --dry-run` passes the option on. The program goes through the scenario in the dry-run mode and prints the report.
-- Every run writes a record: who ran what, where, with which arguments, how it ended, and what it changed ([runtime.md](runtime.md), section 3.4). It needs no option. The program writes it, so a built program that is started without `runcil` writes it too. `--history dir` names another directory, and `--no-history` turns the record off. `runcil run` passes both on.
+- Every run writes a record: who ran what, where, with which arguments, how it ended, and what it changed ([runtime.md](runtime.md), section 3.4). It needs no option. The record is written line by line while the run goes on, so a run that was killed leaves what it did. The program writes it, so a built program that is started without `runcil` writes it too. `--history dir` names another directory, and `--no-history` turns the record off. `runcil run` passes both on.
 - The record names the program by the names and SHA-256 digests of its source files. `rcl-llvm` writes these into the generated module, so the program knows them without the sources.
 - `runcil history` reads the records of the default place, or of a directory that it is given. `runcil` does that itself.
 

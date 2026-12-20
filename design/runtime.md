@@ -18,7 +18,8 @@ Facts that were measured are marked **Measured**.
 | 6 | Operations, functions and session types are reached by symbol, never through a table of names. A program holds only what its scenario uses |
 | 7 | The composed operations are not in the runtime. They are Runcil modules in `std/` of the specification repository |
 | 8 | A local-only program stays below 1.5 MB, one with network steps below 2.7 MB, and one with SSH below 3.5 MB. CI enforces the limits. A program pays only for what its scenario uses |
-| 9 | Every run writes a record of what it did to a default place. Nothing continues from a record: a run that failed is run again |
+| 9 | Every run writes a record of what it did to a default place, line by line while it goes on. Nothing continues from a record: a run that failed is run again |
+| 10 | Nothing waits forever. Every operation has a deadline by default, a connection is opened with three tries of 30 seconds each, and a process on another machine is ended when its deadline passes |
 
 ## 2. The repository
 
@@ -106,7 +107,14 @@ Everything that differs between a run and a dry run is in one place, the mode. I
 
 The Go engine had about 22 branches for dry runs in its main state machine. Here the state machine asks the mode and has no branch of its own. The first design had a third case, the resumed run. The owner dropped it ([architecture.md](architecture.md), section 10.2).
 
-A try can still end with the outcome `unknown` inside a run: after a deadline, a cancellation or a lost connection. The policies need this. Such a try is not tried again unless `recovery` says so (`execution.md`, section 3.2).
+A try can still end with the outcome `unknown` inside a run: after a deadline, a cancellation or a lost connection. The engine decides from the outcome whether a failed try is tried again, and the author gives only the number of tries and the wait ([spec-review.md](spec-review.md), section 5.7):
+
+| Outcome of the failed try | Tried again, if tries are left |
+|---|---|
+| `notStarted`, `completed` | Yes |
+| `unknown` | Only if the operation is safe to repeat: its contract says so, it is `readOnly` or a `probe`, or it has `creates` or `removes` |
+
+The wait between two tries is `delay`, always the same. The first design had four more policies for this (`backoff`, `maxDelay`, `retryOn`, `recovery`); they are gone.
 
 ### 3.3. Operations
 
@@ -124,18 +132,24 @@ Decision, by the owner: every run writes a record, without an option. It is an a
 |---|---|
 | The place | The directory that `--history` or `RUNCIL_HISTORY` names. Otherwise `$XDG_STATE_HOME/runcil/history`. Otherwise, for root, `/var/lib/runcil/history` on Linux and `/var/db/runcil/history` on macOS; for every other user, `~/.local/state/runcil/history` |
 | Turning it off | `--no-history`, or `RUNCIL_HISTORY=off` |
-| The file | One JSON file for each run, named by its start time and its id. Only the owner can enter the directory and read a file |
-| When | Once when the run starts, with the status `running`, and once when it ends, with a rename. A run that is killed leaves `running` |
-| What | The id; the program, with the digests of its sources; the arguments, as events show them; the user and the machine; the times; the status and the exit status; the machines that were worked on; the count of steps by status; and one entry for each step that changed something: position, description, operation, machine |
+| The file | One file of JSON lines for each run, named by its start time and its id. Only the owner can enter the directory and read a file |
+| When | A line is appended when it is known, with one write, while the run goes on. The file is made durable once, at the end |
+| The first line | The id; the program, with the digests of its sources; the arguments, as events show them; the user and the machine; the start time |
+| A line for a step | Each step that changed something or failed: position, description, operation, machine, status, and the code of a failure |
+| A line for a handler | Each handler that was notified and did not run, with its machine |
+| A line for a host | In a run over an inventory: the outcome of each host |
+| The last line | The status, the exit status, the end time, and the count of steps by status. A run that was killed has no last line |
 | Secrets | Redacted by the marks of the tables, as in events |
 | Old records | When a run ends, it removes the records that are older than 90 days. `RUNCIL_HISTORY_DAYS` sets another number, and 0 keeps all |
 | A dry run | Writes no record |
 | A failure to write | A warning on standard error. The exit status of the run does not change |
 
+- The record is needed most when the program that runs the scenario dies: a kill, a lack of memory, a terminal that is lost. The lines that were written are then in the file. Terraform began to save its state during an apply for this reason, in version 1.5.
+- The cost is one small write for a step that changed something. A step that changed nothing writes no line. Nothing is flushed to the disk after a line: a line survives the death of the program without that, and only a loss of power can lose the last lines.
+- The record is not a journal for a resume. It holds no result and no value, so nothing can be continued from it.
 - Root has a place of its own, so that a run under `sudo` leaves no file of root in the home of a user.
-- The entries are collected in memory and written at the end. Nothing is flushed after a step.
 - `run.id` is the id of the record, and `run.started` is its start time.
-- `runcil history` reads the directory. A run that was killed stays `running` there.
+- `runcil history` reads the directory. It shows a record without a last line as `running`, with the steps that it has.
 
 ## 4. Machines
 
@@ -173,6 +187,8 @@ Written against the operating system: `std::process`, `std::fs`, and `libc` for 
 - The answer is framed by a mark that is random for each call. Text that a login or `sudo` prints before the mark is ignored.
 - The scripts find the program in `PATH`, tell "not found" from the exit code 127, and report a failure as a record that the runtime parses. Messages of the system are never parsed.
 - A file is written with `cat` into a new file next to the target, which then takes its place with `mv`. A file is read with `cat`.
+- The bootstrap starts the script as the leader of a process group of its own (`set -m`) and reports the number of the group before the script runs. When a deadline passes or the run is canceled, the machine starts one more `sh` through its channel. It sends `TERM` to the group, and `KILL` five seconds later. The operation fails at once and does not wait for this. Closing the channel alone is not enough: a server need not end the process then.
+- The scripts use only the programs that `sessions.md`, section 5.3, lists. A test reads the scripts and fails for a program that is not on the list.
 - The scripts are text resources of the crate, with a test for each against real shells: `dash`, `bash`, and the shell of BusyBox.
 
 This design is taken from the Go engine, where it passed the run cases and tests against a real server.
@@ -200,7 +216,9 @@ How it is used:
 - One background thread runs a single-thread `tokio` runtime. It starts when the first SSH session opens. The engine stays blocking: a call sends a task to that thread and waits for its answer.
 - One connection for each session, one channel for each call. A server that refuses a channel because too many are open is asked again.
 - Login tries the key, then the agent, then the password, as `sessions.md` says. Nothing is asked on a terminal.
-- The key of the machine is always verified, against `hostKey` or against the file of known hosts. The runtime reads and writes that file itself, in the format of OpenSSH.
+- A connection is opened with up to three tries, with waits of one and three seconds. Only a machine that cannot be reached leads to a further try: a failure before the login changed nothing, so the try is always safe. A refused key or login is never tried again. There is no setting for this; the record `reconnect` of GDX is gone. Each try has the limit `connectTimeout`, 30 seconds.
+- A failure to connect says which kind it is: the name does not resolve, the machine refuses, it does not answer, the login is refused, or the key of the machine is not the expected one. For a key that differs, the message shows both fingerprints and the line of the file of known hosts.
+- The key of the machine is always verified, against `hostKey` or against the file of known hosts. The runtime reads and writes that file itself, in the format of OpenSSH. Writes are done one after the other inside the program, and under a lock on the file between programs: with many hosts, first contacts add keys at the same moment.
 - `via` opens the connection through a channel of the other session.
 - `connect` opens a channel of the kind `direct-tcpip`. The server makes the connection, so it starts from the machine, and the machine resolves the name. A server that forbids this fails the operation with `RCL5306`.
 
@@ -224,7 +242,11 @@ Rejected:
 - A `sudo` that needs a terminal is not supported. `sessions.md` requires the opposite of the machine.
 - `connect` is that of the machine below. The network of a machine is the same for all its users.
 
-### 4.6. One test matrix
+### 4.6. Not built now: one run on a machine at a time
+
+Two runs on one machine at the same time can fight over files and over the lock of the package manager. Ansible has no protection against this, and Puppet and Terraform have a lock. For Runcil it is a later issue: a lock on the target that lives as long as the session, so that a crash or a lost connection releases it, and a second run that fails at once and names the first. Until then, files are replaced in one step, and `package` waits for the lock of the package manager.
+
+### 4.7. One test matrix
 
 `local` and `posix` are two implementations of one interface. They must not drift.
 
@@ -236,7 +258,8 @@ A single set of tests describes the behavior of a machine: every call, with the 
 - The runtime searches `PATH` itself, in the environment that the process gets, as `operations.md` requires.
 - The process is the leader of a new process group.
 - Two threads read standard output and standard error to their ends. If the tool asked for it, each piece is also reported as an `output` event.
-- When the run is canceled or a deadline passes, the runtime sends `SIGTERM` to the group, waits up to five seconds, and sends `SIGKILL`. The operation fails with `RCL5004` or `RCL5003` at once and does not wait for that.
+- When the run is canceled or a deadline passes, the runtime sends `SIGTERM` to the group, waits up to five seconds, and sends `SIGKILL`. The operation fails with `RCL5004` or `RCL5003` at once and does not wait for that. A process on another machine is ended in the same way (section 4.3).
+- Every operation has a deadline, also when the scenario gives none: 10 minutes, or the default of its contract ([spec-review.md](spec-review.md), section 5.7).
 - An input from a stream is copied by a third thread, in pieces of 64 KiB.
 
 ## 6. Files, HTTP and streams
@@ -246,14 +269,19 @@ A single set of tests describes the behavior of a machine: every call, with the 
 1. Describe the target. Follow a link as `operations.md` says.
 2. If the content is a value, read the target and compare.
 3. Create a new file in the directory of the target with the mode `0o600`. Only the user of the session can read it.
-4. Write the content and flush it to the disk.
+4. Write the content.
 5. If the content was a stream, compare the two files now.
 6. Set the owner and the group, and then the final mode.
-7. Rename the new file over the target, or remove it if nothing differs.
+7. On a machine with SELinux, give the new file the label of the file that it replaces. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after step 10.
+8. If the operation has `validate`, run that command with the path of the new file as its last argument. If it fails, remove the new file and fail with `RCL5206`: the target is as it was.
+9. Flush the new file to the disk.
+10. Rename the new file over the target, or remove it if nothing differs. Then flush the directory.
+
+Steps 7 to 10 come from the problems of other tools. A file that is replaced without its label can no longer be read by its service (ansible/ansible#3412, #87285). A file such as `sudoers` or `sshd_config` that is wrong locks the operator out, so Ansible and Puppet both have a validation command. A rename without a flush can leave an empty file after a loss of power.
 
 The order of steps 3 to 6 is a security rule. A new file gets its group from the directory or from the user. With the final mode from the first moment, say `0o640`, that group could read the content before the requested group is set. The mode comes after the owner for a second reason: changing the owner clears the set-user-ID and set-group-ID bits.
 
-`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, `mv`.
+`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, `mv`, `sync` of the directory. `sync` with a path makes that file durable where the program supports it, and everything where it does not.
 
 After a failure the target is as it was, and no temporary file stays.
 
@@ -359,6 +387,7 @@ Rejected: an async engine on `tokio`. It is only 90 KB larger, so size does not 
 - A secret reaches a process through its input or its environment, and a remote machine through the input of the channel. It is never part of a command line. A test in CI runs a scenario with a secret and searches the arguments of every process that was started.
 - When a program loads its first secret, it turns off core dumps for itself.
 - Redaction in events uses the marks of the tables. The runtime does not search output for secrets.
+- The output of a process that got a value that is not public, in `env`, in `stdin` or through `expose`, is not public either, unless the step says `sensitive: false`. The checker decides this, so the marks of the tables already hold it. A failure of such a step still shows its code, its position, its machine and the exit code.
 
 Not done: locking memory against swapping. It needs privileges that an installer often does not have.
 
@@ -374,7 +403,10 @@ A run reports events to a sink. There are two.
 - On a terminal, the step that is running is shown with its elapsed time, and the line is rewritten when it ends. Without a terminal, only finished lines are written.
 - A step with `each` shows a counter: 3 of 12.
 - The text of `message` is printed as it is.
-- A failure prints the code, the position, the description, and the end of the standard error of a process, unless the result is sensitive.
+- A failure prints the code, the position, the machine, the description, and for a process the command as a list with redacted parts, the exit code and the end of both outputs, unless the result is sensitive.
+- Without a terminal, a step that runs for more than a minute prints one line each minute: the machine, the step, the time so far. A log then shows a step that hangs.
+- After a failure, the handlers that were notified and did not run are listed as pending, each with its machine (`execution.md`). A second run does not notify them again; `--run-handlers` performs every handler.
+- A run over the hosts of an inventory ends with the hosts by outcome: changed, unchanged, failed, not reached, not started. For the hosts that failed or did not start it prints the value for `--limit`.
 - The last line counts the steps by status and gives the duration.
 - Color only on a terminal, and never when `NO_COLOR` is set to a value that is not empty.
 - `--verbose` also shows the output of processes while they run.
@@ -427,9 +459,11 @@ For comparison: the Go implementation gave 1.8 MB for the smallest scenario.
 | Unit tests of `value`, `ops`, `func`, from the tables of `values.md` | A function that differs from the specification |
 | Unit tests of the engine with step tables that a test builds by hand, and a scripted machine | A rule of execution that differs from `execution.md` |
 | The cases of `evaluate` and `run`, with built programs, through the harness of `rnclang/runcil` and the world protocol | The same, end to end. This is the only way a case is run |
-| The machine matrix of section 4.6 | Drift between `local` and `posix` |
+| The machine matrix of section 4.7 | Drift between `local` and `posix` |
 | The scripts of `posix` against three shells | A shell that reads a script differently |
-| A real SSH server and a real `sudo` in a container | Logging in, keys of machines, lost connections |
+| A real SSH server and a real `sudo` in a container, and `sudo-rs` in a second one | Logging in, keys of machines, lost connections, another `sudo` |
+| Every state operation twice on one machine | A `changed` that is true when nothing changed |
+| A process that never ends, on `local` and through `ssh` | A deadline that does not end the process |
 | Real HTTP and HTTPS servers and a proxy in containers, on `local` and through `ssh` | Trust, redirections, proxies, a server that forbids forwarding |
 | No secret in an argument | A leak through a side channel |
 | Symbols of a sample program | An operation that stays in a program that does not use it |

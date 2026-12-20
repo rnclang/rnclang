@@ -199,6 +199,7 @@ The words `include`, `slot`, `fill`, `trait` and `use` stay reserved, so that th
 | `include`, scenario embedding, slots, traits | Section 5.2 | |
 | `extension` declarations, names bound by a profile | Section 5.2 | |
 | `read` | Section 5.2 | |
+| The policies `backoff`, `maxDelay`, `retryOn` and `recovery`, and the setting `reconnect` of `ssh` | Fine control of tries | Section 5.7: the engine decides what is safe to try again |
 | The schemes `ftp`, `ftps` and `sftp` of the transfers, and `RCL5504` | A client on the machine that speaks them | Section 5.2, network operations |
 | Resumed runs: resume.md, `--resume`, `--resume-unknown`, the marks `repeatable`, `taken` and `done` of a record, the cases with `earlier` | A run that failed and should not start from the beginning | The owner's decision. Operations describe a state, so a second run skips what is done. The rules are about 500 lines, and they refuse a record when the scenario was fixed, which is the common case |
 | The debug adapter | Stepping through a scenario in an editor | A high cost for a list of steps. A dry run, `--verbose` and the event stream show what a run does |
@@ -238,7 +239,7 @@ A built program has the first form only. A program that works on its own machine
 
 | Kind | Names |
 |---|---|
-| Flow of a run | `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, `random.string` |
+| Flow of a run | `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, `random.string`, `reboot` |
 | Processes | `exec`, `sh`, `probe` |
 | Files | `file`, `file.line`, `file.block`, `directory`, `link`, `fs.read`, `fs.bytes`, `fs.stat`, `fs.list`, `fs.stream` |
 | State of a system | `package`, `service`, `service.restart`, `service.reload`, `user`, `user.group`, `facts`, `facts.user`, `facts.hardware` |
@@ -311,6 +312,64 @@ The rule that keeps scenarios valid: a new name at the top level arrives only wi
 | `stdin`, `creates` and `removes` of `exec` | They come back in milestone 3: the text and the contract with the issue "operations.md: sleep, fail, sh, probe, creates and removes", the code with "Processes complete: environment, working directory, input, creates and removes" |
 | Can a profile list a part of the operations of an interface | Yes. An interface is not a unit of a profile, and a later target can lack `exec`. An operation that is a module is in a profile only if every operation that its module can reach is, so that `RCL2104` is reported at the invocation in the scenario |
 | `--help`, and an option that a tool does not know | `--help` and `--version` print to standard output, end with 0 and run nothing. An unknown option is an error of the command line, with the status 2. `tool.md` says both |
+
+### 5.7. Rules for reliable runs
+
+A study of the problems of Ansible, with its sources, was the input for these rules. Each one names the failure that it answers. The implementation is in [runtime.md](runtime.md).
+
+**Deadlines.** Nothing waits forever.
+
+| What | Default | To change it |
+|---|---|---|
+| An operation | 10 minutes | `policy.timeout` on the step, or `defaults: policy.timeout: 30m` for a scope |
+| `package`, `net.download`, `net.upload` | 30 minutes | The same |
+| `reboot` | 15 minutes | The same |
+| `sleep`, `prompt`, `prompt.secret` | None: `sleep` ends by itself, and a prompt waits for a person | |
+| Opening a session: reach, login, the test of `sudo` | 30 seconds for each of three tries | `connectTimeout` of the session |
+| A connection that goes quiet | Lost after three checks, 30 seconds apart | `keepAlive` of the session |
+| A group, a module invocation | None | `policy.timeout` |
+| A run | None | |
+
+- The default of an operation is a key of its contract, `timeout`. An operation that is a module has it in its manifest, and its inner steps have no deadline of their own.
+- `timeout` is a `duration`, and there is no value for "no deadline". A long job gets a long deadline.
+- Reason: a run that hangs without a word is one of the most discussed failures of Ansible (ansible/ansible#30411, #18305). Puppet gives `exec` 300 seconds.
+
+**Tries.** A step has three policies for them: `attempts`, `delay` and `failedWhen`. The wait is `delay`, always the same. The engine decides what is tried again:
+
+- A try that failed with the outcome `notStarted` or `completed` is tried again.
+- A try with the outcome `unknown` is tried again only if the operation is safe to repeat: its contract has the capability `reconciliation`, or it is `readOnly` or a `probe`, or it has `creates` or `removes`.
+- Never tried again: a failure of the guard or of the binding, `fail`, a deadline of a policy, a cancellation, a system that an operation does not support, a login or a key that a machine refuses, and a condition or an output that cannot be evaluated.
+- `backoff`, `maxDelay`, `retryOn` and `recovery` of GDX are gone, and with them the categories of failures. The policies are now six: `timeout`, `attempts`, `delay`, `allowFail`, `changedWhen`, `failedWhen`.
+- Reason: users of Ansible ask for less here, not for more (ansible/ansible#20802). A process with an effect is not safe to repeat unless something says so, and the author already says so with `creates`, `removes` or `readOnly`.
+
+**Handlers after a failure.** The rule of GDX stays: handlers run only if the steps of their scope succeeded. What is new: a handler that was notified and did not run is reported as pending, with its machine, in the summary of the run, in an event and in the record. The option `--run-handlers` makes every handler of a run count as notified.
+
+- Without a resume, a second run finds the file unchanged and does not notify the handler again. The service would keep its old configuration, and nothing would say so. This is the hole of Ansible and of Puppet.
+- Handlers do not run after a failure. A restart in the middle of a change that failed can turn a failed run into a service that is down (chef/chef#2084).
+- A later issue adds a restart that the state of the machine decides: restart a unit that started before one of its files changed. Such a step needs no notification, so no failure can lose it.
+
+**Runs over an inventory.**
+
+- Before the first step, the tool binds the parameters of every selected host, and opens and closes the session of every selected host, with `sudo` if the run uses it, `--forks` at a time. All hosts are tried, and all failures are reported together. Secrets are loaded before that, as in every run.
+- The wrapper has the default of the language for `maxFailures`, which is 1: after the first host that failed, no new host starts, and those that run go on to their end. `--max-failures n` raises the limit for work that is independent on each host. A host that fails before the first step counts.
+- At its end the run lists the hosts by outcome, and prints the value for `--limit` that covers the hosts that failed or did not start.
+- The inventory file is decoded as strictly as the language: a number where a string is expected is an error that says to quote it.
+- Reason: errors that show late are the most expensive ones, and Ansible goes on with the other hosts by default, with rules for stopping that had several bugs (ansible/ansible#22924, #31543, #32255).
+
+**Operations.**
+
+| Operation | Rule | Reason |
+|---|---|---|
+| `package` | Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`. A held package is never overridden | `apt-get` fails at once while a timer of the system holds the lock (ansible/ansible#51663, open since 2019) |
+| `facts`, and the operations that need the system of a machine | The system is read once for each session. The manifest of the prelude marks `facts` with `once: session`, and `package`, `service` and `user` call `facts` | One read for each call is a round trip for nothing |
+| `file`, `file.line`, `file.block` | The argument `validate`: a command that gets the path of the new file as its last argument, before the file takes the place of the target. If it fails, the operation fails with the new code `RCL5206 ValidationFailed`, and the target is as it was. A dry run does not validate | A wrong `sudoers` or `sshd_config` locks the operator out |
+| `file` | A file that replaces another keeps its SELinux label. The new file is flushed to the disk before it takes the place, and the directory after it | [runtime.md](runtime.md), section 6 |
+| `file.line` | `line` must match `match`: the checker reports it for constants (`RCL4005`), and otherwise the operation fails before it writes. If `match` matches more than one line, the operation fails and names the lines. With one match the line is replaced; with none it is added | `lineinfile` adds the line again on every run when the pattern does not match its own line, and it replaces the last match where a program such as `sshd` reads the first. To remove the other matches would delete lines that a wide pattern hits by mistake |
+| `exec`, `sh`, `probe` | `stdout`, `stderr` and `text` are not public if the process got a value that is not public, in `env`, in `stdin` or through `expose`. `sensitive: false` on the step says that the output holds no secret | `no_log` of Ansible leaked through loops, verbose output and failures (CVE-2019-14846, CVE-2024-0690) |
+| `reboot` | New, in the prelude. It reads the boot id of the target, starts the reboot, expects the loss of the connection, opens the session again within its deadline, and succeeds when the boot id is another one. On the machine that runs the program it fails before it starts. A dry run leaves it out | The one planned loss of a connection. Versions written by hand end with a lost connection or go on too early (ansible/ansible#10616, #16186) |
+| `ssh` | A connection is opened with up to three tries. The setting `reconnect` is gone | A failure before the login changed nothing, so a try is always safe |
+
+**Not now.** A lock on the target, so that two runs on one machine cannot work at the same time, is a later issue ([runtime.md](runtime.md), section 4.6).
 
 ## 6. The layout of `rnclang/rnclang`
 
