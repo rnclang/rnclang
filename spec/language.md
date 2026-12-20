@@ -1577,7 +1577,7 @@ A key of a map is an expression of the type `string`:
 - The value of a key is present and public, because keys show in events. A key that can be missing is the error `RCL2303` (section 5.7). A sensitive key is the error `RCL2401` (section 24).
 - The parentheses of a key belong to the key, not to its expression. `RCL2301`, `RCL2303` and `RCL2401` stand in the expression, by the rules of their sections, and never at the opening parenthesis.
 - For each entry, the key is evaluated and then the value, in the order of the source. The map is built when all its entries are evaluated.
-- Two keys that are equal constants (section 8.10), or that are the same name, are the error `RCL2204`, at the second key. Two keys that are equal only when the scenario runs are the error `RCL4007`, at the second of them. No entry replaces another.
+- Two keys of one block are the same key when both are constants (section 8.10) with the same string, such as `"A"` and `'A'`, or when each is a name or a name in parentheses and both name the same declaration, such as `a` and `(a)`. The second of them is the error `RCL2204`. The check compares no other keys: two keys that are equal when the scenario runs are the error `RCL4007`, at the second of them. No entry replaces another.
 
 A key of a record, of a typed construction of a record type and of an anonymous record is the name of a field:
 

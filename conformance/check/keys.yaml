@@ -99,6 +99,24 @@ cases:
       exec "a":
           env: name: "1", name: "2"
     error: {code: RCL2204, at: "4:21"}
+  - name: name and the same name in parentheses
+    source: |
+      param name: string
+
+      exec "a":
+          env:
+              name: "1"
+              (name): "2"
+    error: {code: RCL2204, at: "6:9"}
+  - name: name in parentheses and the same name
+    source: |
+      param name: string
+
+      exec "a":
+          env:
+              (name): "1"
+              name: "2"
+    error: {code: RCL2204, at: "6:9"}
 
   # Keys of a record
   - name: key in quotes names a field
