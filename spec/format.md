@@ -91,7 +91,7 @@ A part of a block can stand on a line when it holds no comment, and its value is
 
 ## 9.1. S1: Caption
 
-A description that is a string literal in double or in single quotes is printed as a caption, on its own line before the head of the invocation, with the indentation of the head. A description that is another expression, also a block literal, stays a property. A comment line between a caption and its invocation stays where it is.
+A description that is a string literal in double or in single quotes is printed as a caption, on its own line before the head of the invocation, with the indentation of the head. A description that is another expression stays a property. A comment line between a caption and its invocation stays where it is.
 
 ## 9.2. S2: Properties on the line of the head
 

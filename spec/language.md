@@ -8,7 +8,7 @@ This document is normative. It defines Runcil, language version 1.
 
 The text is written in parts. This part has one scenario file with its parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 17; 22; 23; 28.8; 33; 39.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.10, and 12.12; 13.7; 16.1, 16.5 and 16.7 to 16.9; 17; 22; 23; 28.8; 33; 39; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
@@ -2797,3 +2797,140 @@ Formatter: [format.md](format.md), section 9.8.
 ## 39.10. The canonical text
 
 [format.md](format.md) defines the canonical text that the formatter prints, with the rules of the short forms.
+
+---
+
+# Appendix A. Review of the grammar for ambiguity
+
+This appendix explains the grammar and adds no rule: [grammar.ebnf](grammar.ebnf) and chapter 33 decide.
+
+The grammar is checked with a chart parser that keeps every parse, `tools/grammar_review.py` in the repository of this specification. It makes the tokens of sections 33.13 and 33.14 and parses the sources of the syntax cases without an error, their canonical texts, the scenario and template files of the check cases, the fenced `rcl` blocks of the documents, and the expression of every insertion in them. No source has two parses, and every case source of this part has one. A fenced block can be a part of a file or use a construct of a later part, so it can have no parse. The tool does not parse the characters of tokens or the words of a command line.
+
+In each place below, the same tokens could be read in two ways without a restriction, and the restriction decides. For the classes of section 33.12 the tool shows that the restriction is needed: without the words of `RootWord` in `ROOT`, of `VarWord` in `VAR`, of `TypeWord` in `TID`, or of `PropertyWord` in `ArgKey`, case sources have two parses.
+
+## A.1. A declaration or a block against an invocation
+
+```rcl
+values:
+    old: "a"
+```
+
+Without a restriction, `values` could be the head of an invocation, and `old` one of its arguments. `ROOT` excludes the words of `RootWord`, so the first word of the head of an invocation is never `values`, `param`, `type`, `template`, `defaults`, `output`, `match` or another word that starts a declaration, a block or a step. The list also holds the words of later parts and the reserved words of section 3.3.
+
+## A.2. Literals and operators against names
+
+```rcl
+values:
+    ready: not (count == -1)
+    known: true
+```
+
+Without a restriction, `not (count == -1)` could call a function `not`, and `true` could be the name of a value. `VAR` excludes the words of `VarWord`, so `true`, `false` and `null` are always literals, and `not`, `and`, `or`, `if`, `else`, `is`, `has` and `in` are always operators.
+
+## A.3. `collect` against a typed construction
+
+```rcl
+values:
+    hosts: collect
+        each: server in servers
+        item: server.host
+```
+
+Without a restriction, `collect` could be a record type, and the block below it a typed construction of that type (section 4.4) with the fields `each` and `item`. `TID` excludes `collect`, so the block holds the parts of `collect` (section 11.5).
+
+## A.4. A presence predicate against a test of a type
+
+```rcl
+values:
+    direct: proxy is null
+```
+
+Without a restriction, `null` after `is` could be the name of a type. `TID` excludes `null`, `missing` and `present`, so `proxy is null`, `proxy is missing` and `proxy is present` are the predicates of section 5.4, and `x is T` with another word is a test of a type (section 8.8).
+
+## A.5. A structural property against an argument
+
+```rcl
+exec "make install":
+    when: ready
+    description: "Installing"
+```
+
+Without a restriction, `when` and `description` could be arguments of the operation. `ArgKey` excludes the words of `PropertyWord`, so in the block of an invocation, on its line and in `defaults`, such a word is the structural property of section 12.5, also when the contract of the operation has an argument with the same name (section 33.15).
+
+## A.6. A caption against a key in quotes
+
+```rcl
+"Configuring the build"
+exec "make install":
+    env:
+        "PREFIX": "/opt/app"
+```
+
+A caption is a string literal that ends its line, and it stands in a block of steps. A key in quotes is a string literal before a colon, and it stands in a block of fields. A pattern of a `match` is a string literal before a colon too, and it stands in the block of the `match`. No block holds both steps and fields, and the block of a `match` holds no steps, so the block decides, and the colon confirms it. A key of a `values` block is an identifier: a key in quotes there is `RCL1101` (section 8.1).
+
+## A.7. Fields on a line against an expression
+
+```rcl
+exec "make":
+    env: A: "1", B: "2"
+    workdir: dir
+```
+
+After the colon of a key, a block of fields on the line and an expression can both follow. An expression has no colon outside parentheses, where a named argument of a call has one, so an identifier or a string literal and a colon decide: `A: "1", B: "2"` is a block of fields, and `dir` is an expression. On the line of a `-`, a key and a colon start a block of fields too, which the scanner reads as if it started on the next line (section 33.14, rule 12). `- "web01"` is an element of the list.
+
+## A.8. A dotted key against a field read
+
+```rcl
+exec "make install":
+    env.PREFIX: prefix.text
+```
+
+A dotted key stands first in an entry, and a colon follows it: `env.PREFIX` is the key `env` with a block of fields that holds the key `PREFIX` (section 39.4). A field read stands in an expression, after the colon: `prefix.text` reads the field `text`. At the start of a statement, a name with dots is the head of an invocation, such as `apt.install`, and a colon after it opens the block of the invocation.
+
+## A.9. A case on one line against a value
+
+```rcl
+match family:
+    "debian": message "Debian"
+    else:
+        message "Other"
+
+values:
+    tool: match family
+        "debian": "apt-get"
+        else: "dnf"
+```
+
+A `match` step stands where a step stands, and a colon ends its first line. A `match` value stands after the colon of a key, and no colon ends its first line. The cases of a step hold steps, and on the line of the patterns one invocation (section 39.9). The cases of a value hold values. So `"debian": message "Debian"` in the step invokes `message`, and `"debian": "apt-get"` in the value is a string. A string literal on the line of a case of a step starts no invocation: `RCL1101`, at the literal.
+
+## A.10. An invocation against a function call
+
+```rcl
+retention (dir)
+```
+
+At the start of a statement, a name is the head of an invocation, and at least one space separates it from its primary argument (section 33.14, rule 6). `retention (dir)` invokes `retention` with the argument `(dir)`. `retention(dir)` there is `RCL1101`, at the parenthesis. In an expression, a name directly before a parenthesis calls a function (section 8.6).
+
+## A.11. A generic call against an index
+
+```rcl
+values:
+    first: names[0]
+    users: json.decode[list[User]](body)
+```
+
+Square brackets that arguments in parentheses follow hold the type arguments of a call: `json.decode[list[User]](body)`. Square brackets without them are an index: `names[0]`. The grammar has no call of a value, so `names[index](argument)` is a call of a function `names` with the type argument `index`, never a call of an element. A stage of a pipeline can leave out empty parentheses, because the pipeline gives the first argument: `body |> json.decode[list[User]]` (section 9.3).
+
+## A.12. A stage of a pipeline against the text of a block literal
+
+```rcl
+values:
+    items: listing.stdout
+        |> trim
+        |> lines
+    text: |
+        |> trim
+        |> lines
+```
+
+The first value is a pipeline. The second is a block literal with two lines of text. A marker that ends its line makes a `BLOCK`, which takes the lines of its text, and a `BLOCK` is never continued (section 33.14, rules 10 and 11).
