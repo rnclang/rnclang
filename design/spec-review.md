@@ -80,7 +80,7 @@ Each finding has a place, a problem and a decision. "Port" means the move of a t
 | K8 | (not present) | An installer asks questions. A parameter cannot depend on an answer | `prompt` and `prompt.secret` |
 | K9 | (not present) | Nothing defines advice. A tool has no codes for it | Advice has codes of its own, `RCL7xxx`, in `diagnostics.yaml`. A tool need not report them |
 | K10 | README "Conformance" | A compilation target passes the run cases when "each case is compiled and the program is run". Nothing says how a compiled program meets the scripted machines of a case | The world protocol: a compiled program of any target language talks to the harness over a pipe ([backends.md](backends.md)) |
-| K11 | README "Compilation targets" | The services of a runtime library are a list of four lines | A new document, `runtime-contract.md`, is the index of everything that a runtime provides ([backends.md](backends.md)) |
+| K11 | README "Compilation targets" | The services of a runtime library are a list of four lines | A new document, `runtime-contract.md`, is the index of everything that a runtime provides ([backends.md](backends.md)). It is written when phase 2 starts |
 | K12 | network.md 12 | A check of a port that speaks no HTTP, and a wait for a machine that restarts, are open | Standard package operations after the MVP: `net.check` and `machine.reboot` |
 | K13 | dry-run.md 11 | A diff during a run, without a dry run | After the MVP: the option `--diff` of a tool |
 
@@ -91,7 +91,7 @@ Each finding has a place, a problem and a decision. "Port" means the move of a t
 | X1 | gdx.md 13.10, 28.8 | Every core operation is a name at the top level, and an alias or a session cannot have such a name. Every operation that is added later can break a scenario that is valid today | The prelude is closed for a language version. New operations arrive in packages, under an alias that the author chooses (section 5.5) |
 | X2 | gdx.md 30.2; sessions.md 1 | Three ways to bring names in: `import`, `extension`, and names that a profile binds without a declaration (`ssh`, `http`) | One statement, `import`. A path that starts with `./` or `../` names a module file. Any other path names a package |
 | X3 | contracts/*.yaml | A contract carries `language: 2` and no version of the contract format | A contract file carries `contract: 1`, the version of the format. A package carries its own version |
-| X4 | gdx.md 30.8 | The capabilities are an open map. `planning` has three values, and nothing lists the set | The set is closed and listed in `runtime-contract.md`: `planning`, `application`, `reconciliation`, `cancellation`, `diff`, `concurrentOperations`, `reconnect` |
+| X4 | gdx.md 30.8 | The capabilities are an open map. `planning` has three values, and nothing lists the set | The set is closed and listed in `operations.md`: `planning`, `application`, `reconciliation`, `cancellation`, `diff`, `concurrentOperations`, `reconnect` |
 | X5 | operations.md 1.1 | With the short form S9, a field that is added to every result later could hide a field of an output | The common result fields are closed for a language version |
 | X6 | diagnostics.yaml | The ranges of codes are not reserved for later kinds | Ranges: 1xxx syntax, 2xxx check, 4xxx evaluation, 5xxx execution, 6xxx external data, 7xxx advice. 3xxx, 8xxx and 9xxx stay free. An extension never reports an `RCL` code |
 | X7 | README "Compilation targets" | "A target turns a plan into a program" is the whole design for other languages | [backends.md](backends.md): the plan as the boundary, the runtime contract, the selection of a backend, and what phase 1 must respect |
@@ -280,7 +280,7 @@ This replaces the resumed run for the one thing that a second run cannot do agai
 
 **Codes.** `RCL2210 OptionCollision` for two parameters with one option, `RCL2211 AmbiguousInventory` for a second parameter of the type `Inventory`, `RCL5009 NoTerminal` for a prompt without a terminal and without a default, and `RCL2108 PackageNotAllowed` for a package with code that the project does not allow.
 
-**Documents.** `format.md`, `inventory.md`, `project.md`, `tool.md`, `plan.md`, `runtime-contract.md`, `std.md` for the standard packages, and later `extension-protocol.md`.
+**Documents.** `format.md`, `inventory.md`, `project.md`, `tool.md`, `std.md` for the standard packages, and later `extension-protocol.md`. `plan.md` and `runtime-contract.md` are written when phase 2 starts ([backends.md](backends.md), sections 3.4 and 4).
 
 ### 5.5. Packages and the closed prelude
 
@@ -390,8 +390,6 @@ spec/
     inventory.md
     project.md            runcil.yaml, runcil.lock, packages
     tool.md               The commands that every tool shares, the command line of a scenario
-    plan.md               The checked plan, provisional
-    runtime-contract.md   What a runtime provides
     std.md                The standard packages
     diagnostics.yaml
     contracts/            core.yaml, functions.yaml, ssh.yaml, net.yaml

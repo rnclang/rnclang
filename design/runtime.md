@@ -2,7 +2,7 @@
 
 The runtime is a Rust library in the repository `rnclang/runtime`. It performs scenarios. `runcil build` links it into every program as bitcode ([architecture.md](architecture.md), section 7), and `runcil run` executes such a program. `runcil` itself does not load the runtime. It links one crate of it, the value library, to fold constants.
 
-This document is not normative for the language. What a runtime must do is defined in `spec/`, and `spec/runtime-contract.md` is the index ([backends.md](backends.md), section 4).
+This document is not normative for the language. What a runtime must do is defined in `spec/`. [backends.md](backends.md), section 4, lists the documents.
 
 Facts that were measured are marked **Measured**.
 
@@ -72,7 +72,7 @@ Rules:
 | `ring` | Cryptography for `ssh` and for TLS. Its C and assembly are in `rt-native.a` | One library for both |
 | `rustls`, `webpki-roots`, `httparse` | The HTTPS client | Section 6 |
 
-Each is behind one module, so that it can be replaced. `cargo deny` allows one more license for `webpki-roots`: `CDLA-Permissive-2.0`, the license of the certificate data.
+Each is behind one module, so that it can be replaced. `cargo deny` has an exception for the crate `webpki-roots` alone: `CDLA-Permissive-2.0`, the license of the certificate data. The list of allowed licenses stays as it is. `rnclang/runcil` has the same exception, because it downloads with the same crates.
 
 ## 3. The engine
 
