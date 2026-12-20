@@ -447,15 +447,61 @@ def edit_diagnostics(text, read):
     return text
 
 
+CAPABILITIES = """\
+## 2.1. Capabilities
+
+The set of capabilities is closed. A capability left out of a contract is `false`. A capability only affects the decisions in its row. In particular, permission to plan an operation does not authorize another try.
+
+| Of an operation | Dry run | Another try |
+|---|---|---|
+| `planning` | `true` performs the operation. `conditional` performs it only with `readOnly: true`. Otherwise the dry run leaves out the work. Section 3.6 still checks the paths | No effect |
+| `application` | When planning is allowed, the operation reads the state and computes the change without applying it | No effect |
+| `reconciliation` | No effect | `true` makes another try safe after an unknown outcome |
+| `cancellation` | Work that runs can be stopped | A cancellation ends the run |
+| `diff` | The operation can describe the difference between the current and desired states | No effect |
+
+| Of a session | Dry run | Another try |
+|---|---|---|
+| `concurrentOperations` | The session can perform several operations at once | No effect |
+| `reconnect` | The session can restore a lost connection | It can restore the connection before a try. It cannot authorize the try |
+
+[execution.md](execution.md), section 3.2, decides whether another try is allowed. A `probe`, a process with `readOnly: true` and an operation with `creates` or `removes` are safe to repeat also after an unknown outcome. A failed `fail`, a cancellation and an expired deadline never lead to a new try.
+
+The contract key `changed` gives the result after success, before policies. It is `false` for no change, null for a change the operation cannot determine, or `computed` when the operation determines it for each invocation. A process with `readOnly: true` always gives `false`, including a `probe`.
+
+---
+
+"""
+
+PROBE = """\
+## 3.8. probe
+
+`probe` runs a program that only reads. It takes the arguments of `exec` except for `readOnly` and `okCodes`. It performs an `exec` with `readOnly: true` and accepts every exit code. This also holds in a dry run. The same rules of `creates` and `removes` apply.
+
+```gdx
+probe "id -u app" as account
+
+message "The account exists": when: account.ok
+```
+
+The result has the fields of `exec`, then `ok` of type `bool`. An exit code of 0 gives `ok: true`. Any other exit code gives `ok: false`. In either case the status is `success` and `changed` is `false`. A process that exits with a code has an `ok` field even if a policy later fails the step.
+
+A missing program, a failure to start, a signal, a timeout and a cancellation are still failures of the process. A skipped probe has the result of section 3.6. A probe without an exit code has no `ok` field.
+
+---
+
+"""
+
+
 def edit_operations(text, read):
-    """Slice 1 of the language: message and exec, and the end of a run."""
+    """The core operations on processes and the end of a run."""
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     intro = between(text, "It defines what the primitive operations do", "\n\nThe rules for `host`")
     text = replace(text, intro,
                    "It defines what the operations do, what their results hold and how they fail. "
-                   "This part has the operations of slice 1 of the language: `message`, and `exec` "
-                   "of the interface `host`. Later parts add the others. "
+                   "This part covers `message`, `sleep`, `fail` and the operations "
+                   "`exec`, `sh` and `probe` of the interface `host`. "
                    "[contracts/core.yaml](contracts/core.yaml) holds their contracts.")
 
     # 1. The result of an operation
@@ -470,14 +516,13 @@ def edit_operations(text, read):
     text = replace(text, "It can also be an argument of `json`, an element of a list or an argument of a module.",
                    "It can also be an element of a list.")
     text = replace(text, ". A failure of an extension has the code that the extension gives it |", " |")
-    text = replace(text, "It is not normative, except for `fail`, where it is the text of the operation |",
-                   "It is not normative |")
+    text = replace(text, "---\n\n# 3. exec", CAPABILITIES + "# 3. exec")
 
-    # 3. exec: no standard input in slice 1, and the result field text.
-    text = replace(text,
-                   between(text, "- The standard input of the process is `stdin`", "\n\n## 3.3."),
-                   "- The standard input of the process is empty: the process reads the end of the "
-                   "input at once. It never reads from the terminal of the engine.")
+    # 3. Processes. Streams come with network.md.
+    text = replace(text, "`stdin` can also be `bytes`, given as they are, or a stream, "
+                   "which is read once in every try ([network.md](network.md), section 10.4).",
+                   "For `bytes`, the process receives the bytes as they are.")
+    text = replace(text, "is `stdin`, encoded as UTF-8", "is the string `stdin`, encoded as UTF-8")
     text = replace(text, "as events (README.md)", "as events (events.md)")
     text = replace(text, "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr` |",
                    "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr`, `text` |")
@@ -493,19 +538,46 @@ def edit_operations(text, read):
                    "```\n")
     text = replace(text, "| `stdout`, `stderr` | Present, with what was read until the process ended |",
                    "| `stdout`, `stderr`, `text` | Present, with what was read until the process ended |")
-    text = cut(text, "## 3.6. creates and removes", "---\n\n# 5. message, sleep and fail")
+    text = replace(text, "has no `stdout`, `stderr`, `exitCode` and no output",
+                   "has no `stdout`, `stderr`, `text`, `exitCode`, `ok` or output")
+    text = replace(text, "A skipped process gives the result of a step whose guard is false",
+                   "A process skipped before the first try gives the result of a step whose guard is false")
+    text = replace(text, "The check is made on every try. Policies such as `timeout` cover it.",
+                   "The check is made before each try. Policies such as `timeout` cover it. "
+                   "If the path prevents a retry after a failure, no new try starts. "
+                   "The failure stands, including its error, outcome and process fields. "
+                   "The number of tries and the aggregate of `changed` cover the tries made "
+                   "so far. The time includes the wait and the check. Failure hooks and "
+                   "`allowFail` apply as for any final failure.")
+    text = replace(text, "an `exec` with either argument", "an `exec` or `probe` with either argument")
+    text = replace(text, "a later read of `stdout`, `stderr`, `exitCode` or `output`",
+                   "a later read of `stdout`, `stderr`, `text`, `exitCode`, `ok` or `output`")
+    text = replace(text, "the rules of [dry-run.md](dry-run.md)", "the rules of section 2.1")
+    text = replace(text, "In a dry run ([dry-run.md](dry-run.md)) a command line",
+                   "In a dry run (section 2.1) a command line")
+    text = replace(text, "the engine calls `fs.stat` on the path",
+                   "the engine checks the path")
+    text = replace(text, "A failure of the check is a failure of the operation, with its code",
+                   "A failure of the check is a failure of the operation (`GDX5006` "
+                   "if the machine has no more specific code)")
+    text = replace(text, "| A command of the script was not found | `GDX5101`. The shell ends with the code 127 |",
+                   "| A command was not found inside the script | That command gives 127. "
+                   "Only the final exit code of the shell is compared with `okCodes` |")
+    text = replace(text, "With `-e` the shell ends the script at the first command that fails, "
+                   "with the exit code of that command.",
+                   "The shell applies its rules for `-e`. A failing command normally ends the "
+                   "script with its exit code. Exceptions include the condition of an `if`.")
+    text = replace(text, between(text, "# 4. Files", "# 5. message, sleep and fail"), PROBE)
+    text = replace(text, "or the failure `GDX5004` if the run is canceled while it waits.",
+                   "`GDX5004` on cancellation, or `GDX5003` on timeout.")
+    text = replace(text, "None of them has an output.",
+                   "None of them has an output. A `sleep` has no default deadline "
+                   "(`timeout: none`). Its step can give it a deadline. In a dry run "
+                   "`message` reports its text, `fail` fails and `sleep` succeeds without waiting.")
 
-    # 5. message
-    text = replace(text, "# 5. message, sleep and fail\n", "# 5. message\n")
-    text = cut(text, "\n| `sleep` | Waits for the duration.", "\n\nNone of them has an output.")
-    text = replace(text, "None of them has an output.", "It has no output.")
-
-    # 6. The end of a run
-    text = cut(text, "`allowFail` lets a run go on", "---\n\n# 7. Failures")
-
-    # 7. Failures: the codes of slice 1. Sections 8 and 9 belong to later parts.
+    # 7. Files and state operations come in later parts.
     text = text[:text.index("\n---\n\n# 8. facts")] + "\n"
-    for code in ("5001", "5005", "5007", "5201", "5202", "5203", "5204", "5205"):
+    for code in ("5007", "5201", "5202", "5203", "5204", "5205"):
         text = replace(text, between(text, f"| `GDX{code}` |", "\n") + "\n", "")
     text = cut(text, "`readfile` on a path that does not exist", "A timeout and a cancellation")
     return text
@@ -992,6 +1064,14 @@ def edit_conformance_readme(text, read):
     run = replace(run, "for a network operation, see [conformance/README.md](conformance/README.md)",
                   "for a network operation, see below")
     run = rebase(run, "spec/README.md", "spec/conformance/README.md")
+    run = replace(run, "A command line is the list of its words.",
+                  "A command line is the list of its words.\n"
+                  "- A `probe` also uses `exec` in `world` and `calls`. The engine accepts "
+                  "every exit code and computes `ok` (operations.md, section 3.8).\n"
+                  "- A process receives `stdin` as bytes. The case uses `$bytes` for "
+                  "binary input and may write UTF-8 input as a string.\n"
+                  "- The path checks of `creates` and `removes` use `fs.stat` in `world`. "
+                  "The checks are absent from `calls`, even when they skip the process.")
     # Options of the program, and the events of a run (execution.md, section
     # 8; language.md, section 27.7).
     run = replace(run, "| `cancelAt` | The time on the clock of the case at which the run is canceled |\n",

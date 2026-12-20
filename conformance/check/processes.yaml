@@ -1,0 +1,64 @@
+# Bindings and result fields of the core processes.
+cases:
+  - name: a probe accepts the input and working directory of exec
+    source: |
+      probe "check" as state:
+          stdin: "hello"
+          workdir: "/tmp"
+
+      output: state.ok
+    ok: true
+
+  - name: a probe always accepts all exit codes
+    source: |
+      probe "check":
+          okCodes: [0]
+    error: {code: RCL2202, at: "2:5"}
+
+  - name: a probe is always read only
+    source: |
+      probe "check":
+          readOnly: false
+    error: {code: RCL2202, at: "2:5"}
+
+  - name: a probe skipped by removes can have no ok field
+    source: |
+      probe "check" as state:
+          removes: "/srv/backup"
+
+      message "ready": when: state.ok
+    error: {code: RCL2303, at: "4:24"}
+
+  - name: creates makes the text optional
+    source: |
+      exec "restore" as restore:
+          creates: "/srv/ready"
+
+      message restore.text
+    error: {code: RCL2303, at: "4:9"}
+
+  - name: a process input is text or bytes
+    source: |
+      exec "count":
+          stdin: 42
+    error: {code: RCL2301, at: "2:12"}
+
+  - name: a variable cannot be the whole script
+    source: |
+      param program: string
+
+      sh program
+    error: {code: RCL2208, at: "3:4"}
+
+  - name: a script cannot insert a value after a here-document operator
+    source: |
+      param note: string
+
+      sh "cat <<EOF $note"
+    error: {code: RCL2503, at: "3:15"}
+
+  - name: a script with a constant argument and binary input
+    source: |
+      sh "sort | uniq":
+          stdin: base64.decode("YQo=")
+    ok: true

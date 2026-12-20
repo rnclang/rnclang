@@ -31,6 +31,8 @@ An operation is a command of the file or of an interface. Its name is the key un
 |---|---|
 | `receiver` | The interface whose session the operation needs. A command of an interface has none: it belongs to the interface |
 | `primary` | The argument that the primary argument of an invocation binds ([language.md](../language.md), section 12.4) |
+| `formOf` | `exec` for another form of the same process operation on the same interface. The engine translates its arguments and result by [operations.md](../operations.md), sections 3.7 and 3.8 |
+| `changed` | Required. The value after success before policies. `false` means no change, `null` means the operation cannot tell, and `computed` means it determines the value for each call. A read-only process always has `false` |
 | `arguments` | The arguments, by name |
 | `result` | The fields of the result that the operation adds to the common fields of operations.md, section 1, in their order |
 | `capabilities` | What the operation can do besides its work. See below |
@@ -47,7 +49,8 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `minimum`, `maximum` | Limits of an `int` or a `duration` argument |
 | `minItems` | The smallest length of a list argument |
 | `sensitive` | How the argument treats a sensitive value: `accept` keeps it protected, `expose` passes it on where it can be seen, `reject` or no key accepts none |
-| `literal` | How a string literal in the place of the argument is read: `command` as a command line ([language.md](../language.md), section 12.10). It belongs to an argument of the type `list[string]` |
+| `literal` | `command` reads a string literal for a `list[string]` argument as a command line. `script` reads a string literal for a `string` argument as a shell script ([language.md](../language.md), sections 12.10 and 12.11) |
+| `utf8` | `true` on a `bytes` argument also accepts a `string` and uses its UTF-8 bytes. No line feed is added |
 | `single` | `true` if the argument also accepts one value of the type `T` and means the list with that element ([language.md](../language.md), section 39.6). It belongs to an argument of the type `list[T]` |
 
 A value outside `enum`, `minimum`, `maximum` or `minItems` is the error `RCL4005`, at the value ([language.md](../language.md), section 12.9). For a list or a map, `sensitive` holds for every element. The keys of a map are always public.

@@ -4,7 +4,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines what the operations do, what their results hold and how they fail. This part has the operations of slice 1 of the language: `message`, and `exec` of the interface `host`. Later parts add the others. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail` and the operations `exec`, `sh` and `probe` of the interface `host`. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
 
 The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own.
 
@@ -46,7 +46,7 @@ A result is a value like any other record. It can be read field by field. It can
 |---|---|---|
 | `code` | `string` | The code of the failure, such as `"RCL5101"` |
 | `name` | `string` | The name of the code in diagnostics.yaml, such as `"UnacceptedExitCode"` |
-| `message` | `string` | A text for people. It is not normative |
+| `message` | `string` | A text for people. It is not normative, except for `fail`, where it is the text of the operation |
 
 A scenario tells failures apart by `code` or by `name`, never by the message.
 
@@ -79,6 +79,27 @@ These rules hold for every argument that is text:
 
 A relative path is relative to the working directory of the engine. This holds for `workdir` too.
 
+## 2.1. Capabilities
+
+The set of capabilities is closed. A capability left out of a contract is `false`. A capability only affects the decisions in its row. In particular, permission to plan an operation does not authorize another try.
+
+| Of an operation | Dry run | Another try |
+|---|---|---|
+| `planning` | `true` performs the operation. `conditional` performs it only with `readOnly: true`. Otherwise the dry run leaves out the work. Section 3.6 still checks the paths | No effect |
+| `application` | When planning is allowed, the operation reads the state and computes the change without applying it | No effect |
+| `reconciliation` | No effect | `true` makes another try safe after an unknown outcome |
+| `cancellation` | Work that runs can be stopped | A cancellation ends the run |
+| `diff` | The operation can describe the difference between the current and desired states | No effect |
+
+| Of a session | Dry run | Another try |
+|---|---|---|
+| `concurrentOperations` | The session can perform several operations at once | No effect |
+| `reconnect` | The session can restore a lost connection | It can restore the connection before a try. It cannot authorize the try |
+
+[execution.md](execution.md), section 3.2, decides whether another try is allowed. A `probe`, a process with `readOnly: true` and an operation with `creates` or `removes` are safe to repeat also after an unknown outcome. A failed `fail`, a cancellation and an expired deadline never lead to a new try.
+
+The contract key `changed` gives the result after success, before policies. It is `false` for no change, null for a change the operation cannot determine, or `computed` when the operation determines it for each invocation. A process with `readOnly: true` always gives `false`, including a `probe`.
+
 ---
 
 # 3. exec
@@ -104,7 +125,8 @@ No program found is the failure `RCL5102`. A program that was found and cannot b
 
 - The process gets the environment of the engine, with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`).
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
-- The standard input of the process is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
+- The standard input of the process is the string `stdin`, encoded as UTF-8, and then the end of the input. For `bytes`, the process receives the bytes as they are. Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
+- A process that ends without reading all of its input is not a failure for that reason.
 
 ## 3.3. Output
 
@@ -144,15 +166,85 @@ If the run is canceled, or the deadline of the operation passes, while the proce
 | `exitCode` | The code, if the process ended with one; null otherwise |
 | `changed` | null, or `false` with `readOnly` |
 
+## 3.6. creates and removes
+
+A process often makes a file, and is done when the file exists. `creates` and `removes` say so, and the step is skipped when there is nothing to do:
+
+```rcl
+exec ["tar", "-xzf", archive, "-C", "/opt/app"]:
+    creates: "/opt/app/bin/app"
+```
+
+| Argument | The process is skipped if |
+|---|---|
+| `creates` | Something has this path |
+| `removes` | Nothing has this path |
+
+- Before the process starts, the engine checks the path, on the machine of the operation. A link is not followed: a link to nothing is something. With both arguments, `creates` is tested first, and the process is skipped if either says so.
+- The check is part of the operation. It is no operation of its own: it has no event, and the `calls` of a conformance case do not list it. A skipped process has no start either, as a step whose guard is false; the end of the step is reported.
+- A failure of the check is a failure of the operation (`RCL5006` if the machine has no more specific code), and the process does not start. The outcome is `notStarted` and `changed` is `false`.
+- A process skipped before the first try gives the result of a step whose guard is false: `status` is `skipped`, `outcome` is `notStarted`, `changed` is `false`, and the result has no `stdout`, `stderr`, `text`, `exitCode`, `ok` or output. Its hooks do not run and it notifies no handler.
+- The checker treats an `exec` or `probe` with either argument as a step with a guard: a later read of `stdout`, `stderr`, `text`, `exitCode`, `ok` or `output` must allow for a missing value (language.md, section 16).
+- The check is made before each try. Policies such as `timeout` cover it. If the path prevents a retry after a failure, no new try starts. The failure stands, including its error, outcome and process fields. The number of tries and the aggregate of `changed` cover the tries made so far. The time includes the wait and the check. Failure hooks and `allowFail` apply as for any final failure.
+- In a dry run the check is made, because it only reads. If it skips the process, the step is skipped as in a run. Otherwise the rules of section 2.1 decide about the process.
+
+The check looks at the path only. It does not look at what the file holds, and a process that failed half-way and left the file behind is skipped next time.
+
+## 3.7. sh
+
+`sh` runs a script with a shell and waits for it. Section 12.11 of language.md says how a script is written, and how the values that are inserted into it become variables.
+
+`sh` is `exec` in another form. An invocation of `sh` is performed as the `exec` with these arguments.
+
+| Argument of `exec` | Value |
+|---|---|
+| `cmd` | `[shell, "-e", "-c", script]`: the value of `shell`, the two options, and the text of the script |
+| `env` | The entries of `env` of the invocation, and then the variables of the script. A variable replaces an entry with the same name |
+| `stdin`, `workdir`, `readOnly`, `okCodes` | Those of the invocation |
+
+- `shell` is `"sh"` unless it is given. The program is found like every program (section 3.1), so the shell is that of the machine of the session. It must read the syntax of the POSIX shell, as `bash`, `dash`, `ksh` and `zsh` do: the references of a script need that. An empty `shell` is the error `RCL4005`.
+- The shell applies its rules for `-e`. A failing command normally ends the script with its exit code. Exceptions include the condition of an `if`. A script turns this off with `set +e`. Of a pipeline only the last command counts, unless the script says otherwise, for example with `set -o pipefail` in a shell that has it.
+- The script is an argument of the shell, not its input. `stdin` is the input of the script.
+- Sections 3.1 to 3.5 define everything else: the environment, the working directory, the output, the result with its fields, cancellation and the deadline.
+
+The plan holds the `exec`, and an engine performs nothing else. The events and the result are those of the `exec`. An engine or a compilation target that has `exec` therefore has `sh`.
+
+| What happened | Result |
+|---|---|
+| The script ended with a code in `okCodes` | `success` |
+| The script ended with another code, also because one of its commands failed | `RCL5101`, with the code |
+| A command was not found inside the script | That command gives 127. Only the final exit code of the shell is compared with `okCodes` |
+| The shell itself was not found | `RCL5102` |
+
+In a dry run (section 2.1) a command line and `sh` count as the `exec` that they are.
+
 ---
 
-# 5. message
+## 3.8. probe
+
+`probe` runs a program that only reads. It takes the arguments of `exec` except for `readOnly` and `okCodes`. It performs an `exec` with `readOnly: true` and accepts every exit code. This also holds in a dry run. The same rules of `creates` and `removes` apply.
+
+```rcl
+probe "id -u app" as account
+
+message "The account exists": when: account.ok
+```
+
+The result has the fields of `exec`, then `ok` of type `bool`. An exit code of 0 gives `ok: true`. Any other exit code gives `ok: false`. In either case the status is `success` and `changed` is `false`. A process that exits with a code has an `ok` field even if a policy later fails the step.
+
+A missing program, a failure to start, a signal, a timeout and a cancellation are still failures of the process. A skipped probe has the result of section 3.6. A probe without an exit code has no `ok` field.
+
+---
+
+# 5. message, sleep and fail
 
 | Operation | What it does | Result |
 |---|---|---|
 | `message` | Reports its text as an event. A tool shows it (tool.md) | Always `success`. `changed` is `false` |
+| `sleep` | Waits for the duration. A duration of `0s` returns at once. A negative duration is `RCL4005` | `success`, `RCL5004` on cancellation, or `RCL5003` on timeout. `changed` is `false` |
+| `fail` | Fails | `failed`, `completed`, `RCL5001`. The message of the error is the text. `changed` is `false` |
 
-It has no output.
+None of them has an output. A `sleep` has no default deadline (`timeout: none`). Its step can give it a deadline. In a dry run `message` reports its text, `fail` fails and `sleep` succeeds without waiting.
 
 ---
 
@@ -176,14 +268,18 @@ The error of a run has a code, a position and a message.
 
 An operation whose own work succeeded still fails if its `output` cannot be evaluated. The error is reported at the expression, not at the operation.
 
+`allowFail` lets a run go on after a failure of an operation. [execution.md](execution.md) defines it, with the other policies, the hooks, repetition and groups.
+
 ---
 
 # 7. Failures
 
 | Code | Name | When | `outcome` |
 |---|---|---|---|
+| `RCL5001` | ExplicitFailure | `fail` ran | `completed` |
 | `RCL5003` | Timeout | The operation did not end before its deadline | `unknown` |
 | `RCL5004` | Canceled | The run was canceled while the operation ran | `unknown` |
+| `RCL5005` | ConditionFailed | `failedWhen` was true after the operation did its work (execution.md, section 3.3) | `completed` |
 | `RCL5006` | OperationFailed | The machine failed in a way that has no code of its own | `unknown`, unless the machine knows that nothing started |
 | `RCL5101` | UnacceptedExitCode | A process ended with a code that is not in `okCodes` | `completed` |
 | `RCL5102` | ProgramNotFound | No program has the name or the path of `cmd` | `notStarted` |

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Check the contract files and the profiles.
 
-Every file spec/contracts/*.yaml must validate against
-spec/contracts/schema.json, and every profile against
-spec/profiles/schema.json: the files in spec/profiles/ and the key "profile"
-of the check cases in conformance/check/. The script also checks what a
-schema cannot express:
+Every contract and profile must validate against its schema, including the
+contracts and profiles local to a check case. The script also checks these
+relationships across the document.
 
 - "primary" and the "sensitive" of a result field name an argument;
+- a form of exec has exec on its interface and conditional planning has a
+  boolean readOnly argument;
 - "default" of an interface names a session type of the file that
   implements the interface, and "implements" names interfaces of the file;
 - the "receiver" of a command names an interface of the file;
@@ -49,10 +49,20 @@ def operations(contract):
 def contract_errors(contract):
     errors = []
     commands = list(contract.get("commands", {}).items())
+    for name, command in commands:
+        if "formOf" in command:
+            errors.append(f"{name}: a form of exec must belong to its interface")
     for interface, body in contract.get("interfaces", {}).items():
-        commands += list(body.get("commands", {}).items())
+        local = body.get("commands", {})
+        for name, command in local.items():
+            if "formOf" in command and (name == "exec" or "exec" not in local):
+                errors.append(f"{interface}.{name}: no distinct exec on the same interface")
+        commands += list(local.items())
     for name, command in commands:
         arguments = command.get("arguments", {})
+        if command.get("capabilities", {}).get("planning") == "conditional":
+            if arguments.get("readOnly", {}).get("type") != "bool":
+                errors.append(f"{name}: conditional planning needs a bool argument readOnly")
         primary = command.get("primary")
         if primary is not None and primary not in arguments:
             errors.append(f"{name}: the primary argument {primary} is not an argument")
@@ -163,7 +173,7 @@ def main():
     for path in sorted((root / "conformance/check").glob("*.yaml")):
         cases = single(root, path, errors)
         for case in (cases or {}).get("cases", []):
-            if "profile" not in case:
+            if "profile" not in case and "contracts" not in case:
                 continue
             label = f"{path.relative_to(root)} ({case.get('name')})"
             scope = dict(contracts)
@@ -177,7 +187,8 @@ def main():
                 if not found:
                     scope[contract["name"]] = contract
                 errors += [f"{label}: contract {number}: {error}" for error in found]
-            profiles.append((label, case["profile"], scope))
+            if "profile" in case:
+                profiles.append((label, case["profile"], scope))
     for label, profile, scope in profiles:
         count += 1
         found = schema_errors(profile_validator, profile) or profile_errors(profile, scope)

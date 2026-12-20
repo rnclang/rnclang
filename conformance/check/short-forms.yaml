@@ -79,6 +79,7 @@ cases:
         commands:
           install:
             primary: names
+            changed: computed
             arguments:
               names:
                 type: list[string]
