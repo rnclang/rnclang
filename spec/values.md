@@ -684,7 +684,7 @@ member      = single ("-" single)? | "\d" | "\D" | "\w" | "\W" | "\s" | "\S"
 | `( )` | A group. The groups are numbered from 1 in the order of their opening parentheses |
 | `(?: )` | A group without a number |
 | `*`, `+`, `?` | Zero or more, one or more, zero or one; as many as possible |
-| `{n}`, `{n,}`, `{n,m}` | Exactly `n`, at least `n`, from `n` to `m`; `n` and `m` are at most 1000, and `n` is not greater than `m` |
+| `{n}`, `{n,}`, `{n,m}` | Exactly `n`, at least `n`, from `n` to `m`; `n` and `m` are at most 1000, and `n` is not greater than `m`. When counted repetitions are nested, the product of their counts is at most 1000, as in RE2: the count of `{n,m}` is `m`, and that of `{n}` and `{n,}` is `n` |
 | A quantifier followed by `?` | The same, with as few as possible |
 
 Inside a class, `single` is a character, or one of the escapes for a single character. `]`, `[`, `\` and `^` are written with a backslash, and so is `-` unless it is the first or the last member. The ends of a range are in ascending order.
