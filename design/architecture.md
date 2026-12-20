@@ -401,7 +401,7 @@ A value is 16 bytes: a tag word and a payload word. Generated code treats it as 
 | 3 | `int` | The integer |
 | 4 | `float` | The bits of the double |
 | 5 | `duration` | Nanoseconds |
-| 6 | `datetime` | Seconds since 1970; the nanoseconds stand in the tag word |
+| 6 | `datetime` | Seconds since 1970; the nanoseconds stand in bits 32 to 63 of the tag word |
 | 7 | `string` | A pointer |
 | 8 | `bytes` | A pointer |
 | 9 | List | A pointer |
