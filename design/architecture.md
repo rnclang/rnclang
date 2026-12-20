@@ -476,7 +476,7 @@ The first generator for slice 1 found three things that interface 1 could not ex
 
 | Need | Decision |
 |---|---|
-| A map from a block of fields, such as `env` of `exec` | `void rcl_map_new(ptr entries, i64 count, ptr out)`. `entries` points to `count` pairs of values: a key, which is a string, and then its value. It is the shape of `rcl_list_new`. The checker has made the keys distinct (`RCL2204`), so the function cannot fail |
+| A map from a block of fields, such as `env` of `exec` | `i32 rcl_map_new(ptr ctx, ptr positions, ptr entries, i64 count, ptr out)`. `entries` points to `count` pairs of values: a key, which is a string, and then its value. `positions` points to `count` position indexes of 32 bits, one for each key. A key of a map is an expression ([spec-review.md](spec-review.md), section 5.2), so two keys can be equal at run time. The function then fails with `RCL4007` at the later of the two keys. Keys that the checker knows to be equal are `RCL2204` before the run |
 | A command line in which a `list[string]` spreads into words | `void rcl_list_concat(ptr lists, i64 count, ptr out)` writes one list with the elements of `count` lists, in their order. The generator makes a list of each run of plain words with `rcl_list_new`, and joins these lists and the spread values. A command line without such a value needs `rcl_list_new` alone |
 | A field of a result that is a value and not a variable | Every result of one operation has one layout, whether its step has an output or not: the common fields, then `output`, then the fields of the contract. Without an output, `output` is Missing. `abi.json` gives one list for an operation, `result`, and the generator reads a field of any result value by its index in that list |
 | The name of an operation | `abi.json` gives it as a plan has it: the contract and the operation, such as `core/exec`. Two contracts can each have an operation with the same short name |
@@ -493,7 +493,8 @@ Rejected:
 | Two lists in `abi.json`, with and without `output` | The first form. It is right for a variable and wrong for a value |
 | One more result type in the plan | With `output: result`, the type of the output would name itself |
 | Spreading in generated code | A loop in IR for the one place that needs it. Loops over collections are in the runtime (section 4.2) |
-| A map constructor with keys as text constants | A second shape next to lists, for no gain: a key is a value in every other place |
+| A map constructor with keys as text constants | A key is an expression, so it is a value |
+| A map constructor that cannot fail, with a winner among equal keys | An entry would be lost without a word |
 
 ## 6. Where the LLVM toolchain comes from
 
@@ -697,7 +698,7 @@ What a run needs on a machine:
 - The network operations need no program. The client is part of the built program ([runtime.md](runtime.md), section 6). Through an `ssh` session they need a server that allows forwarded connections.
 - The operations on another machine need `sh` and a few POSIX tools there, as `sessions.md` lists.
 
-Rust is needed by one more group of people: authors of a native extension ([extensions.md](extensions.md)). A user of such an extension gets it as a pack.
+A compiler is needed by one more group of people, later: authors of an LLVM extension ([extensions.md](extensions.md), section 4). A user of such an extension gets it as bitcode for each target.
 
 After the MVP, `runcil pkg` fetches a package from a git repository with the program `git`. Only that command needs it. A project that keeps its packages in its own repository never does.
 

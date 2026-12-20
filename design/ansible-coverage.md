@@ -152,7 +152,7 @@ values:
 | `creates`, `removes` | Prelude | MVP | `exec "tar -xzf $a -C /opt/app": creates: "/opt/app/bin/app"` | |
 | `script` | Prelude | MVP | `exec "sh -s": stdin: resources.setup` | |
 | `raw` | Out of scope | | | Every session type already needs only `sh` |
-| `environment` | Prelude | MVP | `env.DEBIAN_FRONTEND: "noninteractive"`; `defaults for exec, sh:` for a block | |
+| `environment` | Prelude | MVP | `env: "DEBIAN_FRONTEND": "noninteractive"`; `defaults for exec, sh:` for a block | A key of a map is a string in quotes, or an expression |
 | `chdir` | Prelude | MVP | `workdir: "/opt/app"` | |
 | A command that only reads | Prelude | MVP | `probe "rpm -q agent" as found`, then `found.ok` | It runs in a dry run, and its exit code is not a failure |
 | `expect`, interactive programs | Out of scope | | | A process has no terminal. Input goes to `stdin` |
@@ -225,7 +225,8 @@ group "Upgrade":
 | `run_once` | Language | MVP | The step stands outside the loop over the hosts | |
 | Unreachable hosts | The tool | MVP | Before the first step, a run over an inventory opens the session of every selected host, with `sudo`. A host that cannot be reached, or that refuses the login or `sudo`, is found then, before any host changes | |
 | Retry files, `--start-at-task` | Out of scope | | Run the scenario again. A run over an inventory prints the value for `--limit` that covers the hosts that failed or did not start | Operations describe a state, so a second run skips what is done. One thing it does not do again is a handler that was notified before the failure: the failed run lists it as pending, and `--run-handlers` performs it |
-| `wait_for_connection`, `reboot` | Prelude | MVP | `reboot` | It reads the boot id, starts the reboot, expects the loss of the connection, and comes back when the machine has a new boot id. Reboots written by hand are a known source of failures (ansible/ansible#10616) |
+| `wait_for_connection` | Out of scope | later | The converter reports the task | Waiting for a machine to accept a connection must leave it running. There is no separate operation for that wait in the MVP |
+| `reboot` | Prelude | MVP | `reboot` | It reads the boot id, starts the reboot, expects the loss of the connection, and comes back when the machine has a new boot id. Reboots written by hand are a known source of failures (ansible/ansible#10616) |
 
 A rolling update:
 
@@ -299,8 +300,8 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | Roles | Language | MVP | A directory of modules. Parameters with defaults are the role defaults. `resources` and templates are its files | A file is the unit of reuse |
 | Role dependencies | Language | MVP | `import` | |
 | Collections, Galaxy | Packages | after the MVP | `import "acme/postgres"`, with the package named in `runcil.yaml` and pinned in `runcil.lock` | Fetching is a command of its own. A check or a run never reads the network |
-| The modules of an Ansible collection | Extension | after the MVP | `import "ansible/community.postgresql" as pg`, then `pg.postgresql_db "app": owner: "app"` | A bridge for what has no Runcil operation yet ([ansible.md](ansible.md)). The module runs unchanged, so the host needs Python |
-| A new operation that needs code | Extension | later | A package of Runcil modules, or a program that speaks the extension protocol | No interpreter on the target |
+| The modules of an Ansible collection | Out of scope | | | They are Python, and Runcil runs no Python, on no machine. The most common ones have an operation of Runcil ([ansible.md](ansible.md), section 2) |
+| A new operation that needs code | Extension | later | A package of Runcil modules around the programs of the machine today. Later an LLVM extension, linked into the program ([extensions.md](extensions.md), section 4) | No interpreter on the target, and no second program |
 | Plugins: callback, filter, lookup | Out of scope | | The event stream serves a callback. Functions are those of the standard library and of packages | |
 | Tags | Out of scope | | A parameter with `when` on a group. Small modules, each of which can be run alone | A tag is a switch without a type that every task has to carry |
 | `ansible-pull` | The tool | MVP | A built program on the host | The second way of use |
@@ -318,7 +319,7 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | `git` | Standard package | later | `git.checkout url: to: "/opt/app", version: tag` | |
 | `hostname`, `timezone`, `locale` | Standard package | later | `std/system` | |
 | `selinux`, `seboolean`, AppArmor | Standard package | later | `std/selinux`, `std/apparmor` | |
-| Cloud, containers, databases, Kubernetes | Extension | | The modules of an Ansible collection, until a Runcil package exists | Outside the base of a system. A database client with a password in the environment is `exec` with `env` today |
+| Cloud, containers, databases, Kubernetes | Extension | | A package of Runcil modules around the client programs (`psql`, `docker`, `kubectl`), and later LLVM extensions | Outside the base of a system. A database client with a password in the environment is `exec` with `env` today |
 | Windows, network devices | Out of scope | | | |
 
 ## 15. What Runcil has that a playbook has not
@@ -341,7 +342,9 @@ These come with the language and cost nothing to use.
 
 ## 17. Coming from Ansible
 
-Ansible is a way into Runcil, not a second language of it. [ansible.md](ansible.md) has the design. Both parts come after the MVP.
+Ansible is a way into Runcil, not a second language of it. [ansible.md](ansible.md) has the design.
 
-- `runcil convert` reads playbooks and roles and writes `.rcl` files. A task with a Runcil operation becomes that operation. A task of another collection becomes a call of its module. What cannot be converted is reported with its place.
-- A scenario can call a module of an Ansible collection through a package, for what Runcil has no operation yet. The module runs unchanged on the host.
+- Runcil runs no Python and no part of Ansible, on no machine. This is the owner's decision.
+- The most common scenarios of Ansible have operations of Runcil itself. [ansible.md](ansible.md), section 2, lists this basic subset. It was chosen by how common a task is, not to be complete.
+- `runcil convert` reads playbooks and roles of that subset and writes `.rcl` files. What is outside the subset is reported with its place, and never run. It comes after the MVP.
+- What the core does not cover is a package: Runcil modules today, and an LLVM extension later.
