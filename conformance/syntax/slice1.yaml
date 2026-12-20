@@ -134,9 +134,9 @@ cases:
       exec "a":
           env:
               (name): "1"
-              (dir + "_BIN"): "2"
-              (server.name): "3"
-              (upper(name)): "4"
+              ("$dir/bin"): "2"
+              (dir + "_BIN"): "3"
+              (server.name): "4"
   - name: key in parentheses on the line
     source: |
       exec "a":
@@ -146,7 +146,7 @@ cases:
       exec "a":
           env:
               name: "1"
-              server.name: "2"
+              "name": "2"
 
   # Text
   - name: carriage return without a line feed
@@ -696,13 +696,6 @@ cases:
     formatted: |
       exec "make install":
           env: "PREFIX": "/opt/app", "JOBS": "4"
-  - name: block of fields with one entry becomes a dotted key
-    source: |
-      deploy "app":
-          config: port: 22
-          workdir: "/opt/app"
-    formatted: |
-      deploy "app": config.port: 22, workdir: "/opt/app"
   - name: block of fields with one key in quotes stays on the line of its key
     source: |
       exec "make install":

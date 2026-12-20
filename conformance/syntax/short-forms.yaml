@@ -65,6 +65,13 @@ cases:
               port: 22
     formatted: |
       deploy "app": config.port: 22
+  - name: block with one entry on the line of its key becomes a dotted key
+    source: |
+      deploy "app":
+          config: port: 22
+          workdir: "/opt/app"
+    formatted: |
+      deploy "app": config.port: 22, workdir: "/opt/app"
   - name: block of a map with one name as its key becomes a dotted key
     source: |
       exec "make install":
@@ -77,6 +84,18 @@ cases:
       exec "make install": env.name: "/opt/app"
     formatted: |
       exec "make install": env.name: "/opt/app"
+  - name: dotted key in a block of a map is printed as it is written
+    source: |
+      values:
+          groups: map[map[string]]
+              web.role: "frontend"
+              "db":
+                  "role": "backend"
+    formatted: |
+      values:
+          groups: map[map[string]]
+              web.role: "frontend"
+              "db": "role": "backend"
   - name: blocks with one entry become one dotted key
     source: |
       deploy "app":
