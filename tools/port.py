@@ -655,6 +655,65 @@ def edit_syntax_format(text, read):
     return text
 
 
+# The check cases of GDX that Runcil does not take over, by file, with the
+# reason. The pull request that ports them lists the same. Their codes belong
+# to later parts, and diagnostics.yaml keeps only the codes that a document
+# names, so these cases cannot stand with a comment as the others of later
+# parts do. The part that names the code removes its rows.
+DROPPED_CHECK = {
+    "errors.yaml": {
+        "forward of a value that is no record":
+            "RCL2205 belongs to forward, a later part (section 18.7), and no document names it yet",
+        "forward except an unknown field":
+            "RCL2205 belongs to forward, a later part (section 18.7), and no document names it yet",
+    },
+    "templates.yaml": {
+        "path of a resource that leaves the project":
+            "RCL2106 belongs to the rules of a path, a later part (section 13.2), and no document names it yet",
+    },
+}
+
+LATER_FORWARD = "Needs forward, a later part (section 18.7)."
+LATER_IMPORT = "Needs import, a later part (section 13.2)."
+LATER_CHECK = {
+    "errors.yaml": {
+        "forward of a record that can be null": LATER_FORWARD,
+        "forward only a field that the target does not have": LATER_FORWARD,
+        "forward of a missing field to a required one": LATER_FORWARD,
+        "forward of a field with another type": LATER_FORWARD,
+        "a required field that the source does not give": LATER_FORWARD,
+    },
+    "templates.yaml": {
+        "unknown template of a module": LATER_IMPORT,
+        "name of a template with three parts": LATER_IMPORT,
+    },
+}
+
+CHECK_NOTE = "# A comment before a case names the construct of a later part that the case needs.\n"
+
+
+def edit_check_accepted(text, read):
+    # outputs is not in the grammar of this part. A block of fields as the
+    # output is an anonymous record, and a possibly missing value makes its
+    # field optional (language.md, section 11.2), which is what outputs means
+    # in GDX (gdx.md, section 16.6). The case keeps its result.
+    return replace(text, "      outputs:\n          d: t.d\n", "      output:\n          d: t.d\n")
+
+
+def edit_check_errors(text, read):
+    text = drop_cases(text, DROPPED_CHECK["errors.yaml"])
+    text = note_cases(text, LATER_CHECK["errors.yaml"])
+    first = "# The first diagnostic of sources with errors. The sections are those of gdx.md.\n"
+    return replace(text, first, first + CHECK_NOTE)
+
+
+def edit_check_templates(text, read):
+    text = drop_cases(text, DROPPED_CHECK["templates.yaml"])
+    text = note_cases(text, LATER_CHECK["templates.yaml"])
+    first = "# Templates, their tests, and static resources (gdx.md, sections 22 and 23)\n"
+    return replace(text, first, first + CHECK_NOTE)
+
+
 TOOL_STAGE = """\
 ## Cases of the `tool` stage
 
@@ -870,6 +929,9 @@ MOVES = [
     ("spec/conformance/syntax/accepted.yaml", "conformance/syntax/accepted.yaml", edit_syntax_accepted),
     ("spec/conformance/syntax/errors.yaml", "conformance/syntax/errors.yaml", edit_syntax_errors),
     ("spec/conformance/syntax/format.yaml", "conformance/syntax/canonical.yaml", edit_syntax_format),
+    ("spec/conformance/check/accepted.yaml", "conformance/check/accepted.yaml", edit_check_accepted),
+    ("spec/conformance/check/errors.yaml", "conformance/check/errors.yaml", edit_check_errors),
+    ("spec/conformance/check/templates.yaml", "conformance/check/templates.yaml", edit_check_templates),
     ("spec/diagnostics.yaml", "spec/diagnostics.yaml", edit_diagnostics),
     ("spec/conformance/README.md", "conformance/README.md", edit_conformance_readme),
     ("spec/operations.md", "spec/operations.md", edit_operations),
