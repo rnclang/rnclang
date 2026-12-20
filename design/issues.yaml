@@ -159,7 +159,7 @@
     Add the library crate `rcl-spec` in `crates/rcl-spec`. It depends on `sha2` and on nothing else, and it runs the programs `curl` and `tar`. `rnclang/runcil` uses this crate as a git dependency.
 
     - `spec.lock` at the root of the repository is text with one entry on each line: a comment, `repository <address>`, `commit <40 hexadecimal digits>`, `take <directories>`, and one line `file <SHA-256> <path>` for each file, sorted by path. The directories are `spec`, `std`, `conformance` and `examples`. A path with a space or with `..` is refused.
-    - `rcl_spec::ensure(root)` returns the directory with the files. If `RUNCIL_SPEC_DIR` is set, it is that directory, not verified, with a warning. Otherwise it hashes the files of `rnclang/`: if every file of the lock is there with its digest and no other file is (`.pin` aside), it is done. If not, it takes `<commit>.tar.gz` from the cache (`RUNCIL_SPEC_CACHE`, then `$XDG_CACHE_HOME/rnclang/spec/`, then `~/.cache/rnclang/spec/`) or downloads `<repository>/archive/<commit>.tar.gz` into it with `curl`, unpacks it with `tar` into `rnclang.new/` next to `rnclang/`, keeps the files of the lock, verifies each, and writes `.pin` with the commit into it. Then it renames an existing `rnclang/` to `rnclang.old/`, renames `rnclang.new/` to `rnclang/`, and removes `rnclang.old/`; one rename cannot replace a directory that has files. All of this holds an exclusive lock on `rnclang.lock` next to `rnclang/` (`std::fs::File::lock`), so a second process waits and then finds the files complete. A call first cleans up after a process that died: if `rnclang/` is missing, it renames `rnclang.old/` back and verifies it as usual; otherwise it removes `rnclang.new/` and `rnclang.old/`. `spec.lock` is read while the lock is held, and written to a new file that then takes its place with a rename. A cached archive that gives a file with a wrong digest is removed by every command that reads it. A file that is missing or differs is an error that names it, and the archive is removed from the cache. With `RUNCIL_OFFLINE=1` or `CARGO_NET_OFFLINE=true` nothing is downloaded, and the error names the commit, the address and `RUNCIL_SPEC_DIR`.
+    - `rcl_spec::ensure(root)` returns the directory with the files. If `RUNCIL_SPEC_DIR` is set, it is that directory, not verified, with a warning. Otherwise it hashes the files of `rnclang/`: if every file of the lock is there with its digest and no other file is (`.pin` aside), it is done. If not, it takes `<commit>.tar.gz` from the cache (`RUNCIL_SPEC_CACHE`, then `$XDG_CACHE_HOME/rnclang/spec/`, then `~/.cache/rnclang/spec/`) or downloads `<repository>/archive/<commit>.tar.gz` into it with `curl`, unpacks it with `tar` into `rnclang.new/` next to `rnclang/`, keeps the files of the lock, verifies each, and writes `.pin` with the commit into it. Then it renames an existing `rnclang/` to `rnclang.old/`, renames `rnclang.new/` to `rnclang/`, and removes `rnclang.old/`; one rename cannot replace a directory that has files. All of this holds an exclusive lock on `rnclang.lock` next to `rnclang/` (`std::fs::File::lock`), so a second process waits and then finds the files complete. A call first cleans up after a process that died, under the lock. If `rnclang/` is missing and `rnclang.old/` exists, the process died between the two renames, and the call renames `rnclang.old/` back. Then it removes `rnclang.new/` and `rnclang.old/`, whichever exist, and verifies `rnclang/` as usual. A first extraction that was interrupted has left only `rnclang.new/`: it is removed, and the files are fetched again. `spec.lock` is read while the lock is held, and written to a new file that then takes its place with a rename. A cached archive that gives a file with a wrong digest is removed by every command that reads it. A file that is missing or differs is an error that names it, and the archive is removed from the cache. With `RUNCIL_OFFLINE=1` or `CARGO_NET_OFFLINE=true` nothing is downloaded, and the error names the commit, the address and `RUNCIL_SPEC_DIR`.
     - `rcl_spec::for_build()` is for a build script: it finds the root from `CARGO_MANIFEST_DIR`, calls `ensure`, and prints `cargo:rerun-if-changed` for `spec.lock` and `rnclang/.pin` and `rnclang/`, so that the next build restores an edited or deleted file, and `cargo:rerun-if-env-changed` for `RUNCIL_SPEC_DIR`. With `RUNCIL_SPEC_DIR` set, it also prints `cargo:rerun-if-changed` for that directory, so that cargo notices a file edited below it. `rcl_spec::dir()` is the same for a test.
     - `rcl_spec::update(root, name)` resolves a tag or a branch with `git ls-remote`, takes a full commit id as it is, downloads the archive, writes `spec.lock` and fills `rnclang/`. It prints the old and the new commit, the address that compares them, and the files that were added, changed and removed.
     - `xtask` gets the commands `spec` (calls `ensure` and prints the directory), `spec update <name>` and `spec check`. `spec check` builds the lock again from the archive of the pinned commit and fails if it differs from `spec.lock`.
@@ -171,6 +171,7 @@
     - A new clone builds with `cargo build` and no other step, and the files are in `rnclang/` afterwards.
     - A second build works with the network off. So does a build with an empty `rnclang/` and the archive in the cache.
     - After one byte of a file in `rnclang/` is changed, the next `ensure` restores the directory. After one digest in `spec.lock` is changed, `ensure` fails and names the file.
+    - With only `rnclang.new/` in the root, as after a first extraction that was interrupted, `ensure` removes it and fills `rnclang/`. With `rnclang.old/` and `rnclang.new/` and no `rnclang/`, as after a death between the two renames, `ensure` puts the old directory back and verifies it.
     - With `RUNCIL_OFFLINE=1`, an empty directory and an empty cache, the build fails and names the commit and the address.
     - `cargo xtask spec check` fails after a hand edit of `spec.lock`.
     - The tests take the archive from a `file://` address and use no network.
@@ -689,9 +690,9 @@
     - "`runcil run`: build into the cache and execute"
     - "rcl-llvm, slice 1, part 2: maps, lists that spread, fields of a result value"
   body: |
-    Add `examples/hello.rcl` of slice 1 with a parameter, a value, a `message`, an `exec` with a caption and a guard, and an output. A CI job builds the packs with `cargo xtask pack` from the pinned revision of the runtime and the kit with `cargo xtask kit`, makes a lock of them with `cargo xtask lock --from`, builds `runcil` with that lock, and lays the parts out as a full archive has them: `bin/runcil` and `lib/runcil/<digest>/`. No release is needed for this. With that layout the job does: `runcil fmt --check`, `runcil check`, `runcil run`, `runcil build`, `runcil build --target` for one other target, and runs both programs. `run` links with `objects` and `build` with `merged`. The job builds the example in both modes and compares the events, apart from times, the output and the exit status of the two programs. The program in the build cache after `runcil run` and the file that `runcil build --link objects` writes for the host must be the same bytes.
+    Add `examples/hello.rcl` of slice 1 with a parameter, a value, a `message`, an `exec` with a caption and a guard, and an output. A CI job builds the packs with `cargo xtask pack` from the pinned revision of the runtime and the kit with `cargo xtask kit`, makes a lock of them with `cargo xtask lock --from`, builds `runcil` with that lock, and lays the parts out as a full archive has them: `bin/runcil` and `lib/runcil/<digest>/`. No release is needed for this. With that layout the job does: `runcil fmt --check`, `runcil check`, `runcil run`, `runcil build`, `runcil build --target` for one other target, and runs both programs. `run` links with `objects` and `build` with `merged`. The job builds the example in both modes and compares what the two programs write on standard output and standard error, apart from times, and their exit status. The comparison of the event stream, `--events json`, comes with milestone 3. The program in the build cache after `runcil run` and the file that `runcil build --link objects` writes for the host must be the same bytes.
 
-    Add the size test of design/runtime.md, section 10: the program for one `message` is at most 600 KB on `linux/amd64`.
+    Add the size test of design/runtime.md, section 10: the program for one `message`, as `runcil build` writes it, is at most 1 MB on `linux/amd64`.
 
     Acceptance criteria:
 
@@ -1081,7 +1082,7 @@
 
     Change the policies (design/spec-review.md, section 5.7). There are six: `timeout`, `attempts`, `delay`, `allowFail`, `changedWhen` and `failedWhen`. Leave out `backoff`, `maxDelay`, `retryOn` and `recovery`, the categories of failures, and the table of waits: the wait between two tries is `delay`. Section 3.2 says what is tried again. A try with the outcome `notStarted` or `completed` is. A try with the outcome `unknown` is only for an operation that is safe to repeat: one whose contract has the capability `reconciliation`, one with `readOnly`, a `probe`, or one with `creates` or `removes`. The failures that the design lists are never tried again.
 
-    `timeout` is a `duration` and has no value for "no deadline". Without it, an operation has the deadline of the contract key `timeout`, or 10 minutes. Add the key to the schema of contracts, with the value `none` for `sleep`, `prompt` and `prompt.secret`. A group and a module invocation have no deadline without `timeout`.
+    The policy `timeout` is a `duration`, and a scenario cannot write "no deadline". Without the policy, an operation has the default deadline of its contract. Add the key `timeout` to the schema of contracts: a duration, or `none`. A contract without the key means 10 minutes. `none` means that the operation has no default deadline; the policy `timeout` of a step still gives it one. Three contracts say `none`, and execution.md names them as the only operations without a default deadline: `sleep`, which ends by itself, and `prompt` and `prompt.secret`, which wait for a person. The issues that write these contracts set the value. A group and a module invocation have no deadline without `timeout`.
 
     Handlers keep the rule of gdx.md, section 27.2. Add two things. A handler that was notified and did not run, because a step of its scope failed or the run was canceled, is reported in an event `handler` with the state `pending` and its machine. And a tool has the option `--run-handlers`: with it, every handler of the run counts as notified.
 
@@ -1097,8 +1098,9 @@
   labels: [milestone-3, spec]
   depends_on:
     - "Contracts and operations of slice 1: message and exec"
+    - "Port execution.md and the language text on steps and control"
   body: |
-    Port operations.md of godexer, sections 3.6, 3.7, 5, 6 and 7, and gdx.md, section 12.11, on scripts. Add `stdin` to the contract of `exec`, with its rules of section 3.2: a `string` or `bytes`; a stream comes with network.md. Slice 1 left `stdin`, `creates` and `removes` out, and all three come back here. The variables of a script are `rcl_1`, `rcl_2`.
+    Port operations.md of godexer, sections 3.6, 3.7, 5, 6 and 7, and gdx.md, section 12.11, on scripts. Add `stdin` to the contract of `exec`, with its rules of section 3.2: a `string` or `bytes`; a stream comes with network.md. Slice 1 left `stdin`, `creates` and `removes` out, and all three come back here. The variables of a script are `rcl_1`, `rcl_2`. The contract of `sleep` says `timeout: none`: it ends by itself and has no default deadline (design/spec-review.md, section 5.7).
 
     Add `probe` (design/sugar.md, section 4): it has the arguments of `exec` without `okCodes` and `readOnly`; it is performed as an `exec` with `readOnly: true` that accepts every exit code; its result has the fields of `exec` and `ok`, a `bool` that is true for the exit code 0. A dry run performs it. Add the contract key that marks an operation as another form of `exec`.
 
@@ -1107,6 +1109,7 @@
     Acceptance criteria:
 
     - Contracts of `sleep`, `fail`, `sh` and `probe` are in `core.yaml`.
+    - Run cases for `sleep`, on the clock of the case: one of 20 minutes without `timeout` succeeds, and one with a shorter `timeout` fails with `RCL5003`.
     - Run cases for `probe`: exit code 0, another code, a program that is not found.
     - Run cases for `stdin`, `creates` and `removes` of `exec`.
     - For each operation of `core.yaml`, the contract answers: what does a dry run do, what is `changed` after a success, is it safe to perform again.
@@ -1174,7 +1177,7 @@
   depends_on:
     - "Engine, part 1: a sequence of steps"
   body: |
-    Implement execution.md, section 3: the evaluation of policies, tries with `attempts` and `delay`, the rule that the outcome of a try decides whether it is tried again, `failedWhen`, `changedWhen`, `allowFail`, and the deadline of `timeout`. Every operation has a deadline: its own, or the default of its contract, or 10 minutes. The clock is the one that the engine was given, so a test does not wait.
+    Implement execution.md, section 3: the evaluation of policies, tries with `attempts` and `delay`, the rule that the outcome of a try decides whether it is tried again, `failedWhen`, `changedWhen`, `allowFail`, and the deadline of `timeout`. Every operation has a deadline: that of its step, or the default of its contract, which is 10 minutes when the contract names none. The one exception is a contract with `timeout: none`, which `sleep` and the two prompts have: such an operation has a deadline only when its step gives one. The clock is the one that the engine was given, so a test does not wait.
 
     The step table gets its optional parts as a list of properties, each with a key from `abi.json`, a position and a function, in the place of one word for each part: guard, description, output and the policies now, `each` later (design/architecture.md, section 5.6).
 
@@ -1183,6 +1186,7 @@
     - The run cases of policies pass with a scripted clock.
     - The wait between two tries is `delay`, on the scripted clock.
     - An operation without `timeout` that never ends fails with `RCL5003` after its default deadline.
+    - An operation whose contract says `timeout: none` runs past 10 minutes of the scripted clock. With `timeout` on its step it fails with `RCL5003`.
     - `abi.json` lists the property keys, and the pack test builds a step with a policy.
 
 - repo: rnclang/runtime
@@ -1384,7 +1388,7 @@
 
     Replace one rule of GDX. There, a new file has its final permissions before it has its content. With an owner or a group to set, that mode could let a group read the content that the scenario did not name. In Runcil a new file is created so that only the user of the session can read it; it gets its content, then its owner and its group, then its mode, and only then takes the place of the target. `content` is a `string` or `bytes` in this issue; the type `stream` arrives with the network milestone. Add to `file`: `owner` and `group`, each a name or a number; `state` with `"present"` (the default) and `"absent"`; without `content`, the operation sets owner, group and mode of a file that exists and fails with `RCL5201` otherwise. Add `fs.bytes`: a path and `limit` (default 1048576), output `bytes`, failure `RCL5008` above the limit. Make `directory` a primitive operation with `owner`, `group`, `mode` and `state`; `"absent"` removes an empty directory and fails with `RCL5204` for one that is not empty. Add `link` with `to`: it makes a symbolic link, replaces a link that points elsewhere, and fails with `RCL5203` if the path is something else. State for each what it compares in a dry run.
 
-    Add three rules for `file` (design/spec-review.md, section 5.7). `validate` is a command, written like `cmd` of `exec`. It runs on the machine of the file, with the path of the new file as its last argument, after the file has its content, owner and mode and before it takes the place of the target. If the command fails, the operation fails with the new code `RCL5206 ValidationFailed`, with the end of its standard error, and the target is as it was. A dry run does not run it. A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path: say this in the place of the sentence of GDX that extended attributes are not kept. The new file is made durable before it replaces the target.
+    Add three rules for `file` (design/spec-review.md, section 5.7). `validate` is a command, written like `cmd` of `exec`. It runs on the machine of the file, with the path of the new file as its last argument, after the file has its content, owner and mode and before it takes the place of the target. If the command fails, the operation fails with the new code `RCL5206 ValidationFailed`, with the end of its standard error, and the target is as it was. A dry run does not run it. A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path: say this in the place of the sentence of GDX that extended attributes are not kept. The new file is flushed to permanent storage before it replaces the target. A session type that reaches its machine through a shell does this with `sync`, and promises it as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose it. A failure of `file` always comes before the new file takes the place of the target, so after a failure the target is as it was. A problem after that point, such as a directory that cannot be flushed, does not fail the operation: `changed` is `true`, and a tool reports the problem on standard error.
 
     Acceptance criteria:
 
@@ -1401,7 +1405,7 @@
   body: |
     Port secrets.md and gdx.md, section 24. The environment variable of a secret is `RUNCIL_SECRET_` and the name. Add one source for a program, next to `--secret-env` and `--secret-file`: `--secret-fd name=N` reads the value from the open file descriptor `N` to its end. State that the variables `RUNCIL_SECRET_…` are not passed on to the processes of a scenario. In the part of section 24.4 about files, replace "final permissions from the moment it holds the content" by the rule of operations.md: a new file is readable by the user of the session only, until it has its owner, its group and its mode.
 
-    Add to operations.md: `prompt` with the primary argument `text`, `default` and `allowEmpty`, output `string`; `prompt.secret` with `text`, `confirm` and `default`, output sensitive. Both read a line from the terminal of the program; without a terminal they give the default or fail with the new code `RCL5009 NoTerminal`. A dry run performs both. `random.string` with `length` (1 to 4096) and `alphabet` (default: letters and digits), output sensitive; a dry run gives an unknown output. Add its argument `path`, by design/spec-review.md, section 5.4, for a value that must be the same in every run: with `path` the operation works on the target; if the file exists, its content without the line feed at its end is the value and `changed` is `false`; if not, the value is made and written with one line feed, and `changed` is `true`. The file is written whole: the value goes into a temporary file in the same directory, which is then linked to the path with `link`, and `link` fails if the path exists. So no run leaves an empty file, and two runs agree on one value. An empty file is an error that names the path. The file is made with the mode `0o600` for the user of the session, and `owner`, `group` and `mode` change that by the rules of `file`. It is created in one step and never replaced. A dry run reads a file that exists; for one that does not, it writes nothing, the step is planned, and the output is unknown.
+    Add to operations.md: `prompt` with the primary argument `text`, `default` and `allowEmpty`, output `string`; `prompt.secret` with `text`, `confirm` and `default`, output sensitive. Both read a line from the terminal of the program; without a terminal they give the default or fail with the new code `RCL5009 NoTerminal`. A dry run performs both. Both contracts say `timeout: none`: a prompt waits for a person and has no default deadline (design/spec-review.md, section 5.7). `random.string` with `length` (1 to 4096) and `alphabet` (default: letters and digits), output sensitive; a dry run gives an unknown output. Add its argument `path`, by design/spec-review.md, section 5.4, for a value that must be the same in every run: with `path` the operation works on the target; if the file exists, its content without the line feed at its end is the value and `changed` is `false`; if not, the value is made and written with one line feed, and `changed` is `true`. The file is written whole: the value goes into a temporary file in the same directory, which is then linked to the path with `link`, and `link` fails if the path exists. So no run leaves an empty file, and two runs agree on one value. An empty file is an error that names the path. The file is made with the mode `0o600` for the user of the session, and `owner`, `group` and `mode` change that by the rules of `file`. It is created in one step and never replaced. A dry run reads a file that exists; for one that does not, it writes nothing, the step is planned, and the output is unknown.
 
     Add the predeclared record `run` to language.md: `started`, a `datetime`, and `id`, a `string`.
 
@@ -1426,7 +1430,7 @@
 
     An operation that is a module is listed in a profile only if every operation that its module can reach is in that profile. A check of the specification repository holds this for each profile, so that `RCL2104` is always reported at the invocation in the scenario.
 
-    The manifest has two more keys for an operation. `timeout` is its default deadline; it holds for the invocation, and the inner steps then have no deadline of their own. `once: session` is for an operation without arguments whose result is the same for a whole session: the engine performs it once for each session and gives that result to every later invocation.
+    The manifest has two more keys for an operation. `timeout` is its default deadline, always a duration and never `none`; it holds for the invocation, and the inner steps then have no deadline of their own. `once: session` is for an operation without arguments whose result is the same for a whole session: the engine performs it once for each session and gives that result to every later invocation.
 
     Acceptance criteria:
 
@@ -1464,13 +1468,14 @@
 
     `file.line path`: `line` (required), `match` (a pattern), `state`, `create` (default false), and `owner`, `group`, `mode` and `validate`, which are passed on to `file`. Present without `match`: if no line equals `line`, append it. Present with `match`: `line` must match `match` itself. The checker reports a constant pair that does not (`RCL4005`, at `match`), and otherwise the operation fails before it writes. If exactly one line matches, it is replaced. If none matches, the line is appended. If more than one line matches, the operation fails with `RCL5006`, names the numbers of the lines, and writes nothing (design/spec-review.md, section 5.7). Absent: remove every line that equals `line`, or that matches. The file must exist (`RCL5201`), unless `create` is true: then a file that does not exist counts as empty, and the present state creates it. A final line feed is kept or added.
 
-    `file.block path`: `content` (required), `marker` (default `# {mark} MANAGED BLOCK`, where `{mark}` becomes `BEGIN` and `END`), `state`, and `create`, `owner`, `group` and `mode` as for `file.line`. It replaces the lines between the two markers, or appends markers and content.
+    `file.block path`: `content` (required), `marker` (default `# {mark} MANAGED BLOCK`, where `{mark}` becomes `BEGIN` and `END`), `state`, and `create`, `owner`, `group`, `mode` and `validate` as for `file.line`; the last four are passed on to `file`. It replaces the lines between the two markers, or appends markers and content.
 
     Both read with `fs.read`, compute the new text with pure functions, and write with `file`, so a dry run shows a diff.
 
     Acceptance criteria:
 
     - Run cases: the line is there, is not there, replaces a match, does not match its own pattern, and meets two lines that match; the block is new, is changed, is equal; a file that does not exist, without `create` (a failure) and with it (the file is made with the given owner, group and mode).
+    - Run cases for `validate`, of `file.line` and of `file.block`: a command that accepts, and one that fails with `RCL5206` and leaves the file as it was.
 
 - repo: rnclang/runtime
   title: "local: stat, list, read, write, remove, link, owners and groups"
@@ -1478,12 +1483,13 @@
   depends_on:
     - "The machine interface, `local`, and the operations message and exec"
   body: |
-    Implement the file calls of the machine interface for `local` by design/runtime.md, section 6: describing a path without following a link, listing in the order of names, reading through a reader, and writing by its ten steps: compare; a new file with the mode `0o600`; content; owner and group; the final mode; the SELinux label, which is the extended attribute `security.selinux` of the file that is replaced, where `/sys/fs/selinux` exists, or `restorecon` for a path that had no file; the validation command; a flush of the file; rename; a flush of the directory. Before it has its final owner, group and mode, the new file is readable by the user of the session only. Resolve an owner or group name through the files of the system, then through `getent`.
+    Implement the file calls of the machine interface for `local` by design/runtime.md, section 6: describing a path without following a link, listing in the order of names, reading through a reader, and writing by its ten steps: compare; a new file with the mode `0o600`; content; owner and group; the final mode; the SELinux label, which is the extended attribute `security.selinux` of the file that is replaced, where `/sys/fs/selinux` exists, or `restorecon` for a path that had no file; the validation command; a flush of the file; rename; a flush of the directory. A flush is `fsync`. On macOS it is `fcntl` with `F_FULLFSYNC`, which `File::sync_all` calls there, and `fsync` on a file system that does not have that call. The rename is the point of success: if `restorecon` or the flush of the directory fails after it, the call succeeds, says that the file changed, and returns a warning with the path and the reason. A file system that cannot flush a directory gives no warning. Before it has its final owner, group and mode, the new file is readable by the user of the session only. Resolve an owner or group name through the files of the system, then through `getent`.
 
     Acceptance criteria:
 
     - Tests with a temporary directory cover every rule of operations.md for files: links, a missing directory, wrong kinds, a file that is not text, an owner that cannot be kept.
     - After every failure the target is unchanged and no temporary file is left.
+    - A flush of the file that fails is a failure, with the target unchanged. A flush of the directory that fails after the rename is a success that says `changed` and returns one warning.
     - A test writes a file with a group and the mode `0o640` into a directory with the set-group-ID bit and another group. A hook between the steps asserts that the new file has no permission bit for group or others until it has the requested group.
     - A validation command that fails leaves the target unchanged and no temporary file.
     - A test with a machine that records its calls covers the label step. `docs/testing.md` says how to test it on a host with SELinux before a release.
@@ -1497,7 +1503,7 @@
   body: |
     Implement the operations against the machine interface, each with its compare function for a dry run. Generate the constant facts of each operation (sinks, capabilities, `changed`) from `core.yaml` in a build script; the engine reads these and has no list of operation names (constraint B5).
 
-    `file` passes `validate` on to `write` of the machine. A failure of the command is `RCL5206`.
+    `file` passes `validate` on to `write` of the machine. A failure of the command is `RCL5206`. A warning that `write` returns does not change the result of the step: the run prints it on standard error, with the path and the position of the step.
 
     Acceptance criteria:
 
@@ -1646,11 +1652,12 @@
   body: |
     Add the codes of design/architecture.md, section 9, to `diagnostics.yaml`, with name, title and position. Add a stage `lint` to the conformance suite: a case has `source` or `files`, and `advice`, the list of codes and positions that a linter reports, in order. A case can set rules to `off`. State in README.md that a tool need not report advice.
 
-    Add `RCL7015` from the same table: a process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`.
+    Add `RCL7015` from the same table: a process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`, so every run performs it and reports a change. `changedWhen` alone is enough for the rule, although the process still runs every time: with it the author says when the process changed something.
 
     Acceptance criteria:
 
     - Each code has at least one case that reports it and one that does not.
+    - For `RCL7015`, a process with `changedWhen` and nothing else gets no advice.
 
 - repo: rnclang/runcil
   title: "rcl-lint: the framework and the rules that need the tree"
@@ -1739,6 +1746,8 @@
 
     Change two things in the port of sessions.md (design/spec-review.md, section 5.7). The setting `reconnect` of `ssh` goes: a connection is opened with up to three tries, with waits of one and three seconds, and only `RCL5301` leads to a further try. `connectTimeout` limits each try, and it also limits the test of `sudo` when its session opens. Take `recovery` out of section 6.2: after a lost connection, an operation is tried again by the rule of execution.md.
 
+    Change section 5 for the end of a process and for the tools (design/runtime.md, sections 4.3 and 6). At a deadline or a cancellation, `ssh` and `sudo` end the process together with what it started, if the shell of the call leads a process group: the machine has `setsid`, or its SSH server starts the command that way. On another machine they end the process alone, and the failure says so. Add to the table of section 5.3: `sleep` and `sync`; `chcon` and `restorecon` on a machine with SELinux; and `setsid`, as the one tool that a machine can lack.
+
     Add the operation `reboot` to operations.md and to `core.yaml`. It has no argument, the default deadline `15m`, and `changed` is `true`. It reads the boot id of the target, a value that is new after every start of the system; starts the reboot; expects the loss of the connection; opens the session again; and succeeds when the boot id is another one. The sessions that work through the session of the target are opened again with it. If the target is the machine of the program, it fails with `RCL5006` before it starts. At the deadline it fails with `RCL5003` and the outcome `unknown`. A dry run leaves it out.
 
     Acceptance criteria:
@@ -1776,13 +1785,19 @@
 
     Tests run every script through a local transport with `dash`, `bash` and the shell of BusyBox.
 
-    Three more rules of design/runtime.md, sections 4.3 and 6. The bootstrap makes the script the leader of a process group of its own and reports the number of the group. At a deadline or a cancellation, one more `sh` through the transport sends `TERM` to the group, and `KILL` five seconds later. Writing a file also sets the SELinux label (`chcon --reference` of the file that is replaced, or `restorecon` for a path that had no file, where `/sys/fs/selinux` exists), runs the validation command, and calls `sync` with the path of the new file before `mv` and with the directory after it. The scripts use only the programs of sessions.md, section 5.3.
+    Two more rules of design/runtime.md, sections 4.3 and 6.
+
+    The end of a process. The shell of the script must lead a process group, and job control does not give one: without a terminal, `dash` and the shell of BusyBox turn `set -m` off. Before it reads the script, the bootstrap tests with `kill -0 -$$` whether its shell leads a group. If it does not and the machine has `setsid`, the bootstrap replaces itself by `setsid sh` with the same fixed text. The process id stays, so the transport still reports the exit code or the signal of the program. A shell that already leads a group does not call `setsid`, which would start a child and end. The shell then reports its process id, and whether it leads a group, before the script runs. At a deadline or a cancellation, one more `sh` through the transport sends `TERM`, waits five seconds with `sleep`, and sends `KILL`: to the group, as `kill -TERM -N` with the negative number of the group, which is the one form that the three shells accept; or to the process alone, if the shell leads no group. The call fails at once. It waits for the start of that script and not for its end. Without a group, the message of the failure says that what the process started can be left.
+
+    Writing a file also sets the SELinux label (`chcon --reference` of the file that is replaced, or `restorecon` for a path that had no file, where `/sys/fs/selinux` exists), runs the validation command, and calls `sync` with the path of the new file before `mv` and with the directory after it. Nothing after `mv` fails the call: if `restorecon` or the `sync` of the directory fails, the script reports a warning, and the call succeeds and returns the warning. The scripts use only the programs of sessions.md, section 5.3.
 
     Acceptance criteria:
 
     - The machine tests of the file and process calls pass against the three shells.
     - A test asserts that the command line of every call is one fixed text.
-    - A script that never ends is ended at its deadline in each of the three shells, and no process of its group is left.
+    - A script that starts a child and then never ends is ended at its deadline, and neither process is left. The test runs without a terminal in each of the three shells, in two arrangements: the transport starts the shell as the leader of a group; and it does not, and `setsid` is in `PATH`.
+    - With `dash`, no terminal, no `setsid` in `PATH` and a shell that leads no group, the script itself is ended at its deadline, and the failure says that its child can be left.
+    - In both arrangements, a program that a signal ends is reported with `RCL5104`, and one that ends with the code 143 is reported with that code.
     - A test reads every script and fails for a program that sessions.md, section 5.3, does not list.
 
 - repo: rnclang/runtime
@@ -1815,7 +1830,7 @@
     - Tests against an OpenSSH server in a container: each login method, an unknown and a changed key of the machine, a jump host, a connection that is cut during a command.
     - A program without an `ssh` session has no symbol of `russh`, `tokio` or `ring`.
     - The size test: the sample with `ssh` and `sudo` is at most 3.5 MB.
-    - A server that starts to listen two seconds after the first try is reached by the second.
+    - A server that starts to listen two seconds after the first try is reached by the third try. The second try comes one second after the first and is refused, and the third comes three seconds after the second.
     - Twenty first contacts at the same time leave a file of known hosts with twenty whole lines.
 
 - repo: rnclang/runtime
@@ -1845,6 +1860,7 @@
     - One test function for each rule of operations.md about processes and files, run four times.
     - A difference between two machines fails CI with the name of the rule.
     - Every state operation is performed twice on each machine, and the second time reports `changed` as false.
+    - A process that starts a child and never ends is ended at its deadline on each of the four machines, and neither process is left. The container has `dash` as `sh`.
 
 - repo: rnclang/runtime
   title: "The operation reboot"

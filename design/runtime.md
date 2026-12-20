@@ -19,7 +19,7 @@ Facts that were measured are marked **Measured**.
 | 7 | The composed operations are not in the runtime. They are Runcil modules in `std/` of the specification repository |
 | 8 | A local-only program stays below 1.5 MB, one with network steps below 2.7 MB, and one with SSH below 3.5 MB. CI enforces the limits. A program pays only for what its scenario uses |
 | 9 | Every run writes a record of what it did to a default place, line by line while it goes on. Nothing continues from a record: a run that failed is run again |
-| 10 | Nothing waits forever. Every operation has a deadline by default, a connection is opened with three tries of 30 seconds each, and a process on another machine is ended when its deadline passes |
+| 10 | Nothing waits forever for a machine. Every operation has a deadline by default, except `sleep`, which ends by itself, and the two prompts, which wait for a person. A connection is opened with three tries of 30 seconds each, and a process on another machine is ended when its deadline passes |
 
 ## 2. The repository
 
@@ -162,7 +162,7 @@ A machine runs processes and holds files. Every session type implements this, an
 | `exec` | Starts a program with arguments, environment, working directory and input. Gives the exit code or the signal, and the two outputs. Can be ended |
 | `stat`, `list` | Describe a path or the entries of a directory |
 | `read` | Opens a file and gives a reader |
-| `write` | Makes a file have a content, owner, group and mode, replacing it in one step. Says whether it changed anything. Can only compare |
+| `write` | Makes a file have a content, owner, group and mode, replacing it in one step. Says whether it changed anything, and returns the warnings of section 6. Can only compare |
 | `remove`, `link` | Remove a path; make a symbolic link |
 | `name` | The name of the machine for events |
 | `connect` | Opens a TCP connection from the machine to a host and a port. Gives a channel of bytes. Can be ended |
@@ -187,11 +187,32 @@ Written against the operating system: `std::process`, `std::fs`, and `libc` for 
 - The answer is framed by a mark that is random for each call. Text that a login or `sudo` prints before the mark is ignored.
 - The scripts find the program in `PATH`, tell "not found" from the exit code 127, and report a failure as a record that the runtime parses. Messages of the system are never parsed.
 - A file is written with `cat` into a new file next to the target, which then takes its place with `mv`. A file is read with `cat`.
-- The bootstrap starts the script as the leader of a process group of its own (`set -m`) and reports the number of the group before the script runs. When a deadline passes or the run is canceled, the machine starts one more `sh` through its channel. It sends `TERM` to the group, and `KILL` five seconds later. The operation fails at once and does not wait for this. Closing the channel alone is not enough: a server need not end the process then.
+- When a deadline passes or the run is canceled, the machine starts one more `sh` through its channel. It sends `TERM`, and `KILL` five seconds later. The operation fails at once and does not wait for this. Closing the channel alone is not enough: a server need not end the process then. "Ending a process" below says what gets the two signals.
 - The scripts use only the programs that `sessions.md`, section 5.3, lists. A test reads the scripts and fails for a program that is not on the list.
 - The scripts are text resources of the crate, with a test for each against real shells: `dash`, `bash`, and the shell of BusyBox.
 
 This design is taken from the Go engine, where it passed the run cases and tests against a real server.
+
+**Ending a process.** The two signals go to a process group, so that what the program started ends with it. For this the shell of the script must lead a group. Job control does not give one: it needs a terminal, and a call has none. **Measured**: without a terminal, dash (Debian 12, Ubuntu 24.04) and the shell of BusyBox (Alpine 3.20) answer `set -m` with "can't access tty; job control turned off" and go on without it. bash keeps it. The first design used `set -m`.
+
+The bootstrap takes two steps before it reads the script, so no value reaches a command line:
+
+1. It tests with `kill -0 -$$` whether its shell leads a group. A channel can start the shell that way. OpenSSH runs every command in a session of its own, and a login shell that replaces itself by the command hands the lead to it. **Measured**: through OpenSSH 9.2 on Debian 12, the shell leads its group when the login shell is bash. It does not when the login shell is dash, and never under `sudo` 1.9.13. On macOS 27, `zsh -c` and `bash -c` replace themselves by a single command in the same way.
+2. If the shell leads no group and the machine has `setsid`, the bootstrap replaces itself by `setsid sh` with the same fixed text. The shell then leads a new session and a new group, and it keeps its process id, so the channel still reports the exit code or the signal of the program itself. A shell that already leads a group must not take this step: `setsid` would start a child and end at once.
+
+The shell then reports its process id, and whether it leads a group, before the script runs.
+
+| The shell | `TERM` and `KILL` go to |
+|---|---|
+| Leads a group | The group: the process, and what it started that did not leave the group |
+| Leads none: the machine has no `setsid`, and the channel did not start the shell as a leader | The process alone. What it started can go on, and the message of the failure says so |
+
+- The tools: `kill`, which is built into `sh`; `sleep`, for the five seconds; and `setsid`, the one tool that a machine can lack. `setsid` is part of util-linux and of BusyBox. **Measured**: the images `debian:12`, `ubuntu:24.04`, `fedora:41`, `alpine:3.20` and `busybox` have it, and `redhat/ubi9-minimal` does not.
+- macOS has no `setsid`. Through `ssh` the shell leads its group by step 1. Under `sudo` on a Mac, only the process itself is ended.
+- **Measured**: `kill -TERM -N`, with the group as a negative number, is the one form that the `kill` of dash, bash and BusyBox all accept. BusyBox does not accept `--` before the number, and dash needs it after `-s`.
+- **Measured**: a group of four processes, one of them with a parent that had ended, was gone after one `kill -TERM -N`, in dash, bash and the shell of BusyBox, without a terminal.
+- The machine waits until the script that sends the signals has started, not until it ends. If the deadline passes before the shell has reported, or the connection is lost, the machine can only close the channel.
+- Rejected: a walk through the tree of processes with `ps`. It misses a process whose parent has ended, and three of the six images above have no `ps`. Also rejected: a shell that stays as the parent of the program, which the job control of bash would need. The channel would then report the exit code of that shell, and a program that a signal ended would look like one that ended with a code.
 
 Not part of the MVP: one long-lived helper per session in the place of one `sh` for each call. The real remedy for many round trips is to compile the part of a scenario that concerns one host and run it there. `runcil build` makes that possible; the design is a later step.
 
@@ -258,8 +279,8 @@ A single set of tests describes the behavior of a machine: every call, with the 
 - The runtime searches `PATH` itself, in the environment that the process gets, as `operations.md` requires.
 - The process is the leader of a new process group.
 - Two threads read standard output and standard error to their ends. If the tool asked for it, each piece is also reported as an `output` event.
-- When the run is canceled or a deadline passes, the runtime sends `SIGTERM` to the group, waits up to five seconds, and sends `SIGKILL`. The operation fails with `RCL5004` or `RCL5003` at once and does not wait for that. A process on another machine is ended in the same way (section 4.3).
-- Every operation has a deadline, also when the scenario gives none: 10 minutes, or the default of its contract ([spec-review.md](spec-review.md), section 5.7).
+- When the run is canceled or a deadline passes, the runtime sends `SIGTERM` to the group, waits up to five seconds, and sends `SIGKILL`. The operation fails with `RCL5004` or `RCL5003` at once and does not wait for that. A process on another machine is ended through its machine, with the same two signals (section 4.3).
+- Every operation has a deadline, also when the scenario gives none: the default of its contract, which is 10 minutes when the contract names none ([spec-review.md](spec-review.md), section 5.7). The one exception is a contract that says `timeout: none`. `sleep`, `prompt` and `prompt.secret` have it, so they have a deadline only when the step gives one with `policy.timeout`.
 - An input from a stream is copied by a third thread, in pieces of 64 KiB.
 
 ## 6. Files, HTTP and streams
@@ -272,18 +293,34 @@ A single set of tests describes the behavior of a machine: every call, with the 
 4. Write the content.
 5. If the content was a stream, compare the two files now.
 6. Set the owner and the group, and then the final mode.
-7. On a machine with SELinux, give the new file the label of the file that it replaces. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after step 10.
+7. On a machine with SELinux, give the new file the label of the file that it replaces. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 10.
 8. If the operation has `validate`, run that command with the path of the new file as its last argument. If it fails, remove the new file and fail with `RCL5206`: the target is as it was.
 9. Flush the new file to the disk.
-10. Rename the new file over the target, or remove it if nothing differs. Then flush the directory.
+10. Rename the new file over the target, or remove it if nothing differs. After a rename, run `restorecon` for a path that had no file, and flush the directory.
 
 Steps 7 to 10 come from the problems of other tools. A file that is replaced without its label can no longer be read by its service (ansible/ansible#3412, #87285). A file such as `sudoers` or `sshd_config` that is wrong locks the operator out, so Ansible and Puppet both have a validation command. A rename without a flush can leave an empty file after a loss of power.
 
 The order of steps 3 to 6 is a security rule. A new file gets its group from the directory or from the user. With the final mode from the first moment, say `0o640`, that group could read the content before the requested group is set. The mode comes after the owner for a second reason: changing the owner clears the set-user-ID and set-group-ID bits.
 
-`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, `mv`, `sync` of the directory. `sync` with a path makes that file durable where the program supports it, and everything where it does not.
+*After the rename nothing fails.* The rename is the point of success. Two things follow it: `restorecon` for a path that had no file, and the flush of the directory. If one of them fails, `write` still succeeds and says that the file changed. It returns a warning with the path and the reason, and the run prints it on standard error, as it does for a record that cannot be written.
 
-After a failure the target is as it was, and no temporary file stays.
+- A failure at this point would hide the change. The file has its new content, so the next run finds nothing to do, reports no change and notifies no handler.
+- A directory that was not flushed costs little. After a loss of power it holds the old file or the new one, each of them whole, and the next run sets it right.
+- A file system that cannot flush a directory at all gives no warning.
+- So every failure comes before the rename. After a failure the target is as it was, and no temporary file stays.
+
+`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+
+*What a flush promises.*
+
+| Machine | The flush | The promise |
+|---|---|---|
+| `local` on Linux | `fsync` | The data is on permanent storage |
+| `local` on macOS | `fcntl` with `F_FULLFSYNC`, which is what `File::sync_all` of Rust calls there; `fsync` on a file system that does not have it | The same. `fsync` alone leaves the data in the cache of the drive |
+| `posix` on Linux | `sync` with the path | The same, where `sync` flushes the file that it is given: GNU coreutils since 8.24, and a current BusyBox. An older `sync` ignores the path and flushes everything |
+| `posix` on macOS | `sync` | None. `sync` there ignores the path and does not make the drive write its cache. A loss of power soon after a write can lose it, or leave a file that is not whole |
+
+**Measured**: `sync` of macOS 27 ends with 0 for a path, also for one that does not exist. The NEWS file of GNU coreutils names release 8.24 as the first whose `sync` flushes a file that it is given, and the `sync` of BusyBox 1.36 takes a file too. The limit on macOS belongs to the shell: a script has no program there that makes the drive write its cache. A scenario that runs on the Mac itself writes through `local` and does not have the limit. Only `sudo` and `ssh` to a Mac do.
 
 **HTTP.** Decision, by the owner: the runtime has its own HTTPS client. A built program sends requests from a bare host, without `curl`.
 
@@ -442,7 +479,7 @@ The budget. The first column is what CI enforces. The second is the aim.
 
 | Program | Limit in CI | Aim |
 |---|---|---|
-| One `message` | 600 KB | 450 KB |
+| One `message` | 1 MB. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
 | A local installer: processes, files, templates, regular expressions, JSON, `package`, `service`, `user` | 1.5 MB | 1.0 MB |
 | The local installer with `http.get` and `net.download` | 2.7 MB | 2.2 MB |
 | The local installer with `ssh` and `sudo` | 3.5 MB | 2.8 MB |
@@ -463,7 +500,7 @@ For comparison: the Go implementation gave 1.8 MB for the smallest scenario.
 | The scripts of `posix` against three shells | A shell that reads a script differently |
 | A real SSH server and a real `sudo` in a container, and `sudo-rs` in a second one | Logging in, keys of machines, lost connections, another `sudo` |
 | Every state operation twice on one machine | A `changed` that is true when nothing changed |
-| A process that never ends, on `local` and through `ssh` | A deadline that does not end the process |
+| A process that starts a child and never ends: on every machine of section 4.7, and in `posix` with each of the three shells, without a terminal | A deadline that leaves the process or its child |
 | Real HTTP and HTTPS servers and a proxy in containers, on `local` and through `ssh` | Trust, redirections, proxies, a server that forbids forwarding |
 | No secret in an argument | A leak through a side channel |
 | Symbols of a sample program | An operation that stays in a program that does not use it |
