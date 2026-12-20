@@ -213,6 +213,7 @@ YYYY-MM-DD "T" HH:MM:SS ("." 1 to 9 digits)? ("Z" | ("+" | "-") HH:MM)
 - `T` and `Z` are upper case. A space in the place of `T` is not accepted.
 - The date exists in the calendar. The hour is 00 to 23, the minute and the second are 00 to 59. A second of 60 is not accepted.
 - The offset is 00:00 to 23:59. `-00:00` means the same as `+00:00`.
+- The year is 0000 to 9999. The instant after the offset is applied must be in the range: `0000-12-31T23:00:00-02:00` is accepted and means `0001-01-01T01:00:00Z`; `0000-12-31T23:00:00Z` is not accepted.
 - The offset is used to compute the instant. It is not kept.
 - The instant is in the range.
 
@@ -246,7 +247,7 @@ A `bool` is `true` or `false`. It has no order, and no other value is converted 
 
 `null` is one value.
 
-`bytes` is a sequence of octets. `len` gives their number. Two values are equal when all octets are equal. Bytes have no order and no text form; they cannot be interpolated. In JSON and YAML they are a string in base64: the alphabet of RFC 4648, section 4, with padding and without line breaks.
+`bytes` is a sequence of octets. `len` gives their number. Two values are equal when all octets are equal. Bytes have no order and no text form; they cannot be interpolated. In JSON and YAML they are a string in base64: the alphabet of RFC 4648, section 4, with padding and without line breaks. A base64 text whose padding bits are not zero is not accepted (RFC 4648, section 3.5), so that bytes have one base64 form.
 
 ---
 
