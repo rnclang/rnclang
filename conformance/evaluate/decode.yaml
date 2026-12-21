@@ -1,0 +1,113 @@
+# Decoders return any when the type is omitted (section 39.10).
+cases:
+  - name: a release name with and without a decoder type
+    args: {"raw":"{\"releases\":[{\"name\":\"api\",\"port\":8080}]}"}
+    source: |
+      param raw: string
+      output:
+          short: json.decode(raw).releases[0].name ?? null
+          explicit: json.decode[any](raw).releases[0].name ?? null
+          name: json.decode(raw).releases[0].name
+    output: {"short":"api","explicit":"api","name":"api"}
+  - name: two nulls and an omitted name for an empty list
+    args: {"raw":"{\"releases\":[]}"}
+    source: |
+      param raw: string
+      output:
+          short: json.decode(raw).releases[0].name ?? null
+          explicit: json.decode[any](raw).releases[0].name ?? null
+          name: json.decode(raw).releases[0].name
+    output: {"short":null,"explicit":null}
+  - name: dynamic YAML and the text of a version
+    args: {"config":"version: 1.20"}
+    source: |
+      param config: string
+      output:
+          short: yaml.decode(text: config, at: "/version")
+          explicit: config |> yaml.decode[any](at: "/version")
+          spelling: yaml.decode[string](config, at: "/version")
+    output: {"short":{"$float":"1.2"},"explicit":{"$float":"1.2"},"spelling":"1.20"}
+  - name: a pipeline with or without decoder arguments
+    args: {"raw":"true","config":"name: api"}
+    source: |
+      param raw: string
+      param config: string
+      output:
+          a: raw |> json.decode
+          b: raw |> json.decode[any]()
+          c: config |> yaml.decode(at: "/name")
+          d: config |> yaml.decode[any](at: "/name")
+    output: {"a":true,"b":true,"c":"api","d":"api"}
+  - name: an explicit record still supplies its field defaults
+    args: {"raw":"{\"releases\":[{\"name\":\"api\"}]}"}
+    source: |
+      type Release:
+          name: string
+          port: int = 8080
+      param raw: string
+      output: json.decode[Release](raw, at: "/releases/0")
+    output: {"name":"api","port":8080}
+  - name: malformed text through a short decoder with a fallback
+    args: {"raw":"{"}
+    source: |
+      param raw: string
+      output: json.decode(raw) ?? null
+    error: {code: RCL6101, at: "2:9"}
+  - name: malformed text through an explicit decoder with a fallback
+    args: {"raw":"{"}
+    source: |
+      param raw: string
+      output: json.decode[any](raw) ?? null
+    error: {code: RCL6101, at: "2:9"}
+  - name: a duplicate key through a short decoder with a fallback
+    args: {"raw":"n: 1\nn: 2"}
+    source: |
+      param raw: string
+      output: yaml.decode(raw) ?? null
+    error: {code: RCL6102, at: "2:9"}
+  - name: a duplicate key through an explicit decoder with a fallback
+    args: {"raw":"n: 1\nn: 2"}
+    source: |
+      param raw: string
+      output: yaml.decode[any](raw) ?? null
+    error: {code: RCL6102, at: "2:9"}
+  - name: a missing target through a short decoder with a fallback
+    args: {"raw":"{}","pointer":"/absent"}
+    source: |
+      param raw: string
+      param pointer: string
+      output: json.decode(raw, at: pointer) ?? null
+    error: {code: RCL6104, at: "3:9"}
+  - name: a missing target through an explicit decoder with a fallback
+    args: {"raw":"{}","pointer":"/absent"}
+    source: |
+      param raw: string
+      param pointer: string
+      output: json.decode[any](raw, at: pointer) ?? null
+    error: {code: RCL6104, at: "3:9"}
+  - name: an invalid pointer through a short decoder with a fallback
+    args: {"raw":"x: 1","pointer":"/~2"}
+    source: |
+      param raw: string
+      param pointer: string
+      output: yaml.decode(raw, at: pointer) ?? null
+    error: {code: RCL4005, at: "3:9"}
+  - name: an invalid pointer through an explicit decoder with a fallback
+    args: {"raw":"x: 1","pointer":"/~2"}
+    source: |
+      param raw: string
+      param pointer: string
+      output: yaml.decode[any](raw, at: pointer) ?? null
+    error: {code: RCL4005, at: "3:9"}
+  - name: a wrong container through a short decoder with a fallback
+    args: {"raw":"{\"releases\":1}"}
+    source: |
+      param raw: string
+      output: json.decode(raw).releases[0].name ?? null
+    error: {code: RCL4009, at: "2:34"}
+  - name: a wrong container through an explicit decoder with a fallback
+    args: {"raw":"{\"releases\":1}"}
+    source: |
+      param raw: string
+      output: json.decode[any](raw).releases[0].name ?? null
+    error: {code: RCL4009, at: "2:39"}

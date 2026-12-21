@@ -759,3 +759,40 @@ cases:
           "debian":
               # Ubuntu too.
               exec "apt-get update"
+  # 9.9. Preserve omitted and written decoder types.
+  - name: document decoders keep the choice of type argument
+    source: |
+      param raw:string
+      param config:string
+      output:
+          short:json.decode(raw).name??null
+          explicit:json.decode[any](raw).name??null
+          number:yaml.decode(text:config,at:"/version")
+          spelling:yaml.decode[string](config,at:"/version")
+    formatted: |
+      param raw: string
+      param config: string
+      output:
+          short: json.decode(raw).name ?? null
+          explicit: json.decode[any](raw).name ?? null
+          number: yaml.decode(text: config, at: "/version")
+          spelling: yaml.decode[string](config, at: "/version")
+  - name: pipeline decoders keep explicit and omitted types
+    source: |
+      param raw:string
+      param config:string
+      output:
+          direct:raw|>json.decode
+          called:raw|>json.decode()
+          explicit:raw|>json.decode[any]
+          selected:config|>yaml.decode(at:"/version")
+          typed:config|>yaml.decode[any](at:"/version")
+    formatted: |
+      param raw: string
+      param config: string
+      output:
+          direct: raw |> json.decode
+          called: raw |> json.decode()
+          explicit: raw |> json.decode[any]
+          selected: config |> yaml.decode(at: "/version")
+          typed: config |> yaml.decode[any](at: "/version")
