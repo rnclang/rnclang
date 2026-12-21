@@ -1,0 +1,10 @@
+# A typed construction admits one directive (language.md, section 18.7).
+cases:
+  - name: a second forward after an explicit field
+    source: |
+      values:
+          server: Server
+              forward base
+              port: 443
+              forward extra only [host]
+    error: {code: RCL1201, at: "5:9"}
