@@ -70,14 +70,16 @@ A comment starts with `#` outside a string, and ends at the end of the line.
 exec "make install"    # needs root
 ```
 
-A comment that starts with `##` is a documentation comment. It belongs to the declaration on the next line. Several `##` lines in a row form one comment. A tool can show it, for example as the help text of a parameter.
+A whole line that starts with `##` after indentation is a documentation comment. Consecutive such lines at the same indentation form one block. The block belongs to the declaration on the very next line at the same indentation. A group header takes its own block. Each member, including a field or a template parameter, takes only its own block. A parameter introduced by an embed keeps the block of its field.
+
+A blank line, an ordinary comment or a change of indentation breaks the attachment. Ignore unattached blocks and comments after code. For each line remove the indentation, the first two hashes and at most one following space. Keep the rest, including any third hash. Join the lines with LF. A bare `##` inside the block gives an empty line. A description with only whitespace is absent. Program help and source documentation use this same text.
 
 ```rcl
 ## The directory that holds the releases.
 param dir: string
 ```
 
-The first documentation comment of a file documents the scenario if an empty line follows it.
+The first block at the top level, before any declaration or step, describes the file if a blank line immediately follows it. A blank line contains only whitespace. Ordinary comments and blank lines can precede this block.
 
 ## 3.5. Line continuation
 
