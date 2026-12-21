@@ -1,0 +1,6 @@
+cases:
+  - name: keep the choice of a dot or brackets for a literal key
+    source: |
+      output:[labels.region ?? "",labels[ "region" ] ?? "",labels[region] ?? "",labels["app.name"] ?? ""]
+    formatted: |
+      output: [labels.region ?? "", labels["region"] ?? "", labels[region] ?? "", labels["app.name"] ?? ""]

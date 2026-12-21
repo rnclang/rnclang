@@ -955,6 +955,8 @@ MAP_KEYS_CHECK_ERRORS = [
 
 
 def edit_check_errors(text, read):
+    # A map accepts an identifier as a literal key in a read (section 11.4).
+    text = drop_cases(text, {"field read on a map"})
     for old, new in MAP_KEYS_CHECK_ERRORS:
         text = replace(text, old, new)
     return text
