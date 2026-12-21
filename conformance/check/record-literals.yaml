@@ -1,0 +1,98 @@
+cases:
+  - name: a literal takes the expected record type and defaults
+    source: |
+      type Host:
+          name: string
+          port: int = 80
+          tag?: string
+      param name = "web"
+      output: Host = {name}
+    ok: true
+  - name: a shorthand field in a typed block reads the corresponding value
+    source: |
+      type Host:
+          name: string
+      param name = "web"
+      output: Host
+          name
+    ok: true
+  - name: a record literal is an expression in a comprehension
+    source: |
+      param hosts = ["web", "db"]
+      output: [{host, port: 8080} for host in hosts]
+    ok: true
+  - name: a record literal takes its own type in a field read
+    source: |
+      param port = 80
+      output: int = {port}.port
+    ok: true
+  - name: an empty record can leave an optional field out
+    source: |
+      type Host:
+          name?: string
+      output: Host = {}
+    ok: true
+  - name: a shorthand read follows dependencies in values
+    source: |
+      values:
+          server: {name}
+          name: "web"
+      output: string = server.name
+    ok: true
+  - name: a record field cannot declare a later shorthand value
+    source: |
+      output: {name: "web", port}
+    error: {code: RCL2001, at: "1:23"}
+  - name: an unknown single field of a block is a read
+    source: |
+      output:
+          absent
+    error: {code: RCL2001, at: "2:5"}
+  - name: shorthand and quoted names can collide
+    source: |
+      param name = "a"
+      output: {name, "name": "b"}
+    error: {code: RCL2204, at: "2:16"}
+  - name: a shorthand field needs the expected type
+    source: |
+      type Host:
+          port: int
+      param port = "http"
+      output: Host = {port}
+    error: {code: RCL2301, at: "4:17"}
+  - name: a shorthand field cannot supply null for a string
+    source: |
+      type Host:
+          name: string
+      param name: string? = null
+      output: Host = {name}
+    error: {code: RCL2304, at: "4:17"}
+  - name: a literal cannot add a field to a closed record
+    source: |
+      type Host:
+          port: int
+      param name = "web"
+      output: Host = {port: 80, name}
+    error: {code: RCL2002, at: "4:27"}
+  - name: an empty literal cannot omit a required field
+    source: |
+      type Host:
+          port: int
+      output: Host = {}
+    error: {code: RCL2203, at: "3:16"}
+  - name: braces never select computed map keys
+    source: |
+      param key = "name"
+      output: map[string] = {key: "x"}
+    error: {code: RCL2301, at: "2:23"}
+  - name: a map block rejects field shorthand
+    source: |
+      param key = "name"
+      output: map[string] =
+          key
+    error: {code: RCL2301, at: "3:5"}
+  - name: parentheses cannot compute a record literal key
+    source: |
+      param key = "name"
+      output: {(key): "x"}
+    error: {code: RCL1204, at: "2:10"}

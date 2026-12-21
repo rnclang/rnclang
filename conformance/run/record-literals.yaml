@@ -1,0 +1,35 @@
+cases:
+  - name: a single unbraced expression is a scalar
+    source: |
+      param name = "web"
+      output: name
+    world: []
+    status: success
+    output: "web"
+    calls: []
+  - name: a braced name makes a record
+    source: |
+      param name = "web"
+      output: {name}
+    world: []
+    status: success
+    output: {name: web}
+    calls: []
+  - name: an indented name makes the same record
+    source: |
+      param name = "web"
+      output:
+          name
+    world: []
+    status: success
+    output: {name: web}
+    calls: []
+  - name: mixed explicit and shorthand fields keep null and omit missing fields
+    source: |
+      param name = "web"
+      param label: string? = null
+      output: {name, label, supplied: args.name}
+    world: []
+    status: success
+    output: {name: web, label: null}
+    calls: []

@@ -83,7 +83,7 @@ The first block at the top level, before any declaration or step, describes the 
 
 ## 3.5. Line continuation
 
-A line break ends a declaration, a property or an invocation. Inside parentheses and square brackets, line breaks and indentation have no meaning.
+A line break ends a declaration, a property or an invocation. Inside parentheses, square brackets and braces, line breaks and indentation have no meaning.
 
 ```rcl
 exec [
@@ -1452,7 +1452,7 @@ The text of a block literal without `f` is opaque to the language. Comments, key
 
 - The marker is `|`, `f|`, `>` or `f>`, optionally followed by `+` or `-` (section 10.7). It is the last token of its line: only spaces and a comment can follow it. Such a comment belongs to the source, not to the text.
 - A marker stands where the grammar takes a value that can be a block, the production `Value` of [grammar.ebnf](grammar.ebnf): a field, a value of `values`, an argument in the block of an invocation, `output`, `item` of `collect`, a case of `match`, an element of a list block, the body of a template and its sections (section 22), and the input and the expected value of a test. After `output` with a type, it follows the `=`.
-- In every other place, such as after `when:`, on the line of a head (section 39.3) and as the default of a parameter, a marker is the error `RCL1101`, at the marker. Inside parentheses and square brackets `|` and `>` are never a marker.
+- In every other place, such as after `when:`, on the line of a head (section 39.3) and as the default of a parameter, a marker is the error `RCL1101`, at the marker. Inside parentheses, square brackets and braces `|` and `>` are never a marker.
 - A block literal is the whole value. A pipeline cannot continue it (section 33.14).
 
 ## 10.6. Runcil inside Runcil
@@ -1561,7 +1561,7 @@ values:
 
 ## 11.2. Maps and records
 
-A block of fields is a key, a colon and a value on each line.
+A block of fields usually has a key, a colon and a value on each line. A record field can also use the shorthand below.
 
 ```rcl
 param stage: string
@@ -1614,6 +1614,33 @@ A key of a record, of a typed construction of a record type and of an anonymous 
 - The values are evaluated in the order of the source.
 
 The keys of a `values` block and the properties of an invocation are names as well. Their grammar has no other form (sections 8.1 and 12.5).
+
+### Field shorthand and record literals
+
+A name on its own in an indented record block stands for a field with that name and a read of the value with the same name. The read uses the scope of the expression. Fields of the record being built do not declare variables.
+
+```rcl
+param name: string
+param port = 80
+output:
+    name
+    port
+    tls: port == 443
+```
+
+Braces make a record expression. The output above can also be written as follows.
+
+```rcl
+param name: string
+param port = 80
+output: {name, port, tls: port == 443}
+```
+
+- A shorthand field `name` means `name: name` at the position of that name. Apply the same name resolution, field order, duplicate, optional, null, default and unknown-field rules. For example, an unbound name is `RCL2001` at the name. A field in quotes always needs a value.
+- Shorthand is available in an indented record block, including a typed construction, and between braces. An unbraced name on the same line as the head is still an ordinary value. Thus `output: name` returns the value, and `output: {name}` returns a record. The same distinction applies after a list dash.
+- A record literal can stand anywhere an expression can stand. Write a comma between fields. A final comma is optional. Each explicit value is an expression. The keys follow the rules for record keys above. Only a block admits a dotted key or a `forward` directive.
+- With an expected record type, check the literal as a construction of that type. Use the first key for a missing required field, or the opening brace for `{}`. Without an expected type, infer an anonymous record in source order. The empty literal has no fields. The rules for `T?` and `any` are the same as for a record block.
+- A map still needs a block of key and value pairs. A braced literal in place of a map gives `RCL2301` at the opening brace. A shorthand field in a map block gives `RCL2301` at its name. Shorthand never declares a binding in `values`, an operation property or a field of a type.
 
 For every block of fields:
 
@@ -3609,15 +3636,15 @@ The scanner:
 2. Recognizes a duration before a number.
 3. Rejects a number that is directly followed by a letter, a digit or `_` that is not part of it: `RCL1003`, at the start of the number. So are `5min`, `1h30` and `0o78`.
 4. Rejects a decimal integer with a leading zero, such as `0644`: `RCL1003`, at the start of the number. It means 420 in some languages and 644 in others. The octal form is `0o644`.
-5. Ignores line breaks and indentation inside parentheses and square brackets. A bracket without a partner is the error `RCL1008`, at the bracket; a bracket that is not closed at the end of the file is such a bracket.
+5. Ignores line breaks and indentation inside parentheses, square brackets and braces. Each closing delimiter must match the most recent opening delimiter. An unmatched or mismatched closing delimiter gives `RCL1008` at that delimiter. An opening delimiter left over at the end of the file gives `RCL1008` at the opening delimiter.
 6. Requires at least one space between the head of an invocation and its primary argument.
 7. Reads an insertion `$(…)` with the ordinary rules of expressions, including nested strings. An insertion is closed on its line, also in a block literal.
 8. Emits a final `NL` if the file does not end with a line break, and the remaining `OUT` tokens before `EOF`.
 9. Reads a sign as the operator of a unary minus. A number never has a sign: `-1` is two tokens.
-10. Makes a `BLOCK` of a marker `|`, `f|`, `>` or `f>`, with an optional `+` or `-`, that follows a colon, an `=` or a `DASH`, stands outside parentheses and square brackets, and ends its line, before an optional comment (section 10.5). The token takes the lines of the text by the rules of section 10.7, and reads the insertions of a marker with `f` by rule 7. A `|` in another place is a token that the grammar does not accept: `RCL1101`.
+10. Makes a `BLOCK` of a marker `|`, `f|`, `>` or `f>`, with an optional `+` or `-`, that follows a colon, an `=` or a `DASH`, stands outside parentheses, square brackets and braces, and ends its line, before an optional comment (section 10.5). The token takes the lines of the text by the rules of section 10.7, and reads the insertions of a marker with `f` by rule 7. A `|` in another place is a token that the grammar does not accept: `RCL1101`.
 11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). A `BLOCK` is never continued. Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
 12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
-13. Rejects a character that starts no token, such as `{`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
+13. Rejects a character that starts no token, such as `@`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
 
 A comment on its own line belongs to the innermost block that it is indented for.
 

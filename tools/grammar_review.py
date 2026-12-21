@@ -297,7 +297,7 @@ class ScanError(Exception):
     pass
 
 
-PUNCTUATION = ["==", "!=", "<=", ">=", "??", "|>", ":", ",", ".", "(", ")", "[", "]",
+PUNCTUATION = ["==", "!=", "<=", ">=", "??", "|>", ":", ",", ".", "(", ")", "[", "]", "{", "}",
                "=", "?", "-", "+", "*", "/", "%", "<", ">"]
 DURATION = re.compile(r"(?:\d+(?:\.\d+)?(?:ns|us|ms|s|m|h))+")
 NUMBER = re.compile(r"0o[0-7]+|(?:0|[1-9]\d*)(?:\.\d+)?")
@@ -459,9 +459,9 @@ class Scanner:
                     break
             else:
                 raise ScanError(f"{row}:{column + 1}: the character {char!r} starts no token")
-            if punct in ("(", "["):
+            if punct in ("(", "[", "{"):
                 depth += 1
-            elif punct in (")", "]"):
+            elif punct in (")", "]", "}"):
                 depth -= 1
                 if depth < 0:
                     raise ScanError(f"{row}:{column + 1}: a bracket without a partner")
@@ -562,9 +562,9 @@ def closing(text, start, close):
                 raise ScanError("a string in an insertion is not closed")
             at = end + 1
             continue
-        if char in "([":
+        if char in "([{":
             depth += 1
-        elif char in ")]":
+        elif char in ")]}":
             if depth == 0:
                 if char != close:
                     raise ScanError("an insertion is closed by the wrong bracket")

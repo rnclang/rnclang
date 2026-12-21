@@ -131,6 +131,7 @@ Fields
 
 Field
     = (Key | Dotted) ":" Value
+    | VAR NL
 
 Dotted
     = ID ("." ID)+
@@ -422,6 +423,14 @@ Atom
     | VAR
     | "(" Expr ")"
     | "[" (ExprList | Comprehension)? "]"
+    | RecordLiteral
+
+RecordLiteral
+    = "{" (RecordEntry ("," RecordEntry)* ","?)? "}"
+
+RecordEntry
+    = VAR
+    | Key ":" Expr
 
 Comprehension
     = Expr "for" ID "in" Expr ("when" Expr)?

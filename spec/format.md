@@ -28,7 +28,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 # 3. Indentation
 
 - A block is indented by four spaces more than the line that opens it.
-- An element of a list block is a `-`, one space and the element. A record element has its first field on the line of the `-`, and its other fields in the column of its first key ([language.md](language.md), section 11.3). A block that a field of the element opens is indented by four spaces more than the key of that field.
+- An element of a list block is a `-`, one space and the element. Unless the first key uses shorthand (section 9.3), a record element has its first field on the line of the `-`, and its other fields in the column of its first key ([language.md](language.md), section 11.3). A block that a field of the element opens is indented by four spaces more than the key of that field.
 - A line that continues an expression, inside brackets or before a stage of a pipeline, is indented by the rules of sections 6 and 8.
 
 # 4. Spaces within a line
@@ -54,7 +54,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 
 # 6. Brackets on several lines
 
-A list in square brackets, and the arguments of a call in parentheses, take one of two forms. The source decides which.
+A list in square brackets, the fields of a record literal in braces and the arguments of a call in parentheses take one of two forms. The source decides which.
 
 - If a line break follows the opening bracket in the source, or the list holds a comment, the list is written on several lines. Each element stands on its own line, indented by four spaces more than the line of the opening bracket, with a comma after it, also after the last one. The closing bracket stands on its own line, in the column of the line of the opening bracket. A comment line between the elements keeps its place. A comment at the end of a line follows the element that stands before it. An empty line between two elements stays, as in section 2.
 - Otherwise the list is written on one line. Line breaks between the brackets are removed, and so is a comma after the last element.
@@ -123,6 +123,26 @@ exec "git status":
 - Keep a compact `values` or nested field block on the line of its head if it has one to three entries, each can stand on the line and the line is at most 100 columns long. Otherwise use one entry per line.
 - Keep a block that starts on the next line, including a block with one entry. Apply the rule independently inside it. In particular, keep the quotes and parentheses of keys wherever they occur.
 - Only use a compact form where the grammar permits it. A compact block of fields cannot contain another one. The rules for an argument also apply to a field block in a session or a `collect` item. Keep the field block of a record construction or an output separate from its head.
+
+Keep braces around a record literal. Write `{name, port: servicePort}` with no space just inside either brace. Preserve shorthand in braces, including `{name}`, and in a block with several fields. Keep explicit values explicit.
+
+A block with just one shorthand field and no `forward` is the exception. Print the key and its value on the indented line, even when they would fit on the head. For example, this source
+
+```rcl
+output:
+    name
+```
+
+becomes
+
+```rcl
+output:
+    name: name
+```
+
+A trailing comment stays on that line. A scalar such as `output: name` stays a scalar.
+
+When a record in a list block starts with a shorthand field and has other fields, keep the dash on its own line. Indent all the fields by four spaces from the dash. Putting the first name after the dash would turn it into a scalar.
 
 ## 9.4. S3: Dotted keys
 
