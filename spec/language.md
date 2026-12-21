@@ -362,6 +362,7 @@ The expected type passes down into an expression.
 | A block of fields | Section 11.2 |
 | `match` | The value of every case gets the expected type |
 | `collect` | `item` gets the element type of the expected list or map |
+| List comprehension | The projection gets the element type of the expected list |
 
 Nothing else passes it on. An operator does not, with two exceptions. A call gives its arguments the types of its contract (section 8.6).
 
@@ -1109,6 +1110,7 @@ The result of a test holds in these places.
 | `c` of `x if c else y` | `x` as true, `y` as false |
 | `when` of an operation or a group | The whole operation or group, as true: its description, arguments, policies, outputs, hooks and steps |
 | `when` of `collect` and of a section | `key`, `item` and `text`, as true |
+| `when` of a list comprehension | The projection, as true |
 
 A binding never changes. What is known about a reference stays true everywhere inside that place.
 
@@ -1539,7 +1541,7 @@ An inserted value is never evaluated again.
 
 ## 11.1. Lists
 
-A list is written in square brackets, or as a block of elements that each start with `-`.
+A list is written in square brackets, or as a block of elements that each start with `-`. A list comprehension (section 11.5) also uses square brackets.
 
 ```rcl
 values:
@@ -1717,6 +1719,34 @@ values:
 - `each` names the variable of an element. A second variable before it gets the index of a list or the key of a map: `each: i, server in servers` (section 14.6).
 - `collect` has exactly one `each` and one `item`, and at most one `when` and one `key`. A part that is missing is the error `RCL1202`, at the word `collect`. A part that occurs twice is `RCL1201`, at the second.
 - The variables are visible in `when`, `key` and `item`.
+
+### List comprehensions
+
+An expression can build a list with `[projection for name in source when condition]`. The filter `when condition` is optional.
+
+```rcl
+param servers: list[string?]
+output:
+    available: [upper(s) for s in servers when s has value]
+    summary: join([s ?? "offline" for s in servers], ", ")
+```
+
+The first field above has the same value as this block.
+
+```rcl
+param servers: list[string?]
+output:
+    available: collect
+        each: s in servers
+        when: s has value
+        item: upper(s)
+```
+
+- A `for` after the first complete expression, without a comma, starts a comprehension. Keep `for` and `when` available as names. Each of the projection, source and filter is an expression, including a conditional or another comprehension. There is one name and no trailing comma. Use a `collect` block for two names, a block item or a map result.
+- Evaluate the source once. It must be a present list or map. Use the same values and order as a single name in `each` (section 11.7). A value of another type gives `RCL2301` at the source. An empty list literal still needs its own element type.
+- The name is local to the filter and projection. It is invisible in the source and after the closing bracket. A binding that hides a visible name is `RCL2007` at the binding. An unknown name is `RCL2001` at its use.
+- Evaluate the filter before the projection for each element. A filter must be a present `bool` (`RCL2301` for another type, at the condition). Check the projection with the filter assumed true. Evaluate it exactly once for each accepted element and never for a rejected element.
+- The projection follows the rules for the `item` of a list-producing `collect`, including presence, nullability and the expected element type. Diagnose an invalid projection at its expression. The result is a list of the projected type, empty if the source is empty or the filter rejects every element.
 
 ## 11.6. Building a map with collect
 
@@ -3500,7 +3530,7 @@ Names in different name spaces do not collide. A value can be called `len`.
 Within one name space:
 
 - A name that is declared twice in one scope is the error `RCL2006`, at the second declaration.
-- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect`, a section of a template, a repeated step, a group, a case of a `match` step, a hook and a handler are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
+- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect`, a list comprehension, a section of a template, a repeated step, a group, a case of a `match` step, a hook and a handler are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
 - Two scopes that do not contain each other, such as two cases of a `match`, can declare the same name.
 
 The predeclared names and the built-in types belong to the scope of the scenario. `param args: string` and `type list:` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).

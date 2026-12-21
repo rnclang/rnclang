@@ -58,6 +58,7 @@ A list in square brackets, and the arguments of a call in parentheses, take one 
 
 - If a line break follows the opening bracket in the source, or the list holds a comment, the list is written on several lines. Each element stands on its own line, indented by four spaces more than the line of the opening bracket, with a comma after it, also after the last one. The closing bracket stands on its own line, in the column of the line of the opening bracket. A comment line between the elements keeps its place. A comment at the end of a line follows the element that stands before it. An empty line between two elements stays, as in section 2.
 - Otherwise the list is written on one line. Line breaks between the brackets are removed, and so is a comma after the last element.
+- Keep a list comprehension as a comprehension. Put a space on each side of `for`, `in` and `when` and omit commas between clauses. A line break after `[` puts the projection, `for name in source` and optional `when condition` on separate lines, indented by four spaces, with `]` on its own line. Keep internal comments with their clauses. A comprehension with no such break and no internal comment stays on one line when its parts fit on one line.
 - Other brackets, such as parentheses around an expression, an index, type parameters and type arguments, are always written on one line.
 
 ```rcl

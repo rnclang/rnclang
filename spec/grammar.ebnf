@@ -421,7 +421,10 @@ Atom
     | Call
     | VAR
     | "(" Expr ")"
-    | "[" ExprList? "]"
+    | "[" (ExprList | Comprehension)? "]"
+
+Comprehension
+    = Expr "for" ID "in" Expr ("when" Expr)?
 
 Literal
     = NUM
