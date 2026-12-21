@@ -106,6 +106,10 @@ The contract key `changed` gives the result after success, before policies. It i
 
 `exec` runs a program and waits for it. No shell is involved.
 
+`exec.read` is the short form of `exec` with `readOnly: true` ([language.md](language.md), section 39.11). This is an assertion by the author. A program can still change state. The engine reports `changed: false`, runs the program in a dry run and treats another try as safe after an unknown outcome (section 2.1). All policies apply as for the long form.
+
+The result and `okCodes` are those of `exec`. In particular, exit code 1 fails with `RCL5101` unless the author accepts it. Only `probe` accepts every exit code by default and supplies the field `ok` (section 3.8).
+
 `cmd` is written as a list, or as a command line that the checker splits into the same list (language.md, section 12.10). The operation receives the list in both cases.
 
 ## 3.1. The program

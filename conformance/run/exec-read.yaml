@@ -1,0 +1,55 @@
+# Both forms bind the same operation. The machine receives process arguments.
+cases:
+  - name: a command line and a list call the same read-only exec
+    source: |
+      defaults for exec: readOnly: false
+      exec.read "git rev-parse HEAD" as a
+      exec ["git", "rev-parse", "HEAD"] as b: readOnly: true
+      output: a.changed == false and b.changed == false and a.text == b.text
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "rev-parse", "HEAD"]}
+        result: {exitCode: 0, stdout: "abc\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "rev-parse", "HEAD"]}
+        result: {exitCode: 0, stdout: "abc\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "rev-parse", "HEAD"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "rev-parse", "HEAD"]}
+  - name: a read-only exec fails on exit code one
+    source: |
+      exec.read "test -e flag"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-e", "flag"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-e", "flag"]}
+  - name: an explicit okCodes can accept exit code one
+    source: |
+      exec.read ["test", "-e", "flag"] as state: okCodes: [0, 1]
+      output: [state.succeeded, state.changed == false, state.exitCode == 1]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-e", "flag"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: [true, true, true]
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-e", "flag"]}
