@@ -10,7 +10,7 @@ cases:
     source: |
       target.exec.read ["git","status"] as s  when ready: workdir:"app"
     formatted: |
-      exec.read ["git", "status"] as s when ready: workdir: "app"
+      target.exec.read ["git", "status"] as s when ready: workdir: "app"
   - name: a block with its own comment keeps the header guard
     source: |
       exec "install" as step when build.succeeded: # run on success

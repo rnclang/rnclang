@@ -219,7 +219,9 @@ cases:
       values:
           servers:
               - name: "web01"
-                config: port: 22, user: "deploy"
+                config:
+                    port: 22
+                    user: "deploy"
   - name: block literal in a list
     source: |
       values:
@@ -238,7 +240,8 @@ cases:
       exec   [ "a" , "b" ]   as x :
         when :  not  ( a  ==  - 1 )
     formatted: |
-      exec ["a", "b"] as x: when: not (a == -1)
+      exec ["a", "b"] as x:
+          when: not (a == -1)
   - name: types
     source: |
       param a : map [ list[ string ] ? ] = emptyMap ( )
@@ -269,7 +272,8 @@ cases:
     formatted: |
       import "./lib/backup.rcl" as keep
 
-      defaults for exec, sh: workdir: "/srv"
+      defaults for exec, sh:
+          workdir: "/srv"
   - name: text of a string does not change
     source: |
       message "a  $( x  +  1 )  b" + 'c  d'
@@ -330,7 +334,8 @@ cases:
       # next
       message "b"
     formatted: |
-      exec "a": when: x
+      exec "a":
+          when: x
       # next
       message "b"
   - name: comment deeper than the next line keeps its block
@@ -434,7 +439,10 @@ cases:
           ratio: 1.50
           wait: 90s
     formatted: |
-      values: mode: 0o755, ratio: 1.50, wait: 90s
+      values:
+          mode: 0o755
+          ratio: 1.50
+          wait: 90s
   - name: text of a block literal
     source: "a:\n  b: |\n          x   \n\n      # y\n\n\nc\n"
     formatted: "a:\n    b: |\n            x   \n\n        # y\n\nc\n"
@@ -504,30 +512,35 @@ cases:
           |> reverse
 
   # 9.1. S1: caption
-  - name: description becomes a caption
+  - name: a literal description stays a property
     source: |
       exec "systemctl restart nginx":
           description: "Restarting nginx"
           when: changed
     formatted: |
-      "Restarting nginx"
-      exec "systemctl restart nginx": when: changed
+      exec "systemctl restart nginx":
+          description: "Restarting nginx"
+          when: changed
   - name: description that is an expression stays a property
     source: |
       exec "a":
           description: "Restarting " + unit
     formatted: |
-      exec "a": description: "Restarting " + unit
+      exec "a":
+          description: "Restarting " + unit
 
   # 9.2. S2: properties on the line of the head
-  - name: three properties go on the line
+  - name: three properties in a block stay in a block
     source: |
       exec "make":
           when: ready
           workdir: "/src"
           readOnly: true
     formatted: |
-      exec "make": when: ready, workdir: "/src", readOnly: true
+      exec "make":
+          when: ready
+          workdir: "/src"
+          readOnly: true
   - name: four properties stay a block
     source: |
       exec "make": when: ready, workdir: "/src", readOnly: true, okCodes: [0]
@@ -553,14 +566,17 @@ cases:
           workdir: "/var/lib/releases"
 
   # 9.3. Blocks of fields and values on a line
-  - name: values with three entries go on the line
+  - name: values with three entries keep their block
     source: |
       values:
           a: 1
           b: "x"
           c: [1, 2]
     formatted: |
-      values: a: 1, b: "x", c: [1, 2]
+      values:
+          a: 1
+          b: "x"
+          c: [1, 2]
   - name: values with four entries stay a block
     source: |
       values: a: 1, b: 2, c: 3, d: 4
@@ -570,7 +586,7 @@ cases:
           b: 2
           c: 3
           d: 4
-  - name: nested block with two entries goes on the line of its key
+  - name: two entries in an explicit nested block
     source: |
       exec "make install":
           env:
@@ -579,7 +595,9 @@ cases:
           output: string = result.text
     formatted: |
       exec "make install":
-          env: "PREFIX": "/opt/app", "JOBS": "4"
+          env:
+              "PREFIX": "/opt/app"
+              "JOBS": "4"
           output: string = result.text
   - name: nested block with four entries stays a block
     source: |
@@ -592,22 +610,24 @@ cases:
               "B": "2"
               "C": "3"
               "D": "4"
-  - name: nested block with one key in quotes goes on the line of its key
+  - name: one quoted key on its own line
     source: |
       exec "make install":
           env:
               "PREFIX": "/opt/app"
     formatted: |
       exec "make install":
-          env: "PREFIX": "/opt/app"
-  - name: nested block with one key in parentheses goes on the line of its key
+          env:
+              "PREFIX": "/opt/app"
+  - name: one computed key on its own line
     source: |
       exec "make install":
           env:
               (dir+"_BIN"):   "/opt/app/bin"
     formatted: |
       exec "make install":
-          env: (dir + "_BIN"): "/opt/app/bin"
+          env:
+              (dir + "_BIN"): "/opt/app/bin"
   - name: nested block with one key in quotes that does not fit stays a block
     source: |
       exec "make install":
@@ -617,7 +637,7 @@ cases:
       exec "make install":
           env:
               "CLASSPATH": "/opt/app/lib/core.jar:/opt/app/lib/extensions.jar:/opt/app/lib/plugins.jar:/opt/app/lib/tools.jar"
-  - name: nested block with one key in quotes in values goes on the line of its key
+  - name: one quoted key in a nested values block
     source: |
       values:
           settings:
@@ -625,7 +645,8 @@ cases:
           name: "web01"
     formatted: |
       values:
-          settings: "max-connections": 100
+          settings:
+              "max-connections": 100
           name: "web01"
   - name: block with a comment stays a block
     source: |
@@ -638,20 +659,24 @@ cases:
           a: 1
 
   # 9.4. S3: dotted keys
-  - name: nested block with one entry becomes a dotted key
+  - name: a nested block stays separate from its key
     source: |
       deploy "app":
           config:
               port: 22
     formatted: |
-      deploy "app": config.port: 22
-  - name: nested block of a map with one name becomes a dotted key
+      deploy "app":
+          config:
+              port: 22
+  - name: a nested map stays separate from its key
     source: |
       exec "make install":
           env:
               name: "/opt/app"
     formatted: |
-      exec "make install": env.name: "/opt/app"
+      exec "make install":
+          env:
+              name: "/opt/app"
   - name: chain of blocks with one entry
     source: |
       deploy "app":
@@ -659,7 +684,10 @@ cases:
               server:
                   port: 22
     formatted: |
-      deploy "app": config.server.port: 22
+      deploy "app":
+          config:
+              server:
+                  port: 22
   - name: key in quotes has no dotted form
     source: |
       exec "a":
@@ -667,7 +695,8 @@ cases:
               "my.var": "1"
     formatted: |
       exec "a":
-          env: "my.var": "1"
+          env:
+              "my.var": "1"
   - name: key in parentheses has no dotted form
     source: |
       exec "a":
@@ -675,7 +704,8 @@ cases:
               (server.name): "1"
     formatted: |
       exec "a":
-          env: (server.name): "1"
+          env:
+              (server.name): "1"
   - name: keys in quotes and in parentheses stay as they are
     source: |
       exec "a":
@@ -697,22 +727,23 @@ cases:
           env.name: "1"
           workdir: "/opt/app"
     formatted: |
-      exec "a": env.name: "1", workdir: "/opt/app"
-  - name: dotted keys with the same first part become one block
+      exec "a":
+          env.name: "1"
+          workdir: "/opt/app"
+  - name: dotted keys keep their shared prefix
     source: |
       deploy "a": config.host: "web01", config.port: 22
     formatted: |
-      deploy "a":
-          config: host: "web01", port: 22
+      deploy "a": config.host: "web01", config.port: 22
 
   # 9.5. S4: the prefix target
-  - name: prefix target is removed
+  - name: an explicit target stays in the head
     source: |
       target.exec "uptime"
       target.package "nginx": state: "present"
     formatted: |
-      exec "uptime"
-      package "nginx": state: "present"
+      target.exec "uptime"
+      target.package "nginx": state: "present"
 
   # 9.6. S6, S7 and S9
   - name: defaults and the forms of S7 and S9 stay as written
@@ -725,7 +756,8 @@ cases:
       message site.output.version
       message site.version
     formatted: |
-      defaults for exec: workdir: "/opt/app"
+      defaults for exec:
+          workdir: "/opt/app"
 
       package ["nginx"]
       package "curl"
@@ -741,30 +773,34 @@ cases:
           readOnly: true
     formatted: |
       defaults for exec:
-          env: "LANG": "C"
+          env:
+              "LANG": "C"
           workdir: "/opt/app"
           okCodes: [0, 1]
           readOnly: true
-  - name: entries of defaults with a dotted key
+  - name: entries of defaults with a nested block
     source: |
       defaults for deploy:
           config:
               port: 22
           workdir: "/opt/app"
     formatted: |
-      defaults for deploy: config.port: 22, workdir: "/opt/app"
+      defaults for deploy:
+          config:
+              port: 22
+          workdir: "/opt/app"
 
   # 9.7. S8: the alias of an import
-  - name: default alias is left out
+  - name: explicit import aliases include the default alias
     source: |
       import "./lib/retention.rcl" as retention
       import "std/apt" as pkg
     formatted: |
-      import "./lib/retention.rcl"
+      import "./lib/retention.rcl" as retention
       import "std/apt" as pkg
 
   # 9.8. S10: a case on one line
-  - name: case with one invocation goes on its line
+  - name: a case with one invocation retains its block
     source: |
       match family:
           "debian":
@@ -775,8 +811,10 @@ cases:
               message "Other"
     formatted: |
       match family:
-          "debian": exec "apt-get update"
-          "redhat", "fedora": exec "dnf makecache": when: refresh
+          "debian":
+              exec "apt-get update"
+          "redhat", "fedora":
+              exec "dnf makecache": when: refresh
           else:
               message "Other"
   - name: case with a comment keeps its block

@@ -6,8 +6,8 @@ cases:
     formatted: |
       exec.read "git rev-parse HEAD" as rev
       exec ["git", "rev-parse", "HEAD"] as second: readOnly: true
-  - name: remove the target prefix and keep the read-only head
+  - name: keep the explicit target and read-only head
     source: |
       target.exec.read ["git","status"] as s: when:true
     formatted: |
-      exec.read ["git", "status"] as s: when: true
+      target.exec.read ["git", "status"] as s: when: true

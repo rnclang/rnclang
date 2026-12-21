@@ -1,0 +1,99 @@
+cases:
+  - name: a compact invocation keeps its layout
+    source: |
+      exec  "git status":readOnly:true
+    formatted: |
+      exec "git status": readOnly: true
+  - name: the same invocation in a block
+    source: |
+      exec  "git status":
+        readOnly:true
+    formatted: |
+      exec "git status":
+          readOnly: true
+  - name: a trailing comment at column 100
+    source: |
+      exec "git status": readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+    formatted: |
+      exec "git status": readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+  - name: a trailing comment past column 100
+    source: |
+      exec "git status": readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+    formatted: |
+      exec "git status":
+          readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+  - name: preserve a compact child inside a nested block
+    source: |
+      deploy:
+          config:
+              host: "web"
+              tags: current: true, stable: false
+    formatted: |
+      deploy:
+          config:
+              host: "web"
+              tags: current: true, stable: false
+  - name: one compact child with a name key
+    source: |
+      deploy:
+          config: port: 22
+    formatted: |
+      deploy:
+          config: port: 22
+  - name: four dotted properties still count as four
+    source: |
+      deploy: a.b: 1, a.c: 2, a.d: 3, a.e: 4
+    formatted: |
+      deploy:
+          a.b: 1
+          a.c: 2
+          a.d: 3
+          a.e: 4
+  - name: documentation stays with the parameter before a block
+    source: |
+      ## The deployment name.
+      param name: string
+
+      values:
+          server: name    # Keep here.
+
+      message server
+    formatted: |
+      ## The deployment name.
+      param name: string
+
+      values:
+          server: name    # Keep here.
+
+      message server
+  - name: dotted keys retain their comments
+    source: |
+      deploy:
+          config.host: server    # Keep here.
+          # The service port.
+          config.port: 22
+    formatted: |
+      deploy:
+          config.host: server    # Keep here.
+          # The service port.
+          config.port: 22
+  - name: caption and description are independent choices
+    source: |
+      "Ready"
+      message "ready"
+      message "ok": description: "OK"
+    formatted: |
+      "Ready"
+      message "ready"
+      message "ok": description: "OK"
+  - name: both forms of a case keep their layout
+    source: |
+      match n:
+          1: message "one"
+          2:
+              message "two"
+    formatted: |
+      match n:
+          1: message "one"
+          2:
+              message "two"

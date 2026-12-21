@@ -49,7 +49,7 @@ service.restart "nginx"
 - A step with a caption and a `description` has both: `RCL1203`.
 - Canonical form: the property `description`, as the first property of the step.
 
-Formatter: prints a caption when the description is a string literal of one line. A description that is another expression stays a property.
+Formatter: keeps a caption on its own line and a description in its place among the properties.
 
 Rejected: a description after the step on the same line (the line grows too long); a comment as the description (a comment has no insertions and is not data).
 
@@ -80,7 +80,7 @@ exec "systemctl daemon-reload": when: unit.changed
 - A session definition takes the same form: `root: sudo: via: remote`.
 - Canonical form: one property on each line, in the order of the source.
 
-Formatter: prints a step on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. A nested block of fields with one entry is a dotted key (S3), unless its key is in quotes. With two or three entries of single-line expressions that fit in 100 columns, it stands on one line. A `values` block has no dotted form, so it stands on one line with one to three such entries: `values: revision: git.text`. A block that holds a comment line is always printed as a block. Otherwise the formatter prints the block form. It never changes the order of properties, because arguments are evaluated in the order of the source.
+Formatter: keeps the layout of an invocation, a `values` block and each nested block independently. A compact form expands when it has more than three entries, an entry needs its own block or the printed line would exceed 100 columns including comments and indentation. It never collapses a block to save space.
 
 A guard can follow the argument and optional result binding, before the colon. This lets a reader see the condition in the same place for a single line and for a step with many properties. Both spellings bind the same guard ([language.md](../spec/language.md), section 14.1). The formatter keeps the choice. A name such as `when` in `message when` retains its meaning.
 
@@ -104,7 +104,7 @@ package "nginx": policy.allowFail: true
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 - A dotted key is nesting and nothing else, also in a map: `env.name: "1"` is `env` with a block that holds `name: "1"`, where `name` is a name of the program ([spec-review.md](spec-review.md), section 5.2, keys of a map). A string key of a map has no dotted form: an environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the step. A member access as a key of a map is written in parentheses.
 
-Formatter: prints a nested block that has exactly one entry as a dotted key, if the key of that entry is a name. A key in quotes, such as `"PREFIX"` of `env`, and a key in parentheses have no dotted form, so their block stays a block, or stands on the line of its key. A block with more entries follows S2.
+Formatter: keeps each written dotted key, including repeated prefixes. An explicit nested block keeps its form even with one field.
 
 ### S4. The target
 
@@ -145,7 +145,7 @@ group "Web servers":
 
 There is no canonical form with a prefix. An operation without a session is an operation on the target, in the plan too.
 
-Formatter: removes the prefix `target.` from a head, because it changes nothing.
+Formatter: keeps an explicit `target.` prefix and leaves out an omitted one.
 
 ### S5. `local` and `sudo` without a declaration
 
@@ -244,7 +244,7 @@ import "std/apt"
 
 - Without `as`, the alias is the last part of the path, without `.rcl`. If that is not an identifier, or is a reserved word, the alias must be written (`RCL1202`).
 
-Formatter: leaves out an alias that equals the default.
+Formatter: keeps an explicit alias even when it equals the default.
 
 ### S9. The fields of an output, read through the result
 
@@ -286,7 +286,7 @@ match machine.os.family:
 
 - A case whose body is one invocation can stand on the line of its patterns.
 
-Formatter: prints a case on one line when its body is one invocation without a block and the line fits in 100 columns.
+Formatter: keeps a case on the line of its patterns if written there and the whole line still fits in 100 columns. A block stays a block.
 
 ### S11. Decode a document as `any`
 
