@@ -69,14 +69,14 @@ cases:
 
       exec "a":
           env: "$region": "1"
-    error: {code: RCL2303, at: "7:11"}
+    error: {code: RCL2303, at: "7:12"}
   - name: secret as a key of a map
     source: |
       secret token: string
 
       exec "a":
           env: "$token": "1"
-    error: {code: RCL2401, at: "4:11"}
+    error: {code: RCL2401, at: "4:12"}
   - name: two equal string keys
     source: |
       exec "a":

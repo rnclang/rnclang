@@ -193,7 +193,7 @@ For a record type:
 
 The defaults of the fields are applied during the construction.
 
-For a map type, the block is a map. Its keys are expressions of the type `string` (section 11.2), and every value has the element type of the map as its expected type.
+For a map type, the block is a map. A bare key supplies its literal spelling, and a quoted key is a string that may insert values (section 11.2). Every value has the element type of the map as its expected type.
 
 ## 4.5. Structural embedding
 
