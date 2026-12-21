@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a type, an optional default and 
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. Later parts add secrets, dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. Later parts add secrets, dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
 
 ## Commands
 
@@ -18,6 +18,7 @@ In the forms below, `tool` stands for the name of the command of a tool, `scenar
 tool run [options of run] scenario.rcl [arguments of the scenario]
 tool check path...
 tool test [path...]
+tool doc [--format md|json|html] [--show-defaults] [-o path] [project options] [path...]
 tool fmt path...
 tool fmt --check path...
 tool fmt --diff path...
@@ -59,6 +60,42 @@ The exit status is 0 if no file has an error, and 3 if one has. With several fil
 - The command runs each selected test once. It needs no arguments of the scenario and runs no step of the scenario. It does not evaluate the output of the scenario.
 - A comparison that is false or an error evaluating the input, the template or the expected value fails that test. The tool continues with the remaining tests. It reports every failure on standard error with the file, the position of the `test` keyword as `file:line:column`, and the test name. For an evaluation error it also reports the diagnostic with its own code and position.
 - The status is 1 if any test failed and 0 otherwise, including when there are no tests.
+
+### doc
+
+`doc` writes a reference for the selected files. For example, `tool doc --format json main.rcl` describes one entry and the public templates it uses. The command needs only the sources and the static check.
+
+- Select files as for `test`, including the default path `.`. A directory selects regular `.rcl` files below it. Do not descend through directory links. Use the root, size limits and path rules of [the project](#the-project). All entries must have one project root. Identify a file by its path from that root with `/` as the separator.
+- Load and check every selected file and its imports before writing a document. Report errors as for `check`, including errors of constants. Do not bind arguments, evaluate defaults for display, render a template, run a test or run a step. Do not fetch a missing dependency.
+- Write Markdown by default (`--format md`). `--format json` writes the data below. A tool that offers `--format html` writes a single offline page. All views use the same facts. Treat names and documentation comments as plain text. They cannot introduce markup, links or resource loads. A link made by the tool can refer only to an ID in the document.
+- Write to standard output by default or with `-o -`. For `-o path`, publish a complete file at an unused path. Do not replace any existing file, directory or link, including a dangling link. Remove temporary files on failure.
+- Success gives status 0. An invalid command line, an empty selection, different roots, an unreadable entry or a write error gives status 2. A syntax or check error, including a missing import, gives status 3. Report failures on standard error. An input error leaves no document.
+
+#### Public information
+
+List each selected file once. Include its description, its parameters and their options as in [help](#help), its direct imports and the type of its output if present. A file with parameters, scenario items or an output has a usage line. A library of declarations alone has none. List each template declared by a selected file and each template it refers to through a direct import. Use references in the scenario and its declarations, including local template bodies. Exclude references found only in tests. Deduplicate templates by defining file and name. An import alone does not publish the other declarations of that file.
+
+Use the comments of [language.md](language.md#34-comments), section 3.4. Include checked signatures even without a comment. A parameter with no default is required, even if its type admits null. A template parameter has no command-line option. Show types in source notation. Describe an anonymous record by its fields in order. Never expose an internal type name.
+
+Show that a default exists and hide its source. With `--show-defaults` the author permits publication of single-line scalar literals on parameters of the selected scenarios. Show their source spelling, including any string delimiters. Keep expressions, interpolated strings, template defaults and sensitive values hidden. Omit local values, bodies, tests, resource contents, environment data and physical paths. Authors should review their prose and any literal values before publication.
+
+#### Document data
+
+Use UTF-8 with LF and one final line break. The same inputs and options produce the same bytes across checkout directories and argument orders. Sort entries by path in UTF-8 byte order. Sort templates by defining path, then declaration order. Keep parameters and imports in declaration order. Order the references of each import by declaration in the defining file. Use no timestamps or machine information.
+
+An ID starts with `d-` and the encoded path. Append `--template--` and the encoded name for a template. Append `--param--` and the encoded name to the owner's ID for a parameter. Copy ASCII letters and digits. Encode each other UTF-8 byte as `_` followed by two uppercase hexadecimal digits. Thus `a-b.rcl` and `a_b.rcl` have distinct IDs, `d-a_2Db_2Ercl` and `d-a_5Fb_2Ercl`. Aliases and positions play no part.
+
+The JSON object has `version` equal to 1 and two arrays, `entries` and `templates`. Include empty arrays. Omit absent optional properties. Readers may ignore new optional properties. A change to the meaning or kind of an existing property requires a new version.
+
+| Object | Properties |
+|---|---|
+| Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional `output` |
+| Import | `alias`, resolved `path`, array `refs` of template IDs |
+| Template | `id`, `path`, `name`, optional `doc`, array `params` and `output` |
+| Parameter | `id`, `name`, `type`, boolean `required`, optional `doc`. Scenario parameters also have the option string `option` and boolean `positional`. A parameter with a default has either `defaultRedacted` equal to true or a `defaultSource` string |
+| Output | The checked `type` as a string |
+
+The form of usage text and the layout of a page are the choice of the tool.
 
 ### fmt
 
@@ -214,6 +251,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 |---|---|
 | The `output` of the entry scenario | Standard output |
 | The help and the version | Standard output |
+| The reference from `doc` | Standard output, unless `-o` names a file |
 | The text of `message` | Standard error |
 | Progress: the steps with a description and their status, the handlers that did not run, and a summary at the end | Standard error |
 | The error of a run that failed, and every error of the command line, of the arguments and of the check | Standard error |
@@ -235,9 +273,9 @@ A run that fails or is canceled can leave handlers that were notified and did no
 
 | Status | Meaning |
 |---|---|
-| 0 | The run succeeded, the check found no error, all tests passed, or the formatter is done. Help or a version was printed. A dry run came to its end |
+| 0 | The run succeeded, the check found no error, all tests passed, the reference was written, or the formatter is done. Help or a version was printed. A dry run came to its end |
 | 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled |
-| 2 | The command line or the arguments are not valid, or a file that the command needs cannot be read. Nothing ran |
+| 2 | The command line or the arguments are not valid, a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
 | 4 | A dry run with `--exit-code` came to its end, and work is left |
 

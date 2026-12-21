@@ -41,6 +41,10 @@ STAGES = {
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
+    "doc": {
+        "case": {"name", "files", "paths", "showDefaults", "status", "document", "error"},
+        "error": {"code", "at", "file"},
+    },
     "test": {
         "case": {"name", "files", "paths", "status", "failed", "error"},
         "error": {"code", "at", "file"},
@@ -145,8 +149,8 @@ def check_tool(case):
     return errors
 
 
-def check_tests(case):
-    """Check a project and the expected reports of the test command."""
+def check_project(case, stage):
+    """Check the project inputs and the status shared by test and doc."""
     errors = []
 
     def path(name):
@@ -162,14 +166,85 @@ def check_tests(case):
     if not isinstance(paths, list) or not all(p == "." or path(p) for p in paths):
         errors.append("paths must list project paths")
     status = case.get("status")
-    if type(status) is not int or status not in (0, 1, 2, 3):
-        errors.append("status must be 0, 1, 2 or 3")
+    allowed = (0, 1, 2, 3) if stage == "test" else (0, 2, 3)
+    if type(status) is not int or status not in allowed:
+        errors.append(f"status must be one of {allowed}")
     if ("error" in case) != (status == 3) or (status == 3 and not isinstance(case.get("error"), dict)):
-        errors.append("a test case has a check error exactly when the status is 3")
+        errors.append(f"a {stage} case has a check error exactly when the status is 3")
     elif status == 3:
         file = case["error"].get("file", "main.rcl")
         if not isinstance(file, str) or file not in files:
             errors.append("the file of the check error must be in files")
+    return errors, files
+
+
+def check_doc(case):
+    """Check the document shape and its links before running a case."""
+    errors, files = check_project(case, "doc")
+    if type(case.get("showDefaults")) is not bool:
+        errors.append("showDefaults must be a boolean")
+    if case.get("status") != 0:
+        if "document" in case:
+            errors.append("a failed doc case cannot have a document")
+        return errors
+    doc = case.get("document")
+    if (not isinstance(doc, dict) or set(doc) != {"version", "entries", "templates"}
+            or type(doc["version"]) is not int or doc["version"] != 1
+            or not isinstance(doc["entries"], list) or not doc["entries"]
+            or not isinstance(doc["templates"], list)):
+        return errors + ["a doc case needs a version 1 document with entries and templates"]
+    ids, templates, refs = set(), set(), set()
+
+    def identifier(row):
+        key = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(key, str) or not key.startswith("d-") or key in ids:
+            errors.append(f"missing or duplicate documentation ID {key!r}")
+            return False
+        ids.add(key)
+        return True
+
+    for kind in ("entries", "templates"):
+        for row in doc[kind]:
+            if not identifier(row):
+                continue
+            if not isinstance(row.get("path"), str) or row["path"] not in files:
+                errors.append("a document path must name a project file")
+            if kind == "templates":
+                templates.add(row["id"])
+            elif not isinstance(row.get("imports"), list):
+                errors.append("imports must be a list")
+            else:
+                if "usage" in row and row["usage"] is not True:
+                    errors.append("a usage line must be marked with true")
+                for imp in row["imports"]:
+                    if (not isinstance(imp, dict) or not isinstance(imp.get("refs"), list)
+                            or not all(isinstance(s, str) for s in imp["refs"])):
+                        errors.append("an import needs a list of reference IDs")
+                    else:
+                        refs.update(imp["refs"])
+            if not isinstance(row.get("params"), list):
+                errors.append("params must be a list")
+                continue
+            for param in row["params"]:
+                if not identifier(param):
+                    continue
+                required = param.get("required")
+                shown = "defaultSource" in param
+                hidden = "defaultRedacted" in param
+                if (type(required) is not bool or sum((required, shown, hidden)) != 1
+                        or (hidden and param["defaultRedacted"] is not True)
+                        or (shown and (case.get("showDefaults") is not True or kind == "templates"
+                                       or not isinstance(param["defaultSource"], str)))):
+                    errors.append(f"invalid default visibility for {param['id']}")
+    if refs - templates:
+        errors.append(f"unknown template references {sorted(refs - templates)}")
+    return errors
+
+
+def check_tests(case):
+    """Check a project and the expected reports of the test command."""
+    errors, files = check_project(case, "test")
+    status = case.get("status")
     failed = case.get("failed")
     if not isinstance(failed, list) or bool(failed) != (status == 1):
         errors.append("failed must be a list and have entries exactly when the status is 1")
@@ -205,6 +280,8 @@ def check_case(stage, case, codes):
         errors.append("the name is missing")
     if stage == "tool":
         errors.extend(check_tool(case))
+    elif stage == "doc":
+        errors.extend(check_doc(case))
     elif stage == "test":
         errors.extend(check_tests(case))
     elif stage == "syntax":

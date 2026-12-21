@@ -1,0 +1,260 @@
+cases:
+  - name: a single entry shows a reviewed literal
+    files:
+      # Trailing spaces in both comments must not change the document.
+      release.rcl: "## Report the release directory.  \n\n## Directory that holds releases.  \nparam dir: string = \"/srv/releases\"\n\noutput: dir\n"
+    paths: []
+    showDefaults: true
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-release_2Ercl
+          path: release.rcl
+          doc: Report the release directory.
+          usage: true
+          params:
+            - id: d-release_2Ercl--param--dir
+              name: dir
+              option: --dir
+              type: string
+              required: false
+              positional: false
+              defaultSource: '"/srv/releases"'
+              doc: Directory that holds releases.
+          imports: []
+          output: {type: string}
+      templates: []
+
+  - name: a direct reference includes its signature once
+    files:
+      main.rcl: |
+        ## Print the address of a service.
+
+        import "./lib.rcl"
+
+        ## Host name without a port.
+        primary param hostName: string
+
+        ## TCP port.
+        param port: int = 443
+
+        output: render(lib.address, hostName, port)
+      lib.rcl: |
+        ## Format a host and port.
+        template address:
+            ## Server name.
+            param host: string
+            ## Service port.
+            param port: int
+            text: "$host:$port"
+
+        test "HTTPS":
+            template: address
+            input: host: "web", port: 443
+            expect: "web:443"
+
+        template internal:
+            text: "private body"
+    paths: [main.rcl, main.rcl]
+    showDefaults: true
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-main_2Ercl
+          path: main.rcl
+          doc: Print the address of a service.
+          usage: true
+          params:
+            - id: d-main_2Ercl--param--hostName
+              name: hostName
+              option: --host-name
+              type: string
+              required: true
+              positional: true
+              doc: Host name without a port.
+            - id: d-main_2Ercl--param--port
+              name: port
+              option: --port
+              type: int
+              required: false
+              positional: false
+              defaultSource: "443"
+              doc: TCP port.
+          imports:
+            - alias: lib
+              path: lib.rcl
+              refs: [d-lib_2Ercl--template--address]
+          output: {type: string}
+      templates:
+        - id: d-lib_2Ercl--template--address
+          path: lib.rcl
+          name: address
+          doc: Format a host and port.
+          params:
+            - id: d-lib_2Ercl--template--address--param--host
+              name: host
+              type: string
+              required: true
+              doc: Server name.
+            - id: d-lib_2Ercl--template--address--param--port
+              name: port
+              type: int
+              required: true
+              doc: Service port.
+          output: {type: string}
+
+  - name: a group owns its block and source stays private
+    files:
+      main.rcl: |
+        # Ordinary preamble.
+        ## <b>[link](https://example.invalid)</b>
+        ##
+        ### x | ``` Ω
+
+        ## For the group only.
+        params:
+            host: string = "private value"
+            ## Port in use.
+            port: int = 80
+            ## Detached.
+            # Ordinary comment.
+            zone: string?
+        ## Orphan.
+
+            ## Wrong indentation.
+        param other: string = "$host"
+        output: host
+    paths: [main.rcl]
+    showDefaults: false
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-main_2Ercl
+          path: main.rcl
+          doc: |-
+            <b>[link](https://example.invalid)</b>
+
+            # x | ``` Ω
+          usage: true
+          params:
+            - id: d-main_2Ercl--param--host
+              name: host
+              option: --host
+              type: string
+              required: false
+              positional: false
+              defaultRedacted: true
+            - id: d-main_2Ercl--param--port
+              name: port
+              option: --port
+              type: int
+              required: false
+              positional: false
+              doc: Port in use.
+              defaultRedacted: true
+            - id: d-main_2Ercl--param--zone
+              name: zone
+              option: --zone
+              type: string?
+              required: true
+              positional: false
+            - id: d-main_2Ercl--param--other
+              name: other
+              option: --other
+              type: string
+              required: false
+              positional: false
+              defaultRedacted: true
+          imports: []
+          output: {type: string}
+      templates: []
+
+  - name: similar paths stay distinct and a library has no usage
+    files:
+      a_b.rcl: |
+        template label:
+            param tag: string = "private"
+            text: "$tag"
+      a-b.rcl: |
+        template label:
+            text: "details"
+    paths: [a_b.rcl, a-b.rcl]
+    showDefaults: true
+    status: 0
+    document:
+      version: 1
+      entries:
+        - {id: d-a_2Db_2Ercl, path: a-b.rcl, params: [], imports: []}
+        - {id: d-a_5Fb_2Ercl, path: a_b.rcl, params: [], imports: []}
+      templates:
+        - id: d-a_2Db_2Ercl--template--label
+          path: a-b.rcl
+          name: label
+          params: []
+          output: {type: string}
+        - id: d-a_5Fb_2Ercl--template--label
+          path: a_b.rcl
+          name: label
+          params:
+            - id: d-a_5Fb_2Ercl--template--label--param--tag
+              name: tag
+              type: string
+              required: false
+              defaultRedacted: true
+          output: {type: string}
+
+  - name: no evaluation of defaults or steps
+    files:
+      main.rcl: |
+        ## Time to wait.
+        param pause: int = 0
+        param rate: int = 5 / pause
+
+        exec ["touch", "ran"]
+    paths: ["."]
+    showDefaults: true
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-main_2Ercl
+          path: main.rcl
+          usage: true
+          params:
+            - id: d-main_2Ercl--param--pause
+              name: pause
+              option: --pause
+              type: int
+              required: false
+              positional: false
+              defaultSource: "0"
+              doc: Time to wait.
+            - id: d-main_2Ercl--param--rate
+              name: rate
+              option: --rate
+              type: int
+              required: false
+              positional: false
+              defaultRedacted: true
+          imports: []
+      templates: []
+
+  - name: a missing import prevents any document
+    files:
+      a.rcl: |
+        output: true
+      main.rcl: |
+        import "./absent.rcl"
+    paths: [a.rcl, main.rcl]
+    showDefaults: false
+    status: 3
+    error: {code: RCL2101, at: "1:8"}
+
+  - name: an empty selection is a command error
+    files: {notes.txt: "empty project"}
+    paths: []
+    showDefaults: false
+    status: 2

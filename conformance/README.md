@@ -18,6 +18,7 @@ stages runs only their directories.
 | `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |
 | `tool` | The command line of a scenario | The arguments that it binds, or the exit status |
 | `test` | The tests of selected files | The exit status and the tests that failed |
+| `doc` | The reference for the selected files | The public document or an error |
 
 ## Files
 
@@ -213,6 +214,26 @@ the case. Compare all reported failures, including their number, in any order.
 The files and the paths use `/` as a separator. The project root is the
 working directory. No path in the case can leave it.
 
+## Cases of the `doc` stage
+
+Run `doc --format json` twice, in two fresh project roots. Use each root
+as the working directory and project root. Compare the output bytes before
+parsing the document. They must be identical. No case runs a scenario or
+test. No command of the source may create a file.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files`, `paths` | As for the `test` stage |
+| `showDefaults` | Whether to pass `--show-defaults` |
+| `status` | The exit status, 0, 2 or 3 |
+| `document` | For status 0, the version 1 object in `spec/tool.md`, section “Document data”. Replace each nonempty usage string with true before comparing the data |
+| `error` | For status 3, the first diagnostic of the check, as in a check case |
+
+On failure standard output must be empty. Compare objects without regard
+to property order. Compare arrays in order. Additional properties count
+as differences so that a case can check that a value stays private.
+
 ## Which stages an implementation must pass
 
 | Implementation | Stages |
@@ -220,6 +241,7 @@ working directory. No path in the case can leave it.
 | Formatter | Syntax |
 | Checker | Syntax, Check |
 | Built-in test command | Test |
+| Built-in doc command | Doc |
 | Engine that reads source | All |
 | Engine that reads plans | Evaluate, Run, Tool, with plans from a conforming checker |
 | Compilation target | Evaluate, Run, Tool: each case is compiled and the program is run |

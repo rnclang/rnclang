@@ -984,6 +984,29 @@ working directory. No path in the case can leave it.
 """
 
 
+DOC_STAGE = """\
+## Cases of the `doc` stage
+
+Run `doc --format json` twice, in two fresh project roots. Use each root
+as the working directory and project root. Compare the output bytes before
+parsing the document. They must be identical. No case runs a scenario or
+test. No command of the source may create a file.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files`, `paths` | As for the `test` stage |
+| `showDefaults` | Whether to pass `--show-defaults` |
+| `status` | The exit status, 0, 2 or 3 |
+| `document` | For status 0, the version 1 object in `spec/tool.md`, section “Document data”. Replace each nonempty usage string with true before comparing the data |
+| `error` | For status 3, the first diagnostic of the check, as in a check case |
+
+On failure standard output must be empty. Compare objects without regard
+to property order. Compare arrays in order. Additional properties count
+as differences so that a case can check that a value stays private.
+"""
+
+
 TOOL_STAGE = """\
 ## Cases of the `tool` stage
 
@@ -1023,7 +1046,8 @@ def edit_conformance_readme(text, read):
         "| `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |\n",
         "| `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |\n"
         "| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |\n"
-        "| `test` | The tests of selected files | The exit status and the tests that failed |\n",
+        "| `test` | The tests of selected files | The exit status and the tests that failed |\n"
+        "| `doc` | The reference for the selected files | The public document or an error |\n",
     )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
 
@@ -1082,14 +1106,15 @@ def edit_conformance_readme(text, read):
 
     # The stage tool is new in Runcil: the command line of a scenario is
     # tested as data (design/backends.md, constraint B11).
-    text = text.rstrip("\n") + "\n\n" + TOOL_STAGE + "\n" + TEST_STAGE
+    text = text.rstrip("\n") + "\n\n" + TOOL_STAGE + "\n" + TEST_STAGE + "\n" + DOC_STAGE
 
     stages = between(readme, "**Which stages an implementation must pass**\n", "## Versions")
     stages = rebase(stages, "spec/README.md", "spec/conformance/README.md")
     stages = stages.replace("**Which stages an implementation must pass**\n",
                             "## Which stages an implementation must pass\n")
     stages = replace(stages, "| Checker | Syntax, Check |",
-                     "| Checker | Syntax, Check |\n| Built-in test command | Test |")
+                     "| Checker | Syntax, Check |\n| Built-in test command | Test |\n"
+                     "| Built-in doc command | Doc |")
     stages = replace(stages, "| Engine that reads plans | Evaluate, Run, with plans",
                      "| Engine that reads plans | Evaluate, Run, Tool, with plans")
     stages = replace(stages, "| Compilation target | Evaluate, Run: each case",
