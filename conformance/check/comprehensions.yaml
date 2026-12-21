@@ -1,0 +1,47 @@
+cases:
+  - name: the comprehension filter narrows the projection
+    source: |
+      param hosts: list[string?]
+      output: list[string] = [upper(h) for h in hosts when h has value]
+    ok: true
+  - name: the comprehension item receives the expected element type
+    source: |
+      output: list[list[int]] = [[] for n in [1, 2]]
+    ok: true
+  - name: a nested comprehension can read the outer binder
+    source: |
+      param rows: list[list[int]]
+      output: [[n * 2 for n in row] for row in rows]
+    ok: true
+  - name: infer a parameter from a comprehension over another input
+    source: |
+      param labels = [upper(name) for name in hosts]
+      param hosts = ["web"]
+      output: list[string] = labels
+    ok: true
+  - name: a comprehension source must be a collection
+    source: |
+      output: [x for x in 3]
+    error: {code: RCL2301, at: "1:21"}
+  - name: a comprehension source cannot read its own binder
+    source: |
+      output: [x for x in x]
+    error: {code: RCL2001, at: "1:21"}
+  - name: a comprehension filter must be Boolean
+    source: |
+      output: [x for x in [1] when x]
+    error: {code: RCL2301, at: "1:30"}
+  - name: a comprehension cannot hide a parameter
+    source: |
+      param n = 0
+      output: [n for n in [1]]
+    error: {code: RCL2007, at: "2:16"}
+  - name: a comprehension binder ends at the closing bracket
+    source: |
+      values: xs: [x for x in [1]]
+      output: x
+    error: {code: RCL2001, at: "2:9"}
+  - name: a projection still checks names when all items are rejected
+    source: |
+      output: [other for x in [1] when false]
+    error: {code: RCL2001, at: "1:10"}

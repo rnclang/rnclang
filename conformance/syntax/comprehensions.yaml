@@ -1,0 +1,54 @@
+cases:
+  - name: a projection keeps the filter and its spacing
+    source: |
+      output: [s.name  for  s in  servers  when  s.enabled]
+    formatted: |
+      output: [s.name for s in servers when s.enabled]
+  - name: the item can be conditional and nested in a call
+    source: |
+      output: join([a if b else  c for  b in flags],", ")
+    formatted: |
+      output: join([a if b else c for b in flags], ", ")
+  - name: for and when remain available as names
+    source: |
+      values:
+          for: [1,2]
+          when: true
+      output: [for, [x for x in for when when]]
+    formatted: |
+      values:
+          for: [1, 2]
+          when: true
+      output: [for, [x for x in for when when]]
+  - name: the opening bracket selects a multiline comprehension
+    source: |
+      output: [
+        a+1 for a in numbers when a>0
+      ]
+    formatted: |
+      output: [
+          a + 1
+          for a in numbers
+          when a > 0
+      ]
+  - name: a comment stays with the comprehension source
+    source: |
+      output: [
+          x
+          for x in ports    # configured ports
+          when x > 0
+      ]
+    formatted: |
+      output: [
+          x
+          for x in ports    # configured ports
+          when x > 0
+      ]
+  - name: the binder needs in
+    source: |
+      output: [n for n xs]
+    error: {code: RCL1101, at: "1:18"}
+  - name: a comprehension has no trailing comma
+    source: |
+      output: [n for n in xs,]
+    error: {code: RCL1101, at: "1:23"}

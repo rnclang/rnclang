@@ -1,0 +1,28 @@
+cases:
+  - name: reject a bad value before parsing it
+    source: |
+      param ports = ["443", "bad", "80"]
+      output: [parse[int](s) for s in ports when s != "bad"]
+    world: []
+    status: success
+    output: [443, 80]
+    calls: []
+  - name: an empty source and a filter that rejects every element
+    source: |
+      param hosts: list[string] = []
+      output:
+          none: [upper(h) for h in hosts]
+          rejected: [n for n in [1, 2] when n < 0]
+    world: []
+    status: success
+    output: {none: [], rejected: []}
+    calls: []
+  - name: list comprehensions keep map value order and work in calls
+    source: |
+      param labels: map[string]
+      output: join([upper(v) for v in labels], ",")
+    args: {labels: {$map: {z: web, a: db}}}
+    world: []
+    status: success
+    output: "DB,WEB"
+    calls: []
