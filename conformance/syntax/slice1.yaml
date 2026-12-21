@@ -454,45 +454,51 @@ cases:
     error: {code: RCL1203, at: "2:4"}
 
   # Canonical text: captions (S1)
-  - name: description that is a literal becomes a caption
+  - name: a literal description stays in place
     source: |
       exec "a":
           description: "Run a"
     formatted: |
-      "Run a"
-      exec "a"
-  - name: caption and properties on the line
+      exec "a":
+          description: "Run a"
+  - name: description and properties in a block
     source: |
       exec "make" as build:
           description: "Building"
           when: ready
           workdir: "/src"
     formatted: |
-      "Building"
-      exec "make" as build: when: ready, workdir: "/src"
+      exec "make" as build:
+          description: "Building"
+          when: ready
+          workdir: "/src"
   - name: description after another property
     source: |
       exec "a":
           when: ready
           description: 'Run $a'
     formatted: |
-      'Run $a'
-      exec "a": when: ready
+      exec "a":
+          when: ready
+          description: 'Run $a'
   - name: description that is not a literal stays a property
     source: |
       exec "a":
           description: "Run " + name
     formatted: |
-      exec "a": description: "Run " + name
-  - name: caption of a step with an output
+      exec "a":
+          description: "Run " + name
+  - name: description of a step with an output
     source: |
       exec "nproc" as cpus:
           description: "Counting"
           when: ready
           output: result.stdout
     formatted: |
-      "Counting"
-      exec "nproc" as cpus: when: ready, output: result.stdout
+      exec "nproc" as cpus:
+          description: "Counting"
+          when: ready
+          output: result.stdout
   - name: steps keep their empty lines
     source: |
       exec "a":
@@ -501,23 +507,23 @@ cases:
       exec "b":
           description: "B"
     formatted: |
-      "A"
-      exec "a"
+      exec "a":
+          description: "A"
 
-      "B"
-      exec "b"
-  - name: caption with windows line endings
+      exec "b":
+          description: "B"
+  - name: description with Windows line endings
     source: "exec \"a\":\r\n    description: \"A\"\r\n"
-    formatted: "\"A\"\nexec \"a\"\n"
-  - name: comment above a step that gets a caption
+    formatted: "exec \"a\":\n    description: \"A\"\n"
+  - name: comment above a step with a description
     source: |
       # Reload
       exec "reload":
           description: "Reloading"
     formatted: |
       # Reload
-      "Reloading"
-      exec "reload"
+      exec "reload":
+          description: "Reloading"
   - name: comment between a caption and its invocation stays
     source: |
       "Reloading"
@@ -527,7 +533,8 @@ cases:
     formatted: |
       "Reloading"
       # The unit file changed.
-      exec "reload": when: changed
+      exec "reload":
+          when: changed
 
   # Canonical text: properties on the line (S2)
   - name: block that fits on a line
@@ -537,7 +544,8 @@ cases:
           when: changed
     formatted: |
       "Reloading"
-      exec "reload": when: changed
+      exec "reload":
+          when: changed
   - name: four properties make a block
     source: |
       exec "a": when: b, c: 1, d: 2, e: 3
@@ -547,14 +555,17 @@ cases:
           c: 1
           d: 2
           e: 3
-  - name: line of 100 columns
+  - name: a step that would fit in 100 columns keeps its block
     source: |
       exec "/usr/local/bin/installer" as install:
           when: ready
           workdir: "/var/lib/current"
           user: "deploy"
     formatted: |
-      exec "/usr/local/bin/installer" as install: when: ready, workdir: "/var/lib/current", user: "deploy"
+      exec "/usr/local/bin/installer" as install:
+          when: ready
+          workdir: "/var/lib/current"
+          user: "deploy"
   - name: line of 101 columns
     source: |
       exec "/usr/local/bin/installer" as install: when: ready, workdir: "/var/lib/releases", user: "deploy"
@@ -568,19 +579,22 @@ cases:
       exec  "a"  as  x :when:ready ,workdir:"/"
     formatted: |
       exec "a" as x: when: ready, workdir: "/"
-  - name: list on the line
+  - name: a list in a property block
     source: |
       exec:
           cmd: [ "a" , "b" ]
           when: x
     formatted: |
-      exec: cmd: ["a", "b"], when: x
-  - name: output without a type goes on the line
+      exec:
+          cmd: ["a", "b"]
+          when: x
+  - name: output without a type keeps its line
     source: |
       exec "nproc" as cpus:
           output: result.text
     formatted: |
-      exec "nproc" as cpus: output: result.text
+      exec "nproc" as cpus:
+          output: result.text
   - name: output with a type stays in a block
     source: |
       exec "nproc" as cpus:
@@ -603,13 +617,16 @@ cases:
           a: 1
           b: "x"
     formatted: |
-      values: a: 1, b: "x"
+      values:
+          a: 1
+          b: "x"
   - name: values with one entry
     source: |
       values:
           a: 1
     formatted: |
-      values: a: 1
+      values:
+          a: 1
   - name: values with three entries
     source: |
       values:
@@ -617,13 +634,17 @@ cases:
           b: "x"
           c: true
     formatted: |
-      values: a: 1, b: "x", c: true
-  - name: values with one entry of 100 columns
+      values:
+          a: 1
+          b: "x"
+          c: true
+  - name: values that would fit in 100 columns keep their block
     source: |
       values:
           motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/app."
     formatted: |
-      values: motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/app."
+      values:
+          motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/app."
   - name: values with one entry of 101 columns
     source: |
       values: motd: "Welcome to the build host. Releases live in /var/lib/releases, logs in /var/log/apps."
@@ -693,7 +714,7 @@ cases:
           env:
       message "done"
     error: {code: RCL1002, at: "2:9"}
-  - name: block of fields with two entries goes on one line
+  - name: block of fields with two entries keeps both lines
     source: |
       exec "make install":
           env:
@@ -701,8 +722,10 @@ cases:
               "JOBS": "4"
     formatted: |
       exec "make install":
-          env: "PREFIX": "/opt/app", "JOBS": "4"
-  - name: block of fields with one key in quotes stays on the line of its key
+          env:
+              "PREFIX": "/opt/app"
+              "JOBS": "4"
+  - name: one quoted key on its own line in an argument
     source: |
       exec "make install":
           env:
@@ -710,7 +733,8 @@ cases:
           workdir: "/opt/app"
     formatted: |
       exec "make install":
-          env: "PREFIX": "/opt/app"
+          env:
+              "PREFIX": "/opt/app"
           workdir: "/opt/app"
   - name: block of fields with a comment stays a block
     source: |
@@ -733,7 +757,9 @@ cases:
               'b-c': "2"
     formatted: |
       exec "make install":
-          env: "my.var": "1", 'b-c': "2"
+          env:
+              "my.var": "1"
+              'b-c': "2"
   - name: invocation with a block of fields stays a block
     source: |
       exec "make install":

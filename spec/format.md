@@ -10,7 +10,7 @@ The canonical text is normative: two conforming formatters print the same text f
 2. The formatter needs the syntax only. It formats a file that does not pass the check. A file with a syntax error has no canonical text: the formatter reports the error and prints nothing for that file.
 3. Formatting changes no meaning. The canonical text has the same syntax tree as the source once the short forms are turned into their canonical forms ([language.md](language.md), section 39.1). It has the same comments, in the same order.
 4. A formatted text is not changed by formatting. Formatting the canonical text gives the same text, byte for byte.
-5. The formatter changes white space, and it chooses between a short form and its canonical form where section 9 says so. It changes nothing else: no literal, no name, no key, and not the order of declarations, steps, properties, entries, elements and comments. A key keeps its quotes and its parentheses.
+5. The formatter changes white space and expands short forms where section 9 requires it. It changes nothing else: no literal, no name, no key, and not the order of declarations, steps, properties, entries, elements and comments. A key keeps its quotes and its parentheses.
 
 The rules below hold for a `.rcl` file. The formatter does not change a template file (`.rclt`): it is text with insertions ([language.md](language.md), section 22.6).
 
@@ -89,60 +89,60 @@ values:
 
 # 9. Short forms
 
-The formatter first reads the source as its canonical form ([language.md](language.md), section 39.1). It then prints each construct by the rules below. These rules look at the syntax only, so a formatted text gives the same choices again (rule 4 of section 1).
+Keep the choice of a short form or a long form made in the source ([language.md](language.md), section 39.1). A compact form can expand to meet the rules below. A block never becomes compact just because it would fit. This choice is local to each construct. No flag selects a style. `fmt --check` compares the source with its own canonical text ([tool.md](tool.md#fmt)).
 
-A part of a block can stand on a line when it holds no comment, and its value is an expression that stands on one line in the canonical text: no block, no block literal, no list on several lines (section 6), and no pipeline on several lines (section 8). The length of a line counts its columns ([values.md](values.md), section 17), from column 1, with the comment at its end.
+A compact form has its entries on the line of its head. A part can stand on that line if it has no internal comment and its value is an expression on one line after formatting. A block, a block literal, a list on several lines (section 6) and a pipeline on several lines (section 8) need a block. Measure the final line from column 1 ([values.md](values.md), section 17), including indentation, spaces and any trailing comment. Exactly 100 columns fit. When the line expands, keep a trailing comment on its last entry and every comment line with the entry it belongs to.
 
 ## 9.1. S1: Caption
 
-A description that is a string literal in double or in single quotes is printed as a caption, on its own line before the head of the invocation, with the indentation of the head. A description that is another expression stays a property. A comment line between a caption and its invocation stays where it is.
+Keep a caption on its own line before the invocation, with the indentation of the head. Keep a `description` property in place, even when it is a string literal. A comment line between a caption and its invocation stays where it is.
 
 ## 9.2. S2: Properties on the line of the head
 
-An invocation is printed on one line when all of these hold:
+Keep an invocation on one line when its properties are on the line of the head in the source and all of these conditions hold.
 
-- It has at most three properties. `output` without a type counts. A description that is printed as a caption does not.
-- Each property can stand on a line. `output` with a type cannot.
+- It has at most three properties. Count each written dotted key separately. A `description` property and an untyped `output` count. A caption and a header guard do not.
+- Each property can stand on that line. A typed `output` needs a block.
 - The line is at most 100 columns long.
 
-Otherwise the invocation is printed as a block, with one property on each line. The formatter never changes the order of properties, because arguments are evaluated in the order of the source.
+Otherwise print a block with one property on each line. Keep the order of the properties, which determines the order in which the arguments are evaluated. The following two sources are both canonical.
+
+```rcl
+exec "git status": readOnly: true
+```
+
+```rcl
+exec "git status":
+    readOnly: true
+```
 
 ## 9.3. Blocks of fields and `values` on a line
 
-- A `values` block is printed on the line of `values` when it has one to three entries, each can stand on a line, and the line is at most 100 columns long.
-- A nested block of fields, which is the value of a key in a block or of an argument, is printed on the line of its key when it has two or three entries, each can stand on a line, and the line is at most 100 columns long.
-- A nested block of fields with one entry is printed as a dotted key where section 9.4 allows it.
-- A nested block of fields with one entry whose key is in quotes or in parentheses has no dotted form. It is printed on the line of its key when the entry can stand on a line and the line is at most 100 columns long: `env: "PREFIX": "/opt/app"`.
-- Any other block of fields with one entry is a block.
-- A block that holds a comment line is printed as a block. So is every block that the rules above do not put on a line.
+- Keep a compact `values` or nested field block on the line of its head if it has one to three entries, each can stand on the line and the line is at most 100 columns long. Otherwise use one entry per line.
+- Keep a block that starts on the next line, including a block with one entry. Apply the rule independently inside it. In particular, keep the quotes and parentheses of keys wherever they occur.
+- Only use a compact form where the grammar permits it. A compact block of fields cannot contain another one. The rules for an argument also apply to a field block in a session or a `collect` item. Keep the field block of a record construction or an output separate from its head.
 
 ## 9.4. S3: Dotted keys
 
-A key whose value is a block of fields with exactly one entry is printed as a dotted key `a.b` when all of these hold:
-
-- Both keys are identifiers. A key in quotes or in parentheses, such as `"my.var"` or `(dir + "/bin")`, has no dotted form.
-- A dotted key can stand at that place ([language.md](language.md), section 39.4): in a block of fields, among the properties of an invocation, or among the entries of `defaults`; not as a key of `values`.
-- The block holds no comment.
-
-The rule needs no types: a dotted key is nesting and nothing else, also in a map ([language.md](language.md), section 39.4). The rule applies again to the value of the entry, so a chain of such blocks is one key: `config.server.port: 22`. A typed construction and an element of a list are not such blocks. Several dotted keys with the same first part in the source become one block, which is printed by section 9.3.
+Keep a written dotted key, including every part of a path such as `config.server.port`. When several keys share a prefix, keep each path in its original position. They still form a single block for checking and evaluation ([language.md](language.md), section 39.4). Never turn an explicit nested block or an entry on the line of its key into a dotted key. The grammar still excludes dotted keys in `values` and in a compact block of fields.
 
 ## 9.5. S4: The prefix `target.`
 
-`target.` is removed from the head of an invocation: `target.exec "uptime"` is printed `exec "uptime"`. `target` is the predeclared name of the current target, which a later part on sessions defines. The prefix changes nothing, so the canonical form has none.
+Keep a written `target.` on an invocation head. Leave it out where the source omits it.
 
 ## 9.6. S6, S7 and S9
 
-`defaults`, one item where a list is expected, and the fields of an output read through the result are printed as they are written: the formatter does not move the entries of `defaults` into the invocations or back, and does not add or remove a list or `output`. The choice of S7 and S9 needs types, so the linter advises the short form, not the formatter.
+Keep `defaults`, one item where a list is expected and the fields of an output read through the result as written. The formatter does not move entries between `defaults` and individual invocations or add or remove a list or `output`.
 
-The entries of `defaults` are printed by the rule of the properties of an invocation (section 9.2): on the line of `defaults` when there are at most three, each can stand on a line, and the line is at most 100 columns long. An entry whose value is a block of fields follows sections 9.3 and 9.4.
+Apply section 9.2 to the entries of `defaults` and sections 9.3 and 9.4 to their fields.
 
 ## 9.7. S8: The alias of an import
 
-An alias that equals the default alias of the path ([language.md](language.md), section 39.7) is left out. Another alias stays.
+Keep an explicit alias, even when it equals the default alias of the path ([language.md](language.md), section 39.7). Leave an omitted alias out.
 
 ## 9.8. S10: A case on one line
 
-A case of a `match` step is printed on the line of its patterns when its body is one invocation that is printed on one line without a caption, the case holds no comment, and the line is at most 100 columns long. `else` keeps its block.
+Keep a case on the line of its patterns when written there if the invocation fits on that line under section 9.2, including the patterns and any trailing comment. Otherwise give the case a block. Keep a case that already has a block, including `else`.
 
 ## 9.9. S11. A decoder without a type argument
 
@@ -150,7 +150,7 @@ For `json.decode` and `yaml.decode`, leave an omitted type argument out. Keep ev
 
 ## 9.10. S12. A read-only process
 
-Keep `exec.read` as written. Keep an explicit `readOnly: true` on `exec` in the properties. Both forms follow the ordinary rules for an invocation, including the removal of the `target.` prefix.
+Keep `exec.read` as written. Keep an explicit `readOnly: true` on `exec` in the properties. Both forms follow the ordinary rules for an invocation, including the treatment of the `target.` prefix in section 9.5.
 
 ## 9.11. A guard on the header
 

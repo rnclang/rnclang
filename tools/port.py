@@ -843,7 +843,7 @@ DROPPED_SYNTAX = {
         "pipeline in a command": SAME_IN_FORMAT,
         "empty lines": HEAD_IN_SLICE1,
         "pipeline on one line": HEAD_IN_FORMAT,
-        "spaces": "format.yaml has the same source; format.md puts when on the line of the head (section 9.2)",
+        "spaces": "format.yaml covers the same spacing and keeps the property block",
         "comments in brackets": "format.yaml has the same source; format.md puts each element on its own line (section 6)",
     },
 }
@@ -925,12 +925,6 @@ def edit_syntax_format(text, read):
     text = replace(text, "# Sources and their canonical text.\n",
                    "# Sources and their canonical text. format.yaml has a case for each rule\n"
                    "# of format.md.\n")
-    # A description that is a string literal is printed as a caption
-    # (format.md, section 9.1), and a case with a caption keeps its block
-    # (section 9.8).
-    text = replace(text,
-                   "          \"a\", -1:\n              b:\n                  description: \"c\"\n",
-                   "          \"a\", -1:\n              \"c\"\n              b\n")
     return text
 
 

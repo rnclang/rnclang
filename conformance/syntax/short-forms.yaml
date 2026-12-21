@@ -50,35 +50,42 @@ cases:
           config.host: "web01"
           config.port: 22
           workdir: "/opt"
-  - name: dotted keys with the same first part are printed as one block
+  - name: dotted keys with one prefix keep their paths
     source: |
       deploy "app":
           config.host: "web01"
           config.port: 22
     formatted: |
       deploy "app":
-          config: host: "web01", port: 22
-  - name: block with one entry goes on the line of the head
+          config.host: "web01"
+          config.port: 22
+  - name: one entry keeps its nested block
     source: |
       deploy "app":
           config:
               port: 22
     formatted: |
-      deploy "app": config.port: 22
-  - name: block with one entry on the line of its key becomes a dotted key
+      deploy "app":
+          config:
+              port: 22
+  - name: one entry on the line of its key stays there
     source: |
       deploy "app":
           config: port: 22
           workdir: "/opt/app"
     formatted: |
-      deploy "app": config.port: 22, workdir: "/opt/app"
-  - name: block of a map with one name as its key becomes a dotted key
+      deploy "app":
+          config: port: 22
+          workdir: "/opt/app"
+  - name: one map key stays in its block
     source: |
       exec "make install":
           env:
               name: "/opt/app"
     formatted: |
-      exec "make install": env.name: "/opt/app"
+      exec "make install":
+          env:
+              name: "/opt/app"
   - name: dotted key into a map is printed as it is written
     source: |
       exec "make install": env.name: "/opt/app"
@@ -95,16 +102,20 @@ cases:
       values:
           groups: map[map[string]]
               web.role: "frontend"
-              "db": "role": "backend"
-  - name: blocks with one entry become one dotted key
+              "db":
+                  "role": "backend"
+  - name: successive blocks with one entry stay nested
     source: |
       deploy "app":
           config:
               server:
                   port: 22
     formatted: |
-      deploy "app": config.server.port: 22
-  - name: dotted key in a block of a key of values
+      deploy "app":
+          config:
+              server:
+                  port: 22
+  - name: indented keys of a values entry
     source: |
       values:
           settings:
@@ -113,7 +124,8 @@ cases:
     formatted: |
       values:
           settings:
-              server.port: 22
+              server:
+                  port: 22
   - name: dotted key in a block of fields
     source: |
       values:
@@ -123,7 +135,8 @@ cases:
     formatted: |
       values:
           settings:
-              server: name: "web01", port: 22
+              server.name: "web01"
+              server.port: 22
   - name: block of a key of values keeps its block
     source: |
       values:
@@ -140,7 +153,8 @@ cases:
               "my.var": "1"
     formatted: |
       exec "a":
-          env: "my.var": "1"
+          env:
+              "my.var": "1"
   - name: key in parentheses is not split
     source: |
       exec "a":
@@ -148,7 +162,8 @@ cases:
               (server.name): "1"
     formatted: |
       exec "a":
-          env: (server.name): "1"
+          env:
+              (server.name): "1"
   - name: block with a comment keeps its block
     source: |
       exec "a":
@@ -198,14 +213,14 @@ cases:
       import "std/apt"
 
       retention "/var/backups"
-  - name: default alias is left out
+  - name: preserve an explicit default alias
     source: |
       import "./lib/retention.rcl" as retention
       import "std/apt" as apt
       import "acme/postgres" as pg
     formatted: |
-      import "./lib/retention.rcl"
-      import "std/apt"
+      import "./lib/retention.rcl" as retention
+      import "std/apt" as apt
       import "acme/postgres" as pg
   - name: alias for a path that gives no name
     source: |
@@ -240,7 +255,7 @@ cases:
           "redhat", "fedora": exec "dnf makecache": when: refresh
           else:
               message "Other"
-  - name: case with one invocation goes on its line
+  - name: a multiline case keeps a single invocation below it
     source: |
       match family:
           "debian":
@@ -249,7 +264,8 @@ cases:
               message "Other"
     formatted: |
       match family:
-          "debian": message "Debian"
+          "debian":
+              message "Debian"
           else:
               message "Other"
   - name: case with two steps keeps its block

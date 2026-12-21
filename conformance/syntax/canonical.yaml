@@ -14,8 +14,8 @@ cases:
     formatted: |
       match x as r:
           "a", -1:
-              "c"
-              b
+              b:
+                  description: "c"
           else:
               output: 2
   - name: match as a value
