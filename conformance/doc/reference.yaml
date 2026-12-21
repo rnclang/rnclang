@@ -1,13 +1,8 @@
 cases:
   - name: a single entry shows a reviewed literal
     files:
-      release.rcl: |
-        ## Report the release directory.
-
-        ## Directory that holds releases.
-        param dir: string = "/srv/releases"
-
-        output: dir
+      # Trailing spaces in both comments must not change the document.
+      release.rcl: "## Report the release directory.  \n\n## Directory that holds releases.  \nparam dir: string = \"/srv/releases\"\n\noutput: dir\n"
     paths: []
     showDefaults: true
     status: 0

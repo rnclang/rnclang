@@ -72,7 +72,7 @@ exec "make install"    # needs root
 
 A whole line that starts with `##` after indentation is a documentation comment. Consecutive such lines at the same indentation form one block. The block belongs to the declaration on the very next line at the same indentation. A group header takes its own block. Each member, including a field or a template parameter, takes only its own block. A parameter introduced by an embed keeps the block of its field.
 
-A blank line, an ordinary comment or a change of indentation breaks the attachment. Ignore unattached blocks and comments after code. For each line remove the indentation, the first two hashes and at most one following space. Keep the rest, including any third hash. Join the lines with LF. A bare `##` inside the block gives an empty line. A description with only whitespace is absent. Program help and source documentation use this same text.
+A blank line, an ordinary comment or a change of indentation breaks the attachment. Ignore unattached blocks and comments after code. For each line remove the indentation, the first two hashes, at most one following space and any trailing whitespace. Keep the rest, including any third hash. The same text survives removal of trailing spaces by the formatter. Join the lines with LF. A bare `##` inside the block gives an empty line. A description with only whitespace is absent. Program help and source documentation use this same text.
 
 ```rcl
 ## The directory that holds the releases.
