@@ -22,6 +22,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
 - One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test, `defaults` and a handler.
 - One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A caption is part of its step.
+- Section 5 separates documentation blocks that a change in indentation would join to another block or to code.
 - Everywhere else an empty line stays where the source has one, and the formatter adds none.
 
 # 3. Indentation
@@ -46,6 +47,8 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - Its block is the innermost block that is open before the next line of code, or that this line opens, and whose column in the source is not greater than the column of the comment. A comment does not leave a block that the next line of code is in. After the last line of code, the next line is the end of the file, at column 1.
 - A comment after code on the same line stays on that line. Four spaces stand between the code and the `#`.
 - The text of a comment does not change, except the spaces at its end.
+- Keep the attachment of documentation comments ([language.md](language.md#34-comments), section 3.4). Before the first line of code, leave a top-level `##` line at column 1 and give an indented `##` line exactly one space of indentation. An indented block there cannot become the file description or the help of the first declaration.
+- After the first line of code, if a whole `##` line is immediately followed by code or another whole `##` line at a different indentation in the source, put an empty line between them. The usual rule for the block determines the indentation of the comment. A comment after code on the same line never starts a documentation block.
 
 # 6. Brackets on several lines
 

@@ -79,7 +79,7 @@ A blank line, an ordinary comment or a change of indentation breaks the attachme
 param dir: string
 ```
 
-The first block at the top level, before any declaration or step, describes the file if a blank line immediately follows it. A blank line contains only whitespace. Ordinary comments and blank lines can precede this block.
+The first block at the top level, before any declaration or step, describes the file if a blank line or the end of the file immediately follows it. A blank line contains only whitespace. Ordinary comments and blank lines can precede this block.
 
 ## 3.5. Line continuation
 
