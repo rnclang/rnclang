@@ -20,3 +20,14 @@ cases:
           server: Source
               forward config.server
     error: {code: RCL2303, at: "8:17"}
+  - name: only checks the source first when neither record has the field
+    source: |
+      type Source:
+          a: int
+      type Target:
+          a: int
+      param s: Source
+      values:
+          t: Target
+              forward s only [a, x]
+    error: {code: RCL2205, at: "8:28"}

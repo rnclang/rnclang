@@ -2919,9 +2919,10 @@ With only `host` and `owner` in the input, `web.port` is 80. The explicit bindin
 The source must be a present record of a known type. Another type, including `any`, is the error `RCL2205` at the source. A record that can be missing or null gives `RCL2303` or `RCL2304` there (section 4.10).
 
 - Without a filter, select fields with the same name in both records. Ignore other fields.
-- `only [a, b]` selects just the named fields. Each must also exist in the receiver (`RCL2202`, at the name).
+- `only [a, b]` selects just the named fields.
 - `except [a, b]` removes the named fields from the selection.
-- Each name in either filter must be a field of the source (`RCL2205`, at the name).
+
+Check the names of either filter in order. For each name, check the source first. A name missing from the source gives `RCL2205`, even when the receiver also lacks it. For `only`, a name present in the source but missing from the receiver gives `RCL2202`. Both errors point at the name in the filter.
 
 ## 18.7. Binding precedence
 
