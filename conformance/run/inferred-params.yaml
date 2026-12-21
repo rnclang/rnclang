@@ -1,0 +1,24 @@
+cases:
+  - name: inferred parameters see defaults and caller arguments separately
+    source: |
+      param next = port + 1
+      param port = 80
+      output:
+          supplied: args.port is present
+          bound: params.port
+          next: next
+    world: []
+    status: success
+    output: {supplied: false, bound: 80, next: 81}
+    calls: []
+  - name: an override skips the inferred default
+    source: |
+      param raw = "invalid"
+      param port = parse[int](raw)
+      param next = port + 1
+      output: [args.port ?? 0, params.port, next]
+    args: {port: 8080}
+    world: []
+    status: success
+    output: [8080, 8080, 8081]
+    calls: []

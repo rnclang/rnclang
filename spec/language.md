@@ -349,7 +349,7 @@ A place for data does not accept a resource type. A parameter, a value, a field,
 
 ## 4.11. Expected types and common types
 
-Many places know the type that they need: the default of a parameter or of a field, an argument of a contract, an `output` with a type, the guard and the description of an operation, an operand of `and`, `or` and `not`, and a typed construction. This type is the expected type of the expression that stands there.
+Many places know the type that they need: the default of a parameter with a written type, the default of a field, an argument of a contract, an `output` with a type, the guard and the description of an operation, an operand of `and`, `or` and `not`, and a typed construction. This type is the expected type of the expression that stands there.
 
 The expected type passes down into an expression.
 
@@ -556,6 +556,22 @@ A scenario accepts only the inputs that it declares.
 | `param x: string = "abc"` | No | No |
 | `param x: string? = null` | No | Yes |
 
+A default can supply the type. This applies to a single declaration, a named entry in a `params` block, a primary parameter and a template parameter.
+
+```rcl
+param port = 8080
+param next = port + 1
+param hosts = ["web", "db"]
+param app = "web"
+param root = "/opt/$app"
+```
+
+Check the default without an expected type (section 4.11). It must produce a present value with a unique data type. The declaration then means exactly the same as if it named that type. For example, `port` and `next` above have type `int`, and `hosts` has type `list[string]`. The type comes from the declaration alone. Calls, command-line options and the environment never supply a missing type.
+
+- Without a default, write the type. Otherwise the error is `RCL1101` at the token after the name.
+- A written type supplies the expected type as usual. It can select a wider type, as in `param ratio: float = 1`, or a nullable one, as in `param proxy: string? = null`.
+- A default such as `null`, `[]` or `emptyMap()` alone leaves the type unknown. Report `RCL2307` at the unresolved expression (section 4.11) and suggest a type after the name, as in `param hosts: list[string] = []`. A list of only nulls also needs a type. With enough context, `[null, "web"]` has type `list[string?]`.
+
 A parameter cannot be optional without a default: `param x?: string` is the error `RCL1101`, at the `?`. A record field can be optional (section 4.3).
 
 The declarations of a file come before its first `values` block and its first step: parameters, parameter blocks and record types, in any order among each other.
@@ -611,7 +627,9 @@ A default can read parameters, `args` and static resources (section 23).
 - `args` holds what the caller gave, and it depends on no default. A field of `args` is possibly missing.
 - A value of a `values` block, a result, a secret or a session in a default is the error `RCL2009`, at the name.
 
-Defaults that depend on each other in a cycle are the error `RCL2008`, at the name of the first parameter in the source that is part of the cycle.
+Defaults that depend on each other in a cycle are the error `RCL2008`, at the name of the first parameter in the source that is part of the cycle. This applies even when types are omitted.
+
+Resolve written types first. Infer the other types in dependency order. A read of `args.host` needs the type of `host` even though it never evaluates its default. Reading the whole `args` record needs all the types. If only the types form a cycle, report `RCL2307` at the first parameter name in that cycle and suggest an annotation. For example, `param port: int = args.port ?? 80` needs the written type. An annotation breaks a type dependency and leaves the order of evaluation unchanged.
 
 ## 6.4. Arguments and parameters
 
@@ -3243,7 +3261,7 @@ A template is closed: its result depends on its arguments and on static resource
 
 So a template can give a parameter the name that a parameter of the scenario has.
 
-The default of a parameter of a template sees the other parameters of the template and `resources`. A value or a section of the template in a default is the error `RCL2009`, as in a scenario (section 6.3). Defaults that read each other in a cycle are the error `RCL2008`.
+Template parameters follow the inference rules of section 6.1. A call to `render` checks its arguments against the resulting signature. The default of a parameter of a template sees the other parameters of the template and `resources`. A value or a section of the template in a default is the error `RCL2009`, as in a scenario (section 6.3). Defaults that read each other in a cycle are the error `RCL2008`.
 
 The values and the sections of a template can use each other in any order, but not in a cycle (`RCL2008`).
 

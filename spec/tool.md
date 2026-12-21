@@ -4,7 +4,7 @@ This document is normative for tools. It belongs to [language.md](language.md), 
 
 A tool checks, formats, tests and runs scenarios. This document defines the commands that every tool has, and the command line that a scenario has by its parameters.
 
-A scenario declares its parameters with a name, a type, an optional default and a documentation comment. That is all a command line needs. The options of the command line follow from these declarations, so that `run` and a program that a tool builds from the scenario accept the same arguments and print the same help, with no extra work by the author.
+A scenario declares its parameters with a name, a written or inferred type, an optional default and a documentation comment. Use the same type for argument validation, help and documentation in both forms ([language.md](language.md#61-parameter-declarations), section 6.1). That is all a command line needs. The options of the command line follow from these declarations, so that `run` and a program that a tool builds from the scenario accept the same arguments and print the same help, with no extra work by the author.
 
 ## Scope of this part
 
