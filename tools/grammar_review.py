@@ -252,7 +252,17 @@ class Grammar:
         return nullable
 
 
-def matches(symbol, token):
+def matches(symbol, tokens, index):
+    token = tokens[index]
+    if symbol == ("kind", "BAREWHEN"):
+        # A guard with no argument or alias (language.md, section 14.1).
+        # A call, an index or subtraction can continue a primary named when.
+        if token.kind != "ID" or token.text != "when":
+            return False
+        rest = tokens[index + 1:index + 3]
+        if rest and rest[0].text == "when":
+            rest = rest[1:]
+        return not rest or rest[0].text not in ("(", "[", "-")
     kind = symbol[0]
     if kind == "kind":
         return token.kind == symbol[1]
@@ -627,7 +637,7 @@ class Chart:
                             add(i, (r, d + 1, o))
                         if i in self.ends.get((symbol, i), ()):
                             add(i, (r, d + 1, o))
-                    elif i < n and matches(symbol, self.tokens[i]):
+                    elif i < n and matches(symbol, self.tokens, i):
                         add(i + 1, (r, d + 1, o))
                 else:
                     self.ends.setdefault((lhs, o), set()).add(i)
@@ -663,7 +673,7 @@ class Chart:
             symbol = rhs[k]
             result = 0
             if not isinstance(symbol, str):
-                if i < j and matches(symbol, self.tokens[i]):
+                if i < j and matches(symbol, self.tokens, i):
                     result = self.count_seq(r, k + 1, i + 1, j)
             else:
                 for m in sorted(self.ends.get((symbol, i), ())):
@@ -686,7 +696,7 @@ class Chart:
         symbol = rhs[k]
         out = []
         if not isinstance(symbol, str):
-            if i < j and matches(symbol, self.tokens[i]):
+            if i < j and matches(symbol, self.tokens, i):
                 for rest in self.readings(r, k + 1, i + 1, j, limit):
                     out.append([(symbol, i, i + 1)] + rest)
             return out[:limit]

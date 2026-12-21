@@ -4,7 +4,7 @@
    scanner makes and the rules that the productions do not express.
    tools/ebnf_check.py reads the two marked comments below. *)
 
-(* scanner: NL IN OUT DASH BLOCK EOF NonNewline StringCharacter RawCharacter *)
+(* scanner: NL IN OUT DASH BLOCK BAREWHEN EOF NonNewline StringCharacter RawCharacter *)
 
 (* roots: File CommandLine TemplateFile BlockMarker Comment Space Newline *)
 
@@ -230,7 +230,13 @@ TestDecl
 (* Invocations *)
 
 Invoke
-    = Head Expr? Alias? Tail
+    = Header Tail
+
+Header
+    = Head (Expr Alias? HeaderGuard? | Alias HeaderGuard? | BAREWHEN Expr)?
+
+HeaderGuard
+    = "when" Expr
 
 Head
     = ROOT ("." ID)*
@@ -333,7 +339,7 @@ MatchStep
     = "match" Expr Alias? ":" NL IN Case+ ElseCase? OUT
 
 Case
-    = Patterns ":" (CaseBody | Head Expr? Alias? LineTail)
+    = Patterns ":" (CaseBody | Header LineTail)
 
 ElseCase
     = "else" ":" CaseBody

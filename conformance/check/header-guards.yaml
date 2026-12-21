@@ -1,0 +1,28 @@
+cases:
+  - name: the argument is checked under the guard
+    source: |
+      param note: string?
+      message note when note has value
+      message note: when: note has value
+    ok: true
+  - name: the guard can reference the iteration variable
+    source: |
+      param notes: list[string?]
+      message note when note has value:
+          each: note in notes
+    ok: true
+  - name: the guard must be Boolean
+    source: |
+      message "ready" when 1
+    error: {code: RCL2301, at: "1:22"}
+  - name: a skipped invocation can have no output
+    source: |
+      param enabled: bool
+      exec "check" as step when enabled
+      output: step.text
+    error: {code: RCL2303, at: "3:9"}
+  - name: the variable when can be the primary argument
+    source: |
+      param when: string
+      message when when when != ""
+    ok: true

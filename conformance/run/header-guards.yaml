@@ -1,0 +1,22 @@
+cases:
+  - name: a false header guard skips argument evaluation
+    source: |
+      param raw: string = "invalid"
+      exec ["echo", "$(parse[int](raw))"] as a when false
+      exec ["echo", "$(parse[int](raw))"] as b: when: false
+      output: [a.status, b.status]
+    world: []
+    status: success
+    output: [skipped, skipped]
+    calls: []
+  - name: both guards make the same call
+    source: |
+      message "ready" when true
+      message "ready": when: true
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: ready}
+      - operation: message
+        args: {text: ready}
