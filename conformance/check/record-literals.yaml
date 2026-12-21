@@ -91,8 +91,3 @@ cases:
       output: map[string] =
           key
     error: {code: RCL2301, at: "3:5"}
-  - name: parentheses cannot compute a record literal key
-    source: |
-      param key = "name"
-      output: {(key): "x"}
-    error: {code: RCL1204, at: "2:10"}

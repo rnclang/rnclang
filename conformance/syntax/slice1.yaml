@@ -129,19 +129,19 @@ cases:
     source: |
       exec "a":
           env: "A": "1", "x$(b)y": "2"
-  - name: key in parentheses
+  - name: computed key in quotes
     source: |
       exec "a":
           env:
-              (name): "1"
-              ("$dir/bin"): "2"
-              (dir + "_BIN"): "3"
-              (server.name): "4"
-  - name: key in parentheses on the line
+              "$name": "1"
+              "$dir/bin": "2"
+              "$(dir)_BIN": "3"
+              "$(server.name)": "4"
+  - name: computed key on the line
     source: |
       exec "a":
-          env: (name): "1", (server.name): "2"
-  - name: name as a key
+          env: "$name": "1", "$(server.name)": "2"
+  - name: bare name as a literal key
     source: |
       exec "a":
           env:

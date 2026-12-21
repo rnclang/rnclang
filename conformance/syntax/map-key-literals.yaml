@@ -1,0 +1,41 @@
+# Map and record keys use names or string literals (language.md, section 11.2).
+cases:
+  - name: parenthesized expression cannot be a map key
+    source: |
+      param key: string
+      output: map[string] =
+          (key): "x"
+    error: {code: RCL1101, at: "3:5"}
+  - name: parenthesized expression cannot be a record key
+    source: |
+      type Server:
+          name: string
+          role?: string
+
+      values:
+          server: Server
+              name: "web01"
+              ("role"): "db"
+    error: {code: RCL1101, at: "8:9"}
+  - name: parenthesized expression cannot be a key in an any block
+    source: |
+      param key: string
+
+      output: any =
+          (key): "1"
+    error: {code: RCL1101, at: "4:5"}
+  - name: parenthesized expression cannot be a record literal key
+    source: |
+      param key = "name"
+      output: {(key): "x"}
+    error: {code: RCL1101, at: "2:10"}
+  - name: dollar sign cannot start a map key
+    source: |
+      output: map[string] =
+          $key: "x"
+    error: {code: RCL1007, at: "2:5"}
+  - name: bracketed expression cannot start a map key
+    source: |
+      output: map[string] =
+          [key]: "x"
+    error: {code: RCL1101, at: "2:5"}

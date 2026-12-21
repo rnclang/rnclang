@@ -152,7 +152,7 @@ values:
 | `creates`, `removes` | Prelude | MVP | `exec "tar -xzf $a -C /opt/app": creates: "/opt/app/bin/app"` | |
 | `script` | Prelude | MVP | `exec "sh -s": stdin: resources.setup` | |
 | `raw` | Out of scope | | | Every session type already needs only `sh` |
-| `environment` | Prelude | MVP | `env: "DEBIAN_FRONTEND": "noninteractive"`; `defaults for exec, sh:` for a block | A key of a map is a string in quotes, or an expression |
+| `environment` | Prelude | MVP | `env: DEBIAN_FRONTEND: "noninteractive"`; `defaults for exec, sh:` for a block | A bare key is literal; an interpolated string computes a key |
 | `chdir` | Prelude | MVP | `workdir: "/opt/app"` | |
 | A command that only reads | Prelude | MVP | `probe "rpm -q agent" as found`, then `found.ok` | It runs in a dry run, and its exit code is not a failure |
 | `expect`, interactive programs | Out of scope | | | A process has no terminal. Input goes to `stdin` |

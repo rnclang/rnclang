@@ -1,5 +1,5 @@
-# Keys of a block of fields (language.md, section 11.2). In a map a key is an
-# expression of the type string; in a record it is the name of a field. The
+# Keys of a block of fields (language.md, section 11.2). In a map a bare key
+# is a literal string; in a record it is the name of a field. The
 # case "secret as a key of a map" needs the part on secrets (section 24).
 cases:
   # Keys of a map
@@ -15,7 +15,7 @@ cases:
               'JOBS': "4"
               "APP_$stage": "1"
               variable: "1"
-              (stage + "_DIR"): dir
+              "$(stage)_DIR": dir
     ok: true
   - name: keys of a typed construction of a map
     source: |
@@ -27,40 +27,39 @@ cases:
               "stage_$stage": "1"
               stage: "current"
     ok: true
-  - name: member access as a key in parentheses
+  - name: dotted environment path uses a literal key
+    source: |
+      exec "a":
+          env.PATH: "/usr/bin"
+          env.LANG: "C"
+    ok: true
+  - name: member access in an interpolated key
     source: |
       values:
           server: name: "web01", role: "db"
 
       exec "a":
-          env: (server.name): "1", (server.role): "2"
+          env: "$(server.name)": "1", "$(server.role)": "2"
     ok: true
-  - name: name and string with the same text
+  - name: bare and interpolated keys are distinct
     source: |
       param name: string
 
       exec "a":
-          env: name: "1", "name": "2"
+          env: name: "1", "$name": "2"
     ok: true
-  - name: name as a key that is not declared
+  - name: bare key needs no declaration
     source: |
       exec "a":
           env: PATH: "/bin"
-    error: {code: RCL2001, at: "2:10"}
-  - name: name as a key of the type int
+    ok: true
+  - name: bare key ignores an int binding of the same name
     source: |
       param port: int
 
       exec "a":
           env: port: "1"
-    error: {code: RCL2301, at: "4:10"}
-  - name: key in parentheses of the type int
-    source: |
-      param port: int
-
-      exec "a":
-          env: (port + 1): "1"
-    error: {code: RCL2301, at: "4:11"}
+    ok: true
   - name: key that can be missing
     source: |
       param labels: map[string]
@@ -69,15 +68,15 @@ cases:
           region: labels["region"]
 
       exec "a":
-          env: region: "1"
-    error: {code: RCL2303, at: "7:10"}
+          env: "$region": "1"
+    error: {code: RCL2303, at: "7:12"}
   - name: secret as a key of a map
     source: |
       secret token: string
 
       exec "a":
-          env: token: "1"
-    error: {code: RCL2401, at: "4:10"}
+          env: "$token": "1"
+    error: {code: RCL2401, at: "4:12"}
   - name: two equal string keys
     source: |
       exec "a":
@@ -85,38 +84,25 @@ cases:
               "A": "1"
               'A': "2"
     error: {code: RCL2204, at: "4:9"}
-  - name: string key and a constant in parentheses with the same value
+  - name: bare key and quoted key with the same value
     source: |
       exec "a":
           env:
-              "AB": "1"
-              ("A" + "B"): "2"
+              AB: "1"
+              "AB": "2"
     error: {code: RCL2204, at: "4:9"}
   - name: same name twice
     source: |
-      param name: string
-
       exec "a":
           env: name: "1", name: "2"
-    error: {code: RCL2204, at: "4:21"}
-  - name: name and the same name in parentheses
+    error: {code: RCL2204, at: "2:21"}
+  - name: bare key and the same key in quotes
     source: |
-      param name: string
-
       exec "a":
           env:
               name: "1"
-              (name): "2"
-    error: {code: RCL2204, at: "6:9"}
-  - name: name in parentheses and the same name
-    source: |
-      param name: string
-
-      exec "a":
-          env:
-              (name): "1"
-              name: "2"
-    error: {code: RCL2204, at: "6:9"}
+              "name": "2"
+    error: {code: RCL2204, at: "4:9"}
 
   # Keys of a record
   - name: key in quotes names a field
@@ -154,21 +140,3 @@ cases:
           server:
               "name_$stage": "web01"
     error: {code: RCL1204, at: "5:9"}
-  - name: parentheses in a key of a record
-    source: |
-      type Server:
-          name: string
-          role?: string
-
-      values:
-          server: Server
-              name: "web01"
-              ("role"): "db"
-    error: {code: RCL1204, at: "8:9"}
-  - name: parentheses in a key of a block of the type any
-    source: |
-      param key: string
-
-      output: any =
-          (key): "1"
-    error: {code: RCL1204, at: "4:5"}

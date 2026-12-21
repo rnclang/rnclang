@@ -1,6 +1,5 @@
-# Keys of a map (language.md, section 11.2): a string literal, a name or an
-# expression in parentheses, evaluated in the order of the source. A typed
-# construction of a map type (section 4.4) builds the maps.
+# Keys of a map (language.md, section 11.2): a bare name is literal, while
+# interpolation computes a key. A typed construction (section 4.4) builds it.
 cases:
   - name: key with an insertion
     source: |
@@ -14,7 +13,7 @@ cases:
       output: labels
     args: {stage: "prod"}
     output: {$map: {stage_prod: "1", tier: "web"}}
-  - name: key from a name
+  - name: bare key is literal even with a binding of the same name
     source: |
       param variable: string
 
@@ -24,33 +23,46 @@ cases:
 
       output: labels
     args: {variable: "owner"}
-    output: {$map: {owner: "1"}}
-  - name: key from an expression in parentheses
+    output: {$map: {variable: "1"}}
+  - name: key computed by interpolation
     source: |
       param stage: string
 
       values:
           server: name: "web01"
           labels: map[string]
-              (stage + "_DIR"): "/srv"
-              (server.name): "2"
+              "$(stage)_DIR": "/srv"
+              "$(server.name)": "2"
 
       output: labels
     args: {stage: "prod"}
     output: {$map: {prod_DIR: "/srv", web01: "2"}}
-  - name: name and string with the same text are different keys
+  - name: bare and interpolated keys are distinct
     source: |
       param name: string
 
       values:
           labels: map[string]
               name: "1"
-              "name": "2"
+              "$name": "2"
 
       output: labels
     args: {name: "owner"}
-    output: {$map: {owner: "1", name: "2"}}
-  - name: dotted key in a map is two names
+    output: {$map: {name: "1", owner: "2"}}
+  - name: literal dot read and computed bracket read keep their meanings
+    source: |
+      param key: string
+
+      values:
+          labels: map[string]
+              key: "literal"
+              "$key": "computed"
+              "app.name": "api"
+
+      output: [labels.key ?? "", labels[key] ?? "", labels["app.name"] ?? ""]
+    args: {key: "team"}
+    output: ["literal", "computed", "api"]
+  - name: dotted key in a map is two literal segments
     source: |
       param group: string
       param role: string
@@ -61,28 +73,75 @@ cases:
 
       output: groups
     args: {group: "frontend", role: "owner"}
+    output: {$map: {group: {$map: {role: "web"}}}}
+  - name: nested interpolated keys are computed independently
+    source: |
+      param group: string
+      param role: string
+
+      values:
+          groups: map[map[string]]
+              "$group":
+                  "$role": "web"
+
+      output: groups
+    args: {group: "frontend", role: "owner"}
     output: {$map: {frontend: {$map: {owner: "web"}}}}
-  - name: two names that are equal when the scenario runs
+  - name: raw dollar key and computed key have different spellings
+    source: |
+      param key: string
+
+      values:
+          labels: map[string]
+              '$key': "literal"
+              "$key": "computed"
+
+      output: labels
+    args: {key: "team"}
+    output: {$map: {'$key': "literal", team: "computed"}}
+  - name: doubled dollar spells a literal key
+    source: |
+      values:
+          labels: map[string]
+              "$$key": "literal"
+      output: labels
+    output: {$map: {'$key': "literal"}}
+  - name: record field containing a map keeps literal and computed keys separate
+    source: |
+      type Config:
+          labels: map[string]
+      param key: string
+
+      values:
+          config: Config
+              labels:
+                  stage: "literal"
+                  "$key": "computed"
+
+      output: [config.labels.stage ?? "", config.labels[key] ?? ""]
+    args: {key: "prod"}
+    output: ["literal", "computed"]
+  - name: two interpolated keys that are equal when the scenario runs
     source: |
       param first: string
       param second: string
 
       values:
           labels: map[string]
-              first: "1"
-              second: "2"
+              "$first": "1"
+              "$second": "2"
 
       output: labels
     args: {first: "a", second: "a"}
     error: {code: RCL4007, at: "7:9"}
-  - name: name that equals a string key when the scenario runs
+  - name: interpolated key that equals a literal key when the scenario runs
     source: |
       param name: string
 
       values:
           labels: map[string]
               "a": "1"
-              name: "2"
+              "$name": "2"
 
       output: labels
     args: {name: "a"}
@@ -94,7 +153,7 @@ cases:
 
       values:
           counts: map[int]
-              first: 1
+              "$first": 1
               "a": 2
               "b": 10 / n
 

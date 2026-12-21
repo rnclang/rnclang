@@ -193,7 +193,7 @@ For a record type:
 
 The defaults of the fields are applied during the construction.
 
-For a map type, the block is a map. Its keys are expressions of the type `string` (section 11.2), and every value has the element type of the map as its expected type.
+For a map type, the block is a map. A bare key supplies its literal spelling, and a quoted key is a string that may insert values (section 11.2). Every value has the element type of the map as its expected type.
 
 ## 4.5. Structural embedding
 
@@ -1565,7 +1565,6 @@ A block of fields usually has a key, a colon and a value on each line. A record 
 
 ```rcl
 param stage: string
-param variable: string
 param dir: string
 
 values:
@@ -1577,11 +1576,11 @@ exec "make install":
     env:
         "PREFIX": "/opt/app"
         "APP_$stage": "1"
-        variable: "1"
-        (stage + "_DIR"): dir
+        PATH: "/usr/bin"
+        "$(upper(stage))_DIR": dir
 ```
 
-`server` has no expected type, so its block is a record with the fields `name` and `max-connections`. `env` of `exec` has the type `map[string]`, so its block is a map. Its keys are the string `PREFIX`, a string with an insertion, the value of the parameter `variable`, and the value of an expression.
+`server` has no expected type, so its block is a record with the fields `name` and `max-connections`. `env` of `exec` has the type `map[string]`, so its block is a map. Its keys are the literal strings `PREFIX` and `PATH`, and two strings with insertions.
 
 The expected type decides what the block is.
 
@@ -1594,22 +1593,20 @@ The expected type decides what the block is.
 | None | An anonymous record | The fields have the types of their values, in the order of the source. A possibly missing value makes its field optional |
 | Another type | | `RCL2301`, at the first key of the block |
 
-A key of a map is an expression of the type `string`:
+A key of a map is a string:
 
-- A key is a string literal in double or in single quotes, a name, or any other expression in parentheses. An operator, a call and a member access stand in parentheses: `(stage + "_DIR")`, `(server.name)`.
-- A string literal in double quotes can insert values: `"APP_$stage"`.
-- A name without quotes is a name of the program, such as a parameter, a value or a result, and not a string. The key is the value of the name. A name that is not declared is the error `RCL2001`, at the name, so `PATH: "/bin"` in place of `"PATH": "/bin"` is an error.
-- The type of a key is `string`. No other type is converted: an `int` is written `"$n"`. A key of another type is the error `RCL2301` (section 4.11).
-- The value of a key is present and public, because keys show in events. A key that can be missing is the error `RCL2303` (section 5.7). A sensitive key is the error `RCL2401` (section 24).
-- The parentheses of a key belong to the key, not to its expression. `RCL2301`, `RCL2303` and `RCL2401` stand in the expression, by the rules of their sections, and never at the opening parenthesis.
-- For each entry, the key is evaluated and then the value, in the order of the source. The map is built when all its entries are evaluated.
-- Two keys of one block are the same key when both are constants (section 8.10) with the same string, such as `"A"` and `'A'`, or when each is a name or a name in parentheses and both name the same declaration, such as `a` and `(a)`. The second of them is the error `RCL2204`. The check compares no other keys: two keys that are equal when the scenario runs are the error `RCL4007`, at the second of them. No entry replaces another.
+- A bare identifier supplies its spelling as a literal string. `PATH: "/bin"` uses the key `PATH` even if a parameter named `PATH` exists. A dotted key such as `web.http` supplies a literal key at each level (section 39.4).
+- A key in single quotes is a literal string. A key in double quotes can insert values: `"APP_$stage"`, `"$(upper(stage))"` or `"$(server.name)"`. Write `"$name"` to use a binding as a key. The value in the insertion follows the usual conversion rules. `'$name'` and `"$$name"` spell a literal dollar sign. A dot produced by an insertion never splits a key.
+- A key cannot be a parenthesized expression, `$name` or `[name]`. A record key cannot contain an insertion (section 33.15). A braced record cannot initialize a map.
+- An inserted value must be present and public, because keys show in events. A missing value is `RCL2303` (section 5.7); a sensitive value is `RCL2401` (section 24), at the inserted expression.
+- For each entry, evaluate the key and then the value, in source order. A bare key needs no variable read. Build the map after evaluating its entries.
+- Normalize bare, single-quoted and double-quoted static keys before duplicate checking. `key` and `"key"` are the same constant key; report `RCL2204` at the second. Keys that become equal only when the scenario runs give `RCL4007` at the second key. No entry replaces another.
 
 A key of a record, of a typed construction of a record type and of an anonymous record is the name of a field:
 
 - A key is an identifier, or a string literal in double or in single quotes for a name that is no identifier, such as `"max-connections"`. An identifier and a string literal with the same text are the same name: `port` and `"port"`.
-- Such a string literal inserts no value: `$name` and `$(…)` in the key are the error `RCL1204`, at the opening quote. `$$` is a dollar sign, as in every quoted string. A key in parentheses is the error `RCL1204`, at the opening parenthesis.
-- The check reports `RCL1204` for a key, and not the syntax, because only the expected type says whether a block is a map (section 33.15).
+- Such a string literal inserts no value: `$name` and `$(…)` in the key are the error `RCL1204`, at the opening quote. `$$` is a dollar sign, as in every quoted string.
+- The check reports `RCL1204` for an interpolated record key, because only the expected type says whether a block is a map (section 33.15). The syntax rejects a parenthesized key in every block.
 - A key that occurs twice in one block is the error `RCL2204`, at the second key.
 - The values are evaluated in the order of the source.
 
@@ -1646,7 +1643,7 @@ For every block of fields:
 
 - A map has no order of its own: its entries are traversed in the order of their keys ([values.md](values.md), section 8.2).
 - A block of fields can also stand on the line of its key: `env: "PREFIX": "/opt/app", "JOBS": "4"` (section 39.3). It cannot stand on the line of the head of an invocation.
-- A key `a.b` is the key `a` with a block of fields that holds the key `b` (section 39.4). In a map, `a` and `b` are both names.
+- A key `a.b` is the key `a` with a block of fields that holds the key `b` (section 39.4). In a map, both segments are literal strings.
 
 The values of a map have one type. The fields of a record can have different types.
 
@@ -1700,7 +1697,7 @@ A field read `x.name` applies to a record, a result, an alias, a map and a value
 
 On a map of type `map[T]`, `labels.region` means exactly `labels["region"]`. The identifier after the dot gives the literal key even if a variable has the same name. The result has type `T` and may be missing. Both forms have the same rules for presence, null and diagnostics (sections 5 and 8.7).
 
-Use brackets to compute a key (`labels[region]`) or to read a key with punctuation (`labels["app.name"]`). In `labels.app.name` there are two reads. The first must give a value on which the second read is allowed. A dot does not skip a missing or null map.
+Use brackets to compute a key (`labels[region]`) or to read a key with punctuation (`labels["app.name"]`). To construct a computed key, use an interpolated string such as `"$region": value`. In `labels.app.name` there are two reads. The first must give a value on which the second read is allowed. A dot does not skip a missing or null map.
 
 The function `at` reads an element that may not be there, and gives a missing value instead of an error:
 
@@ -1874,7 +1871,7 @@ The guard is evaluated first. If it is false, the operation is skipped: it does 
 
 ## 12.6. Environment variables
 
-`env` of `exec` is a map of the type `map[string]`. Its entries are added to the environment of the process, and an entry replaces a variable with the same name (operations.md, section 3.2). The name of a variable is a key of the map, so it is written in quotes, or as an expression (section 11.2).
+`env` of `exec` is a map of the type `map[string]`. Its entries are added to the environment of the process, and an entry replaces a variable with the same name (operations.md, section 3.2). A bare key is its literal spelling. Use an interpolated string to compute a variable name (section 11.2).
 
 ```rcl
 param environment: string
@@ -3676,7 +3673,7 @@ The syntax stage checks these constraints after the grammar.
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
 
-A key of a block of fields can be a string literal with insertions, or an expression in parentheses, in every block. The check decides if the block accepts such a key, because only the expected type says whether the block is a map (section 11.2). A key of a record with an insertion or in parentheses is therefore `RCL1204` of the check, not of the syntax.
+A key of a block of fields can be a string literal with insertions. The check decides if the block accepts such a key, because only the expected type says whether the block is a map (section 11.2). An interpolated key of a record is therefore `RCL1204` of the check. Parenthesized expression keys are syntax errors in every block.
 
 ---
 
@@ -3750,11 +3747,11 @@ package "nginx": policy.allowFail: true
 - A key `a.b` in a block of fields, or among the properties of an invocation, is the key `a` with a block of fields that holds the key `b`. A dotted key can have more parts: `a.b.c` is `a` with a block that holds `b.c`. Every part is an identifier.
 - Several dotted keys with the same first part form one block, with their entries in the order of the source. The block stands where the first of them stands.
 - Dotted keys with the same first part stand next to each other. One that another entry separates from the earlier ones is the error `RCL1201`, at its first part. Arguments are evaluated in the order of the source, and the first error counts, so one block cannot keep the order of `env.A`, `workdir`, `env.B`.
-- A block that has the identifier `a` both as a key and as the first part of a dotted key is the error `RCL1201`, at the second of the two. The syntax does not compare a key in quotes or in parentheses with a name: in a record, `"a"` and `a.b` bind the field `a` twice, which is `RCL2204` of the check (section 11.2).
+- A block that has the identifier `a` both as a key and as the first part of a dotted key is the error `RCL1201`, at the second of the two. The syntax does not compare a quoted key with a name: in a record or map, `"a"` and `a.b` bind the first key `a` twice, which is `RCL2204` of the check (section 11.2).
 - The block that dotted keys form follows the rules of its place. A key that occurs twice in it is the error `RCL2204` of section 11.2, at the part that repeats it: `env.A` after `env.A` is the error at the second `A`.
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
-- A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, `a` and `b` are then names, each a key (section 11.2). In the same way `env.name: "1"` is `env` with a block that holds `name: "1"`, where `name` is a name of the program. A dotted key is never a member access: a member access as a key of a map is written in parentheses, `(a.b): v`.
-- When building a map, a literal string key has no dotted form. The short form for a read (section 11.4) does not change how a key is built. An environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the invocation.
+- A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, both segments are literal keys (section 11.2). In the same way `env.PATH: "/bin"` uses the literal key `PATH` without reading a program variable. A dotted key is never a member access. Write `"$(server.name)": v` to compute a key from a field read.
+- A quoted key containing a dot has no dotted form: `"web.http": 80` is one key. The short form for a read (section 11.4) does not change how a key is built.
 - Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy` or `outputs`, and `using` or `args` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
 

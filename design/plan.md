@@ -212,6 +212,9 @@ Acceptance criteria:
 
 #### 6. Keys of a map are expressions: language.md, the grammar, format.md and the cases
 
+This completed milestone records the earlier decision. The literal-key rule
+in [language.md](../spec/language.md), section 11.2, supersedes it under #126.
+
 Repository: `rnclang/rnclang`. Labels: `milestone-1`, `spec`.
 
 Depends on: "Slice 1, corrections: `output` on a line, comments after a caption, one-entry `values`, RCL2102".
