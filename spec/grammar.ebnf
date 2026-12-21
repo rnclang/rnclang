@@ -53,14 +53,18 @@ Input
     = "primary"? Param
 
 Param
-    = "param" ID ":" Type Init? NL
+    = "param" ID ParamValue NL
 
 Params
     = "params" ":" NL IN ParamEntry+ OUT
 
 ParamEntry
     = "embed" Type NL
-    | "primary"? ID ":" Type Init? NL
+    | "primary"? ID ParamValue NL
+
+ParamValue
+    = ":" Type Init?
+    | Init
 
 Init
     = "=" Expr

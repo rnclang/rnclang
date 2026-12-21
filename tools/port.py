@@ -331,6 +331,15 @@ Empty bytes give the empty text, and the empty text gives empty bytes.
 
 
 def edit_diagnostics(text, read):
+    # A default can now supply a parameter type (language.md, section 6.1).
+    text = replace(
+        text,
+        "    the innermost expression whose own type is unknown: the empty list, or\n"
+        "    the name of the function whose type parameter nothing determines\n",
+        "    the innermost unresolved expression, such as an empty list, a null\n"
+        "    default or the name of a function with an unknown type argument.\n"
+        "    For a cycle of inferred types, the first parameter name in the cycle\n",
+    )
     # A caption (language.md, section 39.2) has no name and no word.
     text = replace(
         text,

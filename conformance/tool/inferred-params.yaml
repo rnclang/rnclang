@@ -1,0 +1,23 @@
+cases:
+  - name: infer integers before binding command options
+    source: |
+      param port = 80
+      param next = port + 1
+    argv: ["--next", "8080"]
+    args: {next: 8080}
+  - name: a string option cannot turn an inferred integer into text
+    source: |
+      param port = 80
+    argv: ["--port", "http"]
+    status: 2
+  - name: the inferred primary list accepts positional arguments
+    source: |
+      params:
+          primary hosts = ["web"]
+    argv: ["a", "b"]
+    args: {hosts: [a, b]}
+  - name: omitted inferred defaults stay out of arguments
+    source: |
+      param port = 80
+    argv: []
+    args: {}

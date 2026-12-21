@@ -339,8 +339,9 @@ RCL2307:
   name: CannotInferType
   title: The type of an expression or of a type parameter cannot be determined
   at: >-
-    the innermost expression whose own type is unknown: the empty list, or
-    the name of the function whose type parameter nothing determines
+    the innermost unresolved expression, such as an empty list, a null
+    default or the name of a function with an unknown type argument.
+    For a cycle of inferred types, the first parameter name in the cycle
 
 RCL2308:
   name: ConstantOutOfRange

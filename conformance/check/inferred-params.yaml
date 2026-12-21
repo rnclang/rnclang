@@ -1,0 +1,100 @@
+cases:
+  - name: infer forward references through names and constant keys
+    source: |
+      param next = params["po" + "rt"] + 1
+      param path = "/opt/$app"
+      param app = lower("WEB")
+      param port = 8080
+      output: int = next
+    ok: true
+  - name: infer a primary list and a nullable element type
+    source: |
+      params:
+          primary hosts = ["web", "db"]
+          chosen = [null, hosts[0] ?? "other"]
+      output: list[string?] = chosen
+    ok: true
+  - name: infer through supplied arguments without a default cycle
+    source: |
+      param host = args.name ?? "web"
+      param name: string = host
+      output: string = host
+    ok: true
+  - name: explicit parameter types supply missing context
+    source: |
+      param ratio: float = 1
+      param scaled = ratio * 0.5
+      param proxy: string? = null
+      param ports: list[int] = []
+      param names: map[string] = emptyMap()
+      param copy = proxy
+      output: string? = copy
+    ok: true
+  - name: a written float parameter cannot be used as an integer
+    source: |
+      param ratio: float = 1
+      output: int = ratio
+    error: {code: RCL2301, at: "2:15"}
+  - name: a template infers its inputs before a call
+    source: |
+      template port:
+          param next = base + 1
+          param base = 80
+          text: "$next"
+      output: render(port, base: 8080)
+    ok: true
+  - name: an argument cannot change an inferred template type
+    source: |
+      template port:
+          param base = 80
+          text: "$base"
+      output: render(port, "8080")
+    error: {code: RCL2301, at: "4:22"}
+  - name: null alone cannot determine a parameter type
+    source: |
+      param proxy = null
+    error: {code: RCL2307, at: "1:15"}
+  - name: an empty default list needs an element type
+    source: |
+      param hosts = []
+    error: {code: RCL2307, at: "1:15"}
+  - name: an empty default map needs a value type
+    source: |
+      params:
+          hosts = emptyMap()
+    error: {code: RCL2307, at: "2:13"}
+  - name: an empty template list is ambiguous even at a typed call
+    source: |
+      template files:
+          param names = []
+          text: "files"
+      output: render(files, ["foo"])
+    error: {code: RCL2307, at: "2:19"}
+  - name: an inferred type still cannot read a later value
+    source: |
+      param port = local
+      values: local: 8080
+    error: {code: RCL2009, at: "1:14"}
+  - name: inferred defaults still reject a cycle
+    source: |
+      param first = params.second
+      param second = first
+    error: {code: RCL2008, at: "1:7"}
+  - name: inferred and written parameters still reject a cycle
+    source: |
+      param first: int = second
+      param second = first
+    error: {code: RCL2008, at: "1:7"}
+  - name: a supplied argument can need the very type being inferred
+    source: |
+      param port = args.port ?? 80
+    error: {code: RCL2307, at: "1:7"}
+  - name: the whole arguments record needs the type of its own field
+    source: |
+      param snapshot = args
+    error: {code: RCL2307, at: "1:7"}
+  - name: inferred inputs still have possibly missing argument fields
+    source: |
+      param port = 80
+      output: int = args.port
+    error: {code: RCL2303, at: "2:15"}

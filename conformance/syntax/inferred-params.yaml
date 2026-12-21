@@ -1,0 +1,41 @@
+cases:
+  - name: keep omitted parameter types and a wider written type
+    source: |
+      primary param hosts=["web","db"]
+      param port =8080
+      param ratio:float=1
+      param next=port+1
+    formatted: |
+      primary param hosts = ["web", "db"]
+      param port = 8080
+      param ratio: float = 1
+      param next = port + 1
+  - name: primary and embed can name inferred parameters in a block
+    source: |
+      params:
+        primary hosts=["web"]
+        primary=true
+        embed=2
+    formatted: |
+      params:
+          primary hosts = ["web"]
+          primary = true
+          embed = 2
+  - name: keep inferred template inputs
+    source: |
+      template greeting:
+        param name="world"
+        text:"hello, $name"
+    formatted: |
+      template greeting:
+          param name = "world"
+          text: "hello, $name"
+  - name: a required parameter needs an annotation
+    source: |
+      param port
+    error: {code: RCL1101, at: "1:11"}
+  - name: a required grouped parameter needs an annotation
+    source: |
+      params:
+          port
+    error: {code: RCL1101, at: "2:9"}
