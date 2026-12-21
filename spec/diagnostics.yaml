@@ -259,6 +259,13 @@ RCL2204:
   title: An argument or a field of a block is bound twice
   at: the second binding
 
+RCL2205:
+  name: InvalidForward
+  title: >-
+    The source of "forward" is not a record with a known type, or a name in
+    its filter is not a field of the source
+  at: the source, or the name in the filter
+
 RCL2208:
   name: NotConstant
   title: An expression that must be constant is not

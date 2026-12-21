@@ -924,34 +924,6 @@ def edit_syntax_format(text, read):
     return text
 
 
-# The check cases of GDX that Runcil does not take over, by file, with the
-# reason. The pull request that ports them lists the same. Their codes belong
-# to later parts, and diagnostics.yaml keeps only the codes that a document
-# names, so these cases cannot stand with a comment as the others of later
-# parts do. The part that names the code removes its rows.
-DROPPED_CHECK = {
-    "errors.yaml": {
-        "forward of a value that is no record":
-            "RCL2205 belongs to forward, a later part (section 18.7), and no document names it yet",
-        "forward except an unknown field":
-            "RCL2205 belongs to forward, a later part (section 18.7), and no document names it yet",
-    },
-}
-
-LATER_FORWARD = "Needs forward, a later part (section 18.7)."
-LATER_CHECK = {
-    "errors.yaml": {
-        "forward of a record that can be null": LATER_FORWARD,
-        "forward only a field that the target does not have": LATER_FORWARD,
-        "forward of a missing field to a required one": LATER_FORWARD,
-        "forward of a field with another type": LATER_FORWARD,
-        "a required field that the source does not give": LATER_FORWARD,
-    },
-}
-
-CHECK_NOTE = "# A comment before a case names the construct of a later part that the case needs.\n"
-
-
 def edit_check_accepted(text, read):
     # outputs is not in the grammar of this part. A block of fields as the
     # output is an anonymous record, and a possibly missing value makes its
@@ -983,12 +955,9 @@ MAP_KEYS_CHECK_ERRORS = [
 
 
 def edit_check_errors(text, read):
-    text = drop_cases(text, DROPPED_CHECK["errors.yaml"])
-    text = note_cases(text, LATER_CHECK["errors.yaml"])
     for old, new in MAP_KEYS_CHECK_ERRORS:
         text = replace(text, old, new)
-    first = "# The first diagnostic of sources with errors. The sections are those of gdx.md.\n"
-    return replace(text, first, first + CHECK_NOTE)
+    return text
 
 
 def unchanged(text, read):
@@ -1296,10 +1265,7 @@ MOVES = [
     ("spec/execution.md", "spec/execution.md", edit_execution),
     ("spec/contracts/functions.yaml", "spec/contracts/functions.yaml", edit_functions),
     ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
-     edit_evaluate(outputs=11,
-                   note="# The case \"forwarding\" uses forward, whose meaning comes with a later part\n"
-                        "# (gdx.md, section 18.7).\n",
-                   edits=MAP_KEYS_COLLECTIONS)),
+     edit_evaluate(outputs=11, edits=MAP_KEYS_COLLECTIONS)),
     ("spec/conformance/evaluate/documents.yaml", "conformance/evaluate/documents.yaml",
      edit_evaluate(edits=MAP_KEYS_DOCUMENTS)),
     ("spec/conformance/evaluate/operators.yaml", "conformance/evaluate/operators.yaml",

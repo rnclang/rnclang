@@ -8,13 +8,13 @@ This document is normative. It defines Runcil, language version 1.
 
 The text is written in parts. This part has scenarios with local imports, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.2 and 13.7; 14 to 17; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.2 and 13.7; 14 to 17; 18.5 and 18.7; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
 A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: module invocations, packages, `forward`, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: module invocations, packages, forwarding arguments to a module, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -2883,6 +2883,56 @@ The syntax is a fixed subset of the RE2 syntax, with the same meaning in every i
 A pattern is best written as a literal string in single quotes, where a backslash has no other meaning. The checker validates a pattern that is a constant (`RCL2310`, at the pattern). A pattern that is computed is validated when it is used (`RCL4011`, at the name of the function).
 
 A document in JSON or YAML is decoded, not matched (section 17.4).
+
+---
+
+# 18. Forwarding
+
+## 18.5. Forwarding a record
+
+In a typed construction, `forward` takes fields from another record. The source is a name or a sequence of names separated by dots. The receiver is the declared record type of the construction (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
+
+```rcl
+type Input:
+    host: string
+    port?: int
+    owner: string
+
+type Server:
+    host: string
+    port: int = 80
+
+param source: Input
+
+values:
+    web: Server
+        forward source only [host, port]
+    admin: Server
+        forward source except [owner]
+        port: 443
+
+output: [web, admin]
+```
+
+With only `host` and `owner` in the input, `web.port` is 80. The explicit binding gives `admin.port` the value 443 for any input.
+
+The source must be a present record of a known type. Another type, including `any`, is the error `RCL2205` at the source. A record that can be missing or null gives `RCL2303` or `RCL2304` there (section 4.10).
+
+- Without a filter, select fields with the same name in both records. Ignore other fields.
+- `only [a, b]` selects just the named fields. Each must also exist in the receiver (`RCL2202`, at the name).
+- `except [a, b]` removes the named fields from the selection.
+- Each name in either filter must be a field of the source (`RCL2205`, at the name).
+
+## 18.7. Binding precedence
+
+The order of the directive and the explicit fields has no effect on selection. A second `forward` is the error `RCL1201`, at the second directive.
+
+For each field of the receiver:
+
+1. Use the explicit binding if there is one, even if its value is missing.
+2. Otherwise, use the selected field of the source. Forward the whole value. Do not combine the fields of nested records. The forwarded type must fit the receiving field (section 4.10). Report an incompatible type at the source of `forward`.
+3. If there is no binding or the selected value is missing, apply the receiving default. An explicit null is a value and blocks the default.
+4. Without a default, an optional field can stay missing. For a required field, no binding gives `RCL2203` at the type. A binding that can be missing gives `RCL2303` at the explicit value or at the source of `forward`.
 
 ---
 

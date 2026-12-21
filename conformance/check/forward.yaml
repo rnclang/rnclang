@@ -1,0 +1,22 @@
+# Record sources and receivers (language.md, section 18.5).
+cases:
+  - name: a map cannot receive a forward
+    source: |
+      type Source:
+          port: int
+      param source: Source
+      values:
+          server: map[int]
+              forward source
+    error: {code: RCL2301, at: "5:13"}
+  - name: an optional record must be present before forwarding
+    source: |
+      type Source:
+          port: int
+      type Input:
+          server?: Source
+      param config: Input
+      values:
+          server: Source
+              forward config.server
+    error: {code: RCL2303, at: "8:17"}

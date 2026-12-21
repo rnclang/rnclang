@@ -3,9 +3,31 @@
 # hex.decode and sha256 (section 15.3), and the three rules that values.md
 # settles: one base64 form of bytes (section 7), the year 0000 of a
 # datetime (section 6.1), and the limit of nested counted repetitions
-# (section 14). tools/port.py moves the other files of this
+# (section 14), and record forwarding (language.md, section 18.7).
+# tools/port.py moves the other files of this
 # directory from GDX; this one is written here.
 cases:
+  - name: missing and null explicit values both override a forwarded field
+    args: {config: {base: {port: 443}, clear: null}}
+    source: |
+      type Server:
+          port: int? = 80
+      type Config:
+          base: Server
+          absent?: int?
+          clear?: int?
+      param config: Config
+      values:
+          first: Server
+              port: config.absent
+              forward config.base
+          second: Server
+              forward config.base
+              port: config.clear
+          third: Server
+              forward config.base
+      output: [first, second, third]
+    output: [{port: 80}, {port: null}, {port: 443}]
   # concat
   - name: concat of two lists
     args: {a: [1, 2], b: [3]}
