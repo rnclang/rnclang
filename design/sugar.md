@@ -301,6 +301,14 @@ The cost is that the reader must know what the decoder returns. Keep `[any]` ava
 
 The contracts still take an explicit type. A second signature would affect which error wins for a bad call. Inference from a string argument cannot determine the type of the decoded document. The checker expands S11 before checking the contract ([language.md](../spec/language.md), section 39.10).
 
+### S12. A read-only process
+
+```rcl
+exec.read ["git", "rev-parse", "HEAD"] as rev
+```
+
+The author can put the assertion next to the command. The checker supplies `readOnly: true` on the built-in `exec` before applying defaults ([language.md](../spec/language.md), section 39.11). This keeps the result, failure policy, dry run and retry rules in one place. A `probe` would change the exit codes the command accepts and the fields of the result.
+
 ## 4. Shorter through operations, not through syntax
 
 These are operations of the prelude. They remove text that no syntax can remove.
@@ -482,5 +490,6 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 | S9 | None | Rewrites the field read | | Advice for `.output.` that can go |
 | S10 | An invocation after the patterns | None | Chooses by the length of the line | |
 | S11 | None | Supplies `[any]` for the two document decoders | Keeps either spelling | |
+| S12 | None | Supplies `readOnly: true` on `exec` before defaults | Keeps either spelling | |
 
 The grammar changes are S1, S2, S3, S8 and S10, and the property `on`. They are all additions to the grammar of GDX at places that are errors there, so they cannot change the meaning of a text that both grammars accept. The ambiguity review of the new grammar ([spec-review.md](spec-review.md), C18) covers them.

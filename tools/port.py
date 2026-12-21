@@ -522,6 +522,16 @@ def edit_operations(text, read):
     text = replace(text, "`stdin` can also be `bytes`, given as they are, or a stream, "
                    "which is read once in every try ([network.md](network.md), section 10.4).",
                    "For `bytes`, the process receives the bytes as they are.")
+    text = replace(text, "No shell is involved.",
+                   "No shell is involved.\n\n"
+                   "`exec.read` is the short form of `exec` with `readOnly: true` "
+                   "([gdx.md](gdx.md), section 39.11). This is an assertion by the author. "
+                   "A program can still change state. The engine reports `changed: false`, "
+                   "runs the program in a dry run and treats another try as safe after an "
+                   "unknown outcome (section 2.1). All policies apply as for the long form.\n\n"
+                   "The result and `okCodes` are those of `exec`. In particular, exit code 1 "
+                   "fails with `GDX5101` unless the author accepts it. Only `probe` accepts "
+                   "every exit code by default and supplies the field `ok` (section 3.8).")
     text = replace(text, "is `stdin`, encoded as UTF-8", "is the string `stdin`, encoded as UTF-8")
     text = replace(text, "as events (README.md)", "as events (events.md)")
     text = replace(text, "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr` |",

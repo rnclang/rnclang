@@ -1835,7 +1835,7 @@ The engine reports the description in the events of the operation. How a tool sh
 
 ## 12.9. Binding and checking an invocation
 
-An invocation is bound to the contract of its operation. Every argument is checked on its own, so one invocation can have several diagnostics.
+The checker expands `exec.read` (section 39.11) before it applies defaults. An invocation is bound to the contract of its operation. Every argument is checked on its own, so one invocation can have several diagnostics.
 
 | Situation | Code | Position |
 |---|---|---|
@@ -3599,7 +3599,7 @@ A key of a block of fields can be a string literal with insertions, or an expres
 4. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
 5. A short form must pay for itself on the real tasks. A form that saves two characters, or that serves a rare case, is not part of the language.
 
-The short forms of this part are S1, S2, S3 and S6 to S11. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
+The short forms of this part are S1, S2, S3 and S6 to S12. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
 
 ## 39.2. S1: A caption is the description
 
@@ -3814,7 +3814,27 @@ An explicit type argument stays as written. The expected type never changes the 
 
 Formatter: [format.md](format.md), section 9.9.
 
-## 39.11. The canonical text
+## 39.11. S12. A read-only process
+
+```rcl
+exec.read "git rev-parse HEAD" as rev
+```
+
+This invocation has the same meaning as:
+
+```rcl
+exec "git rev-parse HEAD" as rev:
+    readOnly: true
+```
+
+- In an invocation of the built-in `exec`, the suffix `.read` supplies the explicit argument `readOnly: true`. The usual rules for a target prefix still apply. The suffix has no special meaning on another operation. An ordinary qualified operation keeps its meaning.
+- The command line or list of arguments, the result binding, other properties and modifiers follow the rules of `exec`. The shorthand introduces no operation name for `defaults for`. A default for `exec` applies as usual (section 39.5). The supplied argument replaces any default for `readOnly`, including `false`.
+- A written `readOnly` on the same invocation binds the argument twice, even if its value is `true`. The error is `RCL2204` at that property (section 12.9).
+- The author asserts that the program only reads. The assertion cannot prevent changes. [operations.md](operations.md), section 3, gives the result and the rules for failure, a dry run and another try.
+
+Formatter: [format.md](format.md), section 9.10.
+
+## 39.12. The canonical text
 
 [format.md](format.md) defines the canonical text that the formatter prints, with the rules of the short forms.
 

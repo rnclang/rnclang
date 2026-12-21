@@ -147,3 +147,7 @@ A case of a `match` step is printed on the line of its patterns when its body is
 ## 9.9. S11. A decoder without a type argument
 
 For `json.decode` and `yaml.decode`, leave an omitted type argument out. Keep every written type argument, including `[any]`. The same rule applies in a pipeline.
+
+## 9.10. S12. A read-only process
+
+Keep `exec.read` as written. Keep an explicit `readOnly: true` on `exec` in the properties. Both forms follow the ordinary rules for an invocation, including the removal of the `target.` prefix.
