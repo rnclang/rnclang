@@ -345,13 +345,6 @@ cases:
       values:
           a: n[0]
     error: {code: RCL2306, at: "4:9"}
-  - name: field read on a map
-    source: |
-      param m: map[int]
-
-      values:
-          a: m.x
-    error: {code: RCL2002, at: "4:10"}
   - name: no second diagnostic for a name with an error
     source: |
       values:

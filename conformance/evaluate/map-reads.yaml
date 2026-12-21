@@ -1,0 +1,19 @@
+cases:
+  - name: literal computed and punctuated keys
+    source: |
+      param labels: map[string]
+      param region: string
+      output:
+          literal: labels.region
+          index: labels["region"]
+          computed: labels[region]
+          dotted: labels["app.name"]
+          missing: labels.unknown ?? "none"
+    args: {labels: {$map: {region: west, zone: north, app.name: api}}, region: zone}
+    output: {literal: west, index: west, computed: north, dotted: api, missing: none}
+  - name: two dots read two entries
+    source: |
+      param labels: map[map[string]]
+      output: (labels.app.name ?? "") if labels["app"] is present else ""
+    args: {labels: {$map: {app: {$map: {name: api}}, app.name: {$map: {name: other}}}}}
+    output: api

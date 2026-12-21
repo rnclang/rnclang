@@ -1,0 +1,49 @@
+# A literal identifier reads a map entry (sections 8.7 and 11.4).
+cases:
+  - name: field read on a map
+    source: |
+      param m: map[int]
+
+      values:
+          a: m.x
+    ok: true
+  - name: a dot test guards an index and an index test guards a dot
+    source: |
+      param labels: map[string?]
+      output:
+          a: len(labels["region"]) if labels.region has value else 0
+          b: len(labels.region) if labels["region"] has value else 0
+    ok: true
+  - name: a type test narrows the other spelling
+    source: |
+      param labels: map[any]
+      output:
+          a: labels["level"] + 1 if labels.level is int else 0
+          b: labels.level + 1 if labels["level"] is int else 0
+    ok: true
+  - name: a guarded first read allows a second lookup
+    source: |
+      param labels: map[map[string]]
+      output: (labels.app.name ?? "") if labels["app"] is present else ""
+    ok: true
+  - name: a literal key can be absent
+    source: |
+      param labels: map[string]
+      output: labels.region
+    error: {code: RCL2303, at: "2:9"}
+  - name: a missing intermediate map needs a guard
+    source: |
+      param labels: map[map[string]]
+      output: labels.app.name ?? ""
+    error: {code: RCL2303, at: "2:9"}
+  - name: a variable key does not test the literal key
+    source: |
+      param labels: map[string]
+      param region: string
+      output: len(labels.region) if labels[region] is present else 0
+    error: {code: RCL2303, at: "3:13"}
+  - name: a scalar has no field
+    source: |
+      param n: int
+      output: n.region
+    error: {code: RCL2002, at: "2:11"}

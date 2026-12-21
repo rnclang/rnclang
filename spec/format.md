@@ -38,6 +38,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - One space stands on each side of a binary operator: `=`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`, `/`, `%`, `??`, `|>`, `and`, `or`, `in`, `not in`, `is`, `has value`, and `if` and `else` of a conditional expression.
 - One space follows `not`. No space follows a unary `-`: `-1`.
 - No space stands after an opening bracket, before a closing bracket, before the opening bracket of a call, of an index, of type parameters and of type arguments, and on either side of a `.`. A list after a word, such as the primary argument in `exec ["ls"]`, follows the first rule.
+- Keep the spelling of a map read. Both `labels.region` and `labels["region"]` keep their form.
 - No space stands before the `?` of a nullable type or of an optional field: `a?: string?`.
 - Inside a string literal nothing changes, also not in an insertion.
 

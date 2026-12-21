@@ -1060,6 +1060,8 @@ In the arguments of the operation, `description` is a string that is not null.
 
 A test tells the checker something about its operand. The operand must be a reference: a name, or a chain of field reads and constant indexes that starts at a name, such as `server.region`, `labels["region"]` or `reply.items[0]`. A test of another expression, such as a call, tells nothing.
 
+On a map, `labels.region` and `labels["region"]` are the same reference (section 11.4). A test in either form, such as `labels.region has value` or `labels["region"] is int`, tells the checker the same thing about both forms.
+
 | Test | If it is true | If it is false |
 |---|---|---|
 | `r is present` | `r` is present | |
@@ -1647,7 +1649,11 @@ values:
 
 An index of another type is `RCL2301`, at the index. An index on a record that is not constant is `RCL2208`. A value of another type cannot be indexed: `RCL2306`, at the opening bracket.
 
-A field read `x.name` applies to a record, a result, a value of the type `any`, and an alias. On another value, and for a name that is not a field, it is the error `RCL2002`, at the name. The entry of a map is read with an index.
+A field read `x.name` applies to a record, a result, an alias, a map and a value of the type `any`. A read on another value or of an unknown field of a record, result or alias is the error `RCL2002`, at the name.
+
+On a map of type `map[T]`, `labels.region` means exactly `labels["region"]`. The identifier after the dot gives the literal key even if a variable has the same name. The result has type `T` and may be missing. Both forms have the same rules for presence, null and diagnostics (sections 5 and 8.7).
+
+Use brackets to compute a key (`labels[region]`) or to read a key with punctuation (`labels["app.name"]`). In `labels.app.name` there are two reads. The first must give a value on which the second read is allowed. A dot does not skip a missing or null map.
 
 The function `at` reads an element that may not be there, and gives a missing value instead of an error:
 
@@ -3657,7 +3663,7 @@ package "nginx": policy.allowFail: true
 - The block that dotted keys form follows the rules of its place. A key that occurs twice in it is the error `RCL2204` of section 11.2, at the part that repeats it: `env.A` after `env.A` is the error at the second `A`.
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 - A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, `a` and `b` are then names, each a key (section 11.2). In the same way `env.name: "1"` is `env` with a block that holds `name: "1"`, where `name` is a name of the program. A dotted key is never a member access: a member access as a key of a map is written in parentheses, `(a.b): v`.
-- A string key of a map has no dotted form. An environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the invocation.
+- When building a map, a literal string key has no dotted form. The short form for a read (section 11.4) does not change how a key is built. An environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the invocation.
 - Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy` or `outputs`, and `using` or `args` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
 
