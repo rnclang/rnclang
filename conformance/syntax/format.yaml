@@ -277,6 +277,37 @@ cases:
       message "a  $( x  +  1 )  b" + 'c  d'
 
   # 5. Comments
+  - name: a detached description before the first declaration
+    source: "   ## Not help.\nparam port: int\n"
+    formatted: " ## Not help.\nparam port: int\n"
+  - name: a description outside the parameter block stays detached
+    source: |
+      params:
+      ## Not the host.
+        host: string
+    formatted: |
+      params:
+          ## Not the host.
+
+          host: string
+  - name: a change in indentation separates descriptions of fields
+    source: |
+      type Server:
+            ## Detached.
+        ## Service port.
+        port: int
+    formatted: |
+      type Server:
+          ## Detached.
+
+          ## Service port.
+          port: int
+  - name: an indented block before the first description stays separate
+    source: "  ## Detached.\n## Host name.\nparam host: string\n"
+    formatted: " ## Detached.\n## Host name.\nparam host: string\n"
+  - name: a file with only documentation keeps its description
+    source: "## Host inventory.\n\n"
+    formatted: "## Host inventory.\n"
   - name: comments
     source: |
       a:  # one
