@@ -11,10 +11,10 @@ cases:
           env.name: "1"
           env.name: "2"
     error: {code: RCL2204, at: "5:9"}
-  - name: dotted key into a map with a name that is not declared
+  - name: dotted key into a map needs no variable declaration
     source: |
       exec "make install": env.PREFIX: "/opt/app"
-    error: {code: RCL2001, at: "1:26"}
+    ok: true
 
   # S6: defaults
   - name: defaults for an operation
