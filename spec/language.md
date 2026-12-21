@@ -1735,7 +1735,7 @@ exec "make install" as build:
     workdir: "/opt/app"
 ```
 
-An invocation is a head, an optional primary argument, an optional name after `as`, and optional properties. The head names an operation. The contract of the operation decides which arguments it takes and which of them are required.
+An invocation is a head, an optional primary argument, an optional name after `as`, an optional guard (section 14.1) and optional properties. The head names an operation. The contract of the operation decides which arguments it takes and which of them are required.
 
 The primary argument is separated from the head by at least one space.
 
@@ -2196,6 +2196,21 @@ exec "id app" as account:
 exec "useradd --system app":
     when: account.exitCode == 1
 ```
+
+A guard can also stand at the end of the invocation header, before the colon if there is one.
+
+```rcl
+message "Ready" when enabled
+
+exec "make install" as install when build.succeeded:
+    workdir: "/opt/app"
+```
+
+- The header form `when condition` means the property `when: condition`. Both require a Boolean (`RCL2301` at a condition of the wrong type). A second guard in either form is `RCL1201` at the second `when`.
+- Every invocation admits the header form, including a qualified operation, a user operation and a single invocation on a case line. It has the same scope as the property. A guard can use the variable of `each` even though the header comes first in the text. Its true branch narrows the arguments in either form (section 8.7).
+- The primary argument and the condition are each a complete expression. For example, in `message a if p else b when q if r else s`, the argument is `a if p else b` and the guard is `q if r else s`. The guard ends before the colon or at the end of the logical line. A second header guard starts a new binding, never part of the first condition.
+- `when` remains a name in an expression. In `message when`, `message when[0]` and `message when - 1` it starts the primary argument. In `message when when enabled` it is first the argument and then the start of the guard.
+- With no primary argument or alias, `exec when enabled: cmd: ["check"]` starts the guard immediately after the head. Here the guard must have an unambiguous start (section 33.13). Use the property form if its first token could continue a primary argument named `when`.
 
 The guard `when` is evaluated first, before the description, the policies and the arguments. If it is false:
 
@@ -3525,6 +3540,7 @@ Outside these places the words are ordinary identifiers: `when` is a valid name 
 | `IN` | The start of a block: a line indented further than the line before |
 | `OUT` | The end of a block: a line indented less, or the end of the file |
 | `DASH` | A `-` that starts an element of a list block (section 11.1) |
+| `BAREWHEN` | The contextual spelling `when` immediately after a head with no primary argument or alias. It cannot precede `(`, `[` or `-`, or a second `when` followed by one of those tokens. Those forms instead start with the argument named `when` (section 14.1). The ordinary identifier token is available in every other context |
 | `BLOCK` | A block literal: its marker, the rest of the line of the marker, and the lines of its text (sections 10.5 and 10.7). It ends with its last line, and no `NL` follows it |
 | `EOF` | The end of the file |
 | `NonNewline` | A Unicode scalar value other than a carriage return and a line feed |

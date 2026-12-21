@@ -82,7 +82,7 @@ exec "systemctl daemon-reload": when: unit.changed
 
 Formatter: prints a step on one line when it has at most three properties, each of them can stand on the line, and the line is at most 100 columns long. A nested block of fields with one entry is a dotted key (S3), unless its key is in quotes. With two or three entries of single-line expressions that fit in 100 columns, it stands on one line. A `values` block has no dotted form, so it stands on one line with one to three such entries: `values: revision: git.text`. A block that holds a comment line is always printed as a block. Otherwise the formatter prints the block form. It never changes the order of properties, because arguments are evaluated in the order of the source.
 
-Rejected: a guard after the step without a colon (`exec "x" when changed`): a second syntax for what the line form already gives.
+A guard can follow the argument and optional result binding, before the colon. This lets a reader see the condition in the same place for a single line and for a step with many properties. Both spellings bind the same guard ([language.md](../spec/language.md), section 14.1). The formatter keeps the choice. A name such as `when` in `message when` retains its meaning.
 
 ### S3. Dotted keys
 

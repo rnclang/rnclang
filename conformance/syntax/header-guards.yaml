@@ -1,0 +1,77 @@
+cases:
+  - name: keep a guard on the header or in the properties
+    source: |
+      message  "ready"  when  enabled
+      message "ready":when:enabled
+    formatted: |
+      message "ready" when enabled
+      message "ready": when: enabled
+  - name: alias before a guard and compact properties after it
+    source: |
+      target.exec.read ["git","status"] as s  when ready: workdir:"app"
+    formatted: |
+      exec.read ["git", "status"] as s when ready: workdir: "app"
+  - name: a block with its own comment keeps the header guard
+    source: |
+      exec "install" as step when build.succeeded: # run on success
+        # The project directory.
+        workdir:"app"
+    formatted: |
+      exec "install" as step when build.succeeded:    # run on success
+          # The project directory.
+          workdir: "app"
+  - name: qualified calls and a case on one line
+    source: |
+      match family:
+          "a": ops.install pkg when enabled
+          "b": message name when active
+    formatted: |
+      match family:
+          "a": ops.install pkg when enabled
+          "b": message name when active
+  - name: both expressions can have a conditional
+    source: |
+      message a if p else b when q if r else s
+    formatted: |
+      message a if p else b when q if r else s
+  - name: the name when stays an argument
+    source: |
+      message when
+      message when when enabled
+      message when[0]
+      message when not in xs
+      message when - 1
+      message when("hi")
+      message when when (a and b)
+    formatted: |
+      message when
+      message when when enabled
+      message when[0]
+      message when not in xs
+      message when - 1
+      message when("hi")
+      message when when (a and b)
+  - name: no primary argument before the guard
+    source: |
+      exec when enabled: cmd:["check"]
+      exec as x when (a and b): cmd:["check"]
+    formatted: |
+      exec when enabled: cmd: ["check"]
+      exec as x when (a and b): cmd: ["check"]
+  - name: duplicate guard in a property block
+    source: |
+      message "a" when enabled:
+          when: true
+    error: {code: RCL1201, at: "2:5"}
+  - name: duplicate guard on one line
+    source: |
+      message "a" when true: when: false
+    error: {code: RCL1201, at: "1:24"}
+  - name: duplicate guard on the header
+    source: |
+      message "a" when true when false
+    error: {code: RCL1201, at: "1:23"}
+  - name: a condition cannot be omitted after a primary argument
+    source: |
+      message "a" when
+    error: {code: RCL1101, at: "1:17"}

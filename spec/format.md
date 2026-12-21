@@ -151,3 +151,7 @@ For `json.decode` and `yaml.decode`, leave an omitted type argument out. Keep ev
 ## 9.10. S12. A read-only process
 
 Keep `exec.read` as written. Keep an explicit `readOnly: true` on `exec` in the properties. Both forms follow the ordinary rules for an invocation, including the removal of the `target.` prefix.
+
+## 9.11. A guard on the header
+
+Keep the author's choice of a header guard or a `when:` property. A header guard follows the argument and binding, each if present. Put one space on each side of its `when`. The colon of any properties immediately follows the condition. Count the whole header when measuring a line. Keep its comments with it.
