@@ -1,0 +1,105 @@
+cases:
+  - name: a single shorthand field stays in its own block
+    source: |
+      output:
+        name
+    formatted: |
+      output:
+          name: name
+  - name: expanding a single field keeps its comments
+    source: |
+      output:
+          # Identifier.
+          name # supplied
+    formatted: |
+      output:
+          # Identifier.
+          name: name    # supplied
+  - name: scalar output keeps its spelling
+    source: |
+      output: name
+    formatted: |
+      output: name
+  - name: a singleton between braces keeps its spelling
+    source: |
+      output:{ name }
+    formatted: |
+      output: {name}
+  - name: a mixed record block preserves shorthand
+    source: |
+      output:
+        name
+        port: servicePort
+        tags
+    formatted: |
+      output:
+          name
+          port: servicePort
+          tags
+  - name: a record literal can contain another record and a list
+    source: |
+      output:{name,port:servicePort,details:{region,tags:["a","b"]},}
+    formatted: |
+      output: {name, port: servicePort, details: {region, tags: ["a", "b"]}}
+  - name: a record on several lines keeps its comments and trailing comma
+    source: |
+      output: {
+        name, # required
+        port:servicePort
+      }
+    formatted: |
+      output: {
+          name,    # required
+          port: servicePort,
+      }
+  - name: a list record starting with shorthand keeps the dash separate
+    source: |
+      output:
+        -
+          name
+          port:servicePort
+    formatted: |
+      output:
+          -
+              name
+              port: servicePort
+  - name: a dash followed by a bare name stays a scalar
+    source: |
+      output:
+        - name
+        - {name}
+    formatted: |
+      output:
+          - name
+          - {name}
+  - name: a computed key still needs a colon
+    source: |
+      output: {(name)}
+    error: {code: RCL1101, at: "1:16"}
+  - name: no implicit declaration in values
+    source: |
+      values:
+          name
+    error: {code: RCL1101, at: "2:9"}
+  - name: no shorthand for an operation property
+    source: |
+      exec "pwd":
+          workdir
+    error: {code: RCL1101, at: "2:12"}
+  - name: no shorthand in a record type
+    source: |
+      type Host:
+          name
+    error: {code: RCL1101, at: "2:9"}
+  - name: a closing brace needs a partner
+    source: |
+      output: name}
+    error: {code: RCL1008, at: "1:13"}
+  - name: an unmatched opening brace belongs to the literal
+    source: |
+      output: {name
+    error: {code: RCL1008, at: "1:9"}
+  - name: a brace cannot close a list
+    source: |
+      output: [1, 2}]
+    error: {code: RCL1008, at: "1:14"}

@@ -245,7 +245,7 @@ cases:
   - name: braces
     source: |
       a {
-    error: {code: RCL1007, at: "1:3"}
+    error: {code: RCL1008, at: "1:3"}
   - name: bracket that is not closed
     source: |
       exec ["a",
