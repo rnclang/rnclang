@@ -357,13 +357,12 @@ def edit_diagnostics(text, read):
         "#\n"
         "# The ranges 3xxx, 8xxx and 9xxx are not used.\n"
         "#\n"
-        "# The check, not the parser, reports GDX1204 for a key of a block of\n"
-        "# fields, because only the expected type says whether the block is a map\n"
-        "# (language.md, section 11.2).\n",
+        "# The check, not the parser, reports GDX1204 for an interpolated key of\n"
+        "# a record block, because only the expected type says whether the block\n"
+        "# is a map (language.md, section 11.2).\n",
     )
-    # A key of a map is an expression (design/spec-review.md, section 5.2,
-    # keys of a map). A key that names a field stays static, and two keys of
-    # a map can be equal at run time.
+    # A bare map key is literal (design/spec-review.md, section 5.2).
+    # An interpolated key can still equal another key at run time.
     text = replace(
         text,
         "  title: >-\n"
@@ -371,10 +370,9 @@ def edit_diagnostics(text, read):
         "    path, a key, the name of a test or a pattern of a match\n"
         "  at: the string\n",
         "  title: >-\n"
-        "    A string that must be known before execution contains an interpolation,\n"
-        "    or a key that names a field is in parentheses: a path, a key that names a\n"
-        "    field, the name of a test or a pattern of a match\n"
-        "  at: the string; for a key in parentheses, the opening parenthesis\n",
+        "    A string that must be known before execution contains an interpolation:\n"
+        "    a path, a key that names a field, the name of a test or a pattern of a match\n"
+        "  at: the string\n",
     )
     text = replace(
         text,

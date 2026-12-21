@@ -14,9 +14,9 @@
 #
 # The ranges 3xxx, 8xxx and 9xxx are not used.
 #
-# The check, not the parser, reports RCL1204 for a key of a block of
-# fields, because only the expected type says whether the block is a map
-# (language.md, section 11.2).
+# The check, not the parser, reports RCL1204 for an interpolated key of
+# a record block, because only the expected type says whether the block
+# is a map (language.md, section 11.2).
 #
 # "at" says which position a diagnostic has. A position is the line and the
 # column of the first character of the thing that "at" names (values.md,
@@ -113,10 +113,9 @@ RCL1203:
 RCL1204:
   name: NotStatic
   title: >-
-    A string that must be known before execution contains an interpolation,
-    or a key that names a field is in parentheses: a path, a key that names a
-    field, the name of a test or a pattern of a match
-  at: the string; for a key in parentheses, the opening parenthesis
+    A string that must be known before execution contains an interpolation:
+    a path, a key that names a field, the name of a test or a pattern of a match
+  at: the string
 
 RCL1205:
   name: ReservedName

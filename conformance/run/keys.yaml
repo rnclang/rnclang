@@ -1,6 +1,5 @@
 # Keys of a map in an argument (language.md, sections 11.2 and 12.6): env of
-# exec gets keys in quotes, with insertions, from names and from
-# expressions in parentheses.
+# exec gets literal keys and computed keys from interpolated strings.
 cases:
   - name: keys of env in every form
     source: |
@@ -11,8 +10,8 @@ cases:
           env:
               "PREFIX": "/opt/app"
               "APP_$stage": "1"
-              variable: "2"
-              (stage + "_DIR"): "/srv/$stage"
+              "$variable": "2"
+              "$(stage)_DIR": "/srv/$stage"
     args: {stage: "prod", variable: "OWNER"}
     world:
       - machine: local
@@ -31,8 +30,8 @@ cases:
 
       exec "make install":
           env:
-              first: "1"
-              second: "2"
+              "$first": "1"
+              "$second": "2"
 
       message "after"
     args: {first: "PREFIX", second: "PREFIX"}

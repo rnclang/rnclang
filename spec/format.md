@@ -10,7 +10,7 @@ The canonical text is normative: two conforming formatters print the same text f
 2. The formatter needs the syntax only. It formats a file that does not pass the check. A file with a syntax error has no canonical text: the formatter reports the error and prints nothing for that file.
 3. Formatting changes no meaning. The canonical text has the same syntax tree as the source once the short forms are turned into their canonical forms ([language.md](language.md), section 39.1). It has the same comments, in the same order.
 4. A formatted text is not changed by formatting. Formatting the canonical text gives the same text, byte for byte.
-5. The formatter changes white space and expands short forms where section 9 requires it. It changes nothing else: no literal, no name, no key, and not the order of declarations, steps, properties, entries, elements and comments. A key keeps its quotes and its parentheses.
+5. The formatter changes white space and expands short forms where section 9 requires it. It changes nothing else: no literal, no name, no key, and not the order of declarations, steps, properties, entries, elements and comments. A key keeps its quoted or bare spelling. The formatter never adds interpolation to a key.
 
 The rules below hold for a `.rcl` file. The formatter does not change a template file (`.rclt`): it is text with insertions ([language.md](language.md), section 22.6).
 
@@ -121,7 +121,7 @@ exec "git status":
 ## 9.3. Blocks of fields and `values` on a line
 
 - Keep a compact `values` or nested field block on the line of its head if it has one to three entries, each can stand on the line and the line is at most 100 columns long. Otherwise use one entry per line.
-- Keep a block that starts on the next line, including a block with one entry. Apply the rule independently inside it. In particular, keep the quotes and parentheses of keys wherever they occur.
+- Keep a block that starts on the next line, including a block with one entry. Apply the rule independently inside it. In particular, keep the quoted or bare spelling of keys wherever they occur.
 - Only use a compact form where the grammar permits it. A compact block of fields cannot contain another one. The rules for an argument also apply to a field block in a session or a `collect` item. Keep the field block of a record construction or an output separate from its head.
 
 Keep braces around a record literal. Write `{name, port: servicePort}` with no space just inside either brace. Preserve shorthand in braces, including `{name}`, and in a block with several fields. Keep explicit values explicit.

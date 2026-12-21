@@ -102,7 +102,7 @@ package "nginx": policy.allowFail: true
 - Dotted keys with the same first part must stand next to each other. One that another entry separates from the earlier ones is an error (`RCL1201`), at its first part. Arguments are evaluated in the order of the source, and the first error counts. One block cannot keep the order of `env.A`, `workdir`, `env.B`.
 - A block that has `a` both as a key and as the first part of a dotted key is an error (`RCL1201`).
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
-- A dotted key is nesting and nothing else, also in a map: `env.name: "1"` is `env` with a block that holds `name: "1"`, where `name` is a name of the program ([spec-review.md](spec-review.md), section 5.2, keys of a map). A string key of a map has no dotted form: an environment with one variable is `env: "PREFIX": "/opt/app"`, in the block of the step. A member access as a key of a map is written in parentheses.
+- A dotted key is nesting and nothing else, also in a map: `env.PATH: "/bin"` is `env` with a block that holds the literal key `PATH` ([spec-review.md](spec-review.md), section 5.2). A quoted key such as `"web.http"` is one key. To compute a key from a field read, write `"$(server.name)": value`.
 
 Formatter: keeps each written dotted key, including repeated prefixes. An explicit nested block keeps its form even with one field.
 

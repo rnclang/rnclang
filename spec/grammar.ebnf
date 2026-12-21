@@ -143,7 +143,6 @@ Key
     = ID
     | STR
     | RAW
-    | "(" Expr ")"
 
 
 (* Lists as blocks, typed construction, collect and match: language.md,

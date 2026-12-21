@@ -623,11 +623,11 @@ cases:
     source: |
       exec "make install":
           env:
-              (dir+"_BIN"):   "/opt/app/bin"
+              "$(dir)_BIN":   "/opt/app/bin"
     formatted: |
       exec "make install":
           env:
-              (dir + "_BIN"): "/opt/app/bin"
+              "$(dir)_BIN": "/opt/app/bin"
   - name: nested block with one key in quotes that does not fit stays a block
     source: |
       exec "make install":
@@ -697,30 +697,30 @@ cases:
       exec "a":
           env:
               "my.var": "1"
-  - name: key in parentheses has no dotted form
+  - name: computed key has no dotted form
     source: |
       exec "a":
           env:
-              (server.name): "1"
+              "$(server.name)": "1"
     formatted: |
       exec "a":
           env:
-              (server.name): "1"
-  - name: keys in quotes and in parentheses stay as they are
+              "$(server.name)": "1"
+  - name: bare and quoted keys keep their spelling
     source: |
       exec "a":
           env:
               "A": "1"
               'B': "2"
               "C_$name": "3"
-              (prefix + "_D"): "4"
+              "$(prefix)_D": "4"
     formatted: |
       exec "a":
           env:
               "A": "1"
               'B': "2"
               "C_$name": "3"
-              (prefix + "_D"): "4"
+              "$(prefix)_D": "4"
   - name: dotted key into a map stays as it is written
     source: |
       exec "a":

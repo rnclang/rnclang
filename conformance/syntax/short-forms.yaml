@@ -155,15 +155,15 @@ cases:
       exec "a":
           env:
               "my.var": "1"
-  - name: key in parentheses is not split
+  - name: interpolated key with a field read is not split
     source: |
       exec "a":
           env:
-              (server.name): "1"
+              "$(server.name)": "1"
     formatted: |
       exec "a":
           env:
-              (server.name): "1"
+              "$(server.name)": "1"
   - name: block with a comment keeps its block
     source: |
       exec "a":
