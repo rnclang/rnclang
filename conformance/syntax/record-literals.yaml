@@ -72,10 +72,10 @@ cases:
       output:
           - name
           - {name}
-  - name: a computed key still needs a colon
+  - name: a parenthesized key is invalid in a record literal
     source: |
       output: {(name)}
-    error: {code: RCL1101, at: "1:16"}
+    error: {code: RCL1101, at: "1:10"}
   - name: no implicit declaration in values
     source: |
       values:
