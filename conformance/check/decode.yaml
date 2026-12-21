@@ -1,0 +1,87 @@
+# Short document calls and the ordinary rules for calls (section 39.10).
+cases:
+  - name: decode as any with or without a matching expected type
+    source: |
+      param raw: string
+      param config: string
+      values:
+          first: json.decode(raw)
+          second: yaml.decode(text: config)
+      output: any = json.decode(raw)
+    ok: true
+  - name: pipelines to the two document decoders
+    source: |
+      param raw: string
+      param config: string
+      output:
+          first: raw |> json.decode
+          second: raw |> json.decode[any]()
+          third: config |> yaml.decode(at: "/version")
+          fourth: config |> yaml.decode[any](at: "/version")
+    ok: true
+  - name: a field of an inferred output can be absent after decoding
+    source: |
+      param raw: string
+      output:
+          name: json.decode(raw).releases[0].name
+    ok: true
+  - name: an expected string does not choose the JSON target
+    source: |
+      param raw: string
+      output: string = json.decode(raw)
+    error: {code: RCL2301, at: "2:18"}
+  - name: an explicit any also fails a required string
+    source: |
+      param raw: string
+      output: string = json.decode[any](raw)
+    error: {code: RCL2301, at: "2:18"}
+  - name: an expected string does not choose the YAML target
+    source: |
+      param raw: string
+      output: string = yaml.decode(raw, at: "/version")
+    error: {code: RCL2301, at: "2:18"}
+  - name: an expected string still accepts a typed decoder
+    source: |
+      param raw: string
+      output: string = yaml.decode[string](raw, at: "/version")
+    ok: true
+  - name: a whole output cannot be a missing dynamic name
+    source: |
+      param raw: string
+      output: json.decode(raw).releases[0].name
+    error: {code: RCL2303, at: "2:9"}
+  - name: an explicit dynamic name still needs a fallback
+    source: |
+      param raw: string
+      output: json.decode[any](raw).releases[0].name
+    error: {code: RCL2303, at: "2:9"}
+  - name: a bad pointer in a short decoder call
+    source: |
+      param raw: string
+      output: json.decode(raw, at: "/~2")
+    error: {code: RCL4005, at: "2:9"}
+  - name: a bad pointer in an explicit decoder call
+    source: |
+      param raw: string
+      output: json.decode[any](raw, at: "/~2")
+    error: {code: RCL4005, at: "2:9"}
+  - name: a second decoder type is still an error
+    source: |
+      param raw: string
+      output: json.decode[any, int](raw)
+    error: {code: RCL2305, at: "2:26"}
+  - name: a bad argument of a short call comes first
+    source: |
+      param raw: string
+      output: yaml.decode(unknown, at: 2)
+    error: {code: RCL2001, at: "2:21"}
+  - name: a bad argument of an explicit call comes first
+    source: |
+      param raw: string
+      output: yaml.decode[any](unknown, at: 2)
+    error: {code: RCL2001, at: "2:26"}
+  - name: the short form does not apply to parse
+    source: |
+      param raw: string
+      output: parse("1")
+    error: {code: RCL2305, at: "2:9"}

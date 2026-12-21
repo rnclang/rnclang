@@ -288,6 +288,19 @@ match machine.os.family:
 
 Formatter: prints a case on one line when its body is one invocation without a block and the line fits in 100 columns.
 
+### S11. Decode a document as `any`
+
+A report reads an optional field from command output. A configuration check reads a YAML value before it knows the type. Both tasks can start with ordinary calls. Each drops five characters and the need to choose a type before reading a field.
+
+| Task | Short | Canonical |
+| --- | --- | --- |
+| Report a release | `json.decode(raw).releases[0].name ?? null` | `json.decode[any](raw).releases[0].name ?? null` |
+| Read a setting | `yaml.decode(config, at: "/version")` | `yaml.decode[any](config, at: "/version")` |
+
+The cost is that the reader must know what the decoder returns. Keep `[any]` available and preserve it in the formatter. Use one fixed expansion so moving the call to a typed output cannot change the value. In particular, YAML `1.20` gives a number by default. Write `[string]` to preserve the trailing zero.
+
+The contracts still take an explicit type. A second signature would affect which error wins for a bad call. Inference from a string argument cannot determine the type of the decoded document. The checker expands S11 before checking the contract ([language.md](../spec/language.md), section 39.10).
+
 ## 4. Shorter through operations, not through syntax
 
 These are operations of the prelude. They remove text that no syntax can remove.
@@ -468,5 +481,6 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 | S8 | `as` is optional | Derives the alias | Leaves out a default alias | |
 | S9 | None | Rewrites the field read | | Advice for `.output.` that can go |
 | S10 | An invocation after the patterns | None | Chooses by the length of the line | |
+| S11 | None | Supplies `[any]` for the two document decoders | Keeps either spelling | |
 
 The grammar changes are S1, S2, S3, S8 and S10, and the property `on`. They are all additions to the grammar of GDX at places that are errors there, so they cannot change the meaning of a text that both grammars accept. The ambiguity review of the new grammar ([spec-review.md](spec-review.md), C18) covers them.

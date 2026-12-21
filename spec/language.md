@@ -1016,6 +1016,8 @@ Positional arguments come before named arguments. A positional argument after a 
 
 A function has no effect: it computes a value from its arguments and nothing else. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions, and [values.md](values.md) defines their results.
 
+Before the checks below, the checker expands `json.decode` and `yaml.decode` without type arguments to calls with the explicit type `any` (section 39.10). Other functions, including `parse`, `bind` and `convert`, keep their own rules for type arguments.
+
 A call is checked against the contract of the function in the steps below. The first step that finds an error gives the one diagnostic of the call, and the later steps do not run. Within a step, the first error in the order of the source counts.
 
 1. The name. A name that is no function is `RCL2003`, at the name. The arguments are still checked as in step 2.
@@ -2728,8 +2730,8 @@ A result has the field `output` only if its operation has an output. Reading `ou
 | `parse[T](text)` | Reads a value from its text |
 | `convert[T](value)` | Converts a typed value to another type |
 | `bind[T](value)` | Checks decoded data and builds a value of a record type from it |
-| `json.decode[T](value)` | Decodes JSON |
-| `yaml.decode[T](value)` | Decodes YAML |
+| `json.decode[T](text)` | Decodes JSON. Omit `[T]` for `any`. |
+| `yaml.decode[T](text)` | Decodes YAML. Omit `[T]` for `any`. |
 | `json(value)` | Writes JSON |
 | `yaml(value)` | Writes YAML |
 
@@ -2811,6 +2813,10 @@ exec "inventory --format json" as inventory:
 ```
 
 The optional argument `at` selects a part of the document with a JSON Pointer (RFC 6901). The decoder checks that part against the type, and only that part.
+
+With no type argument, both decoders return `any` (section 39.10). A field or index of that value can be missing. To return JSON null for an absent release, write `output: json.decode(raw).releases[0].name ?? null`. Without the fallback, the output gives `RCL2303`. An inferred record can instead omit the field. A fallback does not handle a malformed document, an absent path selected by `at` or a lookup on the wrong kind of value.
+
+For the YAML document `version: 1.20`, `yaml.decode(config, at: "/version")` gives the number `1.2`. The call `yaml.decode[string](config, at: "/version")` gives the string `"1.20"`.
 
 ## 17.5. External data for the contract of a scenario
 
@@ -3585,7 +3591,7 @@ A key of a block of fields can be a string literal with insertions, or an expres
 4. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
 5. A short form must pay for itself on the real tasks. A form that saves two characters, or that serves a rare case, is not part of the language.
 
-The short forms of this part are S1, S2, S3 and S6 to S10. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
+The short forms of this part are S1, S2, S3 and S6 to S11. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
 
 ## 39.2. S1: A caption is the description
 
@@ -3785,7 +3791,22 @@ Canonical form: the case with the invocation as the only step of its block.
 
 Formatter: [format.md](format.md), section 9.8.
 
-## 39.10. The canonical text
+## 39.10. S11. Decode a document as `any`
+
+If a call to the standard function `json.decode` or `yaml.decode` has no type argument, the checker supplies `[any]`. This applies also to a stage of a pipeline, with or without parentheses. The checker uses the original positions of the function and its arguments for every diagnostic.
+
+| Source | Canonical call |
+| --- | --- |
+| `json.decode(raw)` | `json.decode[any](raw)` |
+| `yaml.decode(text: config, at: "/version")` | `yaml.decode[any](text: config, at: "/version")` |
+| `raw \|> json.decode` | `json.decode[any](raw)` |
+| `config \|> yaml.decode(at: "/version")` | `yaml.decode[any](config, at: "/version")` |
+
+An explicit type argument stays as written. The expected type never changes the expansion. For example, `output: string = json.decode(raw)` gives `RCL2301` at `json.decode`. To require a string, write `json.decode[string](raw)`.
+
+Formatter: [format.md](format.md), section 9.9.
+
+## 39.11. The canonical text
 
 [format.md](format.md) defines the canonical text that the formatter prints, with the rules of the short forms.
 

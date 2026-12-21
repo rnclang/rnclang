@@ -139,3 +139,7 @@ An alias that equals the default alias of the path ([language.md](language.md), 
 ## 9.8. S10: A case on one line
 
 A case of a `match` step is printed on the line of its patterns when its body is one invocation that is printed on one line without a caption, the case holds no comment, and the line is at most 100 columns long. `else` keeps its block.
+
+## 9.9. S11. A decoder without a type argument
+
+For `json.decode` and `yaml.decode`, leave an omitted type argument out. Keep every written type argument, including `[any]`. The same rule applies in a pipeline.
