@@ -1986,7 +1986,11 @@ A contract can limit an argument with `enum`, `minimum`, `maximum` and `minItems
 
 An argument of type `bytes` with `utf8: true` also accepts a `string`. Its value becomes the UTF-8 bytes of the string, without an added line feed. Other arguments of type `bytes` still require bytes.
 
-The position of `RCL2004` is the first part of the head with which the head is no longer the beginning of the name of an operation: `foo` in `foo.bar`, in `fs.foo` and in `exec.foo`. A head that is only the beginning of a name, such as `fs` alone, has the position of its first part.
+The position of `RCL2004` is the first part of the head that cannot be resolved:
+
+- If the first name is the alias of a module or a session, the parts after it name an operation behind it (sections 13.13 and 25.8). The position is the first part after that name with which the rest of the head is no longer the beginning of such a name. A module exports no operation, so this is `run` in `lib.run "a"`, where `lib` is the alias of a module.
+- Otherwise the position is the first part with which the head is no longer the beginning of the name of an operation: `foo` in `foo.bar`, in `fs.foo` and in `exec.foo`.
+- A head that is only the beginning of a name, such as `fs` alone, has the position of its first part.
 
 ## 12.10. Command lines
 

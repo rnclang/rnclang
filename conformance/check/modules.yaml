@@ -212,6 +212,18 @@ cases:
 
         message "$name $n"
     ok: true
+  - name: operation of a module
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib.run "a"
+      lib.rcl: |
+        primary param name: string
+        param n: int = 1
+
+        message "$name $n"
+    error: {code: RCL2004, at: "3:5"}
   - name: generic type of a module
     files:
       main.rcl: |
