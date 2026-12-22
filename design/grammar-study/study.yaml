@@ -3,8 +3,8 @@
 
 baselines:
   master:
-    commit: b566a2a0b496a88601de9726062c8bb24078ed8d
-    sha256: ea59c473a2b71dfbe7532dd31774ebb11b34e644917a33e328a6ee4e1370eeb8
+    commit: 54750f223d79f31b3393fd762e15d7a0956a8551
+    sha256: 8d392e34d39a982ba3ffe6ba07360bc21a49cb1dc7f7a6d3ed0cf05f3f2deb37
   before:
     commit: d0beee54f4acf00edbf3125ebf816c79354bbd9a
     sha256: dee1abc0e83f7fd5e48a72be98b3bafa22a5379daf959d766c7152fb466c68bc

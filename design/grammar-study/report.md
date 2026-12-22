@@ -70,10 +70,10 @@ Name each value form of a property once. Question 1. Advice: adopt.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 180 | 494 | 133 | 32 | 4969 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1149, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1705, other tree 21, still rejected 166.
-  - other tree: conformance/syntax/nolint.yaml: a selector after the rules; conformance/syntax/nolint.yaml: spaces of a selector are removed; conformance/syntax/nolint.yaml: spaces of a selector are removed (formatted)
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1197, generator 144, negative 732.
+- Sources of the cases and documents, read with both grammars: same 1707, other tree 22, still rejected 166.
+  - other tree: conformance/syntax/directives.yaml: a selector with two dots; conformance/syntax/nolint.yaml: a selector after the rules; conformance/syntax/nolint.yaml: spaces of a selector are removed
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -160,9 +160,9 @@ One production for a string literal that inserts no value. Question 2. Advice: a
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 176 | 487 | 133 | 32 | 4969 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1158, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1206, generator 145, negative 742.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -204,14 +204,14 @@ One form `key ":" value` for every property, and the form of the value checked a
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 496 | 135 | 35 | 5051 | 2 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1154, ambiguous 5.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1202, ambiguous 5.
   - ambiguous: `'group :\n    always :\n        x\n'`
   - ambiguous: `'x :\n    always :\n        x\n'`
   - ambiguous: `'group :\n    output : |\n        text\n    always :\n        x\n'`
-- Corpus of the grammar after: valid 1165, ambiguous 2, generator 2.
+- Corpus of the grammar after: valid 1212, ambiguous 2, generator 145, negative 745.
   - fails: `'group :\n    always :\n        x\n'`
   - fails: `'x :\n    x :\n        x\n'`
-- Sources of the cases and documents, read with both grammars: same 1725, ambiguous 1, still rejected 166.
+- Sources of the cases and documents, read with both grammars: same 1728, ambiguous 1, still rejected 166.
   - ambiguous: conformance/syntax/format.yaml: chain of blocks with one entry
 
 | Source | Root | Readings before | Readings after | Note |
@@ -239,11 +239,11 @@ One list of parts for the block of an invocation and the block of a group, and t
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 494 | 136 | 34 | 4971 | 2 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1159, ambiguous 4, generator 2.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1207, ambiguous 4, generator 147, negative 749.
   - fails: `'x :\n    on : x\n'`
   - fails: `'x :\n    steps :\n        x\n'`
-- Sources of the cases and documents, read with both grammars: same 1724, ambiguous 2, still rejected 166.
+- Sources of the cases and documents, read with both grammars: same 1727, ambiguous 2, still rejected 166.
   - ambiguous: conformance/syntax/accepted.yaml: structural words as arguments; conformance/syntax/execution.yaml: on as the name of an argument
 
 | Source | Root | Readings before | Readings after | Note |
@@ -277,10 +277,10 @@ The entries of `defaults` are a block of fields. Question 1. Advice: reject.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 175 | 483 | 131 | 32 | 4966 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1158, rejected 1.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1206, rejected 1.
   - rejected: `'defaults : policy . x : x\n'`
-- Corpus of the grammar after: valid 1141, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1708, other tree 17, rejected 1, still rejected 166.
+- Corpus of the grammar after: valid 1189, generator 138, negative 715.
+- Sources of the cases and documents, read with both grammars: same 1710, other tree 18, rejected 1, still rejected 166.
   - other tree: conformance/syntax/directives.yaml: directives before every owner that takes them; conformance/syntax/format.yaml: words of import and defaults; conformance/syntax/format.yaml: words of import and defaults (formatted)
   - rejected: conformance/lint/rules.yaml: tries with a delay of the step and of defaults
 
@@ -317,9 +317,9 @@ An optional comma before a named argument of a function call. Question 2. Advice
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 178 | 494 | 135 | 37 | 697 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1163, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1211, generator 145, negative 743.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -356,9 +356,9 @@ An optional comma between all arguments of a function call. Question 2. Advice: 
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 139 | 47 | 5001 | 8 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1161, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1718, ambiguous 8, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1210, generator 145, negative 736.
+- Sources of the cases and documents, read with both grammars: same 1721, ambiguous 8, still rejected 166.
   - ambiguous: conformance/syntax/optional-inline-commas.yaml: subtraction remains one function argument; conformance/syntax/optional-inline-commas.yaml: indexing remains one function argument; conformance/check/errors.yaml: type before presence
 
 | Source | Root | Readings before | Readings after | Note |
@@ -414,9 +414,9 @@ An optional comma before every entry with a key and a colon. Question 2. Advice:
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 178 | 496 | 135 | 37 | 740 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1172, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1221, generator 145, negative 736.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -463,12 +463,12 @@ A colon before every indented body of a value. Question 2. Advice: reject.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 133 | 33 | 5168 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1077, rejected 82.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1125, rejected 82.
   - rejected: `'output : x\n    x\n'`
   - rejected: `'output : collect\n    item : |\n        text\n'`
   - rejected: `'output : match x\n    1 : |\n        text\n'`
-- Corpus of the grammar after: valid 1155, generator 6.
-- Sources of the cases and documents, read with both grammars: same 1666, rejected 60, accepted 2, still rejected 164.
+- Corpus of the grammar after: valid 1201, generator 149, negative 750.
+- Sources of the cases and documents, read with both grammars: same 1669, rejected 60, accepted 2, still rejected 164.
   - rejected: conformance/syntax/accepted.yaml: patterns of several types; conformance/syntax/canonical.yaml: match as a value; conformance/syntax/canonical.yaml: match as a value (formatted)
   - accepted: conformance/syntax/errors.yaml:match value with a colon (rejected); conformance/syntax/indentation-value-blocks.yaml:a colon after a value match subject is invalid syntax (rejected)
 
@@ -498,15 +498,15 @@ One production for the cases of a `match` step and of a `match` value. Question 
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 493 | 135 | 41 | 5039 | 16 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1137, ambiguous 22.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1184, ambiguous 23.
   - ambiguous: `'match x :\n    1 : x\n'`
   - ambiguous: `'match x :\n    1 , 1 : x\n'`
   - ambiguous: `'match x :\n    -1 : x\n'`
-- Corpus of the grammar after: valid 1159, ambiguous 6, generator 2.
+- Corpus of the grammar after: valid 1207, ambiguous 6, generator 145, negative 743.
   - fails: `'match x :\n    1 :\n        output : |\n            text\n'`
   - fails: `'match x :\n    1 :\n        x\n'`
   - fails: `'match x :\n    1 : x\n'`
-- Sources of the cases and documents, read with both grammars: same 1722, ambiguous 4, still rejected 166.
+- Sources of the cases and documents, read with both grammars: same 1725, ambiguous 4, still rejected 166.
   - ambiguous: conformance/syntax/accepted.yaml: match step with several patterns; conformance/syntax/canonical.yaml: match; conformance/syntax/canonical.yaml: match (formatted)
 
 | Source | Root | Readings before | Readings after | Note |
@@ -533,12 +533,12 @@ The `match` value takes the colon of the `match` step. Question 3. Advice: rejec
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 133 | 32 | 5168 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1127, rejected 32.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1175, rejected 32.
   - rejected: `'output : match x\n    1 : |\n        text\n'`
   - rejected: `'output : match x\n    1 : |\n        text\n    1 : |\n        text\n'`
   - rejected: `'output : match x\n    1 : |\n        text\n    else : |\n        text\n'`
-- Corpus of the grammar after: valid 1159, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1712, rejected 14, accepted 2, still rejected 164.
+- Corpus of the grammar after: valid 1207, generator 145, negative 744.
+- Sources of the cases and documents, read with both grammars: same 1715, rejected 14, accepted 2, still rejected 164.
   - rejected: conformance/syntax/accepted.yaml: patterns of several types; conformance/syntax/canonical.yaml: match as a value; conformance/syntax/canonical.yaml: match as a value (formatted)
   - accepted: conformance/syntax/errors.yaml:match value with a colon (rejected); conformance/syntax/indentation-value-blocks.yaml:a colon after a value match subject is invalid syntax (rejected)
 
@@ -567,10 +567,10 @@ A case on a line holds any invocation, also one with a block. Question 3. Advice
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 133 | 32 | 4901 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1159, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1716, other tree 10, still rejected 166.
-  - other tree: conformance/syntax/directives.yaml: directives before every owner that takes them; conformance/syntax/format.yaml: canonical text stays as it is; conformance/syntax/header-guards.yaml: qualified calls and a case on one line
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1207, generator 144, negative 749.
+- Sources of the cases and documents, read with both grammars: same 1718, other tree 11, still rejected 166.
+  - other tree: conformance/syntax/directives.yaml: directives before every owner that takes them; conformance/syntax/directives.yaml: several directives before a parameter and a match step; conformance/syntax/format.yaml: canonical text stays as it is
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -601,9 +601,9 @@ The word `when` in the place of the token BAREWHEN. Question 4. Advice: reject.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 134 | 41 | 5105 | 2 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1159, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1725, ambiguous 1, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1205, generator 145, negative 743.
+- Sources of the cases and documents, read with both grammars: same 1728, ambiguous 1, still rejected 166.
   - ambiguous: conformance/syntax/header-guards.yaml: the name when stays an argument
 
 | Source | Root | Readings before | Readings after | Note |
@@ -646,12 +646,12 @@ A call as a postfix form, without the productions `Call` and `FName`. Question 4
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 175 | 490 | 131 | 30 | 4848 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1153, rejected 6.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1200, rejected 7.
   - rejected: `'x x [ x , x ] ( )\n'`
   - rejected: `'x x [ x , x , x ] ( )\n'`
   - rejected: `'x x [ x , ] ( )\n'`
-- Corpus of the grammar after: valid 1155, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1543, other tree 180, rejected 3, still rejected 166.
+- Corpus of the grammar after: valid 1204, generator 145, negative 744.
+- Sources of the cases and documents, read with both grammars: same 1546, other tree 180, rejected 3, still rejected 166.
   - other tree: conformance/syntax/accepted.yaml: generic call and index; conformance/syntax/accepted.yaml: match as the name of a field and of a function; conformance/syntax/comprehensions.yaml: the item can be conditional and nested in a call
   - rejected: conformance/check/accepted.yaml: all type arguments; conformance/check/decode.yaml: a second decoder type is still an error; conformance/check/errors.yaml: too many type arguments
 
@@ -686,9 +686,9 @@ A word that `VarWord` excludes stands in no second list, so `RootWord` loses `ma
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 133 | 32 | 4969 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1159, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1207, generator 145, negative 743.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -727,9 +727,9 @@ The key of a prefix property is an `ArgKey`, without the class `PrefixKey`. Ques
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 176 | 492 | 133 | 32 | 4969 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1098, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, accepted 1, still rejected 165.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1146, generator 145, negative 732.
+- Sources of the cases and documents, read with both grammars: same 1729, accepted 1, still rejected 165.
   - accepted: conformance/syntax/prefix-properties.yaml:the name of the result is no property (rejected)
 
 | Source | Root | Readings before | Readings after | Note |
@@ -814,9 +814,9 @@ One production for every directive, and its name, arguments, payload and owner c
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 175 | 486 | 130 | 31 | 4881 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1217, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1623, other tree 103, accepted 7, still rejected 159.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1264, generator 145, negative 730.
+- Sources of the cases and documents, read with both grammars: same 1624, other tree 105, accepted 7, still rejected 159.
   - other tree: conformance/syntax/build.yaml: raw string literals in a condition; conformance/syntax/build.yaml: a list of a selector on several lines; conformance/syntax/build.yaml: a list of a selector on one line loses its last comma
   - accepted: conformance/syntax/directives.yaml:a description is no directive (rejected); conformance/syntax/directives.yaml:a lint directive before a match step (rejected); conformance/syntax/directives.yaml:a lint directive before a record type (rejected)
 
@@ -847,9 +847,9 @@ An entry of `defaults` can be `args`, as a property of an invocation can. Questi
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 493 | 133 | 32 | 4969 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1160, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1208, generator 145, negative 743.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -878,7 +878,7 @@ Each cell says what a probe does to the grammar of its column: the grammar of ma
 | build-pair | 1 rejected sources accepted | not applicable | 1 rejected sources accepted | 1 rejected sources accepted | 1 rejected sources accepted | 1 rejected sources accepted | no change of the grammar | 1 rejected sources accepted |
 | declaration-directive | local | not applicable | local | local | local | local | no change of the grammar | local |
 | file-directive | local | not applicable | local | local | local | local | no change of the grammar | local |
-| quoted-selector | local | not applicable | 21 sources read in another way | local | local | local | local | local |
+| quoted-selector | local | not applicable | 22 sources read in another way | local | local | local | local | local |
 | hook-word | two readings | two readings | two readings | two readings | two readings | two readings | two readings | two readings |
 | hook-on-event | local | local | local | local | local | local | local | local |
 | typed-literal | two readings | two readings | two readings | two readings | two readings | two readings | two readings | two readings |
@@ -921,9 +921,9 @@ A new structural property `workdir`, with the spelling of an argument that `exec
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 495 | 133 | 32 | 5043 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1169, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1667, other tree 45, rejected 14, accepted 1, still rejected 165.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1217, generator 145, negative 744.
+- Sources of the cases and documents, read with both grammars: same 1670, other tree 45, rejected 14, accepted 1, still rejected 165.
   - rejected: conformance/syntax/directives.yaml: directives before every owner that takes them; conformance/syntax/format.yaml: words of import and defaults; conformance/syntax/format.yaml: words of import and defaults (formatted)
   - other tree: conformance/syntax/format.yaml: steps that are blocks; conformance/syntax/format.yaml: steps that are blocks (formatted); conformance/syntax/format.yaml: four spaces for each level
   - accepted: conformance/syntax/prefix-properties.yaml:an argument before a group (rejected)
@@ -961,9 +961,9 @@ A new structural property `workdir`, with the spelling of an argument that `exec
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 385 | 83 | 9 | 4318 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 928.
-- Corpus of the grammar after: valid 937, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1193, other tree 36, rejected 12, still rejected 651.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 965.
+- Corpus of the grammar after: valid 974, generator 126, negative 562.
+- Sources of the cases and documents, read with both grammars: same 1193, other tree 36, rejected 12, still rejected 654.
   - other tree: conformance/syntax/format.yaml: steps that are blocks; conformance/syntax/format.yaml: steps that are blocks (formatted); conformance/syntax/format.yaml: four spaces for each level
   - rejected: conformance/syntax/format.yaml: words of import and defaults; conformance/syntax/format.yaml: words of import and defaults (formatted); conformance/syntax/format.yaml: defaults and the forms of S7 and S9 stay as written
 
@@ -1025,9 +1025,9 @@ A new modifier `unless` in the header of an invocation.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 495 | 134 | 42 | 5185 | 2 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1170, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1219, generator 145, negative 743.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1056,9 +1056,9 @@ A new modifier `unless` in the header of an invocation.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 386 | 84 | 14 | 4325 | 2 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 928.
-- Corpus of the grammar after: valid 938, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1241, still rejected 651.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 965.
+- Corpus of the grammar after: valid 976, generator 126, negative 562.
+- Sources of the cases and documents, read with both grammars: same 1241, still rejected 654.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1111,13 +1111,13 @@ Type arguments on the head of an invocation.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 134 | 33 | 4971 | 1 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1155, ambiguous 4.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1202, ambiguous 5.
   - ambiguous: `'x [ x ]\n'`
   - ambiguous: `'x [ x , x ]\n'`
   - ambiguous: `'x [ x , x , x ]\n'`
-- Corpus of the grammar after: valid 1152, ambiguous 4, generator 2.
+- Corpus of the grammar after: valid 1196, ambiguous 6, generator 145, negative 739.
   - fails: `'x [ x ]\n'`
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1141,17 +1141,17 @@ Type arguments on the head of an invocation.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 383 | 84 | 10 | 4249 | 2 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 924, ambiguous 4.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 960, ambiguous 5.
   - ambiguous: `'x [ x ]\n'`
   - ambiguous: `'x [ x , x ]\n'`
   - ambiguous: `'x [ x , x , x ]\n'`
-- Corpus of the grammar after: valid 866, ambiguous 59, generator 2.
+- Corpus of the grammar after: valid 902, ambiguous 61, generator 126, negative 553.
   - fails: `'x [ always ]\n'`
   - fails: `'x [ args ]\n'`
   - fails: `'x [ bytes ]\n'`
   - fails: `'x [ concurrency ]\n'`
   - fails: `'x [ data ]\n'`
-- Sources of the cases and documents, read with both grammars: same 1241, still rejected 651.
+- Sources of the cases and documents, read with both grammars: same 1241, still rejected 654.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1203,17 +1203,17 @@ A call of a value, such as an element of a list.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 493 | 133 | 32 | 5030 | 6 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 992, ambiguous 167.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1035, ambiguous 172.
   - ambiguous: `'x x ( )\n'`
   - ambiguous: `'x x [ x ] ( )\n'`
   - ambiguous: `'x x ( x )\n'`
-- Corpus of the grammar after: valid 992, ambiguous 167, generator 2.
+- Corpus of the grammar after: valid 1035, ambiguous 172, generator 145, negative 743.
   - fails: `'$(x ( ))\n'`
-  - fails: `'$(x ( concurrency : x ))\n'`
-  - fails: `'$(x ( data : x ))\n'`
-  - fails: `'$(x ( defaults : x ))\n'`
-  - fails: `'$(x ( each : x ))\n'`
-- Sources of the cases and documents, read with both grammars: same 1545, ambiguous 181, still rejected 166.
+  - fails: `'$(x ( build : x ))\n'`
+  - fails: `'$(x ( bytes : x ))\n'`
+  - fails: `'$(x ( collect : x ))\n'`
+  - fails: `'$(x ( command : x ))\n'`
+- Sources of the cases and documents, read with both grammars: same 1548, ambiguous 181, still rejected 166.
   - ambiguous: conformance/syntax/accepted.yaml: generic call and index; conformance/syntax/accepted.yaml: match as the name of a field and of a function; conformance/syntax/comprehensions.yaml: the item can be conditional and nested in a call
 
 | Source | Root | Readings before | Readings after | Note |
@@ -1238,17 +1238,17 @@ A call of a value, such as an element of a list.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 384 | 83 | 9 | 4307 | 5 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 773, ambiguous 155.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 805, ambiguous 160.
   - ambiguous: `'x x ( )\n'`
   - ambiguous: `'x x [ x ] ( )\n'`
   - ambiguous: `'x x ( x )\n'`
-- Corpus of the grammar after: valid 773, ambiguous 155, generator 2.
+- Corpus of the grammar after: valid 805, ambiguous 160, generator 126, negative 562.
   - fails: `'$(x ( ))\n'`
-  - fails: `'$(x ( expect : x ))\n'`
-  - fails: `'$(x ( failure : x ))\n'`
-  - fails: `'$(x ( false : x ))\n'`
-  - fails: `'$(x ( fill : x ))\n'`
-- Sources of the cases and documents, read with both grammars: same 1084, ambiguous 157, still rejected 651.
+  - fails: `'$(x ( each : x ))\n'`
+  - fails: `'$(x ( else : x ))\n'`
+  - fails: `'$(x ( embed : x ))\n'`
+  - fails: `'$(x ( except : x ))\n'`
+- Sources of the cases and documents, read with both grammars: same 1084, ambiguous 157, still rejected 654.
   - ambiguous: conformance/syntax/accepted.yaml: generic call and index; conformance/syntax/accepted.yaml: match as the name of a field and of a function; conformance/syntax/comprehensions.yaml: the item can be conditional and nested in a call
 
 | Source | Root | Readings before | Readings after | Note |
@@ -1300,9 +1300,9 @@ A new operator that is a word, `matches`, without a reserved word.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 493 | 133 | 33 | 5045 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1170, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1218, generator 145, negative 743.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1327,9 +1327,9 @@ A new operator that is a word, `matches`, without a reserved word.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 384 | 83 | 9 | 4318 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 928.
-- Corpus of the grammar after: valid 938, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1241, still rejected 651.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 965.
+- Corpus of the grammar after: valid 975, generator 126, negative 562.
+- Sources of the cases and documents, read with both grammars: same 1241, still rejected 654.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1386,9 +1386,9 @@ A guard after the patterns of a case.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 133 | 32 | 5168 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1161, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1209, generator 145, negative 747.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1417,9 +1417,9 @@ A guard after the patterns of a case.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 383 | 83 | 9 | 4429 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 928.
-- Corpus of the grammar after: valid 930, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1241, still rejected 651.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 965.
+- Corpus of the grammar after: valid 967, generator 126, negative 566.
+- Sources of the cases and documents, read with both grammars: same 1241, still rejected 654.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1471,9 +1471,9 @@ Two selectors of a build condition.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 492 | 133 | 32 | 4969 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1160, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, accepted 1, still rejected 165.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1208, generator 145, negative 745.
+- Sources of the cases and documents, read with both grammars: same 1729, accepted 1, still rejected 165.
   - accepted: conformance/syntax/directives.yaml:two selectors (rejected)
 
 | Source | Root | Readings before | Readings after | Note |
@@ -1511,9 +1511,9 @@ Two selectors of a build condition.
 | Before | 175 | 486 | 130 | 31 | 4881 | 0 |
 | After | 175 | 486 | 130 | 31 | 4881 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1217.
-- Corpus of the grammar after: valid 1217, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1733, still rejected 159.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1264.
+- Corpus of the grammar after: valid 1264, generator 145, negative 730.
+- Sources of the cases and documents, read with both grammars: same 1736, still rejected 159.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1542,9 +1542,9 @@ A new directive of a declaration, `@deprecated`.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 178 | 494 | 135 | 32 | 5043 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1170, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1218, generator 145, negative 748.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1581,9 +1581,9 @@ Local. The difference is that of the probe on master.
 | Before | 175 | 486 | 130 | 31 | 4881 | 0 |
 | After | 175 | 486 | 130 | 31 | 4881 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1217.
-- Corpus of the grammar after: valid 1217, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1733, still rejected 159.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1264.
+- Corpus of the grammar after: valid 1264, generator 145, negative 730.
+- Sources of the cases and documents, read with both grammars: same 1736, still rejected 159.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1610,9 +1610,9 @@ A new directive of the file, `@unit.requires`.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 494 | 133 | 32 | 5043 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1170, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1218, generator 145, negative 748.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1649,9 +1649,9 @@ Local. The difference is that of the probe on master.
 | Before | 175 | 486 | 130 | 31 | 4881 | 0 |
 | After | 175 | 486 | 130 | 31 | 4881 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1217.
-- Corpus of the grammar after: valid 1217, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1733, still rejected 159.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1264.
+- Corpus of the grammar after: valid 1264, generator 145, negative 730.
+- Sources of the cases and documents, read with both grammars: same 1736, still rejected 159.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1678,9 +1678,9 @@ A richer static selector, with a part in quotes.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 497 | 134 | 32 | 4969 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1162, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1210, generator 145, negative 746.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1688,7 +1688,7 @@ A richer static selector, with a part in quotes.
 
 #### On master with value-forms
 
-21 sources read in another way. The difference:
+22 sources read in another way. The difference:
 
 ```diff
 --- before
@@ -1741,9 +1741,9 @@ A new hook with one word, `rescue`, that is not reserved.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 495 | 133 | 33 | 5044 | 1 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1169, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1217, generator 145, negative 745.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1766,9 +1766,9 @@ A new hook with one word, `rescue`, that is not reserved.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 384 | 83 | 10 | 4319 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 928.
-- Corpus of the grammar after: valid 937, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1241, still rejected 651.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 965.
+- Corpus of the grammar after: valid 974, generator 126, negative 562.
+- Sources of the cases and documents, read with both grammars: same 1241, still rejected 654.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1819,9 +1819,9 @@ A new hook with two words, `on success`.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 496 | 133 | 32 | 5043 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1169, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1217, generator 145, negative 745.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1844,9 +1844,9 @@ A new hook with two words, `on success`.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 385 | 83 | 9 | 4318 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 928.
-- Corpus of the grammar after: valid 937, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1241, still rejected 651.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 965.
+- Corpus of the grammar after: valid 974, generator 126, negative 562.
+- Sources of the cases and documents, read with both grammars: same 1241, still rejected 654.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1896,9 +1896,9 @@ A typed record on one line, `Server {host: "db"}`.
 | Before | 177 | 492 | 133 | 32 | 4969 | 0 |
 | After | 177 | 493 | 137 | 34 | 5059 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1159.
-- Corpus of the grammar after: valid 1161, generator 2.
-- Sources of the cases and documents, read with both grammars: same 1726, still rejected 166.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 1207.
+- Corpus of the grammar after: valid 1210, generator 145, negative 745.
+- Sources of the cases and documents, read with both grammars: same 1729, still rejected 166.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1923,10 +1923,10 @@ A typed record on one line, `Server {host: "db"}`.
 | Before | 151 | 383 | 83 | 9 | 4248 | 0 |
 | After | 151 | 384 | 87 | 10 | 4338 | 0 |
 
-- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 928.
-- Corpus of the grammar after: valid 929, generator 2, ambiguous 1.
+- Valid inputs of the corpus of the grammar before, read with the grammar after: valid 965.
+- Corpus of the grammar after: valid 969, generator 126, ambiguous 1, negative 563.
   - fails: `'x when { }\n'`
-- Sources of the cases and documents, read with both grammars: same 1241, still rejected 651.
+- Sources of the cases and documents, read with both grammars: same 1241, still rejected 654.
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
@@ -1965,71 +1965,71 @@ Each row drops one word from a class, as `grammar_mutation.py` does, and runs it
 | Mutant | Outcome | First finding |
 |---|---|---|
 | `ShellCharacter/0:drop-word` | detected | grammar root CommandLine: 'a\|b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
-| `ShellCharacter/1:drop-word` | surviving |  |
+| `ShellCharacter/1:drop-word` | detected | grammar root CommandLine: 'a&b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
 | `ShellCharacter/2:drop-word` | detected | grammar root CommandLine: 'a;b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
-| `ShellCharacter/3:drop-word` | surviving |  |
-| `ShellCharacter/4:drop-word` | surviving |  |
-| `ShellCharacter/5:drop-word` | surviving |  |
-| `ShellCharacter/6:drop-word` | surviving |  |
-| `ShellCharacter/7:drop-word` | detected | grammar root CommandLine: '$name' has 2 readings, expected 1: ['empty Word(Piece(LineInsertion(named insertion))) empty empty', 'empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
+| `ShellCharacter/3:drop-word` | detected | grammar root CommandLine: 'a<b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
+| `ShellCharacter/4:drop-word` | detected | grammar root CommandLine: 'a>b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
+| `ShellCharacter/5:drop-word` | detected | grammar root CommandLine: 'a(b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
+| `ShellCharacter/6:drop-word` | detected | grammar root CommandLine: 'a)b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
+| `ShellCharacter/7:drop-word` | detected | grammar root CommandLine: '$$' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
 | `ShellCharacter/8:drop-word` | detected | grammar root CommandLine: 'a`b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
 | `ShellCharacter/9:drop-word` | detected | grammar root CommandLine: 'a\\b' has 1 readings, expected 0: ['empty Word(Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline))) Piece(Plain(TextCharacter(NonNewline)))) empty empty'] |
-| `VarWord/0:drop-word` | detected | File-59 is ambiguous: 'x true\n' |
-| `VarWord/1:drop-word` | detected | File-60 is ambiguous: 'x false\n' |
-| `VarWord/2:drop-word` | detected | File-61 is ambiguous: 'x null\n' |
-| `VarWord/3:drop-word` | detected | negative syntax slice1.yaml:reserved word as a value: expected grammar, got postparse: [] |
-| `VarWord/4:drop-word` | detected | conformance/syntax/format.yaml: spaces: two parses |
-| `VarWord/5:drop-word` | surviving |  |
-| `VarWord/6:drop-word` | surviving |  |
-| `VarWord/7:drop-word` | detected | negative syntax slice1.yaml:reserved word as a command: expected grammar, got postparse: [] |
-| `VarWord/8:drop-word` | surviving |  |
-| `VarWord/9:drop-word` | surviving |  |
-| `VarWord/10:drop-word` | surviving |  |
-| `VarWord/11:drop-word` | surviving |  |
-| `VarWord/12:drop-word` | surviving |  |
-| `VarWord/13:drop-word` | surviving |  |
-| `VarWord/14:drop-word` | detected | negative syntax errors.yaml:match as an operand: expected grammar, got postparse: [] |
-| `RootWord/0:drop-word` | detected | File-64 is ambiguous: 'import "s"\n' |
-| `RootWord/1:drop-word` | detected | File-238 is ambiguous: 'primary param x : x\n' |
-| `RootWord/2:drop-word` | detected | File-229 is ambiguous: 'param x : x\n' |
-| `RootWord/3:drop-word` | detected | File-240 is ambiguous: 'params :\n    x : x\n' |
-| `RootWord/4:drop-word` | detected | File-213 is ambiguous: 'secret x : x\n' |
-| `RootWord/5:drop-word` | detected | File-14 is ambiguous: 'session x : x\n' |
-| `RootWord/6:drop-word` | detected | File-236 is ambiguous: 'type x :\n    x : x\n' |
-| `RootWord/7:drop-word` | detected | File-210 is ambiguous: 'values :\n    x : \|\n        text\n' |
-| `RootWord/8:drop-word` | surviving |  |
-| `RootWord/9:drop-word` | detected | File-161 is ambiguous: 'sessions :\n    x : x\n' |
-| `RootWord/10:drop-word` | detected | File-397 is ambiguous: 'defaults :\n    policy : x : x\n' |
-| `RootWord/11:drop-word` | detected | File-341 is ambiguous: 'handler x :\n    values : x : x\n' |
-| `RootWord/12:drop-word` | detected | File-220 is ambiguous: 'template x :\n    text : \|\n        text\n' |
-| `RootWord/13:drop-word` | detected | File-206 is ambiguous: 'test "s" :\n    template : x\n' |
-| `RootWord/14:drop-word` | detected | File-93 is ambiguous: 'group :\n    when : x\n' |
-| `RootWord/15:drop-word` | detected | negative syntax modules.yaml:embed is reserved at the start of a statement: expected grammar, got postparse: [] |
+| `VarWord/0:drop-word` | detected | File 'x true\n': two readings, not {'result': 'accept', 'shape': []} |
+| `VarWord/1:drop-word` | detected | File 'x false\n': two readings, not {'result': 'accept', 'shape': []} |
+| `VarWord/2:drop-word` | detected | File 'x null\n': two readings, not {'result': 'accept', 'shape': []} |
+| `VarWord/3:drop-word` | detected | File 'session x : as\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/4:drop-word` | detected | File 'session x : not\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/5:drop-word` | detected | File 'session x : and\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/6:drop-word` | detected | File 'session x : or\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/7:drop-word` | detected | File 'session x : if\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/8:drop-word` | detected | File 'session x : else\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/9:drop-word` | detected | File 'session x : is\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/10:drop-word` | detected | File 'session x : has\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/11:drop-word` | detected | File 'session x : in\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `VarWord/12:drop-word` | detected | File 'x missing\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:10'}} |
+| `VarWord/13:drop-word` | detected | File 'x present\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:10'}} |
+| `VarWord/14:drop-word` | detected | File 'session x : match\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:13'}} |
+| `RootWord/0:drop-word` | detected | File 'import "s"\n': two readings, not {'result': 'accept', 'shape': []} |
+| `RootWord/1:drop-word` | detected | File 'primary param x : x\n': two readings, not {'result': 'accept', 'shape': [[8, 18], [16, 18]]} |
+| `RootWord/2:drop-word` | detected | File 'param x : x\n': two readings, not {'result': 'accept', 'shape': [[8, 10]]} |
+| `RootWord/3:drop-word` | detected | File 'params :\n    x : x\n': two readings, not {'result': 'accept', 'shape': [[13, 17], [15, 17]]} |
+| `RootWord/4:drop-word` | detected | File 'secret x : x\n': two readings, not {'result': 'accept', 'shape': []} |
+| `RootWord/5:drop-word` | detected | File 'session x : x\n': two readings, not {'result': 'accept', 'shape': []} |
+| `RootWord/6:drop-word` | detected | File 'type x :\n    x : x\n': two readings, not {'result': 'accept', 'shape': [[13, 17]]} |
+| `RootWord/7:drop-word` | detected | File 'values :\n    x : \|\n        text\n': two readings, not {'result': 'accept', 'shape': [[13, 17]]} |
+| `RootWord/8:drop-word` | detected | File 'resources\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:10'}} |
+| `RootWord/9:drop-word` | detected | File 'sessions :\n    x : x\n': two readings, not {'result': 'accept', 'shape': [[15, 19]]} |
+| `RootWord/10:drop-word` | detected | File 'defaults :\n    policy : x : x\n': two readings, not {'result': 'accept', 'shape': [[15, 28], [24, 28]]} |
+| `RootWord/11:drop-word` | detected | File 'handler x :\n    values : x : x\n': two readings, not {'result': 'accept', 'shape': [[16, 29], [25, 29]]} |
+| `RootWord/12:drop-word` | detected | File 'template x :\n    text : \|\n        text\n': two readings, not {'result': 'accept', 'shape': [[17, 24]]} |
+| `RootWord/13:drop-word` | detected | File 'test "s" :\n    template : x\n': two readings, not {'result': 'accept', 'shape': []} |
+| `RootWord/14:drop-word` | detected | File 'group :\n    when : x\n': two readings, not {'result': 'accept', 'shape': [[12, 19]]} |
+| `RootWord/15:drop-word` | detected | File 'embed\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:1'}} |
 | `RootWord/16:drop-word` | surviving |  |
-| `RootWord/17:drop-word` | detected | conformance/syntax/format.yaml: document decoders keep the choice of type argument: two parses |
-| `RootWord/18:drop-word` | detected | File-70 is ambiguous: 'outputs :\n    x : \|\n        text\n' |
-| `RootWord/19:drop-word` | detected | negative syntax modules.yaml:include is a reserved word: expected grammar, got postparse: [] |
-| `RootWord/20:drop-word` | surviving |  |
-| `RootWord/21:drop-word` | surviving |  |
-| `RootWord/22:drop-word` | surviving |  |
-| `RootWord/23:drop-word` | detected | negative syntax modules.yaml:use is a reserved word: expected grammar, got postparse: [] |
-| `TypeWord/0:drop-word` | detected | File-77 is ambiguous: 'output : collect\n    item : \|\n        text\n' |
+| `RootWord/17:drop-word` | detected | File 'output\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:7'}} |
+| `RootWord/18:drop-word` | detected | File 'outputs :\n    x : \|\n        text\n': two readings, not {'result': 'accept', 'shape': [[14, 18]]} |
+| `RootWord/19:drop-word` | detected | File 'include\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:1'}} |
+| `RootWord/20:drop-word` | detected | File 'slot\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:1'}} |
+| `RootWord/21:drop-word` | detected | File 'fill\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:1'}} |
+| `RootWord/22:drop-word` | detected | File 'trait\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:1'}} |
+| `RootWord/23:drop-word` | detected | File 'use\n': {'result': 'accept', 'shape': []}, not {'result': 'reject', 'error': {'code': 'RCL1101', 'at': '1:1'}} |
+| `TypeWord/0:drop-word` | detected | File 'output : collect\n    item : \|\n        text\n': two readings, not {'result': 'accept', 'shape': [[9, 28], [21, 28]]} |
 | `TypeWord/1:drop-word` | surviving |  |
 | `TypeWord/2:drop-word` | surviving |  |
 | `TypeWord/3:drop-word` | surviving |  |
-| `PropertyWord/0:drop-word` | detected | File-94 is ambiguous: 'x each : x in x\n' |
-| `PropertyWord/1:drop-word` | detected | File-119 is ambiguous: 'x concurrency : x\n' |
-| `PropertyWord/2:drop-word` | detected | File-120 is ambiguous: 'x maxFailures : x\n' |
-| `PropertyWord/3:drop-word` | detected | File-116 is ambiguous: 'x when : x\n' |
-| `PropertyWord/4:drop-word` | detected | File-117 is ambiguous: 'x title : x\n' |
-| `PropertyWord/5:drop-word` | detected | File-121 is ambiguous: 'x sensitive : x\n' |
-| `PropertyWord/6:drop-word` | detected | File-125 is ambiguous: 'x using . x : x\n' |
-| `PropertyWord/7:drop-word` | detected | File-165 is ambiguous: '@[ always ] :\n    x\nx\n' |
-| `PropertyWord/8:drop-word` | detected | File-72 is ambiguous: 'x policy . x : x\n' |
-| `PropertyWord/9:drop-word` | detected | File-8 is ambiguous: 'x notify : x\n' |
-| `PropertyWord/10:drop-word` | detected | File-124 is ambiguous: 'x args . x : x\n' |
-| `PropertyWord/11:drop-word` | detected | File-118 is ambiguous: 'x output : x\n' |
-| `PropertyWord/12:drop-word` | detected | File-123 is ambiguous: 'x outputs . x : x\n' |
+| `PropertyWord/0:drop-word` | detected | File 'x each : x in x\n': two readings, not {'result': 'accept', 'shape': [[2, 14]]} |
+| `PropertyWord/1:drop-word` | detected | File 'x concurrency : x\n': two readings, not {'result': 'accept', 'shape': [[2, 16]]} |
+| `PropertyWord/2:drop-word` | detected | File 'x maxFailures : x\n': two readings, not {'result': 'accept', 'shape': [[2, 16]]} |
+| `PropertyWord/3:drop-word` | detected | File 'x when : x\n': two readings, not {'result': 'accept', 'shape': [[2, 9]]} |
+| `PropertyWord/4:drop-word` | detected | File 'x title : x\n': two readings, not {'result': 'accept', 'shape': [[2, 10]]} |
+| `PropertyWord/5:drop-word` | detected | File 'x sensitive : x\n': two readings, not {'result': 'accept', 'shape': [[2, 14]]} |
+| `PropertyWord/6:drop-word` | detected | File 'x using . x : x\n': two readings, not {'result': 'accept', 'shape': [[2, 10], [2, 14]]} |
+| `PropertyWord/7:drop-word` | detected | File '@[ always ] :\n    x\nx\n': two readings, not {'result': 'accept', 'shape': [[0, 18]]} |
+| `PropertyWord/8:drop-word` | detected | File 'x policy . x : x\n': two readings, not {'result': 'accept', 'shape': [[2, 11], [2, 15]]} |
+| `PropertyWord/9:drop-word` | detected | File 'x notify : x\n': two readings, not {'result': 'accept', 'shape': [[2, 11]]} |
+| `PropertyWord/10:drop-word` | detected | File 'x args . x : x\n': two readings, not {'result': 'accept', 'shape': [[2, 9], [2, 13]]} |
+| `PropertyWord/11:drop-word` | detected | File 'x output : x\n': two readings, not {'result': 'accept', 'shape': [[2, 11]]} |
+| `PropertyWord/12:drop-word` | detected | File 'x outputs . x : x\n': two readings, not {'result': 'accept', 'shape': [[2, 12], [2, 16]]} |
 
 ## The facts in a compiler
 

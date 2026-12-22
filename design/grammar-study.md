@@ -43,10 +43,10 @@ Three findings are not candidates:
 
 | Name | Commit | SHA-256 of `spec/grammar.ebnf` | Use |
 |---|---|---|---|
-| master | `b566a2a0b496a88601de9726062c8bb24078ed8d` | `ea59c473a2b71dfbe7532dd31774ebb11b34e644917a33e328a6ee4e1370eeb8` | The main baseline. The syntax revision of #123 is applied |
+| master | `54750f223d79f31b3393fd762e15d7a0956a8551` | `8d392e34d39a982ba3ffe6ba07360bc21a49cb1dc7f7a6d3ed0cf05f3f2deb37` | The main baseline. The syntax revision of #123 is applied |
 | before | `d0beee54f4acf00edbf3125ebf816c79354bbd9a` | `dee1abc0e83f7fd5e48a72be98b3bafa22a5379daf959d766c7152fb466c68bc` | The grammar before the revision, where a probe touches a construct that the revision changed |
 
-[grammar-study/grammar-before.ebnf](grammar-study/grammar-before.ebnf) is the grammar of `before`: `git show d0beee54:spec/grammar.ebnf`. It is read with the scanner of master, which also makes the tokens that the older grammar needs.
+The study began at `b566a2a`. The grammar of `54750f2` has the same productions: one comment differs. [grammar-study/grammar-before.ebnf](grammar-study/grammar-before.ebnf) is the grammar of `before`: `git show d0beee54:spec/grammar.ebnf`. It is read with the scanner of master, which also makes the tokens that the older grammar needs.
 
 A candidate and a probe are lists of replacements in the text of the grammar. The script applies them in memory. Each old text must stand exactly once, so a change that no longer fits fails loudly.
 
@@ -67,26 +67,36 @@ A shorter grammar is no evidence either. The count of productions is reported, a
 
 ```sh
 python3 -m pip install --requirement tools/requirements.txt
-git checkout "$(git log --diff-filter=A --format=%H -- design/grammar-study.md)"   # the revision of the study
 python3 tools/grammar_study.py                 # facts and witnesses, about 5 s
 python3 tools/grammar_study.py --measure       # compare with results.json, about 25 min
 python3 tools/grammar_study.py --measure --only "candidate named-comma"   # one change
 python3 tools/grammar_study.py --measure --exhaustive --words --compiler path/to/runcil
 ```
 
-The `git checkout` is needed only after the grammar or the cases changed: the measurements count the sources of that revision. `--measure --write` stores new results and writes the report. The script has no random part: the corpus, the search and the order of the mutants are fixed, so there is no seed.
+`--measure --write` stores new results and writes the report.
+
+The measurements count the sources of the baseline, so `--measure` needs its tree. After the grammar, the cases or the tools changed, make that tree again:
+
+```sh
+study=$(git log --diff-filter=A --format=%H -- design/grammar-study.md)
+git worktree add ../grammar-study 54750f223d79f31b3393fd762e15d7a0956a8551
+cd ../grammar-study
+git checkout "$study" -- tools/grammar_study.py design/grammar-study
+python3 tools/grammar_study.py --measure
+```
+ The script has no random part: the corpus, the search and the order of the mutants are fixed, so there is no seed.
 
 ### 2.4. Bounds
 
-- Sources: 1892 different sources of the cases and documents that the scanner accepts, the rejected syntax cases among them. The grammar of master reads 1726 of them once and rejects 166. Each is read with the grammar before and after a change, and the nodes of the two readings that have a name in both grammars are compared.
-- Corpus: the fast profile of `grammar_corpus.py`, at most 40 tokens an input and 6000 inputs a root. For master it has 1161 inputs, of which 1159 are valid.
+- Sources: 1895 different sources of the cases and documents that the scanner accepts, the rejected syntax cases among them. The grammar of master reads 1729 of them once and rejects 166. Each is read with the grammar before and after a change, and the nodes of the two readings that have a name in both grammars are compared.
+- Corpus: the fast profile of `grammar_corpus.py`, at most 40 tokens an input and 6000 inputs a root. For master it has 2095 inputs: 1207 valid ones, 743 negative ones that the grammar has to reject, and 145 that are output of the generator and no evidence.
 - Bounded search: per candidate, as section 4 says. A search of a part of the grammar, such as `Call` or `Prefix`, derives every input of that production up to the bound and reads it in a context. The search of the whole `File` to 9 tokens and `Expr` to 6 is the nightly job of master and was not repeated for the candidates.
-- Words: the 56 mutants of master that drop one word from `RootWord`, `VarWord`, `TypeWord` or `PropertyWord`. The run also has the 10 mutants of the characters of a command line, which are in the report.
+- Words: the 56 mutants of master that drop one word from `RootWord`, `VarWord`, `TypeWord` or `PropertyWord`. The run also has the 10 mutants of the characters of a command line, which are in the report and are all detected.
 - Compiler: `runcil` at commit `95104e4` of rnclang/runcil, whose pinned specification `8e0080b` has the grammar of master. Each fact with the root `File` goes through `runcil fmt -` twice.
 
 ### 2.5. What was not done
 
-- No source was run. Evaluation order, scope and the plan were not observed. For the three candidates that keep the language, every source has the same named nodes before and after, but for one more node around the selector of `@nolint` in 21 sources with `value-forms`. A later stage sees the same tree. For `defaults-args` and `prefix-key`, section 9 names the cases that have to show order and scope.
+- No source was run. Evaluation order, scope and the plan were not observed. For the three candidates that keep the language, every source has the same named nodes before and after, but for one more node around the selector of `@nolint` in 22 sources with `value-forms`. A later stage sees the same tree. For `defaults-args` and `prefix-key`, section 9 names the cases that have to show order and scope.
 - The compiler was compared on the facts only, through its formatter. A candidate is not implemented in a compiler.
 - The bounded searches of the candidates use smaller bounds than the nightly search, and the full mutation run was not repeated for a candidate.
 
@@ -168,7 +178,7 @@ A structural name and an argument collide in every place where both are keys: th
 
 ## 4. Candidates
 
-Each candidate has its full difference, its measurements and its witnesses in [the report](grammar-study/report.md). The difference below is shortened where the report has more lines. "Sources" are the 1726 sources of section 2.4 that master reads, and "corpus" is the 1159 valid inputs of the corpus of master. The conflicts of master are 133 predictive conflicts and 32 groups of LR(1) conflicts.
+Each candidate has its full difference, its measurements and its witnesses in [the report](grammar-study/report.md). The difference below is shortened where the report has more lines. "Sources" are the 1729 sources of section 2.4 that master reads, and "corpus" is the 1207 valid inputs of the corpus of master. The conflicts of master are 133 predictive conflicts and 32 groups of LR(1) conflicts.
 
 ### 4.1. value-forms
 
@@ -207,7 +217,7 @@ Name each value form of a property once. **Adopt.**
 - Parsed structure: the same tokens under the same productions. Three new nodes stand around the forms that were written out.
 - Formatter: no change.
 - Cost: the grammar only. No section of the language, no case and no parser changes. The corpus of `grammar_corpus.py` gets other identifiers, because it is derived from the rules.
-- Evidence: a name stands for its definition, so the language is the same by construction. Measured: 180 productions in the place of 177, and the same conflicts. The corpus stays valid. 1705 sources keep their named nodes, and 21 get one more, the `QName` of a selector. The searches of `File` to 7 tokens with `Expr` to 4 (13,655 valid inputs) and of `Prefix` to 10 tokens (35,888) have the same valid inputs in both grammars.
+- Evidence: a name stands for its definition, so the language is the same by construction. Measured: 180 productions in the place of 177, and the same conflicts. The corpus stays valid. 1707 sources keep their named nodes, and 22 get one more, the `QName` of a selector. The searches of `File` to 7 tokens with `Expr` to 4 (13,655 valid inputs) and of `Prefix` to 10 tokens (35,888) have the same valid inputs in both grammars.
 
 Why: the form of an iteration, of the handlers and of a typed value is defined in one place. A change of a form, such as a third name of `each`, is one edit and cannot miss a copy.
 
@@ -299,7 +309,7 @@ The entries of `defaults` are a block of fields. **Reject.**
 ```
 
 - Witness: `defaults: policy.timeout: 30m` has one reading today and none after, because a block of fields on a line takes no dotted key. `when: ready`, a key in quotes and a field without a value are accepted after, and a later stage has to reject them.
-- Measured: 1 source and 1 input of the corpus are rejected. 17 sources read their entries as fields.
+- Measured: 1 source and 1 input of the corpus are rejected. 18 sources read their entries as fields.
 
 Why: it removes two productions and adds three checks after the parse, with other codes than `RCL1101`. The form that section 39.5 of the language shows for one policy is lost.
 
@@ -400,7 +410,7 @@ One production for the cases of a `match` step and of a `match` value. **Reject.
 ```
 
 - Witness: `"linux": deploy` in a `match` step has two readings: an invocation of `deploy`, or the value of the name `deploy`. A case with a block that holds `deploy:` and a field has two as well.
-- Measured: 4 sources and 22 inputs of the corpus get two readings. The conflict report confirms 16 ambiguities.
+- Measured: 4 sources and 23 inputs of the corpus get two readings. The conflict report confirms 16 ambiguities.
 
 Why: a name alone is a step in one place and a value in the other. The place decides, and the two productions are how the grammar says so.
 
@@ -433,7 +443,7 @@ A case on a line holds any invocation, also one with a block. **Reject.**
 
 - Source: `"linux": deploy:` with an indented `host: "web"`.
 - Scanner: no change. Structure: an `Invoke` in the place of `Header LineTail`. Formatter: it would need a rule for which of the two spellings to keep.
-- Evidence: no input with two readings. Measured: no source is rejected, and the conflicts stay the same. 10 sources get the node `Invoke` in a case.
+- Evidence: no input with two readings. Measured: no source is rejected, and the conflicts stay the same. 11 sources get the node `Invoke` in a case.
 
 Why: the grammar loses one special form and the language gains a second spelling of a case with one step: two colons on one line, or the case with a block. S10 is for a case that fits on a line.
 
@@ -474,7 +484,7 @@ A call as a postfix form, without the productions `Call` and `FName`. **Reject.*
 
 - Source: `json.decode[list[User]](body)` keeps one reading, as an index by the value `list[User]` and a call. `json.decode[map[string, int]](body)` and `decode[User?](body)` have no reading: two type arguments are no index, and a nullable type is no expression.
 - Scanner: no change. Structure: a chain of postfix forms, and a later stage that turns an index into type arguments.
-- Measured: 175 productions, 131 predictive conflicts and 30 groups of LR(1) conflicts. 3 sources and 6 inputs of the corpus are rejected, and 180 sources read their calls in another way.
+- Measured: 175 productions, 131 predictive conflicts and 30 groups of LR(1) conflicts. 3 sources and 7 inputs of the corpus are rejected, and 180 sources read their calls in another way.
 
 Why: the candidate removes two groups of LR(1) conflicts, among them the choice between a function name and a value. It pays with the type arguments of a generic call, or with a second grammar that reads types as expressions. It also accepts `names[0](x)`, a call of an element, which the language does not have.
 
@@ -526,7 +536,7 @@ One production for every directive, and its name, arguments, payload and owner c
 - Parsed structure: one node for a directive, with a name, symbols, a selector and a static payload. The payload stays static: `@build: package == "demo"` has no reading.
 - Formatter: it could keep a directive that it does not know.
 - Cost: five productions go and three come, and section 33.15 gets five rows more: the name is known, the arguments fit the name, the selector stands only on `@nolint`, the payload fits the name, the owner takes the directive. Each needs a code and a position. Section 40.1 changes its statement that the grammar lists the directives. Seven rejected syntax cases get a reading and need another code.
-- Evidence: no input with two readings. Measured: 175 productions, 130 predictive conflicts and 31 groups of LR(1) conflicts. No source is rejected. The 103 sources with a directive read it with other nodes.
+- Evidence: no input with two readings. Measured: 175 productions, 130 predictive conflicts and 31 groups of LR(1) conflicts. No source is rejected. The 105 sources with a directive read it with other nodes.
 
 Missing for a decision: whether a tool of one version of the language must read a source with a directive of a later version, and which codes the five checks get. Without that need, the grammar of today is the more exact one.
 
@@ -596,7 +606,7 @@ What the probes show:
 - A suffix of a head or of a value collides with the argument that follows it. A head and a value take what stands behind them today: a list after a head is the primary argument, and brackets with parentheses after a name are a generic call.
 - The outcome is the same on master and before the revision for every probe that both grammars can take. The revision caused none of the conflicts. `structural-workdir` changes 45 sources on master and 36 before, because the older grammar reads fewer of today's sources.
 - A clean corpus was no proof for `typed-literal`. The corpus of master with the probe has no input with two readings. The corpus of the grammar before the revision derives `x when { }`, which has two, and the same input has two on master. The witness is now part of the probe.
-- Neither an adopted candidate nor the deferred one changes an outcome, with one exception of nodes. With `generic-directive`, three directive probes need no change of the grammar. With `value-forms`, `quoted-selector` writes the selector out again, so the 21 sources with a selector lose the node `QName`: the one place where a shared name is undone. With `defaults-args`, the default of the argument `workdir` keeps a spelling.
+- Neither an adopted candidate nor the deferred one changes an outcome, with one exception of nodes. With `generic-directive`, three directive probes need no change of the grammar. With `value-forms`, `quoted-selector` writes the selector out again, so the 22 sources with a selector lose the node `QName`: the one place where a shared name is undone. With `defaults-args`, the default of the argument `workdir` keeps a spelling.
 
 Three probes of the issue are facts, not changes of the grammar:
 
@@ -610,8 +620,8 @@ A rule with a number in this table is a rule of the scanner in section 33.14 of 
 
 | Mechanism | What it decides | Evidence that it is needed | Advice |
 |---|---|---|---|
-| `ROOT` without `RootWord` | A declaration or a block against an invocation (A.1) | 19 of its 24 words: without one of them a source has two readings or a case fails. `resources`, `slot`, `fill` and `trait` survive, and `match`, which is in `VarWord` too | Keep the class. One word less in the list (`word-lists`) |
-| `VAR` without `VarWord` | A literal, an operator and `as` against a name (A.2, A.6) | 7 of its 15 words: `true`, `false`, `null`, `as`, `not`, `if`, `match`. The 8 that survive stand only after an expression: `and`, `or`, `else`, `is`, `has`, `in`, `missing`, `present` | Keep |
+| `ROOT` without `RootWord` | A declaration or a block against an invocation (A.1) | 23 of its 24 words: without one of them a check fails. `match` survives, which is in `VarWord` too | Keep the class. One word less in the list (`word-lists`) |
+| `VAR` without `VarWord` | A literal, an operator and `as` against a name (A.2, A.6) | All 15 words | Keep |
 | `TID` without `TypeWord` | `collect` and a presence predicate against a type (A.3, A.4) | `collect`. The other three words are in `VarWord` too | Keep the class. One word in the list (`word-lists`) |
 | `ArgKey` without `PropertyWord` | A structural property against an argument (A.5) | All 13 words | Keep |
 | `PrefixKey` | That `@[as]` is no property | None: no source has two readings without it | Remove (`prefix-key`) |
@@ -628,7 +638,9 @@ A rule with a number in this table is a rule of the scanner in section 33.14 of 
 
 A shorter grammar forces one of four things in these places. `no-barewhen` and `any-comma` give two readings. `call-postfix` needs a second pass that reads types as expressions. `colon-before-body` needs names of types in the scanner. `one-part-list` needs words reserved for every operation.
 
-A word that survives its mutant is not shown to be needless. The run says only that no source of the repository has two readings without it. The lists hold the words of the whole language on purpose, so that a scenario keeps its meaning when a later part is added (section 33.12): `slot`, `fill` and `trait` are such words. The infix words of `VarWord` could be names without a second reading, as the probe `word-operator` shows for a new one, but then `x and y` and a value named `and` would need the token after the word. The study advises no removal there. Four words are provably without effect, because `VarWord` excludes them from the same class: `missing`, `present` and `null` in `TypeWord`, and `match` in `RootWord`.
+Of the 56 mutants, 52 are detected: a source gets two readings, or a negative input of the corpus or a rejected case is accepted. The four that survive are the four words of `word-lists`, which `VarWord` excludes from the same class a second time. So every word of a list is needed in one list, and four are not needed in a second one.
+
+When the study began, at `b566a2a`, 16 of these mutants survived, among them the infix words `and`, `or`, `is`, `has` and `in`. The negative inputs of #240 detect them now. A surviving mutant showed only that no check saw the change.
 
 ## 7. Other findings
 
