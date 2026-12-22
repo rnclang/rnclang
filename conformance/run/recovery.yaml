@@ -2,10 +2,7 @@
 
 # Backups of files and rollbacks (operations.md, section 4.2; language.md,
 # section 27.3; execution.md, sections 4 and 6)
-# A comment before a case names the construct of a later part that the
-# case needs.
 cases:
-  # Needs file, a later part (operations.md, section 4).
   - name: backup of a file whose content changes
     source: |
       file "/etc/app.conf":
@@ -37,7 +34,6 @@ cases:
       - machine: local
         operation: file
         args: {path: "/etc/app.conf", content: "port=9090\n", backup: "/etc/app.conf.bak"}
-  # Needs file, a later part (operations.md, section 4).
   - name: no backup of a file with the same content
     source: |
       file "/etc/app.conf" as conf:
@@ -64,7 +60,6 @@ cases:
       - machine: local
         operation: file
         args: {path: "/etc/app.conf", content: "port=8080\n", backup: "/etc/app.conf.bak"}
-  # Needs file, a later part (operations.md, section 4).
   - name: no backup of a new file
     source: |
       file "/etc/app.conf":
@@ -84,7 +79,6 @@ cases:
       - machine: local
         operation: file
         args: {path: "/etc/app.conf", content: "port=9090\n", backup: "/etc/app.conf.bak"}
-  # Needs file, a later part (operations.md, section 4).
   - name: backup of a link is for its owner only
     source: |
       file "/etc/app.conf":
@@ -116,7 +110,6 @@ cases:
       - machine: local
         operation: file
         args: {path: "/etc/app.conf", content: "b", backup: "/root/app.conf.old"}
-  # Needs file, a later part (operations.md, section 4).
   - name: backup with the path of the file
     source: |
       file "/etc/app.conf":
@@ -129,7 +122,68 @@ cases:
       - machine: local
         operation: file
         args: {path: "/etc/app.conf", content: "b", backup: "/etc/app.conf"}
-  # Needs file, a later part (operations.md, section 4).
+  - name: failed backup leaves the file alone
+    source: |
+      file "/etc/app.conf" as conf:
+          content: "b"
+          backup: "/backup/app.conf"
+          policy:
+              allowFail: true
+
+      output: conf.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 1, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+        result: {output: "a"}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/backup/app.conf"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/backup/app.conf", content: "a", mode: 420}
+        failure: {code: RCL5201}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "b", backup: "/backup/app.conf"}
+  - name: backup is never written through a link
+    source: |
+      file "/etc/app.conf" as conf:
+          content: "b"
+          backup: "/etc/app.conf.bak"
+          policy:
+              allowFail: true
+
+      outputs:
+          changed: conf.changed
+          code: conf.error.code if conf.failed else ""
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 1, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+        result: {output: "a"}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf.bak"}
+        result: {output: {name: "app.conf.bak", path: "/etc/app.conf.bak", kind: "link", size: 8, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 511}}
+    status: success
+    output: {changed: false, code: "RCL5203"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "b", backup: "/etc/app.conf.bak"}
   - name: rollback of a configuration when the restart fails
     source: |
       file "/etc/app.conf" as conf:
@@ -190,7 +244,6 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["systemctl", "restart", "app"]}
-  # Needs file, a later part (operations.md, section 4).
   - name: rollback is left out if nothing changed
     source: |
       file "/etc/app.conf" as conf:

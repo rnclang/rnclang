@@ -59,6 +59,9 @@ POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 # The keys of the entries of "world" and "calls" of a run case.
 WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
 CALL = {"machine", "operation", "module", "args", "title", "file"}
+# The keys that an entry of "calls" has in addition in a dry run, and the
+# handler that stands in the place of an operation (dry-run.md, section 10).
+DRY_RUN_CALL = {"state", "changed", "diff", "failure", "at", "handler"}
 STATUS = {"success", "failed", "refused"}
 
 # The build targets of spec/language.md, section 40.3.
@@ -109,7 +112,7 @@ def check_run(case, codes):
     if not isinstance(calls, list):
         errors.append("calls must be a list")
         calls = []
-    errors += call_errors(calls, "call ")
+    errors += call_errors(calls, "call ", case.get("dryRun") is True)
     options = case.get("options", [])
     if not isinstance(options, list) or not all(isinstance(o, str) and o.startswith("--") for o in options):
         errors.append("options must be a list of options that start with --")
@@ -119,9 +122,10 @@ def check_run(case, codes):
     return errors
 
 
-def call_errors(calls, label):
+def call_errors(calls, label, dry_run=False):
     """Return the errors of a sequence of calls, and of the sequences inside
-    each entry "interleaved"."""
+    each entry "interleaved". A dry run allows the keys of DRY_RUN_CALL."""
+    keys = CALL | DRY_RUN_CALL if dry_run else CALL
     errors = []
     for number, entry in enumerate(calls, 1):
         where = f"{label}{number}"
@@ -135,11 +139,11 @@ def call_errors(calls, label):
                 errors.append(f"{where}: interleaved must be a list of call sequences")
                 continue
             for index, sequence in enumerate(sequences, 1):
-                errors += call_errors(sequence, f"{where}, sequence {index}, call ")
-        elif ("operation" in entry) == ("module" in entry):
-            errors.append(f"{where}: a call has operation or module")
+                errors += call_errors(sequence, f"{where}, sequence {index}, call ", dry_run)
+        elif [k in entry for k in ("operation", "module", "handler")].count(True) != 1:
+            errors.append(f"{where}: a call has operation or module" + (", or handler" if dry_run else ""))
         else:
-            for key in sorted(entry.keys() - CALL):
+            for key in sorted(entry.keys() - keys):
                 errors.append(f"{where}: unknown key {key}")
     return errors
 

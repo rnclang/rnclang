@@ -4,7 +4,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail` and the operations `exec`, `sh` and `probe` of the interface `host`. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, the operations `exec`, `sh` and `probe` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
 
 The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own.
 
@@ -222,8 +222,6 @@ The plan holds the `exec`, and an engine performs nothing else. The events and t
 
 In a dry run (section 2.1) a command line and `sh` count as the `exec` that they are.
 
----
-
 ## 3.8. probe
 
 `probe` runs a program that only reads. It takes the arguments of `exec` except for `readOnly` and `okCodes`. It performs an `exec` with `readOnly: true` and accepts every exit code. This also holds in a dry run. The same rules of `creates` and `removes` apply.
@@ -237,6 +235,334 @@ message "The account exists", when: account.ok
 The result has the fields of `exec`, then `ok` of type `bool`. An exit code of 0 gives `ok: true`. Any other exit code gives `ok: false`. In either case the status is `success` and `changed` is `false`. A process that exits with a code has an `ok` field even if a policy later fails the step.
 
 A missing program, a failure to start, a signal, a timeout and a cancellation are still failures of the process. A skipped probe has the result of section 3.6. A probe without an exit code has no `ok` field.
+
+---
+
+# 4. Files
+
+The operations of this chapter belong to the interface `host`. They work on the files of the machine of their session. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+
+These rules hold for all of them:
+
+- A path, or a directory on the way to it, that the system does not allow the operation on is the failure `RCL5202`.
+- A failure of the file system that the table of an operation does not name is `RCL5204`.
+- A failure has the outcome `completed`. `changed` is `false`, unless a change was made before the failure: then it is `true`.
+- An owner or a group is a name, or an ID in decimal digits. A text of decimal digits is always an ID, also if a user or a group has it as its name. A name that the machine does not know is `RCL5204`, and nothing is changed.
+
+## 4.1. fs.read
+
+`fs.read` returns the whole content of a file as text. Its output is a `string`.
+
+- A symbolic link is followed.
+- The path names a regular file. A directory, a named pipe, a device or another kind of entry is `RCL5203`, and the engine does not read from it: a read from a pipe or a device can wait for ever.
+- The content must be valid UTF-8. It is returned as it is: no byte order mark is removed and no line end is changed. Content that is not valid UTF-8 is the failure `RCL5205`.
+- `changed` is `false`.
+
+| The path | Result |
+|---|---|
+| A regular file with text, or a link to one | `success`, with the text as the output |
+| Nothing, or a link to nothing | `RCL5201` |
+| A directory or another kind of entry | `RCL5203` |
+| A file whose content is not valid UTF-8 | `RCL5205` |
+
+## 4.2. file
+
+`file` makes a file have the given content, owner, group and mode, or makes it absent. It writes only if something differs.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `content` | `bytes`, or a `string` that is written as UTF-8 | The content stays as it is | The content of the file |
+| `owner` | `string` | Rule 5 | The user that owns the file |
+| `group` | `string` | Rule 5 | The group of the file |
+| `mode` | `int` | Rule 5 | The permission bits, from 0 to `0o7777` (`RCL4005`) |
+| `state` | `string` | `"present"` | `"present"`: the file exists. `"absent"`: nothing has the path |
+| `validate` | `list[string]` | No check | A command that checks the new file before it takes the place of the target. It is written like `cmd` of `exec` |
+| `backup` | `string` | No copy | A path for a copy of the old content |
+
+**A file that is present.** With `state: "present"` and `content`:
+
+1. If the path is a symbolic link, the file that the link points to is the target, and the link stays. A link to nothing is treated as a new file at the place it points to.
+2. The directory of the target must exist. `file` creates no directories (`RCL5201`).
+3. If the target exists, it must be a regular file. A directory or another kind is `RCL5203`.
+4. The content is `content`: a `string` encoded as UTF-8, or `bytes` as they are. Nothing is added or changed, also no line end.
+5. The owner, the group and the mode are those of the arguments. One that is not given is that of the existing file. A new file belongs to the user of the session and has the group that the system gives a new file in its directory. Its mode is `0o644`, or `0o600` if its content is sensitive (language.md, section 24.4). The mode does not depend on the file mode mask of the engine.
+6. If the target exists with this content, owner, group and mode, nothing is written. `changed` is `false`.
+7. If only the owner, the group or the mode differ, they are set on the target: the owner and the group first, then the mode. `changed` is `true`.
+8. Otherwise the operation writes a new file, which takes the place of the target. `changed` is `true`.
+
+The new file of rule 8 is made in this order:
+
+1. It is created in the directory of the target, so that only the user of the session can read and write it.
+2. It gets the content.
+3. It gets the owner and the group.
+4. It gets the mode.
+5. On a machine with SELinux, it gets the label of the file that it replaces.
+6. `validate` checks it, if the argument is given.
+7. It is flushed to permanent storage.
+8. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
+
+A new file gets its group from its directory or from the user. With its final mode from the first moment, such as `0o640`, that group could read the content before the requested group is set. So the mode comes after the owner and the group. It comes after them for a second reason too: a change of the owner clears the set-user-ID and set-group-ID bits.
+
+**Without content.** With `state: "present"` and without `content`, the operation sets the owner, the group and the mode of a file that exists, as rule 7 says. Rules 1 and 3 hold. If nothing has the path, the operation fails with `RCL5201`. Without `owner`, `group` and `mode` it only checks that the file exists, and `changed` is `false`.
+
+**A file that is absent.** With `state: "absent"`:
+
+- A regular file or a symbolic link at the path is removed, and `changed` is `true`. A link is removed itself: the file that it points to stays.
+- If nothing has the path, `changed` is `false`.
+- A directory or another kind of entry is `RCL5203`.
+
+These invocations fail with `RCL4005` before the operation starts, at the operation. The test is made when the operation is about to start; the checker does not report it:
+
+- `state: "absent"` with another argument than `path`.
+- `validate` or `backup` without `content`.
+
+| The target | Result |
+|---|---|
+| Has the content, the owner, the group and the mode | `success`, `changed: false` |
+| Differs only in the owner, the group or the mode | `success`, `changed: true` |
+| Has other content, or does not exist and `content` is given | `success`, `changed: true` |
+| Does not exist, and `content` is not given | `RCL5201` |
+| Is in a directory that does not exist | `RCL5201` |
+| Is a directory or another kind of entry | `RCL5203` |
+| The command of `validate` fails | `RCL5206` |
+| With `state: "absent"`: a file or a link | `success`, `changed: true` |
+| With `state: "absent"`: nothing | `success`, `changed: false` |
+| With `state: "absent"`: a directory or another kind of entry | `RCL5203` |
+
+More rules:
+
+- Without `owner` and `group`, a file that replaces another keeps its owner and its group. If the machine cannot give them to the new file, the operation fails with `RCL5202` and the old file stays.
+- A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. Hard links of the old file are not kept.
+- A session type that reaches its machine through a shell flushes the new file with `sync`. It promises the flush as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose the file.
+- Every failure comes before the new file takes the place of the target. After a failure the target is as it was before, and no temporary file is left.
+- After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem on standard error. A file system that cannot flush a directory is no problem.
+
+**validate.** The command checks the new file before it can lock anyone out, as a wrong `sudoers` or `sshd_config` does:
+
+```rcl
+param rules: string
+
+file "/etc/sudoers.d/app":
+    content: rules
+    mode: 0o440
+    validate: "visudo -cf"
+```
+
+- The command runs at step 6, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment and the working directory of the engine, and no input.
+- The command fails if it cannot be found or started, ends with an exit code other than 0, or is ended by a signal. The operation then fails with `RCL5206`, and the message of the error holds the end of the standard error of the command. The target is as it was.
+- Only a new file is checked. A file with the same content is not, and neither is one whose owner, group or mode alone change.
+- A dry run does not run the command.
+
+With `backup`, the old content is kept before it is replaced. This is for a rollback: a hook can put the copy back if a later step fails (language.md, section 27.3).
+
+1. `backup` must not be `path` (`RCL4005`).
+2. The engine calls `fs.stat` on `path`. If nothing is there, or it is not a regular file or a symbolic link, no copy is made, and rules 1 to 8 above decide.
+3. Otherwise the engine calls `fs.read` on `path`. A link to nothing gives no copy. A content that is not text fails the operation with the error of `fs.read`.
+4. If the content is the content to write, no copy is made.
+5. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `RCL5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
+6. Then the engine calls `file` with `backup` as the path, the old content, and the mode of the old file; for a symbolic link `0o600`. A copy of sensitive content is sensitive. Then it writes `path`.
+7. A failure in rules 2 to 6 fails the operation before `path` is written, and `changed` is `false`, whatever the failure is.
+
+The copy is replaced every time the content changes, so it holds the content before the last change. The engine does not remove it.
+
+A dry run writes no copy. `file` compares as section 4.5 says, and `backup` adds no call.
+
+Replacing a file needs the right to write its directory. The permissions of the old file do not protect it from being replaced. The engine reads the old file to compare it, whatever its size is; if it may not read the file, the operation fails with `RCL5202`.
+
+## 4.3. fs.stat
+
+`fs.stat` describes what a path names. Its output is a `FileInfo`, or null if nothing has this path. A path that passes through something that is not a directory also gives null. That is not a failure.
+
+A symbolic link at the end of the path is not followed: the output describes the link.
+
+| Field of `FileInfo` | Value |
+|---|---|
+| `name` | The last part of the path |
+| `path` | The path as it was given |
+| `kind` | `"file"`, `"directory"`, `"link"` or `"other"` |
+| `size` | The size of a file in bytes; 0 for every other kind |
+| `modified` | The time of the last change of the content |
+| `permissions` | The permission bits, from 0 to `0o7777` |
+
+`changed` is `false`.
+
+| The path | Result |
+|---|---|
+| Something | `success`, with its `FileInfo` |
+| Nothing, or a path through something that is not a directory | `success`, with null |
+
+## 4.4. fs.list
+
+`fs.list` returns the entries of a directory as a list of `FileInfo`.
+
+- The path names a directory, possibly through symbolic links. Something else is `RCL5203`.
+- The list holds every entry of the directory itself, also those whose names start with a dot. It does not hold `.` and `..`, and it does not go into subdirectories.
+- An entry that is a symbolic link has the kind `"link"`. It is not followed.
+- `kind`, if given, keeps the entries of this kind only.
+- `path` of an entry is the path of the directory, `/`, and the name. No second `/` is added after a path that ends with one.
+- The list is in ascending order of `name` (values.md, section 2.2).
+- A name that is not valid UTF-8 fails the operation with `RCL5205`. The operation never returns a name that it had to change.
+
+`changed` is `false`.
+
+| The path | Result |
+|---|---|
+| A directory, or a link to one | `success`, with the entries |
+| Nothing, or a link to nothing | `RCL5201` |
+| A file or another kind of entry | `RCL5203` |
+| A directory that holds a name that is not valid UTF-8 | `RCL5205` |
+
+## 4.5. file in a dry run
+
+In a dry run (dry-run.md) `file` reads and compares. It writes nothing. It makes these calls of `host` and no others:
+
+1. `fs.stat` of the path.
+2. `fs.read` of the path, if `content` is given and the first call found a file or a link. `fs.read` follows a link.
+
+The first row that fits decides.
+
+| What the calls find | Result |
+|---|---|
+| `fs.stat` fails, or `fs.read` fails other than with `RCL5201` or `RCL5205` | That failure, as in a run |
+| Nothing has the path; or the path is a link to nothing, so that `fs.read` fails with `RCL5201` | With `content`, a run creates the file: `changed` is `true`. Without it, the failure `RCL5201`, as in a run |
+| A directory, or an entry of another kind | The failure `RCL5203`, as in a run |
+| Content that differs from `content`, or that is not text, so that `fs.read` fails with `RCL5205` | `changed` is `true` |
+| A link, and `mode`, `owner` or `group` is given | `changed` is unknown: `fs.stat` describes the link, not the file behind it |
+| A file whose mode differs from `mode` | `changed` is `true` |
+| A file, and `owner` or `group` is given | `changed` is unknown: `fs.stat` does not describe the owner and the group |
+| Anything else | `changed` is `false` |
+
+With `state: "absent"`, the dry run makes the first call only. Nothing at the path gives `changed: false`, a file or a link gives `changed: true`, and another kind of entry the failure `RCL5203`.
+
+- Where the table gives `changed`, the operation is a success with one try. It is planned unless `changed` is `false` (dry-run.md, section 4).
+- The comparison does not look at the directory of the path or at the right to write. A run can still fail there. A directory that is missing is no failure in a dry run, because a step that was left out may create it.
+- If an argument is unknown, the operation is left out and makes no call (dry-run.md, section 5.1).
+
+**The diff.** The event of the end of the operation has the field `diff` when the content changes and both sides can be shown.
+
+| Field of `diff` | Value |
+|---|---|
+| `before` | The content of the file; null if a run creates the file |
+| `after` | The new content |
+
+There is no diff in these cases:
+
+- Only the owner, the group or the mode change.
+- The file is removed: `state: "absent"`.
+- The old content is not text.
+- The new content is not text: `bytes` that are not valid UTF-8.
+- The value of `content` is not public, or the operation has `sensitive: true`. The event then says only that the file changes (secrets.md, section 7).
+
+An engine cannot know whether the old content of a file is a secret. An author who knows it marks the operation with `sensitive: true`.
+
+A tool shows a diff to a person as it likes, for example in the unified format. The two texts are normative, the form of the difference is not.
+
+## 4.6. fs.bytes
+
+`fs.bytes` returns the content of a file as `bytes`. It reads content that is not text, such as an archive or a key.
+
+- `limit` is the largest size that the operation reads, in bytes, from 0. Without it, it is 1048576 (1 MiB).
+- The rules of `fs.read` for links and for the kinds of entries hold.
+- The content is returned as it is. Any bytes are valid.
+- A file with more bytes than `limit` is the failure `RCL5008`. The operation reads at most one byte past `limit`, so the size of the file does not matter.
+- `changed` is `false`.
+
+| The path | Result |
+|---|---|
+| A regular file of at most `limit` bytes, or a link to one | `success`, with the content as the output |
+| A regular file of more than `limit` bytes | `RCL5008` |
+| Nothing, or a link to nothing | `RCL5201` |
+| A directory or another kind of entry | `RCL5203` |
+
+## 4.7. directory
+
+`directory` makes a directory exist with the given owner, group and mode, or makes an empty directory absent.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the directory |
+| `owner` | `string` | The owner stays. A new directory belongs to the user of the session | The user that owns the directory |
+| `group` | `string` | The group stays. A new directory has the group that the system gives it | The group of the directory |
+| `mode` | `int` | The mode stays. A new directory gets `0o755` | The permission bits, from 0 to `0o777` (`RCL4005`) |
+| `state` | `string` | `"present"` | `"present"`: the directory exists. `"absent"`: nothing has the path |
+
+With `state: "present"`:
+
+1. If nothing has the path, the directory is created. Directories on the way that do not exist are created too: they belong to the user of the session and get the mode that the machine gives a new directory. The directory of the path is created so that only the user of the session can use it. Then it gets its owner and its group, and then its mode. `changed` is `true`.
+2. If the path is a directory, its owner, its group and the lowest nine bits of its mode are compared with the arguments that are given. What differs is set: the owner and the group first, then the mode. `changed` is `true` if something was set, and `false` otherwise.
+3. A link, also one to a directory, a file and another kind of entry are `RCL5203`. A link is not followed.
+
+The bits above `0o777` of a directory are not compared and not set.
+
+With `state: "absent"`:
+
+- An empty directory is removed, and `changed` is `true`.
+- If nothing has the path, `changed` is `false`.
+- A directory that is not empty is `RCL5204`, and nothing is removed.
+- A link, a file and another kind of entry are `RCL5203`.
+
+`state: "absent"` with `owner`, `group` or `mode` fails with `RCL4005` before the operation starts, at the operation. The checker does not report it.
+
+| The path | Result |
+|---|---|
+| Nothing | `success`, `changed: true` |
+| A directory with this owner, group and mode | `success`, `changed: false` |
+| A directory that differs in its owner, its group or its mode | `success`, `changed: true` |
+| A link, a file or another kind of entry | `RCL5203` |
+| A file on the way, where a directory is needed | `RCL5203` |
+| With `state: "absent"`: an empty directory | `success`, `changed: true` |
+| With `state: "absent"`: nothing | `success`, `changed: false` |
+| With `state: "absent"`: a directory that is not empty | `RCL5204` |
+| With `state: "absent"`: a link, a file or another kind of entry | `RCL5203` |
+
+In a dry run `directory` makes one call of `host`, `fs.stat` of the path, and changes nothing.
+
+The first row that fits decides.
+
+| What `fs.stat` finds | Result |
+|---|---|
+| `fs.stat` fails | That failure, as in a run |
+| Nothing | `changed` is `true`; with `state: "absent"`, `false` |
+| A link or another kind of entry | The failure `RCL5203`, as in a run |
+| A directory, with `state: "absent"` | `changed` is `true`. A run can still fail if the directory is not empty |
+| A directory whose lowest nine bits of the mode differ from `mode` | `changed` is `true` |
+| A directory, and `owner` or `group` is given | `changed` is unknown: `fs.stat` does not describe the owner and the group |
+| A directory otherwise | `changed` is `false` |
+
+## 4.8. link
+
+`link` makes a symbolic link.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the link |
+| `to` | `string` | Required | What the link points to, as the link holds it. The system reads a relative path from the directory of the link |
+
+- If nothing has the path, a link is made that points to `to`. `changed` is `true`.
+- If the path is a link that points to `to`, nothing changes, and `changed` is `false`. The two texts are compared as they are: `../app` and `/opt/app` differ, also if they name the same file.
+- If the path is a link that points elsewhere, a new link takes its place in one step. `changed` is `true`.
+- Anything else at the path is `RCL5203`.
+- The directory of the link must exist (`RCL5201`). What `to` names need not exist.
+- `to` is not empty and contains no U+0000 (`RCL4005`).
+- A new link belongs to the user of the session.
+
+| The path | Result |
+|---|---|
+| Nothing | `success`, `changed: true` |
+| A link that points to `to` | `success`, `changed: false` |
+| A link that points elsewhere | `success`, `changed: true` |
+| A file, a directory or another kind of entry | `RCL5203` |
+| In a directory that does not exist | `RCL5201` |
+
+In a dry run `link` makes one call of `host`, `fs.stat` of the path, and changes nothing.
+
+| What `fs.stat` finds | Result |
+|---|---|
+| Nothing | `changed` is `true` |
+| A link | `changed` is unknown: `fs.stat` does not say where a link points |
+| Another kind of entry | The failure `RCL5203`, as in a run |
+| `fs.stat` fails | That failure, as in a run |
 
 ---
 
@@ -285,14 +611,33 @@ An operation whose own work succeeded still fails if its `output` cannot be eval
 | `RCL5004` | Canceled | The run was canceled while the operation ran | `unknown` |
 | `RCL5005` | ConditionFailed | `failedWhen` was true after the operation did its work (execution.md, section 3.3) | `completed` |
 | `RCL5006` | OperationFailed | The machine failed in a way that has no code of its own | `unknown`, unless the machine knows that nothing started |
+| `RCL5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |
 | `RCL5101` | UnacceptedExitCode | A process ended with a code that is not in `okCodes` | `completed` |
 | `RCL5102` | ProgramNotFound | No program has the name or the path of `cmd` | `notStarted` |
 | `RCL5103` | StartFailed | The program or its working directory cannot be used | `notStarted` |
 | `RCL5104` | EndedBySignal | A process was ended by a signal that the engine did not send | `completed` |
+| `RCL5201` | FileNotFound | The path, or a directory on the way to it, does not exist | `completed` |
+| `RCL5202` | PermissionDenied | The system does not allow the operation on this path | `completed` |
+| `RCL5203` | WrongFileKind | The path names a directory where a file is needed, a file where a directory is needed, or another kind of entry | `completed` |
+| `RCL5204` | FileError | Any other failure of the file system | `completed` |
+| `RCL5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |
+| `RCL5206` | ValidationFailed | The command of `validate` failed, and the target is as it was (section 4.2) | `completed` |
 
 The position of each of them is the operation.
 
 Every failure has a code. A machine reports `RCL5006` for a failure that fits no other row, such as a process whose output could not be read to its end.
+
+`fs.read` on a path that does not exist is `RCL5201`, and on a path that it may not read `RCL5202`. A scenario can tell the two apart:
+
+```rcl
+fs.stat "/etc/app.conf" as found
+
+fs.read "/etc/app.conf" as config:
+    when: found.output != null
+
+values:
+    text: config.output ?? ""
+```
 
 A timeout and a cancellation leave the outcome unknown, because the engine cannot say how far the operation got.
 
