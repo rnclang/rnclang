@@ -444,7 +444,7 @@ Prefix
     | "@" "[" ("args" | "using") "]" ":" Fields
     | "@" "[" "notify" "]" ":" Handlers NL
     | "@" "[" "sensitive" "]" ":" Expr NL
-    | "@" "[" (PrefixKey ("." ID)* | ("outputs" | "args" | "using") ("." ID)+) "]" ":" Value
+    | "@" "[" (ArgKey ("." ID)* | ("outputs" | "args" | "using") ("." ID)+) "]" ":" Value
 
 GroupPrefix
     = "@" "[" ("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL
@@ -679,9 +679,6 @@ TID
 
 ArgKey
     = ID - PropertyWord
-
-PrefixKey
-    = ID - (PropertyWord | "as")
 
 VarWord
     = "true" | "false" | "null" | "as" | "not" | "and" | "or"

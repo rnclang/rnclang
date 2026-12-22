@@ -4642,15 +4642,14 @@ The grammar describes the syntax only. The check decides if a construct that the
 
 ## 33.12. Contextual token classes
 
-Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID`, `ArgKey` and `PrefixKey` are the identifiers that may stand in such a place:
+Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID` and `ArgKey` are the identifiers that may stand in such a place:
 
 | Class | Place | Excludes |
 |---|---|---|
 | `ROOT` | The first word of the head of an invocation | The words of `VarWord` and `RootWord` |
 | `VAR` | The first word of a name in an expression | The words of `VarWord` |
 | `TID` | A type | The words of `VarWord` and `TypeWord` |
-| `ArgKey` | The name of an argument in the block or on the line of an invocation, and in `defaults` | The words of `PropertyWord` |
-| `PrefixKey` | The name of an argument in a prefix property (section 39.12) | The words of `PropertyWord`, and `as` |
+| `ArgKey` | The name of an argument in the block or on the line of an invocation, in a prefix property (section 39.12), and in `defaults` | The words of `PropertyWord` |
 
 The grammar lists the words. The lists hold the words of the whole language, also those whose constructs belong to a later part, so that a scenario of this part keeps its meaning when the parts are added.
 
@@ -5013,7 +5012,7 @@ exec "make install" as installation when enabled
 ```
 
 - A prefix property is `@[`, a key, `]`, a colon and a value, on a line of its own before its owner (section 3.6). The key is a key of the block of the owner: a structural property, an argument, a dotted key (S3), or `on failure`. Every part of the key is an identifier. The value has the form that the same key takes in the block: an expression, a block of fields on the line or below it, a block literal, the names of `each`, the handlers of `notify`, a typed `output`, or the steps of a hook.
-- The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, a dot after a structural property whose value is no block of fields such as `@[when.ready]`, and `@[as]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header.
+- The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, and a dot after a structural property whose value is no block of fields such as `@[when.ready]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header. `@[as]` is the argument `as`, as `as:` is in the block and on the line. An owner without that argument is the error `RCL2202` of the check, at `as` (section 12.9). A module cannot declare it (section 33.15, `RCL1205`).
 - An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `title`, `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
 - A case on one line (S10) has no room for a prefix. To give its invocation a prefix property, write the case as a block.
 
@@ -5493,7 +5492,7 @@ The colon after `host` makes it a named property. The primary argument `server` 
 exec "make"
 ```
 
-A token `@` starts only a directive or a prefix property, so neither is read as an expression or a step. Between the brackets, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy` and `outputs` take a block of fields, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. `PrefixKey` excludes the words of `PropertyWord`, so `@[when]` is always the guard, and it excludes `as`, which only the header binds.
+A token `@` starts only a directive or a prefix property, so neither is read as an expression or a step. Between the brackets, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy` and `outputs` take a block of fields, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. The key is an `ArgKey`, which excludes the words of `PropertyWord`, so `@[when]` is always the guard.
 
 ## A.18. The arguments of a directive against an expression
 
