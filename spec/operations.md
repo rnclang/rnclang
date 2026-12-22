@@ -337,7 +337,7 @@ More rules:
 - A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. Hard links of the old file are not kept.
 - A session type that reaches its machine through a shell flushes the new file with `sync`. It promises the flush as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose the file.
 - Every failure comes before the new file takes the place of the target. After a failure the target is as it was before, and no temporary file is left.
-- After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem on standard error. A file system that cannot flush a directory is no problem.
+- After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem as a warning ([tool.md](tool.md), section "What a tool writes"). A file system that cannot flush a directory is no problem.
 
 **validate.** The command checks the new file before it can lock anyone out, as a wrong `sudoers` or `sshd_config` does:
 

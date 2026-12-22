@@ -31,9 +31,9 @@ The format has a version of its own. This is version 1.
 | Field | Value |
 |---|---|
 | `version` | `1` |
-| `event` | `"started"`, `"waiting"`, `"output"`, `"finished"`, `"opening"`, `"closed"`, `"handler"` or `"end"` |
+| `event` | `"started"`, `"waiting"`, `"output"`, `"finished"`, `"opening"`, `"closed"`, `"handler"`, `"warning"` or `"end"` |
 | `time` | When the event happened, in RFC 3339 with the fraction of the second, in UTC. Tests do not compare it |
-| `at` | The position of the head of the step, as `file:line:column`. Absent in `closed` and `end` |
+| `at` | The position of the head of the step, as `file:line:column`. Absent in `closed`, `warning` and `end` |
 
 ## 3. Events of a step
 
@@ -85,7 +85,20 @@ A handler that was notified and did not run is pending ([language.md](language.m
 
 The last event is `end`. It has `status`, `"success"` or `"failed"`, `duration` as a duration literal, and for a failed run `error` with `code`, `message` and `at`. For a failure inside a module, `error` also has `frames`: the module invocations that led to the failure, from the innermost to the one in the entry file, each as `file:line:column`.
 
-## 7. Example
+## 7. Warnings
+
+A tool writes a warning when something goes wrong that does not change the result of the run, such as a record of the run that cannot be written ([tool.md](tool.md), section "The record of a run"). With `--events json`, every warning that the tool writes during the run is an event `warning`.
+
+| Field | Value |
+|---|---|
+| `message` | The text of the warning |
+| `code` | The code of the warning, if it has one. Absent otherwise |
+
+- A warning belongs to no step. It has no `at` and none of the fields of section 3.
+- A warning comes before the event `end`, which stays the last event. A warning that comes up when the run ends, such as an old record that cannot be removed, comes before it.
+- A warning never changes the status of the run.
+
+## 8. Example
 
 The scenario `site.rcl`:
 

@@ -288,6 +288,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 | The text of `message` | Standard error |
 | Progress: the steps with a title and their status, the handlers that did not run, the hosts of an inventory by outcome ([inventory.md](inventory.md), section 7), and a summary at the end | Standard error |
 | The error of a run that failed, and every error of the command line, of the arguments and of the check | Standard error |
+| Warnings, such as a record of the run that cannot be written | Standard error |
 | The output of processes | Nowhere, unless `--verbose` is given |
 | The record of a run | A file in the directory of the records (section "The record of a run") |
 
@@ -295,7 +296,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 - The text of `message` is written with a line feed after it, in the order of the run.
 - The error of a failed run names its code and its position as `file:line:column`. The rest of that line, and the form of the progress, are the choice of the tool.
 - `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive. With `--events json`, the output is in the stream instead, as `output` events ([events.md](events.md), section 3).
-- `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, and the error of a failed run is its last event; no text follows it. [events.md](events.md) defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
+- `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, every warning that the tool writes during the run is an event `warning` ([events.md](events.md), section 7), and the error of a failed run is its last event; no text follows it. [events.md](events.md) defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
 
 ## Dry run
 
@@ -388,7 +389,7 @@ When a run ends, after its last line, the program removes the files of records i
 
 ### A failure to write
 
-If the directory cannot be created, or a line cannot be written, the program writes one warning on standard error, with the path and the reason, and goes on without the record. A file that cannot be removed is a warning too. A warning never changes the exit status. With `--events json` the warning is a line of text between the events.
+If the directory cannot be created, or a line cannot be written, the program writes one warning on standard error, with the path and the reason, and goes on without the record. A file that cannot be removed is a warning too. A warning never changes the exit status. With `--events json` the warning is an event `warning` ([events.md](events.md), section 7).
 
 ### Example
 
