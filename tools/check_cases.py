@@ -9,7 +9,8 @@ error names a code of spec/diagnostics.yaml at a position "line:column".
 For a run case it also checks the status, the keys of the entries of
 "world" and "calls", and the form of "options", "events" and "terminal".
 For a tool case it checks the form of "argv", "argsFile", "args" and
-"status".
+"status". The files of std/ of a check or run case have paths of a
+package below std/, and an error in one of them names it.
 
 Usage: check_cases.py [root]
 """
@@ -27,7 +28,7 @@ STAGES = {
         "error": {"code", "at"},
     },
     "check": {
-        "case": {"name", "source", "files", "contracts", "profile", "target", "ok", "error"},
+        "case": {"name", "source", "files", "std", "contracts", "profile", "target", "ok", "error"},
         "error": {"code", "at", "file"},
     },
     "evaluate": {
@@ -36,7 +37,7 @@ STAGES = {
     },
     "run": {
         "case": {
-            "name", "source", "files", "args", "world", "status", "output", "error",
+            "name", "source", "files", "std", "args", "world", "status", "output", "error",
             "calls", "cancelAt", "machines", "sessions", "dryRun", "earlier", "unknown",
             "secrets", "options", "events", "target", "terminal",
         },
@@ -60,6 +61,8 @@ STAGES = {
     },
 }
 POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
+# A file of std/ of a case: the directory of a package and a path in it.
+STD_FILE = re.compile(r"^[a-z][a-z0-9-]*/([A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+$")
 
 # The keys of the entries of "world" and "calls" of a run case.
 WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
@@ -77,7 +80,8 @@ DIRECTIVE = re.compile(r"^[ \t]*@(unit\.)?build\b", re.MULTILINE)
 def target_errors(case):
     """Return the errors of the build target of a case. A case whose source
     selects by the target must name one."""
-    texts = [case.get("source")] + list((case.get("files") or {}).values())
+    texts = ([case.get("source")] + list((case.get("files") or {}).values())
+             + list((case.get("std") or {}).values()))
     selects = any(isinstance(text, str) and DIRECTIVE.search(text) for text in texts)
     if "target" not in case:
         return ["a case that uses @build or @unit.build has a target"] if selects else []
@@ -375,6 +379,26 @@ def check_tests(case):
     return errors
 
 
+def std_errors(case):
+    """Return the errors of the files of std/ of a case. A package of the
+    case does not take the name prelude, and an error in such a file names
+    it as std/ and its path."""
+    std = case.get("std", {})
+    if not isinstance(std, dict) or not all(
+            isinstance(name, str) and STD_FILE.fullmatch(name) and isinstance(text, str)
+            for name, text in std.items()):
+        return ["std must map paths below std/, such as fixture/package.yaml, to texts"]
+    errors = [f"std: {name} is in a package of the specification"
+              for name in std if name.split("/")[0] == "prelude"]
+    error = case.get("error")
+    file = error.get("file") if isinstance(error, dict) else None
+    files = case.get("files") or {}
+    if (isinstance(file, str) and file.startswith("std/") and file not in files
+            and file.removeprefix("std/") not in std):
+        errors.append(f"the file {file} of the error is not in files or in std")
+    return errors
+
+
 def check_case(stage, case, codes):
     """Return the errors of one case."""
     errors = []
@@ -405,6 +429,8 @@ def check_case(stage, case, codes):
         errors.append("ok must be true")
     if stage == "run":
         errors.extend(check_run(case, codes))
+    if stage in ("check", "run"):
+        errors.extend(std_errors(case))
     if stage in ("check", "evaluate", "run", "lint"):
         errors.extend(target_errors(case))
     if stage == "lint":

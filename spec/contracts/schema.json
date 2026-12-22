@@ -136,7 +136,8 @@
         "literal": {"enum": ["command", "script"]},
         "utf8": {"const": true},
         "single": {"type": "boolean"},
-        "deprecated": {"type": "boolean"}
+        "deprecated": {"type": "boolean"},
+        "std": {"const": true}
       },
       "if": {"required": ["utf8"]},
       "then": {"properties": {"type": {"const": "bytes"}}},

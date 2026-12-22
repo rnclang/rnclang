@@ -2583,7 +2583,7 @@ A module is entered when the guard of the invocation is true and its arguments a
 | A step of the module | `failed`, with the outcome of the table above | The place of that failure, in the file of the module |
 | The output of the module, or of the invocation | `failed`, `completed` | The expression, in the file where it stands |
 
-A failure inside a module is a failure of the invocation. Without a policy that says otherwise, it ends the run of the caller too. `fail` in a module fails the invocation with `RCL5001` and its text.
+A failure inside a module is a failure of the invocation. Without a policy that says otherwise, it ends the run of the caller too. `fail` in a module fails the invocation with `RCL5001` and its text. In a module of `std/`, `fail` can give another code ([operations.md](operations.md), section 5).
 
 The error of a run names the file and the position where the failure happened. It also lists the invocations that led there, from the innermost to the entry file ([events.md](events.md), section 6). The position of an invocation is its first word.
 
@@ -2629,7 +2629,7 @@ The module is the contract of the operation. No contract file is written:
 | The documentation | The documentation comments of the module (section 3.4) |
 | The sinks | A parameter is a public sink, and a secret of the module is a protected one (section 24.4) |
 
-The checker binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of a contract.
+The checker binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of a contract. It checks nothing else about the values of the arguments. The module tests what its operation does not accept when it runs, and fails with `fail` and the code that the specification of the operation names ([operations.md](operations.md), section 5).
 
 To the scenario it is one operation:
 

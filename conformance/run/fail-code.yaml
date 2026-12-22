@@ -1,0 +1,83 @@
+# An operation of std/ that fails with the code of fail (operations.md,
+# section 5). The package std/fixture of a case stands for a standard
+# package. Its failure stands at the invocation, without file and frames.
+cases:
+  - name: an operation of std fails with the code of fail
+    source: |
+      import "std/fixture"
+
+      fixture.name "-rf"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: "RCL4005"
+            when: startsWith(name, "-")
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1", message: "A name that starts with - is an option: -rf"}
+    calls:
+      - operation: fixture.name
+        args: {name: "-rf"}
+
+  - name: the error of fail with a code has the name of the code
+    source: |
+      import "std/fixture"
+
+      fixture.name "-rf" as checked:
+          policy.allowFail: true
+
+      output: [checked.error.code, checked.error.name, checked.error.message, checked.outcome, checked.changed]
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: "RCL4005"
+            when: startsWith(name, "-")
+    world: []
+    status: success
+    output: ["RCL4005", "InvalidArgument", "A name that starts with - is an option: -rf", "completed", false]
+    calls:
+      - operation: fixture.name
+        args: {name: "-rf"}
+
+  - name: an operation of std whose fail is skipped succeeds
+    source: |
+      import "std/fixture"
+
+      fixture.name "nginx" as checked
+
+      output: checked.changed
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: "RCL4005"
+            when: startsWith(name, "-")
+    world: []
+    status: success
+    output: false
+    calls:
+      - operation: fixture.name
+        args: {name: "nginx"}

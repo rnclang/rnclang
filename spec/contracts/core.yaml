@@ -482,7 +482,8 @@ commands:
       planning: true
       reconciliation: true
 
-  # Ends the step with RCL5001 and the supplied message.
+  # Ends the step with RCL5001 and the supplied message. A module of std/
+  # can give another code (operations.md, section 5).
   fail:
     primary: text
     changed: false
@@ -491,6 +492,10 @@ commands:
       text:
         type: string
         required: true
+
+      code:
+        type: string
+        std: true
 
     capabilities:
       planning: true

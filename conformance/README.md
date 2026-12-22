@@ -53,6 +53,7 @@ its own choice.
 | `contracts` | Contract documents in addition to those of the specification |
 | `profile` | A profile, for a case about `RCL2104`. Without it, the profile of the target |
 | `target` | The build target: a mapping with `os` and `arch` (language.md, section 40.3). A case that uses `@build` or `@unit.build` has one. A case without it has the same result for every target |
+| `std` | Files of standard packages for the case, by their paths below `std/`, such as `fixture/package.yaml`. They are files of `std/` (language.md, section 13.16) and stand beside the packages of the specification, under a name that the specification does not use. An error in such a file has `file` with the path below the root, such as `std/fixture/check.rcl` |
 | `ok` | `true` if the source must be accepted |
 | `error` | As above, and `file` if the error is not in `main.rcl`. Its position depends on no order of work: see [language.md](../spec/language.md), section 29.7 |
 
@@ -76,7 +77,7 @@ A run case replaces the machines with a script.
 
 | Field | Meaning |
 |---|---|
-| `name`, `source`, `files`, `args`, `target` | As above |
+| `name`, `source`, `files`, `std`, `args`, `target` | As above |
 | `world` | The script: a list of entries, each for one operation on a machine |
 | `status` | The expected status of the run: `success` or `failed`; `refused` for a resumed run whose record cannot be used |
 | `output` | The expected output of the scenario, in the notation of values.md, section 16 |
