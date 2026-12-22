@@ -423,7 +423,7 @@ A value is 16 bytes: a tag word and a payload word. Generated code treats it as 
 i32 thunk(ptr ctx, ptr frame, ptr out)
 ```
 
-- `frame` holds the variables that are visible: parameters, values, results, the names of `each`. The runtime owns frames. The generator gives every variable a depth and a slot, and `rcl_frame_get(frame, depth, slot)` returns a pointer to it. The depth counts outward from the frame that the function received: 0 is that frame, 1 is the frame around it. The frame of a module invocation has no frame around it.
+- `frame` holds the variables that are visible: parameters, values, results, the names of `each`. The runtime owns frames. The generator gives every variable a depth and a slot, and `rcl_frame_get(frame, depth, slot)` returns a pointer to it. The depth counts outward from the frame that the function received: 0 is that frame, 1 is the frame around it. The frame of a module invocation has no frame around it. Section 5.8 says which frames there are.
 - `out` receives the result.
 - The return value is a status: 0 for a value, 1 for an error, 2 for unknown.
 
@@ -463,7 +463,7 @@ The first tables were written for slice 1, in `docs/abi.md` of the runtime: `rcl
 | An operation is a data symbol. Generated code takes its address and never reads it | What the symbol holds is the business of the runtime |
 | An argument of a step is named by its contract name, not by an index | An index would bind the generator to the order of one runtime |
 | A table holds no text that the runtime has to parse as source. The type of a parameter is a pointer to a type description: its kind and the descriptions of its parts. The text of the type is a second field, for the help text only. From milestone 2 | A type can be a name that the scenario declares, such as a record. The runtime has no declarations, and a parser of types in it would be a second reader of the language |
-| The optional parts of a step are a list of properties, each with a key, a position and a function: guard, title, output, the policies, `each`. `abi.json` gives the keys. From milestone 3 | A row with one word for every optional part grows with every milestone, and most steps have one or two parts |
+| The optional parts of a step are a list of properties, each with a key, a position, and a function, a sequence or both: guard, title, output, the policies, `each`, the steps of a group, the hooks, the cases of a `match` step, `notify` (section 5.8). `abi.json` gives the keys. From milestone 3 | A row with one word for every optional part grows with every milestone, and most steps have one or two parts |
 | The runtime can turn the tables into structures of its own when the program starts. It does this once for each sequence, by its address, and it evaluates nothing while it does | A module that is invoked in ten places is one table |
 | The first element of the arguments reaches the usage line as it is | Section 3.3: `runcil run` passes `runcil run <path>` there |
 
@@ -495,6 +495,24 @@ Rejected:
 | Spreading in generated code | A loop in IR for the one place that needs it. Loops over collections are in the runtime (section 4.2) |
 | A map constructor with keys as text constants | A key is an expression, so it is a value |
 | A map constructor that cannot fail, with a winner among equal keys | An entry would be lost without a word |
+
+### 5.8. Sequences inside a step
+
+A group, a hook, a case of a `match` step, a handler and a module hold sequences of steps. [runtime.md](runtime.md), section 13, is the design: the declarations of the tables, what the generator writes for each construct, and the options that were rejected. For the interface it decides this:
+
+| Part | Decision |
+|---|---|
+| A sequence | A table, `rcl_seq`: the slots of its frame, its steps, its handlers and its output |
+| Where a step names a sequence | In its list of properties. A row of `rcl_prop` holds a function, a sequence, or both |
+| A handler | A row of its sequence. `notify` names it by the address of the sequence table of the handler |
+| A module | A table, `rcl_module`. A step of the kind `invocation` names it in the place of an operation |
+| Frames | One for each run of a sequence, with the names that the sequence binds. One of three slots for each execution of a step, with the names of `each` and with `result`. Every expression of a step receives the frame of the step |
+| `abi.json` | The new tables, kinds and keys. `results`, the layouts of the results that belong to no operation. `step_frame`, the slots of the frame of a step |
+| Functions | None is added |
+
+- The rule for frames changes what a function of a step receives, so a generator for the interface before it does not fit. Every other change adds a table, a kind, a key or an optional field.
+- The number of the interface stays 1, by the rule of section 5.6.
+- None of this reaches the plan. A slot and a frame are details of this backend ([backends.md](backends.md)).
 
 ## 6. Where the LLVM toolchain comes from
 
