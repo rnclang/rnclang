@@ -1,0 +1,61 @@
+# The arguments and outputs of the operations on files (operations.md,
+# section 4; contracts/core.yaml).
+cases:
+  - name: mode of a file outside its limits
+    source: |
+      file "/a":
+          content: ""
+          mode: 0o10000
+    error: {code: RCL4005, at: "3:11"}
+
+  - name: mode of a directory outside its limits
+    source: |
+      directory "/a":
+          mode: 0o1777
+    error: {code: RCL4005, at: "2:11"}
+
+  - name: state outside its values
+    source: |
+      file "/a":
+          state: "link"
+    error: {code: RCL4005, at: "2:12"}
+
+  - name: empty path of fs.read
+    source: |
+      fs.read ""
+    error: {code: RCL4005, at: "1:9"}
+
+  - name: content of another type
+    source: |
+      file "/a":
+          content: 5
+    error: {code: RCL2301, at: "2:14"}
+
+  - name: validate is a command line
+    source: |
+      file "/etc/sudoers.d/app":
+          content: "app ALL=(root) ALL\n"
+          validate: "visudo -cf"
+    ok: true
+
+  - name: entry of the file system
+    source: |
+      fs.stat "/a" as a
+
+      values:
+          size: a.output.size if a.output != null else 0
+    ok: true
+
+  - name: bytes of a file
+    source: |
+      fs.bytes "/a" as a:
+          limit: 4096
+
+      values:
+          size: len(a.output)
+    ok: true
+
+  - name: link needs a target
+    source: |
+      link "/usr/local/bin/app"
+    error: {code: RCL2203, at: "1:1"}

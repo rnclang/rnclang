@@ -93,9 +93,9 @@ An entry of `world`:
 | Key | Meaning |
 |---|---|
 | `machine` | `local` for the machine that runs the engine, or the name of a machine of `machines` |
-| `operation` | An operation of `host`: `exec`, `fs.read`, `file`, `fs.stat` or `fs.list`; `fs.open`, the read of a stream from a file of the machine; or a network operation by its name, such as `http.get` (network.md) |
+| `operation` | An operation of `host`: `exec`, `fs.read`, `fs.bytes`, `file`, `directory`, `link`, `fs.stat` or `fs.list`; `fs.open`, the read of a stream from a file of the machine; or a network operation by its name, such as `http.get` (network.md) |
 | `args` | Arguments that the operation must have, in the notation of values.md, section 16. An argument that is not listed is not compared |
-| `result` | The result fields that the machine returns: `exitCode`, `stdout` and `stderr` for `exec`; `output` for `fs.read`, `fs.stat` and `fs.list`; `changed` for `file`; `content` for `fs.open`, a string or `bytes`; for a network operation, see below |
+| `result` | The result fields that the machine returns: `exitCode`, `stdout` and `stderr` for `exec`; `output` for `fs.read`, `fs.bytes`, `fs.stat` and `fs.list`; `changed` for `file`, `directory` and `link`; `content` for `fs.open`, a string or `bytes`; for a network operation, see below |
 | `failure` | The failure that the machine reports: `code`, and optionally `message`. It can stand next to `result`, for a process that was ended by a signal, and for `fs.open`, whose read then fails after the content |
 | `duration` | How long the operation takes on the clock of the case. Without it, no time |
 

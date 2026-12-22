@@ -2,8 +2,6 @@
 
 # Repetition, groups, selection, policies, hooks and cancellation
 # (execution.md)
-# A comment before a case names the construct of a later part that the
-# case needs.
 cases:
   - name: each with an index
     source: |
@@ -1757,7 +1755,6 @@ cases:
         args: {text: "in time"}
       - operation: sleep
         args: {duration: {"$duration": "20s"}}
-  # Needs file, a later part (operations.md, section 4).
   - name: unknown try before a try that changes nothing
     source: |
       file "/a" as x:

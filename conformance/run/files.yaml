@@ -1,0 +1,817 @@
+# The operations on files (operations.md, section 4). The scripted machine
+# answers each operation; the cases show what reaches it and what the
+# engine makes of its answer.
+cases:
+  # 4. The rules for all of them.
+  - name: a path that the system does not allow is a failure without a change
+    source: |
+      file "/etc/shadow" as conf:
+          content: "x"
+          policy.allowFail: true
+
+      output: [conf.error.code, conf.outcome, conf.changed]
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/shadow", content: "x"}
+        failure: {code: RCL5202}
+    status: success
+    output: ["RCL5202", "completed", false]
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/shadow", content: "x"}
+
+  - name: an owner that the machine does not know
+    source: |
+      file "/etc/app.conf":
+          content: "x"
+          owner: "nobody-here"
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "x", owner: "nobody-here"}
+        failure: {code: RCL5204}
+    status: failed
+    error: {code: RCL5204, at: "1:1"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "x", owner: "nobody-here"}
+
+  # 4.1. fs.read
+  - name: fs.read returns the text of a file
+    source: |
+      fs.read "/etc/app.conf" as conf
+
+      output: [conf.output, conf.changed]
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+        result: {output: "port=8080\n"}
+    status: success
+    output: ["port=8080\n", false]
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+
+  - name: fs.read of a path that nothing has
+    source: |
+      fs.read "/nope"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/nope"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/nope"}
+
+  - name: fs.read of a directory
+    source: |
+      fs.read "/etc"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc"}
+
+  - name: fs.read of a file that is not text
+    source: |
+      fs.read "/bin/ls"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/bin/ls"}
+        failure: {code: RCL5205}
+    status: failed
+    error: {code: RCL5205, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/bin/ls"}
+
+  # 4.2. file
+  - name: file with the same content changes nothing
+    source: |
+      file "/etc/app.conf" as conf:
+          content: "port=8080\n"
+
+      output: conf.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=8080\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=8080\n"}
+
+  - name: file writes text that it computed from a read
+    source: |
+      fs.read "/etc/app.conf" as old
+
+      file "/etc/app.conf" as new:
+          content: replace(old.output, "8080", "9090")
+
+      output: new.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+        result: {output: "port=8080\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=9090\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=9090\n"}
+
+  - name: file writes bytes as they are
+    source: |
+      file "/opt/app/key.bin" as key:
+          content: hex.decode("00ff10")
+          mode: 0o600
+
+      output: key.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/opt/app/key.bin", content: {"$bytes": "AP8Q"}, mode: 384}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/opt/app/key.bin", content: {"$bytes": "AP8Q"}, mode: 384}
+
+  - name: file sets the owner, the group and the mode of a file without content
+    source: |
+      file "/etc/app.key" as key:
+          owner: "app"
+          group: "0"
+          mode: 0o640
+
+      output: key.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.key", owner: "app", group: "0", mode: 416, state: "present"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.key", owner: "app", group: "0", mode: 416}
+
+  - name: file without content on a path that nothing has
+    source: |
+      file "/etc/app.key":
+          mode: 0o600
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.key", mode: 384}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.key", mode: 384}
+
+  - name: file in a directory that does not exist
+    source: |
+      file "/opt/none/app.conf":
+          content: "x"
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/opt/none/app.conf", content: "x"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/opt/none/app.conf", content: "x"}
+
+  - name: file on a directory
+    source: |
+      file "/etc":
+          content: "x"
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc", content: "x"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc", content: "x"}
+
+  - name: file removes a file
+    source: |
+      file "/tmp/app.lock" as lock:
+          state: "absent"
+
+      output: lock.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/tmp/app.lock", state: "absent"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/tmp/app.lock", state: "absent"}
+
+  - name: file that is absent already
+    source: |
+      file "/tmp/app.lock" as lock:
+          state: "absent"
+
+      output: lock.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/tmp/app.lock", state: "absent"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/tmp/app.lock", state: "absent"}
+
+  - name: file absent on a directory
+    source: |
+      file "/tmp/cache":
+          state: "absent"
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/tmp/cache", state: "absent"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/tmp/cache", state: "absent"}
+
+  - name: file absent with content fails before it starts
+    source: |
+      file "/tmp/app.lock":
+          state: "absent"
+          content: "x"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/tmp/app.lock", state: "absent", content: "x"}
+
+  - name: validate without content fails before it starts
+    source: |
+      file "/etc/sudoers.d/app":
+          mode: 0o440
+          validate: "visudo -cf"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", mode: 288, validate: ["visudo", "-cf"]}
+
+  - name: validate accepts the new file
+    source: |
+      file "/etc/sudoers.d/app" as rules:
+          content: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n"
+          mode: 0o440
+          validate: "visudo -cf"
+
+      output: rules.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", content: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n", mode: 288, validate: ["visudo", "-cf"]}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", mode: 288, validate: ["visudo", "-cf"]}
+
+  - name: a failed validation leaves the target as it was
+    source: |
+      file "/etc/sudoers.d/app" as rules:
+          content: "app ALL=(root\n"
+          validate: ["visudo", "-cf"]
+          policy.allowFail: true
+
+      fs.read "/etc/sudoers.d/app" as now
+
+      output: [rules.error.code, rules.changed, now.output]
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", content: "app ALL=(root\n", validate: ["visudo", "-cf"]}
+        failure: {code: RCL5206, message: "visudo: syntax error near line 1"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sudoers.d/app"}
+        result: {output: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n"}
+    status: success
+    output: ["RCL5206", false, "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n"]
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", validate: ["visudo", "-cf"]}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sudoers.d/app"}
+
+  - name: a dry run of file with validate runs no command
+    dryRun: true
+    source: |
+      file "/etc/sudoers.d/app" as rules:
+          content: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n"
+          validate: "visudo -cf"
+
+      output: rules.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sudoers.d/app"}
+        result: {output: {name: "app", path: "/etc/sudoers.d/app", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 288}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sudoers.d/app"}
+        result: {output: "app ALL=(root) ALL\n"}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", validate: ["visudo", "-cf"]}
+        state: planned
+        changed: true
+        diff: {before: "app ALL=(root) ALL\n", after: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n"}
+
+  # 4.3. fs.stat
+  - name: fs.stat describes what a path names
+    source: |
+      fs.stat "/opt/app" as found
+
+      output: [found.output.kind, found.output.permissions, found.changed]
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app"}
+        result: {output: {name: "app", path: "/opt/app", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: success
+    output: ["directory", 493, false]
+    calls:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app"}
+
+  - name: fs.stat of a path that nothing has
+    source: |
+      fs.stat "/etc/app.conf" as found
+
+      fs.read "/etc/app.conf" as config:
+          when: found.output != null
+
+      output: config.output ?? "none"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: null}
+    status: success
+    output: "none"
+    calls:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+
+  # 4.4. fs.list
+  - name: fs.list returns the entries of a directory
+    source: |
+      fs.list "/var/log" as logs:
+          kind: "file"
+
+      outputs:
+          count: len(logs.output)
+          first: logs.output[0].name
+    world:
+      - machine: local
+        operation: fs.list
+        args: {path: "/var/log", kind: "file"}
+        result: {output: [{name: "a.log", path: "/var/log/a.log", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}, {name: "b.log", path: "/var/log/b.log", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}]}
+    status: success
+    output: {count: 2, first: "a.log"}
+    calls:
+      - machine: local
+        operation: fs.list
+        args: {path: "/var/log", kind: "file"}
+
+  - name: fs.list of a path that nothing has
+    source: |
+      fs.list "/opt/releases"
+    world:
+      - machine: local
+        operation: fs.list
+        args: {path: "/opt/releases"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.list
+        args: {path: "/opt/releases"}
+
+  - name: fs.list of a file
+    source: |
+      fs.list "/etc/hosts"
+    world:
+      - machine: local
+        operation: fs.list
+        args: {path: "/etc/hosts"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.list
+        args: {path: "/etc/hosts"}
+
+  - name: fs.list of a directory with a name that is not text
+    source: |
+      fs.list "/srv/upload"
+    world:
+      - machine: local
+        operation: fs.list
+        args: {path: "/srv/upload"}
+        failure: {code: RCL5205}
+    status: failed
+    error: {code: RCL5205, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.list
+        args: {path: "/srv/upload"}
+
+  # 4.6. fs.bytes
+  - name: fs.bytes returns the bytes of a file below the default limit
+    source: |
+      fs.bytes "/etc/app/key.bin" as key
+
+      output: [key.output, key.changed]
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/etc/app/key.bin", limit: 1048576}
+        result: {output: {"$bytes": "AP8Q"}}
+    status: success
+    output: [{"$bytes": "AP8Q"}, false]
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/etc/app/key.bin", limit: 1048576}
+
+  - name: fs.bytes of a file above its limit
+    source: |
+      fs.bytes "/var/log/app.log":
+          limit: 4
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/var/log/app.log", limit: 4}
+        failure: {code: RCL5008}
+    status: failed
+    error: {code: RCL5008, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/var/log/app.log", limit: 4}
+
+  - name: fs.bytes of a path that nothing has
+    source: |
+      fs.bytes "/nope"
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/nope"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/nope"}
+
+  - name: fs.bytes of a directory
+    source: |
+      fs.bytes "/etc"
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/etc"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/etc"}
+
+  # 4.7. directory
+  - name: directory creates a directory
+    source: |
+      directory "/var/lib/app" as data:
+          owner: "app"
+          mode: 0o750
+
+      output: data.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/var/lib/app", owner: "app", mode: 488, state: "present"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/var/lib/app", owner: "app", mode: 488}
+
+  - name: directory that has its owner, group and mode
+    source: |
+      directory "/var/lib/app" as data:
+          owner: "app"
+          group: "app"
+          mode: 0o750
+
+      output: data.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/var/lib/app", owner: "app", group: "app", mode: 488}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/var/lib/app", owner: "app", group: "app", mode: 488}
+
+  - name: directory with another mode
+    source: |
+      directory "/var/lib/app" as data:
+          mode: 0o700
+
+      output: data.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/var/lib/app", mode: 448}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/var/lib/app", mode: 448}
+
+  - name: directory where a link is
+    source: |
+      directory "/opt/app/current"
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/app/current"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/app/current"}
+
+  - name: directory below a file
+    source: |
+      directory "/etc/hosts/app"
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/etc/hosts/app"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/etc/hosts/app"}
+
+  - name: directory removes an empty directory
+    source: |
+      directory "/opt/old" as old:
+          state: "absent"
+
+      output: old.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+
+  - name: directory that is absent already
+    source: |
+      directory "/opt/old" as old:
+          state: "absent"
+
+      output: old.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+
+  - name: directory that is not empty is not removed
+    source: |
+      directory "/opt/old":
+          state: "absent"
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+        failure: {code: RCL5204}
+    status: failed
+    error: {code: RCL5204, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+
+  - name: directory absent on a file
+    source: |
+      directory "/opt/old":
+          state: "absent"
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent"}
+
+  - name: directory absent with a mode fails before it starts
+    source: |
+      directory "/opt/old":
+          state: "absent"
+          mode: 0o755
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/old", state: "absent", mode: 493}
+
+  # 4.8. link
+  - name: link makes a symbolic link
+    source: |
+      link "/usr/local/bin/app" as bin:
+          to: "/opt/app/bin/app"
+
+      output: bin.changed
+    world:
+      - machine: local
+        operation: link
+        args: {path: "/usr/local/bin/app", to: "/opt/app/bin/app"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: link
+        args: {path: "/usr/local/bin/app", to: "/opt/app/bin/app"}
+
+  - name: link that points to its target already
+    source: |
+      link "/usr/local/bin/app" as bin:
+          to: "/opt/app/bin/app"
+
+      output: bin.changed
+    world:
+      - machine: local
+        operation: link
+        args: {path: "/usr/local/bin/app", to: "/opt/app/bin/app"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: link
+        args: {path: "/usr/local/bin/app", to: "/opt/app/bin/app"}
+
+  - name: link that points elsewhere is replaced
+    source: |
+      param release: string
+
+      link "/opt/app/current" as current:
+          to: "releases/$release"
+
+      output: current.changed
+    args: {"release": "2026.12.1"}
+    world:
+      - machine: local
+        operation: link
+        args: {path: "/opt/app/current", to: "releases/2026.12.1"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: link
+        args: {path: "/opt/app/current", to: "releases/2026.12.1"}
+
+  - name: link where a file is
+    source: |
+      link "/usr/local/bin/app":
+          to: "/opt/app/bin/app"
+    world:
+      - machine: local
+        operation: link
+        args: {path: "/usr/local/bin/app", to: "/opt/app/bin/app"}
+        failure: {code: RCL5203}
+    status: failed
+    error: {code: RCL5203, at: "1:1"}
+    calls:
+      - machine: local
+        operation: link
+        args: {path: "/usr/local/bin/app", to: "/opt/app/bin/app"}
+
+  - name: link in a directory that does not exist
+    source: |
+      link "/opt/none/current":
+          to: "/opt/app"
+    world:
+      - machine: local
+        operation: link
+        args: {path: "/opt/none/current", to: "/opt/app"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - machine: local
+        operation: link
+        args: {path: "/opt/none/current", to: "/opt/app"}

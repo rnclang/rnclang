@@ -4,7 +4,8 @@
 # operations.md defines what the operations do, what their results hold and
 # how they fail. Every result also has the common fields of operations.md,
 # section 1.
-# The host operations share the process rules of operations.md, section 3.
+# The process operations of host share the rules of operations.md, section
+# 3, and its operations on files those of section 4.
 
 contract: 1
 name: core
@@ -20,8 +21,25 @@ types:
       message:
         type: string
 
+  # An entry of the file system (operations.md, sections 4.3 and 4.4).
+  FileInfo:
+    fields:
+      name:
+        type: string
+      path:
+        type: string
+      kind:
+        type: string
+        enum: [file, directory, link, other]
+      size:
+        type: int
+      modified:
+        type: datetime
+      permissions:
+        type: int
+
 interfaces:
-  # A machine that runs processes.
+  # A machine that runs processes and holds files.
   host:
     default: local
 
@@ -201,6 +219,186 @@ interfaces:
         capabilities:
           cancellation: true
           planning: true
+          reconciliation: true
+
+      # The content of a file as text (operations.md, section 4.1).
+      fs.read:
+        primary: path
+        changed: false
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+        result:
+          output:
+            type: string
+
+        capabilities:
+          planning: true
+          reconciliation: true
+
+      # The content, owner, group and mode of a file, or its absence
+      # (operations.md, section 4.2).
+      file:
+        primary: path
+        changed: computed
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+          content:
+            type: bytes
+            utf8: true
+            sensitive: accept
+
+          owner:                # a name, or an ID in decimal digits
+            type: string
+
+          group:                # a name, or an ID in decimal digits
+            type: string
+
+          mode:
+            type: int
+            minimum: 0
+            maximum: 4095       # 0o7777
+
+          state:
+            type: string
+            default: present
+            enum: [present, absent]
+
+          validate:             # gets the path of the new file as its last argument
+            type: list[string]
+            minItems: 1
+            sensitive: expose
+            literal: command    # a string literal is a command line
+
+          backup:               # a path for a copy of the old content
+            type: string
+
+        capabilities:
+          planning: true
+          application: true
+          reconciliation: true
+          diff: true
+
+      # What a path names (operations.md, section 4.3).
+      fs.stat:
+        primary: path
+        changed: false
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+        result:
+          output:
+            type: FileInfo?     # null if nothing has this path
+
+        capabilities:
+          planning: true
+          reconciliation: true
+
+      # The entries of a directory (operations.md, section 4.4).
+      fs.list:
+        primary: path
+        changed: false
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+          kind:
+            type: string
+            enum: [file, directory, link, other]
+
+        result:
+          output:
+            type: list[FileInfo]
+
+        capabilities:
+          planning: true
+          reconciliation: true
+
+      # The content of a file as bytes, up to a limit (operations.md,
+      # section 4.6).
+      fs.bytes:
+        primary: path
+        changed: false
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+          limit:
+            type: int
+            default: 1048576
+            minimum: 0
+
+        result:
+          output:
+            type: bytes
+
+        capabilities:
+          planning: true
+          reconciliation: true
+
+      # A directory with an owner, a group and a mode, or its absence
+      # (operations.md, section 4.7).
+      directory:
+        primary: path
+        changed: computed
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+          owner:                # a name, or an ID in decimal digits
+            type: string
+
+          group:                # a name, or an ID in decimal digits
+            type: string
+
+          mode:
+            type: int
+            minimum: 0
+            maximum: 511        # 0o777
+
+          state:
+            type: string
+            default: present
+            enum: [present, absent]
+
+        capabilities:
+          planning: true
+          application: true
+          reconciliation: true
+
+      # A symbolic link (operations.md, section 4.8).
+      link:
+        primary: path
+        changed: computed
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+          to:
+            type: string
+            required: true
+
+        capabilities:
+          planning: true
+          application: true
           reconciliation: true
 
 sessions:

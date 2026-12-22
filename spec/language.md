@@ -14,7 +14,7 @@ The numbers of chapters and sections follow the GDX specification that Runcil co
 
 A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: packages, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: packages, sessions, secrets, streams, and operations such as `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 

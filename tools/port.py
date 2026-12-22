@@ -93,7 +93,6 @@ RENAMES = [
     (r"\breadfile\b", "fs.read"),
     (r"\bhttp\.download\b", "net.download"),
     (r"\bhttp\.upload\b", "net.upload"),
-    (r"`permissions`", "`mode`"),
 ]
 
 # Nothing of these names may be left in a moved file.
@@ -478,6 +477,21 @@ def edit_diagnostics(text, read):
         "    the name of the second parameter; for the other causes, the name of the\n"
         "    parameter\n",
     )
+    # validate of file (design/spec-review.md, section 5.7).
+    text = replace(
+        text,
+        "  title: The content of a file, or a file name, is not valid UTF-8\n"
+        "  at: the operation\n",
+        "  title: The content of a file, or a file name, is not valid UTF-8\n"
+        "  at: the operation\n"
+        "\n"
+        "GDX5206:\n"
+        "  name: ValidationFailed\n"
+        "  title: >-\n"
+        "    The command of \"validate\" did not accept a new file, or could not be\n"
+        "    run; the file did not take the place of the target\n"
+        "  at: the operation\n",
+    )
     text += (
         "\n"
         "# ---------------------------------------------------------------------------\n"
@@ -535,6 +549,306 @@ A missing program, a failure to start, a signal, a timeout and a cancellation ar
 
 """
 
+# Files (operations.md, section 4), by design/spec-review.md, sections 5.2
+# and 5.7: file has an owner, a group, a state and validate, and a new file
+# is private until it has its owner, its group and its mode. directory and
+# link are operations of host, and fs.bytes reads bytes.
+FILES_INTRO = """\
+# 4. Files
+
+The operations of this chapter belong to the interface `host`. They work on the files of the machine of their session. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+
+These rules hold for all of them:
+
+- A path, or a directory on the way to it, that the system does not allow the operation on is the failure `GDX5202`.
+- A failure of the file system that the table of an operation does not name is `GDX5204`.
+- A failure has the outcome `completed`. `changed` is `false`, unless a change was made before the failure: then it is `true`.
+- An owner or a group is a name, or an ID in decimal digits. A text of decimal digits is always an ID, also if a user or a group has it as its name. A name that the machine does not know is `GDX5204`, and nothing is changed.
+
+"""
+
+FS_READ_TABLE = """\
+| The path | Result |
+|---|---|
+| A regular file with text, or a link to one | `success`, with the text as the output |
+| Nothing, or a link to nothing | `GDX5201` |
+| A directory or another kind of entry | `GDX5203` |
+| A file whose content is not valid UTF-8 | `GDX5205` |
+
+"""
+
+FILE_RULES = """\
+`file` makes a file have the given content, owner, group and mode, or makes it absent. It writes only if something differs.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `content` | `bytes`, or a `string` that is written as UTF-8 | The content stays as it is | The content of the file |
+| `owner` | `string` | Rule 5 | The user that owns the file |
+| `group` | `string` | Rule 5 | The group of the file |
+| `mode` | `int` | Rule 5 | The permission bits, from 0 to `0o7777` (`GDX4005`) |
+| `state` | `string` | `"present"` | `"present"`: the file exists. `"absent"`: nothing has the path |
+| `validate` | `list[string]` | No check | A command that checks the new file before it takes the place of the target. It is written like `cmd` of `exec` |
+| `backup` | `string` | No copy | A path for a copy of the old content |
+
+**A file that is present.** With `state: "present"` and `content`:
+
+1. If the path is a symbolic link, the file that the link points to is the target, and the link stays. A link to nothing is treated as a new file at the place it points to.
+2. The directory of the target must exist. `file` creates no directories (`GDX5201`).
+3. If the target exists, it must be a regular file. A directory or another kind is `GDX5203`.
+4. The content is `content`: a `string` encoded as UTF-8, or `bytes` as they are. Nothing is added or changed, also no line end.
+5. The owner, the group and the mode are those of the arguments. One that is not given is that of the existing file. A new file belongs to the user of the session and has the group that the system gives a new file in its directory. Its mode is `0o644`, or `0o600` if its content is sensitive (gdx.md, section 24.4). The mode does not depend on the file mode mask of the engine.
+6. If the target exists with this content, owner, group and mode, nothing is written. `changed` is `false`.
+7. If only the owner, the group or the mode differ, they are set on the target: the owner and the group first, then the mode. `changed` is `true`.
+8. Otherwise the operation writes a new file, which takes the place of the target. `changed` is `true`.
+
+The new file of rule 8 is made in this order:
+
+1. It is created in the directory of the target, so that only the user of the session can read and write it.
+2. It gets the content.
+3. It gets the owner and the group.
+4. It gets the mode.
+5. On a machine with SELinux, it gets the label of the file that it replaces.
+6. `validate` checks it, if the argument is given.
+7. It is flushed to permanent storage.
+8. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
+
+A new file gets its group from its directory or from the user. With its final mode from the first moment, such as `0o640`, that group could read the content before the requested group is set. So the mode comes after the owner and the group. It comes after them for a second reason too: a change of the owner clears the set-user-ID and set-group-ID bits.
+
+**Without content.** With `state: "present"` and without `content`, the operation sets the owner, the group and the mode of a file that exists, as rule 7 says. Rules 1 and 3 hold. If nothing has the path, the operation fails with `GDX5201`. Without `owner`, `group` and `mode` it only checks that the file exists, and `changed` is `false`.
+
+**A file that is absent.** With `state: "absent"`:
+
+- A regular file or a symbolic link at the path is removed, and `changed` is `true`. A link is removed itself: the file that it points to stays.
+- If nothing has the path, `changed` is `false`.
+- A directory or another kind of entry is `GDX5203`.
+
+These invocations fail with `GDX4005` before the operation starts, at the operation. The test is made when the operation is about to start; the checker does not report it:
+
+- `state: "absent"` with another argument than `path`.
+- `validate` or `backup` without `content`.
+
+| The target | Result |
+|---|---|
+| Has the content, the owner, the group and the mode | `success`, `changed: false` |
+| Differs only in the owner, the group or the mode | `success`, `changed: true` |
+| Has other content, or does not exist and `content` is given | `success`, `changed: true` |
+| Does not exist, and `content` is not given | `GDX5201` |
+| Is in a directory that does not exist | `GDX5201` |
+| Is a directory or another kind of entry | `GDX5203` |
+| The command of `validate` fails | `GDX5206` |
+| With `state: "absent"`: a file or a link | `success`, `changed: true` |
+| With `state: "absent"`: nothing | `success`, `changed: false` |
+| With `state: "absent"`: a directory or another kind of entry | `GDX5203` |
+
+More rules:
+
+- Without `owner` and `group`, a file that replaces another keeps its owner and its group. If the machine cannot give them to the new file, the operation fails with `GDX5202` and the old file stays.
+- A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. Hard links of the old file are not kept.
+- A session type that reaches its machine through a shell flushes the new file with `sync`. It promises the flush as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose the file.
+- Every failure comes before the new file takes the place of the target. After a failure the target is as it was before, and no temporary file is left.
+- After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem on standard error. A file system that cannot flush a directory is no problem.
+
+**validate.** The command checks the new file before it can lock anyone out, as a wrong `sudoers` or `sshd_config` does:
+
+```gdx
+param rules: string
+
+file "/etc/sudoers.d/app":
+    content: rules
+    mode: 0o440
+    validate: "visudo -cf"
+```
+
+- The command runs at step 6, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment and the working directory of the engine, and no input.
+- The command fails if it cannot be found or started, ends with an exit code other than 0, or is ended by a signal. The operation then fails with `GDX5206`, and the message of the error holds the end of the standard error of the command. The target is as it was.
+- Only a new file is checked. A file with the same content is not, and neither is one whose owner, group or mode alone change.
+- A dry run does not run the command.
+
+"""
+
+FILE_DRY_RUN_TABLE = """\
+The first row that fits decides.
+
+| What the calls find | Result |
+|---|---|
+| `fs.stat` fails, or `fs.read` fails other than with `GDX5201` or `GDX5205` | That failure, as in a run |
+| Nothing has the path; or the path is a link to nothing, so that `fs.read` fails with `GDX5201` | With `content`, a run creates the file: `changed` is `true`. Without it, the failure `GDX5201`, as in a run |
+| A directory, or an entry of another kind | The failure `GDX5203`, as in a run |
+| Content that differs from `content`, or that is not text, so that `fs.read` fails with `GDX5205` | `changed` is `true` |
+| A link, and `mode`, `owner` or `group` is given | `changed` is unknown: `fs.stat` describes the link, not the file behind it |
+| A file whose mode differs from `mode` | `changed` is `true` |
+| A file, and `owner` or `group` is given | `changed` is unknown: `fs.stat` does not describe the owner and the group |
+| Anything else | `changed` is `false` |
+
+With `state: "absent"`, the dry run makes the first call only. Nothing at the path gives `changed: false`, a file or a link gives `changed: true`, and another kind of entry the failure `GDX5203`.
+"""
+
+FS_BYTES = """\
+## 4.6. fs.bytes
+
+`fs.bytes` returns the content of a file as `bytes`. It reads content that is not text, such as an archive or a key.
+
+- `limit` is the largest size that the operation reads, in bytes, from 0. Without it, it is 1048576 (1 MiB).
+- The rules of `fs.read` for links and for the kinds of entries hold.
+- The content is returned as it is. Any bytes are valid.
+- A file with more bytes than `limit` is the failure `GDX5008`. The operation reads at most one byte past `limit`, so the size of the file does not matter.
+- `changed` is `false`.
+
+| The path | Result |
+|---|---|
+| A regular file of at most `limit` bytes, or a link to one | `success`, with the content as the output |
+| A regular file of more than `limit` bytes | `GDX5008` |
+| Nothing, or a link to nothing | `GDX5201` |
+| A directory or another kind of entry | `GDX5203` |
+
+"""
+
+DIRECTORY = """\
+## 4.7. directory
+
+`directory` makes a directory exist with the given owner, group and mode, or makes an empty directory absent.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the directory |
+| `owner` | `string` | The owner stays. A new directory belongs to the user of the session | The user that owns the directory |
+| `group` | `string` | The group stays. A new directory has the group that the system gives it | The group of the directory |
+| `mode` | `int` | The mode stays. A new directory gets `0o755` | The permission bits, from 0 to `0o777` (`GDX4005`) |
+| `state` | `string` | `"present"` | `"present"`: the directory exists. `"absent"`: nothing has the path |
+
+With `state: "present"`:
+
+1. If nothing has the path, the directory is created. Directories on the way that do not exist are created too: they belong to the user of the session and get the mode that the machine gives a new directory. The directory of the path is created so that only the user of the session can use it. Then it gets its owner and its group, and then its mode. `changed` is `true`.
+2. If the path is a directory, its owner, its group and the lowest nine bits of its mode are compared with the arguments that are given. What differs is set: the owner and the group first, then the mode. `changed` is `true` if something was set, and `false` otherwise.
+3. A link, also one to a directory, a file and another kind of entry are `GDX5203`. A link is not followed.
+
+The bits above `0o777` of a directory are not compared and not set.
+
+With `state: "absent"`:
+
+- An empty directory is removed, and `changed` is `true`.
+- If nothing has the path, `changed` is `false`.
+- A directory that is not empty is `GDX5204`, and nothing is removed.
+- A link, a file and another kind of entry are `GDX5203`.
+
+`state: "absent"` with `owner`, `group` or `mode` fails with `GDX4005` before the operation starts, at the operation. The checker does not report it.
+
+| The path | Result |
+|---|---|
+| Nothing | `success`, `changed: true` |
+| A directory with this owner, group and mode | `success`, `changed: false` |
+| A directory that differs in its owner, its group or its mode | `success`, `changed: true` |
+| A link, a file or another kind of entry | `GDX5203` |
+| A file on the way, where a directory is needed | `GDX5203` |
+| With `state: "absent"`: an empty directory | `success`, `changed: true` |
+| With `state: "absent"`: nothing | `success`, `changed: false` |
+| With `state: "absent"`: a directory that is not empty | `GDX5204` |
+| With `state: "absent"`: a link, a file or another kind of entry | `GDX5203` |
+
+In a dry run `directory` makes one call of `host`, `fs.stat` of the path, and changes nothing.
+
+The first row that fits decides.
+
+| What `fs.stat` finds | Result |
+|---|---|
+| `fs.stat` fails | That failure, as in a run |
+| Nothing | `changed` is `true`; with `state: "absent"`, `false` |
+| A link or another kind of entry | The failure `GDX5203`, as in a run |
+| A directory, with `state: "absent"` | `changed` is `true`. A run can still fail if the directory is not empty |
+| A directory whose lowest nine bits of the mode differ from `mode` | `changed` is `true` |
+| A directory, and `owner` or `group` is given | `changed` is unknown: `fs.stat` does not describe the owner and the group |
+| A directory otherwise | `changed` is `false` |
+
+"""
+
+LINK_OPERATION = """\
+## 4.8. link
+
+`link` makes a symbolic link.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the link |
+| `to` | `string` | Required | What the link points to, as the link holds it. The system reads a relative path from the directory of the link |
+
+- If nothing has the path, a link is made that points to `to`. `changed` is `true`.
+- If the path is a link that points to `to`, nothing changes, and `changed` is `false`. The two texts are compared as they are: `../app` and `/opt/app` differ, also if they name the same file.
+- If the path is a link that points elsewhere, a new link takes its place in one step. `changed` is `true`.
+- Anything else at the path is `GDX5203`.
+- The directory of the link must exist (`GDX5201`). What `to` names need not exist.
+- `to` is not empty and contains no U+0000 (`GDX4005`).
+- A new link belongs to the user of the session.
+
+| The path | Result |
+|---|---|
+| Nothing | `success`, `changed: true` |
+| A link that points to `to` | `success`, `changed: false` |
+| A link that points elsewhere | `success`, `changed: true` |
+| A file, a directory or another kind of entry | `GDX5203` |
+| In a directory that does not exist | `GDX5201` |
+
+In a dry run `link` makes one call of `host`, `fs.stat` of the path, and changes nothing.
+
+| What `fs.stat` finds | Result |
+|---|---|
+| Nothing | `changed` is `true` |
+| A link | `changed` is unknown: `fs.stat` does not say where a link points |
+| Another kind of entry | The failure `GDX5203`, as in a run |
+| `fs.stat` fails | That failure, as in a run |
+
+---
+
+"""
+
+
+def files(text):
+    """Section 4 of operations.md: the GDX text of section 4 with the
+    changes of design/spec-review.md, sections 5.2 and 5.7."""
+    old = between(text, "# 4. Files\n", "# 5. message, sleep and fail")
+    read = between(old, "## 4.1. readfile", "## 4.2. writefile")
+    read = replace(read, "- `changed` is `false`.\n\n", "- `changed` is `false`.\n\n" + FS_READ_TABLE)
+
+    write = between(old, "## 4.2. writefile", "## 4.3. fs.stat")
+    write = replace(write, between(write, "`writefile` makes a file have the given content.", "With `backup`,"),
+                    FILE_RULES)
+    write = replace(write, "the old content, and the permissions of the old file;",
+                    "the old content, and the mode of the old file;")
+    write = replace(write, " A stream is not compared: it is read only once, by the write.", "")
+
+    stat = between(old, "## 4.3. fs.stat", "## 4.4. fs.list")
+    # The field of FileInfo keeps its name; only the argument is mode.
+    stat = replace(stat, "`changed` is `false`.\n\n",
+                   "`changed` is `false`.\n\n"
+                   "| The path | Result |\n"
+                   "|---|---|\n"
+                   "| Something | `success`, with its `FileInfo` |\n"
+                   "| Nothing, or a path through something that is not a directory | `success`, with null |\n\n")
+    listing = between(old, "## 4.4. fs.list", "## 4.5. writefile in a dry run")
+    listing = replace(listing, "`changed` is `false`.\n\n",
+                      "`changed` is `false`.\n\n"
+                      "| The path | Result |\n"
+                      "|---|---|\n"
+                      "| A directory, or a link to one | `success`, with the entries |\n"
+                      "| Nothing, or a link to nothing | `GDX5201` |\n"
+                      "| A file or another kind of entry | `GDX5203` |\n"
+                      "| A directory that holds a name that is not valid UTF-8 | `GDX5205` |\n\n")
+
+    dry = between(old, "## 4.5. writefile in a dry run", "---\n")
+    dry = replace(dry, "2. `readfile` of the path, if the first call found a file or a link.",
+                  "2. `readfile` of the path, if `content` is given and the first call found a file or a link.")
+    dry = replace(dry, between(dry, "| What the calls find | Result |", "- Where the table gives"),
+                  FILE_DRY_RUN_TABLE + "\n")
+    dry = replace(dry, "at the directory of the path, at the owner, or at the right to write.",
+                  "at the directory of the path or at the right to write.")
+    dry = replace(dry, "- Only the permissions change.", "- Only the owner, the group or the mode change.\n"
+                  "- The file is removed: `state: \"absent\"`.")
+    dry = replace(dry, "- The new content is not text: `bytes` that are not valid UTF-8, or a stream. "
+                  "In a dry run a stream is not read, and `changed` is unknown "
+                  "([network.md](network.md), section 10.4).",
+                  "- The new content is not text: `bytes` that are not valid UTF-8.")
+    return FILES_INTRO + read + write + stat + listing + dry + FS_BYTES + DIRECTORY + LINK_OPERATION
+
 
 def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
@@ -548,8 +862,10 @@ def edit_operations(text, read):
     intro = between(text, "It defines what the primitive operations do", "\n\nThe rules for `host`")
     text = replace(text, intro,
                    "It defines what the operations do, what their results hold and how they fail. "
-                   "This part covers `message`, `sleep`, `fail` and the operations "
-                   "`exec`, `sh` and `probe` of the interface `host`. "
+                   "This part covers `message`, `sleep`, `fail`, the operations "
+                   "`exec`, `sh` and `probe` of the interface `host`, and its operations "
+                   "on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, "
+                   "`directory` and `link`. "
                    "[contracts/core.yaml](contracts/core.yaml) holds their contracts.")
 
     # 1. The result of an operation
@@ -626,7 +942,8 @@ def edit_operations(text, read):
                    "with the exit code of that command.",
                    "The shell applies its rules for `-e`. A failing command normally ends the "
                    "script with its exit code. Exceptions include the condition of an `if`.")
-    text = replace(text, between(text, "# 4. Files", "# 5. message, sleep and fail"), PROBE)
+    text = replace(text, "---\n\n" + between(text, "# 4. Files", "# 5. message, sleep and fail"),
+                   PROBE + files(text))
     text = replace(text, "or the failure `GDX5004` if the run is canceled while it waits.",
                    "`GDX5004` on cancellation, or `GDX5003` on timeout.")
     text = replace(text, "None of them has an output.",
@@ -634,11 +951,13 @@ def edit_operations(text, read):
                    "(`timeout: none`). Its step can give it a deadline. In a dry run "
                    "`message` reports its text, `fail` fails and `sleep` succeeds without waiting.")
 
-    # 7. Files and state operations come in later parts.
+    # 7. State operations come in a later part.
     text = text[:text.index("\n---\n\n# 8. facts")] + "\n"
-    for code in ("5007", "5201", "5202", "5203", "5204", "5205"):
-        text = replace(text, between(text, f"| `GDX{code}` |", "\n") + "\n", "")
-    text = cut(text, "`readfile` on a path that does not exist", "A timeout and a cancellation")
+    text = replace(text, between(text, "| `GDX5007` |", "\n") + "\n",
+                   "| `GDX5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |\n")
+    text = replace(text, "| `GDX5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |\n",
+                   "| `GDX5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |\n"
+                   "| `GDX5206` | ValidationFailed | The command of `validate` failed, and the target is as it was (section 4.2) | `completed` |\n")
     return text
 
 
@@ -1418,6 +1737,9 @@ def edit_conformance_readme(text, read):
         "| `doc` | The reference for the selected files | The public document or an error |\n",
     )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
+    # The argument permissions of a file is mode (design/spec-review.md,
+    # section 5.2).
+    text = replace(text, "`sha256` in lower case, `permissions`,", "`sha256` in lower case, `mode`,")
 
     # The overview of godexer defined two more keys of a check case.
     text = replace(
@@ -1442,6 +1764,12 @@ def edit_conformance_readme(text, read):
     run = replace(run, "for a network operation, see [conformance/README.md](conformance/README.md)",
                   "for a network operation, see below")
     run = rebase(run, "spec/README.md", "spec/conformance/README.md")
+    # The operations on files of operations.md, section 4.
+    run = replace(run, "`exec`, `readfile`, `writefile`, `fs.stat` or `fs.list`;",
+                  "`exec`, `readfile`, `fs.bytes`, `writefile`, `directory`, `link`, `fs.stat` or `fs.list`;")
+    run = replace(run, "`output` for `readfile`, `fs.stat` and `fs.list`; `changed` for `writefile`;",
+                  "`output` for `readfile`, `fs.bytes`, `fs.stat` and `fs.list`; `changed` for "
+                  "`writefile`, `directory` and `link`;")
     run = replace(run, "| `name`, `source`, `files`, `args` | As above |",
                   "| `name`, `source`, `files`, `args`, `target` | As above |")
     run = replace(run, "A command line is the list of its words.",
@@ -1670,7 +1998,6 @@ MAP_KEYS_DOCUMENTS = [
 # and modules. The cases that are left out, by file, with the reason. The
 # pull requests that port them list the same.
 DRY_RUN = "a dry run needs dry-run.md and its keys of a case, which a later part ports"
-FILE_CODES = "the codes of file operations come with operations.md, section 4, which a later part ports"
 NO_INCLUDE = "include starts no invocation (language.md, section 3.3)"
 LEFT_OUT_CASES = {
     "run/execution.yaml": {
@@ -1697,8 +2024,6 @@ LEFT_OUT_CASES = {
     },
     "run/recovery.yaml": {
         "dry run writes no backup": DRY_RUN,
-        "failed backup leaves the file alone": FILE_CODES,
-        "backup is never written through a link": FILE_CODES,
         "lost connection before the backup leaves the file unchanged":
             "a lost connection needs a session other than local; the part on sessions ports it",
     },
@@ -1781,23 +2106,12 @@ LEFT_OUT_CASES = {
     },
 }
 
-LATER_FILE = "Needs file, a later part (operations.md, section 4)."
 LATER_SECRETS = "Needs secrets, a later part (chapter 24)."
 LATER_CASES = {
-    "run/execution.yaml": {"unknown try before a try that changes nothing": LATER_FILE},
     "run/processes.yaml": {
         "secret in a command line is redacted as a word": LATER_SECRETS,
         "environment and variables of a script": LATER_SECRETS,
         "marked secret in a script": LATER_SECRETS,
-    },
-    "run/recovery.yaml": {
-        "backup of a file whose content changes": LATER_FILE,
-        "no backup of a file with the same content": LATER_FILE,
-        "no backup of a new file": LATER_FILE,
-        "backup of a link is for its owner only": LATER_FILE,
-        "backup with the path of the file": LATER_FILE,
-        "rollback of a configuration when the restart fails": LATER_FILE,
-        "rollback is left out if nothing changed": LATER_FILE,
     },
     "check/processes.yaml": {
         "secret in a command line with expose": LATER_SECRETS,
@@ -1808,8 +2122,6 @@ LATER_CASES = {
         "script on a session": LATER_SESSIONS,
         "secret in a script": LATER_SECRETS,
     },
-    "check/handlers.yaml": {"handler and notify": LATER_FILE},
-    "run/modules.yaml": {"changed of a module": LATER_FILE},
 }
 
 LATER_HEADER = (
@@ -1837,15 +2149,8 @@ CASE_EDITS = {
         # as in run/processes.yaml.
         ("content: \"port=8080\\n\", permissions: 416}", "content: \"port=8080\\n\", mode: 416}", 1),
         ("content: \"a\", permissions: 384}", "content: \"a\", mode: 384}", 1),
+        ("content: \"a\", permissions: 420}", "content: \"a\", mode: 420}", 1),
         ("content: \"port=8080\\n\", permissions: 420}", "content: \"port=8080\\n\", mode: 420}", 1),
-    ],
-    "run/skip.yaml": [
-        # The code of a failed check is RCL5006 when the machine has no more
-        # specific one (operations.md, section 3.6). The codes of file
-        # operations come with operations.md, section 4.
-        ("        failure: {code: GDX5202}\n", "        failure: {code: GDX5006}\n", 1),
-        ("    output: {code: \"GDX5202\", outcome: \"notStarted\", changed: false}\n",
-         "    output: {code: \"GDX5006\", outcome: \"notStarted\", changed: false}\n", 1),
     ],
     "check/execution.yaml": [
         # retryOn is no policy (execution.md, section 3.1), so it is RCL2202

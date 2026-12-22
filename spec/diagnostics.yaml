@@ -552,6 +552,40 @@ RCL5104:
   title: A process was ended by a signal
   at: the operation
 
+RCL5201:
+  name: FileNotFound
+  title: A path, or a directory on the way to it, does not exist
+  at: the operation
+
+RCL5202:
+  name: PermissionDenied
+  title: The system does not allow the operation on a path
+  at: the operation
+
+RCL5203:
+  name: WrongFileKind
+  title: >-
+    A path names a directory where a file is needed, a file where a directory
+    is needed, or another kind of entry
+  at: the operation
+
+RCL5204:
+  name: FileError
+  title: The file system failed in another way
+  at: the operation
+
+RCL5205:
+  name: NotText
+  title: The content of a file, or a file name, is not valid UTF-8
+  at: the operation
+
+RCL5206:
+  name: ValidationFailed
+  title: >-
+    The command of "validate" did not accept a new file, or could not be
+    run; the file did not take the place of the target
+  at: the operation
+
 # resume.md defines when this failure occurs.
 
 # network.md, section 9.1, defines when these failures occur.
