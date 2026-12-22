@@ -328,10 +328,12 @@ class Checks:
                 errors = stage()
             except Exception as error:  # A crash of a check makes the mutant invalid.
                 return "invalid", name, [f"{type(error).__name__}: {error}"]
+            # A stage that ends after the deadline is a timeout, whatever it
+            # found, so that slow detections and slow survivors count alike.
+            if deadline is not None and time.monotonic() > deadline:
+                return "timeout", name, []
             if errors:
                 return "detected", name, errors[:3]
-        if deadline is not None and time.monotonic() > deadline:
-            return "timeout", "review", []
         return "surviving", None, []
 
     def corpus_errors(self, grammar):
@@ -368,6 +370,9 @@ def search(text, root, shard=0, shards=1, time_limit=None, mutant_limit=MUTANT_L
     began = time.monotonic()
     found = mutants(text)
     if only:
+        unknown = sorted(set(only) - {m["id"] for m in found})
+        if unknown:
+            raise LookupError(f"no mutant has the id {', '.join(unknown)}")
         found = [m for m in found if m["id"] in only]
     start, end = shard_range(len(found), shard, shards)
     checks = Checks(text, root)
@@ -414,6 +419,8 @@ def merge(results, shards, controls=None):
     by_shard = {}
     for result in results:
         by_shard.setdefault(result["shard"]["index"], result)
+    if len(by_shard) != len(results):
+        return "incomplete", ["Two results are of the same shard."]
     if any(r["grammar"] != results[0]["grammar"] or r["shard"]["count"] != shards
            or r["mutants"] != results[0]["mutants"] for r in results):
         return "incomplete", ["The results are of different grammars or numbers of shards."]
@@ -527,6 +534,9 @@ def self_test():
         errors.append("self-test: a missing shard is not incomplete")
     if merge([shard_result([("b", "detected")])], 1, ["a"])[0] != "incomplete":
         errors.append("self-test: an unchecked control mutant is not incomplete")
+    twice = shard_result([("a", "detected")], 0, 2)
+    if merge([twice, twice, shard_result([("b", "detected")], 1, 2)], 2, ["a"])[0] != "incomplete":
+        errors.append("self-test: a merge counts two results of one shard")
     return errors
 
 
@@ -577,7 +587,11 @@ def main():
         return 0
     before = tracked_digest(root)
     shard, shards = (int(part) for part in args.shard.split("/"))
-    result = search(text, root, shard, shards, args.time_limit, args.mutant_limit, args.only)
+    try:
+        result = search(text, root, shard, shards, args.time_limit, args.mutant_limit, args.only)
+    except LookupError as error:
+        print(f"grammar_mutation.py: {error}", file=sys.stderr)
+        return 1
     result.update(version=1, grammar={"path": "spec/grammar.ebnf", "sha256": hashlib.sha256(text.encode()).hexdigest()})
     if tracked_digest(root) != before:
         print("the files of the repository changed during the run")
@@ -594,6 +608,9 @@ def main():
             for detail in outcome["details"]:
                 print(f"  {detail}")
     missed = [c for c in CONTROLS if any(o["id"] == c and o["outcome"] != "detected" for o in result["outcomes"])]
+    # A run of all mutants checks every control; a shard or --only need not.
+    if shards == 1 and not args.only and result["status"] == "complete":
+        missed += sorted(set(CONTROLS) - {o["id"] for o in result["outcomes"]})
     print(f"shard {shard}/{shards}: {result['status']}, {result['reached'] - result['shard']['start']} of the "
           f"{result['shard']['end'] - result['shard']['start']} mutants from {result['shard']['start']} of "
           f"{result['mutants']}; " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))

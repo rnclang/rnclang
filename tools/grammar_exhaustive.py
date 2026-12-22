@@ -250,6 +250,8 @@ def merge(results, shards):
     lines = []
     for result in results:
         by_shard.setdefault(result["shard"]["index"], result)
+    if len(by_shard) != len(results):
+        return "incomplete", ["Two results are of the same shard."]
     first = results[0] if results else None
     if any(r["grammar"] != first["grammar"] or r["domain"] != first["domain"]
            or r["shard"]["count"] != shards for r in results):
@@ -365,6 +367,8 @@ def self_test():
         errors.append("self-test: a merge does not tell a complete search from a missing shard")
     if merge([result_file(COUNTED, "g", domain, stopped)], 1)[0] != "incomplete":
         errors.append("self-test: a merge counts a timeout as complete")
+    if merge([whole[0], whole[0], whole[1]], 2)[0] != "incomplete":
+        errors.append("self-test: a merge counts two results of one shard")
     return errors
 
 
