@@ -20,12 +20,6 @@ fail "user.group: the state $state is neither present nor absent":
     code: "RCL4005"
     when: state not in ["present", "absent"]
 
-facts as machine
-
-fail "user.group: groupadd is a program of Linux, and the kernel is $(machine.output.kernel)":
-    code: "RCL5007"
-    when: machine.output.kernel != "Linux"
-
 exec.read ["getent", "group", name] as entry:
     okCodes: [0, 2]
 
