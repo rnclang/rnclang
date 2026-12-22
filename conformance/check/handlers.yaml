@@ -97,3 +97,16 @@ cases:
 
       message inner.stdout
     error: {code: RCL2001, at: "4:9"}
+  - name: handler of a module is not visible to the caller
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        message "a":
+            notify: reload
+      lib.rcl: |
+        handler reload:
+            message "reload"
+
+        message "b"
+    error: {code: RCL2001, at: "4:13"}

@@ -364,6 +364,69 @@ cases:
         args: {duration: {"$duration": "10s"}}
       - operation: message
         args: {text: "Cleaning up"}
+  - name: module for every host, with tolerated failures
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param servers: list[string]
+
+        deploy server as rollout:
+            each: server in servers
+
+            policy:
+                allowFail: true
+
+        output: collect
+            each: r in rollout.iterations
+            item: r.status
+      deploy.rcl: |
+        primary param server: string
+
+        exec ["deploy", server]
+
+        message "$server done"
+    args: {servers: ["a", "b", "c"]}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "b"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "c"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ["success", "failed", "success"]
+    calls:
+      - module: deploy.rcl
+        args: {server: "a"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "a"]}
+        file: deploy.rcl
+      - operation: message
+        args: {text: "a done"}
+        file: deploy.rcl
+      - module: deploy.rcl
+        args: {server: "b"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "b"]}
+        file: deploy.rcl
+      - module: deploy.rcl
+        args: {server: "c"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "c"]}
+        file: deploy.rcl
+      - operation: message
+        args: {text: "c done"}
+        file: deploy.rcl
   - name: map in ascending order of its keys
     source: |
       param ports: map[int]
@@ -624,6 +687,61 @@ cases:
           - - {machine: "local", operation: "exec", args: {cmd: ["a"]}}
           - - {machine: "local", operation: "exec", args: {cmd: ["b"]}}
           - - {machine: "local", operation: "exec", args: {cmd: ["c"]}}
+  - name: steps of every kind at the same time
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib:
+            policy:
+                timeout: 5s
+      lib.rcl: |
+        group "All":
+            concurrency: 4
+
+            steps:
+                match true:
+                    true:
+                        exec ["a"]
+
+                group "Inner":
+                    steps:
+                        exec ["b"]
+
+                exec ["c", s]:
+                    each: s in ["1"]
+
+                exec ["d"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "3s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "3s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["c", "1"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "3s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["d"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "3s"}
+    status: success
+    calls:
+      - module: lib.rcl
+        args: {}
+      - interleaved:
+          - - {machine: "local", operation: "exec", args: {cmd: ["a"]}, file: "lib.rcl"}
+          - - {machine: "local", operation: "exec", args: {cmd: ["b"]}, file: "lib.rcl"}
+          - - {machine: "local", operation: "exec", args: {cmd: ["c", "1"]}, file: "lib.rcl"}
+          - - {machine: "local", operation: "exec", args: {cmd: ["d"]}, file: "lib.rcl"}
   - name: no batch after a failed one
     source: |
       group "Both":
@@ -963,6 +1081,110 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["ping", "c"]}
+  - name: deadline of a module
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib:
+            policy:
+                timeout: 5s
+      lib.rcl: |
+        exec ["slow"]:
+            policy:
+                attempts: 5
+                allowFail: true
+
+            on failure:
+                message "slow"
+
+        message "next"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["slow"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "9s"}
+    status: failed
+    error: {code: RCL5003, at: "1:1", file: "lib.rcl", frames: ["main.rcl:3:1"]}
+    calls:
+      - module: lib.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["slow"]}
+        file: lib.rcl
+      - operation: message
+        args: {text: "slow"}
+        file: lib.rcl
+  - name: tolerated deadline of a module
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib as x:
+            policy:
+                timeout: 5s
+                allowFail: true
+
+        output: x.outcome
+      lib.rcl: |
+        exec ["slow"]:
+            policy:
+                attempts: 5
+                allowFail: true
+
+            on failure:
+                message "slow"
+
+        message "next"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["slow"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "9s"}
+    status: success
+    output: "unknown"
+    calls:
+      - module: lib.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["slow"]}
+        file: lib.rcl
+      - operation: message
+        args: {text: "slow"}
+        file: lib.rcl
+  - name: time for the hooks after the deadline of a module
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib as x:
+            policy:
+                timeout: 5s
+                allowFail: true
+
+        message "after"
+      lib.rcl: |
+        sleep 10s:
+            always:
+                sleep 1m
+                message "never"
+    world: []
+    status: success
+    calls:
+      - module: lib.rcl
+        args: {}
+      - operation: sleep
+        args: {duration: {"$duration": "10s"}}
+        file: lib.rcl
+      - operation: sleep
+        args: {duration: {"$duration": "1m"}}
+        file: lib.rcl
+      - operation: message
+        args: {text: "after"}
   - name: result in hooks
     source: |
       exec ["deploy"] as x:
@@ -1145,6 +1367,27 @@ cases:
         args: {text: "inner"}
       - operation: message
         args: {text: "outer failed completed"}
+  - name: hooks of a module invocation
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib:
+            on failure:
+                message result.error.name if result.failed else ""
+      lib.rcl: |
+        fail "no"
+    world: []
+    status: failed
+    error: {code: RCL5001, at: "1:1", file: "lib.rcl", frames: ["main.rcl:3:1"]}
+    calls:
+      - module: lib.rcl
+        args: {}
+      - operation: fail
+        args: {text: "no"}
+        file: lib.rcl
+      - operation: message
+        args: {text: "ExplicitFailure"}
   - name: value of a group that cannot be evaluated
     source: |
       param text: string
@@ -1200,6 +1443,37 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["b"]}
+  - name: changes of a hook count for the module
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib as x
+
+        output: x.changed
+      lib.rcl: |
+        message "a":
+            always:
+                exec ["b"]:
+                    policy:
+                        changedWhen: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - module: lib.rcl
+        args: {}
+      - operation: message
+        args: {text: "a"}
+        file: lib.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["b"]}
+        file: lib.rcl
   - name: groups in batches
     source: |
       param servers: list[string]
@@ -1381,6 +1655,50 @@ cases:
         operation: exec
         args: {cmd: ["flaky"]}
       - wait: {"$duration": "5s"}
+  - name: cancel with nested hooks
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        group "outer":
+            steps:
+                lib:
+                    on failure:
+                        message "invocation"
+
+                message "never"
+
+            always:
+                exec ["unlock"]
+      lib.rcl: |
+        sleep 10s:
+            always:
+                message "module"
+
+        message "never"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unlock"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "5s"}
+    cancelAt: {"$duration": "3s"}
+    status: failed
+    error: {code: RCL5004, at: "1:1", file: "lib.rcl", frames: ["main.rcl:5:9"]}
+    calls:
+      - module: lib.rcl
+        args: {}
+      - operation: sleep
+        args: {duration: {"$duration": "10s"}}
+        file: lib.rcl
+      - operation: message
+        args: {text: "module"}
+        file: lib.rcl
+      - operation: message
+        args: {text: "invocation"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["unlock"]}
   - name: cancel of iterations at the same time
     source: |
       param servers: list[string]

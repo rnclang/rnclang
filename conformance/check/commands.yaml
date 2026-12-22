@@ -255,3 +255,14 @@ cases:
 
       message x.output
     error: {code: RCL2002, at: "3:11"}
+  - name: alias with the name of the operation sh
+    files:
+      main.rcl: |
+        import "./lib.rcl" as sh
+
+        sh "a"
+      lib.rcl: |
+        primary param name: string
+
+        message name
+    error: {code: RCL2006, at: "1:23"}

@@ -292,3 +292,38 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["reload"]}
+  - name: handler of a module runs before the next step of the caller
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib
+
+        message "after"
+      lib.rcl: |
+        handler reload:
+            message "reload"
+
+        exec ["a"]:
+            notify: reload
+
+            policy:
+                changedWhen: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - module: lib.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+        file: lib.rcl
+      - operation: message
+        args: {text: "reload"}
+        file: lib.rcl
+      - operation: message
+        args: {text: "after"}
