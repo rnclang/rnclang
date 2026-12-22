@@ -545,7 +545,7 @@ Missing for a decision: whether a tool of one version of the language must read 
 
 ### 4.17. defaults-args
 
-An entry of `defaults` can be `args`, as a property of an invocation can. **Adopt.**
+An entry of `defaults` can be `args`, as a property of an invocation can. **Adopt.** Adopted with #244.
 
 ```diff
  EntryKey

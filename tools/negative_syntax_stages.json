@@ -287,6 +287,9 @@
   "short-forms.yaml:dotted key after when": {
     "stage": "grammar"
   },
+  "short-forms.yaml:a structural property as an entry of defaults": {
+    "stage": "grammar"
+  },
   "short-forms.yaml:path whose last part is no identifier": {
     "stage": "postparse",
     "deferred": "Attachment and required-content check is not modeled yet."

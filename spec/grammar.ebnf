@@ -466,7 +466,7 @@ Entries
     | EntryKey ":" Expr ("," EntryKey ":" Expr)* NL
 
 EntryKey
-    = ("policy" | ArgKey) ("." ID)*
+    = ("policy" | "args" | ArgKey) ("." ID)*
 
 
 (* match steps: language.md, section 14.9. A case can hold one invocation
