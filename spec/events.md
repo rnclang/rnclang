@@ -80,7 +80,7 @@ A handler that was notified and did not run is pending ([language.md](language.m
 
 ## 6. The end
 
-The last event is `end`. It has `status`, `"success"` or `"failed"`, `duration` as a duration literal, and for a failed run `error` with `code`, `message` and `at`.
+The last event is `end`. It has `status`, `"success"` or `"failed"`, `duration` as a duration literal, and for a failed run `error` with `code`, `message` and `at`. For a failure inside a module, `error` also has `frames`: the module invocations that led to the failure, from the innermost to the one in the entry file, each as `file:line:column`.
 
 ## 7. Example
 

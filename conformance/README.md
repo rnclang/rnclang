@@ -172,6 +172,194 @@ A case with `earlier` makes two runs: an earlier run, and a run that
 continues it from its record. resume.md, section 12, defines
 the keys of such a case.
 
+## Built programs
+
+A compilation target runs every case of `evaluate` and `run` as a program.
+The harness builds the program from the case file, starts it, and stands for
+the machines of the case through the world protocol. Everything that passes
+between the two is text, so a program of any language can take part.
+
+### Starting a case
+
+A program can hold all cases of a file, numbered from 0 in the order of the
+file. The harness starts it once for each case:
+
+- The arguments of the command line are `--events json` and then the
+  `options` of the case.
+- The standard input is one JSON object, and then the end of the input.
+  `case` is the number of the case. `args` holds the arguments of the case
+  in the notation of values.md, section 16, and is an empty object if the
+  case has none. The program binds them to the parameters of the entry
+  scenario, `main.rcl`, as language.md, chapter 6, says.
+- For a run case, the environment has the variable `RUNCIL_WORLD`. An
+  evaluate case runs without it: it performs no operation on a machine.
+
+### The world protocol
+
+`RUNCIL_WORLD=fd:R,W` names two file descriptors that are open in the
+program. The program reads the answers of the harness from `R` and writes its
+requests to `W`. With the variable, the program works on no real machine:
+
+- Every operation of `host`, every network operation and every read of a
+  stream through `fs.open` is a request `call`.
+- Every time that passes in the run is a request `sleep`.
+- The value of every secret comes from a request `secret`.
+
+`message`, `sleep` and `fail` are performed by the program itself, as in
+every run. `local` is the machine of the program. It needs no `open` and no
+`close`.
+
+A message is one JSON object on one line, in UTF-8, followed by a line feed.
+Values are in the notation of values.md, section 16. A request has the key
+`request` with its kind. The program writes a request and reads its answer
+before it writes the next one, also when steps run at the same time. Every
+request has one answer.
+
+| Request | Fields | Answer |
+|---|---|---|
+| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; or `failure` with `code`, and `message` if the case gives one |
+| `call` | `machine`, the name of the machine; `operation`; `args`, the arguments of the operation, a secret with its real value | `result`, `failure` and `duration` of the entry of `world` that answers the call, those that the entry has |
+| `close` | `machine` | An empty object |
+| `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
+| `secret` | `name` | `value`, the value from `secrets` of the case, or `{"$missing": true}` if the case gives none |
+
+The harness answers a `call` with the entry of `world` that the rules of the
+run stage choose, and an `open` by the description of the machine
+(sessions.md, section 9). A call that no entry answers, and a session that
+fits no machine, fail the case. The harness then ends the program.
+
+### The clock
+
+The clock of a case starts at `0s`, and only `sleep` moves it. The program
+keeps the time of the run on this clock:
+
+- A call takes the `duration` of its answer, or no time without one.
+- A wait between two tries, and a `sleep` step, take their duration.
+- A deadline (execution.md, section 3.5) is a moment on this clock.
+
+The program sends `sleep` when nothing in the run can go on until the clock
+moves: every part of the run that is running waits for the end of a call or
+of a wait, or for a deadline. The duration of the `sleep` is the time to the
+earliest of these moments. So steps that run at the same time share one
+clock, and their calls overlap in time.
+
+When the clock reaches a moment, a call or a wait that ends at that moment
+keeps its result. Then a deadline at that moment ends what runs under it, with
+`RCL5003`.
+
+### Cancellation
+
+If a `sleep` would bring the clock to `cancelAt` of the case or past it, the
+harness moves the clock only to `cancelAt` and answers with `canceled`. Only
+this one answer has the field. The run is canceled at that moment
+(execution.md, section 8): a call or a wait that ends then keeps its result,
+and every other one that runs is ended with `RCL5004`, also where a deadline
+falls on the same moment. The cleanup goes on with the same clock, and its
+time limit is a deadline on it.
+
+### Reading the result
+
+When the program has ended, the harness reads three things.
+
+- The exit status: 0 for `success` and 1 for `failed` (tool.md, section
+  "Exit status"). Another status fails the case.
+- Standard output: after a run that succeeded, the output of the entry
+  scenario in the notation of values.md, section 16, on one line. A program
+  that the harness builds writes this notation in the place of the text of
+  `json(output)`, so that the types of the values can be compared. A
+  scenario without an output writes nothing.
+- Standard error: the event stream ([events.md](../spec/events.md)). The error of
+  the run is the `error` of the event `end`. Its `at` gives `at` and, for
+  another file than `main.rcl`, `file` of the case; its `frames` give
+  `frames`. The entries of `events` are compared as the run stage says.
+
+The harness builds the list that it compares with `calls` from the events, in
+their order:
+
+- A `started` event of an operation is an entry with its `operation`,
+  `args`, `machine` and `description`. A `started` event of a module
+  invocation is an entry with `module` and `args`. An event whose `at` names
+  another file than `main.rcl` gives the entry `file`.
+- A `waiting` event is an entry `wait` with the duration of its `wait`.
+- The events of a group give no entry.
+
+The entries `open` and `close` of a session other than `local` come with the
+part on sessions.
+
+### Example
+
+This run case has two calls and a wait between them:
+
+```yaml
+  - name: second try after a wait
+    source: |
+      exec "systemctl restart app" as restart:
+          policy.attempts: 2
+          policy.delay: 5s
+
+      output: restart.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+        result: {exitCode: 1, stdout: "", stderr: "Job failed\n"}
+        duration: {"$duration": "2s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "3s"}
+    status: success
+    output: 2
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+      - wait: {"$duration": "5s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+```
+
+The harness starts the program with the argument `--events json`, the
+variable `RUNCIL_WORLD=fd:3,4`, and this standard input:
+
+```json
+{"case":0,"args":{}}
+```
+
+The exchange, with `>` for a request on descriptor 4 and `<` for an answer
+on descriptor 3:
+
+```text
+> {"request":"call","machine":"local","operation":"exec","args":{"cmd":["systemctl","restart","app"],"okCodes":[0],"readOnly":false}}
+< {"result":{"exitCode":1,"stdout":"","stderr":"Job failed\n"},"duration":{"$duration":"2s"}}
+> {"request":"sleep","duration":{"$duration":"2s"}}
+< {"clock":{"$duration":"2s"}}
+> {"request":"sleep","duration":{"$duration":"5s"}}
+< {"clock":{"$duration":"7s"}}
+> {"request":"call","machine":"local","operation":"exec","args":{"cmd":["systemctl","restart","app"],"okCodes":[0],"readOnly":false}}
+< {"result":{"exitCode":0,"stdout":"","stderr":""},"duration":{"$duration":"3s"}}
+> {"request":"sleep","duration":{"$duration":"3s"}}
+< {"clock":{"$duration":"10s"}}
+```
+
+The first `sleep` is the time of the first try, the second is the wait of
+`delay`, and the third is the time of the second try. The program writes
+these events to standard error, shown here without `time` and `args`:
+
+```json
+{"version":1,"event":"started","at":"main.rcl:1:1","depth":0,"operation":"exec","attempt":1,"machine":"local"}
+{"version":1,"event":"waiting","at":"main.rcl:1:1","depth":0,"operation":"exec","attempt":1,"machine":"local","wait":"5s"}
+{"version":1,"event":"started","at":"main.rcl:1:1","depth":0,"operation":"exec","attempt":2,"machine":"local"}
+{"version":1,"event":"finished","at":"main.rcl:1:1","depth":0,"operation":"exec","attempt":2,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":2,"duration":{"$duration":"10s"},"error":null,"stdout":"","stderr":"","exitCode":0,"text":""}}
+{"version":1,"event":"end","status":"success","duration":"10s"}
+```
+
+It writes `2` and a line feed to standard output and ends with the status 0.
+From the events the harness builds the calls `exec`, `wait` and `exec`. They
+match `calls`, both entries of `world` were used, and the case passes.
+
 ## Cases of the `tool` stage
 
 A tool case gives a scenario a command line ([tool.md](../spec/tool.md)). It tests
@@ -246,4 +434,4 @@ as differences so that a case can check that a value stays private.
 | Built-in doc command | Doc |
 | Engine that reads source | All |
 | Engine that reads plans | Evaluate, Run, Tool, with plans from a conforming checker |
-| Compilation target | Evaluate, Run, Tool: each case is compiled and the program is run |
+| Compilation target | Evaluate, Run, Tool: each case is compiled, and the program is run as section "Built programs" says |
