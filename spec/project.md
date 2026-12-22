@@ -92,7 +92,7 @@ A range of versions is `^` followed by one, two or three numbers, or a version o
 
 A package whose `package.yaml` has the key `native` holds code that is not Runcil. A later part defines that key. Such a package is used only if `allow.native` names it. Otherwise its `import` is the error `RCL2109`, at the path. A package of Runcil modules needs no entry.
 
-`RCL2104` is another case: it means that the target lacks an operation. A caller can tell the two apart.
+`RCL2104` is another case: it means that a system lacks an operation ([profiles/README.md](profiles/README.md)). A caller can tell the two apart.
 
 ## 2.3. Limits of size
 

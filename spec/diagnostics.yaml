@@ -227,8 +227,8 @@ RCL2103:
 RCL2104:
   name: NotSupported
   title: >-
-    The engine or the compilation target does not provide an operation, a
-    session type or a feature that the scenario uses
+    The engine, the compilation target or the system of a session does not
+    provide an operation, a session type or a feature that the scenario uses
   at: the name of the operation or the session type, or the first word of the construct
 
 RCL2105:
@@ -665,6 +665,13 @@ RCL5305:
 RCL5306:
   name: ForwardingRefused
   title: The machine does not allow a connection through its session
+  at: the operation
+
+RCL5307:
+  name: SystemMismatch
+  title: >-
+    The operating system of the machine of a session is not that of the
+    profile of the session, or the machine does not name its system
   at: the operation
 
 # resume.md defines when this failure occurs.

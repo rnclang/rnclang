@@ -1,0 +1,317 @@
+# The system of the machine of a session (sessions.md, sections 1.3, 4.2 and
+# 9; inventory.md, section 5.5). An ssh session has the profile linux unless
+# its setting os names another one, and the engine compares the kernel that
+# the machine reports with that profile each time the session opens. A
+# machine of a case reports Linux unless it has the key kernel.
+cases:
+  # A session that opens
+  - name: machines with the system of their profile
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+
+      web.exec ["uname", "-s"]
+      mac.exec ["sw_vers"]
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, kernel: "Linux"}
+      mini01: {type: "ssh", settings: {host: "mini01", user: "admin", os: "darwin"}, kernel: "Darwin"}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["uname", "-s"]}
+        result: {exitCode: 0, stdout: "Linux\n", stderr: ""}
+      - machine: mini01
+        operation: exec
+        args: {cmd: ["sw_vers"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["uname", "-s"]}
+      - open: mini01
+      - machine: mini01
+        operation: exec
+        args: {cmd: ["sw_vers"]}
+      - close: mini01
+      - close: web01
+  - name: a machine of another system fails the operation that needs the session
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      message "before"
+
+      web.exec ["systemctl", "restart", "app"]:
+          policy:
+              attempts: 3
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, kernel: "Darwin"}
+    world: []
+    status: failed
+    error: {code: RCL5307, at: "9:1"}
+    calls:
+      - operation: message
+        args: {text: "before"}
+      - open: web01
+  - name: a Linux machine behind a session with os darwin
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+
+      mac.exec ["sw_vers"]
+    machines:
+      mini01: {type: "ssh", settings: {host: "mini01", os: "darwin"}}
+    world: []
+    status: failed
+    error: {code: RCL5307, at: "8:1"}
+    calls:
+      - open: mini01
+  - name: a tolerated mismatch leaves the session closed and the next operation opens it again
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["uname"] as first:
+          policy:
+              allowFail: true
+
+      web.exec ["id"] as second:
+          policy:
+              allowFail: true
+
+      outputs:
+          first: first.error.code if first.failed else ""
+          outcome: first.outcome
+          second: second.error.code if second.failed else ""
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, kernel: "Darwin"}
+    world: []
+    status: success
+    output: {first: "RCL5307", outcome: "notStarted", second: "RCL5307"}
+    calls:
+      - open: web01
+      - open: web01
+  - name: sudo is not opened through a machine of another system
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+          root: sudo via: web
+
+      root.exec ["id"]
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, kernel: "Darwin"}
+      web01-root: {type: "sudo", via: "web01", settings: {user: "root"}}
+    world: []
+    status: failed
+    error: {code: RCL5307, at: "8:1"}
+    calls:
+      - open: web01
+  - name: sudo has the profile of its session and reads no system
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+          root: sudo via: mac
+
+      root.exec ["id", "-u"]
+    machines:
+      mini01: {type: "ssh", settings: {host: "mini01", os: "darwin"}, kernel: "Darwin"}
+      mini01-root: {type: "sudo", via: "mini01", settings: {user: "root"}}
+    world:
+      - machine: mini01-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+    status: success
+    calls:
+      - open: mini01
+      - open: mini01-root
+      - machine: mini01-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - close: mini01-root
+      - close: mini01
+
+  # A dry run
+  - name: a dry run verifies the system of a session that it opens
+    dryRun: true
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.fs.stat "/etc/motd"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, kernel: "Darwin"}
+    world: []
+    status: failed
+    error: {code: RCL5307, at: "7:1"}
+    calls:
+      - open: web01
+  - name: a session that a dry run does not open is not verified
+    dryRun: true
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["systemctl", "restart", "app"]
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, kernel: "Darwin"}
+    world: []
+    status: success
+    calls:
+      - operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+        state: planned
+
+  # A run over an inventory
+  - name: a host of another system fails the check and no host changes
+    source: |
+      file "/etc/motd", content: "managed\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          mac1: {address: 10.0.0.31}
+          web1: {address: 10.0.0.11}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      mac1: {type: "ssh", settings: {host: "10.0.0.31", user: "deploy"}, kernel: "Darwin"}
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: failed
+    error: {code: RCL5307, at: "4:3", file: hosts.yaml}
+    calls:
+      - open: mac1
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+  - name: a host that the limit does not select is not verified
+    source: |
+      file "/etc/motd" as motd, content: "managed\n"
+
+      output: motd.changed
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          mac1: {groups: [mac]}
+          web1: {groups: [web]}
+    options: ["--inventory=hosts.yaml", "--limit=!mac"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        result: {changed: true}
+    status: success
+    output: {web1: true}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web1
+  - name: with --os darwin the hosts are Macs
+    source: |
+      exec "sw_vers"
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          mac1: {address: 10.0.0.31, user: admin}
+    options: ["--inventory=hosts.yaml", "--os=darwin"]
+    machines:
+      mac1: {type: "ssh", settings: {host: "10.0.0.31", user: "admin", os: "darwin"}, kernel: "Darwin"}
+    world:
+      - machine: mac1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 704, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: mac1
+        operation: exec
+        args: {cmd: ["sw_vers"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - open: mac1
+      - machine: mac1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: mac1
+      - module: main.rcl
+        args: {}
+      - open: mac1
+      - machine: mac1
+        operation: exec
+        args: {cmd: ["sw_vers"]}
+      - close: mac1
+  - name: with --os darwin a Linux host fails the check
+    source: |
+      exec "sw_vers"
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web1: {address: 10.0.0.11, user: deploy}
+    options: ["--inventory=hosts.yaml", "--os=darwin"]
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "deploy", os: "darwin"}}
+    world: []
+    status: failed
+    error: {code: RCL5307, at: "2:3", file: hosts.yaml}
+    calls:
+      - open: web1

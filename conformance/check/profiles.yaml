@@ -1,0 +1,577 @@
+# The profile of a session (language.md, sections 12.12 and 25.13;
+# sessions.md, sections 1.3 and 8; profiles/README.md). The target of a case
+# is the build target of its program. In the profiles "small", a Linux
+# machine provides file and a Mac does not, so that a case shows which
+# profile a step is checked with.
+cases:
+  # The profile of a session
+  - name: a step over ssh has the profile linux in a program for macOS
+    target: {os: darwin, arch: arm64}
+    profiles: &small
+      darwin:
+        profile: 1
+        name: darwin
+        kernel: Darwin
+        contracts:
+          core:
+            sessions: [local, sudo]
+            operations: [message, sleep, exec]
+          ssh:
+            sessions: [ssh]
+      linux:
+        profile: 1
+        name: linux
+        kernel: Linux
+        contracts:
+          core:
+            sessions: [local, sudo]
+            operations: [message, sleep, exec, file]
+          ssh:
+            sessions: [ssh]
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.file "/etc/motd", content: "managed\n"
+    ok: true
+  - name: the same operation on the machine of the program
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "1:1"}
+  - name: the same operation in a program for Linux
+    target: {os: linux, arch: amd64}
+    profiles: *small
+    source: |
+      file "/etc/motd", content: "managed\n"
+    ok: true
+  - name: a session whose setting os names another profile
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+
+      mac.exec "sw_vers"
+      mac.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "9:5"}
+  - name: a session with os darwin in a program for Linux
+    target: {os: linux, arch: amd64}
+    profiles: *small
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+
+      file "/etc/motd", content: "managed\n"
+      mac.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "9:5"}
+  - name: sudo has the profile of the session that it works through
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+          root: sudo via: web
+          admin: sudo via: mac
+
+      root.file "/etc/motd", content: "managed\n"
+      admin.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "15:7"}
+  - name: sudo without a declaration has the profile of the target
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      group "On the web server":
+          on: web
+
+          steps:
+              sudo.file "/etc/motd", content: "managed\n"
+
+      sudo.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "13:6"}
+  - name: on gives the steps of a group the profile of its session
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+
+      group "On the Mac":
+          on: mac
+
+          steps:
+              exec "sw_vers"
+              file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "13:9"}
+  - name: local keeps the profile of the program on another target
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      group "On the web server":
+          on: web
+
+          steps:
+              file "/etc/motd", content: "managed\n"
+              local.file "/tmp/done", content: "web01\n"
+    error: {code: RCL2104, at: "12:15"}
+  - name: an ssh session through another one keeps the profile of its own setting
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          bastion: ssh
+              host: "bastion01"
+              user: "jump"
+              agent: true
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              via: bastion
+              os: "darwin"
+
+      bastion.file "/etc/motd", content: "managed\n"
+      mac.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "14:5"}
+
+  # The setting os
+  - name: the setting os is a constant expression
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      param system: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+              os: system
+
+      remote.exec "uname"
+    error: {code: RCL2208, at: "8:13"}
+  - name: the setting os names no profile
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+              os: "windows"
+
+      remote.exec "uname"
+    error: {code: RCL4005, at: "6:13"}
+  - name: a constant expression names the profile
+    target: {os: linux, arch: amd64}
+    profiles: *small
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: lower("DARWIN")
+
+      mac.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "8:5"}
+
+  # Modules
+  - name: a module is valid for the profile of each invocation
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    files:
+      main.rcl: |
+        import "./motd.rcl"
+
+        sessions:
+            web: ssh
+                host: "web01"
+                user: "deploy"
+                agent: true
+            db: ssh
+                host: "db01"
+                user: "deploy"
+                agent: true
+
+        web.motd "managed"
+        db.motd "managed"
+      motd.rcl: |
+        primary param text: string
+
+        file "/etc/motd", content: "$text\n"
+    ok: true
+  - name: a module on a session whose profile lacks its operation
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    files:
+      main.rcl: |
+        import "./motd.rcl"
+
+        sessions:
+            web: ssh
+                host: "web01"
+                user: "deploy"
+                agent: true
+            mac: ssh
+                host: "mini01"
+                user: "admin"
+                agent: true
+                os: "darwin"
+
+        web.motd "managed"
+        mac.motd "managed"
+      motd.rcl: |
+        primary param text: string
+
+        file "/etc/motd", content: "$text\n"
+    error: {code: RCL2104, at: "3:1", file: motd.rcl}
+  - name: a module on the target of the entry scenario has the profile of the program
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    files:
+      main.rcl: |
+        import "./motd.rcl"
+
+        motd "managed"
+      motd.rcl: |
+        primary param text: string
+
+        file "/etc/motd", content: "$text\n"
+    error: {code: RCL2104, at: "3:1", file: motd.rcl}
+  - name: a required session has the profile of the session that is bound
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    files:
+      main.rcl: |
+        import "./keep.rcl"
+
+        sessions:
+            web: ssh
+                host: "web01"
+                user: "deploy"
+                agent: true
+
+        keep:
+            using:
+                store: web
+      keep.rcl: |
+        session store: host
+
+        exec ["tar", "-czf", "/tmp/app.tar.gz", "/srv/app"]
+        store.file "/srv/backup/done", content: "ok\n"
+    ok: true
+  - name: the same module with a required session of another profile
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    files:
+      main.rcl: |
+        import "./keep.rcl"
+
+        sessions:
+            web: ssh
+                host: "web01"
+                user: "deploy"
+                agent: true
+
+        group "On the web server":
+            on: web
+
+            steps:
+                keep:
+                    using:
+                        store: local
+      keep.rcl: |
+        session store: host
+
+        exec ["tar", "-czf", "/tmp/app.tar.gz", "/srv/app"]
+        store.file "/srv/backup/done", content: "ok\n"
+    error: {code: RCL2104, at: "4:7", file: keep.rcl}
+
+  # The program
+  - name: an operation without an interface needs the profile of the program
+    target: {os: darwin, arch: arm64}
+    profiles:
+      darwin:
+        profile: 1
+        name: darwin
+        contracts:
+          core:
+            sessions: [local]
+            operations: [message, exec]
+          ssh:
+            sessions: [ssh]
+      linux:
+        profile: 1
+        name: linux
+        contracts:
+          core:
+            sessions: [local]
+            operations: [message, sleep, exec]
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      group "On the web server":
+          on: web
+
+          steps:
+              exec "true"
+              sleep 1s
+    error: {code: RCL2104, at: "12:9"}
+  - name: an operation with the receiver host has the profile of its target
+    target: {os: darwin, arch: arm64}
+    profiles: &network
+      darwin:
+        profile: 1
+        name: darwin
+        contracts:
+          core:
+            sessions: [local]
+            operations: [message, exec]
+          ssh:
+            sessions: [ssh]
+      linux:
+        profile: 1
+        name: linux
+        contracts:
+          core:
+            sessions: [local]
+            operations: [message, exec]
+          net:
+            operations: [http.check]
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.http.check "http://localhost:8080/health"
+    ok: true
+  - name: the same network operation on the machine of the program
+    target: {os: darwin, arch: arm64}
+    profiles: *network
+    source: |
+      http.check "http://localhost:8080/health"
+    error: {code: RCL2104, at: "1:1"}
+  - name: ssh is a session type of the profile of the program
+    target: {os: darwin, arch: arm64}
+    profiles: &nested
+      darwin:
+        profile: 1
+        name: darwin
+        contracts:
+          core:
+            sessions: [local]
+            operations: [message, exec]
+          ssh:
+            sessions: [ssh]
+      linux:
+        profile: 1
+        name: linux
+        contracts:
+          core:
+            sessions: [local, sudo]
+            operations: [message, exec]
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec "id"
+    ok: true
+  - name: a program whose profile lacks ssh
+    target: {os: linux, arch: amd64}
+    profiles: *nested
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec "id"
+    error: {code: RCL2104, at: "2:10"}
+  - name: sudo is a session type of the profile of the session that it works through
+    target: {os: darwin, arch: arm64}
+    profiles: *nested
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+          root: sudo via: web
+
+      root.exec "id"
+    ok: true
+  - name: a declared sudo on a machine whose profile lacks it
+    target: {os: darwin, arch: arm64}
+    profiles: *nested
+    source: |
+      sessions:
+          admin: sudo
+
+      admin.exec "id"
+    error: {code: RCL2104, at: "2:12"}
+  - name: sudo without a declaration on a machine whose profile lacks it
+    target: {os: darwin, arch: arm64}
+    profiles: *nested
+    source: |
+      sudo.exec "id"
+    error: {code: RCL2104, at: "1:1"}
+
+  # The build target and the profile of a session
+  - name: a build condition does not look at the session of a step
+    target: {os: darwin, arch: arm64}
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      @build(os): "linux"
+      web.exec "uname" as system
+
+      output: system.status
+    error: {code: RCL2001, at: "10:9"}
+
+  # The target of an entry file
+  - name: the target of an entry file with the profile linux
+    target: {os: darwin, arch: arm64}
+    os: linux
+    profiles: *small
+    source: |
+      file "/etc/motd", content: "managed\n"
+      sudo.file "/etc/app.conf", content: "release = 1\n"
+      local.exec "true"
+    ok: true
+  - name: local keeps the profile of the program in such a file
+    target: {os: darwin, arch: arm64}
+    os: linux
+    profiles: *small
+    source: |
+      file "/etc/motd", content: "managed\n"
+      local.file "/tmp/done", content: "ok\n"
+    error: {code: RCL2104, at: "2:7"}
+  - name: a required session of an entry file has the profile of the target
+    target: {os: darwin, arch: arm64}
+    os: linux
+    profiles: *small
+    source: |
+      session store: host
+
+      store.file "/srv/backup/done", content: "ok\n"
+    ok: true
+  - name: the same file without a profile for its target
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      session store: host
+
+      store.file "/srv/backup/done", content: "ok\n"
+    error: {code: RCL2104, at: "3:7"}
+
+  # The profiles of the specification
+  - name: package and service on a Linux machine in a program for macOS
+    target: {os: darwin, arch: arm64}
+    profiles: {}
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+          root: sudo via: web
+
+      exec "uptime"
+      root.package "nginx"
+      root.service "nginx"
+    ok: true
+  - name: package on the Mac that runs the program
+    target: {os: darwin, arch: arm64}
+    profiles: {}
+    source: |
+      package "nginx"
+    error: {code: RCL2104, at: "1:1"}
+  - name: package on a Mac behind a session
+    target: {os: linux, arch: amd64}
+    profiles: {}
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+
+      package "nginx"
+      mac.facts as machine
+      mac.package "nginx"
+    error: {code: RCL2104, at: "10:5"}
+
+  # One profile for a whole case
+  - name: the profile of a case holds for the program and for every session
+    profile:
+      profile: 1
+      name: no-files
+      contracts:
+        core:
+          sessions: [local]
+          operations: [message, exec]
+        ssh:
+          sessions: [ssh]
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec "true"
+      web.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "8:5"}

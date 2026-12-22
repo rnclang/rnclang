@@ -114,6 +114,7 @@ These failures are never tried again:
 - `RCL5007`, a system that the operation does not support.
 - A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
 - `RCL5306`, a machine that does not allow a connection through its session ([network.md](network.md), section 3).
+- `RCL5307`, a machine whose system is not that of the profile of its session ([sessions.md](sessions.md), section 4.2).
 - `RCL5502`, a server that is not trusted, and `RCL5506`, fetched content that does not have the digest of `sha256` ([network.md](network.md), section 9.2).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 

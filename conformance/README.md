@@ -66,7 +66,9 @@ its own choice.
 | `source` | Text of a `.rcl` file. It has no syntax errors |
 | `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.rcl` |
 | `contracts` | Contract documents in addition to those of the specification |
-| `profile` | A profile, for a case about `RCL2104`. Without it, the profile of the target |
+| `profile` | A profile, for a case about `RCL2104`. It is the profile of the program and of every session. Without it and without `profiles`, each of them has a profile that provides everything (profiles/README.md) |
+| `profiles` | Profiles by their names, for a case about the profile of a session (sessions.md, section 1.3). The program has the profile with the name of `os` of `target`, and a session the profile that its setting `os` names. A name that the key does not give has the profile of the specification. A case with `profiles` has `target` and no `profile` |
+| `os` | The profile of the target of the entry file, by its name, as `--os` of `check` gives it (tool.md, section "The build target"). Without it, the profile of the program. A case with `os` has `profiles` |
 | `target` | The build target: a mapping with `os` and `arch` (language.md, section 40.3). A case that uses `@build` or `@unit.build` has one. A case without it has the same result for every target |
 | `std` | Files of standard packages for the case, by their paths below `std/`, such as `fixture/package.yaml`. They are files of `std/` (language.md, section 13.16) and stand beside the packages of the specification, under a name that the specification does not use. An error in such a file has `file` with the path below the root, such as `std/fixture/check.rcl` |
 | `ok` | `true` if the source must be accepted |
@@ -252,7 +254,7 @@ request has one answer.
 
 | Request | Fields | Answer |
 |---|---|---|
-| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; and for a try that fails, `failure` with `code`, and `message` if the case gives one |
+| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; for an `ssh` machine whose try succeeds, `kernel`, the name of the kernel that the machine reports; and for a try that fails, `failure` with `code`, and `message` if the case gives one |
 | `call` | `machine`, the name of the machine; `operation`; `args`, the arguments of the operation, a secret with its real value | `result`, `failure` and `duration` of the entry of `world` that answers the call, those that the entry has |
 | `close` | `machine` | An empty object |
 | `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
@@ -263,6 +265,10 @@ The harness answers a `call` with the entry of `world` that the rules of the
 run stage choose, and an `open` by the description of the machine
 (sessions.md, section 9). A call that no entry answers, and a session that
 fits no machine, fail the case. The harness then ends the program.
+
+The program compares `kernel` of an answer with the profile of the session
+(sessions.md, section 4.2). If they differ, the try failed with `RCL5307`:
+the session is not open, and the program sends no `close` for it.
 
 ### The clock
 

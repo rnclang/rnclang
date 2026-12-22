@@ -166,6 +166,7 @@ group "Rolling update":
 - It is required like every parameter without a default: without `--inventory` the command line is not valid, and nothing runs (status 2).
 - The entry scenario can have one such parameter. A second one is the error `RCL2211`, at the name of the second parameter in the source. A module can have any number of them, because its caller binds them.
 - `runcil run` and a program that a tool builds bind the parameter in the same way. Neither runs the wrapper for such a scenario.
+- An inventory names no profile. The profile of a session is known to the check ([sessions.md](sessions.md), section 1.3), and a program reads the inventory when it runs. The `ssh` sessions above have the profile `linux`. A scenario for hosts of another system selects them itself, by a group or by a value of `vars`, and gives their sessions the setting `os`. Each session verifies the system of its host when it opens (sessions.md, section 4.2).
 - The options of section 6 belong to the wrapper. For such a scenario each of them is an error of the command line (status 2).
 
 A program without such a parameter has no `--inventory` and no `--limit`: it rejects them as options that it does not know (status 2).
@@ -184,7 +185,7 @@ runcil run --inventory hosts.yaml --limit web --become --forks 10 site.rcl --dom
 
 ## 5.2. The source
 
-This is the wrapper for an entry scenario `site.rcl` that has one secret, `registryToken`, and an output, for a run with every option of section 6. Section 5.4 says which lines depend on the entry scenario and on the options.
+This is the wrapper for an entry scenario `site.rcl` that has one secret, `registryToken`, and an output, for a run with every option of section 6 but `--os`. Section 5.4 says which lines depend on the entry scenario and on the options.
 
 ```rcl
 import "./site.rcl" as entry
@@ -289,7 +290,7 @@ output: outputs
 
 What it does:
 
-1. **The check.** For every selected host, `--forks` at a time, it binds the parameters of the entry scenario for that host, and then opens and closes the session of the host, with `sudo` when the run uses it. `fs.stat "/"` is the operation that opens the session: it changes nothing and needs no program beyond those of sessions.md, section 5.3. `allowFail` lets every host be tried, so a host that cannot be reached, that refuses the login or `sudo`, or that has a value that does not fit, is found before any host changes.
+1. **The check.** For every selected host, `--forks` at a time, it binds the parameters of the entry scenario for that host, and then opens and closes the session of the host, with `sudo` when the run uses it. `fs.stat "/"` is the operation that opens the session: it changes nothing and needs no program beyond those of sessions.md, section 5.3. `allowFail` lets every host be tried, so a host that cannot be reached, that refuses the login or `sudo`, whose system is not that of the profile of the hosts (section 5.5), or that has a value that does not fit, is found before any host changes.
 2. **The limit.** A host that failed the check counts for `--max-failures`. If as many hosts failed as the limit allows, no host starts. Otherwise the second group gets what is left of the limit.
 3. **The run.** For every host that passed the check, `--forks` at a time, it opens the sessions again and invokes the entry scenario on them, with the parameters of the check. After the first failure that reaches the limit no new host starts, and the hosts that run go on to their end ([language.md](language.md), section 15.5).
 4. **The end.** If a host failed the check, the run fails. Otherwise its output is a map from the name of each host to the output of the entry scenario there.
@@ -335,12 +336,22 @@ A parameter without any of them, and a value of `vars` that does not fit the typ
 | `output: done.output` in `outputs`, and the last `values` block and `output` | Only if the entry scenario has an output. Without it, the outputs of the second group hold `name` only, and the wrapper has no output |
 | `secret identity: string`, and `identity: identity` in both sessions | Only with `--identity-file` |
 | `secret password: string`, and `password: password` in both `ssh` sessions | Only with `--ask-password` |
+| `os: "darwin"` in both `ssh` sessions, with the value of the option as a string literal | Only with `--os` |
 | The session `root`, with its settings | Only with `--become`. Without it, both groups have `on: remote` |
 | `secret becomePassword: string`, and `password: becomePassword` in both `sudo` sessions | Only with `--ask-become-password` |
 
 `agent: true` is always there. The `ssh` session tries the given ways to log in in the order of sessions.md, section 4.2: the key, the agent, the password.
 
 A required session of the entry scenario cannot be bound by the wrapper. Such a scenario is refused before the run, as sessions.md, section 3, says for every entry scenario.
+
+## 5.5. The system of the hosts
+
+Every host of a run through the wrapper has one profile: `linux`, or the profile that `--os` names. It is the profile of the `ssh` session of the wrapper, and with `--become` of its `sudo` session ([sessions.md](sessions.md), section 1.3).
+
+- The entry scenario is a module of the wrapper, and its target is the session of a host. So its steps are checked with the profile of the hosts, not with that of the machine that runs the tool: on a Mac, `package "nginx"` is valid in a run over an inventory of Linux hosts, and an error in a run without an inventory.
+- The check opens the session of every selected host, and an `ssh` session verifies the system of its machine when it opens (sessions.md, section 4.2). A host whose system is not that of the profile fails the check with `RCL5307`. It counts for `--max-failures`, and the run ends as for every host that fails the check: no host changes if the limit is reached, and the run fails.
+- A host that `--limit` does not select is not contacted, so its system plays no part. Hosts of two systems need two runs, each with a `--limit` that selects the hosts of one system.
+- The inventory file has no key for the system of a host. The profile of a session cannot come from data of the run.
 
 ---
 
@@ -356,12 +367,13 @@ These options belong to a run through the wrapper. They stand before the path of
 | `--identity-file path` | A file with the private key for the login, as the setting `identity` of `ssh` takes it. A relative path is relative to the working directory | No key |
 | `--ask-password` | Asks on the terminal for the password of the login | No password |
 | `--verify known` or `--verify new` | The setting `verify` of `ssh` | `known` |
+| `--os name` | The profile of every host, `linux` or `darwin`: the setting `os` of `ssh` (section 5.5) | `linux` |
 | `--become` | Works on every host through `sudo`, over its `ssh` session | The `ssh` session |
 | `--become-user name` | The user that `sudo` changes to | `root` |
 | `--ask-become-password` | Asks on the terminal for the password that `sudo` asks for | No password |
 
 - `--forks` and `--max-failures` are also in the table of the options of a program in tool.md, so that no parameter of a scenario takes them. They can stand after the path too, and mean the same there.
-- `--become-user` and `--ask-become-password` without `--become` are an error of the command line (status 2). So is a value of `--forks`, `--max-failures` or `--verify` outside the column "Value".
+- `--become-user` and `--ask-become-password` without `--become` are an error of the command line (status 2). So is a value of `--forks`, `--max-failures`, `--verify` or `--os` outside the column "Value".
 - A prompt needs a terminal. Without one, `--ask-password` and `--ask-become-password` leave a secret that cannot be obtained, and nothing runs (secrets.md, section 8).
 - Each option can be given once.
 - In a run without the wrapper, each option of this section is an error of the command line (status 2).
@@ -378,7 +390,7 @@ At its end, a run through the wrapper lists the selected hosts by outcome, on st
 |---|---|
 | changed | Ran the entry scenario, which succeeded with `changed` other than `false` |
 | unchanged | Ran the entry scenario, which succeeded with `changed: false` |
-| failed | Failed the check with a value that does not fit, or failed in the entry scenario |
+| failed | Failed the check with a value that does not fit, or because its system is not that of the profile of the hosts (`RCL5307`, section 5.5), or failed in the entry scenario |
 | not reached | Failed the check because its session could not be opened: `RCL5301`, `RCL5302`, `RCL5303` or `RCL5305` |
 | not started | Passed the check and did not start, because of `--max-failures` or because the run was canceled |
 
@@ -399,7 +411,7 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 
 ## 7.3. A dry run
 
-`--dry-run` makes a dry run of the wrapper ([dry-run.md](dry-run.md)). The check is performed, because `fs.stat` only reads: the sessions are opened and the parameters bound as in a run. The entry scenario then runs as a dry run on every host that passed.
+`--dry-run` makes a dry run of the wrapper ([dry-run.md](dry-run.md)). The check is performed, because `fs.stat` only reads: the sessions are opened, the system of every host is verified, and the parameters are bound as in a run. The entry scenario then runs as a dry run on every host that passed.
 
 ---
 
@@ -410,6 +422,7 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 | A second parameter of the type `Inventory` in the entry scenario | `RCL2211` | The name of the second parameter |
 | A value of the inventory file that does not fit, a number where a string is expected | `RCL6103` | The value in the file |
 | A value of `vars` that does not fit its parameter, a parameter that gets no value | `RCL6103` | Section 7.2 |
+| A host whose system is not that of the profile of the hosts (section 5.5) | `RCL5307` | Section 7.2: the name of the host |
 
 An error of the file or of the selection ends the tool with the status 2 before anything runs (sections 2.5 and 3).
 

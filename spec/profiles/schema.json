@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rnclang/rnclang/spec/profiles/schema.json",
-  "title": "A profile of a target of Runcil, format version 1",
-  "description": "What a target provides. README.md in this directory defines the meaning of the keys.",
+  "title": "A profile of a system of Runcil, format version 1",
+  "description": "What a system provides to a program and to a session. README.md in this directory defines the meaning of the keys.",
   "type": "object",
   "required": ["profile", "name", "contracts"],
   "additionalProperties": false,
@@ -15,8 +15,13 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
     },
+    "kernel": {
+      "description": "The name of the kernel of a machine with this system, as it reports it when a session opens.",
+      "type": "string",
+      "minLength": 1
+    },
     "contracts": {
-      "description": "What the target provides of each contract, by the name of the contract.",
+      "description": "What the system provides of each contract, by the name of the contract.",
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {
@@ -29,7 +34,7 @@
       }
     },
     "prelude": {
-      "description": "The operations of std/prelude/package.yaml that the target provides.",
+      "description": "The operations of std/prelude/package.yaml that the system provides.",
       "$ref": "#/$defs/names"
     }
   },

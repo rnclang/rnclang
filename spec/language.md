@@ -2327,7 +2327,9 @@ Every execution has a target: a session whose type implements the interface `hos
 
 The target of the entry scenario is the machine that runs the program, a session of the type `local`, the default of the interface `host` ([contracts/core.yaml](contracts/core.yaml)). A session before the head of an invocation and `on` of a group choose another target, and a module invocation passes the target of its caller on (section 25.10).
 
-The check takes the profile of the target as an input ([profiles/README.md](profiles/README.md)): the profile of the operating system of the build target (section 40.3). An invocation of an operation that the profile does not provide, or of an operation of `host` when the profile does not provide the session type `local`, is the error `RCL2104`, at the first word of the head. A step that the build target removes is not checked (section 40.5).
+The check takes profiles as an input ([profiles/README.md](profiles/README.md)). A profile says what a system provides. The program has the profile of the operating system of its build target (section 40.3), and every session has the profile of the system of its machine (section 25.13). The target of the entry scenario is a session of the type `local`, which has the profile of the program.
+
+An invocation of an operation that the profile of its target does not provide is the error `RCL2104`, at the name of the operation: the first word of the head, or the first word after the session if the head starts with one. So is an invocation of an operation of `host` on the target of the entry scenario when the profile of the program does not provide the session type `local`. An operation that needs no session, such as `message`, is performed by the program and is checked with the profile of the program. An operation needs a session if it belongs to an interface or has one as its receiver, as the network operations have `host`. A step that the build target removes is not checked (section 40.5).
 
 ---
 
@@ -2701,7 +2703,7 @@ A manifest has two more keys for an operation:
 - `timeout` is the default deadline of an invocation: a duration such as `30m`, never `none`. Without it, the default is 10 minutes, as for a contract without `timeout`. The policy `timeout` of the step replaces it ([execution.md](execution.md), section 3.5). The steps inside the module then have no default deadline of their own; only a `policy.timeout` that the module writes gives one of them a deadline.
 - `once: session` is for an operation without parameters whose result is the same for a whole session, such as the facts of a machine. The engine performs it once for each session and gives that result to every later invocation on the same session. An invocation that fails keeps no result, so the next one performs the operation again. A session that is opened again performs it again.
 
-The operations that a module can reach are those that it invokes, also through the modules that it imports and the operations of the prelude that it invokes. A profile lists an operation that is a module only if it lists all of these ([profiles/README.md](profiles/README.md)). So `RCL2104` is reported at the invocation in the scenario, never inside the module.
+The operations that a module can reach are those that it invokes, also through the modules that it imports and the operations of the prelude that it invokes. A profile lists an operation of the prelude that is a module only if it lists all of these ([profiles/README.md](profiles/README.md)). So `RCL2104` is reported at the invocation in the scenario, never inside a module of the prelude. The invocation is checked as one operation, with the profile of its target (section 25.13): `package` on a session whose profile does not list it is this error, and the operations inside its module are not checked again. The module of an operation of a package is checked like every module, with the profiles that its invocations give it.
 
 In a run case of the conformance suite, an operation that is a module has one entry in `calls`. The calls of `host` that its module makes are answered by entries of `world` and are not listed in `calls` ([conformance/README.md](../conformance/README.md)).
 
@@ -4271,7 +4273,7 @@ A session interface names operations with fixed contracts. Several session types
 | `sudo` | The machine of another session, as another user | [contracts/core.yaml](contracts/core.yaml) |
 | `ssh` | A machine that is reached over SSH | [contracts/ssh.yaml](contracts/ssh.yaml) |
 
-These are the session types of the prelude. A scenario uses them without an import.
+These are the session types of the prelude. A scenario uses them without an import. Section 25.13 says which profile a session of each type has.
 
 - A session of the type `S` is accepted where `session[I]` is required if `S` implements the interface `I`. A session of the type `I` is not accepted where `S` is required.
 - Through a name of the type `session[I]`, only the operations of `I` and the commands whose receiver is `I` are available.
@@ -4359,13 +4361,53 @@ The name of a session type of the prelude whose settings all have defaults stand
 
 Section 39.15 gives the canonical form.
 
+## 25.13. The profile of a session
+
+```rcl
+sessions:
+    web: ssh
+        host: "web01"
+        user: "deploy"
+        agent: true
+    root: sudo via: web
+    mac: ssh
+        host: "mini01"
+        user: "admin"
+        agent: true
+        os: "darwin"
+
+exec "uptime"
+root.package "nginx"
+root.service "nginx"
+mac.exec "sw_vers"
+```
+
+A profile says what a system provides ([profiles/README.md](profiles/README.md)). The program has the profile of its build target (section 40.3). Every session has a profile too: that of the system of its machine. The two are independent. The scenario above passes the check for every build target, also in a program for macOS: `package` and `service` are checked with the profile `linux`, which `root` has from `web`, and `mac.exec` with `darwin`. Only the first step works on the machine of the program.
+
+| Session | Its profile |
+|---|---|
+| A session of the type `local` | The profile of the program |
+| A session of the type `ssh` | The profile that its setting `os` names: `linux` without the setting |
+| A session of the type `sudo` | The profile of the session of `via`. A `sudo` without `via` works through the target and has its profile |
+| A required session | The profile of the session that the caller binds |
+| `target` | The profile of the session that it names |
+
+- The check knows the profile of every session. The setting `os` is therefore a constant expression (section 8.10). Another expression is the error `RCL2208`, at the first name or call that is not constant, and a value that names no profile is the error `RCL4005`, at the value.
+- A step is checked with the profile of its target (section 25.10). An operation that the profile lacks is the error `RCL2104`, at the name of the operation (section 12.12): `mac.package "nginx"` above would be this error, at `package`. `on` of a group and a session before the head of an invocation set the target, and with it the profile.
+- A module is checked once for each set of profiles that its invocations give to its target and to its required sessions. An operation that one of these profiles lacks is the error `RCL2104` in the file of the module, at the name of the operation. One module file can therefore be valid for a Linux machine and an error for a Mac. It is an error only if an invocation gives it a profile that lacks one of its operations.
+- The target of an entry file has the profile of the program, unless a tool gives it another profile ([tool.md](tool.md), section "The build target"). A required session of an entry file, which nothing binds, has the profile of that target.
+- `@build` and `@unit.build` do not look at a session (section 40.3). They select the source of the program, which runs on one machine. No directive selects source by the profile of a session: a step for one system stands in a module of its own, or on a session of its own.
+- The run verifies the profile of an `ssh` session when it opens the session. A machine of another system fails the operation that needed the session with `RCL5307`, before any operation runs there ([sessions.md](sessions.md), section 4.2).
+
+A session type of a later part or of a package names its profile in its contract, as these three do ([contracts/README.md](contracts/README.md)).
+
 ---
 
 # 26. Lost connections
 
 ## 26.1. Opening a connection
 
-`ssh` opens a connection with up to three tries, one second and then three seconds apart. Only a machine that cannot be reached, `RCL5301`, leads to a further try: a failure before the login changed nothing. A key or a login that the machine refuses is not tried again. `connectTimeout` limits each try, and for `sudo` the test of `sudo` when its session opens. Operations that wait for the same session share one opening.
+`ssh` opens a connection with up to three tries, one second and then three seconds apart. Only a machine that cannot be reached, `RCL5301`, leads to a further try: a failure before the login changed nothing. A key or a login that the machine refuses is not tried again. Neither is a machine whose system is not that of the profile of the session, `RCL5307` (section 25.13). `connectTimeout` limits each try, and for `sudo` the test of `sudo` when its session opens. Operations that wait for the same session share one opening.
 
 The tries to open a connection are separate from the tries of an operation (section 21.3). [sessions.md](sessions.md), section 6, defines the failures and their codes.
 
@@ -5077,6 +5119,7 @@ A program is built for one build target: an operating system and an architecture
 | `arch` | `"amd64"`, `"arm64"` |
 
 - The build target is the system that the program runs on, not the target of a step (section 25.10). A program that is built on macOS for Linux selects the source for Linux. A session, a remote host, an environment variable, an argument and a parameter do not change the build target. A condition that depends on the run is a guard (section 14.1).
+- The build target is not the system of a session either. A session has a profile of its own (section 25.13), which decides what its steps can use and selects no source. `@build(os): "linux"` before a step on an `ssh` session removes that step from a program for macOS, whatever system the machine of the session has.
 - The tool decides the build target before it reads the source ([tool.md](tool.md), section "The build target"). Every stage of one program uses the same build target: the check, advice, documentation, tests, the plan and the program.
 
 ## 40.4. Conditions
@@ -5137,7 +5180,7 @@ So:
 - A name that only a removed owner declares is unknown, and a reference to it is the error `RCL2001`. With `@build(os): "linux"` before `exec.read "uname" as info`, an `output: info.status` without a condition fails the check for Darwin.
 - Two declarations of one name conflict only when both are kept (`RCL2006`, at the second). Two imports with the alias `install` for disjoint targets are valid, and so are two bindings of one name in a `values` block.
 - An import that the target does not select plays no part: neither its file, nor its syntax, nor its operations, nor its own imports, also in a cycle.
-- An operation that the target does not provide is the error `RCL2104` only in a step that is kept (section 12.12).
+- An operation that the profile of its target does not provide is the error `RCL2104` only in a step that is kept (section 12.12).
 - The formatter keeps every branch ([format.md](format.md), section 10).
 
 | Situation | Code | Position |

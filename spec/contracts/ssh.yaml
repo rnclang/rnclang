@@ -14,6 +14,7 @@ name: ssh
 sessions:
   ssh:
     implements: [host]
+    profile: {argument: os}
 
     arguments:
       host:
@@ -29,6 +30,11 @@ sessions:
       user:
         type: string
         required: true
+
+      os:                     # the profile of the machine; a constant
+        type: string
+        default: linux
+        enum: [linux, darwin]
 
       identity:
         type: string

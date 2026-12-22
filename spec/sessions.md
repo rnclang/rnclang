@@ -4,7 +4,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-Sections 25 and 26 of language.md introduce sessions. This document makes them exact: the target, when a session is opened and closed, how it reaches a module, what the session types `local`, `ssh` and `sudo` need and do, how the operations of `host` behave on another machine, and how a lost connection is handled.
+Sections 25 and 26 of language.md introduce sessions. This document makes them exact: the target, the profile of a session, when a session is opened and closed, how it reaches a module, what the session types `local`, `ssh` and `sudo` need and do, how the operations of `host` behave on another machine, and how a lost connection is handled.
 
 [contracts/core.yaml](contracts/core.yaml) and [contracts/ssh.yaml](contracts/ssh.yaml) hold the contracts. The codes are defined in [diagnostics.yaml](diagnostics.yaml).
 
@@ -75,6 +75,28 @@ admin.exec "systemctl restart app"
 - In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends. It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them.
 - `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `RCL2203`, at `ssh`.
 - A `sudo` with a password, with another user or through another session than the target needs a declaration.
+
+## 1.3. The profile of a session
+
+A profile says what a system provides (profiles/README.md). The program has the profile of its build target ([language.md](language.md), section 40.3). Every session has a profile too: that of the system of its machine. The two are independent, so a program for macOS can work on Linux machines.
+
+| Session | Its profile |
+|---|---|
+| A session of the type `local` | The profile of the program |
+| A session of the type `ssh` | The profile that its setting `os` names: `linux` without the setting |
+| A session of the type `sudo` | The profile of the session of `via`. A `sudo` without `via` works through the target and has its profile |
+| A required session | The profile of the session that the caller binds |
+| `target` | The profile of the session that it names |
+
+The contract of a session type says which of the first three rows holds for it, with the key `profile` ([contracts/README.md](contracts/README.md)). A session type of a later part or of a package says it in the same way, so a machine of another kind brings a profile of its own.
+
+- The check knows the profile of every session. A profile never depends on a value of the run: the setting `os` is a constant expression ([language.md](language.md), section 8.10), and its value is the name of a profile.
+- A step is checked with the profile of its target (section 1.1). An operation that this profile lacks is the error `RCL2104` (section 8). An operation that needs no session, such as `message`, is performed by the program and is checked with the profile of the program. An operation needs a session if it belongs to an interface or has one as its receiver, as the network operations have `host`.
+- A module is checked once for each set of profiles that its invocations give to its target and to its required sessions. An operation that one of these profiles lacks is the error `RCL2104` in the file of the module. So a module that invokes `package` is valid on a Linux machine, and an invocation on a session with `os: "darwin"` makes it an error.
+- In an entry file, the target is a session of the type `local`, unless a tool binds another session. A tool does so in a run over an inventory (inventory.md, section 5.5), and for a check with `--os` ([tool.md](tool.md), section "The build target"): the target then has the profile that the tool names. A required session of an entry file, which nothing binds, has the profile of that target.
+- An `ssh` session that connects through another session keeps the profile of its own setting `os`: `via` of `ssh` is a way to reach the machine, and the machine is not that of `via` (section 4.2).
+- `@build` and `@unit.build` select source by the build target of the program, never by a session ([language.md](language.md), section 40.3).
+- The run verifies the profile of an `ssh` session each time it opens it (section 4.2).
 
 ---
 
@@ -167,6 +189,8 @@ sessions:
 
 A scenario needs no such declaration: `local` is a session without one (section 1.2). `local.exec` works on the machine that runs the engine whatever the target is.
 
+A `local` session has the profile of the program (section 1.3). Nothing is verified: the program runs on a machine of its build target.
+
 A `local` session is always available. It is not opened or closed, so no event reports its opening or its closing.
 
 ## 4.2. ssh
@@ -178,6 +202,7 @@ A `local` session is always available. It is not opened or closed, so no event r
 | `host` | `string` | Required | The name or the address of the machine |
 | `port` | `int` | 22 | From 1 to 65535 |
 | `user` | `string` | Required | The user on the machine |
+| `os` | `string` | `"linux"` | The profile of the machine: `"linux"` or `"darwin"`. A constant expression (section 1.3) |
 | `identity` | `string` | None | A private key, as text in the OpenSSH or the PEM format |
 | `passphrase` | `string` | None | The passphrase of the key |
 | `password` | `string` | None | The password of the user |
@@ -186,7 +211,7 @@ A `local` session is always available. It is not opened or closed, so no event r
 | `knownHosts` | `string` | The file of the user who runs the engine | The path of a file of known hosts, in the format of OpenSSH |
 | `hostKey` | `string` | None | The public key of the machine, as a key type and the key in base64 |
 | `via` | `session[ssh]` | None | A session to connect through |
-| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each try to reach the machine and log in (section 6.3) |
+| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each try to reach the machine, log in and read its system (section 6.3) |
 | `keepAlive` | `duration` | `30s` | Not negative. The time between two checks of an idle connection; `0s` turns them off |
 
 `identity`, `passphrase` and `password` accept a sensitive value and keep it protected ([secrets.md](secrets.md)).
@@ -209,6 +234,18 @@ A machine whose key differs from the one in the file is never accepted. A key th
 
 **A connection that goes quiet.** With `keepAlive`, the engine checks an idle connection at this interval. After three checks without an answer the connection counts as lost.
 
+**The system of the machine.** Each time `ssh` opens a connection, it reads the name of the kernel of the machine after the login, as `uname -s` prints it, and compares it with the key `kernel` of the profile of the session (profiles/README.md). `facts` gives the same name as `kernel` ([operations.md](operations.md), section 8.1). A profile without the key is not compared.
+
+If the machine reports a name that is not the `kernel` of the profile, it does not have the system that the scenario was checked for. The try fails with `RCL5307`, and the engine closes the connection: the session is not open, and no operation of the scenario has run on the machine. The failure is not tried again (section 6.1). Its message names the machine, the kernel that it reported and the profile of the session, and says that the setting `os` names the profile.
+
+The read is part of the try and of its limit `connectTimeout`:
+
+| The read | The try |
+|---|---|
+| Gives a name | Succeeds if the name is the `kernel` of the profile. Otherwise it fails with `RCL5307` |
+| Gives no name: the machine has no `uname`, or `uname` ends with another exit code than 0 or prints nothing | Fails with `RCL5307`. The message says that the machine did not name its system |
+| Does not end within `connectTimeout`, or the connection is lost before it ends | Fails with `RCL5301`, as for a machine that does not answer, and is tried again (section 6.3) |
+
 ## 4.3. sudo
 
 `sudo` is the machine of another session, used as another user.
@@ -225,6 +262,7 @@ A machine whose key differs from the one in the file is never accepted. A key th
 - The machine needs the program `sudo`, and `sudo` must work without a terminal.
 - When the session opens, the engine tests `sudo` once (section 6.3).
 - If `sudo` refuses, the operation fails with `RCL5305`.
+- The session has the profile of the session of `via` (section 1.3). `sudo` reads no system: its machine is that of `via`.
 
 `sudo` can work through every session that implements `host`: through `ssh`, through `local`, and through another `sudo`.
 
@@ -274,8 +312,8 @@ The operations on files follow operations.md, section 4, with these additions:
 
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; and `sleep` to end a process (section 5.1) |
-| `sudo` | The program `sudo`; `sh`; and the same tools as `ssh` |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); and `uname` to name its system when the session opens (section 4.2) |
+| `sudo` | The program `sudo`; `sh`; and the same tools as `ssh`, without `uname` |
 
 `setsid` is the one tool that a machine can lack. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1).
 
@@ -283,7 +321,7 @@ No interpreter, no agent and nothing that a scenario would have to install first
 
 The operation `sh` needs the shell that it names. The default is the `sh` of this table. The session type `local` needs a shell for the operation `sh` only.
 
-A machine that lacks one of these fails the operation that needs it, with `RCL5103` for a missing program and `RCL5204` for a file operation that cannot be done.
+A machine that lacks one of these fails the operation that needs it, with `RCL5103` for a missing program and `RCL5204` for a file operation that cannot be done. A machine without `uname` does not name its system, and the session does not open (section 4.2).
 
 The file operations need no SFTP subsystem. `stat` can be that of GNU or of BSD.
 
@@ -306,10 +344,11 @@ An operation that is a module ([language.md](language.md), section 13.16) works 
 | `RCL5303` | AuthenticationFailed | The machine does not accept the user with the given key, agent or password, or the key cannot be used | `notStarted` |
 | `RCL5304` | ConnectionLost | The connection ended while the operation ran | `unknown` |
 | `RCL5305` | ElevationFailed | `sudo` refused to run the operation as the other user | `notStarted` |
+| `RCL5307` | SystemMismatch | The system of the machine is not that of the profile of the session, or the machine does not name its system (section 4.2) | `notStarted` |
 
 The failure belongs to the operation that needed the session. Its position is that operation. It is a failure of the operation in the sense of execution.md, section 2: `allowFail` covers it, and the hooks run.
 
-Whether the operation is tried again follows [execution.md](execution.md), section 3.2. `RCL5301` has the outcome `notStarted`, so the operation is tried again if tries are left. `RCL5302`, `RCL5303` and `RCL5305` are never tried again: a wrong key or a wrong password does not get better by repeating.
+Whether the operation is tried again follows [execution.md](execution.md), section 3.2. `RCL5301` has the outcome `notStarted`, so the operation is tried again if tries are left. `RCL5302`, `RCL5303` and `RCL5305` are never tried again: a wrong key or a wrong password does not get better by repeating. Neither is `RCL5307`: the machine keeps its system.
 
 A session that works through another session fails with the failure of that session.
 
@@ -326,7 +365,7 @@ After a try with an unknown outcome, `changed` of the result is not `false`, wha
 
 ## 6.3. Opening again
 
-Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `RCL5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
+Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `RCL5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
 
 `sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session. A refusal, and a test that does not end in time, are `RCL5305`, and they are not tried again.
 
@@ -385,7 +424,9 @@ group "Rollout":
 | Situation | Code | Position |
 |---|---|---|
 | The type of a session is not known | `RCL2005` | The type |
-| The type of a session is not in the profile | `RCL2104` | The type |
+| The type of a session is not in the profile of the program; for a type that works through another session, such as `sudo`, in the profile of that session (profiles/README.md) | `RCL2104` | The type. Without a declaration, the name of the type where it stands for the session |
+| The setting `os` is not a constant expression | `RCL2208` | The first name or call that is not constant |
+| The setting `os` names no profile | `RCL4005` | The value |
 | A setting that the type does not have | `RCL2202` | The name of the setting |
 | A required setting is not given; `ssh` has neither `identity` nor `agent` nor `password` | `RCL2203` | The name of the session |
 | A setting is given twice | `RCL2204` | The second one |
@@ -395,6 +436,7 @@ group "Rollout":
 | A session with a name that is declared in the same scope, or visible from outside | `RCL2006`, `RCL2007` | The name |
 | A setting names a session that is declared later, or the session itself | `RCL2009` | The name |
 | An operation that the type of the session does not have | `RCL2004` | The first part of the head after the session |
+| An operation that the profile of its target lacks (section 1.3) | `RCL2104` | The first part of the head after the session; without a session, the first word of the head |
 | A session where data is needed | `RCL2402` | The name |
 | A binding in `using` that is no session, or whose type is not assignable | `RCL2301` | The value |
 | A required session that is not bound | `RCL2206` | The head of the invocation |
@@ -423,8 +465,11 @@ A description has:
 | `via` | The name of the machine that the session works through. A `sudo` without a declaration has the machine of its target, `local` in the entry scenario |
 | `open` | A list with one entry for each try to open the session, in the order of the tries of the case. An entry is `{}` for a success, or has `failure` with a `code`. Without the key, every try succeeds. With it, a try after the last entry fails the case |
 | `boots` | For an `ssh` machine: its boot ids, one for each start of its system, for `reboot`. The first is the id before the first reboot of the case. A `sudo` has the boot ids of the machine that it works through |
+| `kernel` | For an `ssh` machine: the name of the kernel that the machine reports when a session opens (section 4.2). Without the key, `Linux`. A `sudo` reads no system and has no such key |
 
 When the engine opens a session, the harness finds the machine with this type, these settings and this `via`. A session that fits no machine fails the case.
+
+A run case is checked with profiles that provide everything (profiles/README.md). An `ssh` session of the case has the `kernel` of the profile of the specification that its setting `os` names: `Linux` for `linux`, and `Darwin` for `darwin`. A try that the script lets succeed ends with the check of section 4.2. If the kernel of the machine is another one, the try fails with `RCL5307`: it is an entry `open` in `calls`, the session is not open, and no entry `close` follows for it.
 
 In `calls`:
 

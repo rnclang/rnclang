@@ -149,6 +149,8 @@ An extension is written against a C interface of the runtime, not against its Ru
 - The bitcode must not be newer than the LLVM of the kit, which reads it. `ext.json` records the version, and `runcil` refuses a pack that is newer.
 - The price is a C interface for operations that has to stay stable from release to release. Today that interface is inside the runtime and free to change. This is the main reason why the extension is later.
 
+A session type of an extension is a transport: it reaches a machine of its own. Its contract names the profile of its sessions with the key `profile` ([contracts/README.md](../spec/contracts/README.md)), and its machine functions report the name of the kernel at each opening, so that the check and the run treat it like `ssh`. A transport for a system that `spec/profiles/` does not have needs a profile file from its package. Where a package puts that file is open, and it is part of the work on extensions.
+
 ### 4.4. Fetching, verifying and targets
 
 - The packs of an extension belong to its package. `runcil pkg` fetches them with the package, `runcil.lock` pins each by its SHA-256, and they are unpacked under their digests, as the packs of the runtime are ([architecture.md](architecture.md), section 7.4).

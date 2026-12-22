@@ -231,7 +231,7 @@
     },
     "session": {
       "type": "object",
-      "required": ["implements"],
+      "required": ["implements", "profile"],
       "additionalProperties": false,
       "properties": {
         "implements": {
@@ -239,6 +239,24 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {"$ref": "#/$defs/name"}
+        },
+        "profile": {
+          "description": "Where a session of this type gets its profile: sessions.md, section 1.3.",
+          "oneOf": [
+            {"const": "build"},
+            {
+              "type": "object",
+              "required": ["session"],
+              "additionalProperties": false,
+              "properties": {"session": {"$ref": "#/$defs/name"}}
+            },
+            {
+              "type": "object",
+              "required": ["argument"],
+              "additionalProperties": false,
+              "properties": {"argument": {"$ref": "#/$defs/name"}}
+            }
+          ]
         },
         "arguments": {"$ref": "#/$defs/arguments"},
         "capabilities": {"$ref": "#/$defs/sessionCapabilities"}
