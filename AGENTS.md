@@ -46,6 +46,8 @@ python3 tools/check_diagnostics.py
 python3 tools/ebnf_check.py
 python3 tools/ebnf_check.py --self-test
 python3 tools/grammar_review.py
+python3 tools/grammar_conflicts.py --self-test
+python3 tools/grammar_conflicts.py
 python3 tools/check_cases.py
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
@@ -76,6 +78,17 @@ python3 tools/port.py --godexer ../godexer --check
   layers with `tools/grammar_root_cases.json`; root and insertion counts and
   gaps appear in CI. It reports deferred postparse checks and positions
   separately. `--verbose` lists the sources that need not parse and do not.
+- `grammar_conflicts.py`: an advisory report of the choices that one
+  token of lookahead cannot make: FIRST/FIRST and FIRST/FOLLOW overlaps of
+  every alternative, option and repetition, and the conflicts of a canonical
+  LR(1) automaton, for the roots `File` and `Expr`. Each conflict names the
+  productions of `spec/grammar.ebnf` that hold it, its lookahead and an
+  example; it is ambiguous only if `grammar_review.py` reads the example
+  twice. The script documents its token model and its approximations.
+  Conflicts do not fail; an analysis that fails or is incomplete does.
+  `--markdown` and `--json` write the report, which CI shows in the summary
+  of its job. `--self-test` checks an ambiguous grammar, two unambiguous
+  grammars with conflicts, and a grammar without one.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position. A list that a
   scenario of a run or evaluate case publishes without a written type has

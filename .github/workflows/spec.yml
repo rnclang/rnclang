@@ -124,6 +124,42 @@ jobs:
       - name: Parse the cases and the fenced blocks
         run: python3 tools/grammar_review.py
 
+  grammar-conflicts:
+    name: Grammar conflicts (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check the analysis on small grammars
+        run: python3 tools/grammar_conflicts.py --self-test
+
+      # A conflict does not fail the job; an analysis that fails or is
+      # incomplete does.
+      - name: Report FIRST/FOLLOW overlaps and LR(1) conflicts
+        run: |
+          python3 tools/grammar_conflicts.py --markdown grammar-conflicts.md --json grammar-conflicts.json
+          cat grammar-conflicts.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: grammar-conflicts
+          path: |
+            grammar-conflicts.md
+            grammar-conflicts.json
+          if-no-files-found: ignore
+
   cases:
     name: Conformance cases are well-formed
     runs-on: ubuntu-latest
