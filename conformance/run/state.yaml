@@ -1,0 +1,1270 @@
+# The state operations package, service, service.restart, service.reload,
+# user and user.group (operations.md, section 9). Each is one entry in
+# calls. world answers the calls of host that its module makes, also those of
+# facts, which an operation invokes when the system decides its tool.
+cases:
+  # 9.3. package
+  - name: package installs what is missing
+    source: |
+      package ["nginx", "curl"] as pkg:
+          refresh: true
+
+      outputs:
+          changed: pkg.changed
+          installed: pkg.output.installed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "curl"]}
+        result: {exitCode: 0, stdout: "installed 8.5.0-2ubuntu10.6\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {changed: true, installed: ["nginx"]}
+    calls:
+      - operation: package
+        args: {names: ["nginx", "curl"], refresh: true}
+
+  - name: package that is removed but left its configuration is not installed
+    source: |
+      package ["nginx"] as pkg:
+          manager: "apt"
+
+      output: pkg.output.installed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
+        result: {exitCode: 0, stdout: "config-files 1.24.0-2ubuntu7\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ["nginx"]
+    calls:
+      - operation: package
+        args: {names: ["nginx"], manager: "apt"}
+
+  - name: package finds everything installed and refreshes nothing
+    source: |
+      package ["nginx", "nginx", "git"] as pkg:
+          refresh: true
+
+      outputs:
+          changed: pkg.changed
+          installed: pkg.output.installed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"\nVERSION_ID=\"9.4\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "git"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {changed: false, installed: []}
+    calls:
+      - operation: package
+        args: {names: ["nginx", "nginx", "git"], refresh: true}
+
+  - name: package removes with the tool that the scenario names
+    source: |
+      package ["telnet", "nano"] as pkg:
+          state: "absent"
+          manager: "apk"
+
+      outputs:
+          changed: pkg.changed
+          removed: pkg.output.removed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--installed", "telnet"]}
+        result: {exitCode: 0, stdout: "telnet\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--installed", "nano"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "del", "telnet"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {changed: true, removed: ["telnet"]}
+    calls:
+      - operation: package
+        args: {names: ["telnet", "nano"], state: "absent", manager: "apk"}
+
+  - name: old system of the Red Hat family uses yum
+    source: |
+      package "httpd"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=\"centos\"\nID_LIKE=\"rhel fedora\"\nVERSION_ID=\"7\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "httpd"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "install", "--assumeyes", "httpd"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: package
+        args: {names: ["httpd"]}
+
+  - name: two package steps read the system of the machine once
+    source: |
+      package "nginx" as web
+
+      package "curl" as tools
+
+      outputs:
+          web: web.changed
+          tools: tools.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "curl"]}
+        result: {exitCode: 0, stdout: "installed 8.5.0-2ubuntu10.6\n", stderr: ""}
+    status: success
+    output: {web: true, tools: false}
+    calls:
+      - operation: package
+        args: {names: ["nginx"]}
+      - operation: package
+        args: {names: ["curl"]}
+
+  - name: package with a version installs that version
+    source: |
+      package "nginx" as pkg:
+          version: "1.24.0-2ubuntu7"
+          manager: "apt"
+
+      output: pkg.output.installed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
+        result: {exitCode: 0, stdout: "installed 1.26.0-1~noble\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--allow-downgrades", "nginx=1.24.0-2ubuntu7"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ["nginx"]
+    calls:
+      - operation: package
+        args: {names: ["nginx"], version: "1.24.0-2ubuntu7", manager: "apt"}
+
+  - name: package with a version that is installed changes nothing
+    source: |
+      package "nginx" as pkg:
+          version: "1.20.1-14.el9"
+          manager: "dnf"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "nginx-1.20.1-14.el9"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["nginx"], version: "1.20.1-14.el9", manager: "dnf"}
+
+  - name: a version with two names fails before the first call
+    source: |
+      package ["nginx", "curl"]:
+          version: "1.24.0"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["nginx", "curl"], version: "1.24.0"}
+
+  - name: a name that starts with a dash fails before the first call
+    source: |
+      package ["nginx", "--force-yes"]
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["nginx", "--force-yes"]}
+
+  - name: latest installs what is missing and upgrades what is installed
+    source: |
+      package ["nginx", "curl"] as pkg:
+          state: "latest"
+          manager: "apt"
+
+      outputs:
+          changed: pkg.changed
+          installed: pkg.output.installed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "curl"]}
+        result: {exitCode: 0, stdout: "installed 8.5.0-2ubuntu10.6\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--only-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "curl"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {changed: true, installed: ["nginx"]}
+    calls:
+      - operation: package
+        args: {names: ["nginx", "curl"], state: "latest", manager: "apt"}
+
+  - name: latest on installed packages upgrades them and cannot tell the change
+    source: |
+      package "nginx" as pkg:
+          state: "latest"
+          manager: "zypper"
+
+      outputs:
+          changed: pkg.changed
+          installed: pkg.output.installed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--non-interactive", "update", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {changed: null, installed: []}
+    calls:
+      - operation: package
+        args: {names: ["nginx"], state: "latest", manager: "zypper"}
+
+  - name: an upgrade that fails
+    source: |
+      package "nginx":
+          state: "latest"
+          manager: "dnf"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeyes", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: "Error: Failed to download metadata\n"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["nginx"], state: "latest", manager: "dnf"}
+
+  - name: package on a system without a known tool
+    source: |
+      package "nginx"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=arch\n"}
+    status: failed
+    error: {code: RCL5007, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["nginx"]}
+
+  - name: installation that fails leaves the change unknown
+    source: |
+      package "nginx" as pkg:
+          manager: "apt"
+          policy.allowFail: true
+
+      outputs:
+          failed: pkg.failed
+          changed: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 100, stdout: "", stderr: "E: Unable to locate package nginx\n"}
+    status: success
+    output: {failed: true, changed: null}
+    calls:
+      - operation: package
+        args: {names: ["nginx"], manager: "apt"}
+
+  # 9.4. service
+  - name: service is enabled and started
+    source: |
+      service "nginx" as svc:
+          state: "started"
+          enabled: true
+
+      outputs:
+          changed: svc.changed
+          actions: svc.output.actions
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=debian\nVERSION_ID=\"12\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--quiet", "nginx"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "enable", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-active", "--quiet", "nginx"]}
+        result: {exitCode: 3, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "start", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {changed: true, actions: ["enable", "start"]}
+    calls:
+      - operation: service
+        args: {name: "nginx", state: "started", enabled: true}
+
+  - name: service that has the state already
+    source: |
+      service "nginx" as svc:
+          manager: "systemd"
+          state: "started"
+          enabled: true
+
+      outputs:
+          changed: svc.changed
+          actions: svc.output.actions
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--quiet", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-active", "--quiet", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {changed: false, actions: []}
+    calls:
+      - operation: service
+        args: {name: "nginx", manager: "systemd", state: "started", enabled: true}
+
+  - name: service on openrc is disabled and stopped
+    source: |
+      service "nginx" as svc:
+          state: "stopped"
+          enabled: false
+
+      output: svc.output.actions
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=alpine\nVERSION_ID=3.20.3\n"}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/runlevels/default/nginx"}
+        result: {output: {name: "nginx", path: "/etc/runlevels/default/nginx", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 511}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rc-update", "del", "nginx", "default"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rc-service", "nginx", "status"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rc-service", "nginx", "stop"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ["disable", "stop"]
+    calls:
+      - operation: service
+        args: {name: "nginx", state: "stopped", enabled: false}
+
+  - name: service without a state and without enabled
+    source: |
+      service "nginx"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: service
+        args: {name: "nginx"}
+
+  - name: service with a name that starts with a dash
+    source: |
+      service "--now":
+          state: "started"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: service
+        args: {name: "--now", state: "started"}
+
+  - name: service on a system without a known manager
+    source: |
+      service "nginx":
+          state: "started"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=arch\n"}
+    status: failed
+    error: {code: RCL5007, at: "1:1"}
+    calls:
+      - operation: service
+        args: {name: "nginx", state: "started"}
+
+  - name: service that the machine does not know
+    source: |
+      service "nginx":
+          manager: "systemd"
+          state: "started"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-active", "--quiet", "nginx"]}
+        result: {exitCode: 4, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "start", "nginx"]}
+        result: {exitCode: 5, stdout: "", stderr: "Failed to start nginx.service: Unit nginx.service not found.\n"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: service
+        args: {name: "nginx", manager: "systemd", state: "started"}
+
+  # 9.5. service.restart and service.reload. They act every time, so they
+  # have no case for nothing to do.
+  - name: restart acts without a probe
+    source: |
+      service.restart "app" as restart:
+          manager: "systemd"
+
+      output: restart.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: service.restart
+        args: {name: "app", manager: "systemd"}
+
+  - name: restart with the manager of the system
+    source: |
+      service.restart "app"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=alpine\nVERSION_ID=3.20.3\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rc-service", "app", "restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: service.restart
+        args: {name: "app"}
+
+  - name: restart that fails
+    source: |
+      service.restart "app":
+          manager: "systemd"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+        result: {exitCode: 1, stdout: "", stderr: "Job for app.service failed.\n"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: service.restart
+        args: {name: "app", manager: "systemd"}
+
+  - name: reload of a service that runs
+    source: |
+      service.reload "nginx" as reload:
+          manager: "systemd"
+
+      output: reload.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-active", "--quiet", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "reload", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: service.reload
+        args: {name: "nginx", manager: "systemd"}
+
+  - name: reload starts a service that does not run
+    source: |
+      service.reload "nginx"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=alpine\nVERSION_ID=3.20.3\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rc-service", "nginx", "status"]}
+        result: {exitCode: 3, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rc-service", "nginx", "start"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: service.reload
+        args: {name: "nginx"}
+
+  - name: reload with a manager that is not known
+    source: |
+      service.reload "nginx":
+          manager: "upstart"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: service.reload
+        args: {name: "nginx", manager: "upstart"}
+
+  # 9.6. user
+  - name: user is created with its properties
+    source: |
+      user "app" as account:
+          uid: 990
+          group: "app"
+          groups: ["docker", "adm"]
+          shell: "/usr/sbin/nologin"
+          home: "/srv/app"
+          system: true
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["useradd", "--uid", "990", "--gid", "app", "--groups", "docker,adm", "--shell", "/usr/sbin/nologin", "--home-dir", "/srv/app", "--system", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "app", uid: 990, group: "app", groups: ["docker", "adm"], shell: "/usr/sbin/nologin", home: "/srv/app", system: true}
+
+  - name: a new user that is no system account gets a home directory
+    source: |
+      user "alice"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "alice"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["useradd", "--create-home", "alice"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: user
+        args: {name: "alice"}
+
+  - name: user that has every property changes nothing
+    source: |
+      user "app" as account:
+          uid: 990
+          group: "990"
+          groups: ["docker", "adm"]
+          shell: "/usr/sbin/nologin"
+          home: "/srv/app"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group"]}
+        result: {exitCode: 0, stdout: "root:x:0:\nadm:x:4:syslog,app\napp:x:990:\ndocker:x:998:app\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "app", uid: 990, group: "990", groups: ["docker", "adm"], shell: "/usr/sbin/nologin", home: "/srv/app"}
+
+  - name: user that differs is changed
+    source: |
+      user "app" as account:
+          uid: 991
+          group: "docker"
+          shell: "/bin/bash"
+          home: "/home/app"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group"]}
+        result: {exitCode: 0, stdout: "root:x:0:\nadm:x:4:syslog,app\napp:x:990:\ndocker:x:998:app\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["usermod", "--uid", "991", "--gid", "docker", "--shell", "/bin/bash", "--home", "/home/app", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "app", uid: 991, group: "docker", shell: "/bin/bash", home: "/home/app"}
+
+  - name: one group is a list of one group, and append adds it
+    source: |
+      user "app" as account:
+          groups: "sudo"
+          append: true
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group"]}
+        result: {exitCode: 0, stdout: "root:x:0:\nadm:x:4:syslog,app\napp:x:990:\ndocker:x:998:app\nsudo:x:27:\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["usermod", "--append", "--groups", "sudo", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "app", groups: ["sudo"], append: true}
+
+  - name: append with a group that the user has changes nothing
+    source: |
+      user "app" as account:
+          groups: "docker"
+          append: true
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group"]}
+        result: {exitCode: 0, stdout: "root:x:0:\nadm:x:4:syslog,app\napp:x:990:\ndocker:x:998:app\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "app", groups: ["docker"], append: true}
+
+  - name: without append the user leaves the other groups
+    source: |
+      user "app" as account:
+          groups: "docker"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group"]}
+        result: {exitCode: 0, stdout: "root:x:0:\nadm:x:4:syslog,app\napp:x:990:\ndocker:x:998:app\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["usermod", "--groups", "docker", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "app", groups: ["docker"]}
+
+  - name: system changes nothing for a user that exists
+    source: |
+      user "app" as account:
+          system: true
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "app", system: true}
+
+  - name: user is removed
+    source: |
+      user "app" as account:
+          state: "absent"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["userdel", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "app", state: "absent"}
+
+  - name: user that does not exist is not removed
+    source: |
+      user "app" as account:
+          state: "absent"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "app", state: "absent"}
+
+  - name: user with a colon in its name
+    source: |
+      user "app:x"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "app:x"}
+
+  - name: user with white space in a group
+    source: |
+      user "app":
+          groups: ["docker", "power users"]
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "app", groups: ["docker", "power users"]}
+
+  - name: user with a colon in its shell
+    source: |
+      user "app":
+          shell: "/bin/sh:/bin/bash"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "app", shell: "/bin/sh:/bin/bash"}
+
+  - name: user on a machine whose kernel is not Linux
+    source: |
+      user "app"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Darwin mac.local 25.0.0 arm64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: null}
+    status: failed
+    error: {code: RCL5007, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "app"}
+
+  - name: user whose entry has another form
+    source: |
+      user "app":
+          shell: "/bin/bash"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "app", shell: "/bin/bash"}
+
+  - name: useradd with a group that does not exist
+    source: |
+      user "app":
+          group: "nogroup-here"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["useradd", "--gid", "nogroup-here", "--create-home", "app"]}
+        result: {exitCode: 6, stdout: "", stderr: "useradd: group 'nogroup-here' does not exist\n"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "app", group: "nogroup-here"}
+
+  # 9.7. user.group
+  - name: group is created with its ID
+    source: |
+      user.group "app" as grp:
+          gid: 990
+          system: true
+
+      output: grp.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group", "app"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["groupadd", "--gid", "990", "--system", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user.group
+        args: {name: "app", gid: 990, system: true}
+
+  - name: group that exists with the ID changes nothing
+    source: |
+      user.group "app" as grp:
+          gid: 990
+
+      output: grp.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user.group
+        args: {name: "app", gid: 990}
+
+  - name: group that exists with another ID fails and changes nothing
+    source: |
+      user.group "app":
+          gid: 990
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group", "app"]}
+        result: {exitCode: 0, stdout: "app:x:1001:alice\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: user.group
+        args: {name: "app", gid: 990}
+
+  - name: group is removed
+    source: |
+      user.group "app" as grp:
+          state: "absent"
+
+      output: grp.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["groupdel", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user.group
+        args: {name: "app", state: "absent"}
+
+  - name: group with a state that is not known
+    source: |
+      user.group "app":
+          state: "locked"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user.group
+        args: {name: "app", state: "locked"}

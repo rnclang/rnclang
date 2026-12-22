@@ -1,0 +1,14 @@
+## Describes the user of the session: its name, its user ID and its home
+## directory (operations.md, section 8.2).
+
+exec.read ["id", "-u"] as uid
+
+exec.read ["id", "-un"] as login
+
+sh 'printf "%s" "$HOME"' as home:
+    readOnly: true
+
+outputs:
+    name: login.text
+    uid: parse[int](uid.text)
+    home: home.stdout

@@ -59,6 +59,8 @@ For the operations of the prelude this gives:
 | `http.post`, `http.put`, `http.patch`, `http.delete` | Performed with `readOnly: true`, and left out without it |
 | `net.download` | Compares, and fetches nothing ([network.md](network.md), section 9.3) |
 | `net.upload` | Left out |
+| `facts`, `facts.user` | Performed: each of their calls only reads ([operations.md](operations.md), section 8) |
+| `package`, `service`, `service.restart`, `service.reload`, `user`, `user.group` | Make their probes and leave out their changes ([operations.md](operations.md), section 9.1) |
 | An operation that is a module (language.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 
 A group, a module invocation and a `match` step are entered as in a run. Their steps follow these rules, each on its own.

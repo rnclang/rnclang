@@ -1294,6 +1294,425 @@ sudo.reboot
 """
 
 
+# facts, facts.user and the state operations (design/spec-review.md, finding
+# K5 and section 5.7): operations of the prelude that are modules of
+# std/prelude, with the changes of design/plan.md for this part.
+FACTS_INTRO = """\
+# 8. facts and facts.user
+
+`facts` describes the machine of its session, and `facts.user` the user of its session. They are operations of the prelude that are modules, `std/prelude/facts.rcl` and `std/prelude/facts-user.rcl` ([gdx.md](gdx.md), section 13.16). Neither has arguments. Each of their calls of `host` only reads, so `changed` is `false`, and a dry run performs them. A call that fails fails the operation with its code, at the invocation.
+
+## 8.1. facts
+
+"""
+
+FACTS_EXAMPLE = """\
+
+```gdx
+facts as machine
+
+fail "$(machine.os.id) $(machine.os.version) is not supported":
+    when: machine.os.family not in ["debian", "redhat"]
+```
+
+The result is the same for a whole session, so the manifest of the prelude marks `facts` with `once: session` (gdx.md, section 13.16). The first invocation on a session makes the calls of `host`, and every later invocation on that session gets its result. The operations of section 9 invoke `facts`, so a run that installs packages and starts services reads the system of a machine once.
+
+The calls of `host`, in this order:
+
+1. `exec.read ["uname", "-s", "-n", "-r", "-m"]`. The output is four fields separated by white space: the name of the kernel, the name of the node, the release of the kernel and the type of the machine.
+2. `fs.stat "/etc/os-release"`.
+3. `fs.read "/etc/os-release"`, if the second call found something. A file that does not exist is no failure.
+"""
+
+FACTS_FIELDS = """\
+| `arch` | `amd64` for the type `x86_64`, `arm64` for `aarch64`; otherwise the type of the machine |
+"""
+
+FACTS_OS_FIELDS = """\
+| `os.family` | The family of the first identifier of the system that the table of section 9.2 has; `os.id` without one |
+| `os.major` | The number that the decimal digits at the start of `os.version` form; missing if `os.version` does not start with a digit |
+"""
+
+FACTS_USER = """\
+## 8.2. facts.user
+
+`facts.user` describes the user of its session: the user as whom the calls of `host` run.
+
+```gdx
+facts.user as me
+
+message "The steps run as root", when: me.uid == 0
+```
+
+| Field | Type | Value |
+|---|---|---|
+| `name` | `string` | The name of the user |
+| `uid` | `int` | The user ID |
+| `home` | `string` | The variable `HOME` of a process of the session, the home directory of the user; `""` if it is not set |
+
+The calls of `host`, in this order:
+
+1. `exec.read ["id", "-u"]`. Its `text` is `uid`.
+2. `exec.read ["id", "-un"]`. Its `text` is `name`.
+3. `sh 'printf "%s" "$HOME"'` with `readOnly: true`, the `exec` of `["sh", "-e", "-c", "printf \\"%s\\" \\"$HOME\\""]` (section 3.7). Its standard output is `home`.
+
+A `text` of the first call that is not a decimal number is the error `GDX4006`.
+
+---
+
+"""
+
+STATE_INTRO = """\
+# 9. State operations
+
+`package`, `service`, `service.restart`, `service.reload`, `user` and `user.group` make a machine have a state: packages are installed, a service runs, a user exists. They are operations of the prelude that are modules in `std/prelude` (gdx.md, section 13.16). Each works through calls of `host`, on the machine of its session.
+
+"""
+
+STATE_CALLS = """\
+**Calls.** The section of an operation lists its calls of `host`, with their arguments and their order. The operation makes these calls and no others. Its module makes them, and an implementation can replace the module with its own code if the calls and the result stay the same.
+
+- An `exec` call has the `cmd` that the section gives, and an `env` only where the section gives one. It has no `stdin` and no `workdir`.
+- A call is a probe if it only reads: `fs.read`, `fs.stat`, and an `exec` with `readOnly: true`, as `exec.read` and `probe` give it. The calls of `facts` are probes too. Every other call is a change.
+- The operation is one operation in the events of a run. Its calls are not operations of their own: they have no events, and the `calls` of a conformance case do not list them.
+"""
+
+STATE_CHANGED = """\
+A change that succeeded gives `changed: true`, with two exceptions: the refresh of `package` does not count, and an upgrade of `package` gives null (section 9.3). `changed` is the aggregate over the calls (gdx.md, section 16.3), which gives this table.
+"""
+
+STATE_ARGUMENTS = """\
+**Arguments.** The checker binds the arguments by the types of the parameters of the module (gdx.md, section 13.16). The operation tests their values when it runs, before its first call of `host`, and fails with `GDX4005` where its section says so. A name of a package, a service, a user or a group is not empty and does not start with `-`: a tool would read such a name as an option.
+
+**Policies.** The policies hold for the operation as a whole, and a new try starts with the first call. A deadline or a cancellation ends the call that is running (section 3.5). An operation that is a module has no contract and so no capability `reconciliation`: a try with the outcome `unknown` is not made again ([execution.md](execution.md), section 3.2).
+"""
+
+STATE_DRY_RUN = """\
+**In a dry run** ([dry-run.md](dry-run.md)) the operation goes through its module. It makes its probes and leaves out its changes. No probe of these operations depends on a change of the same operation.
+
+| Field | Value |
+|---|---|
+| `status` | `"success"`, with one try |
+| `changed` | `true` if a change was left out; null if only an upgrade of `package` was; `false` otherwise |
+| `output` | What a run does: the value that a run publishes after it made the changes that were left out |
+"""
+
+SYSTEM = """\
+## 9.2. The system of a machine
+
+`package` and `service` choose their tool by the system of the machine, unless the argument `manager` names the tool. Without `manager`, they invoke `facts` first (section 8.1) and take the family from its `os.family`. With `manager`, they do not invoke `facts`, and the tool is used whatever the system is.
+
+"""
+
+SYSTEM_RULES = """\
+The major version is `os.major`. A system without it gives `dnf`.
+
+| Situation | Failure |
+|---|---|
+| The family is not in the table, also on a machine without `/etc/os-release` | `GDX5007` |
+| `facts` fails | That failure |
+
+`user` and `user.group` work with the programs of the shadow suite, such as `useradd`, which Linux has. They always invoke `facts` first, and fail with `GDX5007` if its `kernel` is not `Linux`. On Alpine Linux the package `shadow` provides these programs; without it, `useradd` is not found (`GDX5102`).
+
+`facts` reads the system once for each session (section 8.1), so two operations on one machine read it once.
+
+"""
+
+PACKAGE_INTRO = """\
+## 9.3. package
+
+`package` installs, upgrades or removes packages with the package manager of the system.
+
+```gdx
+package ["nginx", "curl"], refresh: true
+
+package "nginx", version: "1.26.0-1~noble"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `names` | `list[string]` | Required. The primary argument | The names of the packages; at least one. The parameter has the marker `single`, so one name can stand alone (gdx.md, section 6.7) |
+| `state` | `string` | `"present"` | `"present"`: the packages are installed. `"latest"`: they are installed in the newest version that the package manager knows. `"absent"`: they are not installed |
+| `version` | `string?` | Any version | The version of the one package of `names`, as the package manager writes it. Only with one name and `state: "present"` |
+| `refresh` | `bool` | `false` | Refresh the index of the package manager before an installation or an upgrade |
+| `manager` | `string?` | Chosen by section 9.2 | `"apt"`, `"dnf"`, `"yum"`, `"zypper"` or `"apk"` |
+
+The operation fails with `GDX4005` if a name breaks the rule of section 9.1, or if a value is not one that this table allows. The manifest of the prelude gives it the default deadline of 30 minutes, `timeout: 30m` (gdx.md, section 13.16): a package manager can take long.
+
+"""
+
+PACKAGE_CALLS = """\
+The calls, in this order:
+
+1. `facts`, if `manager` is not given (section 9.2).
+2. One probe for each name, in the order of `names`.
+3. With `refresh: true`, the refresh, if one of the next two steps has a call.
+4. For `"present"` and `"latest"`: the names that are not installed are installed with one call.
+5. For `"latest"`: the names that were installed are upgraded with one call.
+6. For `"absent"`: the names that are installed are removed with one call. `refresh` plays no part.
+
+A probe is an `exec` call with `readOnly: true` that accepts the exit codes 0 and 1.
+
+| Tool | `cmd` of the probe | The package is installed if |
+|---|---|---|
+| `apt` | `dpkg-query` `--show` `--showformat=${db:Status-Status} ${Version}\\n` *name* | The exit code is 0, and a line of the standard output is `installed`, a space and the version; with `version`, that version |
+| `dnf`, `yum`, `zypper` | `rpm` `--query` `--quiet` `--whatprovides` *name*; with `version`, `rpm` `--query` `--quiet` *name*`-`*version* | The exit code is 0 |
+| `apk` | `apk` `info` `--installed` *name*; with `version`, *name*`=`*version* in the place of *name* | The exit code is 0 |
+
+In the format of `dpkg-query`, `\\n` stands for two characters, a backslash and the letter `n`. It is not a line feed.
+
+| Tool | Refresh | Install | Upgrade | Remove |
+|---|---|---|---|---|
+| `apt` | `apt-get` `update` `-o` `DPkg::Lock::Timeout=300` | `apt-get` `install` `--yes` `-o` `DPkg::Lock::Timeout=300` `-o` `Dpkg::Options::=--force-confdef` `-o` `Dpkg::Options::=--force-confold` *names* | `apt-get` `install` `--only-upgrade` `--yes`, then the options of the installation and *names* | `apt-get` `remove` `--yes` `-o` `DPkg::Lock::Timeout=300` *names* |
+| `dnf`, `yum` | *tool* `makecache` | *tool* `install` `--assumeyes` *names* | *tool* `upgrade` `--assumeyes` *names* | *tool* `remove` `--assumeyes` *names* |
+| `zypper` | `zypper` `--non-interactive` `refresh` | `zypper` `--non-interactive` `install` *names* | `zypper` `--non-interactive` `update` *names* | `zypper` `--non-interactive` `remove` *names* |
+| `apk` | `apk` `update` | `apk` `add` *names* | `apk` `upgrade` *names* | `apk` `del` *names* |
+
+- Every word of a cell is one element of `cmd`. *names* stands for the names that the call is for, in the order of `names`, each as one element. *tool* is `dnf` or `yum`.
+- With `version`, the name in the installation is *name*`=`*version* for `apt` and `apk`, and *name*`-`*version* for the others. Before it, the installation of `apt` has the option `--allow-downgrades`, and that of `zypper` the option `--oldpackage`, so that a version lower than the installed one is installed too, as in a rollback.
+- Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`: it waits up to 300 seconds for the lock of the package manager, which a timer of the system can hold, and does not fail at once. No call has an option that overrides a held package: such a package stays as it is, and a change that needs another version of it fails.
+- The calls of `apt-get` have the `env` entry `DEBIAN_FRONTEND` with the value `noninteractive`. No other call has an `env`.
+- With these options `apt-get` keeps a configuration file that exists on the machine when a package brings its own.
+- The refresh call is a change, but it does not count for `changed` (section 9.1). An installation and a removal give `true`. An upgrade gives null: the operation does not ask the package manager whether it has a newer version. So an upgrade alone notifies no handler (gdx.md, section 27.1).
+
+The operation trusts the exit code of the package manager. It does not probe again after a change.
+
+| The packages | Result |
+|---|---|
+| Have the state, with `"present"` or `"absent"` | `success`, `changed: false`, without a change |
+| Some are not installed, with `"present"` or `"latest"` | `success`, `changed: true`. `installed` names them |
+| Are all installed, with `"latest"` | `success`, `changed: null`, after the upgrade |
+| Some are installed, with `"absent"` | `success`, `changed: true`. `removed` names them |
+| A value is not valid | `GDX4005` |
+| The system has no tool | `GDX5007` |
+| A change ends with another code than 0 | `GDX5101`, `changed: null` |
+
+"""
+
+SERVICE_INTRO = """\
+## 9.4. service
+
+`service` starts or stops a service, and says whether the service starts when the machine starts.
+
+```gdx
+service "nginx", state: "started", enabled: true
+```
+
+"""
+
+SERVICE_ACTIONS = """\
+## 9.5. service.restart and service.reload
+
+`service.restart` restarts a service. `service.reload` makes a service that runs read its configuration again, and starts a service that does not run. Both are actions, not states: they act every time, so a handler is their usual place.
+
+```gdx
+handler reloadNginx:
+    service.reload "nginx"
+
+file "/etc/nginx/conf.d/app.conf":
+    content: "server { listen 8080; }\\n"
+    notify: reloadNginx
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the service, as for `service` |
+| `manager` | `string?` | Chosen by section 9.2 | As for `service` |
+
+The rules of `service` for the name and for `manager` hold (`GDX4005`). Neither operation has an output.
+
+The calls, in this order:
+
+1. `facts`, if `manager` is not given (section 9.2).
+2. For `service.restart`: `restart`, without a probe. For `service.reload`: the probe "active", then `reload` if the service is active, and `start` otherwise.
+
+The commands are those of the table of section 9.4. `changed` is `true` whenever the operation succeeds. A change that ends with another code than 0 is `GDX5101`.
+
+## 9.6. user
+
+`user` makes a user account exist with the given properties, or not exist.
+
+```gdx
+user "app", system: true, shell: "/usr/sbin/nologin", groups: "docker"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the user |
+| `uid` | `int?` | The system chooses the ID of a new user, and an existing user keeps its own | The user ID |
+| `group` | `string?` | As for `uid` | The primary group: a name, or a group ID in decimal digits |
+| `groups` | `list[string]?` | A new user gets none, and an existing user keeps its own | The supplementary groups, by name. The parameter has the marker `single` (gdx.md, section 6.7) |
+| `append` | `bool` | `false` | `true`: the user gets `groups` in addition to the groups that it has. `false`: the user has exactly `groups` |
+| `shell` | `string?` | As for `uid` | The login shell |
+| `home` | `string?` | As for `uid` | The home directory. A change does not move the files of the old one |
+| `system` | `bool` | `false` | `true`: a new user is a system account, and gets no home directory. It changes nothing for an existing user |
+| `state` | `string` | `"present"` | `"present"`: the user exists. `"absent"`: it does not |
+
+The operation fails with `GDX4005` if `name`, `group` or an element of `groups` is empty, starts with `-`, or holds a colon, a comma or white space; if `shell` or `home` holds a colon or a line feed; or if `state` is not one of its two values. It has no output.
+
+The calls, in this order:
+
+1. `facts` (section 9.2).
+2. The probe `getent` `passwd` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The user exists if the code is 0. Its entry is the `text` of the call: seven fields separated by `:`, the name, the password, the user ID, the group ID, a comment, the home directory and the shell. An entry of another form is `GDX5006`.
+3. If the user exists, `state` is `"present"`, and `group` or `groups` is given: the probe `getent` `group`, which lists every group, one on each line. A line has four fields separated by `:`: the name, the password, the group ID and the members, separated by `,`.
+4. For `"present"`, if the user does not exist: `useradd`, the options of the table for which the second column holds, and *name*.
+5. For `"present"`, if the user exists and an option differs by the third column: `usermod`, the options that differ, and *name*.
+6. For `"absent"`, if the user exists: `userdel` *name*. It removes neither the home directory nor the other files of the user.
+
+| Option | `useradd` | `usermod` |
+|---|---|---|
+| `--uid` *uid* | `uid` is given | The user ID of the entry is not *uid* |
+| `--gid` *group* | `group` is given | No line of step 3 with the name or the group ID `group` has the group ID of the entry |
+| `--append` | Never | `append` is true and `--groups` differs |
+| `--groups` and the elements of `groups`, separated by `,` | `groups` is given | With `append`, a group of `groups` does not list the user among its members. Without it, the groups that list the user are not exactly those of `groups` |
+| `--shell` *shell* | `shell` is given | The shell of the entry is not *shell* |
+| `--home-dir` *home* for `useradd`, `--home` *home* for `usermod` | `home` is given | The home directory of the entry is not *home* |
+| `--system` | `system` is true | Never |
+| `--create-home` | `system` is false | Never |
+
+- The options stand in the order of the table. An option and its value are two elements of `cmd`.
+- A group does not list a user whose primary group it is, so `groups` names the supplementary groups only.
+- A group of `--gid` or of `--groups` that does not exist makes `useradd` or `usermod` fail: `GDX5101`.
+
+| The user | Result |
+|---|---|
+| Exists and differs in nothing; or does not exist, with `"absent"` | `success`, `changed: false` |
+| Does not exist, with `"present"` | `success`, `changed: true` |
+| Exists and differs; or exists, with `"absent"` | `success`, `changed: true` |
+| A value is not valid | `GDX4005` |
+| The kernel is not Linux | `GDX5007` |
+| A change ends with another code than 0 | `GDX5101` |
+
+## 9.7. user.group
+
+`user.group` makes a group of users exist, or not exist. Its name is not `group`, which is the word for a group of steps.
+
+```gdx
+user.group "app", gid: 990
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the group |
+| `gid` | `int?` | The system chooses the ID of a new group | The group ID |
+| `system` | `bool` | `false` | `true`: a new group is a system group |
+| `state` | `string` | `"present"` | `"present"`: the group exists. `"absent"`: it does not |
+
+The operation fails with `GDX4005` if the name breaks the rule of `user` for a name, or if `state` is not one of its two values. It has no output.
+
+The calls, in this order:
+
+1. `facts` (section 9.2).
+2. The probe `getent` `group` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The group exists if the code is 0. Its group ID is the third field of the `text`, separated by `:`.
+3. For `"present"`, if the group does not exist: `groupadd`, then `--gid` *gid* if `gid` is given, then `--system` if `system` is true, then *name*.
+4. For `"absent"`, if the group exists: `groupdel` *name*.
+
+A group that exists with another group ID than `gid` fails the operation with `GDX5006`, and nothing changes. The files of the members would keep the old group ID, so the operation does not change it.
+
+| The group | Result |
+|---|---|
+| Exists with the group ID, or without `gid`; or does not exist, with `"absent"` | `success`, `changed: false` |
+| Does not exist, with `"present"` | `success`, `changed: true` |
+| Exists, with `"absent"` | `success`, `changed: true` |
+| Exists with another group ID | `GDX5006` |
+| A value is not valid | `GDX4005` |
+| The kernel is not Linux | `GDX5007` |
+
+## 9.8. Left out
+
+- Repositories and their keys. The standard packages `std/apt` and `std/yum` add them (std.md).
+- A hold of a package, the removal of the configuration files of a package, and a version lower than the installed one with `yum`, which does not install it.
+- Asking the package manager whether it has a newer version, so that `"latest"` could tell whether it changed something.
+- Other package managers and service managers.
+- Masked units, units of a user, and unit files. The standard package `std/systemd` keeps unit files and reloads the service manager.
+- A password of a user, the removal of its home directory, and a change of the group ID of a group.
+- Scheduled jobs.
+- A check after a change that the machine has the wanted state.
+"""
+
+
+def state_operations(text):
+    """Sections 8 and 9 of operations.md: facts, facts.user and the state
+    operations, ported from the GDX text of the same sections."""
+    facts = between(text, "# 8. facts\n", "---\n\n# 9. State operations").removeprefix("# 8. facts\n")
+    facts = replace(facts, between(facts, "\n\nIt is a composed operation", "| Field | Value |"),
+                    "\n" + FACTS_EXAMPLE + "\n")
+    facts = replace(facts, "describes the machine of its session, or the machine that runs the engine. "
+                    "It has no arguments and changes nothing: `changed` is `false`. ",
+                    "describes the machine of its session. ")
+    facts = replace(facts, "| `machine` | The type of the machine, for example `x86_64` |\n",
+                    "| `machine` | The type of the machine, for example `x86_64` |\n" + FACTS_FIELDS)
+    facts = replace(facts, "| `os.codename` | `VERSION_CODENAME` of the file; missing without it |\n",
+                    "| `os.codename` | `VERSION_CODENAME` of the file; missing without it |\n" + FACTS_OS_FIELDS)
+    facts = replace(facts, "escapes it.\n", "escapes it. If a key stands on several lines, the last one "
+                    "counts, as when a shell reads the file.\n")
+    facts = replace(facts, "| `readfile` fails other than with `GDX5201` | That of the failure |",
+                    "| `fs.stat` or `fs.read` fails | That of the failure. A link to nothing at the path "
+                    "is `GDX5201` |")
+
+    old = between(text, "# 9. State operations", "\n## 9.6. Left out")
+    rules = between(old, "## 9.1. Rules for all of them", "**Calls.**")
+    rules += STATE_CALLS + "\n"
+    rules += between(old, "**Probe, compare, change.**", "**changed.**")
+    rules = replace(rules, "The states `restarted` and `reloaded` of `service` are the exception: they are "
+                    "actions, and they act every time.",
+                    "`service.restart`, `service.reload` and `package` with `state: \"latest\"` are the "
+                    "exceptions: they act every time.")
+    rules += "**changed.** " + STATE_CHANGED + "\n"
+    rules += between(old, "| The operation | `changed` |", "**Failures.**")
+    rules = replace(rules, "| Made at least one change, and no call failed | `true` |",
+                    "| Made at least one change that counts, and no call failed | `true` |\n"
+                    "| Made an upgrade of `package` and no other change that counts, and no call failed "
+                    "| Null |")
+    failures = between(old, "**Failures.**", "**Arguments.**")
+    failures = replace(failures, "Its position is the operation.", "Its position is the invocation.")
+    rules += failures + STATE_ARGUMENTS + "\n"
+    rules += between(old, "**Privileges.**", "**In a dry run**") + STATE_DRY_RUN + "\n"
+    rules += between(old, "The operation is planned if a change was left out", "## 9.2.")
+
+    system = between(old, "The identifiers of the system are", "The major version is")
+    package = between(old, "The output is a `PackageChanges` record.", "The calls, in this order:")
+    package = replace(package, "The output is a `PackageChanges` record.", "The output is a record.")
+    service = ("| Argument | Type | Without it | Meaning |\n|---|---|---|---|\n"
+               + between(old, "| `name` | `string` | Required. The primary argument | The name of the service",
+                         "The calls, in this order:"))
+    service = replace(service, "| `state` | `string` | The service is left as it is | `\"started\"`, "
+                      "`\"stopped\"`, `\"restarted\"` or `\"reloaded\"` |",
+                      "| `state` | `string?` | The service is left as it is | `\"started\"` or `\"stopped\"` |")
+    service = replace(service, "| `enabled` | `bool` |", "| `enabled` | `bool?` |")
+    service = replace(service, "| `manager` | `string` |", "| `manager` | `string?` |")
+    service = replace(service, "- At least one of `state` and `enabled` is given. Otherwise the operation fails "
+                      "with `GDX4005` before it starts, at the operation. This is tested when the operation "
+                      "is about to start; the checker does not report it.\n"
+                      "- A name contains no `/` (`GDX4005`), in addition to the rule of section 9.1.\n",
+                      "The operation fails with `GDX4005` if neither `state` nor `enabled` is given, if the "
+                      "name breaks the rule of section 9.1 or contains a `/`, or if a value is not one that "
+                      "this table allows.\n")
+    service = replace(service, "The output is a `ServiceChanges` record.", "The output is a record.")
+    service = replace(service, "`\"start\"`, `\"stop\"`, `\"restart\"`, `\"reload\"` |", "`\"start\"`, `\"stop\"` |")
+    calls = between(old, "1. `readfile \"/etc/os-release\"`, if `manager` is not given (section 9.2).\n2. If "
+                    "`enabled`", "`restarted` and `reloaded` are for handlers")
+    calls = replace(calls, "1. `readfile \"/etc/os-release\"`, if `manager` is not given (section 9.2).",
+                    "1. `facts`, if `manager` is not given (section 9.2).")
+    calls = replace(calls, between(calls, "3. If `state` is given, by this table.", "| | `systemd` | `openrc` |"),
+                    "3. If `state` is given: the probe \"active\". For `\"started\"`, if the service is not "
+                    "active: `start`. For `\"stopped\"`, if the service is active: `stop`.\n\n")
+    calls = replace(calls, "- A probe that is an `exec` call accepts every exit code.",
+                    "- A probe that is an `exec` call is a `probe` (section 3.8): it accepts every exit code.")
+    calls += ("A change gives `changed: true`.\n\n"
+              "| The service | Result |\n"
+              "|---|---|\n"
+              "| Has the state and the setting | `success`, `changed: false`, and `actions` is empty |\n"
+              "| Differs in its state or in its setting | `success`, `changed: true` |\n"
+              "| A value is not valid | `GDX4005` |\n"
+              "| The system has no tool | `GDX5007` |\n"
+              "| A change ends with another code than 0, as for a service that the machine does not know "
+              "| `GDX5101` |\n\n")
+    return (FACTS_INTRO + facts.lstrip("\n") + FACTS_USER + STATE_INTRO + rules + SYSTEM + system + SYSTEM_RULES
+            + PACKAGE_INTRO + package + PACKAGE_CALLS + SERVICE_INTRO + service + "The calls, in this order:\n\n"
+            + calls + SERVICE_ACTIONS)
+
+
 def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
     # A stream is read once, so a copy written before the write would replace
@@ -1322,8 +1741,9 @@ def edit_operations(text, read):
                    "on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, "
                    "`directory` and `link`. "
                    "[contracts/core.yaml](contracts/core.yaml) holds their contracts. "
-                   "`file.line` and `file.block` are operations of the prelude that are modules "
-                   "in `std/prelude` ([gdx.md](gdx.md), section 13.16).")
+                   "`facts`, `facts.user`, `package`, `service`, `service.restart`, `service.reload`, "
+                   "`user`, `user.group`, `file.line` and `file.block` are operations of the prelude that "
+                   "are modules in `std/prelude` ([gdx.md](gdx.md), section 13.16).")
 
     # 1. The result of an operation
     text = replace(text, "`Status` and `Outcome` in gdx.md, section 16.1, are names for the type "
@@ -1414,9 +1834,11 @@ def edit_operations(text, read):
     text = replace(text, "# 5. message, sleep and fail\n",
                    "# 5. message, sleep, fail, prompt and random.string\n")
 
-    # 7. State operations come in a later part.
+    # 8 and 9. facts and the state operations are modules of std/prelude.
+    states = state_operations(text)
     text = text[:text.index("\n---\n\n# 8. facts")] + "\n"
-    text = replace(text, between(text, "| `GDX5007` |", "\n") + "\n",
+    text = replace(text, "(section 9.2) | `completed` |\n",
+                   "(section 9.2) | `completed` |\n"
                    "| `GDX5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |\n"
                    "| `GDX5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |\n")
     text = replace(text, "| `GDX5001` | ExplicitFailure | `fail` ran |",
@@ -1435,7 +1857,7 @@ def edit_operations(text, read):
     text = replace(text, "another session type names its own.",
                    "another session type names its own. [sessions.md](sessions.md), section 5, says what "
                    "such a session type takes care of.")
-    return text
+    return text.rstrip("\n") + "\n\n---\n\n" + states
 
 
 POLICIES = """\
@@ -2551,6 +2973,8 @@ For the operations of the prelude this gives:
 | `http.post`, `http.put`, `http.patch`, `http.delete` | Performed with `readOnly: true`, and left out without it |
 | `net.download` | Compares, and fetches nothing ([network.md](network.md), section 9.3) |
 | `net.upload` | Left out |
+| `facts`, `facts.user` | Performed: each of their calls only reads ([operations.md](operations.md), section 8) |
+| `package`, `service`, `service.restart`, `service.reload`, `user`, `user.group` | Make their probes and leave out their changes ([operations.md](operations.md), section 9.1) |
 | An operation that is a module (gdx.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 """
 
@@ -3175,11 +3599,6 @@ LEFT_OUT_CASES = {
             "the output of the entry scenario is a public sink (secrets.md, section 4); check/secrets.yaml "
             "has \"a sensitive output of the entry scenario\"",
     },
-    "run/dry-run.yaml": {
-        "state operations make their probes only":
-            "package and service are operations that are modules (language.md, section 13.16), which a "
-            "later part adds; their dry run follows from their steps",
-    },
     "check/execution.yaml": {
         "policy that a module invocation cannot have":
             "check/module-invocations.yaml has the same case as \"a policy that a module invocation cannot have\"",
@@ -3405,9 +3824,13 @@ CASE_EDITS = {
         ("  - name: change of the permissions alone has no diff\n",
          "  - name: change of the mode alone has no diff\n", 1),
         ("          permissions: 0o600\n", "          mode: 0o600\n", 1),
-        # package and service are modules now (language.md, section 13.16).
-        ("# Dry runs (dry-run.md; operations.md, sections 4.5 and 9)\n",
-         "# Dry runs (dry-run.md; operations.md, section 4.5)\n", 1),
+        # package and service are modules of std/prelude (operations.md,
+        # section 9): their entries in calls have no machine, and the probe
+        # of apt reads the version too (section 9.3).
+        ('"--showformat=${db:Status-Status}\\\\n", "nginx"]',
+         '"--showformat=${db:Status-Status} ${Version}\\\\n", "nginx"]', 1),
+        ("      - machine: local\n        operation: package\n", "      - operation: package\n", 1),
+        ("      - machine: local\n        operation: service\n", "      - operation: service\n", 1),
     ],
     "run/execution.yaml": [
         # run is a predeclared record (language.md, section 6.4).

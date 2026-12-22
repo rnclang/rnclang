@@ -16,4 +16,5 @@ contracts:
     operations: [http.get, http.post, http.put, http.patch, http.delete, http.check,
                  net.download, net.upload]
 
-prelude: [file.line, file.block]
+prelude: [facts, facts.user, package, service, service.restart, service.reload, user,
+          user.group, file.line, file.block]

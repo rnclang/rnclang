@@ -1,0 +1,236 @@
+# facts and facts.user (operations.md, section 8). Each is one entry in
+# calls. world answers the calls of host that its module makes: uname, then
+# fs.stat and fs.read of /etc/os-release for facts; id and the shell for
+# facts.user.
+cases:
+  # 8.1. facts
+  - name: facts of a Linux machine
+    source: |
+      facts as machine
+
+      output: machine.output
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 511}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\n"}
+    status: success
+    output: {os: {id: "ubuntu", like: ["debian"], version: "24.04", codename: "noble", family: "debian", major: 24}, kernel: "Linux", hostname: "web1", machine: "x86_64", arch: "amd64"}
+    calls:
+      - operation: facts
+        args: {}
+
+  - name: facts of a machine without os-release
+    source: |
+      facts as machine
+
+      outputs:
+          os: machine.output.os
+          arch: machine.output.arch
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Darwin mac.local 25.0.0 arm64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: null}
+    status: success
+    output: {os: {id: "darwin", like: [], version: "25.0.0", family: "darwin", major: 25}, arch: "arm64"}
+    calls:
+      - operation: facts
+        args: {}
+
+  - name: quotes and escapes in os-release
+    source: |
+      facts as machine
+
+      outputs:
+          os: machine.output.os
+          arch: machine.output.arch
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux h 6.1 aarch64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 76, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "# comment\nID='rocky'\nID_LIKE=\"rhel centos fedora\"\nVERSION_ID=\"9.\\\"4\\\"\"\n"}
+    status: success
+    output: {os: {id: "rocky", like: ["rhel", "centos", "fedora"], version: "9.\"4\"", family: "redhat", major: 9}, arch: "arm64"}
+    calls:
+      - operation: facts
+        args: {}
+
+  - name: os-release without ID, and a key on two lines
+    source: |
+      facts as machine
+
+      output: machine.output.os
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux h 6.1 riscv64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 26, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "VERSION_ID=1\nVERSION_ID=rolling\n"}
+    status: success
+    output: {id: "linux", like: [], version: "rolling", family: "linux"}
+    calls:
+      - operation: facts
+        args: {}
+
+  - name: facts through a session
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.facts as machine
+
+      output: machine.output.os.family
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web01 6.1.0 x86_64\n", stderr: ""}
+      - machine: web01
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 22, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: web01
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=debian\nVERSION_ID=\"12\"\n"}
+    status: success
+    output: "debian"
+    calls:
+      - operation: facts
+        args: {}
+      - open: web01
+      - close: web01
+
+  - name: uname that fails
+    source: |
+      facts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 1, stdout: "", stderr: "no uname"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: facts
+        args: {}
+
+  - name: uname without four fields
+    source: |
+      facts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 x86_64\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: facts
+        args: {}
+
+  # 8.2. facts.user
+  - name: facts.user describes the user of the session
+    source: |
+      facts.user as me
+
+      output: me.output
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "1000\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "deploy\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-e", "-c", "printf \"%s\" \"$HOME\""]}
+        result: {exitCode: 0, stdout: "/home/deploy", stderr: ""}
+    status: success
+    output: {name: "deploy", uid: 1000, home: "/home/deploy"}
+    calls:
+      - operation: facts.user
+        args: {}
+
+  - name: facts.user without HOME
+    source: |
+      facts.user as me
+
+      output: me.output.home
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "root\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-e", "-c", "printf \"%s\" \"$HOME\""]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ""
+    calls:
+      - operation: facts.user
+        args: {}
+
+  - name: facts.user with a user ID that is no number
+    source: |
+      facts.user
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "deploy\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "deploy\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-e", "-c", "printf \"%s\" \"$HOME\""]}
+        result: {exitCode: 0, stdout: "/home/deploy", stderr: ""}
+    status: failed
+    error: {code: RCL4006, at: "1:1"}
+    calls:
+      - operation: facts.user
+        args: {}

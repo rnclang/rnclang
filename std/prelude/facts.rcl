@@ -1,0 +1,64 @@
+## Describes the machine of the session: its system, its kernel, its name and
+## its architecture (operations.md, section 8.1).
+
+exec.read ["uname", "-s", "-n", "-r", "-m"] as uname
+
+values:
+    fields: regex.split(uname.text, '\s+')
+
+fail "facts: uname gave $(len(fields)) fields, not the kernel, the node, the release and the machine":
+    code: "RCL5006"
+    when: len(fields) != 4
+
+fs.stat "/etc/os-release" as found
+
+fs.read "/etc/os-release" as release:
+    when: found.output != null
+
+values:
+    exists: found.output != null
+    kernel: fields[0]
+    # A line is KEY=value. Quotes around the value are removed, and inside
+    # double quotes a backslash escapes ", \, $ and `.
+    raws: collect
+        each: l in lines(release.output ?? "")
+        when: regex.matches(l, '^[A-Za-z0-9_]+=')
+        item:
+            key: regex.replace(l, '=.*$', '')
+            raw: regex.replace(l, '^[^=]*=', '')
+    entries: collect
+        each: r in raws
+        item:
+            key: r.key
+            value: regex.replace(regex.replace(r.raw, '^"(.*)"$', '$1'), '\\(["\\\$`])', '$1') if regex.matches(r.raw, '^".*"$') else regex.replace(r.raw, '^''(.*)''$', '$1')
+    # The last line of a key counts, as when a shell reads the file.
+    id: last([e.value for e in entries when e.key == "ID"]) ?? ("linux" if exists else lower(kernel))
+    like: [w for w in regex.split(last([e.value for e in entries when e.key == "ID_LIKE"]) ?? "", '\s+') when w != ""]
+    version: last([e.value for e in entries when e.key == "VERSION_ID"]) ?? ("" if exists else fields[2])
+    families: map[string]
+        debian: "debian"
+        ubuntu: "debian"
+        rhel: "redhat"
+        centos: "redhat"
+        fedora: "redhat"
+        suse: "suse"
+        opensuse: "suse"
+        alpine: "alpine"
+    known: [f for f in [families[s] ?? "" for s in concat([id], like)] when f != ""]
+    arch: match fields[3]
+        "x86_64": "amd64"
+        "aarch64": "arm64"
+        else: fields[3]
+
+output: HostFacts
+    os:
+        id: id
+        like: like
+        version: version
+        codename: last([e.value for e in entries when e.key == "VERSION_CODENAME"])
+        family: first(known) ?? id
+        major: first([parse[int](m[0]) for m in regex.findAll(version, '^[0-9]+')])
+    kernel: kernel
+    hostname: fields[1]
+    machine: fields[3]
+    arch: arch
