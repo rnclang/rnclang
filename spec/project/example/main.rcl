@@ -1,0 +1,3 @@
+import "acme/login"
+
+login.motd "Authorized use only."

@@ -21,7 +21,6 @@ packages.
 | `prelude/*.rcl` | Their modules, and the modules that these import |
 | `<name>/package.yaml` | The manifest of the standard package `std/<name>`, which a scenario imports with `import "std/<name>"` |
 | `<name>/*.rcl` | The modules of that package |
-| [schema.json](schema.json) | The form of a manifest |
 
 `prelude/package.yaml` lists `file.line` and `file.block`
 ([operations.md](../spec/operations.md), sections 4.9 and 4.10). The
@@ -30,20 +29,11 @@ there too.
 
 ## The keys of a manifest
 
-| Key | Meaning |
-|---|---|
-| `package` | The name, in two parts: who publishes the package, and what it is. `std` is reserved for the packages of this directory |
-| `version` | Optional. The version, by semantic versioning |
-| `language` | The language version of the modules: `1` |
-| `description`, `license` | Optional. Text for a person |
-| `operations` | The operations by name. Each entry has the keys below |
-| `types` | Optional. A module whose record types the package exports |
-
-| Key of an operation | Meaning |
-|---|---|
-| `module` | The module that is the operation: a path relative to the manifest that starts with `./` |
-| `timeout` | Optional. The default deadline of an invocation, a duration such as `30m`, never `none`. Without it the default is 10 minutes |
-| `once` | Optional. `session`: the engine performs the operation once for each session, and every later invocation on that session gets its result. Only for a module without parameters |
+A manifest is a `package.yaml`. [project.md](../spec/project.md), section 3,
+defines its keys, and
+[package.schema.json](../spec/project/package.schema.json) its form. A
+manifest of this directory has no `version`, because a standard package has
+the version of the tool, and no `packages` and no `native`.
 
 ## The check
 

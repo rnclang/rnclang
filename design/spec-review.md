@@ -309,7 +309,7 @@ This replaces the resumed run for the one thing that a second run cannot do agai
 
 **Advice.** The codes `RCL7xxx`. [architecture.md](architecture.md), "The linter", lists the first rules.
 
-**Codes.** `RCL2210 OptionCollision` for two parameters with one option, `RCL2211 AmbiguousInventory` for a second parameter of the type `Inventory`, `RCL5009 NoTerminal` for a prompt without a terminal and without a default, and `RCL2108 PackageNotAllowed` for a package with code that the project does not allow.
+**Codes.** `RCL2210 OptionCollision` for two parameters with one option, `RCL2211 AmbiguousInventory` for a second parameter of the type `Inventory`, `RCL5009 NoTerminal` for a prompt without a terminal and without a default, and `RCL2109 PackageNotAllowed` for a package with code that the project does not allow. The number 2108 went to `ExcludedFile` of the directives `@unit.build` first.
 
 **Documents.** `format.md`, `inventory.md`, `project.md`, `tool.md`, `std.md` for the standard packages, and later the text for LLVM extensions ([extensions.md](extensions.md), section 4). `plan.md` and `runtime-contract.md` are written when phase 2 starts ([backends.md](backends.md), sections 3.4 and 4).
 

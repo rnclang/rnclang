@@ -1,0 +1,13 @@
+## Writes the message of the day.
+
+## The first line of the message.
+primary param greeting: string
+
+template banner:
+    param greeting: string
+    source: "./motd/banner.rclt"
+
+file "/etc/motd":
+    title: "Write the message of the day"
+    content: render(banner, greeting: greeting)
+    mode: 0o644

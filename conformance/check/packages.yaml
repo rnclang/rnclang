@@ -1,0 +1,331 @@
+# Packages of a project: runcil.yaml, runcil.lock, the digest of a package and
+# allow.native (project.md, sections 2 to 7).
+
+cases:
+  - name: a package from git with the digest of the lock file
+    files:
+      main.rcl: |
+        import "acme/login"
+
+        login.motd "Authorized use only."
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          acme/login:
+            git: https://git.example.com/acme/runcil-login
+            version: "^1.2"
+      runcil.lock: |
+        packages:
+          acme/login:
+            version: 1.2.0
+            git: https://git.example.com/acme/runcil-login
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 22edf7beeb15537c9fbbfc49afc47f97b4aa29a2ba8a337a0834fa390ed5d88b
+      .runcil/packages/acme/login/package.yaml: |
+        package: acme/login
+        version: 1.2.0
+        language: 1
+
+        operations:
+          motd:
+            module: ./motd.rcl
+      .runcil/packages/acme/login/motd.rcl: |
+        ## Writes the message of the day.
+        primary param greeting: string
+
+        template banner:
+            param greeting: string
+            source: "./motd/banner.rclt"
+
+        file "/etc/motd":
+            content: render(banner, greeting: greeting)
+            mode: 0o644
+      .runcil/packages/acme/login/motd/banner.rclt: |
+        $greeting
+    ok: true
+
+  - name: a package from a directory of the project
+    files:
+      main.rcl: |
+        import "ops/common"
+
+        common.greet "Ada"
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          ops/common:
+            path: ./packages/common
+      packages/common/package.yaml: |
+        package: ops/common
+        language: 1
+
+        operations:
+          greet:
+            module: ./greet.rcl
+      packages/common/greet.rcl: |
+        ## Prints a greeting.
+        primary param name: string
+
+        message "Hello, $name"
+    ok: true
+
+  - name: a package that runcil.yaml does not name
+    files:
+      main.rcl: |
+        import "acme/login"
+
+        login.motd "Authorized use only."
+      runcil.yaml: |
+        language: 1
+      runcil.lock: |
+        packages:
+          acme/login:
+            version: 1.2.0
+            git: https://git.example.com/acme/runcil-login
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 22edf7beeb15537c9fbbfc49afc47f97b4aa29a2ba8a337a0834fa390ed5d88b
+      .runcil/packages/acme/login/package.yaml: |
+        package: acme/login
+        version: 1.2.0
+        language: 1
+
+        operations:
+          motd:
+            module: ./motd.rcl
+      .runcil/packages/acme/login/motd.rcl: |
+        ## Writes the message of the day.
+        primary param greeting: string
+
+        template banner:
+            param greeting: string
+            source: "./motd/banner.rclt"
+
+        file "/etc/motd":
+            content: render(banner, greeting: greeting)
+            mode: 0o644
+      .runcil/packages/acme/login/motd/banner.rclt: |
+        $greeting
+    error: {code: RCL2102, at: "1:8"}
+
+  - name: a package in a project without runcil.yaml
+    source: |
+      import "acme/login"
+    error: {code: RCL2102, at: "1:8"}
+
+  - name: a package that was not fetched
+    files:
+      main.rcl: |
+        import "acme/login"
+
+        login.motd "Authorized use only."
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          acme/login:
+            git: https://git.example.com/acme/runcil-login
+            version: "^1.2"
+    error: {code: RCL2102, at: "1:8"}
+
+  # The template was changed after the fetch.
+  - name: a package whose files do not have the digest of the lock file
+    files:
+      main.rcl: |
+        import "acme/login"
+
+        login.motd "Authorized use only."
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          acme/login:
+            git: https://git.example.com/acme/runcil-login
+            version: "^1.2"
+      runcil.lock: |
+        packages:
+          acme/login:
+            version: 1.2.0
+            git: https://git.example.com/acme/runcil-login
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 22edf7beeb15537c9fbbfc49afc47f97b4aa29a2ba8a337a0834fa390ed5d88b
+      .runcil/packages/acme/login/package.yaml: |
+        package: acme/login
+        version: 1.2.0
+        language: 1
+
+        operations:
+          motd:
+            module: ./motd.rcl
+      .runcil/packages/acme/login/motd.rcl: |
+        ## Writes the message of the day.
+        primary param greeting: string
+
+        template banner:
+            param greeting: string
+            source: "./motd/banner.rclt"
+
+        file "/etc/motd":
+            content: render(banner, greeting: greeting)
+            mode: 0o644
+      .runcil/packages/acme/login/motd/banner.rclt: |
+        $greeting
+        Changed by hand.
+    error: {code: RCL2102, at: "1:8"}
+
+  - name: a locked version that the range does not accept
+    files:
+      main.rcl: |
+        import "acme/login"
+
+        login.motd "Authorized use only."
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          acme/login:
+            git: https://git.example.com/acme/runcil-login
+            version: "^1.2"
+      runcil.lock: |
+        packages:
+          acme/login:
+            version: 2.0.0
+            git: https://git.example.com/acme/runcil-login
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 22edf7beeb15537c9fbbfc49afc47f97b4aa29a2ba8a337a0834fa390ed5d88b
+      .runcil/packages/acme/login/package.yaml: |
+        package: acme/login
+        version: 1.2.0
+        language: 1
+
+        operations:
+          motd:
+            module: ./motd.rcl
+      .runcil/packages/acme/login/motd.rcl: |
+        ## Writes the message of the day.
+        primary param greeting: string
+
+        template banner:
+            param greeting: string
+            source: "./motd/banner.rclt"
+
+        file "/etc/motd":
+            content: render(banner, greeting: greeting)
+            mode: 0o644
+      .runcil/packages/acme/login/motd/banner.rclt: |
+        $greeting
+    error: {code: RCL2102, at: "1:8"}
+
+  - name: a standard package that the language does not have
+    source: |
+      import "std/nothing"
+    error: {code: RCL2102, at: "1:8"}
+
+  # runcil.yaml names ops/extra, but the manifest of ops/common does not.
+  - name: a package that the package that imports it does not name
+    files:
+      main.rcl: |
+        import "ops/common"
+
+        common.greet "Ada"
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          ops/common:
+            path: ./packages/common
+          ops/extra:
+            path: ./packages/extra
+      packages/common/package.yaml: |
+        package: ops/common
+        language: 1
+
+        operations:
+          greet:
+            module: ./greet.rcl
+      packages/common/greet.rcl: |
+        import "ops/extra"
+
+        ## Prints a greeting.
+        primary param name: string
+
+        message "Hello, $name"
+      packages/extra/package.yaml: |
+        package: ops/extra
+        language: 1
+
+        operations: {}
+    error: {code: RCL2102, at: "1:8", file: packages/common/greet.rcl}
+
+  - name: a module of a package that leaves the directory of the package
+    files:
+      main.rcl: |
+        import "ops/common"
+
+        common.greet "Ada"
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          ops/common:
+            path: ./packages/common
+      packages/common/package.yaml: |
+        package: ops/common
+        language: 1
+
+        operations:
+          greet:
+            module: ./greet.rcl
+      packages/common/greet.rcl: |
+        import "../shared.rcl"
+
+        ## Prints a greeting.
+        primary param name: string
+
+        message "Hello, $name"
+      packages/shared.rcl: |
+        ## Shared by hand.
+        param unused: string = ""
+    error: {code: RCL2106, at: "1:8", file: packages/common/greet.rcl}
+
+  - name: code that is not Runcil in a package that allow.native does not name
+    files:
+      main.rcl: |
+        import "acme/pg"
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          acme/pg:
+            path: ./packages/pg
+      packages/pg/package.yaml: |
+        package: acme/pg
+        language: 1
+
+        operations: {}
+
+        native: {}
+    error: {code: RCL2109, at: "1:8"}
+
+  - name: code that is not Runcil in a package that allow.native names
+    files:
+      main.rcl: |
+        import "acme/pg"
+      runcil.yaml: |
+        language: 1
+
+        packages:
+          acme/pg:
+            path: ./packages/pg
+
+        allow:
+          native: [acme/pg]
+      packages/pg/package.yaml: |
+        package: acme/pg
+        language: 1
+
+        operations: {}
+
+        native: {}
+    ok: true

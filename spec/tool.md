@@ -128,6 +128,8 @@ The entry file must lie inside the root.
 
 A scenario that imports files from a directory above its own therefore needs a `runcil.yaml` in a directory that contains them all, or the option. The working directory plays no part: the same command line finds the same root from every directory.
 
+[project.md](project.md) defines `runcil.yaml`, `runcil.lock` and the packages of a project. A directory that a command selects files from never selects a file below a directory named `.runcil`, where the packages of a project are stored.
+
 The name of a file is its path from the root. Conformance cases and events use the name. In a diagnostic for a person, a tool can show the path as it is seen from the working directory instead, so that an editor can open it.
 
 ### Limits of size
@@ -135,7 +137,7 @@ The name of a file is its path from the root. Conformance cases and events use t
 A project has limits for the size of one file and for the size of all its files together ([values.md](values.md), section 18). A file above a limit is the error `RCL2107`, at its path, and the exit status is 3. An entry file above the limit cannot be read, like a missing one, and the exit status is 2. A tool finds each limit by the first rule that applies:
 
 1. `--max-file-size=size` and `--max-project-size=size` on the command line.
-2. The limits that `runcil.yaml` at the root of the project sets. A later part defines that file.
+2. The limits that `runcil.yaml` at the root of the project sets ([project.md](project.md), section 2.3).
 3. The default of values.md, section 18: 256 MiB for one file and 1 GiB for the project.
 
 A size is digits with an optional unit: `B`, `KiB` (1024 bytes), `MiB`, `GiB` or `TiB`, as in `512MiB`, `2GiB` or `1000000`. The units are binary and case-sensitive, and there is no space before the unit. A size is greater than zero. Any other value is an error of the command line: the exit status is 2, and nothing is checked.

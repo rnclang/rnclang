@@ -1,0 +1,6 @@
+packages:
+  acme/login:
+    version: 1.2.0
+    git: https://git.example.com/acme/runcil-login
+    commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+    sha256: 378b29dcfb4a9fd7b42d9602e1700bb3cbb5cadead62e6e5c9281afc98b012d0

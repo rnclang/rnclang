@@ -214,6 +214,11 @@ RCL2101:
   title: A module, a resource or an external template cannot be found
   at: the path
 
+RCL2102:
+  name: PackageNotAvailable
+  title: A package is not available
+  at: the path of the import
+
 RCL2103:
   name: NoEntryPoint
   title: A module without a scenario is invoked
@@ -255,6 +260,13 @@ RCL2108:
   at: >-
     the path of the import; for the entry file, the "@" of its first
     directive @unit.build whose condition is false
+
+RCL2109:
+  name: PackageNotAllowed
+  title: >-
+    A package has code that is not Runcil, and allow.native of runcil.yaml
+    does not name it
+  at: the path of the import
 
 # ---------------------------------------------------------------------------
 # Checking: arguments and bindings

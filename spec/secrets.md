@@ -220,7 +220,7 @@ Redaction follows the level of the expression in the source, as the checker comp
 A secret is never an option, a positional argument or part of the argument file (tool.md). For every secret of the entry scenario, `runcil run` and a built program use the first source that applies.
 
 1. An option of the command line: `--secret-env name=VARIABLE`, `--secret-file name=path` or `--secret-fd name=N`.
-2. The entry for the name under `secrets` in `runcil.yaml`, the manifest of the project. A built program has no project and skips this source.
+2. The entry for the name under `secrets` in `runcil.yaml`, the manifest of the project (project.md, section 2). A built program has no project and skips this source.
 3. The environment variable `RUNCIL_SECRET_` followed by the name, if it is set.
 4. A prompt, if the tool runs on a terminal. The input is not shown.
 

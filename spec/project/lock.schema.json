@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/project/lock.schema.json",
+  "title": "runcil.lock, the packages of a project of Runcil as they were fetched",
+  "description": "Every package from a git repository that the project reaches, with its version, its commit and its digest. project.md, section 4, defines the meaning of the keys.",
+  "type": "object",
+  "required": ["packages"],
+  "additionalProperties": false,
+  "properties": {
+    "packages": {
+      "description": "The fetched packages, by name.",
+      "type": "object",
+      "propertyNames": {"$ref": "package.schema.json#/$defs/packageName"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "git", "commit", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "description": "The version that was fetched, by semantic versioning.",
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+          },
+          "git": {"$ref": "package.schema.json#/$defs/git"},
+          "commit": {
+            "description": "The commit of the version, in lower-case hexadecimal.",
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "sha256": {
+            "description": "The digest of the package (project.md, section 5), in lower-case hexadecimal.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}
