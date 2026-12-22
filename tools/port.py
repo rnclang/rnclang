@@ -2155,9 +2155,6 @@ LEFT_OUT_CASES = {
             "check/module-invocations.yaml has the same case as \"an alias with the name of an operation\"",
         "alias and parameter with one name":
             "check/module-invocations.yaml has the same case as \"an alias and a parameter with one name\"",
-        "operation of a module":
-            "language.md, section 12.9, does not yet place RCL2004 in a head that starts with the alias "
-            "of a module; issue #167 decides it",
         "include of a name that is no module":
             NO_INCLUDE + "; without include the step is a valid message, and syntax/modules.yaml has "
             "include as RCL1205",
