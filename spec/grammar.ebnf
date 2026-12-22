@@ -38,13 +38,21 @@ Suite
     = NL IN Item+ OUT
 
 
-(* Parameters and types: language.md, chapters 4, 6 and 7 *)
+(* Parameters and types: language.md, chapters 4, 6 and 7. A marker
+   stands before the name of a parameter of a scenario: section 6.7. Its
+   words are identifiers; the token after the word decides: appendix
+   A.19. *)
 
 Input
     = "primary"? Param
 
 Param
-    = "param" ID ParamValue NL
+    = "param" ParamMarker? ID ParamValue NL
+
+ParamMarker
+    = "single"
+    | "command"
+    | "utf8"
 
 Params
     = "params" ":" NL IN ParamEntry+ OUT
@@ -68,7 +76,7 @@ SessionEntry
 
 ParamEntry
     = "embed" Type NL
-    | Directive* "primary"? ID ParamValue NL
+    | Directive* "primary"? ParamMarker? ID ParamValue NL
 
 ParamValue
     = ":" Type Init?
@@ -214,10 +222,15 @@ Path
 Template
     = "template" ID ("returns" Type)? ":" NL IN TemplatePart* Body* OUT
 
+(* A parameter of a template takes no marker. *)
+
 TemplatePart
-    = Param
+    = TemplateParam
     | Values
     | Section
+
+TemplateParam
+    = "param" ID ParamValue NL
 
 Body
     = "source" ":" Path NL

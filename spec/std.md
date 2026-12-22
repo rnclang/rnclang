@@ -49,7 +49,7 @@ apt.repository "https://download.docker.com/linux/ubuntu":
 | `name` | `string?` | The host of the URL | The name of the files |
 | `suite` | `string` | Required | The suite, such as the code name of a release |
 | `components` | `list[string]` | `["main"]` | The components of the suite |
-| `key` | `any` | No key | The key: an armored key as a `string`, or a binary key as `bytes` |
+| `key` | `bytes`, or a `string` that is written as UTF-8 | No key | The key: an armored key or a binary key (section 1.2) |
 | `arch` | `string?` | Every architecture of the machine | The architecture, such as `amd64` |
 
 The host of the URL is the text after `://` up to the first `/`, `:`, `?` or `#`. The name is a file name: a letter or a digit, then letters, digits, `.`, `_` and `-`.
@@ -58,7 +58,6 @@ The operation fails with `RCL4005` if:
 
 - `name` is not given and the URL has no host, or the name is not a file name.
 - `url`, `suite` or an element of `components` is empty or holds white space, or `arch` holds another character than a lowercase letter, a digit and `-`.
-- `key` is neither a `string` nor `bytes`.
 
 The source file has these lines, each followed by a line feed, in this order:
 
@@ -101,11 +100,13 @@ apt.key "vendor":
 | Argument | Type | Without it | Meaning |
 |---|---|---|---|
 | `name` | `string` | Required. The primary argument | The name of the file of the key |
-| `key` | `any` | Required | The key: an armored key as a `string`, or a binary key as `bytes` |
+| `key` | `bytes`, or a `string` that is written as UTF-8 | Required | The key: an armored key or a binary key |
 
-The operation fails with `RCL4005` if the name is not a file name (section 1.1), or if `key` is neither a `string` nor `bytes`.
+The operation fails with `RCL4005` if the name is not a file name (section 1.1).
 
-The call of `host` is `file` with the mode `0o644`: of `/etc/apt/keyrings/<name>.asc` with a `string`, and of `/etc/apt/keyrings/<name>.gpg` with `bytes`. APT reads a file that ends in `.asc` as an armored key and one that ends in `.gpg` as a binary key. The directory `/etc/apt/keyrings` exists on current releases of Debian and Ubuntu; on an older one a `directory` step creates it first.
+A key is armored if it starts with the characters `-----BEGIN PGP`. Every other key is binary. The content decides, not the type of the value: the parameter has the marker `utf8` ([language.md](language.md), section 6.7), so a `string` is its UTF-8 bytes, and a key that `fs.read` gave is the same key as one that `fs.bytes` gave.
+
+The call of `host` is `file` with the key as its content and the mode `0o644`: of `/etc/apt/keyrings/<name>.asc` for an armored key, and of `/etc/apt/keyrings/<name>.gpg` for a binary key. APT reads a file that ends in `.asc` as an armored key and one that ends in `.gpg` as a binary key. The directory `/etc/apt/keyrings` exists on current releases of Debian and Ubuntu; on an older one a `directory` step creates it first.
 
 | The file | Result |
 |---|---|

@@ -6,7 +6,7 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters with their markers and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [execution.md](execution.md) defines how the steps run.
 
 It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 24; 25; 26; 27; 28.8; 33; 39; 40; and appendix A.
 
@@ -726,7 +726,7 @@ type Params:
     keep: int
 ```
 
-The primary parameter (chapter 7) is a property of the invocation. It does not change the types. The secrets and the sessions that a scenario requires are not part of these types (sections 24 and 25).
+The primary parameter (chapter 7) is a property of the invocation. It does not change the types, and neither does a marker (section 6.7). The secrets and the sessions that a scenario requires are not part of these types (sections 24 and 25).
 
 ## 6.6. Invocation validation
 
@@ -743,6 +743,59 @@ Before an invocation of a scenario starts, the engine:
 9. Creates the scope of the invocation.
 
 The checker reports every error of the input that it can find on its own, together (section 29.7). No step of the invocation starts before its input is valid.
+
+## 6.7. Markers
+
+A marker lets a parameter accept one more form of its argument. It is one of the words `single`, `command` and `utf8`, between the word `param` and the name of the parameter.
+
+```rcl
+## The names of the packages.
+primary param single packages: list[string]
+
+## The content of the configuration file, as text or as bytes.
+param utf8 config: bytes
+
+## A command that checks the new file.
+param command validate: list[string] = []
+```
+
+The same in a block, where the marker stands before the name, after `primary`:
+
+```rcl
+params:
+    primary single packages: list[string]
+    utf8 config: bytes
+    command validate: list[string] = []
+```
+
+| Marker | Type of the parameter | The parameter also accepts | Rules |
+|---|---|---|---|
+| `single` | `list[T]` | An expression of the type `T`. It means the list with that one element | Section 39.6 |
+| `command` | `list[string]` | A string literal. It is a command line, and its words are the elements of the list | Section 12.10 |
+| `utf8` | `bytes` | An expression of the type `string`. It means the UTF-8 bytes of the string | Section 12.9 |
+
+A marker gives a parameter what the key with the same meaning gives an argument of a contract: `single: true`, `literal: command` and `utf8: true` ([contracts/README.md](contracts/README.md)). With the parameters above in `site.rcl`, a caller can write:
+
+```rcl
+import "./site.rcl" as site
+
+site "nginx":
+    config: "listen 80;\n"
+    validate: "nginx -t -c"
+```
+
+In the module, `packages` is `["nginx"]`, `config` holds the bytes of the text, and `validate` is `["nginx", "-t", "-c"]`.
+
+- A marker holds for the value that an invocation writes for the parameter: the primary argument, or the value after the name of the argument, in the block, on the line, before the invocation, in the property `args` and in `defaults` (sections 12.5, 12.9 and 39.5). It holds in every module, also in one that is no operation of a package (section 13.16).
+- A marker does not change the type of the parameter. In the module, the parameter and its fields in `args` and `params` hold the list, the words or the bytes. The types `Args` and `Params` are the same with and without it (section 6.5).
+- A marker holds nowhere else. The default of the parameter is an expression of its type (section 6.1). `forward` gives the parameter a field by its type (section 18.7). The command line and the argument file of the entry scenario read a value by the type of the parameter ([tool.md](tool.md), section "Values"), and so do the `vars` of an inventory ([inventory.md](inventory.md), section 5.3).
+- `embed` of the type `Params` of a module takes no marker over, as it takes no primary designation over (section 7.6). A scenario that wraps another one writes the markers of its own parameters.
+- The parameter has the type of the table, or its nullable form, such as `bytes?`. The type can come from the default (section 6.1). A value that is assignable to the type of the parameter is taken as it is, also `null`. A marker before a parameter of another type is the error `RCL2301`, at the marker.
+- A parameter has at most one marker. No two of them fit one parameter: `single` and `command` would give a string literal two meanings, and `utf8` needs another type. A second marker does not match the grammar: `RCL1101`, at the word after it.
+- A parameter of a template takes no marker, because a call of `render` binds it and no invocation does (chapter 22): `RCL1101`, at the word after the marker.
+- The three words are ordinary names everywhere else, also as the name of a parameter: `param single: bool` declares the parameter `single` (appendix A.19).
+
+A marker is part of the interface of a scenario, as the primary designation is (section 7.8). Adding one breaks no caller. Removing one breaks the callers that write the form that it accepted.
 
 ---
 
@@ -1990,7 +2043,7 @@ The first `title` is the title of the step. The second is the argument `title` o
 
 A contract can limit an argument with `enum`, `minimum`, `maximum` and `minItems`. The checker tests a constant value against them. A computed value is tested when the operation is about to start. The operation then fails with the same code at the same position, and does not start.
 
-An argument of type `bytes` with `utf8: true` also accepts a `string`. Its value becomes the UTF-8 bytes of the string, without an added line feed. Other arguments of type `bytes` still require bytes.
+An argument of type `bytes` with `utf8: true` also accepts a `string`, and so does a parameter of a module with the marker `utf8` (section 6.7). Its value becomes the UTF-8 bytes of the string, without an added line feed. A string that can be missing or null is `RCL2303` or `RCL2304`, as for every argument (section 4.10). Other arguments of type `bytes` still require bytes.
 
 The position of `RCL2004` is the first part of the head that cannot be resolved:
 
@@ -2016,7 +2069,7 @@ param archive: string
 exec ["curl", "-sS", "-T", archive, "ftp://backup.example.com/incoming/"]
 ```
 
-A command line is a string literal in the place of an argument whose contract allows one: the key `literal` with the value `command` ([contracts/README.md](contracts/README.md)). `cmd` of `exec` is such an argument. The checker splits the literal into words, and the words are the elements of the list. No shell reads the line, neither during the check nor during the run.
+A command line is a string literal in the place of an argument whose contract allows one: the key `literal` with the value `command` ([contracts/README.md](contracts/README.md)). `cmd` of `exec` is such an argument, and so is a parameter of a module with the marker `command` (section 6.7). The checker splits the literal into words, and the words are the elements of the list. No shell reads the line, neither during the check nor during the run.
 
 The literal can have every form of section 10.1. It is the whole value of the argument: the primary argument, or the value after the name of the argument. Every other expression of the type `string` is an ordinary value in this place, and it does not fit the type of the argument (`RCL2301`). That holds for a name, for a string in parentheses and for two strings that are joined with `+`.
 
@@ -2097,11 +2150,11 @@ A pattern such as `*.log` and a `~` are plain characters everywhere. Nothing exp
 | A character of a shell where the table above has an error | `RCL2502` | The character |
 | A list that is not a word by itself; `$[...]` | `RCL2503` | The dollar sign of the insertion |
 | An insertion whose type is neither a scalar type nor `list[string]`, or whose value can be null or missing | As in every string (section 10.4) | The expression |
-| No word at all, or a first word that is empty | `RCL4005` | The literal |
+| No word at all, or a first word that is empty, where the argument needs a program | `RCL4005` | The literal |
 
 A character that an escape gives has the position of the first character of the escape: `\"` at its backslash, `$$` at its first dollar sign, `''` at its first apostrophe. The position of a literal is its opening quote, or its marker.
 
-The words follow the rules of the argument. For `cmd` there is at least one word, and the first word is not empty (operations.md, section 3.1). The checker tests the words that have no insertion. A word with an insertion is tested when the operation is about to start, like every computed value (section 12.9).
+The words follow the rules of the argument. For `cmd` there is at least one word, and the first word is not empty (operations.md, section 3.1). The checker tests the words that have no insertion. A word with an insertion is tested when the operation is about to start, like every computed value (section 12.9). A parameter of a module gives its words no rule: a literal without a word is the empty list, and the module tests the words when it runs (section 13.16).
 
 The plan holds the words, not the literal: each word as the sequence of its pieces of text and its insertions. An implementation never splits a line while a scenario runs.
 
@@ -2344,7 +2397,7 @@ The invocation is valid when:
 3. Every required parameter of the module is bound: by the primary argument, by its name, by `forward` or by its default. Otherwise the invocation is `RCL2203`, at the head.
 4. Every session that the module requires is bound in `using` (section 25.1). The target of the module needs no binding.
 
-The parameters of the module are the arguments of the invocation. Sections 6.6, 7 and 12.9 bind and check them as the arguments of an operation.
+The parameters of the module are the arguments of the invocation. Sections 6.6, 6.7, 7 and 12.9 bind and check them as the arguments of an operation.
 
 ## 13.4. The primary argument
 
@@ -2627,11 +2680,12 @@ The module is the contract of the operation. No contract file is written:
 |---|---|
 | The arguments, their types and their defaults | The parameters of the module |
 | The primary argument | The primary parameter of the module (chapter 7) |
+| The keys `single`, `literal: command` and `utf8` of an argument | The marker of the parameter (section 6.7) |
 | The output | `output` or `outputs` of the module (sections 13.7 and 13.8) |
 | The documentation | The documentation comments of the module (section 3.4) |
 | The sinks | A parameter is a public sink, and a secret of the module is a protected one (section 24.4) |
 
-The checker binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of a contract. It checks nothing else about the values of the arguments. The module tests what its operation does not accept when it runs, and fails with `fail` and the code that the specification of the operation names ([operations.md](operations.md), section 5).
+The checker binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of a contract. A parameter with a marker accepts what an argument of a contract with that key accepts: `validate` of `file.line` takes a command line, as `validate` of `file` does. The checker checks nothing else about the values of the arguments: the limits of an argument of a contract, such as `enum` and `minItems`, have no counterpart in a module. The module tests what its operation does not accept when it runs, and fails with `fail` and the code that the specification of the operation names ([operations.md](operations.md), section 5).
 
 To the scenario it is one operation:
 
@@ -3886,7 +3940,7 @@ A template is closed: its result depends on its arguments and on static resource
 
 So a template can give a parameter the name that a parameter of the scenario has.
 
-Template parameters follow the inference rules of section 6.1. A call to `render` checks its arguments against the resulting signature. The default of a parameter of a template sees the other parameters of the template and `resources`. A value or a section of the template in a default is the error `RCL2009`, as in a scenario (section 6.3). Defaults that read each other in a cycle are the error `RCL2008`.
+Template parameters follow the inference rules of section 6.1, and they take no marker (section 6.7). A call to `render` checks its arguments against the resulting signature. The default of a parameter of a template sees the other parameters of the template and `resources`. A value or a section of the template in a default is the error `RCL2009`, as in a scenario (section 6.3). Defaults that read each other in a cycle are the error `RCL2008`.
 
 The values and the sections of a template can use each other in any order, but not in a cycle (`RCL2008`).
 
@@ -4559,6 +4613,8 @@ The grammar lists the words. The lists hold the words of the whole language, als
 
 Outside these places the words are ordinary identifiers: `when` is a valid name of a value, and `stdout` a field of a result.
 
+The markers `single`, `command` and `utf8` of a parameter (section 6.7) need no class and exclude nothing. The token after the word decides, as it does for `primary` in a `params` block (appendix A.19).
+
 ## 33.13. Tokens that the scanner makes
 
 | Token | Definition |
@@ -4779,10 +4835,10 @@ package ["nginx"]
 package "nginx"
 ```
 
-- A contract can mark an argument of the type `list[T]` with `single: true` ([contracts/README.md](contracts/README.md)). Such an argument also accepts an expression of the type `T`. It means the list with that one element.
-- A value that is assignable to `list[T]` is the list. Any other value is checked against `T`: a value that does not fit is the error `RCL2301`, and a value that can be missing or null is `RCL2303` or `RCL2304`, at the value (section 4.10).
+- A contract can mark an argument of the type `list[T]` with `single: true` ([contracts/README.md](contracts/README.md)), and a module marks a parameter with the word `single` (section 6.7). Such an argument also accepts an expression of the type `T`. It means the list with that one element.
+- A value that is assignable to the type of the argument is taken as it is: the list, or `null` for a parameter of the type `list[T]?`. Any other value is checked against `T`: a value that does not fit is the error `RCL2301`, and a value that can be missing or null is `RCL2303` or `RCL2304`, at the value (section 4.10).
 - The rule holds for the marked argument only. It is no conversion of the language: a `string` is not assignable to a `list[string]` anywhere else (`RCL2301`).
-- Marked in the prelude: `names` of `package`, `groups` of `user`.
+- Marked in the prelude: `names` of `package`, `groups` of `user`, by the marker of their parameters.
 
 Canonical form: a list literal with the value as its element.
 
@@ -5157,7 +5213,7 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7006` | `ignored-failure` | Check | An operation, a module invocation or a group has the policy `allowFail` with a value other than the constant `false`, and it has no name after `as`, or nothing reads that name | `policy.allowFail` |
 | `RCL7007` | `exposed-secret` | Check | A call of `expose` gives a sensitive value to an exposing sink: an argument of a process or an insertion of a script (section 24.4). `stdin`, `env` or a file keep the value out of the list of processes | The property whose value holds the call |
 | `RCL7008` | `untrimmed-stdout` | Check | An operand of `==` or `!=` reads the field `stdout` of the result of a process. The field `text` is `stdout` without white space at its end | The property whose value holds the comparison, or the owner |
-| `RCL7009` | `short-form` | Check | A short form fits that the formatter cannot choose (sections 39.5, 39.6 and 39.8). S6: three or more steps in a row of one block invoke the same operation and give one argument equal constant values, which `defaults` can give. S7: the value of an argument with `single: true` is a list literal with one element. S9: `x.output.name` reads a field `name` that is not a field of the result `x` | S6: the argument of the first of the steps. S7: the argument. S9: the property whose value holds the read, or the owner |
+| `RCL7009` | `short-form` | Check | A short form fits that the formatter cannot choose (sections 39.5, 39.6 and 39.8). S6: three or more steps in a row of one block invoke the same operation and give one argument equal constant values, which `defaults` can give. S7: the value of an argument with `single: true`, or of a parameter with the marker `single`, is a list literal with one element. S9: `x.output.name` reads a field `name` that is not a field of the result `x` | S6: the argument of the first of the steps. S7: the argument. S9: the property whose value holds the read, or the owner |
 | `RCL7010` | `constant-guard` | Check | The guard of a step is a constant expression (section 8.10) | `when` |
 | `RCL7011` | `attempts-without-delay` | Syntax | The policy `attempts` of an operation is an integer literal above 1, and the operation has no `delay`: it gives none, and no `defaults` of its scope gives one | `policy.attempts` |
 | `RCL7012` | `local-in-group` | Check | The head of an invocation starts with the session `local`, and the invocation is a step of a group that has `on` (chapter 25), at any depth | The invocation |
@@ -5404,3 +5460,18 @@ exec "make install"
 ```
 
 The parentheses of a directive hold symbols, never an expression, so `exec-prefer-native` is one name and not a subtraction. Rule 15 of section 33.14 requires its parts to touch.
+
+## A.19. A marker against the name of a parameter
+
+```rcl
+param single: bool
+param single names: list[string]
+
+params:
+    command = "make"
+    primary command words: list[string]
+```
+
+The name of a parameter is the identifier that a colon or `=` follows. A word `single`, `command` or `utf8` that another identifier follows is a marker (section 6.7), so the first line declares the parameter `single`, and the second marks the parameter `names`. The same token decides in a `params` block whether `primary` is the designation or a name. No word is reserved for a marker, and a scenario can keep a name such as `command`.
+
+The marker stands after `param`, not before it. Before `param`, as in `single param names: list[string]`, the line would also be an invocation of `single` with the primary argument `param` and the property `names`, and only a reserved word could decide.

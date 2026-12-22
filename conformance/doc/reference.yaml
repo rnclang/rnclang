@@ -242,6 +242,56 @@ cases:
           imports: []
       templates: []
 
+  - name: a marker is part of what a parameter accepts
+    files:
+      site.rcl: |
+        ## The packages of the site.
+        primary param single packages: list[string]
+
+        params:
+            ## A command that checks the configuration.
+            command validate: list[string] = []
+            utf8 config: bytes? = null
+
+        message "ready"
+    paths: [site.rcl]
+    showDefaults: false
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-site_2Ercl
+          path: site.rcl
+          usage: true
+          params:
+            - id: d-site_2Ercl--param--packages
+              name: packages
+              option: --packages
+              type: list[string]
+              required: true
+              positional: true
+              marker: single
+              doc: The packages of the site.
+            - id: d-site_2Ercl--param--validate
+              name: validate
+              option: --validate
+              type: list[string]
+              required: false
+              positional: false
+              marker: command
+              defaultRedacted: true
+              doc: A command that checks the configuration.
+            - id: d-site_2Ercl--param--config
+              name: config
+              option: --config
+              type: bytes?
+              required: false
+              positional: false
+              marker: utf8
+              defaultRedacted: true
+          imports: []
+      templates: []
+
   - name: a missing import prevents any document
     files:
       a.rcl: |

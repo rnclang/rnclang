@@ -361,6 +361,37 @@ cases:
         tag: [a, b]
     argv: ["--args-file=args.yaml", "--tag=c"]
     args: {tag: [c]}
+  # A marker of a parameter changes nothing on the command line and in the
+  # argument file (language.md, section 6.7).
+  - name: a parameter with single takes its option once for every element
+    source: |
+      primary param single host: list[string]
+      param single tag: list[string] = []
+    argv: ["--tag=a", "web01", "--tag", "b", "web02"]
+    args: {host: [web01, web02], tag: [a, b]}
+  - name: the option of a parameter with command is one word and is not split
+    source: |
+      param command check: list[string]
+    argv: ["--check", "nginx -t", "--check=-c"]
+    args: {check: ["nginx -t", "-c"]}
+  - name: a parameter with single takes a list from the argument file
+    source: |
+      param single tag: list[string]
+    argsFile:
+      name: args.yaml
+      text: |
+        tag: [a]
+    argv: ["--args-file=args.yaml"]
+    args: {tag: [a]}
+  - name: one item for a parameter with single in the argument file
+    source: |
+      param single tag: list[string]
+    argsFile:
+      name: args.yaml
+      text: |
+        tag: a
+    argv: ["--args-file=args.yaml"]
+    status: 2
   # Nothing binds a session that the entry scenario requires (sessions.md,
   # section 3).
   - name: a required session of the entry scenario

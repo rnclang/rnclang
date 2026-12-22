@@ -3,23 +3,19 @@
 ## The name of the file of the key.
 primary param name: string
 
-## The key: an armored key as text, or a binary key as bytes.
-param key: any
+## The key: an armored key or a binary key, as text or as bytes.
+param utf8 key: bytes
 
 fail "apt.key: the name $name is not a file name of letters, digits, '.', '_' and '-'":
     code: "RCL4005"
     when: not regex.matches(name, '^[A-Za-z0-9][A-Za-z0-9._-]*$')
 
-fail "apt.key: the key is neither text nor bytes":
-    code: "RCL4005"
-    when: not (key is string or key is bytes)
+values:
+    # APT reads a file that ends in .asc as an armored key, and one that ends
+    # in .gpg as a binary key.
+    armored: startsWith(hex.encode(key), hex.encode(convert[bytes]("-----BEGIN PGP")))
+    extension: "asc" if armored else "gpg"
 
-file "/etc/apt/keyrings/$(name).asc":
-    when: key is string
-    content: key
-    mode: 0o644
-
-file "/etc/apt/keyrings/$(name).gpg":
-    when: key is bytes
+file "/etc/apt/keyrings/$(name).$(extension)":
     content: key
     mode: 0o644

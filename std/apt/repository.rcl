@@ -14,8 +14,8 @@ param suite: string
 ## The components of the suite.
 param components: list[string] = ["main"]
 
-## The key: an armored key as text, or a binary key as bytes.
-param key: any = null
+## The key: an armored key or a binary key, as text or as bytes.
+param utf8 key: bytes? = null
 
 ## The architecture, such as amd64. Without it, those of the machine.
 param arch: string? = null
@@ -39,7 +39,8 @@ keyring fileName:
 
 values:
     componentList: join(components, " ")
-    keyPath: "/etc/apt/keyrings/$(fileName).asc" if key is string else "/etc/apt/keyrings/$(fileName).gpg"
+    armored: key != null and startsWith(hex.encode(key), hex.encode(convert[bytes]("-----BEGIN PGP")))
+    keyPath: "/etc/apt/keyrings/$(fileName).asc" if armored else "/etc/apt/keyrings/$(fileName).gpg"
     entries: [
         "Types: deb",
         "URIs: $url",

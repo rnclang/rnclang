@@ -162,7 +162,7 @@ cases:
     source: |
       file.line "/etc/sudoers.d/app" as rule:
           line: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app"
-          validate: ["visudo", "-cf"]
+          validate: "visudo -cf"
 
       output: rule.changed
     world:
@@ -341,7 +341,7 @@ cases:
     source: |
       file.block "/etc/ssh/sshd_config" as sshd:
           content: "PasswordAuthentication no\n"
-          validate: ["sshd", "-t", "-f"]
+          validate: "sshd -t -f"
 
       output: sshd.changed
     world:

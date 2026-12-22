@@ -494,6 +494,23 @@ def edit_diagnostics(text, read):
                    "at: the head of the invocation")
     text = replace(text, "title: An argument, a field of a block or a slot is bound twice",
                    "title: An argument or a field of a block is bound twice")
+    # A marker needs a parameter of its type (language.md, section 6.7).
+    text = replace(
+        text,
+        "    An expression does not have the type that its place requires, or parts\n"
+        "    that must agree have no common type\n",
+        "    An expression does not have the type that its place requires, parts that\n"
+        "    must agree have no common type, or a parameter does not have the type\n"
+        "    that its marker needs\n",
+    )
+    text = replace(
+        text,
+        "    template with a text whose declared result is not a string, the type\n"
+        "    after \"returns\"\n",
+        "    template with a text whose declared result is not a string, the type\n"
+        "    after \"returns\"; for a marker of a parameter of another type, the\n"
+        "    marker\n",
+    )
     # Options with hyphens can collide (tool.md, section "Options").
     text = replace(
         text,
@@ -996,7 +1013,7 @@ file.line "/etc/ssh/sshd_config":
 | `state` | `string` | `"present"` | `"present"`: the file has the line. `"absent"`: the file has no line that equals `line`, or that `pattern` finds |
 | `create` | `bool` | `false` | `true`: a file that does not exist counts as empty |
 | `owner`, `group`, `mode` | As for `file` | Not passed on | Passed on to `file` (section 4.2) |
-| `validate` | `list[string]` | Not passed on | Passed on to `file`. It is written as a list: a string is not read as a command line here |
+| `validate` | `list[string]` | Not passed on | Passed on to `file`. It is written like `validate` of `file`: a list, or a string literal that is read as a command line. The parameter of the module has the marker `command` ([gdx.md](gdx.md), section 6.7) |
 
 A line is the text before a line feed, or after the last line feed if text follows it. A carriage return is part of a line.
 

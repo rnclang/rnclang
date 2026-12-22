@@ -264,6 +264,22 @@ cases:
       short-form: {}
     advice:
       - {rule: short-form, at: "1:9"}
+  - name: a list with one element for a parameter with the marker single
+    files:
+      main.rcl: |
+        import "./install.rcl" as install
+
+        install ["nginx"]
+        install ["nginx", "curl"]
+        install "curl"
+      install.rcl: |
+        primary param single names: list[string]
+
+        exec "apt-get install --yes $names"
+    rules:
+      short-form: {}
+    advice:
+      - {rule: short-form, at: "3:9"}
 
   - name: guards that are constants
     source: |

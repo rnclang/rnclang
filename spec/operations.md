@@ -582,7 +582,7 @@ file.line "/etc/ssh/sshd_config":
 | `state` | `string` | `"present"` | `"present"`: the file has the line. `"absent"`: the file has no line that equals `line`, or that `pattern` finds |
 | `create` | `bool` | `false` | `true`: a file that does not exist counts as empty |
 | `owner`, `group`, `mode` | As for `file` | Not passed on | Passed on to `file` (section 4.2) |
-| `validate` | `list[string]` | Not passed on | Passed on to `file`. It is written as a list: a string is not read as a command line here |
+| `validate` | `list[string]` | Not passed on | Passed on to `file`. It is written like `validate` of `file`: a list, or a string literal that is read as a command line. The parameter of the module has the marker `command` ([language.md](language.md), section 6.7) |
 
 A line is the text before a line feed, or after the last line feed if text follows it. A carriage return is part of a line.
 

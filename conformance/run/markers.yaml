@@ -1,0 +1,148 @@
+# The markers single, command and utf8 of a parameter (language.md, section
+# 6.7). The module gets the list, the words and the bytes, whatever form the
+# invocation wrote.
+cases:
+  - name: a module gets the list, the bytes and the words
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site "nginx":
+            config: "listen 80;\n"
+            validate: "nginx -t -c"
+      site.rcl: |
+        primary param single packages: list[string]
+        param utf8 config: bytes
+        param command validate: list[string] = []
+
+        exec "apt-get install --yes $packages"
+
+        file "/etc/nginx/nginx.conf":
+            content: config
+            validate: args.validate
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      # The content is the bytes of "listen 80;\n".
+      - machine: local
+        operation: file
+        args: {path: "/etc/nginx/nginx.conf", content: {"$bytes": "bGlzdGVuIDgwOwo="}, validate: ["nginx", "-t", "-c"]}
+        result: {changed: true}
+    status: success
+    calls:
+      - module: site.rcl
+        args: {packages: ["nginx"], config: {"$bytes": "bGlzdGVuIDgwOwo="}, validate: ["nginx", "-t", "-c"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "nginx"]}
+        file: site.rcl
+      - machine: local
+        operation: file
+        args: {path: "/etc/nginx/nginx.conf", content: {"$bytes": "bGlzdGVuIDgwOwo="}, validate: ["nginx", "-t", "-c"]}
+        file: site.rcl
+
+  - name: the words of a command line for a parameter keep quotes and insertions
+    files:
+      main.rcl: |
+        import "./show.rcl" as show
+
+        param archive: string = "my backup.tar"
+        param paths: list[string] = ["/etc", "/srv"]
+
+        show "nginx" as shown:
+            words: "tar --create --file $archive --label='nightly run' $paths"
+            data: "é"
+
+        output: [shown.output.names, shown.output.words, shown.output.data]
+      show.rcl: &show |
+        primary param single names: list[string]
+        param command words: list[string] = []
+        param utf8 data: bytes? = null
+
+        outputs:
+            names: names
+            words: words
+            data: hex.encode(data) if data != null else "none"
+    world: []
+    status: success
+    output: [["nginx"], ["tar", "--create", "--file", "my backup.tar", "--label=nightly run", "/etc", "/srv"], "c3a9"]
+    calls:
+      - module: show.rcl
+        args: {names: ["nginx"], words: ["tar", "--create", "--file", "my backup.tar", "--label=nightly run", "/etc", "/srv"], data: {"$bytes": "w6k="}}
+
+  - name: values of the types of marked parameters stay as they are
+    files:
+      main.rcl: |
+        import "./show.rcl" as show
+
+        param names: list[string] = ["nginx", "curl"]
+
+        show names as shown:
+            words: ["tar", "--create --file"]
+            data: hex.decode("00ff")
+
+        output: [shown.output.names, shown.output.words, shown.output.data]
+      show.rcl: *show
+    world: []
+    status: success
+    output: [["nginx", "curl"], ["tar", "--create --file"], "00ff"]
+    calls:
+      - module: show.rcl
+        args: {names: ["nginx", "curl"], words: ["tar", "--create --file"], data: {"$bytes": "AP8="}}
+
+  - name: an empty command line, an empty list and null for marked parameters
+    files:
+      main.rcl: |
+        import "./show.rcl" as show
+
+        show [] as shown:
+            words: ""
+            data: null
+
+        output: [shown.output.names, shown.output.words, shown.output.data]
+      show.rcl: *show
+    world: []
+    status: success
+    output: [[], [], "none"]
+    calls:
+      - module: show.rcl
+        args: {names: [], words: [], data: null}
+
+  - name: an operation of a package takes one item from defaults and from its line
+    source: |
+      import "std/fixture"
+
+      defaults for fixture.install:
+          options: "--no-install-recommends"
+
+      fixture.install "nginx"
+      fixture.install ["curl", "jq"], options: "--yes --quiet"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          install:
+            module: ./install.rcl
+      fixture/install.rcl: |
+        primary param single names: list[string]
+        param single options: list[string] = []
+
+        exec "apt-get install $options $names"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--no-install-recommends", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes --quiet", "curl", "jq"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: fixture.install
+        args: {names: ["nginx"], options: ["--no-install-recommends"]}
+      - operation: fixture.install
+        args: {names: ["curl", "jq"], options: ["--yes --quiet"]}
