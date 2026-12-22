@@ -138,7 +138,7 @@ The standard output and the standard error of the process are collected separate
 
 The operation ends when the process has ended and both outputs were read to their end.
 
-An engine can also report the output while the process runs, as events (events.md). The events are an addition. The result fields always hold the complete text.
+An engine can also report the output while the process runs, as `output` events, when the tool is asked for them ([events.md](events.md), section 3). The events are an addition. The result fields always hold the complete text.
 
 ## 3.4. Result
 

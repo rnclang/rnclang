@@ -260,8 +260,8 @@ A tool keeps the result of a scenario apart from what it tells a person.
 - After a run that succeeded, the output of the scenario is written as the text of `json(output)` ([values.md](values.md), section 12.1) and a line feed. Nothing else is ever written to standard output during a run, so the output can be piped into another program. A scenario without an output writes nothing there.
 - The text of `message` is written with a line feed after it, in the order of the run.
 - The error of a failed run names its code and its position as `file:line:column`. The rest of that line, and the form of the progress, are the choice of the tool.
-- `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive.
-- `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, and the error of a failed run is its last event; no text follows it. A later part defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
+- `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive. With `--events json`, the output is in the stream instead, as `output` events ([events.md](events.md), section 3).
+- `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, and the error of a failed run is its last event; no text follows it. [events.md](events.md) defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
 
 ## Handlers that did not run
 
