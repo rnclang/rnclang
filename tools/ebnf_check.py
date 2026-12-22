@@ -12,8 +12,9 @@ parses every production and fails if
 - a reachable production cannot derive finite input.
 
 The productivity check handles exact finite exclusions, exclusions from an
-infinite language by a finite one, and exclusions from the broad scanner
-character classes by at most 4096 strings. Other exclusions fail explicitly.
+infinite language proved by repetition, and exclusions from the broad scanner
+character classes by at most 4096 strings in total. Other exclusions,
+including recursion-derived infinite languages, fail explicitly.
 For example, `A = "x" A` reports `A -> A` because it has no finite base.
 
 Usage: ebnf_check.py [grammar] | --self-test
@@ -21,7 +22,6 @@ Usage: ebnf_check.py [grammar] | --self-test
 
 import re
 import sys
-from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -171,6 +171,8 @@ def finite_strings(node, definitions, scanner, seen=frozenset()):
         return {chr(int(node.value[2:], 16))}
     if node.kind == "range":
         first, last = node.value.split("\0")
+        if ord(last) - ord(first) + 1 > 4096:
+            return None
         return {chr(code) for code in range(ord(first), ord(last) + 1)}
     if node.kind == "name":
         if node.value in scanner or node.value in seen or node.value not in definitions:
@@ -181,7 +183,9 @@ def finite_strings(node, definitions, scanner, seen=frozenset()):
         return None if values is None else values | {""}
     if node.kind in ("star", "plus"):
         values = finite_strings(node.children[0], definitions, scanner, seen)
-        return {""} if values == {""} else None
+        if values is None or values - {""}:
+            return None
+        return {""} if node.kind == "star" else values
     if node.kind == "alt":
         out = set()
         for child in node.children:
@@ -207,30 +211,44 @@ def finite_strings(node, definitions, scanner, seen=frozenset()):
     raise GrammarError(f"line {node.line}: unsupported expression {node.kind}")
 
 
-def broad_character_set(node, definitions, scanner, seen=frozenset()):
-    """Recognize a union containing a scanner class with over 4096 characters."""
+def broad_exclusions(node, definitions, scanner, seen=frozenset()):
+    """Return removed strings from one broad scanner character branch."""
     if node.kind == "name":
         if node.value in scanner & {"NonNewline", "StringCharacter", "RawCharacter"}:
-            return True
+            return set()
         if node.value in seen or node.value not in definitions:
-            return False
-        return broad_character_set(definitions[node.value], definitions, scanner,
-                                   seen | {node.value})
-    return node.kind == "alt" and any(
-        broad_character_set(child, definitions, scanner, seen) for child in node.children)
+            return None
+        return broad_exclusions(definitions[node.value], definitions, scanner,
+                                seen | {node.value})
+    if node.kind == "alt":
+        branches = [broad_exclusions(child, definitions, scanner, seen)
+                    for child in node.children]
+        return min((branch for branch in branches if branch is not None),
+                   key=len, default=None)
+    if node.kind == "minus":
+        removed = broad_exclusions(node.children[0], definitions, scanner, seen)
+        right = finite_strings(node.children[1], definitions, scanner, seen)
+        if removed is None or right is None or len(removed | right) > 4096:
+            return None
+        return removed | right
+    return None
 
 
-def properties(node, productive, nonempty, infinite, definitions, scanner):
+def properties(node, productive, nonempty, infinite, definitions, scanner,
+               assume_unknown=False):
     """Prove finite, nonempty, and infinite derivations from current facts."""
     kind = node.kind
     if kind == "name":
         return (node.value in scanner or node.value in productive,
                 node.value in scanner or node.value in nonempty,
                 node.value in infinite)
-    if kind in ("literal", "code", "range"):
+    if kind == "range":
+        return True, True, False
+    if kind in ("literal", "code"):
         values = finite_strings(node, definitions, scanner)
         return bool(values), any(values), False
-    children = [properties(child, productive, nonempty, infinite, definitions, scanner)
+    children = [properties(child, productive, nonempty, infinite, definitions, scanner,
+                           assume_unknown)
                 for child in node.children]
     if kind == "alt":
         return tuple(any(child[index] for child in children) for index in range(3))
@@ -253,26 +271,46 @@ def properties(node, productive, nonempty, infinite, definitions, scanner):
             return bool(remaining), any(remaining), False
         if children[0][2] and right is not None:
             return True, True, True
-        if right is not None and len(right) <= 4096 and broad_character_set(
-                node.children[0], definitions, scanner):
+        removed = broad_exclusions(node.children[0], definitions, scanner)
+        if right is not None and removed is not None and len(removed | right) <= 4096:
+            return True, True, False
+        if assume_unknown and children[0][0]:
             return True, True, False
         return False, False, False
     raise GrammarError(f"line {node.line}: unsupported expression {kind}")
 
 
-def unproductive_chain(name, used, productive):
-    """Show a short path to a dead end or repeated unproductive rule."""
-    paths = deque([[name]])
-    while paths:
-        path = paths.popleft()
-        following = sorted(used.get(path[-1], set()) - productive)
+def blocking_names(node, possible, nonempty, infinite, definitions, scanner):
+    """Find named references that prevent a finite derivation."""
+    if node.kind == "name":
+        return {node.value} if node.value not in possible else set()
+    if node.kind in ("opt", "star"):
+        return set()
+    if node.kind == "minus":
+        children = node.children[:1]
+    else:
+        children = node.children
+    return set().union(*(blocking_names(child, possible, nonempty, infinite,
+                                        definitions, scanner)
+                         for child in children
+                         if not properties(child, possible, nonempty, infinite,
+                                           definitions, scanner, assume_unknown=True)[0]))
+
+
+def unproductive_chain(name, expressions, possible, nonempty, infinite, scanner):
+    """Follow one blocking reference to a dead end or repeated rule."""
+    path = [name]
+    while True:
+        current = path[-1]
+        if current not in expressions:
+            return " -> ".join(path)
+        following = sorted(blocking_names(expressions[current], possible, nonempty,
+                                          infinite, expressions, scanner))
         if not following:
             return " -> ".join(path)
-        for next_name in following:
-            candidate = path + [next_name]
-            if next_name in path:
-                return " -> ".join(candidate)
-            paths.append(candidate)
+        path.append(following[0])
+        if path[-1] in path[:-1]:
+            return " -> ".join(path)
 
 
 def unsupported_exclusions(node, definitions, scanner, productive, nonempty, infinite):
@@ -282,12 +320,15 @@ def unsupported_exclusions(node, definitions, scanner, productive, nonempty, inf
         left, right = node.children
         left_finite = finite_strings(left, definitions, scanner)
         right_finite = finite_strings(right, definitions, scanner)
+        removed = broad_exclusions(left, definitions, scanner)
         if right_finite is None or (left_finite is None
                                     and not properties(left, productive, nonempty, infinite,
                                                        definitions, scanner)[2]
-                                    and not broad_character_set(left, definitions, scanner)):
+                                    and not (removed is not None
+                                             and len(removed | right_finite) <= 4096)):
             errors.append(f"line {node.line}: unsupported exclusion; "
-                          "the left side must be finite, infinite, or a broad character class, "
+                          "the left side must be finite, repetition-derived infinite, "
+                          "or a broad character class, "
                           "and the right side must be finite")
     for child in node.children:
         errors.extend(unsupported_exclusions(child, definitions, scanner,
@@ -351,9 +392,23 @@ def check(text):
                 if value:
                     found.add(name)
         changed = before != (len(productive), len(nonempty), len(infinite))
+    possible = set(scanner)
+    possible_nonempty = set(scanner)
+    possible_infinite = set()
+    changed = True
+    while changed:
+        before = (len(possible), len(possible_nonempty), len(possible_infinite))
+        for name, _, _, expression in productions:
+            facts = properties(expression, possible, possible_nonempty, possible_infinite,
+                               expressions, scanner, assume_unknown=True)
+            for value, found in zip(facts, (possible, possible_nonempty, possible_infinite)):
+                if value:
+                    found.add(name)
+        changed = before != (len(possible), len(possible_nonempty), len(possible_infinite))
     for name, line, _, expression in productions:
-        if name in reached and name not in productive:
-            chain = unproductive_chain(name, defined, productive)
+        if name in reached and name not in possible:
+            chain = unproductive_chain(name, expressions, possible,
+                                       possible_nonempty, possible_infinite, scanner)
             errors.append(f"line {line}: {name} cannot derive finite input ({chain})")
         if name in reached:
             errors.extend(unsupported_exclusions(expression, expressions, scanner,
@@ -374,8 +429,14 @@ def self_test():
         ('A = B?\nB = "x" B\n', ("B cannot derive finite input (B -> B)",)),
         ('A = "a"…"z" - "b"\n', ()),
         ('A = "x" - "x"\n', ("A cannot derive finite input (A)",)),
-        ('A = B - B\nB = "x" B | "x"\n', ("A cannot derive finite input (A)",
-                                           "unsupported exclusion")),
+        ('A = B - B\nB = "x" B | "x"\n', ("unsupported exclusion",)),
+        ('A = ("x" - "x")* - "x"\n', ()),
+        ('A = ("x" - "x")+\n', ("A cannot derive finite input (A)",)),
+        ('A = B - "x"\nB = "x" B | "x"\n', ("unsupported exclusion",)),
+        ('A = B? C\nB = "x" B\nC = "y" C\n',
+         ("A cannot derive finite input (A -> C -> C)",
+          "B cannot derive finite input (B -> B)",
+          "C cannot derive finite input (C -> C)")),
     )
     for source, expected in cases:
         found = errors(source)
@@ -385,7 +446,18 @@ def self_test():
     broad = check('(* scanner: NonNewline *)\n(* roots: A *)\nA = NonNewline - "x"\n')
     if broad:
         raise AssertionError(f"expected productive broad character exclusion, got {broad}")
-    print(f"{len(cases) + 1} productivity fixtures passed", file=sys.stderr)
+    broad_cases = (
+        ('A = (NonNewline - "n") - "x"\n', ()),
+        ('A = NonNewline - B\nB = "x" B | "x"\n', ("unsupported exclusion",)),
+        ('A = (NonNewline - "a"…"𐀀")?\n', ("unsupported exclusion",)),
+    )
+    for source, expected in broad_cases:
+        found = check("(* scanner: NonNewline *)\n(* roots: A *)\n" + source)
+        if len(found) != len(expected) or any(
+                expected_part not in error for expected_part, error in zip(expected, found)):
+            raise AssertionError(f"expected {expected!r}, got {found}: {source}")
+    print(f"{len(cases) + len(broad_cases) + 1} productivity fixtures passed",
+          file=sys.stderr)
 
 
 def main():
