@@ -6,6 +6,8 @@ that keeps every parse. A source with more than one parse is an error: the
 script reports the smallest part of it that has two, and both readings.
 language.md, appendix A, explains the places where a contextual token class
 or a token decides between two readings.
+After a unique reading, the script also checks the source-space rule between
+an invocation head and its primary argument.
 
 The scanner makes the tokens of language.md, sections 33.13 and 33.14. The
 productions of tokens, from ID to the end of the grammar, are not parsed:
@@ -858,6 +860,10 @@ def review(grammar, text, kind):
         if chart.count(start, 0, len(part)) >= 2:
             worst = 2
             messages += describe(chart, chart.locate(start, 0, len(part)))
+        elif start == "File":
+            exclusions = invocation_spacing(chart)
+            if exclusions:
+                return 0, exclusions
     return worst, messages
 
 
@@ -893,6 +899,62 @@ def check_command_line(grammar_text):
     return errors
 
 
+def invocation_spacing(chart):
+    """Apply the source-space rule after a unique grammar derivation."""
+    tokens = chart.tokens
+    errors = []
+
+    def walk(name, first, last):
+        for rule in chart.grammar.by_lhs[name]:
+            if not chart.count_seq(rule, 0, first, last):
+                continue
+            reading = chart.readings(rule, 0, first, last, limit=1)[0]
+            if name == "Header":
+                head_end = next(end for symbol, _, end in reading if symbol == "Head")
+                if head_end < last and tokens[head_end].text not in ("as", "when"):
+                    head = tokens[head_end - 1]
+                    argument = tokens[head_end]
+                    if (argument.line == head.line
+                            and argument.column == head.column + len(head.text)):
+                        errors.append(f"{argument.line}:{argument.column}: source rule 33.14(6): "
+                                      "an invocation argument needs a space after the head")
+            for symbol, start, end in reading:
+                if isinstance(symbol, str):
+                    walk(symbol, start, end)
+            return
+
+    walk(chart.start, 0, len(tokens))
+    return errors
+
+
+def check_invocation_spacing(grammar, root):
+    """Exercise the existing negative fixture and paired positive sources."""
+    cases = load(root / "conformance" / "syntax" / "slice1.yaml")[0]["cases"]
+    fixture = next(case for case in cases if case["name"] == "argument without a space")
+    negative = [(fixture["source"], fixture["error"]["at"])]
+    negative += [(source + "\n", f"1:{source.index(mark) + 1}") for source, mark in (
+        ("module.retention(dir)", "("),
+        ("retention[value]", "["),
+        ('retention"arg"', '"'),
+        ("retention-1", "-"),
+    )]
+    positive = (
+        "retention (dir)\n", "module.retention (dir)\n", "retention [value]\n",
+        'retention "arg"\n', "retention -1\n", "output: retention(dir)\n",
+        "output: source[0]\n", "output: module.retention(dir)\n",
+    )
+    errors = []
+    for source, position in negative:
+        parses, messages = review(grammar, source, "file")
+        if parses != 0 or not any(message.startswith(position + ": source rule") for message in messages):
+            errors.append(f"invocation-space negative {source.strip()!r}: {parses}, {messages}")
+    for source in positive:
+        parses, messages = review(grammar, source, "file")
+        if parses != 1:
+            errors.append(f"invocation-space positive {source.strip()!r}: {parses}, {messages}")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--verbose", action="store_true",
@@ -907,9 +969,13 @@ def main():
     for error in command_line_errors:
         print(error)
 
+    spacing_errors = check_invocation_spacing(grammar, root)
+    for error in spacing_errors:
+        print(error)
+
     reviewed = 0
     unparsed = 0
-    errors = len(command_line_errors)
+    errors = len(command_line_errors) + len(spacing_errors)
     for label, kind, text, required in [*case_sources(root), *fenced_sources(root)]:
         reviewed += 1
         parses, messages = review(grammar, text, kind)
