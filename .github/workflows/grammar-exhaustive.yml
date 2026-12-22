@@ -50,10 +50,12 @@ jobs:
       - name: Check the search on small grammars
         run: python3 tools/grammar_exhaustive.py --self-test
 
-      # The time limit ends the shard as a timeout before the job limit.
+      # The time limit ends the shard as a timeout before the job limit. The
+      # runner sends a cancellation to the process of the step, so exec
+      # makes it the search, which then writes its result as canceled.
       - name: Search the shard
         run: >-
-          python3 tools/grammar_exhaustive.py --shard ${{ matrix.shard }}/8 --time-limit 1500
+          exec python3 tools/grammar_exhaustive.py --shard ${{ matrix.shard }}/8 --time-limit 1500
           --result shard-${{ matrix.shard }}.json
 
       - name: Keep the result of the shard
