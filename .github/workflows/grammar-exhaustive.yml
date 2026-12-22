@@ -1,0 +1,110 @@
+name: Grammar exhaustive search
+
+# The search of tools/grammar_exhaustive.py takes about half an hour of
+# runner time, so it runs every night on the default branch and on pull
+# requests with the label ci-grammar-exhaustive, never on others. Adding
+# the label starts it; a new commit or a reopen starts it again while the
+# label is on. Removing the label stops the runs that would follow.
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    types: [opened, labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A pull request keeps one search: a new commit cancels the search of the
+# commit before. A run that skips its jobs, such as one for another label,
+# gets a group of its own and cancels nothing.
+concurrency:
+  group: grammar-exhaustive-${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci-grammar-exhaustive') && (github.event.action != 'labeled' || github.event.label.name == 'ci-grammar-exhaustive') && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  search:
+    name: Shard ${{ matrix.shard }} of 8
+    if: >-
+      github.event_name != 'pull_request'
+      || (contains(github.event.pull_request.labels.*.name, 'ci-grammar-exhaustive')
+          && (github.event.action != 'labeled' || github.event.label.name == 'ci-grammar-exhaustive'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check the search on small grammars
+        run: python3 tools/grammar_exhaustive.py --self-test
+
+      # The time limit ends the shard as a timeout before the job limit.
+      - name: Search the shard
+        run: >-
+          python3 tools/grammar_exhaustive.py --shard ${{ matrix.shard }}/8 --time-limit 1500
+          --result shard-${{ matrix.shard }}.json
+
+      - name: Keep the result of the shard
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: grammar-exhaustive-shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+
+  report:
+    name: Exhaustive search of the grammar
+    needs: search
+    if: always() && needs.search.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Download the results of the shards
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: grammar-exhaustive-shard-*
+          merge-multiple: true
+          path: shards
+
+      # A shard without a result, a timeout or a cancellation makes the
+      # search incomplete, and the job fails.
+      - name: Merge the results
+        run: |
+          status=0
+          python3 tools/grammar_exhaustive.py --shards 8 --report grammar-exhaustive.md \
+            --merge shards/shard-0.json shards/shard-1.json shards/shard-2.json shards/shard-3.json \
+            shards/shard-4.json shards/shard-5.json shards/shard-6.json shards/shard-7.json || status=$?
+          if [ -f grammar-exhaustive.md ]; then cat grammar-exhaustive.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$status"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: grammar-exhaustive
+          path: grammar-exhaustive.md
+          if-no-files-found: ignore

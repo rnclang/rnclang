@@ -48,6 +48,7 @@ python3 tools/ebnf_check.py --self-test
 python3 tools/grammar_review.py
 python3 tools/grammar_corpus.py --self-test
 python3 tools/grammar_corpus.py
+python3 tools/grammar_exhaustive.py --self-test
 python3 tools/grammar_conflicts.py --self-test
 python3 tools/grammar_conflicts.py
 python3 tools/check_cases.py
@@ -132,6 +133,24 @@ python3 tools/port.py --godexer ../godexer --check
   needs a new run of the script. It needs a checkout of
   [godexer](https://github.com/go-extras/godexer); CI takes the commit that
   `port.py --commit` prints.
+
+### Checks by label
+
+Some checks of the grammar take too long for every pull request. They run
+every night on `master` and on a pull request that has their label. Adding
+the label starts them, a new commit or a reopen starts them again while the
+label is on, and removing the label stops the runs that would follow.
+
+- `ci-grammar-exhaustive`: `grammar_exhaustive.py` reviews every input of a
+  bounded domain in the way of `grammar_corpus.py`: `File` with at most 9
+  tokens and `Expr` with at most 6, about two million inputs in eight
+  shards. The script documents the domain, its alphabet and its order. A
+  shard that reaches its time limit or is canceled, and a shard without a
+  result, make the search incomplete. Run it locally with
+  `python3 tools/grammar_exhaustive.py`, or one shard with `--shard 0/8`;
+  `--replay N` reviews the input with the index `N` again, and
+  `--self-test` checks small grammars with known counts and an ambiguity
+  that the fast corpus does not find.
 
 ## Moved files
 
