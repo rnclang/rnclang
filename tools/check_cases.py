@@ -22,6 +22,10 @@ it (case_outputs.py). The values of "args", "output",
 bytes value is {$bytes: ...} with canonical base64 (conformance/README.md,
 section "Files").
 
+No example of spec/ or design/ and no case may declare a parameter whose
+option is an option of a program (spec/tool.md), but in a case that expects
+RCL2210.
+
 Usage: check_cases.py [root]
 """
 
@@ -29,6 +33,7 @@ import base64
 import binascii
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 from case_outputs import load_contracts, nullable_read_errors, output_list_errors
@@ -669,6 +674,95 @@ def check_file(path, stage, codes):
     return errors
 
 
+# A parameter of the entry scenario whose option is an option of a program is
+# RCL2210 (spec/tool.md, section "Options"). The examples of the documents and
+# the sources of the cases must not declare one.
+EXAMPLES = ["spec", "design"]
+MARKER = r"(?:(?:single|command|utf8) +)?"
+PARAM = re.compile(rf"(?:primary +)?param +{MARKER}([A-Za-z_]\w*) *(.*)")
+ENTRY = re.compile(rf"(?:primary +)?{MARKER}([A-Za-z_]\w*) *([:=].*)")
+
+
+def reserved_options(root):
+    """The options of the table in spec/tool.md, "Options of a program"."""
+    text = (root / "spec" / "tool.md").read_text(encoding="utf-8")
+    section = text.split("\n### Options of a program\n", 1)[1].split("\n### ", 1)[0]
+    return {option for line in section.splitlines() if line.startswith("| `--")
+            for option in re.findall(r"`--([a-z-]+)`", line.split("|")[1])}
+
+
+def option_of(name):
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", name).replace("_", "-").lower()
+
+
+def parameters(source):
+    """Yield (line, name, rest) for the parameters that a source declares, one
+    a line or in a params block. The fields that embed adds are not seen."""
+    block = False
+    indent = None
+    for number, line in enumerate(textwrap.dedent(source).splitlines(), 1):
+        stripped = line.lstrip()
+        if block and stripped:
+            width = len(line) - len(stripped)
+            if width == 0:
+                block = False
+            else:
+                indent = indent or width
+                found = ENTRY.match(stripped) if width == indent else None
+                if found:
+                    yield number, found.group(1), found.group(2)
+        if re.match(r"params: *(#.*)?$", line):
+            block, indent = True, None
+        found = PARAM.match(line)
+        if found:
+            yield number, found.group(1), found.group(2)
+
+
+def reserved_in(source, reserved):
+    """Yield (line, name, option). A parameter of the type Inventory has no
+    option of its own (spec/inventory.md, section 4)."""
+    for number, name, rest in parameters(source):
+        if option_of(name) in reserved and not re.match(r":\s*Inventory\b", rest):
+            yield number, name, option_of(name)
+
+
+def examples(root):
+    """Yield (path, first line, source) for the .rcl files and the fenced rcl
+    blocks of the documents."""
+    for top in EXAMPLES:
+        for path in sorted((root / top).rglob("*.rcl")):
+            yield path.relative_to(root), 1, path.read_text(encoding="utf-8")
+        for path in sorted((root / top).rglob("*.md")):
+            block = None
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if block is None:
+                    if line.strip() == "```rcl":
+                        block, first = [], number + 1
+                elif line.strip().startswith("```"):
+                    yield path.relative_to(root), first, "\n".join(block)
+                    block = None
+                else:
+                    block.append(line)
+
+
+def reserved_option_errors(root):
+    reserved = reserved_options(root)
+    errors = []
+    for path, first, source in examples(root):
+        errors.extend(f"{path}:{first + number - 1}: parameter {name} has the reserved option --{option}"
+                      for number, name, option in reserved_in(source, reserved))
+    for path in sorted((root / "conformance").glob("*/*.yaml")):
+        for case in load(path)[0]["cases"]:
+            if case.get("error", {}).get("code") == "RCL2210":
+                continue
+            # The entry file of a case with several files is main.rcl.
+            for source in (case.get("source"), case.get("formatted"), case.get("files", {}).get("main.rcl")):
+                errors.extend(f"{path.relative_to(root)}: case {case['name']!r}: parameter {name} "
+                              f"has the reserved option --{option}"
+                              for _, name, option in reserved_in(source or "", reserved))
+    return errors
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     registry = load(root / "spec" / "diagnostics.yaml")[0]
@@ -689,6 +783,7 @@ def main():
             count += 1
             relative = path.relative_to(root)
             errors.extend(f"{relative}: {error}" for error in check_file(path, directory.name, codes))
+    errors.extend(reserved_option_errors(root))
     for error in errors:
         print(error)
     print(f"{count} files checked, {len(errors)} errors", file=sys.stderr)
