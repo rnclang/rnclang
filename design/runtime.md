@@ -293,12 +293,13 @@ A single set of tests describes the behavior of a machine: every call, with the 
 4. Write the content.
 5. If the content was a stream, compare the two files now.
 6. Set the owner and the group, and then the final mode.
-7. On a machine with SELinux, give the new file the label of the file that it replaces. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 10.
+7. On a machine with SELinux, give the new file the label of the file that it replaces. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 11.
 8. If the operation has `validate`, run that command with the path of the new file as its last argument. If it fails, remove the new file and fail with `RCL5206`: the target is as it was.
 9. Flush the new file to the disk.
-10. Rename the new file over the target, or remove it if nothing differs. After a rename, run `restorecon` for a path that had no file, and flush the directory.
+10. If the operation has `backup` and the new file replaces a file that exists with other content, copy that file to the path of `backup`, as a write of its own: a new file next to it with the mode of the target, or `0o600` if the path is a symbolic link, flushed, then renamed. If the copy fails, remove the new file of step 3 and fail with the code of the copy: the target is as it was.
+11. Rename the new file over the target, or remove it if nothing differs. After a rename, run `restorecon` for a path that had no file, and flush the directory.
 
-Steps 7 to 10 come from the problems of other tools. A file that is replaced without its label can no longer be read by its service (ansible/ansible#3412, #87285). A file such as `sudoers` or `sshd_config` that is wrong locks the operator out, so Ansible and Puppet both have a validation command. A rename without a flush can leave an empty file after a loss of power.
+Steps 7 to 11 come from the problems of other tools. A file that is replaced without its label can no longer be read by its service (ansible/ansible#3412, #87285). A file such as `sudoers` or `sshd_config` that is wrong locks the operator out, so Ansible and Puppet both have a validation command. A rename without a flush can leave an empty file after a loss of power.
 
 The order of steps 3 to 6 is a security rule. A new file gets its group from the directory or from the user. With the final mode from the first moment, say `0o640`, that group could read the content before the requested group is set. The mode comes after the owner for a second reason: changing the owner clears the set-user-ID and set-group-ID bits.
 
@@ -309,7 +310,7 @@ The order of steps 3 to 6 is a security rule. A new file gets its group from the
 - A file system that cannot flush a directory at all gives no warning.
 - So every failure comes before the rename. After a failure the target is as it was, and no temporary file stays.
 
-`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
 
 *What a flush promises.*
 

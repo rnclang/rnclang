@@ -300,7 +300,8 @@ The new file of rule 8 is made in this order:
 5. On a machine with SELinux, it gets the label of the file that it replaces.
 6. `validate` checks it, if the argument is given.
 7. It is flushed to permanent storage.
-8. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
+8. With `backup`, the old content is copied to `backup` (rule 4 of `backup`).
+9. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
 
 A new file gets its group from its directory or from the user. With its final mode from the first moment, such as `0o640`, that group could read the content before the requested group is set. So the mode comes after the owner and the group. It comes after them for a second reason too: a change of the owner clears the set-user-ID and set-group-ID bits.
 
@@ -358,11 +359,9 @@ With `backup`, the old content is kept before it is replaced. This is for a roll
 
 1. `backup` must not be `path` (`RCL4005`).
 2. The engine calls `fs.stat` on `path`. If nothing is there, or it is not a regular file or a symbolic link, no copy is made, and rules 1 to 8 above decide.
-3. Otherwise the engine calls `fs.read` on `path`. A link to nothing gives no copy. A content that is not text fails the operation with the error of `fs.read`.
-4. If the content is the content to write, no copy is made. A stream is read only once, by the write, so with a stream rule 6 changes: the engine writes `path` first, and calls `file` on `backup` with the old content after it only if `changed` is `true`. A failure of that copy fails the operation with `changed` `true` ([network.md](network.md), section 10.4).
-5. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `RCL5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
-6. Then the engine calls `file` with `backup` as the path, the old content, and the mode of the old file; for a symbolic link `0o600`. A copy of sensitive content is sensitive. Then it writes `path`.
-7. A failure in rules 2 to 6 fails the operation before `path` is written, and `changed` is `false`, whatever the failure is.
+3. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `RCL5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
+4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `file` writes a file, with the mode of the old file; if `path` is a symbolic link, `0o600`. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
+5. A failure in rules 2 to 4 fails the operation before the new file takes the place of the target, and `changed` is `false`, whatever the failure is. A copy that cannot be written fails the operation with the code of that write. The new file is removed, and the target is as it was.
 
 The copy is replaced every time the content changes, so it holds the content before the last change. The engine does not remove it.
 

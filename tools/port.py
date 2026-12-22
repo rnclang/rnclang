@@ -835,7 +835,8 @@ The new file of rule 8 is made in this order:
 5. On a machine with SELinux, it gets the label of the file that it replaces.
 6. `validate` checks it, if the argument is given.
 7. It is flushed to permanent storage.
-8. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
+8. With `backup`, the old content is copied to `backup` (rule 4 of `backup`).
+9. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
 
 A new file gets its group from its directory or from the user. With its final mode from the first moment, such as `0o640`, that group could read the content before the requested group is set. So the mode comes after the owner and the group. It comes after them for a second reason too: a change of the owner clears the set-user-ID and set-group-ID bits.
 
@@ -1132,8 +1133,6 @@ def files(text):
     write = between(old, "## 4.2. writefile", "## 4.3. fs.stat")
     write = replace(write, between(write, "`writefile` makes a file have the given content.", "With `backup`,"),
                     FILE_RULES)
-    write = replace(write, "the old content, and the permissions of the old file;",
-                    "the old content, and the mode of the old file;")
 
     stat = between(old, "## 4.3. fs.stat", "## 4.4. fs.list")
     # The field of FileInfo keeps its name; only the argument is mode.
@@ -1713,18 +1712,24 @@ def state_operations(text):
             + calls + SERVICE_ACTIONS)
 
 
+BACKUP_RULES = """\
+3. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `GDX5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
+4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `writefile` writes a file, with the mode of the old file; if `path` is a symbolic link, `0o600`. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
+5. A failure in rules 2 to 4 fails the operation before the new file takes the place of the target, and `changed` is `false`, whatever the failure is. A copy that cannot be written fails the operation with the code of that write. The new file is removed, and the target is as it was.
+
+"""
+
+
 def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
-    # A stream is read once, so a copy written before the write would replace
-    # the rollback copy even when the content stays the same. With a stream
-    # the copy follows the write, and only a change makes it.
-    text = replace(text, "4. If the content is the content to write, no copy is made. A stream is not compared: "
-                   "it is read only once, by the write.\n",
-                   "4. If the content is the content to write, no copy is made. A stream is read only once, by "
-                   "the write, so with a stream rule 6 changes: the engine writes `path` first, and calls "
-                   "`writefile` on `backup` with the old content after it only if `changed` is `true`. A failure "
-                   "of that copy fails the operation with `changed` `true` ([network.md](network.md), "
-                   "section 10.4).\n")
+    # A stream is read once, by the write, so the engine cannot compare it
+    # before. The write makes the copy after the new file is compared with
+    # the target and before the new file takes its place, for a value and a
+    # stream alike (rnclang/rnclang#205). A copy that fails leaves the target
+    # as it was. The machine copies the old file, so the engine no longer
+    # reads it.
+    text = replace(text, between(text, "3. Otherwise the engine calls `readfile` on `path`.",
+                                 "The copy is replaced every time the content changes"), BACKUP_RULES)
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     # A step has a title, not a description (language.md, section 12.8).
@@ -2780,7 +2785,10 @@ def edit_conformance_readme(text, read):
                   "- A process receives `stdin` as bytes. The case writes UTF-8 input as a "
                   "string or with `$bytes`, and other input with `$bytes` (section \"Files\").\n"
                   "- The path checks of `creates` and `removes` use `fs.stat` in `world`. "
-                  "The checks are absent from `calls`, even when they skip the process.")
+                  "The checks are absent from `calls`, even when they skip the process.\n"
+                  "- `file` with `backup` checks `path` and `backup` with `fs.stat` in `world` (operations.md, "
+                  "section 4.2). The copy is a step of the write of `path`: the entry of `file` in `world` has "
+                  "`backup` among its `args`, and a copy that cannot be written is the `failure` of that entry.")
     # Options of the program, and the events of a run (execution.md, section
     # 8; language.md, section 27.7).
     run = replace(run, "| `cancelAt` | The time on the clock of the case at which the run is canceled |\n",
@@ -3859,13 +3867,6 @@ CASE_EDITS = {
          "              attempts: 2\n", 1),
     ],
     "run/recovery.yaml": [
-        # The argument permissions of file is mode (design/spec-review.md,
-        # section 5.2). The field of the output of fs.stat keeps its name,
-        # as in run/processes.yaml.
-        ("content: \"port=8080\\n\", permissions: 416}", "content: \"port=8080\\n\", mode: 416}", 1),
-        ("content: \"a\", permissions: 384}", "content: \"a\", mode: 384}", 1),
-        ("content: \"a\", permissions: 420}", "content: \"a\", mode: 420}", 1),
-        ("content: \"port=8080\\n\", permissions: 420}", "content: \"port=8080\\n\", mode: 420}", 1),
         # A lost connection needs a session other than local.
         ("  - name: lost connection before the backup leaves the file unchanged\n"
          "    source: |\n"
@@ -4251,14 +4252,21 @@ def edit_network(text, read):
                    "| Has the digest and the mode | Given | `false` | Performed |\n"
                    "| Has the digest, and another mode | Given | `true` | Planned |")
 
+    # The copy of backup comes between the comparison and the replacement,
+    # as for a value (rnclang/rnclang#205).
+    text = replace(text, "Three rules of `writefile` change when `content` is a stream:",
+                   "Two rules of `writefile` change when `content` is a stream:")
     text = replace(text, "- **`backup`.** The old content is not compared with the stream before the copy "
                    "(operations.md, section 4.2, the rule 4 of `backup`), because the stream is read once. "
-                   "A copy is made whenever the target exists.\n",
-                   "- **`backup`.** The stream is read once, by the write, so the old content is not compared "
-                   "with it before. The target is written first, and the copy of the old content follows only "
-                   "if the content changed (operations.md, section 4.2, the rule 4 of `backup`). The copy keeps "
-                   "the content before the last change. If the copy fails, the target is already written: the "
-                   "operation fails with `changed` `true`.\n")
+                   "A copy is made whenever the target exists.\n", "")
+    text = replace(text, "write the new file first and compare the two files before one replaces the other.\n",
+                   "write the new file first and compare the two files before one replaces the other.\n\n"
+                   "`backup` keeps its rule as well (operations.md, section 4.2, rule 4 of `backup`). The "
+                   "stream is written to the new file next to the target, the new file is compared with the "
+                   "target, the old content is copied to `backup` only if the two differ, and then the new file "
+                   "takes the place of the target. This is the order for a value too. A copy that fails leaves "
+                   "the target as it was: the operation fails with the code of that write, and `changed` is "
+                   "`false`.\n")
     text = replace(text, "as for `exec` (gdx.md, section 12.7)", "as for `exec` ([operations.md](operations.md), section 3)")
 
     # 9.4. No value reaches a process.
@@ -4389,6 +4397,167 @@ def edit_cases(name):
         return text
 
     return edit
+
+
+def edit_case(text, name, edits):
+    """Apply the edits (old, new) to the case with the given name only."""
+    start = text.find(f"  - name: {name}\n")
+    if start < 0 or text.find(f"  - name: {name}\n", start + 1) >= 0:
+        raise PortError(f"the case must occur once: {name!r}")
+    end = text.find("\n  - name: ", start + 1)
+    end = len(text) if end < 0 else end + 1
+    case = text[start:end]
+    for old, new in edits:
+        case = replace(case, old, new)
+    return text[:start] + case + text[end:]
+
+
+def world_entry(operation, args, answer):
+    """An entry of world on the machine local, in the text of a case."""
+    return (f"      - machine: local\n        operation: {operation}\n        args: {args}\n"
+            f"        {answer}\n")
+
+
+# The copy of backup is a step of the write of the target (operations.md,
+# section 4.2, rule 4 of backup; rnclang/rnclang#205). So the engine reads
+# no old content with readfile, the copy is no call of writefile of its own,
+# and the write of the target has backup among its arguments. A case that
+# keeps the content checks the place of the copy too, because the engine
+# cannot know before the write that the content stays.
+NO_COPY = world_entry("fs.stat", "{path: \"/etc/app.conf.bak\"}", "result: {output: null}")
+RECOVERY_BACKUP_EDITS = {
+    "backup of a file whose content changes": [
+        (world_entry("readfile", "{path: \"/etc/app.conf\"}", "result: {output: \"port=8080\\n\"}"), ""),
+        (world_entry("writefile", "{path: \"/etc/app.conf.bak\", content: \"port=8080\\n\", permissions: 416}",
+                     "result: {changed: true}"), ""),
+        ("        args: {path: \"/etc/app.conf\", content: \"port=9090\\n\"}\n        result:",
+         "        args: {path: \"/etc/app.conf\", content: \"port=9090\\n\", backup: \"/etc/app.conf.bak\"}\n"
+         "        result:"),
+    ],
+    "no backup of a file with the same content": [
+        (world_entry("readfile", "{path: \"/etc/app.conf\"}", "result: {output: \"port=8080\\n\"}"), NO_COPY),
+        ("        args: {path: \"/etc/app.conf\", content: \"port=8080\\n\"}\n        result:",
+         "        args: {path: \"/etc/app.conf\", content: \"port=8080\\n\", backup: \"/etc/app.conf.bak\"}\n"
+         "        result:"),
+    ],
+    # The mode of the copy of a link is a rule of the write, which the script
+    # of the machine does not show.
+    "backup of a link is for its owner only": [
+        ("  - name: backup of a link is for its owner only\n", "  - name: backup of a file behind a link\n"),
+        (world_entry("readfile", "{path: \"/etc/app.conf\"}", "result: {output: \"a\"}"), ""),
+        (world_entry("writefile", "{path: \"/root/app.conf.old\", content: \"a\", permissions: 384}",
+                     "result: {changed: true}"), ""),
+        ("        args: {path: \"/etc/app.conf\", content: \"b\"}\n        result:",
+         "        args: {path: \"/etc/app.conf\", content: \"b\", backup: \"/root/app.conf.old\"}\n"
+         "        result:"),
+    ],
+    "failed backup leaves the file alone": [
+        (world_entry("readfile", "{path: \"/etc/app.conf\"}", "result: {output: \"a\"}"), ""),
+        (world_entry("writefile", "{path: \"/backup/app.conf\", content: \"a\", permissions: 420}",
+                     "failure: {code: GDX5201}"),
+         world_entry("writefile", "{path: \"/etc/app.conf\", content: \"b\", backup: \"/backup/app.conf\"}",
+                     "failure: {code: GDX5201}")),
+    ],
+    "backup is never written through a link": [
+        (world_entry("readfile", "{path: \"/etc/app.conf\"}", "result: {output: \"a\"}"), ""),
+    ],
+    "rollback of a configuration when the restart fails": [
+        (world_entry("readfile", "{path: \"/etc/app.conf\"}", "result: {output: \"port=8080\\n\"}"), ""),
+        (world_entry("writefile", "{path: \"/etc/app.conf.bak\", content: \"port=8080\\n\", permissions: 420}",
+                     "result: {changed: true}"), ""),
+        ("        args: {path: \"/etc/app.conf\", content: \"port=9090\\n\"}\n        result:",
+         "        args: {path: \"/etc/app.conf\", content: \"port=9090\\n\", backup: \"/etc/app.conf.bak\"}\n"
+         "        result:"),
+    ],
+    "rollback is left out if nothing changed": [
+        (world_entry("readfile", "{path: \"/etc/app.conf\"}", "result: {output: \"port=9090\\n\"}"), NO_COPY),
+        ("        args: {path: \"/etc/app.conf\", content: \"port=9090\\n\"}\n        result:",
+         "        args: {path: \"/etc/app.conf\", content: \"port=9090\\n\", backup: \"/etc/app.conf.bak\"}\n"
+         "        result:"),
+    ],
+}
+
+# A stream as the content of a file with backup: the same order as a value
+# (network.md, section 10.4; rnclang/rnclang#205). They follow the cases of
+# backup.
+RECOVERY_STREAM_CASES = """\
+  - name: no backup and no change when a stream has the same content
+    source: |
+      fs.stream "/srv/release/app.conf" as release
+
+      file "/etc/app.conf" as conf:
+          content: release.output
+          backup: "/etc/app.conf.bak"
+
+      output: conf.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf.bak"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf"}}, backup: "/etc/app.conf.bak"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: fs.stream
+        args: {path: "/srv/release/app.conf"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf", session: "local"}}, backup: "/etc/app.conf.bak"}
+  - name: a failed backup of a stream leaves the file unchanged
+    source: |
+      fs.stream "/srv/release/app.conf" as release
+
+      file "/etc/app.conf" as conf:
+          content: release.output
+          backup: "/backup/app.conf"
+
+          policy:
+              allowFail: true
+
+      outputs:
+          changed: conf.changed
+          code: conf.error.code if conf.failed else ""
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/backup/app.conf"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf"}}, backup: "/backup/app.conf"}
+        failure: {code: RCL5201}
+    status: success
+    output: {changed: false, code: "RCL5201"}
+    calls:
+      - machine: local
+        operation: fs.stream
+        args: {path: "/srv/release/app.conf"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf", session: "local"}}, backup: "/backup/app.conf"}
+"""
+
+
+def edit_recovery(text, read):
+    """run/recovery.yaml: the copy of backup as a step of the write."""
+    text = edit_cases("run/recovery.yaml")(text, read)
+    for name, edits in RECOVERY_BACKUP_EDITS.items():
+        text = edit_case(text, name, edits)
+    return replace(text, "  - name: rollback of a configuration when the restart fails\n",
+                   RECOVERY_STREAM_CASES + "  - name: rollback of a configuration when the restart fails\n")
 
 
 # The cases of read, rewritten to fs.bytes, which reads a file of a machine
@@ -4537,7 +4706,7 @@ MOVES = [
     ("spec/conformance/run/execution.yaml", "conformance/run/execution.yaml", edit_cases("run/execution.yaml")),
     ("spec/conformance/run/processes.yaml", "conformance/run/commands.yaml", edit_cases("run/processes.yaml")),
     ("spec/conformance/run/handlers.yaml", "conformance/run/handlers.yaml", edit_cases("run/handlers.yaml")),
-    ("spec/conformance/run/recovery.yaml", "conformance/run/recovery.yaml", edit_cases("run/recovery.yaml")),
+    ("spec/conformance/run/recovery.yaml", "conformance/run/recovery.yaml", edit_recovery),
     ("spec/conformance/run/skip.yaml", "conformance/run/skip.yaml", edit_cases("run/skip.yaml")),
     ("spec/conformance/run/dry-run.yaml", "conformance/run/dry-run.yaml", edit_cases("run/dry-run.yaml")),
     ("spec/conformance/check/execution.yaml", "conformance/check/execution.yaml", edit_cases("check/execution.yaml")),

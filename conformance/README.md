@@ -150,6 +150,7 @@ Rules:
 - A `probe` also uses `exec` in `world` and `calls`. The engine accepts every exit code and computes `ok` (operations.md, section 3.8).
 - A process receives `stdin` as bytes. The case writes UTF-8 input as a string or with `$bytes`, and other input with `$bytes` (section "Files").
 - The path checks of `creates` and `removes` use `fs.stat` in `world`. The checks are absent from `calls`, even when they skip the process.
+- `file` with `backup` checks `path` and `backup` with `fs.stat` in `world` (operations.md, section 4.2). The copy is a step of the write of `path`: the entry of `file` in `world` has `backup` among its `args`, and a copy that cannot be written is the `failure` of that entry.
 - The `duration` of a result is never part of a case.
 - A stream (network.md, section 10) is read by the operation that takes it. If its file is on the machine of that operation, the argument of `world` is `{$stream: {file: …}}` and the machine reads the file itself. Otherwise the engine reads the stream through `fs.open` of the machine of the file, and the argument is the content that it read. `fs.stream` itself makes no call of `host`; its entry in `calls` has no `machine` when its session is not open yet.
 
