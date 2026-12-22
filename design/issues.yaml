@@ -2096,7 +2096,7 @@
   depends_on:
     - "How a module is an operation; the layout of std/"
   body: |
-    Write `spec/project.md` (finding C11) from design/extensions.md, sections 3 and 5: every key of `runcil.yaml` (`language`, `packages`, `allow`, `secrets`, `limits`, `lint`), `package.yaml`, `runcil.lock`, the digest of a package (SHA-256 over the sorted list of relative paths, each with the SHA-256 of its bytes), the directory `.runcil/packages/`, and the rule that a check, a run and a build never fetch a package: they read that directory and the lock file, and nothing else. The rule is about packages. Whether a tool fetches a part of its own toolchain for a build is its own business and is not a matter of this document. Define the error `RCL2102` for a package that is missing or does not have its digest, and the new error `RCL2108 PackageNotAllowed`, at the `import`, for a package with an LLVM extension that `allow.native` does not name.
+    Write `spec/project.md` (finding C11) from design/extensions.md, sections 3 and 5: every key of `runcil.yaml` (`language`, `packages`, `allow`, `secrets`, `limits`, `lint`), `package.yaml`, `runcil.lock`, the digest of a package (SHA-256 over the sorted list of relative paths, each with the SHA-256 of its bytes), the directory `.runcil/packages/`, and the rule that a check, a run and a build never fetch a package: they read that directory and the lock file, and nothing else. The rule is about packages. Whether a tool fetches a part of its own toolchain for a build is its own business and is not a matter of this document. Define the error `RCL2102` for a package that is missing or does not have its digest, and the new error `RCL2109 PackageNotAllowed`, at the `import`, for a package with an LLVM extension that `allow.native` does not name.
 
     Acceptance criteria:
 
@@ -2468,7 +2468,7 @@
   body: |
     A proposal for later, from design/extensions.md, section 4. It takes the place of the extension protocol for separate programs, which is not built. It starts when the first operation that needs code is wanted, and it belongs to no milestone.
 
-    Write the text for a package whose operations are LLVM modules: the keys `native` and `operations.<name>.native` of `package.yaml`, with the pack of each target and its SHA-256; the files of an extension pack, `ext.bc`, `ext.a` and `ext.json`; the contract of such an operation, in the format of `spec/contracts/`; `allow.native` of `runcil.yaml`, and `RCL2108` without it; and `RCL2104` for a target that the package has no pack for.
+    Write the text for a package whose operations are LLVM modules: the keys `native` and `operations.<name>.native` of `package.yaml`, with the pack of each target and its SHA-256; the files of an extension pack, `ext.bc`, `ext.a` and `ext.json`; the contract of such an operation, in the format of `spec/contracts/`; `allow.native` of `runcil.yaml`, and `RCL2109` without it; and `RCL2104` for a target that the package has no pack for.
 
     Describe the extension interface in terms of the language, without a symbol of one runtime: an operation performs with its bound arguments, gives its result fields or a failure with an outcome, can compare for a dry run, and works on its target only through the calls of a machine.
 
@@ -2499,7 +2499,7 @@
     - "The extension interface: operations and machine functions with C linkage"
     - "Operations of packages in the checker and in build"
   body: |
-    Implement design/extensions.md, sections 4.1 and 4.4. `runcil pkg` fetches the extension packs of a package for the targets that the project builds for, checks each against its SHA-256, and unpacks it under its digest. The checker binds an operation of an extension against its contract file. It reports `RCL2108` unless `allow.native` names the package, and `RCL2104` for a target without a pack. `rcl-llvm` names the operation by its symbol from `ext.json`, and the build gives `ext.bc` or `ext.a` to the linker next to the runtime. `runcil` refuses a pack whose LLVM is newer than that of the kit, and one with another interface number. The digest of the pack is part of the key of the build cache.
+    Implement design/extensions.md, sections 4.1 and 4.4. `runcil pkg` fetches the extension packs of a package for the targets that the project builds for, checks each against its SHA-256, and unpacks it under its digest. The checker binds an operation of an extension against its contract file. It reports `RCL2109` unless `allow.native` names the package, and `RCL2104` for a target without a pack. `rcl-llvm` names the operation by its symbol from `ext.json`, and the build gives `ext.bc` or `ext.a` to the linker next to the runtime. `runcil` refuses a pack whose LLVM is newer than that of the kit, and one with another interface number. The digest of the pack is part of the key of the build cache.
 
     Acceptance criteria:
 

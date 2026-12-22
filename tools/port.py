@@ -362,7 +362,8 @@ def edit_diagnostics(text, read):
         '    opens it; for a blank reason of @nolint, the string\n',
     )
     # Target selection (language.md, chapter 40) excludes files and checks
-    # the values of a condition.
+    # the values of a condition. A package with code that is not Runcil needs
+    # allow.native (project.md, section 2.2): RCL2108 was taken, so it is 2109.
     text = replace(
         text,
         "    limit of the implementation\n"
@@ -377,7 +378,14 @@ def edit_diagnostics(text, read):
         "    import names, exclude it from the build target\n"
         "  at: >-\n"
         "    the path of the import; for the entry file, the \"@\" of its first\n"
-        "    directive @unit.build whose condition is false\n",
+        "    directive @unit.build whose condition is false\n"
+        "\n"
+        "GDX2109:\n"
+        "  name: PackageNotAllowed\n"
+        "  title: >-\n"
+        "    A package has code that is not Runcil, and allow.native of runcil.yaml\n"
+        "    does not name it\n"
+        "  at: the path of the import\n",
     )
     text = replace(
         text,
@@ -2488,7 +2496,8 @@ def edit_secrets(text, read):
                    "`--secret-file name=path` or `--secret-fd name=N`.")
     text = replace(text, "2. The entry for the name under `secrets` in `godexer.yaml`, the manifest of the project.",
                    "2. The entry for the name under `secrets` in `godexer.yaml`, the manifest of the "
-                   "project. A built program has no project and skips this source.")
+                   "project ([project.md](project.md), section 2). A built program has no project "
+                   "and skips this source.")
     text = replace(text, "| `command` | The standard output of the program,",
                    "| `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` "
                    "until the end. A descriptor that is not open is an error |\n"

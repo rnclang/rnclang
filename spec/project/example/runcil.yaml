@@ -1,0 +1,16 @@
+language: 1
+
+packages:
+  acme/login:
+    git: https://git.example.com/acme/runcil-login
+    version: "^1.2"
+
+allow:
+  native: []
+
+limits:
+  maxFileSize: 64MiB
+  maxProjectSize: 512MiB
+
+lint:
+  missing-title: error

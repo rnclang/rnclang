@@ -2356,7 +2356,7 @@ The place of an alias decides what it means:
 | The first part of a qualified name | `retention.Args`, `greetings.hello` | A declaration of the module (section 13.13) |
 | The head of an invocation | `retention "/opt/releases"` | The scenario of the module (section 13.3) |
 
-A path that starts with `./` or `../` names a module file of the project. Every other path names a package. A later part defines packages. A source file always has the syntax of this language, whatever its name.
+A path that starts with `./` or `../` names a module file of the project. Every other path names a package: a standard package if it starts with `std/` ([std.md](std.md)), or a package that the project names ([project.md](project.md), section 7). A source file always has the syntax of this language, whatever its name.
 
 The alias is local to the importing file. Without `as` it follows section 39.7. Two imports cannot declare the same alias (`RCL2006`, at the second alias, or at the second path for an implicit alias). Several aliases can name one module.
 
@@ -2673,7 +2673,7 @@ operations:
     timeout: 30m
 ```
 
-The composed operations of the prelude are modules of this kind. Their manifest is `std/prelude/package.yaml` in the repository of this specification, and the standard package `std/<name>` has its manifest in `std/<name>/` ([std/README.md](../std/README.md)). [std.md](std.md) specifies the operations of the standard packages. A package has a manifest of the same form, and its operations stand behind the alias of its import (section 13.2).
+The composed operations of the prelude are modules of this kind. Their manifest is `std/prelude/package.yaml` in the repository of this specification, and the standard package `std/<name>` has its manifest in `std/<name>/` ([std/README.md](../std/README.md)). [std.md](std.md) specifies the operations of the standard packages. A package has a manifest of the same form, `package.yaml` ([project.md](project.md), section 3), and its operations stand behind the alias of its import (section 13.2).
 
 The module is the contract of the operation. No contract file is written:
 

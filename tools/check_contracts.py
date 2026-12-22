@@ -18,15 +18,25 @@ relationships across the document.
   only its last argument is variadic, and every code of its errors is in
   spec/diagnostics.yaml;
 - a contract file and a profile file hold exactly one document;
-- every manifest of std/ validates against std/schema.json, every module of
+- every manifest of std/ validates against spec/project/package.schema.json,
+  every module of
   a manifest of std/ has one parse, a module of "once: session" has no
   parameter, and every operation that such a module can reach exists: an
   operation of a contract, of the prelude or of its own package;
 - a profile lists an operation of the prelude only with every operation that
   its module can reach (language.md, section 13.16);
 - every manifest in "std" of a check or run case validates against
-  std/schema.json, has the name of its directory, and names modules that the
-  case has.
+  spec/project/package.schema.json, has the name of its directory, and names
+  modules that the case has;
+- the example project of spec/project/example validates against the schemas
+  of spec/project, its modules have one parse, the names of its lint levels
+  are rules of spec/diagnostics.yaml, and the digest of its package, computed
+  by project.md, section 5, is the digest of its lock file and of project.md
+  with every line of the list;
+- in the files of a check or run case, runcil.yaml, runcil.lock and every
+  package.yaml validate against their schemas, and the digest of a package
+  below .runcil/packages/ is that of the lock file unless the case expects
+  RCL2102.
 
 A fixture shows that the last check fails for a profile that lists an
 operation of the prelude whose module runs exec, and not exec.
@@ -34,6 +44,7 @@ operation of the prelude whose module runs exec, and not exec.
 Usage: check_contracts.py [root]
 """
 
+import hashlib
 import json
 import posixpath
 import re
@@ -42,6 +53,7 @@ from pathlib import Path
 
 import yaml
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 from check_yaml import StrictLoader, load
 from grammar_review import Grammar, tree_nodes, unique_chart
@@ -297,7 +309,7 @@ def checked_contract(validator, contract, codes, core=()):
 def manifests(root, errors):
     """Validate every manifest of std/, and return the valid ones by the name
     of their directory, each with the texts of its modules."""
-    validator = Draft202012Validator(json.loads((root / "std/schema.json").read_text(encoding="utf-8")))
+    validator = project_validators(root)["package.yaml"]
     packages = {}
     for path in sorted((root / "std").glob("*/package.yaml")):
         relative = path.relative_to(root)
@@ -343,6 +355,121 @@ def case_manifest_errors(validator, case):
             if posixpath.normpath(posixpath.join(directory, module)) not in std:
                 errors.append(f"std/{name}: {what} is not in std of the case")
     return errors
+
+
+PROJECT_SCHEMAS = {
+    "runcil.yaml": "runcil.schema.json",
+    "runcil.lock": "lock.schema.json",
+    "package.yaml": "package.schema.json",
+}
+PACKAGE_DIRECTORY = re.compile(r"^\.runcil/packages/([^/]+/[^/]+)/(.+)$")
+
+
+def project_validators(root):
+    """A validator for each file of project.md, by its name. The schemas
+    refer to each other by their ids."""
+    schemas = {name: json.loads((root / "spec/project" / schema).read_text(encoding="utf-8"))
+               for name, schema in PROJECT_SCHEMAS.items()}
+    registry = Registry().with_resources(
+        (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values())
+    return {name: Draft202012Validator(schema, registry=registry) for name, schema in schemas.items()}
+
+
+def digest_lines(files):
+    """The lines of project.md, section 5, for files that map a path relative
+    to the directory of a package to its bytes."""
+    return "".join(f"{hashlib.sha256(files[path]).hexdigest()}  {path}\n"
+                   for path in sorted(files, key=lambda path: path.encode("utf-8")))
+
+
+def digest(files):
+    """The digest of a package (project.md, section 5)."""
+    return hashlib.sha256(digest_lines(files).encode("utf-8")).hexdigest()
+
+
+def project_file_errors(validators, files):
+    """The errors of runcil.yaml, runcil.lock and every package.yaml among
+    files, which map a path from the root of a project to a text, and the
+    documents that are valid by their path."""
+    errors, documents = [], {}
+    for path, text in sorted(files.items()):
+        name = posixpath.basename(path) if path.endswith("/package.yaml") else path
+        if name not in validators:
+            continue
+        try:
+            document = yaml.load(text, Loader=StrictLoader)
+        except yaml.YAMLError as error:
+            errors.append(f"{path}: {error}")
+            continue
+        found = schema_errors(validators[name], document)
+        errors += [f"{path}: {error}" for error in found]
+        if not found:
+            documents[path] = document
+    return errors, documents
+
+
+def lock_errors(documents, files, expected):
+    """The errors of the digests of the packages below .runcil/packages/, by
+    the lock file. expected is true if a digest may differ."""
+    packages = {}
+    for path, data in files.items():
+        match = PACKAGE_DIRECTORY.match(path)
+        if match:
+            packages.setdefault(match.group(1), {})[match.group(2)] = data
+    lock = documents.get("runcil.lock", {}).get("packages", {})
+    errors = []
+    for name, content in sorted(packages.items()):
+        manifest = documents.get(f".runcil/packages/{name}/package.yaml")
+        if manifest is not None and manifest["package"] != name:
+            errors.append(f".runcil/packages/{name}/package.yaml: the package is not {name}")
+        if name in lock and lock[name]["sha256"] != digest(content) and not expected:
+            errors.append(f".runcil/packages/{name}: the digest is {digest(content)}, "
+                          f"and the lock file has {lock[name]['sha256']}")
+    return errors
+
+
+def case_project_errors(validators, case):
+    """The errors of the files of project.md among the files of a case."""
+    files = case["files"]
+    if not all(isinstance(text, str) for text in files.values()):
+        return []
+    errors, documents = project_file_errors(validators, files)
+    expected = (case.get("error") or {}).get("code") == "RCL2102"
+    return errors + lock_errors(documents, {path: text.encode("utf-8") for path, text in files.items()}, expected)
+
+
+def example_errors(root, validators, grammar, contracts, prelude_operations):
+    """The errors of the example project of project.md."""
+    base = root / "spec/project/example"
+    data = {path.relative_to(base).as_posix(): path.read_bytes()
+            for path in sorted(base.rglob("*")) if path.is_file()}
+    errors, documents = project_file_errors(
+        validators, {path: content.decode("utf-8") for path, content in data.items()
+                     if path in ("runcil.yaml", "runcil.lock") or path.endswith("/package.yaml")})
+    errors += lock_errors(documents, data, False)
+    rules = {entry.get("rule") for entry in (load(root / "spec/diagnostics.yaml")[0] or {}).values()
+             if isinstance(entry, dict)}
+    for rule in documents.get("runcil.yaml", {}).get("lint", {}):
+        if rule not in rules:
+            errors.append(f"runcil.yaml: lint: {rule} is no rule of spec/diagnostics.yaml")
+    text = (root / "spec/project.md").read_text(encoding="utf-8")
+    lock = documents.get("runcil.lock", {}).get("packages", {})
+    for name in sorted(lock):
+        prefix = f".runcil/packages/{name}/"
+        content = {path.removeprefix(prefix): value for path, value in data.items() if path.startswith(prefix)}
+        if not content:
+            errors.append(f"{prefix}: the package of the lock file is missing")
+            continue
+        if digest(content) not in text or digest_lines(content) not in text:
+            errors.append(f"spec/project.md: the digest {digest(content)} of {name} or its lines are missing")
+        manifest = documents.get(prefix + "package.yaml")
+        if manifest is not None:
+            modules = {"./" + path: value.decode("utf-8") for path, value in content.items() if path.endswith(".rcl")}
+            package = Prelude(grammar, manifest, modules, contracts, prelude_operations)
+            errors += [f"{prefix}{error.removeprefix('./')}" for error in package.errors]
+    if "main.rcl" not in data or unique_chart(grammar, data["main.rcl"].decode("utf-8")) is None:
+        errors.append("main.rcl: the entry file is missing or has no single parse")
+    return [f"spec/project/example/{error}" if not error.startswith("spec/") else error for error in errors]
 
 
 def main():
@@ -397,13 +524,17 @@ def main():
                 errors += [f"{label}: contract {number}: {error}" for error in found]
             if "profile" in case:
                 profiles.append((label, case["profile"], scope))
-    std_validator = Draft202012Validator(json.loads((root / "std/schema.json").read_text(encoding="utf-8")))
+    validators = project_validators(root)
+    std_validator = validators["package.yaml"]
     for stage in ("check", "run"):
         for path in sorted((root / "conformance" / stage).glob("*.yaml")):
             for case in (single(root, path, []) or {}).get("cases", []):
                 if isinstance(case, dict) and isinstance(case.get("std"), dict):
                     label = f"{path.relative_to(root)} ({case.get('name')})"
                     errors += [f"{label}: {error}" for error in case_manifest_errors(std_validator, case)]
+                if isinstance(case, dict) and isinstance(case.get("files"), dict):
+                    label = f"{path.relative_to(root)} ({case.get('name')})"
+                    errors += [f"{label}: {error}" for error in case_project_errors(validators, case)]
     packages = manifests(root, errors)
     prelude = Prelude(grammar, *packages.get("prelude", ({}, {})), contracts)
     errors += [f"std/prelude/{error.removeprefix('./')}" for error in prelude.errors]
@@ -417,6 +548,7 @@ def main():
                  or profile_errors(profile, scope) + prelude_errors(profile, scope, prelude))
         errors += [f"{label}: {error}" for error in found]
     errors += prelude_fixture(grammar, contracts)
+    errors += example_errors(root, validators, grammar, contracts, prelude.operations)
 
     for error in errors:
         print(error)

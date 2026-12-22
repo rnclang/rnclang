@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/project/runcil.schema.json",
+  "title": "runcil.yaml, the manifest of a project of Runcil, language version 1",
+  "description": "The language version, the packages, what the project allows, the sources of secrets, the limits of size and the levels of lint rules. project.md, section 2, defines the meaning of the keys.",
+  "type": "object",
+  "required": ["language"],
+  "additionalProperties": false,
+  "properties": {
+    "language": {
+      "description": "The language version of the project.",
+      "const": 1
+    },
+    "packages": {
+      "description": "The packages that the files of the project import, by name. A standard package needs no entry.",
+      "type": "object",
+      "propertyNames": {"$ref": "package.schema.json#/$defs/packageName"},
+      "additionalProperties": {"$ref": "#/$defs/source"}
+    },
+    "allow": {
+      "description": "What the project allows.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "native": {
+          "description": "The packages whose code that is not Runcil the project allows.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "package.schema.json#/$defs/packageName"}
+        }
+      }
+    },
+    "secrets": {
+      "description": "The sources of secrets of the entry scenario, by the name of the secret (secrets.md, section 8).",
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "env": {"type": "string", "minLength": 1},
+          "file": {"type": "string", "minLength": 1},
+          "command": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string"}
+          }
+        }
+      }
+    },
+    "limits": {
+      "description": "The limits of size of the project (tool.md, section \"Limits of size\").",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxFileSize": {"$ref": "#/$defs/size"},
+        "maxProjectSize": {"$ref": "#/$defs/size"}
+      }
+    },
+    "lint": {
+      "description": "The level of a lint rule, by the name of the rule (language.md, section 40.6).",
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
+      "additionalProperties": {"enum": ["off", "advice", "error"]}
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "Where a package comes from: a git repository with a range of versions, or a directory of the project.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["git", "version"],
+          "additionalProperties": false,
+          "properties": {
+            "git": {"$ref": "package.schema.json#/$defs/git"},
+            "version": {"$ref": "package.schema.json#/$defs/range"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["path"],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "description": "A directory of the project, relative to the root, that starts with ./ or ../.",
+              "type": "string",
+              "pattern": "^\\.\\.?/"
+            }
+          }
+        }
+      ]
+    },
+    "size": {
+      "description": "A size: an integer above zero, or digits with one of the units B, KiB, MiB, GiB and TiB.",
+      "oneOf": [
+        {"type": "integer", "minimum": 1},
+        {"type": "string", "pattern": "^(?=[0-9]*[1-9])[0-9]+(B|KiB|MiB|GiB|TiB)?$"}
+      ]
+    }
+  }
+}
