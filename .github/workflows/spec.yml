@@ -124,6 +124,30 @@ jobs:
       - name: Parse the cases and the fenced blocks
         run: python3 tools/grammar_review.py
 
+  grammar-study:
+    name: The fixtures of the grammar study hold
+    runs-on: ubuntu-latest
+    # A few seconds: the facts, and the witnesses of every change while
+    # the grammar is the one that the study pinned (tools/grammar_study.py).
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check the script on small inputs
+        run: python3 tools/grammar_study.py --self-test
+
+      - name: Check the facts and the witnesses of the study
+        run: python3 tools/grammar_study.py
+
   grammar-corpus:
     name: Inputs derived from the grammar have one parse
     runs-on: ubuntu-latest

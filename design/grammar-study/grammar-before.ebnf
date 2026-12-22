@@ -1,0 +1,671 @@
+(* The grammar of Runcil: the parts of language.md that are written so far.
+
+   language.md, chapter 33, defines the notation, the tokens that the
+   scanner makes and the rules that the productions do not express.
+   tools/ebnf_check.py reads the two marked comments below. *)
+
+(* scanner: NL IN OUT DASH BLOCK BAREWHEN EOF NonNewline StringCharacter RawCharacter *)
+
+(* roots: File CommandLine TemplateFile BlockMarker Comment Space Newline *)
+
+
+(* Files *)
+
+File
+    = Import* Decl* Item* Output? EOF
+
+(* See language.md, section 13.2 for imports and section 39.7 for the
+   default alias. *)
+
+Import
+    = "import" Path ("as" ID)? NL
+
+Decl
+    = Input
+    | Params
+    | Record
+    | Resources
+    | Template
+    | TestDecl
+    | Defaults
+    | Handler
+
+Item
+    = Caption
+    | Values
+    | Step
+
+Step
+    = Invoke
+    | Group
+    | MatchStep
+
+Suite
+    = NL IN Item+ OUT
+
+Caption
+    = (STR | RAW) NL
+
+
+(* Parameters and types: language.md, chapters 4, 6 and 7 *)
+
+Input
+    = "primary"? Param
+
+Param
+    = "param" ID ParamValue NL
+
+Params
+    = "params" ":" NL IN ParamEntry+ OUT
+
+ParamEntry
+    = "embed" Type NL
+    | "primary"? ID ParamValue NL
+
+ParamValue
+    = ":" Type Init?
+    | Init
+
+Init
+    = "=" Expr
+
+Record
+    = "type" ID Formals? ":" Members
+
+Formals
+    = "[" Names "]"
+
+Names
+    = ID ("," ID)* ","?
+
+Members
+    = NL IN Member+ OUT
+
+Member
+    = "embed" Type NL
+    | ID "?"? ":" Type Init? NL
+
+Type
+    = TID ("." ID)* TypeArgs? "?"?
+
+TypeArgs
+    = "[" Type ("," Type)* ","? "]"
+
+QName
+    = ID ("." ID)*
+
+
+(* Values *)
+
+Values
+    = "values" ":" Bindings
+
+Bindings
+    = NL IN Binding+ OUT
+    | LineBinding ("," LineBinding)* NL
+
+Binding
+    = ID ":" Value
+
+LineBinding
+    = ID ":" Expr
+
+Value
+    = Fields
+    | Elements
+    | Construct
+    | Collect
+    | MatchValue
+    | Expr NL
+    | BLOCK
+
+
+(* Blocks of fields: language.md, section 11.2. Every block accepts every
+   form of a key, also a key in double quotes with insertions. The check
+   decides by the expected type which forms the block allows: section
+   33.15. A dotted key (section 39.4) stands in a block, not on a line. *)
+
+Fields
+    = NL IN Field+ OUT
+    | LineField ("," LineField)* NL
+
+Field
+    = (Key | Dotted) ":" Value
+    | VAR NL
+
+Dotted
+    = ID ("." ID)+
+
+LineField
+    = Key ":" Expr
+
+Key
+    = ID
+    | STR
+    | RAW
+    | "(" Expr ")"
+
+
+(* Lists as blocks, typed construction, collect and match: language.md,
+   sections 4.4, 8.9, 11.1, 11.5 and 11.6 *)
+
+Elements
+    = NL IN (DASH Value)+ OUT
+
+Construct
+    = Type NL IN (Forward | Field)+ OUT
+
+Forward
+    = "forward" QName (("only" | "except") "[" Names "]")? NL
+
+Collect
+    = "collect" NL IN CollectPart+ OUT
+
+CollectPart
+    = Each
+    | Guard
+    | "key" ":" Expr NL
+    | "item" ":" Value
+
+Each
+    = "each" ":" ID ("," ID)? "in" Expr NL
+
+MatchValue
+    = "match" Expr NL IN Arm+ ElseArm? OUT
+
+Arm
+    = Patterns ":" Value
+
+ElseArm
+    = "else" ":" Value
+
+Patterns
+    = Pattern ("," Pattern)*
+
+Pattern
+    = "-"? NUM
+    | STR
+    | RAW
+    | "true"
+    | "false"
+
+
+(* Templates and static resources: language.md, chapters 22 and 23. A path
+   and the name of a test insert no value, and a template, a section and a
+   test have each part as often as section 33.15 says. *)
+
+Resources
+    = "resources" ":" NL IN Asset+ OUT
+
+Asset
+    = ID ":" ("text" | "bytes") Path NL
+
+Path
+    = STR
+    | RAW
+
+Template
+    = "template" ID ("returns" Type)? ":" NL IN TemplatePart* Body* OUT
+
+TemplatePart
+    = Param
+    | Values
+    | Section
+
+Body
+    = "source" ":" Path NL
+    | ("text" | "data") ":" Value
+
+Section
+    = "section" ID ":" NL IN SectionPart* ("text" ":" Value)* OUT
+
+SectionPart
+    = Each
+    | Guard
+    | "separator" ":" Expr NL
+
+TestDecl
+    = "test" (STR | RAW) ":" NL IN
+      ("template" ":" QName NL)*
+      ("input" ":" Value)*
+      ("expect" ":" Value)*
+      OUT
+
+
+(* Invocations *)
+
+Invoke
+    = Header Tail
+
+Header
+    = Head (Expr Alias? HeaderGuard? | Alias HeaderGuard? | BAREWHEN Expr)?
+
+HeaderGuard
+    = "when" Expr
+
+Head
+    = ROOT ("." ID)*
+
+Alias
+    = "as" ID
+
+Tail
+    = LineTail
+    | ":" NL IN Part+ OUT
+
+LineTail
+    = NL
+    | ":" LinePart ("," LinePart)* NL
+
+Part
+    = Guard
+    | Describe
+    | Each
+    | Limit
+    | Policy
+    | Notify
+    | Hook
+    | Output
+    | (ArgKey | PartKey) ":" Value
+
+(* Properties on the line of the head: language.md, section 39.3. *)
+
+LinePart
+    = ( "when" | "description" | "output" | "concurrency" | "maxFailures"
+        | ArgKey | PartKey
+      ) ":" Expr
+    | "each" ":" ID ("," ID)? "in" Expr
+    | "notify" ":" (ID | "[" Names "]")
+
+(* A dotted key: language.md, section 39.4. Its first part is an argument,
+   or a structural property whose value is a block of fields. *)
+
+PartKey
+    = ("policy" | "outputs" | ArgKey) ("." ID)+
+
+
+(* Repetition, policies, handlers and hooks: language.md, sections 14.2,
+   15.4, 15.5, 21 and 27. *)
+
+Limit
+    = ("concurrency" | "maxFailures") ":" Expr NL
+
+Policy
+    = "policy" ":" Fields
+
+Notify
+    = "notify" ":" (ID | "[" Names "]") NL
+
+Hook
+    = ("on" "failure" | "always") ":" Suite
+
+Handler
+    = "handler" ID ":" Suite
+
+
+(* Groups: language.md, chapter 15. A group has its parts as often as
+   section 33.15 says. *)
+
+Group
+    = "group" (STR | RAW) Alias? ":" NL IN GroupPart+ OUT
+
+GroupPart
+    = Each
+    | Limit
+    | Guard
+    | Policy
+    | "policy" ("." ID)+ ":" Value
+    | Defaults
+    | Values
+    | Handler
+    | Hook
+    | Output
+    | "steps" ":" Suite
+
+
+(* Defaults: language.md, section 39.5. The entries are arguments and
+   policies, in the forms of the properties of an invocation. *)
+
+Defaults
+    = "defaults" ("for" QName ("," QName)*)? ":" Entries
+
+Entries
+    = NL IN (EntryKey ":" Value)+ OUT
+    | EntryKey ":" Expr ("," EntryKey ":" Expr)* NL
+
+EntryKey
+    = ("policy" | ArgKey) ("." ID)*
+
+
+(* match steps: language.md, section 14.9. A case can hold one invocation
+   on its line: section 39.9. *)
+
+MatchStep
+    = "match" Expr Alias? ":" NL IN Case+ ElseCase? OUT
+
+Case
+    = Patterns ":" (CaseBody | Header LineTail)
+
+ElseCase
+    = "else" ":" CaseBody
+
+CaseBody
+    = NL IN (Item+ Output? | Output) OUT
+
+Guard
+    = "when" ":" Expr NL
+
+Describe
+    = "description" ":" Expr NL
+
+Output
+    = "output" ":" (Type "=")? Value
+    | "outputs" ":" Fields
+
+
+(* Expressions and pipelines: language.md, chapters 8 and 9 *)
+
+Expr
+    = Conditional ("|>" PipeCall)*
+
+PipeCall
+    = QName TypeArgs? CallArgs?
+
+Conditional
+    = Coalesce ("if" Coalesce "else" Conditional)?
+
+Coalesce
+    = Or ("??" Coalesce)?
+
+Or
+    = And ("or" And)*
+
+And
+    = Not ("and" Not)*
+
+Not
+    = "not" Not
+    | Test
+
+Test
+    = Sum (
+        Compare Sum
+        | "is" ("missing" | "present" | "null" | Type)
+        | "has" "value"
+      )?
+
+Compare
+    = "=="
+    | "!="
+    | "<="
+    | ">="
+    | "<"
+    | ">"
+    | "in"
+    | "not" "in"
+
+Sum
+    = Product (("+" | "-") Product)*
+
+Product
+    = Unary (("*" | "/" | "%") Unary)*
+
+Unary
+    = "-" Unary
+    | Postfix
+
+Postfix
+    = Atom ("." ID | "[" Expr "]")*
+
+Atom
+    = Literal
+    | Call
+    | VAR
+    | "(" Expr ")"
+    | "[" (ExprList | Comprehension)? "]"
+    | RecordLiteral
+
+RecordLiteral
+    = "{" (RecordEntry ("," RecordEntry)* ","?)? "}"
+
+RecordEntry
+    = VAR
+    | Key ":" Expr
+
+Comprehension
+    = Expr "for" ID "in" Expr ("when" Expr)?
+
+Literal
+    = NUM
+    | DUR
+    | STR
+    | RAW
+    | "true"
+    | "false"
+    | "null"
+
+Call
+    = FName TypeArgs? CallArgs
+
+FName
+    = VAR ("." ID)*
+
+CallArgs
+    = "(" Args? ")"
+
+Args
+    = Arg ("," Arg)* ","?
+
+Arg
+    = (ID ":")? Expr
+
+ExprList
+    = Expr ("," Expr)* ","?
+
+
+(* Command lines: language.md, section 12.10. These productions read the
+   text of a string literal after its escapes. An insertion of the literal
+   is one item of that text, not its characters. *)
+
+CommandLine
+    = Blank* (Word (Blank+ Word)*)? Blank*
+
+Word
+    = Piece+
+
+Piece
+    = Plain
+    | LineInsertion
+    | SQuote (LineInsertion | InSingle)* SQuote
+    | DQuote (LineInsertion | InDouble)* DQuote
+
+LineInsertion
+    = Insertion - "$$"
+
+Blank
+    = U+0009
+    | U+000A
+    | U+000C
+    | U+000D
+    | U+0020
+
+ShellCharacter
+    = "|" | "&" | ";" | "<" | ">" | "(" | ")"
+    | "$" | "`" | Backslash
+
+Plain
+    = TextCharacter - (Blank | SQuote | DQuote | ShellCharacter)
+
+InSingle
+    = TextCharacter - SQuote
+
+InDouble
+    = TextCharacter - (DQuote | "$" | "`" | Backslash)
+
+TextCharacter
+    = NonNewline
+    | CR
+    | LF
+
+
+(* Block literals: language.md, sections 10.5 to 10.10. The scanner makes
+   the token BLOCK of a marker and of the lines of its text (section 33.14).
+   BlockMarker is the form of the marker. TemplateLine is a line of the text
+   of f| and f> after the margin is removed, and a line of a template file
+   (section 22.6). *)
+
+BlockMarker
+    = ("f|" | "f>" | "|" | ">") ("+" | "-")?
+
+TemplateFile
+    = TemplateLine (Newline TemplateLine)*
+
+TemplateLine
+    = Space* FragmentInsertion Space*
+    | (Insertion | TemplateCharacter)*
+
+FragmentInsertion
+    = "$[" Expr "]"
+
+TemplateCharacter
+    = NonNewline - "$"
+
+
+(* Contextual token classes: language.md, section 33.12 *)
+
+ROOT
+    = ID - (VarWord | RootWord)
+
+VAR
+    = ID - VarWord
+
+TID
+    = ID - (VarWord | TypeWord)
+
+ArgKey
+    = ID - PropertyWord
+
+VarWord
+    = "true" | "false" | "null" | "as" | "not" | "and" | "or"
+    | "if" | "else" | "is" | "has" | "in" | "missing" | "present"
+    | "match"
+
+RootWord
+    = "import" | "primary" | "param" | "params" | "secret" | "session"
+    | "type" | "values" | "resources" | "sessions" | "defaults"
+    | "handler" | "template" | "test" | "group" | "embed" | "match"
+    | "output" | "outputs" | "include" | "slot" | "fill" | "trait"
+    | "use"
+
+TypeWord
+    = "collect" | "missing" | "present" | "null"
+
+PropertyWord
+    = "each" | "concurrency" | "maxFailures" | "when" | "description"
+    | "sensitive" | "using" | "always" | "policy" | "notify" | "args"
+    | "output" | "outputs"
+
+
+(* Lexical grammar *)
+
+ID
+    = Letter (Letter | Digit)*
+
+Letter
+    = "a"…"z"
+    | "A"…"Z"
+    | "_"
+
+Digit
+    = "0"…"9"
+
+OctDigit
+    = "0"…"7"
+
+HexDigit
+    = Digit
+    | "a"…"f"
+    | "A"…"F"
+
+Integer
+    = Digit+
+
+Decimal
+    = Integer ("." Integer)?
+
+NUM
+    = "0o" OctDigit+
+    | Whole ("." Digit+)?
+
+Whole
+    = "0"
+    | NonZero Digit*
+
+NonZero
+    = "1"…"9"
+
+DUR
+    = (Decimal DurationUnit)+
+
+DurationUnit
+    = "ns"
+    | "us"
+    | "ms"
+    | "s"
+    | "m"
+    | "h"
+
+STR
+    = DQuote StringPart* DQuote
+
+StringPart
+    = Escape
+    | Insertion
+    | StringCharacter
+
+RAW
+    = SQuote RawPart* SQuote
+
+RawPart
+    = SQuote SQuote
+    | RawCharacter
+
+Escape
+    = Backslash (
+        Backslash
+        | DQuote
+        | "n"
+        | "r"
+        | "t"
+        | "u" HexDigit HexDigit HexDigit HexDigit
+      )
+
+Insertion
+    = "$$"
+    | "$" ID
+    | "$(" Expr ")"
+
+Comment
+    = "#" NonNewline*
+
+DQuote
+    = U+0022
+
+SQuote
+    = U+0027
+
+Backslash
+    = U+005C
+
+Space
+    = U+0020
+
+Newline
+    = CR LF
+    | LF
+
+CR
+    = U+000D
+
+LF
+    = U+000A
