@@ -1615,6 +1615,205 @@ MAP_KEYS_DOCUMENTS = [
      "                  \"a\": \"1\"\n", 4),
 ]
 
+# The run and check cases of execution, processes, handlers, recovery and
+# skip. The cases that are left out, by file, with the reason. The pull
+# request that ports them lists the same.
+MODULE = "a module invocation needs the language text on modules, which a later part ports"
+DRY_RUN = "a dry run needs dry-run.md and its keys of a case, which a later part ports"
+FILE_CODES = "the codes of file operations come with operations.md, section 4, which a later part ports"
+LEFT_OUT_CASES = {
+    "run/execution.yaml": {
+        "module for every host, with tolerated failures": MODULE,
+        "steps of every kind at the same time": MODULE,
+        "deadline of a module": MODULE,
+        "tolerated deadline of a module": MODULE,
+        "time for the hooks after the deadline of a module": MODULE,
+        "hooks of a module invocation": MODULE,
+        "changes of a hook count for the module": MODULE,
+        "cancel with nested hooks": MODULE,
+        "tries with growing waits":
+            "backoff and maxDelay are not part of Runcil; the wait is always delay "
+            "(execution.md, section 3.2), and \"constant wait\" covers it",
+        "category that is not retried":
+            "retryOn is not part of Runcil; the outcome of a try decides (execution.md, "
+            "section 3.2), and run/policies.yaml covers a try that is not made again",
+        "output that cannot be evaluated with recovery":
+            "an output that cannot be evaluated is never tried again (execution.md, section 3.2); "
+            "the case before it covers that",
+    },
+    "run/processes.yaml": {
+        "words of a command line": "run/slice1.yaml has the same case",
+        "quotes and empty words": "run/slice1.yaml has the same case",
+        "value with characters of a shell is one word": "run/slice1.yaml has the same case",
+        "list in a command line": "run/slice1.yaml has the same case with the list in values",
+        "number in a command line": "run/slice1.yaml covers it in \"number and expression in a command line\"",
+        "characters between quotes reach the program": "run/slice1.yaml has the same case",
+        "first word that is empty when the operation starts": "run/slice1.yaml has the same case",
+        "script through sudo over ssh":
+            "the entries open and close of calls come with sessions.md, which a later part ports",
+    },
+    "run/handlers.yaml": {
+        "handler of a module runs before the next step of the caller": MODULE,
+    },
+    "run/recovery.yaml": {
+        "dry run writes no backup": DRY_RUN,
+        "failed backup leaves the file alone": FILE_CODES,
+        "backup is never written through a link": FILE_CODES,
+        "lost connection before the backup leaves the file unchanged":
+            "a lost connection needs a session other than local; the part on sessions ports it",
+        "rescue that lets the run go on": MODULE,
+    },
+    "run/skip.yaml": {
+        "dry run makes the check and skips the process": DRY_RUN,
+        "dry run makes the check and plans the process": DRY_RUN,
+    },
+    "check/execution.yaml": {
+        "policy that a module invocation cannot have": MODULE,
+        "policies of a module invocation": MODULE,
+        "output of a module that can fail": MODULE,
+        "result of a repeated module invocation": MODULE,
+        "reconcile with the capability": "recovery is not part of Runcil; check/policies.yaml has \"recovery is no policy\"",
+        "reconcile without the capability": "recovery is not part of Runcil; check/policies.yaml has \"recovery is no policy\"",
+        "unknown backoff": "backoff is not part of Runcil; check/policies.yaml has \"backoff is no policy\"",
+        "timeout of zero": "check/policies.yaml has the same case with a dotted policy",
+    },
+    "check/processes.yaml": {
+        "command line": "check/slice1.yaml has the same case as \"command line with an insertion\"",
+        "quotes in a command line": SAME_IN_SLICE1,
+        "command line in a literal string": "check/slice1.yaml has the same case as \"command line in single quotes\"",
+        "list in a command line": "check/slice1.yaml has the same case with the list in values",
+        "number in a command line": SAME_IN_SLICE1,
+        "characters of a shell between single quotes": SAME_IN_SLICE1,
+        "characters of a shell between double quotes": SAME_IN_SLICE1,
+        "quote that is not closed": SAME_IN_SLICE1,
+        "quote from an escape that is not closed": SAME_IN_SLICE1,
+        "pipeline in a command line": SAME_IN_SLICE1,
+        "redirection inside a word": SAME_IN_SLICE1,
+        "dollar sign outside quotes": SAME_IN_SLICE1,
+        "dollar sign between double quotes": SAME_IN_SLICE1,
+        "backslash in a command line": SAME_IN_SLICE1,
+        "backslash from an escape between double quotes": SAME_IN_SLICE1,
+        "list next to other text": "check/slice1.yaml has the same case with the list in values",
+        "list between quotes": "check/slice1.yaml has the same case with the list in values",
+        "list of numbers in a command line": "check/slice1.yaml has the same case with the list in values",
+        "command line without a word": SAME_IN_SLICE1,
+        "empty first word": SAME_IN_SLICE1,
+        "computed string is no command line": SAME_IN_SLICE1,
+        "string in parentheses is no command line": SAME_IN_SLICE1,
+        "alias with the name of the operation sh": MODULE,
+    },
+    "check/handlers.yaml": {
+        "handler of a module is not visible to the caller": MODULE,
+    },
+}
+
+LATER_FILE = "Needs file, a later part (operations.md, section 4)."
+LATER_SECRETS = "Needs secrets, a later part (chapter 24)."
+LATER_CASES = {
+    "run/execution.yaml": {"unknown try before a try that changes nothing": LATER_FILE},
+    "run/processes.yaml": {
+        "secret in a command line is redacted as a word": LATER_SECRETS,
+        "environment and variables of a script": LATER_SECRETS,
+        "marked secret in a script": LATER_SECRETS,
+    },
+    "run/recovery.yaml": {
+        "backup of a file whose content changes": LATER_FILE,
+        "no backup of a file with the same content": LATER_FILE,
+        "no backup of a new file": LATER_FILE,
+        "backup of a link is for its owner only": LATER_FILE,
+        "backup with the path of the file": LATER_FILE,
+        "rollback of a configuration when the restart fails": LATER_FILE,
+        "rollback is left out if nothing changed": LATER_FILE,
+    },
+    "check/processes.yaml": {
+        "secret in a command line with expose": LATER_SECRETS,
+        "secret in a command line": LATER_SECRETS,
+        "marked and sensitive insertions in one word": LATER_SECRETS,
+        "script in a block": LATER_SECRETS,
+        "secret in a script with expose, in env and in stdin": LATER_SECRETS,
+        "script on a session": LATER_SESSIONS,
+        "secret in a script": LATER_SECRETS,
+    },
+    "check/handlers.yaml": {"handler and notify": LATER_FILE},
+}
+
+LATER_HEADER = (
+    "# A comment before a case names the construct of a later part that the\n"
+    "# case needs.\n"
+)
+
+# The cases that change by hand, by file: (old, new, count). Each needs a
+# reason, which the comment before it gives.
+CASE_EDITS = {
+    "run/execution.yaml": [
+        # The policies backoff, maxDelay, retryOn and recovery are gone
+        # (execution.md, section 3.1). The first case keeps its point
+        # without retryOn: an output that cannot be evaluated is never tried
+        # again. The second is tried again because file has the capability
+        # reconciliation, so it needs no recovery.
+        ("              attempts: 3\n              retryOn: [\"execution\", \"decode\"]\n",
+         "              attempts: 3\n", 1),
+        ("              attempts: 2\n              recovery: \"reconcile\"\n",
+         "              attempts: 2\n", 1),
+    ],
+    "run/recovery.yaml": [
+        # The argument permissions of file is mode (design/spec-review.md,
+        # section 5.2). The field of the output of fs.stat keeps its name,
+        # as in run/processes.yaml.
+        ("content: \"port=8080\\n\", permissions: 416}", "content: \"port=8080\\n\", mode: 416}", 1),
+        ("content: \"a\", permissions: 384}", "content: \"a\", mode: 384}", 1),
+        ("content: \"port=8080\\n\", permissions: 420}", "content: \"port=8080\\n\", mode: 420}", 1),
+    ],
+    "run/skip.yaml": [
+        # The code of a failed check is RCL5006 when the machine has no more
+        # specific one (operations.md, section 3.6). The codes of file
+        # operations come with operations.md, section 4.
+        ("        failure: {code: GDX5202}\n", "        failure: {code: GDX5006}\n", 1),
+        ("    output: {code: \"GDX5202\", outcome: \"notStarted\", changed: false}\n",
+         "    output: {code: \"GDX5006\", outcome: \"notStarted\", changed: false}\n", 1),
+    ],
+    "check/execution.yaml": [
+        # retryOn is no policy (execution.md, section 3.1), so it is RCL2202
+        # at its name.
+        ("  - name: unknown category\n", "  - name: retryOn is no policy\n", 1),
+        ("              retryOn: [\"execution\", \"network\"]\n    error: {code: GDX4005, at: \"3:18\"}\n",
+         "              retryOn: [\"execution\", \"network\"]\n    error: {code: GDX2202, at: \"3:9\"}\n", 1),
+        # timeout is a duration, not a duration? (language.md, section
+        # 21.2: a scenario cannot write "no deadline"), and maxDelay is gone.
+        # The literal null where no null is allowed is RCL2304 at the literal
+        # (language.md, section 4.10).
+        ("  - name: policies that are null\n", "  - name: timeout that is null\n", 1),
+        ("              timeout: null\n              maxDelay: null\n    ok: true\n",
+         "              timeout: null\n    error: {code: GDX2304, at: \"3:18\"}\n", 1),
+    ],
+    "check/processes.yaml": [
+        # target is a predeclared name for the current target
+        # (design/spec-review.md, section 5.2), so the session has another
+        # name.
+        ("      session target: host\n", "      session web: host\n", 1),
+        ("      target.sh \"systemctl", "      web.sh \"systemctl", 1),
+    ],
+}
+
+
+def edit_cases(name):
+    """The edit of the case file name, such as "run/execution.yaml": the
+    cases that are left out, the edits by hand, and the comments that name
+    a later part."""
+
+    def edit(text, read):
+        text = drop_cases(text, LEFT_OUT_CASES.get(name, {}))
+        for old, new, count in CASE_EDITS.get(name, []):
+            text = replace(text, old, new, count)
+        notes = LATER_CASES.get(name)
+        if notes:
+            text = note_cases(text, notes)
+            text = replace(text, "cases:\n", LATER_HEADER + "cases:\n")
+        return text
+
+    return edit
+
+
 # (source in godexer, destination here, edit)
 MOVES = [
     ("spec/portability.md", "spec/values.md", edit_values),
@@ -1642,6 +1841,14 @@ MOVES = [
      edit_evaluate()),
     ("spec/conformance/evaluate/text.yaml", "conformance/evaluate/text.yaml",
      edit_evaluate(outputs=3)),
+    ("spec/conformance/run/execution.yaml", "conformance/run/execution.yaml", edit_cases("run/execution.yaml")),
+    ("spec/conformance/run/processes.yaml", "conformance/run/commands.yaml", edit_cases("run/processes.yaml")),
+    ("spec/conformance/run/handlers.yaml", "conformance/run/handlers.yaml", edit_cases("run/handlers.yaml")),
+    ("spec/conformance/run/recovery.yaml", "conformance/run/recovery.yaml", edit_cases("run/recovery.yaml")),
+    ("spec/conformance/run/skip.yaml", "conformance/run/skip.yaml", edit_cases("run/skip.yaml")),
+    ("spec/conformance/check/execution.yaml", "conformance/check/execution.yaml", edit_cases("check/execution.yaml")),
+    ("spec/conformance/check/processes.yaml", "conformance/check/commands.yaml", edit_cases("check/processes.yaml")),
+    ("spec/conformance/check/handlers.yaml", "conformance/check/handlers.yaml", edit_cases("check/handlers.yaml")),
 ]
 
 # The files that this script writes. A link to one of them is kept.
