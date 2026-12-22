@@ -307,11 +307,24 @@ cases:
       @[when.ready]: true
       exec "make"
     error: {code: RCL1101, at: "1:7"}
-  - name: the name of the result is no property
+  - name: a key in quotes
     source: |
-      @[as]: build
+      @["workdir"]: "/src"
       exec "make"
     error: {code: RCL1101, at: "1:3"}
+  - name: the argument as before the owner
+    source: |
+      @[as]:   build
+      exec "make"
+
+      @[as.name]: "web"
+      exec "make"
+    formatted: |
+      @[as]: build
+      exec "make"
+
+      @[as.name]: "web"
+      exec "make"
   - name: an argument before a group
     source: |
       @[workdir]: "/src"

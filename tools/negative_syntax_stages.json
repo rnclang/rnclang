@@ -596,7 +596,7 @@
   "prefix-properties.yaml:a dot after the guard": {
     "stage": "grammar"
   },
-  "prefix-properties.yaml:the name of the result is no property": {
+  "prefix-properties.yaml:a key in quotes": {
     "stage": "grammar"
   },
   "prefix-properties.yaml:an argument before a group": {

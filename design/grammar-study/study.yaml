@@ -148,7 +148,7 @@ facts:
     source: |
       @[as]: job
       exec "make"
-    readings: 0
+    readings: 1
   - id: block-as-is-an-argument
     source: |
       exec "make":
@@ -745,39 +745,6 @@ candidates:
       - {root: Expr, source: 'decode[User?](body)', before: 1, after: 0, note: A nullable type is no expression}
       - {root: Expr, source: 'names[0](x)', before: 0, after: 1, note: 'A call of an element, which the language does not have'}
 
-  - id: prefix-key
-    question: 4
-    title: The key of a prefix property is an `ArgKey`, without the class `PrefixKey`.
-    advice: adopt
-    search:
-      - {roots: {Prefix: 10}, as: File, after: [ID, NL, EOF]}
-    edits:
-      - old: '"@" "[" (PrefixKey ("." ID)*'
-        new: '"@" "[" (ArgKey ("." ID)*'
-      - old: |-
-          PrefixKey
-              = ID - (PropertyWord | "as")
-
-        new: ""
-    witnesses:
-      - source: |
-          @[as]: job
-          exec "make"
-        before: 0
-        after: 1
-        note: 'The argument `as`, as in the block and on the line. No operation has it, so the check reports it'
-      - source: |
-          exec "make":
-              as: job
-        before: 1
-        after: 1
-      - source: |
-          @[when]: ready
-          @[env.PATH]: "/bin"
-          exec "make"
-        before: 1
-        after: 1
-
   - id: generic-directive
     question: 5
     title: One production for every directive, and its name, arguments, payload and owner checked after the parse.
@@ -951,28 +918,6 @@ probes:
         before: 1
         after: 0
     with:
-      - candidate: prefix-key
-        edits:
-          - old: |-
-              | "output" | "outputs"
-
-
-              (* Lexical grammar *)
-            new: |-
-              | "output" | "outputs" | "workdir"
-
-
-              (* Lexical grammar *)
-          - old: '= ("concurrency" | "maxFailures") ":" Expr NL'
-            new: '= ("concurrency" | "maxFailures" | "workdir") ":" Expr NL'
-          - old: |-
-              | ArgKey | PartKey
-                    ) ":" Expr
-            new: |-
-              | "workdir" | ArgKey | PartKey
-                    ) ":" Expr
-          - old: '("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL'
-            new: '("when" | "title" | "concurrency" | "maxFailures" | "workdir") "]" ":" Expr NL'
       - generic-directive
 
   - id: header-modifier
@@ -1016,7 +961,7 @@ probes:
           deploy unless (x)
         before: 1
         after: 2
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]
 
   - id: generic-head
     title: Type arguments on the head of an invocation.
@@ -1038,7 +983,7 @@ probes:
           decode[Config] text
         before: 0
         after: 1
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]
 
   - id: call-of-value
     title: A call of a value, such as an element of a list.
@@ -1049,7 +994,7 @@ probes:
     witnesses:
       - {root: Expr, source: 'f[T](x)', before: 1, after: 2, note: 'A generic call, or an index and a call'}
       - {root: Expr, source: 'handlers[0](x)', before: 0, after: 1}
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]
 
   - id: word-operator
     title: A new operator that is a word, `matches`, without a reserved word.
@@ -1074,7 +1019,7 @@ probes:
     before_witnesses:
       - {root: Expr, source: 'name matches pattern', before: 0, after: 1}
       - {root: Expr, source: 'f(a, matches: b)', before: 1, after: 1}
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]
 
   - id: case-guard
     title: A guard after the patterns of a case.
@@ -1103,7 +1048,7 @@ probes:
                   else: "dnf"
         before: 0
         after: 1
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]
 
   - id: build-pair
     title: Two selectors of a build condition.
@@ -1121,7 +1066,6 @@ probes:
         before: 0
         after: 1
     with:
-      - prefix-key
       - {candidate: generic-directive, edits: []}
 
   - id: declaration-directive
@@ -1146,7 +1090,6 @@ probes:
         before: 0
         after: 1
     with:
-      - prefix-key
       - {candidate: generic-directive, edits: []}
 
   - id: file-directive
@@ -1161,7 +1104,6 @@ probes:
         before: 0
         after: 1
     with:
-      - prefix-key
       - {candidate: generic-directive, edits: []}
 
   - id: quoted-selector
@@ -1180,7 +1122,6 @@ probes:
         before: 0
         after: 1
     with:
-      - prefix-key
       - generic-directive
 
   - id: hook-word
@@ -1198,7 +1139,7 @@ probes:
         before: 1
         after: 2
         note: The argument `rescue` with a block of fields, or the steps of the hook
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]
 
   - id: hook-on-event
     title: A new hook with two words, `on success`.
@@ -1215,7 +1156,7 @@ probes:
         before: 0
         after: 1
         note: The second word decides, so the argument `on` keeps its reading and no word is reserved
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]
 
   - id: typed-literal
     title: 'A typed record on one line, `Server {host: "db"}`.' 
@@ -1252,4 +1193,4 @@ probes:
           deploy Server {host: "db"}: release: tag
         before: 0
         after: 1
-    with: [prefix-key, generic-directive]
+    with: [generic-directive]

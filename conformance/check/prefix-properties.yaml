@@ -55,6 +55,37 @@ cases:
 
         exec ["prune", directory, "--keep", keep]
     ok: true
+  - name: the argument as before an operation
+    source: |
+      @[as]: build
+      exec "make"
+    error: {code: RCL2202, at: "1:3"}
+  - name: the argument as in the block
+    source: |
+      exec "make":
+          as: build
+    error: {code: RCL2202, at: "2:5"}
+  - name: the argument as on the line
+    source: |
+      exec "make", as: build
+    error: {code: RCL2202, at: "1:14"}
+  - name: the argument as with a block of fields before the owner
+    source: |
+      @[as.name]: "web"
+      exec "make"
+    error: {code: RCL2202, at: "1:3"}
+  - name: the argument as before a module invocation
+    files:
+      main.rcl: |
+        import "./retention.rcl"
+
+        @[as]: build
+        retention "/srv"
+      retention.rcl: |
+        primary param directory: string
+
+        exec ["prune", directory]
+    error: {code: RCL2202, at: "3:3"}
   - name: an argument that the operation does not have
     source: |
       @[directory]: "/src"

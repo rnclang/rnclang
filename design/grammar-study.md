@@ -493,7 +493,7 @@ Why: the candidate removes two groups of LR(1) conflicts, among them the choice 
 
 ### 4.15. prefix-key
 
-The key of a prefix property is an `ArgKey`, without the class `PrefixKey`. **Adopt.**
+The key of a prefix property is an `ArgKey`, without the class `PrefixKey`. **Adopt.** Adopted with #245, which reverses the choice of #124 that `@[as]` is a syntax error.
 
 ```diff
  Prefix
