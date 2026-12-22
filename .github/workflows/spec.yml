@@ -148,6 +148,9 @@ jobs:
       - name: Check the facts and the witnesses of the study
         run: python3 tools/grammar_study.py
 
+      - name: Check the facts and the witnesses of the study of typed construction
+        run: python3 tools/grammar_study.py --study design/new-construction
+
   grammar-corpus:
     name: Inputs derived from the grammar have one parse
     runs-on: ubuntu-latest

@@ -16,5 +16,6 @@ them; the specification never does.
 | [ansible.md](ansible.md) | Migration from Ansible: modules of collections as operations, and `runcil convert` |
 | [extensions.md](extensions.md) | Packages and extensions beyond the core |
 | [grammar-study.md](grammar-study.md) | Which rules of the grammar can become simpler, with the experiments in [grammar-study/](grammar-study/study.yaml) |
+| [new-construction.md](new-construction.md) | Typed construction with the word `new`, with the experiments in [new-construction/](new-construction/study.yaml) |
 | [plan.md](plan.md) | Milestones and the issues of the three repositories |
 | [issues.yaml](issues.yaml) | The same issues as data |
