@@ -65,10 +65,13 @@ python3 tools/port.py --godexer ../godexer --check
   no repetition has a nullable operand, and recursion consumes input before
   returning to a rule. `--self-test` exercises productivity, nullable bases,
   exclusions, repetitions, and same-span recursion.
-- `grammar_review.py`: no source of a case and no fenced `rcl` block has two
-  parses by `spec/grammar.ebnf`, and every case source of this part has one
-  (`spec/language.md`, appendix A). `--verbose` lists the sources that need
-  not parse and do not.
+- `grammar_review.py`: no valid case source or fenced `rcl` block has two
+  parses by `spec/grammar.ebnf`, and every valid case source of this part has
+  one (`spec/language.md`, appendix A). Every rejected syntax case is listed
+  in `tools/negative_syntax_stages.json`; the review checks its rejection
+  stage, source position where available, and implemented postparse
+  diagnostic. It reports deferred postparse checks separately. `--verbose`
+  lists the sources that need not parse and do not.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position.
 - `check_contracts.py`: every contract file and every profile validates

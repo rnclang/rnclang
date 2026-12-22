@@ -22,6 +22,12 @@ The sources are:
 - the fenced rcl blocks of the Markdown files of spec/, std/ and
   conformance/.
 
+Every rejected syntax case is classified in tools/negative_syntax_stages.json.
+The review verifies scanner, grammar, and source-space rejection; scanner
+and source-space positions; and the first diagnostic of implemented postparse
+checks. A postparse check that is not implemented carries a deferred reason.
+The count of deferred checks is reported separately.
+
 A case source that does not parse is an error too, because the case says
 that the source is valid. A case that a comment of its file marks as
 needing a later part (language.md, "Scope of this part") and a fenced block
@@ -32,6 +38,7 @@ Usage: grammar_review.py [--verbose] [root]
 """
 
 import argparse
+import json
 import re
 import sys
 import threading
@@ -334,12 +341,16 @@ class Scanner:
 
     def __init__(self, text, insertions):
         if text.startswith("\ufeff"):
-            raise ScanError("byte order mark")
+            raise ScanError("1:1: byte order mark")
+        if "\x00" in text:
+            before = text[:text.index("\x00")]
+            raise ScanError(f"{before.count(chr(10)) + 1}:{len(before.rsplit(chr(10), 1)[-1]) + 1}: NUL character")
         self.lines = text.replace("\r\n", "\n").split("\n")
         if self.lines and self.lines[-1] == "":
             self.lines.pop()
         self.insertions = insertions
         self.tokens = []
+        self.brackets = []
 
     def scan(self):
         stack = [0]
@@ -397,6 +408,9 @@ class Scanner:
             if depth == 0 and not ended_with_block:
                 self.end_line()
         if depth > 0:
+            if self.brackets:
+                _, row, column = self.brackets[-1]
+                raise ScanError(f"{row}:{column}: a bracket is not closed")
             raise ScanError("a bracket is not closed")
         while len(stack) > 1:
             stack.pop()
@@ -481,7 +495,13 @@ class Scanner:
                 raise ScanError(f"{row}:{column + 1}: the character {char!r} starts no token")
             if punct in ("(", "[", "{"):
                 depth += 1
+                self.brackets.append((punct, row, column + 1))
             elif punct in (")", "]", "}"):
+                if self.brackets:
+                    opening, _, _ = self.brackets[-1]
+                    if {"(": ")", "[": "]", "{": "}"}[opening] != punct:
+                        raise ScanError(f"{row}:{column + 1}: a bracket without a partner")
+                    self.brackets.pop()
                 depth -= 1
                 if depth < 0:
                     raise ScanError(f"{row}:{column + 1}: a bracket without a partner")
@@ -496,13 +516,42 @@ class Scanner:
         while at < len(text):
             char = text[at]
             if char == "\\":
-                at += 2
+                escape = text[at + 1:at + 2]
+                if escape in ('\\', '"', 'n', 'r', 't'):
+                    at += 2
+                elif escape == "u" and len(text[at + 2:at + 6]) == 4 and all(
+                        digit in "0123456789abcdefABCDEF" for digit in text[at + 2:at + 6]):
+                    code = int(text[at + 2:at + 6], 16)
+                    if 0xD800 <= code <= 0xDBFF:
+                        next_escape = text[at + 6:at + 12]
+                        if (len(next_escape) != 6 or next_escape[:2] != "\\u"
+                                or any(digit not in "0123456789abcdefABCDEF"
+                                       for digit in next_escape[2:])
+                                or not 0xDC00 <= int(next_escape[2:], 16) <= 0xDFFF):
+                            raise ScanError(f"{row}:{at + 1}: half of a surrogate pair")
+                        at += 12
+                    elif 0xDC00 <= code <= 0xDFFF:
+                        raise ScanError(f"{row}:{at + 1}: half of a surrogate pair")
+                    else:
+                        at += 6
+                else:
+                    raise ScanError(f"{row}:{at + 1}: unknown escape")
             elif char == '"':
                 return at + 1
             elif text.startswith("$$", at):
                 at += 2
             elif text.startswith("$(", at):
-                at = self.insertion(text, at + 2, row, ")")
+                try:
+                    at = self.insertion(text, at + 2, row, ")")
+                except ScanError as error:
+                    if str(error) == "a string in an insertion is not closed":
+                        raise ScanError(f"{row}:{column + 1}: {error}") from error
+                    raise
+            elif char == "$":
+                found = IDENT.match(text, at + 1)
+                if not found:
+                    raise ScanError(f"{row}:{at + 1}: a dollar sign needs a name")
+                at = found.end()
             else:
                 at += 1
         raise ScanError(f"{row}:{column + 1}: a string that is not closed")
@@ -510,7 +559,12 @@ class Scanner:
     def insertion(self, text, start, row, close):
         """Scan the expression of an insertion that starts at start, up to
         its closing bracket. Return the position after the bracket."""
-        end = closing(text, start, close)
+        try:
+            end = closing(text, start, close)
+        except ScanError as error:
+            if str(error) == "an insertion is not closed on its line":
+                raise ScanError(f"{row}:{start - 1}: {error}") from error
+            raise
         inner = Scanner("", self.insertions)
         # The depth 1 keeps the scanner from reading a block marker.
         inner.scan_line(text[:end], start, row, 1, 0, 0)
@@ -542,7 +596,11 @@ class Scanner:
             elif line.startswith("$(", at):
                 at = self.insertion(line, at + 2, row, ")")
             elif line.startswith("$[", at):
-                at = self.insertion(line, at + 2, row, "]")
+                end = self.insertion(line, at + 2, row, "]")
+                if line[:at].strip() or line[end:].strip():
+                    error_at = at if line[:at].strip() else end + len(line[end:]) - len(line[end:].lstrip())
+                    raise ScanError(f"{row}:{error_at + 1}: a fragment must occupy its line")
+                at = end
             else:
                 at += 1
 
@@ -820,11 +878,11 @@ def case_sources(root):
                     if "formatted" in case:
                         yield label + " (formatted)", "file", case["formatted"], required
                     continue
-                if "source" in case:
+                error = case.get("error", {})
+                if "source" in case and not error.get("code", "").startswith("RCL1"):
                     yield label, "file", case["source"], required
                 for file, source in sorted(case.get("files", {}).items()):
-                    error = case.get("error", {})
-                    if (stage in ("test", "doc") and error.get("code", "").startswith("RCL1")
+                    if (error.get("code", "").startswith("RCL1")
                             and file == error.get("file", "main.rcl")):
                         continue
                     kind = FILE_KINDS.get(Path(file).suffix)
@@ -945,6 +1003,123 @@ def invocation_spacing(chart):
     return errors
 
 
+def duplicate_invocation_property(grammar, source):
+    """Find repeated property keys owned by the same invocation."""
+    tokens, _ = scan(source)
+    chart = Chart(grammar, tokens, "File")
+    if not chart.accepted or chart.count("File", 0, len(tokens)) != 1:
+        return []
+    errors = []
+
+    def property_key(first, last):
+        depth = 0
+        parts = []
+        for token in tokens[first:last]:
+            if token.text in ("(", "[", "{"):
+                depth += 1
+            elif token.text in (")", "]", "}"):
+                depth -= 1
+            elif token.text == ":" and depth == 0:
+                return "".join(parts)
+            if depth == 0:
+                parts.append(token.text)
+        return None
+
+    def walk(name, first, last, owner=None):
+        if name == "Invoke":
+            owner = set()
+        if name in ("Part", "LinePart") and owner is not None:
+            key = property_key(first, last)
+            if key is not None:
+                if key in owner:
+                    token = tokens[first]
+                    errors.append(("RCL1201", f"{token.line}:{token.column}"))
+                owner.add(key)
+        for rule in chart.grammar.by_lhs[name]:
+            if not chart.count_seq(rule, 0, first, last):
+                continue
+            for symbol, start, end in chart.readings(rule, 0, first, last, limit=1)[0]:
+                if isinstance(symbol, str):
+                    walk(symbol, start, end, owner)
+            return
+
+    walk("File", 0, len(tokens))
+    return errors
+
+
+def negative_stage(parses, messages):
+    """Classify the stage at which a negative syntax source is rejected."""
+    if parses == 1:
+        return "postparse"
+    if parses != 0 or not messages:
+        return "ambiguous"
+    message = messages[0]
+    if message.startswith("scanner:"):
+        return "scanner"
+    if "source rule" in message:
+        return "source-space"
+    if "no parse as" in message or message.startswith("an empty "):
+        return "grammar"
+    return "unknown"
+
+
+def check_negative_syntax(grammar, root, review_source=review):
+    """Check every rejected syntax fixture or name its deferred stage."""
+    manifest_path = root / "tools" / "negative_syntax_stages.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    cases = {}
+    for path in sorted((root / "conformance" / "syntax").glob("*.yaml")):
+        for case in load(path)[0]["cases"]:
+            if "error" in case:
+                cases[f"{path.name}:{case['name']}"] = case
+    errors = []
+    for missing in sorted(cases.keys() - manifest.keys()):
+        errors.append(f"negative syntax {missing}: no stage classification")
+    for stale in sorted(manifest.keys() - cases.keys()):
+        errors.append(f"negative syntax {stale}: stale stage classification")
+    counts = {stage: 0 for stage in ("scanner", "grammar", "source-space", "postparse")}
+    deferred = 0
+    for label in sorted(cases.keys() & manifest.keys()):
+        case, entry = cases[label], manifest[label]
+        expected = entry.get("stage")
+        if expected not in counts:
+            errors.append(f"negative syntax {label}: invalid stage {expected!r}")
+            continue
+        counts[expected] += 1
+        parses, messages = review_source(grammar, case["source"], "file")
+        actual = negative_stage(parses, messages)
+        if actual != expected:
+            errors.append(f"negative syntax {label}: expected {expected}, got {actual}: {messages}")
+            continue
+        if expected == "scanner":
+            position = re.search(r"^scanner: (\d+:\d+):", messages[0])
+            if not position:
+                errors.append(f"negative syntax {label}: scanner omitted the source position: {messages[0]}")
+            elif position.group(1) != case["error"]["at"]:
+                errors.append(f"negative syntax {label}: expected {case['error']['at']}, "
+                              f"got {position.group(1)}: {messages[0]}")
+        elif expected == "source-space":
+            position = re.match(r"(\d+:\d+): source rule", messages[0])
+            if not position:
+                errors.append(f"negative syntax {label}: source-space check omitted the source position")
+            elif position.group(1) != case["error"]["at"]:
+                errors.append(f"negative syntax {label}: expected {case['error']['at']}, "
+                              f"got {position.group(1)}: {messages[0]}")
+        elif expected == "postparse":
+            if entry.get("check") == "duplicate_invocation_property":
+                diagnostics = duplicate_invocation_property(grammar, case["source"])
+                wanted = (case["error"]["code"], case["error"]["at"])
+                if not diagnostics or diagnostics[0] != wanted:
+                    errors.append(f"negative syntax {label}: expected {wanted}, got {diagnostics}")
+            elif isinstance(entry.get("deferred"), str) and entry["deferred"].strip():
+                deferred += 1
+            else:
+                errors.append(f"negative syntax {label}: accepted without a check or deferred reason")
+        elif entry.get("check") or entry.get("deferred"):
+            errors.append(f"negative syntax {label}: rejection has unused postparse metadata")
+    return errors, counts, deferred
+
+
 def check_invocation_spacing(grammar, root):
     """Exercise the existing negative fixture and paired positive sources."""
     cases = load(root / "conformance" / "syntax" / "slice1.yaml")[0]["cases"]
@@ -997,6 +1172,18 @@ def check_recursion_preflight():
     return ["recursion preflight accepted a zero-width cycle"]
 
 
+def check_negative_guard(grammar, root):
+    """A fixture accepted by a broken reviewer must fail the negative gate."""
+    def accepts_everything(_grammar, _source, _kind):
+        return 1, []
+
+    errors, _, _ = check_negative_syntax(grammar, root, accepts_everything)
+    witness = "slice1.yaml:argument without a space"
+    if any(witness in error and "got postparse" in error for error in errors):
+        return []
+    return ["negative syntax guard did not reject an accepted invalid source"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--verbose", action="store_true",
@@ -1018,9 +1205,17 @@ def main():
     for error in spacing_errors:
         print(error)
 
+    negative_errors, negative_counts, negative_deferred = check_negative_syntax(grammar, root)
+    for error in negative_errors:
+        print(error)
+    guard_errors = check_negative_guard(grammar, root)
+    for error in guard_errors:
+        print(error)
+
     reviewed = 0
     unparsed = 0
-    errors = len(preflight_errors) + len(command_line_errors) + len(spacing_errors)
+    errors = (len(preflight_errors) + len(command_line_errors) + len(spacing_errors)
+              + len(negative_errors) + len(guard_errors))
     for label, kind, text, required in [*case_sources(root), *fenced_sources(root)]:
         reviewed += 1
         parses, messages = review(grammar, text, kind)
@@ -1038,6 +1233,9 @@ def main():
             print(f"  {message}")
     print(f"{reviewed} sources reviewed, {unparsed} of them a part of a file or of a later part, "
           f"{errors} errors", file=sys.stderr)
+    print(f"{sum(negative_counts.values())} rejected syntax cases classified: "
+          + ", ".join(f"{stage} {count}" for stage, count in negative_counts.items())
+          + f"; {negative_deferred} postparse checks deferred", file=sys.stderr)
     return 1 if errors else 0
 
 

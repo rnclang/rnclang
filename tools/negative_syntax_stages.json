@@ -1,0 +1,518 @@
+{
+  "comprehensions.yaml:the binder needs in": {
+    "stage": "grammar"
+  },
+  "comprehensions.yaml:a comprehension has no trailing comma": {
+    "stage": "grammar"
+  },
+  "errors.yaml:pipeline stage that is not indented": {
+    "stage": "grammar"
+  },
+  "errors.yaml:pipeline stage after a block literal": {
+    "stage": "grammar"
+  },
+  "errors.yaml:number with a leading zero": {
+    "stage": "scanner"
+  },
+  "errors.yaml:interpolation that is not closed": {
+    "stage": "scanner"
+  },
+  "errors.yaml:fragment inside a line": {
+    "stage": "scanner"
+  },
+  "errors.yaml:expression in a block literal": {
+    "stage": "grammar"
+  },
+  "errors.yaml:shallow text of a block literal": {
+    "stage": "grammar"
+  },
+  "errors.yaml:chained comparison": {
+    "stage": "grammar"
+  },
+  "errors.yaml:is not": {
+    "stage": "grammar"
+  },
+  "errors.yaml:pipeline into something that is not a function": {
+    "stage": "grammar"
+  },
+  "errors.yaml:block literal as a default": {
+    "stage": "grammar"
+  },
+  "errors.yaml:unknown property of a group": {
+    "stage": "grammar"
+  },
+  "errors.yaml:primary session": {
+    "stage": "grammar"
+  },
+  "errors.yaml:import after a step": {
+    "stage": "grammar"
+  },
+  "errors.yaml:two primary parameters": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "errors.yaml:two primary parameters in a block": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "errors.yaml:group without steps": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "errors.yaml:collect without an item": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "errors.yaml:template without a body": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "errors.yaml:limit without repetition": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "errors.yaml:template with two bodies": {
+    "stage": "postparse",
+    "deferred": "Exclusive-form and field-contract check is not modeled yet."
+  },
+  "errors.yaml:optional field with a default": {
+    "stage": "postparse",
+    "deferred": "Exclusive-form and field-contract check is not modeled yet."
+  },
+  "errors.yaml:positional argument after a named one": {
+    "stage": "postparse",
+    "deferred": "Exclusive-form and field-contract check is not modeled yet."
+  },
+  "errors.yaml:else as the first case of a match": {
+    "stage": "grammar"
+  },
+  "errors.yaml:case after else": {
+    "stage": "grammar"
+  },
+  "errors.yaml:case after else in a value": {
+    "stage": "grammar"
+  },
+  "errors.yaml:match value with else only": {
+    "stage": "grammar"
+  },
+  "errors.yaml:name as a pattern": {
+    "stage": "grammar"
+  },
+  "errors.yaml:string with a minus sign as a pattern": {
+    "stage": "grammar"
+  },
+  "errors.yaml:comma without a pattern": {
+    "stage": "grammar"
+  },
+  "errors.yaml:match step without a colon": {
+    "stage": "grammar"
+  },
+  "errors.yaml:match step without a subject": {
+    "stage": "grammar"
+  },
+  "errors.yaml:match value without a subject": {
+    "stage": "grammar"
+  },
+  "errors.yaml:match as an operand": {
+    "stage": "grammar"
+  },
+  "errors.yaml:match value with a colon": {
+    "stage": "grammar"
+  },
+  "errors.yaml:description of a group": {
+    "stage": "grammar"
+  },
+  "errors.yaml:session without a type": {
+    "stage": "grammar"
+  },
+  "errors.yaml:case without steps": {
+    "stage": "grammar"
+  },
+  "errors.yaml:match that looks like a call": {
+    "stage": "grammar"
+  },
+  "errors.yaml:pattern with an interpolation": {
+    "stage": "postparse",
+    "deferred": "Static pattern and path validation is not modeled yet."
+  },
+  "errors.yaml:parameter named match": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "errors.yaml:type named match": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "errors.yaml:sensitive given twice": {
+    "stage": "grammar"
+  },
+  "errors.yaml:sensitive with a block": {
+    "stage": "grammar"
+  },
+  "errors.yaml:sensitive with a text block": {
+    "stage": "grammar"
+  },
+  "errors.yaml:sensitive on a group": {
+    "stage": "grammar"
+  },
+  "execution.yaml:output and outputs": {
+    "stage": "postparse",
+    "deferred": "Exclusive-form and field-contract check is not modeled yet."
+  },
+  "execution.yaml:hook given twice": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "execution.yaml:group with two steps blocks": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "execution.yaml:handler after a step": {
+    "stage": "grammar"
+  },
+  "execution.yaml:hook on the line of the head": {
+    "stage": "grammar"
+  },
+  "forward.yaml:a second forward after an explicit field": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "header-guards.yaml:duplicate guard in a property block": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "header-guards.yaml:duplicate guard on one line": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "header-guards.yaml:duplicate guard on the header": {
+    "stage": "grammar"
+  },
+  "header-guards.yaml:a condition cannot be omitted after a primary argument": {
+    "stage": "grammar"
+  },
+  "indentation-value-blocks.yaml:unexpected indentation after a compact line": {
+    "stage": "grammar"
+  },
+  "indentation-value-blocks.yaml:value match needs an indented body without a colon": {
+    "stage": "grammar"
+  },
+  "indentation-value-blocks.yaml:typed output needs an indented map body after equals": {
+    "stage": "grammar"
+  },
+  "indentation-value-blocks.yaml:empty list dash needs a value body": {
+    "stage": "grammar"
+  },
+  "indentation-value-blocks.yaml:a colon after a value match subject is invalid syntax": {
+    "stage": "grammar"
+  },
+  "inferred-params.yaml:a required parameter needs an annotation": {
+    "stage": "grammar"
+  },
+  "inferred-params.yaml:a required grouped parameter needs an annotation": {
+    "stage": "grammar"
+  },
+  "map-key-literals.yaml:parenthesized expression cannot be a map key": {
+    "stage": "grammar"
+  },
+  "map-key-literals.yaml:parenthesized expression cannot be a record key": {
+    "stage": "grammar"
+  },
+  "map-key-literals.yaml:parenthesized expression cannot be a key in an any block": {
+    "stage": "grammar"
+  },
+  "map-key-literals.yaml:parenthesized expression cannot be a record literal key": {
+    "stage": "grammar"
+  },
+  "map-key-literals.yaml:dollar sign cannot start a map key": {
+    "stage": "scanner"
+  },
+  "map-key-literals.yaml:bracketed expression cannot start a map key": {
+    "stage": "grammar"
+  },
+  "record-literals.yaml:a parenthesized key is invalid in a record literal": {
+    "stage": "grammar"
+  },
+  "record-literals.yaml:no implicit declaration in values": {
+    "stage": "grammar"
+  },
+  "record-literals.yaml:no shorthand for an operation property": {
+    "stage": "grammar"
+  },
+  "record-literals.yaml:no shorthand in a record type": {
+    "stage": "grammar"
+  },
+  "record-literals.yaml:a closing brace needs a partner": {
+    "stage": "scanner"
+  },
+  "record-literals.yaml:an unmatched opening brace belongs to the literal": {
+    "stage": "scanner"
+  },
+  "record-literals.yaml:a brace cannot close a list": {
+    "stage": "scanner"
+  },
+  "short-forms.yaml:caption before a match step": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "short-forms.yaml:caption at the end of a case": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "short-forms.yaml:dotted key in a block of fields on a line": {
+    "stage": "grammar"
+  },
+  "short-forms.yaml:block literal on the line of the head": {
+    "stage": "grammar"
+  },
+  "short-forms.yaml:dotted keys separated by another entry": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "short-forms.yaml:key and dotted key with the same first part": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "short-forms.yaml:dotted key in values": {
+    "stage": "grammar"
+  },
+  "short-forms.yaml:dotted key after when": {
+    "stage": "grammar"
+  },
+  "short-forms.yaml:path whose last part is no identifier": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "short-forms.yaml:path whose last part is a word of the language": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "short-forms.yaml:path whose last part is a reserved word": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "short-forms.yaml:path with an insertion": {
+    "stage": "postparse",
+    "deferred": "Static pattern and path validation is not modeled yet."
+  },
+  "short-forms.yaml:import after a declaration": {
+    "stage": "grammar"
+  },
+  "short-forms.yaml:line indented after a case on one line": {
+    "stage": "grammar"
+  },
+  "short-forms.yaml:values on the line of a case": {
+    "stage": "grammar"
+  },
+  "short-forms.yaml:else on one line": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:carriage return without a line feed": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:NUL character": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:byte order mark": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:tab as indentation": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:dedent to an unknown column": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:indented line without a block": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:block without lines": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:values without lines at the end of the file": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:invocation with a colon at the end of the file": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:indented line after properties on the line": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:number with a leading zero": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:octal number with the digit 8": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:unknown duration unit": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:duration that ends with a number": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:string that is not closed": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:unknown escape": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:half of a surrogate pair": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:dollar sign without a name": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:fragment in a string in quotes": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:insertion that is not closed before the end of the string": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:expression in a string": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:braces": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:bracket that is not closed": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:bracket without a partner": {
+    "stage": "scanner"
+  },
+  "slice1.yaml:assignment": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:two arguments": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:argument without a space": {
+    "stage": "source-space"
+  },
+  "slice1.yaml:chained comparison": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:reserved word as a value": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:reserved word as a command": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:quoted name of an argument": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:optional parameter": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:parameter after values": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:parameter after a step": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:step after the output": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:block of fields inside a line": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:output with a type on the line of the head": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:values on one line with a comma at the end": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:key of values in quotes": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:key of values in quotes in a block": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:two strings as a caption": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:expression as a caption": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:block literal as a description": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:property given twice": {
+    "stage": "postparse",
+    "check": "duplicate_invocation_property"
+  },
+  "slice1.yaml:description given twice": {
+    "stage": "postparse",
+    "check": "duplicate_invocation_property"
+  },
+  "slice1.yaml:property given twice on the line": {
+    "stage": "postparse",
+    "check": "duplicate_invocation_property"
+  },
+  "slice1.yaml:output given twice on the line": {
+    "stage": "postparse",
+    "check": "duplicate_invocation_property"
+  },
+  "slice1.yaml:key in empty parentheses": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:call as a key without parentheses": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:operator in a key without parentheses": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:reserved word as the name of a parameter": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "slice1.yaml:reserved word as the name of a result": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "slice1.yaml:reserved word as the name of a value": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "slice1.yaml:caption before values": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "slice1.yaml:caption at the end": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "slice1.yaml:caption separated by an empty line": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "slice1.yaml:caption separated by an empty line after a comment": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "slice1.yaml:caption and a comment before values": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "slice1.yaml:caption before a caption": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "slice1.yaml:caption before the output": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "slice1.yaml:caption and description": {
+    "stage": "postparse",
+    "deferred": "Exclusive-form and field-contract check is not modeled yet."
+  },
+  "slice1.yaml:caption and description on the line": {
+    "stage": "postparse",
+    "deferred": "Exclusive-form and field-contract check is not modeled yet."
+  },
+  "slice1.yaml:block of fields on the line of the head": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:block of fields without fields": {
+    "stage": "grammar"
+  }
+}
