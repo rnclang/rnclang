@@ -512,6 +512,8 @@ The budget. The first column is what CI enforces. The second is the aim.
 
 The aims are estimates. The limits are generous on purpose and are lowered as numbers arrive.
 
+The limits and the aims are for programs as `runcil build` writes them: without debug sections and without local symbols. A panic backtrace of such a program shows no function names. With the runtime of rnclang/runtime 03bba59 the program for one `message` is 1,101,280 bytes with its symbol table and 849,176 bytes without it on `linux/amd64` (rnclang/runcil#355, rnclang/runtime#147).
+
 For comparison: the Go implementation gave 1.8 MB for the smallest scenario.
 
 ## 11. What is tested, and where
