@@ -363,7 +363,7 @@ An optional comma between all arguments of a function call. Question 2. Advice: 
 
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
-| `f(a - b)` | Expr | 1 | 2 | A subtraction |
+| `f(a - b)` | Expr | 1 | 2 | A subtraction, or two arguments |
 | `f(a [i])` | Expr | 1 | 2 | An index, or two arguments |
 | `f(a (b))` | Expr | 1 | 2 | A call, or two arguments |
 
@@ -660,7 +660,7 @@ A call as a postfix form, without the productions `Call` and `FName`. Question 4
 | `json.decode[list[User]](body)` | Expr | 1 | 1 | After: an index by the value `list[User]`, then a call |
 | `json.decode[map[string, int]](body)` | Expr | 1 | 0 | Two type arguments are no index |
 | `decode[User?](body)` | Expr | 1 | 0 | A nullable type is no expression |
-| `names[0](x)` | Expr | 0 | 1 | A call of an element |
+| `names[0](x)` | Expr | 0 | 1 | A call of an element, which the language does not have |
 
 ### word-lists
 

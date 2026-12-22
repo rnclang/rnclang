@@ -26,9 +26,15 @@ longer the pinned grammar, the experiments are skipped with a note, and
 only the facts are checked: check out the pinned revision to repeat the
 experiments.
 
-The reading of a source is that of grammar_review.py: its scanner, its
-chart parser, which keeps every reading, and its source-space rules. Two
-readings are two complete derivations. A conflict of
+The reading of a fact and of a witness is that of grammar_review.py: its
+scanner, its chart parser, which keeps every reading, and its
+source-space rules. Two readings are two complete derivations. The
+comparison of the sources under --measure is narrower on purpose: it
+reads the tokens of each file with the grammar alone, to compare the
+trees of two grammars. It applies no rule after the grammar, so a case
+that only a source-space rule rejects counts as read, and it does not
+read the expressions that the strings of a source insert. The corpus
+and the searches cover expressions. A conflict of
 grammar_conflicts.py is a choice that one token of lookahead cannot make,
 and it is no ambiguity. A bounded search that finds nothing shows nothing
 beyond its bounds.
@@ -185,6 +191,17 @@ def variants(study, master, before):
                           entry.get("witnesses", witnesses), ("after",))
 
 
+def check_witness(witness, sides, where):
+    """The errors of the keys of a witness: an unknown key, such as a
+    misspelled one or the rest of a note that a comma cut, and a reading
+    count that a checked side lacks."""
+    errors = [f"{where}: the key {key!r} of a witness is unknown"
+              for key in witness if key not in ("root", "source", "before", "after", "note")]
+    errors += [f"{where}: a witness has no reading count for {side!r}"
+               for side in sides if not isinstance(witness.get(side), int)]
+    return errors
+
+
 def check_study(study):
     errors = []
     ids = set()
@@ -198,6 +215,16 @@ def check_study(study):
             errors.append(f"candidate {candidate['id']}: the advice is none of {', '.join(ADVICE)}")
         if candidate["advice"] == "reject" and not candidate.get("witnesses"):
             errors.append(f"candidate {candidate['id']}: a rejected candidate needs a witness")
+    both = ("before", "after")
+    for kind in ("candidates", "probes"):
+        for item in study[kind]:
+            where = f"{kind[:-1]} {item['id']}"
+            lists = [(item.get(key, []), both) for key in ("witnesses", "before_witnesses")]
+            lists += [(entry.get("witnesses", []), ("after",)) for entry in item.get("with", [])
+                      if isinstance(entry, dict)]
+            for witnesses, sides in lists:
+                for witness in witnesses:
+                    errors += check_witness(witness, sides, where)
     return errors
 
 
@@ -608,6 +635,10 @@ def self_test():
     found = check_study(study)
     if len(found) != 3:
         errors.append(f"the study check found {len(found)} errors of 3")
+    cut = {"source": "f(a - b)", "before": 1, "befor": 2, "note": "A subtraction", "or two arguments": None}
+    found = check_witness(cut, ("before", "after"), "test")
+    if len(found) != 3:
+        errors.append(f"the witness check found {len(found)} errors of 3")
     for error in errors:
         print(error, file=sys.stderr)
     print("self-test:", "failed" if errors else "passed")

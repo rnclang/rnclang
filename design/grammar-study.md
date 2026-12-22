@@ -88,7 +88,7 @@ python3 tools/grammar_study.py --measure
 
 ### 2.4. Bounds
 
-- Sources: 1895 different sources of the cases and documents that the scanner accepts, the rejected syntax cases among them. The grammar of master reads 1729 of them once and rejects 166. Each is read with the grammar before and after a change, and the nodes of the two readings that have a name in both grammars are compared.
+- Sources: 1895 different sources of the cases and documents that the scanner accepts, the rejected syntax cases among them. The grammar of master reads 1729 of them once and rejects 166. Each is read with the grammar before and after a change, and the nodes of the two readings that have a name in both grammars are compared. This comparison uses the grammar alone. A case that only a rule after the grammar rejects, such as a source-space rule, counts as read. The expressions that the strings of a source insert are not compared: the corpus and the searches of `Expr` and `Call` cover expressions.
 - Corpus: the fast profile of `grammar_corpus.py`, at most 40 tokens an input and 6000 inputs a root. For master it has 2095 inputs: 1207 valid ones, 743 negative ones that the grammar has to reject, and 145 that are output of the generator and no evidence.
 - Bounded search: per candidate, as section 4 says. A search of a part of the grammar, such as `Call` or `Prefix`, derives every input of that production up to the bound and reads it in a context. The search of the whole `File` to 9 tokens and `Expr` to 6 is the nightly job of master and was not repeated for the candidates.
 - Words: the 56 mutants of master that drop one word from `RootWord`, `VarWord`, `TypeWord` or `PropertyWord`. The run also has the 10 mutants of the characters of a command line, which are in the report and are all detected.
@@ -681,7 +681,7 @@ Three issues with the same requirements, because none changes the language.
 - `spec/grammar.ebnf` changes as sections 4.1, 4.2 and 4.18 show. Section 33.15 of the language gets one row for `StaticString` in the place of the three rows that only say that a string literal has no insertion.
 - No syntax case, no check case and no canonical text changes.
 - `python3 tools/grammar_review.py` reports the same counts of sources and of rejected cases as before the change.
-- `python3 tools/grammar_study.py --measure` at the pinned revision shows for each: every valid input of the corpus of master stays valid, every source keeps its named nodes, and the bounded searches have the same valid inputs.
+- `python3 tools/grammar_study.py --measure` at the pinned revision shows for each: every valid input of the corpus of master stays valid, every source keeps its named nodes, and the bounded searches have the same valid inputs. With `value-forms`, the sources with a selector of `@nolint` get the node `QName` around it, and nothing else differs.
 - The mutation run of the changed grammar detects every control mutant.
 
 ### 9.2. defaults-args

@@ -653,7 +653,7 @@ candidates:
           Args
               = Arg (","? Arg)* ","?
     witnesses:
-      - {root: Expr, source: 'f(a - b)', before: 1, after: 2, note: A subtraction, or two arguments}
+      - {root: Expr, source: 'f(a - b)', before: 1, after: 2, note: 'A subtraction, or two arguments'}
       - {root: Expr, source: 'f(a [i])', before: 1, after: 2, note: 'An index, or two arguments'}
       - {root: Expr, source: 'f(a (b))', before: 1, after: 2, note: 'A call, or two arguments'}
 
@@ -886,7 +886,7 @@ candidates:
       - {root: Expr, source: 'json.decode[list[User]](body)', before: 1, after: 1, note: 'After: an index by the value `list[User]`, then a call'}
       - {root: Expr, source: 'json.decode[map[string, int]](body)', before: 1, after: 0, note: Two type arguments are no index}
       - {root: Expr, source: 'decode[User?](body)', before: 1, after: 0, note: A nullable type is no expression}
-      - {root: Expr, source: 'names[0](x)', before: 0, after: 1, note: A call of an element, which the language does not have}
+      - {root: Expr, source: 'names[0](x)', before: 0, after: 1, note: 'A call of an element, which the language does not have'}
 
   - id: word-lists
     question: 4
