@@ -20,7 +20,7 @@ The sources are:
 
 - the sources and canonical texts of the syntax cases without an error;
 - the sources and the .rcl and .rclt files of the check, test, doc and lint
-  cases;
+  cases, also the files of std/ of a check case;
 - the fenced rcl blocks of the Markdown files of spec/, std/ and
   conformance/.
 
@@ -923,7 +923,9 @@ def case_sources(root):
                 error = case.get("error", {})
                 if "source" in case and not error.get("code", "").startswith("RCL1"):
                     yield label, "file", case["source"], required
-                for file, source in sorted(case.get("files", {}).items()):
+                files = dict(case.get("files", {}))
+                files.update({"std/" + name: text for name, text in case.get("std", {}).items()})
+                for file, source in sorted(files.items()):
                     if (error.get("code", "").startswith("RCL1")
                             and file == error.get("file", "main.rcl")):
                         continue

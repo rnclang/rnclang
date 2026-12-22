@@ -21,7 +21,10 @@ relationships across the document.
   std/prelude/package.yaml has one parse, a module of "once: session" has
   no parameter, and every operation that such a module can reach exists;
 - a profile lists an operation of the prelude only with every operation that
-  its module can reach (language.md, section 13.16).
+  its module can reach (language.md, section 13.16);
+- every manifest in "std" of a check or run case validates against
+  std/schema.json, has the name of its directory, and names modules that the
+  case has.
 
 A fixture shows that the last check fails for a profile that lists an
 operation of the prelude whose module runs exec, and not exec.
@@ -35,9 +38,10 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
 from jsonschema import Draft202012Validator
 
-from check_yaml import load
+from check_yaml import StrictLoader, load
 from grammar_review import Grammar, tree_nodes, unique_chart
 
 
@@ -305,6 +309,32 @@ def manifests(root, errors):
     return prelude, files
 
 
+def case_manifest_errors(validator, case):
+    """The errors of the manifests of the files of std/ of a case."""
+    errors = []
+    std = case.get("std", {})
+    for name, text in sorted(std.items()):
+        directory, _, file = name.partition("/")
+        if file != "package.yaml":
+            continue
+        try:
+            manifest = yaml.load(text, Loader=StrictLoader)
+        except yaml.YAMLError as error:
+            errors.append(f"std/{name}: {error}")
+            continue
+        found = schema_errors(validator, manifest)
+        errors += [f"std/{name}: {error}" for error in found]
+        if found:
+            continue
+        if manifest["package"] != f"std/{directory}":
+            errors.append(f"std/{name}: the package is not std/{directory}")
+        for operation, entry in manifest["operations"].items():
+            module = posixpath.normpath(posixpath.join(directory, entry["module"]))
+            if module not in std:
+                errors.append(f"std/{name}: the module of {operation} is not in std of the case")
+    return errors
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     contract_validator = Draft202012Validator(
@@ -354,6 +384,13 @@ def main():
                 errors += [f"{label}: contract {number}: {error}" for error in found]
             if "profile" in case:
                 profiles.append((label, case["profile"], scope))
+    std_validator = Draft202012Validator(json.loads((root / "std/schema.json").read_text(encoding="utf-8")))
+    for stage in ("check", "run"):
+        for path in sorted((root / "conformance" / stage).glob("*.yaml")):
+            for case in (single(root, path, []) or {}).get("cases", []):
+                if isinstance(case, dict) and isinstance(case.get("std"), dict):
+                    label = f"{path.relative_to(root)} ({case.get('name')})"
+                    errors += [f"{label}: {error}" for error in case_manifest_errors(std_validator, case)]
     manifest, files = manifests(root, errors)
     prelude = Prelude(grammar, manifest or {}, files, contracts)
     errors += [f"std/prelude/{error.removeprefix('./')}" for error in prelude.errors]

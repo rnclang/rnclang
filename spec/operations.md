@@ -572,9 +572,21 @@ In a dry run `link` makes one call of `host`, `fs.stat` of the path, and changes
 |---|---|---|
 | `message` | Reports its text as an event. A tool shows it (tool.md) | Always `success`. `changed` is `false` |
 | `sleep` | Waits for the duration. A duration of `0s` returns at once. A negative duration is `RCL4005` | `success`, `RCL5004` on cancellation, or `RCL5003` on timeout. `changed` is `false` |
-| `fail` | Fails | `failed`, `completed`, `RCL5001`. The message of the error is the text. `changed` is `false` |
+| `fail` | Fails | `failed`, `completed`, `RCL5001` or the code of `code`. The message of the error is the text. `changed` is `false` |
 
 None of them has an output. A `sleep` has no default deadline (`timeout: none`). Its step can give it a deadline. In a dry run `message` reports its text, `fail` fails and `sleep` succeeds without waiting.
+
+**The code of fail.** In a module of `std/` ([language.md](language.md), section 13.16), `fail` can fail with another code than `RCL5001`. Such a module uses it where the specification of its operation names the code of a failure:
+
+```rcl
+fail "Two lines match the pattern: 3 and 7":
+    code: "RCL5006"
+```
+
+- `code` names a code of [diagnostics.yaml](diagnostics.yaml) in the range `RCL4xxx` or `RCL5xxx`. Another string is the error `RCL4005`, at the value.
+- The value is a constant expression (language.md, section 8.10). Another expression is the error `RCL2208`, at the first name or call that is not constant. The checker reports both errors.
+- Outside a module of `std/`, `fail` has no argument `code`: the name is the error `RCL2202`. The contract marks the argument with `std: true`.
+- The error has the code, its name from diagnostics.yaml, and the text as its message. Its outcome is `completed`, as without `code`. When the module is an operation, the invocation of the operation fails with this error, at the position of the invocation.
 
 ## 5.1. prompt and prompt.secret
 
@@ -686,7 +698,7 @@ An operation whose own work succeeded still fails if its `output` cannot be eval
 
 | Code | Name | When | `outcome` |
 |---|---|---|---|
-| `RCL5001` | ExplicitFailure | `fail` ran | `completed` |
+| `RCL5001` | ExplicitFailure | `fail` ran without `code` (section 5) | `completed` |
 | `RCL5003` | Timeout | The operation did not end before its deadline | `unknown` |
 | `RCL5004` | Canceled | The run was canceled while the operation ran | `unknown` |
 | `RCL5005` | ConditionFailed | `failedWhen` was true after the operation did its work (execution.md, section 3.3) | `completed` |

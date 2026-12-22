@@ -396,6 +396,16 @@ def edit_diagnostics(text, read):
         "# a record block, because only the expected type says whether the block\n"
         "# is a map (language.md, section 11.2).\n",
     )
+    # An argument that only a module of std/ can bind, such as code of fail,
+    # is unknown elsewhere (operations.md, section 5).
+    text = replace(
+        text,
+        "    A contract has no argument, property or policy with this name; also a\n"
+        "    name in \"only\" of a forward that the receiver does not declare\n",
+        "    A contract has no argument, property or policy with this name; also a\n"
+        "    name in \"only\" of a forward that the receiver does not declare, and an\n"
+        "    argument that only a module of std/ can bind, outside such a module\n",
+    )
     # A bare map key is literal (design/spec-review.md, section 5.2).
     # An interpolated key can still equal another key at run time.
     text = replace(
@@ -1012,6 +1022,21 @@ def files(text):
 
 # The operations for a person and for random values (design/spec-review.md,
 # sections 5.4 and 5.7).
+FAIL_CODE = """\
+**The code of fail.** In a module of `std/` ([gdx.md](gdx.md), section 13.16), `fail` can fail with another code than `GDX5001`. Such a module uses it where the specification of its operation names the code of a failure:
+
+```gdx
+fail "Two lines match the pattern: 3 and 7":
+    code: "GDX5006"
+```
+
+- `code` names a code of [diagnostics.yaml](diagnostics.yaml) in the range `GDX4xxx` or `GDX5xxx`. Another string is the error `GDX4005`, at the value.
+- The value is a constant expression (gdx.md, section 8.10). Another expression is the error `GDX2208`, at the first name or call that is not constant. The checker reports both errors.
+- Outside a module of `std/`, `fail` has no argument `code`: the name is the error `GDX2202`. The contract marks the argument with `std: true`.
+- The error has the code, its name from diagnostics.yaml, and the text as its message. Its outcome is `completed`, as without `code`. When the module is an operation, the invocation of the operation fails with this error, at the position of the invocation.
+
+"""
+
 PROMPTS = """\
 ## 5.1. prompt and prompt.secret
 
@@ -1195,11 +1220,14 @@ def edit_operations(text, read):
                    PROBE + files(text))
     text = replace(text, "or the failure `GDX5004` if the run is canceled while it waits.",
                    "`GDX5004` on cancellation, or `GDX5003` on timeout.")
+    text = replace(text, "| `failed`, `completed`, `GDX5001`. The message of the error is the text.",
+                   "| `failed`, `completed`, `GDX5001` or the code of `code`. The message of the error "
+                   "is the text.")
     text = replace(text, "None of them has an output.",
                    "None of them has an output. A `sleep` has no default deadline "
                    "(`timeout: none`). Its step can give it a deadline. In a dry run "
                    "`message` reports its text, `fail` fails and `sleep` succeeds without waiting.\n\n"
-                   + PROMPTS)
+                   + FAIL_CODE + PROMPTS)
     text = replace(text, "# 5. message, sleep and fail\n",
                    "# 5. message, sleep, fail, prompt and random.string\n")
 
@@ -1208,6 +1236,8 @@ def edit_operations(text, read):
     text = replace(text, between(text, "| `GDX5007` |", "\n") + "\n",
                    "| `GDX5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |\n"
                    "| `GDX5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |\n")
+    text = replace(text, "| `GDX5001` | ExplicitFailure | `fail` ran |",
+                   "| `GDX5001` | ExplicitFailure | `fail` ran without `code` (section 5) |")
     text = replace(text, "| `GDX5204` | FileError | Any other failure of the file system | `completed` |",
                    "| `GDX5204` | FileError | Any other failure of the file system, and a file of "
                    "`random.string` without a value (section 5.2) | `completed` |")
@@ -2043,7 +2073,8 @@ def edit_conformance_readme(text, read):
         "| `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.gdx` |\n"
         "| `contracts` | Contract documents in addition to those of the specification |\n"
         "| `profile` | A profile, for a case about `GDX2104`. Without it, the profile of the target |\n"
-        "| `target` | The build target: a mapping with `os` and `arch` ([language.md](../spec/language.md), section 40.3). A case that uses `@build` or `@unit.build` has one. A case without it has the same result for every target |\n",
+        "| `target` | The build target: a mapping with `os` and `arch` ([language.md](../spec/language.md), section 40.3). A case that uses `@build` or `@unit.build` has one. A case without it has the same result for every target |\n"
+        "| `std` | Files of standard packages for the case, by their paths below `std/`, such as `fixture/package.yaml`. They are files of `std/` ([language.md](../spec/language.md), section 13.16) and stand beside the packages of the specification, under a name that the specification does not use. An error in such a file has `file` with the path below the root, such as `std/fixture/check.gdx` |\n",
     )
     # The target selects the source of every stage that checks it.
     text = replace(
@@ -2085,7 +2116,7 @@ def edit_conformance_readme(text, read):
     run = replace(run, "In `calls` and in `output`, a value that is not public is `{$redacted: true}`.",
                   "In `calls`, a value that is not public is `{$redacted: true}`.")
     run = replace(run, "| `name`, `source`, `files`, `args` | As above |",
-                  "| `name`, `source`, `files`, `args`, `target` | As above |")
+                  "| `name`, `source`, `files`, `std`, `args`, `target` | As above |")
     run = replace(run, "A command line is the list of its words.",
                   "A command line is the list of its words.\n"
                   "- A `probe` also uses `exec` in `world` and `calls`. The engine accepts "

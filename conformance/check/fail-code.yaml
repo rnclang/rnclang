@@ -1,0 +1,103 @@
+# The argument code of fail, which only a module of std/ can bind
+# (operations.md, section 5). The package std/fixture of a case stands for
+# a standard package.
+cases:
+  - name: fail with a code in an operation of std
+    source: |
+      import "std/fixture"
+
+      fixture.name "nginx"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: "RCL4005"
+            when: startsWith(name, "-")
+    ok: true
+
+  - name: a code that diagnostics.yaml does not have
+    source: |
+      import "std/fixture"
+
+      fixture.name "nginx"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: "RCL5999"
+            when: startsWith(name, "-")
+    error: {code: RCL4005, at: "4:11", file: "std/fixture/name.rcl"}
+
+  - name: a code outside the ranges 4xxx and 5xxx
+    source: |
+      import "std/fixture"
+
+      fixture.name "nginx"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: "RCL2001"
+            when: startsWith(name, "-")
+    error: {code: RCL4005, at: "4:11", file: "std/fixture/name.rcl"}
+
+  - name: a code that is not constant
+    source: |
+      import "std/fixture"
+
+      fixture.name "nginx"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: name
+            when: startsWith(name, "-")
+    error: {code: RCL2208, at: "4:11", file: "std/fixture/name.rcl"}
+
+  - name: a code in a module of the project
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib "nginx"
+      lib.rcl: |
+        primary param name: string
+
+        fail "A name that starts with - is an option: $name":
+            code: "RCL4005"
+            when: startsWith(name, "-")
+    error: {code: RCL2202, at: "4:5", file: "lib.rcl"}
+
+  - name: a code in the entry scenario
+    source: |
+      fail "Not supported":
+          code: "RCL5007"
+    error: {code: RCL2202, at: "2:5"}

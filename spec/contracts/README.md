@@ -54,6 +54,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `utf8` | `true` on a `bytes` argument also accepts a `string` and uses its UTF-8 bytes. No line feed is added |
 | `deprecated` | `true` if a linter advises against binding the argument ([language.md](../language.md), section 40.7). It changes nothing else |
 | `single` | `true` if the argument also accepts one value of the type `T` and means the list with that element ([language.md](../language.md), section 39.6). It belongs to an argument of the type `list[T]` |
+| `std` | `true` if only a module of `std/` can bind the argument ([language.md](../language.md), section 13.16). Elsewhere its name is the error `RCL2202`, as for an argument that the contract does not have |
 
 A value outside `enum`, `minimum`, `maximum` or `minItems` is the error `RCL4005`, at the value ([language.md](../language.md), section 12.9). For a list or a map, `sensitive` holds for every element. The keys of a map are always public.
 

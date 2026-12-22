@@ -270,7 +270,8 @@ RCL2202:
   name: UnknownArgument
   title: >-
     A contract has no argument, property or policy with this name; also a
-    name in "only" of a forward that the receiver does not declare
+    name in "only" of a forward that the receiver does not declare, and an
+    argument that only a module of std/ can bind, outside such a module
   at: the name
 
 RCL2203:
