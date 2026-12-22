@@ -1,0 +1,473 @@
+# Prefix properties: the short form S13 (language.md, sections 3.6 and
+# 39.12) and the way a prefix attaches to its owner.
+cases:
+  - name: directives and prefix properties before a call
+    source: |
+      @build(os): "linux"
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      @[policy.timeout]: 30s
+      @[policy.attempts]: 3
+      @[policy.delay]: 5s
+      @[env.LANG]: "C"
+      exec "make install" as installation when enabled
+    formatted: |
+      @build(os): "linux"
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      @[policy.timeout]: 30s
+      @[policy.attempts]: 3
+      @[policy.delay]: 5s
+      @[env.LANG]: "C"
+      exec "make install" as installation when enabled
+  - name: four spellings of one policy keep their form
+    source: |
+      @[policy]:
+          timeout: 30s
+          attempts: 3
+          delay: 5s
+      exec "make build"
+
+      @[policy]: timeout: 30s, attempts: 3, delay: 5s
+      exec "make build"
+
+      @[policy.timeout]: 30s
+      exec "make build":
+          policy.attempts: 3
+          policy.delay: 5s
+
+      exec "make build", policy.timeout: 30s, policy.attempts: 3, policy.delay: 5s
+    formatted: |
+      @[policy]:
+          timeout: 30s
+          attempts: 3
+          delay: 5s
+      exec "make build"
+
+      @[policy]: timeout: 30s, attempts: 3, delay: 5s
+      exec "make build"
+
+      @[policy.timeout]: 30s
+      exec "make build":
+          policy.attempts: 3
+          policy.delay: 5s
+
+      exec "make build", policy.timeout: 30s, policy.attempts: 3, policy.delay: 5s
+  - name: block values and a primary argument given by name
+    source: |
+      @[cmd]: ["echo", name]
+      @[when]: name != ""
+      @[output]: string = result.text
+      @[on failure]:
+          message "Step failed"
+      @[always]:
+          message "Step finished"
+      exec as reply
+    formatted: |
+      @[cmd]: ["echo", name]
+      @[when]: name != ""
+      @[output]: string = result.text
+      @[on failure]:
+          message "Step failed"
+      @[always]:
+          message "Step finished"
+      exec as reply
+  - name: repetition, limits, outputs and handlers before a call
+    source: |
+      @[each]: index, server in servers
+      @[concurrency]: 5
+      @[maxFailures]: 2
+      @[outputs.host]: server
+      @[outputs.position]: index
+      @[notify]: [reloadWeb, restartApp]
+      exec ["deploy", server] as deployments
+    formatted: |
+      @[each]: index, server in servers
+      @[concurrency]: 5
+      @[maxFailures]: 2
+      @[outputs.host]: server
+      @[outputs.position]: index
+      @[notify]: [reloadWeb, restartApp]
+      exec ["deploy", server] as deployments
+  - name: properties of a group before it
+    source: |
+      @[when]: not installed
+      @[each]: server in servers
+      @[concurrency]: 2
+      @[maxFailures]: 1
+      @[policy.timeout]: 30m
+      @[on failure]:
+          message "The installation failed"
+      @[always]:
+          message "The installation ended"
+      @[outputs]:
+          host: server
+      group "Install the application" as install:
+          steps:
+              exec ["install-app", server]
+    formatted: |
+      @[when]: not installed
+      @[each]: server in servers
+      @[concurrency]: 2
+      @[maxFailures]: 1
+      @[policy.timeout]: 30m
+      @[on failure]:
+          message "The installation failed"
+      @[always]:
+          message "The installation ended"
+      @[outputs]:
+          host: server
+      group "Install the application" as install:
+          steps:
+              exec ["install-app", server]
+  - name: a whole policy and an output of a group
+    source: |
+      @[policy]:
+          timeout: 30m
+          allowFail: true
+      @[output]: int = 1
+      group "Upgrade":
+          steps:
+              exec "app-upgrade"
+    formatted: |
+      @[policy]:
+          timeout: 30m
+          allowFail: true
+      @[output]: int = 1
+      group "Upgrade":
+          steps:
+              exec "app-upgrade"
+  - name: a map of arguments as a block and on the line
+    source: |
+      @[env]:
+          "APP_ENV": environment
+          LOG_LEVEL: "info"
+      exec ["deploy", "--all"]
+
+      @[env]: "APP_ENV": environment, LOG_LEVEL: "info"
+      exec ["deploy", "--all"]
+    formatted: |
+      @[env]:
+          "APP_ENV": environment
+          LOG_LEVEL: "info"
+      exec ["deploy", "--all"]
+
+      @[env]: "APP_ENV": environment, LOG_LEVEL: "info"
+      exec ["deploy", "--all"]
+  - name: a block literal and a typed output before a call
+    source: |
+      @[stdin]: |
+          first line
+          second line
+      @[output]: string = result.text
+      exec "cat" as copy
+    formatted: |
+      @[stdin]: |
+          first line
+          second line
+      @[output]: string = result.text
+      exec "cat" as copy
+  - name: prefixes in a handler, a case and a hook
+    source: |
+      handler reload:
+          @[policy.attempts]: 3
+          exec "systemctl reload web"
+
+      match family:
+          "debian":
+              @[env.DEBIAN_FRONTEND]: "noninteractive"
+              exec "apt-get install --yes web"
+          else:
+              exec "dnf install --assumeyes web"
+
+      exec "make":
+          on failure:
+              @[when]: verbose
+              message "The build failed"
+    formatted: |
+      handler reload:
+          @[policy.attempts]: 3
+          exec "systemctl reload web"
+
+      match family:
+          "debian":
+              @[env.DEBIAN_FRONTEND]: "noninteractive"
+              exec "apt-get install --yes web"
+          else:
+              exec "dnf install --assumeyes web"
+
+      exec "make":
+          on failure:
+              @[when]: verbose
+              message "The build failed"
+  - name: qualified and module invocations take prefix properties
+    source: |
+      @[policy.allowFail]: true
+      exec.read "git status"
+
+      @[each]: directory in directories
+      @[keep]: 10
+      retention directory
+    formatted: |
+      @[policy.allowFail]: true
+      exec.read "git status"
+
+      @[each]: directory in directories
+      @[keep]: 10
+      retention directory
+  - name: trailing comments stay on the lines of prefixes
+    source: |
+      @build(os):"linux"  # only on Linux
+      @[when]:ready # after the build
+      exec "make"
+    formatted: |
+      @build(os): "linux"    # only on Linux
+      @[when]: ready    # after the build
+      exec "make"
+  - name: documentation belongs to the owner of the prefixes
+    source: |
+      ## The directory that holds the releases.
+      @nolint(hardcoded-path): "The vendor fixes the path"
+      param dir: string = "/opt/app"
+
+      ## Install the application.
+      @[when]: ready
+      group "Install":
+          steps:
+              exec "make install"
+    formatted: |
+      ## The directory that holds the releases.
+      @nolint(hardcoded-path): "The vendor fixes the path"
+      param dir: string = "/opt/app"
+
+      ## Install the application.
+      @[when]: ready
+      group "Install":
+          steps:
+              exec "make install"
+  - name: spaces of a prefix property are normalized
+    source: |
+      @[ policy . timeout ]:30s
+      @[on   failure]:
+          message "failed"
+      exec "make"
+    formatted: |
+      @[policy.timeout]: 30s
+      @[on failure]:
+          message "failed"
+      exec "make"
+  - name: a prefix with a block makes its step a block
+    source: |
+      exec "configure":
+          workdir: "/src"
+      @[on failure]:
+          message "The build failed"
+      exec "make"
+      exec "make install"
+    formatted: |
+      exec "configure":
+          workdir: "/src"
+
+      @[on failure]:
+          message "The build failed"
+      exec "make"
+      exec "make install"
+  - name: the header guard separates no dotted keys
+    source: |
+      @[policy.timeout]: 30s
+      exec "make build" when ready, policy.attempts: 3
+
+      @[policy.timeout]: 30s
+      exec.read "make check" policy.attempts: 3
+    formatted: |
+      @[policy.timeout]: 30s
+      exec "make build" when ready, policy.attempts: 3
+
+      @[policy.timeout]: 30s
+      exec.read "make check", policy.attempts: 3
+
+  # Keys of a prefix property
+  - name: a dollar sign in a key
+    source: |
+      @[$key]: 1
+      exec "make"
+    error: {code: RCL1007, at: "1:3"}
+  - name: a part of a key in quotes
+    source: |
+      @[env."PATH"]: "/bin"
+      exec "make"
+    error: {code: RCL1101, at: "1:7"}
+  - name: a dot after the guard
+    source: |
+      @[when.ready]: true
+      exec "make"
+    error: {code: RCL1101, at: "1:7"}
+  - name: the name of the result is no property
+    source: |
+      @[as]: build
+      exec "make"
+    error: {code: RCL1101, at: "1:3"}
+  - name: a description before a group
+    source: |
+      @[description]: "Installing"
+      group "Install":
+          steps:
+              exec "make install"
+    error: {code: RCL1101, at: "2:1"}
+  - name: an argument before a group
+    source: |
+      @[workdir]: "/src"
+      group "Build":
+          steps:
+              exec "make"
+    error: {code: RCL1101, at: "2:1"}
+  - name: a dotted output before a group
+    source: |
+      @[outputs.host]: server
+      group "Build":
+          steps:
+              exec "make"
+    error: {code: RCL1101, at: "2:1"}
+  - name: a section of a group before it
+    source: |
+      @[values]: dir: "/src"
+      group "Build":
+          steps:
+              exec "make"
+    error: {code: RCL1101, at: "2:1"}
+
+  # Attachment
+  - name: a directive after a prefix property
+    source: |
+      @[when]: ready
+      @build(os): "linux"
+      exec "make"
+    error: {code: RCL1101, at: "2:2"}
+  - name: a directive between two prefix properties
+    source: |
+      @[when]: ready
+      @nolint(exec-prefer-native): "Legacy build"
+      @[policy.timeout]: 30s
+      exec "make"
+    error: {code: RCL1101, at: "2:2"}
+  - name: a prefix at the end of the file
+    source: |
+      exec "make"
+      @[when]: ready
+    error: {code: RCL1101, at: "3:1"}
+  - name: a prefix at the end of a block
+    source: |
+      group "Build":
+          steps:
+              exec "make"
+              @[when]: ready
+      exec "make install"
+    error: {code: RCL1101, at: "5:1"}
+  - name: an owner indented further than its prefix
+    source: |
+      @[when]: ready
+          exec "make"
+    error: {code: RCL1002, at: "2:5"}
+  - name: a prefix property before a match step
+    source: |
+      @[when]: ready
+      match family:
+          "debian": message "Debian"
+    error: {code: RCL1101, at: "2:1"}
+  - name: a prefix property before a values block
+    source: |
+      @[when]: ready
+      values:
+          dir: "/src"
+    error: {code: RCL1101, at: "2:1"}
+  - name: a prefix property on the line of the head
+    source: |
+      exec "make" @[when]: ready
+    error: {code: RCL1101, at: "1:13"}
+  - name: a prefix property on the line of a case
+    source: |
+      match family:
+          "debian": @[when]: ready
+    error: {code: RCL1101, at: "2:15"}
+  - name: an empty line before the owner
+    source: |
+      @[when]: ready
+
+      exec "make"
+    error: {code: RCL1202, at: "1:1"}
+  - name: a comment line between two prefixes
+    source: |
+      @build(os): "linux"
+      # Only the Linux build.
+      @[when]: ready
+      exec "make"
+    error: {code: RCL1202, at: "1:1"}
+  - name: an empty line after the block of a prefix
+    source: |
+      @[when]: ready
+      @[on failure]:
+          message "The build failed"
+
+      exec "make"
+    error: {code: RCL1202, at: "2:1"}
+
+  # Repeated properties
+  - name: a guard as a prefix and in the header
+    source: |
+      @[when]: ready
+      exec "make" when enabled
+    error: {code: RCL1201, at: "2:13"}
+  - name: a guard as a prefix and in the block
+    source: |
+      @[when]: ready
+      exec "make":
+          when: enabled
+    error: {code: RCL1201, at: "3:5"}
+  - name: two guards as prefixes
+    source: |
+      @[when]: ready
+      @[when]: enabled
+      exec "make"
+    error: {code: RCL1201, at: "2:3"}
+  - name: a hook as a prefix and in the block
+    source: |
+      @[always]:
+          message "first"
+      exec "make":
+          always:
+              message "second"
+    error: {code: RCL1201, at: "4:5"}
+  - name: a whole policy and a dotted policy
+    source: |
+      @[policy]:
+          timeout: 30s
+      @[policy.delay]: 5s
+      exec "make"
+    error: {code: RCL1201, at: "3:3"}
+  - name: dotted policies separated by an argument
+    source: |
+      @[policy.timeout]: 30s
+      exec "make":
+          workdir: "/src"
+          policy.attempts: 3
+    error: {code: RCL1201, at: "4:5"}
+  - name: dotted policies separated by a prefix argument
+    source: |
+      @[policy.timeout]: 30s
+      @[workdir]: "/src"
+      exec "make", policy.attempts: 3
+    error: {code: RCL1201, at: "3:14"}
+  - name: an output as a prefix and outputs in the block
+    source: |
+      @[output]: result.text
+      exec "make":
+          outputs:
+              code: result.exitCode
+    error: {code: RCL1203, at: "3:5"}
+  - name: outputs as a prefix and an output of a group
+    source: |
+      @[outputs]:
+          code: 1
+      group "Build":
+          steps:
+              exec "make"
+          output: 2
+    error: {code: RCL1203, at: "6:5"}

@@ -1,0 +1,314 @@
+# Directives (language.md, sections 3.6 and 33.14, and chapter 40): their
+# form, their owners and the directives of the whole file. The lint rule
+# names are examples; the syntax does not resolve them.
+cases:
+  - name: directives before every owner that takes them
+    source: |
+      # Build the demo.
+      @unit.build(os): ["linux", "darwin"]
+
+      @build(os): "linux"
+      @nolint(relative-import): "The module is vendored"
+      import "./linux/install.rcl" as install
+
+      @nolint(hardcoded-path): "The vendor fixes the path"
+      param prefix: string = "/opt/demo"
+
+      params:
+          @build(arch): "arm64"
+          @nolint(unused-parameter): "Kept for the old command line"
+          legacy: bool = false
+
+      @build(os): "linux"
+      type Unit:
+          name: string
+
+      @build(os): "darwin"
+      handler reload:
+          exec "launchctl kickstart -k system/demo"
+
+      @build(os): "linux"
+      defaults for exec:
+          workdir: "/srv"
+
+      values:
+          @build(os): "linux"
+          @nolint(hardcoded-path): "The path is fixed by the system"
+          configDir: "/etc/demo"
+
+      @build(os): "linux"
+      match family:
+          "debian": message "Debian"
+
+      @build(os): "linux"
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      group "Install":
+          steps:
+              install prefix
+    formatted: |
+      # Build the demo.
+      @unit.build(os): ["linux", "darwin"]
+
+      @build(os): "linux"
+      @nolint(relative-import): "The module is vendored"
+      import "./linux/install.rcl" as install
+
+      @nolint(hardcoded-path): "The vendor fixes the path"
+      param prefix: string = "/opt/demo"
+
+      params:
+          @build(arch): "arm64"
+          @nolint(unused-parameter): "Kept for the old command line"
+          legacy: bool = false
+
+      @build(os): "linux"
+      type Unit:
+          name: string
+
+      @build(os): "darwin"
+      handler reload:
+          exec "launchctl kickstart -k system/demo"
+
+      @build(os): "linux"
+      defaults for exec:
+          workdir: "/srv"
+
+      values:
+          @build(os): "linux"
+          @nolint(hardcoded-path): "The path is fixed by the system"
+          configDir: "/etc/demo"
+
+      @build(os): "linux"
+      match family:
+          "debian": message "Debian"
+
+      @build(os): "linux"
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      group "Install":
+          steps:
+              install prefix
+  - name: a condition without a selector
+    source: |
+      @build: (build.os == "linux" or build.os == "darwin") and build.arch == "arm64"
+      exec "uname -m"
+    formatted: |
+      @build: (build.os == "linux" or build.os == "darwin") and build.arch == "arm64"
+      exec "uname -m"
+  - name: the order of directives is kept
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      @build(os): "linux"
+      exec "make install"
+    formatted: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      @build(os): "linux"
+      exec "make install"
+  - name: a list of rules on several lines
+    source: |
+      @nolint(
+          rule1,
+          rule2,
+      ): "Upstream compatibility requirement"
+      exec "make install"
+    formatted: |
+      @nolint(
+          rule1,
+          rule2,
+      ): "Upstream compatibility requirement"
+      exec "make install"
+  - name: a list of rules on one line loses its last comma
+    source: |
+      @nolint(rule1,rule2,): 'Upstream compatibility requirement'
+      exec "make install"
+    formatted: |
+      @nolint(rule1, rule2): 'Upstream compatibility requirement'
+      exec "make install"
+  - name: a list of rules with a comment is written on several lines
+    source: |
+      @nolint(rule1, # the old checker
+          rule2): "Upstream compatibility requirement"
+      exec "make install"
+    formatted: |
+      @nolint(
+          rule1,    # the old checker
+          rule2,
+      ): "Upstream compatibility requirement"
+      exec "make install"
+  - name: spaces of a directive are normalized
+    source: |
+      @build ( os ) :  [ "linux","darwin" ]
+      exec "uname"
+    formatted: |
+      @build(os): ["linux", "darwin"]
+      exec "uname"
+  - name: a directive of the file with a comment and an empty line
+    source: |
+      ## The installer of the demo.
+
+      @unit.build(os): "linux"    # one target only
+      @unit.build(arch): ["amd64", "arm64"]
+
+      exec "make install"
+    formatted: |
+      ## The installer of the demo.
+
+      @unit.build(os): "linux"    # one target only
+      @unit.build(arch): ["amd64", "arm64"]
+
+      exec "make install"
+  - name: a directive of the file before a step
+    source: |
+      @unit.build: build.os == "linux"
+      exec "make install"
+    formatted: |
+      @unit.build: build.os == "linux"
+      exec "make install"
+
+  # The at sign
+  - name: an at sign before a space
+    source: |
+      @ build(os): "linux"
+      exec "make"
+    error: {code: RCL1007, at: "1:1"}
+  - name: an at sign at the end of a line
+    source: |
+      message "a" @
+    error: {code: RCL1007, at: "1:13"}
+  - name: an at sign in an expression
+    source: |
+      message @name
+    error: {code: RCL1101, at: "1:9"}
+
+  # Names, arguments and payloads
+  - name: an unknown directive
+    source: |
+      @cfg(os): "linux"
+      exec "make"
+    error: {code: RCL1101, at: "1:2"}
+  - name: a guard is no directive
+    source: |
+      @when: ready
+      exec "make"
+    error: {code: RCL1101, at: "1:2"}
+  - name: a description is no directive
+    source: |
+      @desc: "Installing"
+      exec "make"
+    error: {code: RCL1101, at: "1:2"}
+  - name: a requirement is no directive
+    source: |
+      @requires(os): "linux"
+      exec "make"
+    error: {code: RCL1101, at: "1:2"}
+  - name: an unknown directive of the file
+    source: |
+      @unit.nolint(exec-prefer-native): "Legacy"
+      exec "make"
+    error: {code: RCL1101, at: "1:7"}
+  - name: a directive of the file after an import
+    source: |
+      import "./lib.rcl" as lib
+      @unit.build(os): "linux"
+      exec "make"
+    error: {code: RCL1101, at: "2:2"}
+  - name: a directive of the file after a local directive
+    source: |
+      @build(os): "linux"
+      @unit.build(arch): "arm64"
+      import "./lib.rcl" as lib
+    error: {code: RCL1101, at: "2:2"}
+  - name: a selector in quotes
+    source: |
+      @build("os"): "linux"
+      exec "make"
+    error: {code: RCL1101, at: "1:8"}
+  - name: two selectors
+    source: |
+      @build(os, arch): ["linux", "arm64"]
+      exec "make"
+    error: {code: RCL1101, at: "1:10"}
+  - name: an empty list of rules
+    source: |
+      @nolint(): "Legacy installation procedure"
+      exec "make"
+    error: {code: RCL1101, at: "1:9"}
+  - name: a rule name in quotes
+    source: |
+      @nolint("exec-prefer-native"): "Legacy installation procedure"
+      exec "make"
+    error: {code: RCL1101, at: "1:9"}
+  - name: two hyphens in a rule name
+    source: |
+      @nolint(foo--bar): "Legacy installation procedure"
+      exec "make"
+    error: {code: RCL1101, at: "1:13"}
+  - name: spaces around the hyphen of a rule name
+    source: |
+      @nolint(foo - bar): "Legacy installation procedure"
+      exec "make"
+    error: {code: RCL1101, at: "1:13"}
+  - name: a space after the hyphen of a rule name
+    source: |
+      @nolint(foo- bar): "Legacy installation procedure"
+      exec "make"
+    error: {code: RCL1101, at: "1:14"}
+  - name: a rule name over two lines
+    source: |
+      @nolint(foo-
+          bar): "Legacy installation procedure"
+      exec "make"
+    error: {code: RCL1101, at: "2:5"}
+  - name: a list of rules without a reason
+    source: |
+      @nolint(exec-prefer-native)
+      exec "make"
+    error: {code: RCL1101, at: "1:28"}
+  - name: a reason that is no string literal
+    source: |
+      @nolint(exec-prefer-native): reason
+      exec "make"
+    error: {code: RCL1101, at: "1:30"}
+
+  # Owners
+  - name: a lint directive before a match step
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      match family:
+          "debian": message "Debian"
+    error: {code: RCL1101, at: "2:1"}
+  - name: a lint directive before a record type
+    source: |
+      @nolint(camel-case): "The names come from the vendor"
+      type Unit:
+          name: string
+    error: {code: RCL1101, at: "2:1"}
+  - name: a directive before a values block
+    source: |
+      @build(os): "linux"
+      values:
+          dir: "/src"
+    error: {code: RCL1101, at: "2:1"}
+  - name: a directive before the output of the scenario
+    source: |
+      exec "make"
+      @build(os): "linux"
+      output: 1
+    error: {code: RCL1101, at: "3:1"}
+  - name: a directive on the line of a case
+    source: |
+      match family:
+          "debian": @build(os): "linux"
+    error: {code: RCL1101, at: "2:15"}
+  - name: an empty line after a directive
+    source: |
+      @build(os): "linux"
+
+      import "./lib.rcl" as lib
+    error: {code: RCL1202, at: "1:1"}
+  - name: a comment line after a directive of a binding
+    source: |
+      values:
+          @build(os): "linux"
+          # The configuration of Linux.
+          configDir: "/etc/demo"
+    error: {code: RCL1202, at: "2:5"}

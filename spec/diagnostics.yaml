@@ -102,8 +102,9 @@ RCL1202:
   title: A required part is missing
   at: >-
     the name of the construct, or its first word if it has no name; for a
-    caption, its opening quote; for a limit without "each", the value of the
-    limit
+    caption, its opening quote; for a directive or a prefix property that
+    its owner does not follow directly, its "@"; for a limit without
+    "each", the value of the limit
 
 RCL1203:
   name: ConflictingParts

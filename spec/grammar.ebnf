@@ -12,23 +12,17 @@
 (* Files *)
 
 File
-    = Import* Decl* Item* Output? EOF
+    = UnitDirective* Import* Decl* Item* Output? EOF
 
 (* See language.md, section 13.2 for imports and section 39.7 for the
    default alias. *)
 
 Import
-    = "import" Path ("as" ID)? NL
+    = Directive* "import" Path ("as" ID)? NL
 
 Decl
-    = Input
-    | Params
-    | Record
-    | Resources
-    | Template
-    | TestDecl
-    | Defaults
-    | Handler
+    = Directive* Input
+    | Build* (Params | Record | Resources | Template | TestDecl | Defaults | Handler)
 
 Item
     = Caption
@@ -36,9 +30,8 @@ Item
     | Step
 
 Step
-    = Invoke
-    | Group
-    | MatchStep
+    = Directive* (Prefix* Invoke | GroupPrefix* Group)
+    | Build* MatchStep
 
 Suite
     = NL IN Item+ OUT
@@ -60,7 +53,7 @@ Params
 
 ParamEntry
     = "embed" Type NL
-    | "primary"? ID ParamValue NL
+    | Directive* "primary"? ID ParamValue NL
 
 ParamValue
     = ":" Type Init?
@@ -105,7 +98,7 @@ Bindings
     | LineBinding ("," LineBinding)* NL
 
 Binding
-    = ID ":" Value
+    = Directive* ID ":" Value
 
 LineBinding
     = ID ":" Expr
@@ -319,6 +312,54 @@ GroupPart
     | Hook
     | Output
     | "steps" ":" Suite
+
+
+(* Directives: language.md, section 3.6 and chapter 40. A directive
+   names the owners that it takes. A directive of the unit stands before
+   the first import and declaration, and has no owner. The parts of a
+   Symbol touch: section 33.14, rule 15. *)
+
+UnitDirective
+    = "@" "unit" "." "build" Selector? ":" Expr NL
+
+Directive
+    = Build
+    | NoLint
+
+Build
+    = "@" "build" Selector? ":" Expr NL
+
+Selector
+    = "(" ID ")"
+
+NoLint
+    = "@" "nolint" "(" Symbols ")" ":" (STR | RAW) NL
+
+Symbols
+    = Symbol ("," Symbol)* ","?
+
+Symbol
+    = ID ("-" ID)*
+
+
+(* Prefix properties: language.md, sections 3.6 and 39.12. The key between
+   the brackets decides the form of the value, as the key of a property in
+   a block does. A group takes the properties of a group that are no
+   sections. *)
+
+Prefix
+    = GroupPrefix
+    | "@" "[" "description" "]" ":" Expr NL
+    | "@" "[" "notify" "]" ":" (ID | "[" Names "]") NL
+    | "@" "[" (PrefixKey ("." ID)* | "outputs" ("." ID)+) "]" ":" Value
+
+GroupPrefix
+    = "@" "[" ("when" | "concurrency" | "maxFailures") "]" ":" Expr NL
+    | "@" "[" "each" "]" ":" ID ("," ID)? "in" Expr NL
+    | "@" "[" ("policy" | "outputs") "]" ":" Fields
+    | "@" "[" "policy" ("." ID)+ "]" ":" Value
+    | "@" "[" "output" "]" ":" (Type "=")? Value
+    | "@" "[" ("on" "failure" | "always") "]" ":" Suite
 
 
 (* Defaults: language.md, section 39.5. The entries are arguments and
@@ -542,6 +583,9 @@ TID
 
 ArgKey
     = ID - PropertyWord
+
+PrefixKey
+    = ID - (PropertyWord | "as")
 
 VarWord
     = "true" | "false" | "null" | "as" | "not" | "and" | "or"
