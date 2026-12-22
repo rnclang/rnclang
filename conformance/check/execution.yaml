@@ -154,12 +154,12 @@ cases:
     error: {code: RCL2304, at: "3:18"}
   - name: policies from parameters
     source: |
-      param limit: duration
+      param wait: duration
       param patient: bool
 
       exec ["a"]:
           policy:
-              timeout: limit if patient else 5s
+              timeout: wait if patient else 5s
               attempts: 5 if patient else 1
               allowFail: patient
     ok: true
