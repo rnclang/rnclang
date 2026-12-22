@@ -194,8 +194,8 @@ param inventory: Inventory
 param given: map[any]
 param names: list[string]
 param hostParams: list[string]
-param forks: int = 5
-param maxFailures: int = 1
+param parallel: int = 5
+param failureLimit: int = 1
 param user: string? = null
 param localUser: string
 param verify: string = "known"
@@ -208,7 +208,7 @@ secret registryToken: string
 
 group "Check the hosts" as checked:
     each: h in inventory.hosts
-    concurrency: forks
+    concurrency: parallel
     policy.allowFail: true
 
     values:
@@ -243,12 +243,12 @@ group "Check the hosts" as checked:
 
 values:
     failed: len(inventory.hosts) - len(checked.items)
-    ready: checked.items if failed < maxFailures else []
+    ready: checked.items if failed < failureLimit else []
 
 group "Run on the hosts" as ran:
     each: c in ready
-    concurrency: forks
-    maxFailures: max(1, maxFailures - failed)
+    concurrency: parallel
+    maxFailures: max(1, failureLimit - failed)
 
     sessions:
         remote: ssh
@@ -305,8 +305,8 @@ The tool binds the parameters and the secrets of the wrapper. None of them is an
 | `given` | The values that the options, the positional arguments and the argument file give to the parameters of the entry scenario ([tool.md](tool.md), section "The command line of a scenario"), converted to their types, by the names of the parameters |
 | `names` | The names of the parameters of the entry scenario |
 | `hostParams` | The names of the parameters of the entry scenario whose type is `Host` |
-| `forks` | `--forks`, else 5 |
-| `maxFailures` | `--max-failures`, else 1, the default of the language |
+| `parallel` | `--forks`, else 5 |
+| `failureLimit` | `--max-failures`, else 1, the default of the language |
 | `user` | `--user`, else null |
 | `localUser` | The name of the user that runs the tool |
 | `verify` | `--verify`, else `"known"` |

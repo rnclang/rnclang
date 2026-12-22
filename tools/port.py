@@ -4192,17 +4192,17 @@ This document defines two parts of the language.
 | The type `stream` | A reference to bytes that an operation passes on without holding them | 10 |
 
 ```gdx
-param version: string
+param release: string
 param digest: string
 
 secret apiToken: string
 secret backupPassword: string
 
-net.download "https://releases.example.com/app-$version.tar.gz" as artifact:
-    to: "/opt/app/releases/app-$version.tar.gz"
+net.download "https://releases.example.com/app-$release.tar.gz" as artifact:
+    to: "/opt/app/releases/app-$release.tar.gz"
     sha256: digest
 
-sh "tar -xzf /opt/app/releases/app-$version.tar.gz --directory /opt/app/current":
+sh "tar -xzf /opt/app/releases/app-$release.tar.gz --directory /opt/app/current":
     when: artifact.changed ?? true
 
 http.check "http://localhost:8080/health":
@@ -4215,7 +4215,7 @@ http.check "http://localhost:8080/health":
 
 values:
     deployment:
-        version: version
+        version: release
         state: "running"
 
 http.post "https://api.example.com/v1/deployments" as created:

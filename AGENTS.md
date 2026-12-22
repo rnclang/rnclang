@@ -127,6 +127,9 @@ python3 tools/port.py --godexer ../godexer --check
   `{$bytes: ...}` with canonical base64, never a YAML binary value or a
   string where the type is `bytes` (`conformance/README.md`, section
   "Files").
+  No `rcl` example of `spec/` or `design/` and no case declares a parameter
+  whose option is an option of a program (`spec/tool.md`), such as `limit`
+  or `version`, but a case that expects `RCL2210`.
 - `check_contracts.py`: every contract file and every profile validates
   against its JSON Schema, and names only arguments, interfaces, session
   types and operations that exist. A session type names the profile of its
