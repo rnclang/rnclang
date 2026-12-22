@@ -35,7 +35,7 @@ Three findings are not candidates:
 
 - A new hook should have two words, as `on failure` has. A hook with one word needs a reserved word, or it has two readings (section 5, `hook-word` and `hook-on-event`).
 - Every new structural property with one word silently changes the reading of sources that use the word as an argument (section 5, `structural-workdir`). The escape `args` is what keeps such a change possible, so it must work everywhere, which is rank 4.
-- The reference scanner rejects a valid list element whose first key holds a nested string. A compiler accepts it (section 7).
+- The reference scanner rejected a valid list element whose first key holds a nested string. A compiler accepts it. #237 corrected the scanner (section 7).
 
 ## 2. Method
 
@@ -611,7 +611,7 @@ What the probes show:
 Three probes of the issue are facts, not changes of the grammar:
 
 - An argument with the name of an operator or of a header word has one reading today: `deploy x in: y`, `deploy as: x`, `f(a, in: b)` (facts `argument-named-in`, `argument-named-as`, `call-argument-named-in`).
-- Punctuation inside a nested string or a key does not reach the outer scanner: facts `quoted-key-with-punctuation`, `quoted-key-after-dash` and `nested-string-with-punctuation`. One case fails in the reference (section 7).
+- Punctuation inside a nested string or a key does not reach the outer scanner: facts `quoted-key-with-punctuation`, `quoted-key-after-dash` and `nested-string-with-punctuation`. One case failed in the reference until #237 (section 7).
 - An embedded language stays opaque in a block literal: fact `block-literal-is-opaque`. A marker with a tag, such as `sql|`, would be a local change of rule 10 of section 33.14: a name before `|` at the end of a line is `RCL1101` today, so the spelling is free.
 
 ## 6. Contextual classes and scanner exceptions
@@ -652,11 +652,11 @@ output:
       other: 2
 ```
 
-Rule 12 of section 33.14 reads the key and the colon after the dash as the first field of a block. The reference scanner finds the key with a pattern that ends a string at the first `"`, so it does not see this key, makes no block and rejects the indentation of the second line. The compiler accepts the source and prints it unchanged. The fact `nested-string-key-after-dash` records the reference result, 0 readings, until the scanner is corrected. The same source with one field has one reading in both. [rnclang/rnclang#237](https://github.com/rnclang/rnclang/issues/237) tracks the correction.
+Rule 12 of section 33.14 reads the key and the colon after the dash as the first field of a block. The reference scanner of the measured revision found the key with a pattern that ends a string at the first `"`, so it did not see this key, made no block and rejected the indentation of the second line. The compiler accepts the source and prints it unchanged. The same source with one field had one reading in both. [rnclang/rnclang#237](https://github.com/rnclang/rnclang/issues/237) corrected the scanner: it ends a key in double quotes where it ends a string, after the insertions. The fact `nested-string-key-after-dash` has one reading since, and a syntax case keeps the source.
 
 ### 7.2. The reference and the compiler
 
-56 facts have the root `File`. The reference and the compiler agree on 55. For 35 the grammar has one reading, the compiler accepts the source, and its second formatting pass changes nothing. For 20 the grammar has no reading and the compiler rejects the source. The one difference is the fact of section 7.1. The formatter prints the separators as section 3.2 says: `deploy host: server release: tag` becomes `deploy host: server, release: tag`.
+56 facts have the root `File`. The reference and the compiler agree on all of them. For 36 the grammar has one reading, the compiler accepts the source, and its second formatting pass changes nothing. For 20 the grammar has no reading and the compiler rejects the source. Before the correction of section 7.1, its fact was the one difference. The formatter prints the separators as section 3.2 says: `deploy host: server release: tag` becomes `deploy host: server, release: tag`.
 
 ## 8. Ranking
 

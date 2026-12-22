@@ -5793,7 +5793,7 @@
     "stable": true
    },
    "nested-string-key-after-dash": {
-    "reference": 0,
+    "reference": 1,
     "accepted": true,
     "stable": true
    },

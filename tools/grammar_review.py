@@ -350,8 +350,8 @@ NUMBER = re.compile(r"0o[0-7]+|(?:0|[1-9]\d*)(?:\.\d+)?")
 DIGITS = set("0123456789")
 LETTERS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
 MARKER = re.compile(r"(f?[|>][+-]?)[ \t]*(?:#.*)?$")
-FIELD_START = re.compile(
-    r"""(?:[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*|"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')[ ]*:""")
+FIELD_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*|'(?:[^']|'')*'")
+FIELD_COLON = re.compile(r"[ ]*:")
 
 
 class Scanner:
@@ -414,7 +414,7 @@ class Scanner:
                     self.end_line()
                     ended_with_block = False
                     continue
-                if FIELD_START.match(rest):
+                if self.field_start(text, column, row):
                     # A block of fields on the line of a DASH is read as if it
                     # started on the next line (rule 12).
                     self.end_line()
@@ -436,6 +436,23 @@ class Scanner:
             self.tokens.append(Token("OUT", "", len(self.lines) + 1, 1))
         self.tokens.append(Token("EOF", "", len(self.lines) + 1, 1))
         return self.tokens
+
+    def field_start(self, text, column, row):
+        """Whether a key and its colon start at column. A key in double
+        quotes ends where quoted() ends the string, after its insertions,
+        which can hold strings of their own. A string that is not valid
+        starts no field: scan_line() reports it at its place."""
+        if text.startswith('"', column):
+            try:
+                end = Scanner("", []).quoted(text, column, row)
+            except ScanError:
+                return False
+        else:
+            found = FIELD_KEY.match(text, column)
+            if not found:
+                return False
+            end = found.end()
+        return FIELD_COLON.match(text, end) is not None
 
     def end_line(self):
         """Add NL after the last token of the line."""

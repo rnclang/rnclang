@@ -2072,7 +2072,7 @@ Each row drops one word from a class, as `grammar_mutation.py` does, and runs it
 | key-in-parentheses | 0 | no |  | <stdin>:3:9: error RCL1101: a key is expected here, not "(" |
 | quoted-key-with-punctuation | 1 | yes | yes |  |
 | quoted-key-after-dash | 1 | yes | yes |  |
-| nested-string-key-after-dash | 0 | yes | yes |  |
+| nested-string-key-after-dash | 1 | yes | yes |  |
 | qualified-head | 1 | yes | yes |  |
 | build-expression | 1 | yes | yes |  |
 | build-reads-no-name | 0 | no |  | <stdin>:1:9: error RCL1101: a condition of the build target: build.os, build.arch, a string literal, true, false or "(" is expected here, not "package" |

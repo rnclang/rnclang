@@ -62,6 +62,24 @@ cases:
       output:
           - name: "db"
             port: 80
+  - name: a key with a nested string on a dash line starts a field block
+    source: |
+      output:
+          - "$(names["a"])": 1
+            other: 2
+    formatted: |
+      output:
+          - "$(names["a"])": 1
+            other: 2
+  - name: a raw key with a doubled quote on a dash line starts a field block
+    source: |
+      output:
+          - 'it''s': 1
+            other: 2
+    formatted: |
+      output:
+          - 'it''s': 1
+            other: 2
   - name: compact values and argument fields stay on their lines
     source: |
       values: greeting: "Hello"
