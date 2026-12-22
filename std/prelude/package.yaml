@@ -1,0 +1,9 @@
+# The composed operations of the prelude: the operations that are modules
+# and need no import (language.md, section 13.16). README.md in std/ defines
+# the keys, and schema.json there their form.
+
+package: std/prelude
+language: 1
+description: The operations of the prelude that are written in Runcil.
+
+operations: {}

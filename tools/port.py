@@ -1101,7 +1101,7 @@ def edit_operations(text, read):
 POLICIES = """\
 | Policy | Type | Without it | Limits |
 |---|---|---|---|
-| `timeout` | `duration` | For an operation, the default deadline of its contract (section 3.5). For a group and a module invocation, no deadline | Above `0s` |
+| `timeout` | `duration` | For an operation, the default deadline of its contract or its manifest (section 3.5). For a group and a module invocation, no deadline | Above `0s` |
 | `attempts` | `int` | 1 | At least 1 |
 | `delay` | `duration` | `0s` | Not negative |
 | `allowFail` | `bool` | `false` | |
@@ -1146,6 +1146,8 @@ DEADLINE = """\
 ## 3.5. Deadline
 
 Every operation has a timeout: its policy `timeout`, or else the default deadline of its contract, the key `timeout` ([contracts/README.md](contracts/README.md)). A contract without the key gives 10 minutes. A contract with `timeout: none` gives no default: the operation has a deadline only if its step has the policy. The only such operations are `sleep`, which ends by itself, and `prompt` and `prompt.secret`, which wait for a person.
+
+An operation that is a module takes its default deadline from the key `timeout` of its manifest, which is always a duration; without the key it is 10 minutes. The steps inside the module then have no default deadline of their own ([gdx.md](gdx.md), section 13.16).
 
 The policy is always a duration. A scenario cannot write "no deadline": a long job gets a long deadline.
 
@@ -1951,6 +1953,11 @@ def edit_conformance_readme(text, read):
                   "few lines fails.")
     run = replace(run, "- `calls` lists every operation that started, also `message`, `sleep` and `fail`.",
                   "- `calls` lists every operation that started, also those that the engine performs.")
+    run = replace(run, "The calls of `host` that it makes are answered by entries of `world` and are not "
+                  "listed in `calls`.",
+                  "The calls of `host` that it makes are answered by entries of `world` and are not "
+                  "listed in `calls`. Its failure has the position of the invocation, without `file` "
+                  "and `frames` (language.md, section 13.16).")
     run = replace(run, "In `calls` and in `output`, a value that is not public is `{$redacted: true}`.",
                   "In `calls`, a value that is not public is `{$redacted: true}`.")
     run = replace(run, "| `name`, `source`, `files`, `args` | As above |",

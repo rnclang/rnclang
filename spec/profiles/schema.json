@@ -27,6 +27,10 @@
           "operations": {"$ref": "#/$defs/names"}
         }
       }
+    },
+    "prelude": {
+      "description": "The operations of std/prelude/package.yaml that the target provides.",
+      "$ref": "#/$defs/names"
     }
   },
   "$defs": {
