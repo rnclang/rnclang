@@ -62,8 +62,9 @@ python3 tools/port.py --godexer ../godexer --check
   and every code of the file is named by such a document.
 - `ebnf_check.py`: every name that `spec/grammar.ebnf` uses is defined, every
   production is used, every reachable production can derive finite input,
-  and no repetition has a nullable operand. `--self-test` exercises recursion,
-  nullable bases, exclusions, and nested repetitions.
+  no repetition has a nullable operand, and recursion consumes input before
+  returning to a rule. `--self-test` exercises productivity, nullable bases,
+  exclusions, repetitions, and same-span recursion.
 - `grammar_review.py`: no source of a case and no fenced `rcl` block has two
   parses by `spec/grammar.ebnf`, and every case source of this part has one
   (`spec/language.md`, appendix A). `--verbose` lists the sources that need

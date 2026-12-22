@@ -10,7 +10,8 @@ parses every production and fails if
 - a production cannot be reached from the roots (the comment
   "(* roots: ... *)");
 - a reachable production cannot derive finite input;
-- a repeated operand can derive empty input.
+- a repeated operand can derive empty input;
+- recursion can revisit a production without consuming input.
 
 The productivity check handles exact finite exclusions, exclusions from an
 infinite language proved by repetition, and exclusions from the broad scanner
@@ -25,6 +26,7 @@ Usage: ebnf_check.py [grammar] | --self-test
 
 import re
 import sys
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -352,11 +354,8 @@ def nullable_dependencies(node, negative=False):
             yield from nullable_dependencies(child, negative)
 
 
-def find_nullable_analysis(expressions):
-    """Solve nullable names by dependency component, rejecting negative cycles."""
-    graph = {name: [(target, negative) for target, negative
-                    in nullable_dependencies(expression) if target in expressions]
-             for name, expression in expressions.items()}
+def components_of(graph):
+    """Return deterministic strongly connected components of a name graph."""
     next_index = 0
     index = {}
     low = {}
@@ -370,7 +369,7 @@ def find_nullable_analysis(expressions):
         next_index += 1
         stack.append(name)
         on_stack.add(name)
-        for target, _ in graph[name]:
+        for target in sorted(graph[name]):
             if target not in index:
                 visit(target)
                 low[name] = min(low[name], low[target])
@@ -386,9 +385,19 @@ def find_nullable_analysis(expressions):
                     break
             components.append(component)
 
-    for name in sorted(expressions):
+    for name in sorted(graph):
         if name not in index:
             visit(name)
+    return components
+
+
+def find_nullable_analysis(expressions):
+    """Solve nullable names by dependency component, rejecting negative cycles."""
+    graph = {name: [(target, negative) for target, negative
+                    in nullable_dependencies(expression) if target in expressions]
+             for name, expression in expressions.items()}
+    components = components_of({name: {target for target, _ in edges}
+                                for name, edges in graph.items()})
     owner = {name: number for number, component in enumerate(components)
              for name in component}
     bad = {number for number, component in enumerate(components)
@@ -463,6 +472,68 @@ def nullable_repetitions(name, node, names, expressions):
                       f"({reason or 'empty derivation'})")
     for child in node.children:
         errors.extend(nullable_repetitions(name, child, names, expressions))
+    return errors
+
+
+def zero_width_edges(node, nullable_names, context=()):
+    """Yield references with only nullable syntax around their occurrence."""
+    if node.kind == "name":
+        yield node.value, node.line, context or ("no surrounding input",)
+    elif node.kind == "alt":
+        for child in node.children:
+            yield from zero_width_edges(child, nullable_names, context)
+    elif node.kind == "seq":
+        for index, child in enumerate(node.children):
+            if all(nullable(other, nullable_names)
+                   for other_index, other in enumerate(node.children)
+                   if other_index != index):
+                yield from zero_width_edges(child, nullable_names,
+                                            context + ("nullable surrounding terms",))
+    elif node.kind == "opt":
+        yield from zero_width_edges(node.children[0], nullable_names,
+                                    context + ("optional path",))
+    elif node.kind in ("star", "plus"):
+        # A nullable operand already has its own source-level diagnostic.
+        if not nullable(node.children[0], nullable_names):
+            yield from zero_width_edges(node.children[0], nullable_names,
+                                        context + ("repetition body",))
+    elif node.kind == "minus":
+        yield from zero_width_edges(node.children[0], nullable_names,
+                                    context + ("exclusion left side",))
+
+
+def zero_width_cycles(expressions, nullable_names):
+    """Report one cycle per component that can recurse on the same span."""
+    edges = {name: [(target, line, context)
+                    for target, line, context in zero_width_edges(expression, nullable_names)
+                    if target in expressions]
+             for name, expression in expressions.items()}
+    graph = {name: {target for target, _, _ in found} for name, found in edges.items()}
+    errors = []
+    for component in components_of(graph):
+        if len(component) == 1 and not graph[next(iter(component))] & component:
+            continue
+        start = min(component)
+        paths = deque([(start, [])])
+        cycle = None
+        while paths and cycle is None:
+            name, path = paths.popleft()
+            used = {start} | {edge[1] for edge in path}
+            for target, line, context in sorted(edges[name], key=lambda edge: (edge[0], edge[1])):
+                if target not in component:
+                    continue
+                edge = (name, target, line, context)
+                if target == start:
+                    cycle = path + [edge]
+                    break
+                if target not in used:
+                    paths.append((target, path + [edge]))
+        if cycle is None:
+            raise GrammarError(f"no cycle found in component {sorted(component)}")
+        trail = cycle[0][0] + "".join(
+            f" -[line {line}, {', '.join(context)}]-> {target}"
+            for _, target, line, context in cycle)
+        errors.append(f"line {cycle[0][2]}: recursion can consume no input: {trail}")
     return errors
 
 
@@ -570,6 +641,7 @@ def check(text):
             errors.extend(unsupported_exclusions(expression, expressions, scanner,
                                                  productive, nonempty, infinite))
             errors.extend(nullable_repetitions(name, expression, nullable_names, expressions))
+    errors.extend(zero_width_cycles(expressions, nullable_names))
     return errors
 
 
@@ -580,7 +652,8 @@ def self_test():
     cases = (
         ('A = "x" A\n', ("A cannot derive finite input (A -> A)",)),
         ("A = B\nB = A\n", ("A cannot derive finite input (A -> B -> A)",
-                              "B cannot derive finite input (B -> A -> B)")),
+                              "B cannot derive finite input (B -> A -> B)",
+                              "recursion can consume no input: A")),
         ('A = B\nB = C\nC = "x"\n', ()),
         ('A = "x" A | ""\n', ()),
         ('A = B?\nB = "x" B\n', ("B cannot derive finite input (B -> B)",)),
@@ -632,9 +705,25 @@ def self_test():
         if len(found) != len(expected) or any(
                 expected_part not in error for expected_part, error in zip(expected, found)):
             raise AssertionError(f"expected {expected!r}, got {found}: {source}")
-    print(f"{len(cases) + len(broad_cases) + 1} productivity and "
-          f"{len(repetition_cases)} nullable fixtures passed",
-          file=sys.stderr)
+    cycle_cases = (
+        ('A = B | "x"\nB = A\n', ("recursion can consume no input: A",)),
+        ('A = A "x" | "y"\n', ()),
+        ('A = "x" A | "y"\n', ()),
+        ('A = B C\nB = ""\nC = A | "x"\n',
+         ("A -[line 3, nullable surrounding terms]-> C",)),
+        ('A = A?\n', ("A -[line 3, optional path]-> A",)),
+        ('A = ("x"? A) | "y"\n',
+         ("A -[line 3, nullable surrounding terms]-> A",)),
+        ('A = A*\n', ("A repeats a nullable term with *",)),
+    )
+    for source, expected in cycle_cases:
+        found = errors(source)
+        if len(found) != len(expected) or any(
+                expected_part not in error for expected_part, error in zip(expected, found)):
+            raise AssertionError(f"expected {expected!r}, got {found}: {source}")
+    print(f"{len(cases) + len(broad_cases) + 1} productivity, "
+          f"{len(repetition_cases)} nullable, "
+          f"and {len(cycle_cases)} recursion fixtures passed", file=sys.stderr)
 
 
 def main():
