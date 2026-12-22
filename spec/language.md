@@ -6,7 +6,7 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters with their markers and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters with their markers and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, network operations and streams, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [network.md](network.md) defines the network operations and streams, and [contracts/net.yaml](contracts/net.yaml) holds the contracts of the network operations. [execution.md](execution.md) defines how the steps run.
 
 It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 24; 25; 26; 27; 28.8; 33; 39; 40; and appendix A.
 
@@ -14,7 +14,7 @@ The numbers of chapters and sections follow the GDX specification that Runcil co
 
 A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: packages, streams, and operations such as `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: packages, and operations such as `package`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -336,9 +336,9 @@ stream
 
 - `secret[T]` holds a value of the type `T` that must not be shown (section 24).
 - `session[T]` is a connection to a machine of the session type `T`, or of a session type that implements the interface `T`, such as `host` (section 25).
-- `stream` is a reference to bytes outside the scenario, such as a file on a machine. Only an operation reads it. network.md, section 10, defines it.
+- `stream` is a reference to bytes outside the scenario, such as a file on a machine. Only an operation reads it. [network.md](network.md), section 10, defines it.
 
-Resource types have rules of their own for where a value can go, who can see it, and how long it lives. A session cannot be a value of a `values` block. A stream can: it can be a value of a `values` block and a choice of `if`, `??` and `match`, as network.md, section 10.3, says.
+Resource types have rules of their own for where a value can go, who can see it, and how long it lives. A session cannot be a value of a `values` block. A stream can: it can be a value of a `values` block and a choice of `if`, `??` and `match`, as [network.md](network.md), section 10.3, says.
 
 A place for data does not take a resource type (section 4.10).
 

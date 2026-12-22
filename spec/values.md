@@ -818,7 +818,7 @@ Conformance cases, plans and events hold Runcil values in JSON or in YAML. The n
 | A missing value on its own | `{"$missing": true}` |
 | A sensitive value; in the record of a run, also a value that the record does not hold (tool.md, "History") | `{"$redacted": true}` |
 | A value that is unknown in a dry run (dry-run.md, section 3) | `{"$unknown": true}` |
-| A stream that is a file on a machine (network.md, section 10.5) | `{"$stream": {"file": "…", "session": "…"}}` with the path and the name of the session, or `local` |
+| A stream that is a file on a machine ([network.md](network.md), section 10.5) | `{"$stream": {"file": "…", "session": "…"}}` with the path and the name of the session, or `local` |
 
 Rules:
 

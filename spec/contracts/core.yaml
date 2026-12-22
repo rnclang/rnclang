@@ -91,8 +91,7 @@ interfaces:
             sensitive: accept
 
           stdin:
-            type: bytes
-            utf8: true
+            type: stream
             sensitive: accept
 
           workdir:
@@ -155,8 +154,7 @@ interfaces:
             sensitive: accept
 
           stdin:
-            type: bytes
-            utf8: true
+            type: stream
             sensitive: accept
 
           workdir:
@@ -211,8 +209,7 @@ interfaces:
             sensitive: accept
 
           stdin:
-            type: bytes
-            utf8: true
+            type: stream
             sensitive: accept
 
           workdir:
@@ -280,8 +277,7 @@ interfaces:
             required: true
 
           content:
-            type: bytes
-            utf8: true
+            type: stream
             sensitive: accept
 
           owner:                # a name, or an ID in decimal digits
@@ -374,6 +370,25 @@ interfaces:
         result:
           output:
             type: bytes
+
+        capabilities:
+          planning: true
+          reconciliation: true
+
+      # A reference to a file of the machine, for an operation that reads it
+      # (network.md, section 10.1). It reads nothing.
+      fs.stream:
+        primary: path
+        changed: false
+
+        arguments:
+          path:
+            type: string
+            required: true
+
+        result:
+          output:
+            type: stream
 
         capabilities:
           planning: true

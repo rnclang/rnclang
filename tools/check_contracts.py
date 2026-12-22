@@ -11,7 +11,7 @@ relationships across the document.
 - "default" of an interface names a session type of the file that
   implements the interface, and "implements" names interfaces of the file
   or of the contract core, which every other contract can use;
-- the "receiver" of a command names an interface of the file;
+- the "receiver" of a command names an interface of the file or of core;
 - a profile names only contracts, session types and operations that exist,
   among those of the specification and those of its own case;
 - a signature of a function names each argument and type parameter once,
@@ -92,8 +92,8 @@ def contract_errors(contract, core=()):
     interfaces = contract.get("interfaces", {})
     for name, command in contract.get("commands", {}).items():
         receiver = command.get("receiver")
-        if receiver is not None and receiver not in interfaces:
-            errors.append(f"{name}: the receiver {receiver} is no interface of this file")
+        if receiver is not None and receiver not in interfaces and receiver not in core:
+            errors.append(f"{name}: the receiver {receiver} is no interface of this file or of core")
     sessions = contract.get("sessions", {})
     for name, body in sessions.items():
         for interface in body.get("implements", []):

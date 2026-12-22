@@ -19,6 +19,7 @@ A dry run is a run in which the engine leaves out everything that could change a
 - The scenario is checked, the arguments are bound and the secrets are obtained as for a run.
 - The steps are gone through in the same order, with the same scopes, the same repetition and the same concurrency.
 - The engine never changes a file, a directory or a link of a machine. It runs a process only if the process has `readOnly: true`, as `exec.read` and `probe` give it.
+- It sends a network request only if the request cannot change anything ([network.md](network.md), section 9.3).
 
 A dry run answers one question: what does a run do, if every step that was left out succeeds? It follows this path only. It does not show what a run does after a step that was left out has failed.
 
@@ -53,6 +54,11 @@ For the operations of the prelude this gives:
 | `random.string` | Without `path`, makes no value: the output is unknown. With `path`, reads a file that exists, and writes no file that does not ([operations.md](operations.md), section 5.2) |
 | `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
 | `reboot` | Left out. It reads no boot id and opens no session ([operations.md](operations.md), section 5.3) |
+| `fs.stream` | Performed. It reads nothing ([network.md](network.md), section 10.1) |
+| `http.get`, `http.check` | Performed ([network.md](network.md), section 9.3) |
+| `http.post`, `http.put`, `http.patch`, `http.delete` | Performed with `readOnly: true`, and left out without it |
+| `net.download` | Compares, and fetches nothing ([network.md](network.md), section 9.3) |
+| `net.upload` | Left out |
 | An operation that is a module (language.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 
 A group, a module invocation and a `match` step are entered as in a run. Their steps follow these rules, each on its own.

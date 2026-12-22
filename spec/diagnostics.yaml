@@ -650,6 +650,11 @@ RCL5305:
   title: The machine refused to run the operation as another user
   at: the operation
 
+RCL5306:
+  name: ForwardingRefused
+  title: The machine does not allow a connection through its session
+  at: the operation
+
 # resume.md defines when this failure occurs.
 
 # network.md, section 9.1, defines when these failures occur.
@@ -659,6 +664,11 @@ RCL5501:
   title: >-
     A server cannot be reached: its name cannot be resolved, it refuses the
     connection, or it does not answer in time
+  at: the operation
+
+RCL5502:
+  name: ServerNotTrusted
+  title: The certificate of a server is not trusted
   at: the operation
 
 RCL5503:

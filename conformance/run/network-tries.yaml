@@ -1,0 +1,163 @@
+# Tries of the network operations, and a machine that does not allow a
+# connection through its session (network.md, sections 3 and 9.2;
+# execution.md, section 3.2)
+cases:
+  - name: a machine that does not forward the connection is not tried again
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.http.get "http://localhost:8080/health" as health:
+          policy:
+              attempts: 3
+              allowFail: true
+
+      output: [health.outcome, health.attempts, health.error.code if health.error != null else ""]
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
+    world:
+      - machine: web01
+        operation: http.get
+        args: {url: "http://localhost:8080/health"}
+        failure: {code: RCL5306}
+    status: success
+    output: ["notStarted", 1, "RCL5306"]
+    calls:
+      - open: web01
+      - machine: web01
+        operation: http.get
+        args: {url: "http://localhost:8080/health"}
+      - close: web01
+  - name: a machine that does not forward the connection fails the run
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.net.download "https://releases.example.com/app.tar.gz":
+          to: "/opt/app/app.tar.gz"
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
+    world:
+      - machine: web01
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz", to: "/opt/app/app.tar.gz"}
+        failure: {code: RCL5306}
+    status: failed
+    error: {code: RCL5306, at: "9:1"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz"}
+      - close: web01
+  - name: a server that is not trusted is tried again
+    source: |
+      http.get "https://self-signed.example.com/" as r:
+          policy:
+              attempts: 2
+    world:
+      - machine: local
+        operation: http.get
+        args: {url: "https://self-signed.example.com/"}
+        failure: {code: RCL5502}
+      - machine: local
+        operation: http.get
+        args: {url: "https://self-signed.example.com/"}
+        failure: {code: RCL5502}
+    status: failed
+    error: {code: RCL5502, at: "1:1"}
+    calls:
+      - machine: local
+        operation: http.get
+        args: {url: "https://self-signed.example.com/"}
+      - machine: local
+        operation: http.get
+        args: {url: "https://self-signed.example.com/"}
+  - name: a digest that does not match is tried again
+    source: |
+      net.download "https://releases.example.com/app.tar.gz" as artifact:
+          to: "/opt/app/app.tar.gz"
+          sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+
+          policy:
+              attempts: 2
+              allowFail: true
+
+      output: [artifact.attempts, artifact.outcome, artifact.changed]
+    world:
+      - machine: local
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz"}
+        failure: {code: RCL5506}
+      - machine: local
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz"}
+        failure: {code: RCL5506}
+    status: success
+    output: [2, "completed", false]
+    calls:
+      - machine: local
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz"}
+      - machine: local
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz"}
+  - name: an upload with an unknown outcome is not sent again
+    source: |
+      net.upload "/var/backups/db.sql.gz" as sent:
+          to: "https://backup.example.com/incoming/db.sql.gz"
+
+          policy:
+              attempts: 2
+              allowFail: true
+
+      output: [sent.attempts, sent.outcome]
+    world:
+      - machine: local
+        operation: net.upload
+        args: {path: "/var/backups/db.sql.gz"}
+        failure: {code: RCL5505}
+    status: success
+    output: [1, "unknown"]
+    calls:
+      - machine: local
+        operation: net.upload
+        args: {path: "/var/backups/db.sql.gz"}
+  - name: a post with readOnly is sent again after an unknown outcome
+    source: |
+      http.post "https://api.example.com/v1/search" as found:
+          body: "{}"
+          readOnly: true
+
+          policy:
+              attempts: 2
+
+      output: [found.attempts, found.statusCode]
+    world:
+      - machine: local
+        operation: http.post
+        args: {url: "https://api.example.com/v1/search"}
+        failure: {code: RCL5505}
+      - machine: local
+        operation: http.post
+        args: {url: "https://api.example.com/v1/search"}
+        result: {statusCode: 200, headers: {"$map": {}}, body: "[]"}
+    status: success
+    output: [2, 200]
+    calls:
+      - machine: local
+        operation: http.post
+        args: {url: "https://api.example.com/v1/search"}
+      - machine: local
+        operation: http.post
+        args: {url: "https://api.example.com/v1/search"}

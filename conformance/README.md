@@ -149,7 +149,7 @@ The script stands for the machine and the server together:
 | `http.get`, `http.post`, `http.put`, `http.patch`, `http.delete` | `url`, `headers`, `body`, `user`, `password`, `ca`, `connectTimeout`, `redirects`, `maxBody` | `statusCode`, `headers` with names in lower case, and `body` |
 | `http.check` | `url`, `headers`, `user`, `password`, `ca`, `connectTimeout`, `redirects` | `statusCode` |
 | `net.download` | `url`, `to`, `sha256` in lower case, `mode`, `headers`, `user`, `password`, `ca`, `connectTimeout`, `redirects` | `changed` |
-| `net.upload` | `path`, `to`, `method`, `headers`, `user`, `password`, `ca`, `connectTimeout` | `statusCode`, missing for a scheme without a status |
+| `net.upload` | `path`, `to`, `method`, `headers`, `user`, `password`, `ca`, `connectTimeout` | `statusCode` |
 
 `redirects` is `0` where the operation follows none. A missing `password` is
 null, and a missing `headers` is an empty map. `body` is missing without a
