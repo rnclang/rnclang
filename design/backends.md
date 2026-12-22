@@ -140,7 +140,7 @@ The run cases replace the machines with a script. A case is always run as a comp
 
 A runtime that takes part in the conformance tests has one more session provider, the scripted host. It is used when the program is started with `RUNCIL_WORLD` set.
 
-- `RUNCIL_WORLD=fd:3,4` names two open file descriptors: one to write requests, one to read answers.
+- `RUNCIL_WORLD=fd:3,4` names two open file descriptors: the program reads answers from the first and writes requests to the second.
 - A message is one JSON object on one line. Values use the typed notation of `values.md`.
 - The program sends what it would do to a machine, and the harness answers with what the case says.
 
