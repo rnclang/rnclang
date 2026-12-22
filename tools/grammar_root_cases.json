@@ -1,0 +1,35 @@
+{
+  "File": {
+    "layer": "scanner tokens"
+  },
+  "CommandLine": {
+    "layer": "characters",
+    "valid": ["", " ", "echo hi", "  echo\t'hello world'  ", "\"hello world\"", "$name", "$(name)", "a\nb"],
+    "invalid": ["$$", "a|b", "a;b", "a`b", "a\\b", "'unclosed", "\"unclosed"]
+  },
+  "TemplateFile": {
+    "layer": "characters",
+    "valid": ["", "plain text", "first\nsecond", "Hello $name", "$(name)", "$$", "$[name]", "  $[name]  "],
+    "invalid": ["$[name] trailing", "prefix $[name]", "$[name", "$(name", "unescaped $", "a\r b"]
+  },
+  "BlockMarker": {
+    "layer": "characters",
+    "valid": ["|", ">", "f|", "f>", "|+", ">-", "f|+", "f>-"],
+    "invalid": ["", "f", "f+", "f|-+", "F|", "||"]
+  },
+  "Comment": {
+    "layer": "characters",
+    "valid": ["#", "# comment", "## docs", "# $[literal]"],
+    "invalid": ["", "text", " # comment", "# two\nlines", "# carriage\rreturn"]
+  },
+  "Space": {
+    "layer": "characters",
+    "valid": [" "],
+    "invalid": ["", "  ", "\t", "\n", "\r"]
+  },
+  "Newline": {
+    "layer": "characters",
+    "valid": ["\n", "\r\n"],
+    "invalid": ["", "\r", "\n\n", "\r\r\n", " "]
+  }
+}
