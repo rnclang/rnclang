@@ -68,22 +68,22 @@ exec "systemctl daemon-reload":
     when: unit.changed
 
 # Short
-directory "/var/lib/app": owner: "app", mode: 0o750
+directory "/var/lib/app", owner: "app", mode: 0o750
 
-exec "systemctl daemon-reload": when: unit.changed
+exec "systemctl daemon-reload", when: unit.changed
 ```
 
-- After the colon of a head, properties can follow on the same line, separated by commas. The line ends the step.
-- A property on the line is an argument, `when`, `each`, `concurrency`, `maxFailures`, `description`, `sensitive`, `notify`, `forward`, `output` without a type, or a dotted key (S3). Its value is an expression.
+- After a head, properties can follow on the same line. A comma before each property is optional; without it, a space separates the property from the token before it. Each property keeps its own colon. A colon after the head starts a block only when an indented line follows, so `exec "ls": readOnly: true` is an error. The line ends the step.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (S3). A later part adds `sensitive` and `forward`. Its value is an expression.
 - `output` with a type, `output: string = x`, is written in a block. On the line it is a syntax error (`RCL1101`), at the `=`.
 - A property whose value is a block (`policy`, `env`, `using`, `args`, `outputs`, a hook, a block literal) does not fit on the line. A step that has one is written as a block. The parts of a block can still be short themselves.
-- The same holds for a block of fields under a key: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. One level only: a block of fields on a line cannot hold another one.
-- A session definition takes the same form: `root: sudo: via: remote`.
+- A block of fields under a key can stand on the line of the key, with the colon of the key and a comma between its entries: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. The comma is not optional there. One level only: a block of fields on a line cannot hold another one.
+- A session definition takes the same form: `root: sudo via: remote`.
 - Canonical form: one property on each line, in the order of the source.
 
-Formatter: keeps the layout of an invocation, a `values` block and each nested block independently. A compact form expands when it has more than three entries, an entry needs its own block or the printed line would exceed 100 columns including comments and indentation. It never collapses a block to save space.
+Formatter: keeps the layout of an invocation, a `values` block and each nested block independently. A compact form expands when it has more than three entries, an entry needs its own block or the printed line would exceed 100 columns including comments and indentation. It never collapses a block to save space. On the line it prints a comma and a space before each property, and only a space after a bare operation name ([format.md](../spec/format.md), section 9.2).
 
-A guard can follow the argument and optional result binding, before the colon. This lets a reader see the condition in the same place for a single line and for a step with many properties. Both spellings bind the same guard ([language.md](../spec/language.md), section 14.1). The formatter keeps the choice. A name such as `when` in `message when` retains its meaning.
+A guard can follow the argument and optional result binding, before the colon of a block or the first property on the line. This lets a reader see the condition in the same place for a single line and for a step with many properties. Both spellings bind the same guard ([language.md](../spec/language.md), section 14.1). The formatter keeps the choice. A name such as `when` in `message when` retains its meaning.
 
 ### S3. Dotted keys
 
@@ -96,7 +96,7 @@ package "nginx":
         allowFail: true
 
 # Short
-package "nginx": policy.allowFail: true
+package "nginx", policy.allowFail: true
 ```
 
 - A key `a.b` in a block of fields, or among the properties of a step, is the key `a` with a block that holds `b`. Several dotted keys with the same first part form one block, in their order. The block stands where the first of them stands.
@@ -121,7 +121,7 @@ target.service "nginx":
 
 # Runcil
 package "nginx"
-service "nginx": state: "started"
+service "nginx", state: "started"
 ```
 
 The caller chooses the machine:
@@ -136,12 +136,12 @@ group "Web servers":
             host: h.address ?? h.name
             user: "deploy"
             identity: deployKey
-        root: sudo: via: remote
+        root: sudo via: remote
 
     on: root
 
     steps:
-        webserver: domain: h.name
+        webserver domain: h.name
 ```
 
 There is no canonical form with a prefix. An operation without a session is an operation on the target, in the plan too.
@@ -197,8 +197,8 @@ defaults for file:
     group: "app"
     mode: 0o640
 
-file "/etc/app/a.conf": content: a
-file "/etc/app/b.conf": content: b
+file "/etc/app/a.conf", content: a
+file "/etc/app/b.conf", content: b
 ```
 
 - `defaults for a, b:` stands at the top of a scenario or in a group. It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
@@ -255,10 +255,10 @@ Need: `machine.output.os.id`, `site.output.version`. The step `.output` carries 
 facts as machine
 
 # Canonical
-fail "Not supported": when: machine.output.os.family not in ["debian", "redhat"]
+fail "Not supported", when: machine.output.os.family not in ["debian", "redhat"]
 
 # Short
-fail "Not supported": when: machine.os.family not in ["debian", "redhat"]
+fail "Not supported", when: machine.os.family not in ["debian", "redhat"]
 ```
 
 - If `x` is a result and `name` is not a field of the result, `x.name` means `x.output.name`. The presence and the type are those of the canonical form.
@@ -275,17 +275,20 @@ Need: the choice of a module by the system. The old scenarios did it with one sm
 # Canonical
 match machine.os.family:
     "debian":
-        debian: forward params
+        debian:
+            forward params
     "redhat":
-        redhat: forward params
+        redhat:
+            forward params
 
 # Short
 match machine.os.family:
-    "debian": debian: forward params
-    "redhat": redhat: forward params
+    "debian": debian forward params
+    "redhat": redhat forward params
 ```
 
 - A case whose body is one invocation can stand on the line of its patterns.
+- `forward` on the line of the head belongs to a later part ([language.md](../spec/language.md), section 39.3). Until then the canonical form is the only one for this example.
 
 Formatter: keeps a case on the line of its patterns if written there and the whole line still fits in 100 columns. A block stays a block.
 
@@ -326,13 +329,13 @@ These are operations of the prelude. They remove text that no syntax can remove.
 
 | Need | GDX | Runcil |
 |---|---|---|
-| A file with an owner and a mode | `writefile`, then `exec "chown …"` | `file path: content: c, owner: "app", mode: 0o640` |
-| A directory with an owner | `directory`, then `exec "chown …"` | `directory path: owner: "app"` |
-| Remove a file | `exec "rm -f …"` | `file path: state: "absent"` |
-| A line in a file, once | `sh "grep -q … \|\| echo … >> file"` | `file.line path: line: text` |
-| Replace a line | `sh "sed -i …"` | `file.line path: match: pattern, line: text` |
+| A file with an owner and a mode | `writefile`, then `exec "chown …"` | `file path, content: c, owner: "app", mode: 0o640` |
+| A directory with an owner | `directory`, then `exec "chown …"` | `directory path, owner: "app"` |
+| Remove a file | `exec "rm -f …"` | `file path, state: "absent"` |
+| A line in a file, once | `sh "grep -q … \|\| echo … >> file"` | `file.line path, line: text` |
+| Replace a line | `sh "sed -i …"` | `file.line path, match: pattern, line: text` |
 | Restart or reload a service | `service name:` with `state: "restarted"` | `service.restart name` |
-| A user in a group | A probe with `id`, then `usermod` with a guard | `user name: groups: "docker"` |
+| A user in a group | A probe with `id`, then `usermod` with a guard | `user name, groups: "docker"` |
 | A probe | `exec` with `readOnly: true` and `policy.allowFail: true`, then `x.exitCode ?? -1` | `probe "id -u app" as account`, then `account.ok` |
 | The output of a command as a value | `trim(x.stdout)` | `x.text` |
 
@@ -440,10 +443,10 @@ package packages:
     policy: attempts: 3, delay: 5s
 
 @[title]: "Creating the user app"
-user "app": system: true, shell: "/usr/sbin/nologin"
+user "app", system: true, shell: "/usr/sbin/nologin"
 
 @[title]: "Creating /etc/app"
-directory "/etc/app": mode: 0o750
+directory "/etc/app", mode: 0o750
 
 @[title]: "Writing the configuration"
 file "/etc/app/app.conf":
@@ -454,10 +457,10 @@ file "/etc/app/app.conf":
         workers = 4
 
 @[title]: "Including the configuration"
-file.line "/etc/main.conf": line: "include /etc/app/*.conf"
+file.line "/etc/main.conf", line: "include /etc/app/*.conf"
 
 @[title]: "Enabling and starting the service"
-service "app": state: "started", enabled: true
+service "app", state: "started", enabled: true
 ```
 
 Measured on these two texts and on a third one, which uses the short forms S1 to S4 with the operations of GDX:
@@ -476,8 +479,8 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 
 | Candidate | Reason |
 |---|---|
-| A bare name for `true`: `service "app": enabled` | Saves six characters and adds a second spelling of every flag |
-| An implicit loop variable: `directory it: each: dirs` | A hidden name. `each: d in dirs` on the line is short enough |
+| A bare name for `true`: `service "app", enabled` | Saves six characters and adds a second spelling of every flag |
+| An implicit loop variable: `directory it, each: dirs` | A hidden name. `each: d in dirs` on the line is short enough |
 | A group without `steps:` | The properties of a group and its steps would share one block, and `values` already means two things there |
 | `if` and `else` as statements | `when` covers one branch. `match` on a condition covers two, with every case checked |
 | `let x = e` | A second way to bind a value. `values: x: e` fits on one line with S2 |

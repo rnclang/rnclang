@@ -68,7 +68,7 @@ runcil run --inventory hosts.yaml --limit web --become --forks 5 webserver.rcl -
 | `become: true` for a play | The tool | MVP | `--become`. The target of each host is then a `sudo` session over its `ssh` session | |
 | `become` for a block | Language | MVP | `group "…":` with `on: sudo` | Privileges are chosen by the session |
 | `become` for a task | Language | MVP | `sudo.exec "…"`, `sudo.package "nginx"` | |
-| `become_user` | Prelude | MVP | A declared session: `postgres: sudo: user: "postgres"`, then `postgres.exec "…"` | |
+| `become_user` | Prelude | MVP | A declared session: `postgres: sudo user: "postgres"`, then `postgres.exec "…"` | |
 | A password for `sudo` | Prelude | MVP | `password:` of the session, from a secret. `--ask-become-password` | It goes to the input of `sudo`, never into an argument |
 | `su`, `doas`, other methods | Extension | later | A session type of a package | `sudo` covers the real tasks |
 
@@ -99,37 +99,37 @@ values:
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| `package`, `apt`, `dnf`, `yum`, `zypper`, `apk` | Prelude | MVP | `package ["nginx", "curl"]: refresh: true`; `state: "absent"` | One contract for every system. It finds the tool from `/etc/os-release` |
-| A version, the newest version | Prelude | MVP | `package "nginx": version: "1.26.*"`; `state: "latest"` | GDX left versions out. The tasks pin versions |
+| `package`, `apt`, `dnf`, `yum`, `zypper`, `apk` | Prelude | MVP | `package ["nginx", "curl"], refresh: true`; `state: "absent"` | One contract for every system. It finds the tool from `/etc/os-release` |
+| A version, the newest version | Prelude | MVP | `package "nginx", version: "1.26.*"`; `state: "latest"` | GDX left versions out. The tasks pin versions |
 | Hold a package | Standard package | later | `apt.hold`, `yum.versionlock` | Differs by system |
-| `apt_repository`, `apt_key`, `yum_repository`, `rpm_key` | Standard package | MVP for `std/apt` and `std/yum` | `apt.repository url: suite: "stable", key: resources.repoKey`; `yum.repository "name": baseurl: url, gpgkey: keyUrl` | Repositories and their keys are in the top ten of the real tasks. The package manager decides the shape, so there is one package for each |
+| `apt_repository`, `apt_key`, `yum_repository`, `rpm_key` | Standard package | MVP for `std/apt` and `std/yum` | `apt.repository url, suite: "stable", key: resources.repoKey`; `yum.repository "name", baseurl: url, gpgkey: keyUrl` | Repositories and their keys are in the top ten of the real tasks. The package manager decides the shape, so there is one package for each |
 | `debconf` | Standard package | later | `apt.preseed` | |
-| `service`, `systemd` state and enabled | Prelude | MVP | `service "nginx": state: "started", enabled: true` | |
+| `service`, `systemd` state and enabled | Prelude | MVP | `service "nginx", state: "started", enabled: true` | |
 | Restart, reload | Prelude | MVP | `service.restart "nginx"`, `service.reload "nginx"` | An action, not a state |
-| `systemd` unit files, `daemon_reload`, masked units | Standard package | MVP for the unit | `systemd.unit "app.service": content: render(unit)`. It reloads the manager when the file changed | The real tasks write units often |
+| `systemd` unit files, `daemon_reload`, masked units | Standard package | MVP for the unit | `systemd.unit "app.service", content: render(unit)`. It reloads the manager when the file changed | The real tasks write units often |
 | `pip`, `npm`, `gem`, container images | Extension | | | Outside the base of a system |
 
 ## 6. Files
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| `copy` with `content` | Prelude | MVP | `file "/etc/app.conf": content: text, owner: "app", mode: 0o640` | One operation for the content, the owner and the mode |
+| `copy` with `content` | Prelude | MVP | `file "/etc/app.conf", content: text, owner: "app", mode: 0o640` | One operation for the content, the owner and the mode |
 | `copy` of a local file | Prelude | MVP | `content: resources.motd`, for a text resource and for a `bytes` resource | A resource is part of a built program |
-| `copy` of a large file that should not be held in memory | Prelude | later | `local.fs.stream "./dist/app.tar.gz" as source`, then `file path: content: source.output` | Streams are milestone 8 |
+| `copy` of a large file that should not be held in memory | Prelude | later | `local.fs.stream "./dist/app.tar.gz" as source`, then `file path, content: source.output` | Streams are milestone 8 |
 | `template` | Language and prelude | MVP | `content: f\|` with insertions, or `content: render(conf, port: port)` | Templates are typed, checked before the run, and can be tested |
-| `file` with `state: directory` | Prelude | MVP | `directory "/var/lib/app": owner: "app", mode: 0o750` | |
-| `file` with `state: absent` | Prelude | MVP | `file "/tmp/x": state: "absent"`; `directory "/opt/old": state: "absent"` | |
-| `file` with `state: link` | Prelude | MVP | `link "/usr/local/bin/app": to: "/opt/app/bin/app"` | |
-| `file` to set owner and mode only | Prelude | MVP | `file "/etc/app.key": owner: "app", mode: 0o600` | |
-| `lineinfile` | Prelude | MVP | `file.line "/etc/ssh/sshd_config": match: '^#?PermitRootLogin', line: "PermitRootLogin no"` | About 9% of the real commands are `echo >>` and `sed -i`. Two rules that `lineinfile` lacks: `line` must match `match`, so a second run cannot append it again; and a pattern that matches several lines is a failure, not a choice of one |
-| `validate` of `copy` and `template` | Prelude | MVP | `file "/etc/sudoers.d/app": content: text, validate: "visudo -cf"` | The command gets the path of the new file as its last argument. If it fails, the old file stays |
-| `blockinfile` | Prelude | MVP | `file.block "/etc/hosts": content: entries` | |
+| `file` with `state: directory` | Prelude | MVP | `directory "/var/lib/app", owner: "app", mode: 0o750` | |
+| `file` with `state: absent` | Prelude | MVP | `file "/tmp/x", state: "absent"`; `directory "/opt/old", state: "absent"` | |
+| `file` with `state: link` | Prelude | MVP | `link "/usr/local/bin/app", to: "/opt/app/bin/app"` | |
+| `file` to set owner and mode only | Prelude | MVP | `file "/etc/app.key", owner: "app", mode: 0o600` | |
+| `lineinfile` | Prelude | MVP | `file.line "/etc/ssh/sshd_config", match: '^#?PermitRootLogin', line: "PermitRootLogin no"` | About 9% of the real commands are `echo >>` and `sed -i`. Two rules that `lineinfile` lacks: `line` must match `match`, so a second run cannot append it again; and a pattern that matches several lines is a failure, not a choice of one |
+| `validate` of `copy` and `template` | Prelude | MVP | `file "/etc/sudoers.d/app", content: text, validate: "visudo -cf"` | The command gets the path of the new file as its last argument. If it fails, the old file stays |
+| `blockinfile` | Prelude | MVP | `file.block "/etc/hosts", content: entries` | |
 | `stat` | Prelude | MVP | `fs.stat "/etc/app.conf" as info`, then `info.output != null` | |
-| `find` | Prelude | MVP | `fs.list "/opt/releases" as entries: kind: "directory"`, then a filter with `collect` | One directory. A search below it is `exec "find …"` |
-| `slurp`, `fetch` | Prelude | MVP | `fs.read path as conf` for text, `fs.bytes path as raw` for bytes; to the controller: `local.file "./copy": content: raw.output` | The file is held in memory, up to the limit of `fs.bytes` |
-| `fetch` of a large file | Prelude | later | `fs.stream path as remote`, then `local.file "./copy": content: remote.output` | Streams are milestone 8 |
-| `get_url` | Prelude | after the MVP | `net.download url: to: "/opt/app.tar.gz", sha256: digest` | Network operations are milestone 8. The client is in the program, so the host needs no `curl` |
-| `unarchive` | Standard package | later | `archive.extract "/opt/app.tar.gz": to: "/opt/app", creates: "/opt/app/bin"` | It runs `tar` or `unzip` on the machine |
+| `find` | Prelude | MVP | `fs.list "/opt/releases" as entries, kind: "directory"`, then a filter with `collect` | One directory. A search below it is `exec "find …"` |
+| `slurp`, `fetch` | Prelude | MVP | `fs.read path as conf` for text, `fs.bytes path as raw` for bytes; to the controller: `local.file "./copy", content: raw.output` | The file is held in memory, up to the limit of `fs.bytes` |
+| `fetch` of a large file | Prelude | later | `fs.stream path as remote`, then `local.file "./copy", content: remote.output` | Streams are milestone 8 |
+| `get_url` | Prelude | after the MVP | `net.download url, to: "/opt/app.tar.gz", sha256: digest` | Network operations are milestone 8. The client is in the program, so the host needs no `curl` |
+| `unarchive` | Standard package | later | `archive.extract "/opt/app.tar.gz", to: "/opt/app", creates: "/opt/app/bin"` | It runs `tar` or `unzip` on the machine |
 | `synchronize` | Extension | | A package around `rsync` | |
 | `backup: true` | Prelude | MVP | `backup: "/etc/app.conf.bak"` on `file` | |
 
@@ -137,11 +137,11 @@ values:
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| `user` | Prelude | MVP | `user "app": system: true, shell: "/usr/sbin/nologin", groups: "docker"` | |
-| `group` | Prelude | MVP | `user.group "app": gid: 990` | `group` is the word for a group of steps |
-| `authorized_key` | Standard package | MVP | `openssh.authorizedKey "deploy": key: resources.deployKey` | Adding keys is the most common file edit of the real tasks |
-| Settings of the SSH server | Standard package | later | `openssh.serverOption "PermitRootLogin": value: "no"` | `file.line` does it until then |
-| `cron` | Standard package | later | `cron.job "backup": schedule: "0 3 * * *", command: "/opt/app/backup", user: "app"` | |
+| `user` | Prelude | MVP | `user "app", system: true, shell: "/usr/sbin/nologin", groups: "docker"` | |
+| `group` | Prelude | MVP | `user.group "app", gid: 990` | `group` is the word for a group of steps |
+| `authorized_key` | Standard package | MVP | `openssh.authorizedKey "deploy", key: resources.deployKey` | Adding keys is the most common file edit of the real tasks |
+| Settings of the SSH server | Standard package | later | `openssh.serverOption "PermitRootLogin", value: "no"` | `file.line` does it until then |
+| `cron` | Standard package | later | `cron.job "backup", schedule: "0 3 * * *", command: "/opt/app/backup", user: "app"` | |
 
 ## 8. Commands
 
@@ -149,8 +149,8 @@ values:
 |---|---|---|---|---|
 | `command` | Prelude | MVP | `exec "systemctl daemon-reload"`, or a list | No shell reads the line. A value is one argument, whatever it holds |
 | `shell` | Prelude | MVP | `sh "pg_dump $db \| gzip > $file"` | A value reaches the script as a variable, never as text of the script |
-| `creates`, `removes` | Prelude | MVP | `exec "tar -xzf $a -C /opt/app": creates: "/opt/app/bin/app"` | |
-| `script` | Prelude | MVP | `exec "sh -s": stdin: resources.setup` | |
+| `creates`, `removes` | Prelude | MVP | `exec "tar -xzf $a -C /opt/app", creates: "/opt/app/bin/app"` | |
+| `script` | Prelude | MVP | `exec "sh -s", stdin: resources.setup` | |
 | `raw` | Out of scope | | | Every session type already needs only `sh` |
 | `environment` | Prelude | MVP | `env: DEBIAN_FRONTEND: "noninteractive"`; `defaults for exec, sh:` for a block | A bare key is literal; an interpolated string computes a key |
 | `chdir` | Prelude | MVP | `workdir: "/opt/app"` | |
@@ -175,9 +175,9 @@ values:
 | `handlers`, `notify` | Language | MVP | `handler restart:` and `notify: restart` | A handler runs once, at the end of its scope, after a definite change |
 | `force_handlers` | The tool | MVP | A failed run lists the handlers that were notified and did not run. `--run-handlers` in the next run performs every handler | A handler does not run after a failure: a restart in the middle of a change that failed can take a service down. But it must not be lost without a word |
 | `meta: flush_handlers` | Language | MVP | Put the steps and their handler into a group. Handlers run when the group ends | No statement for it |
-| `include_tasks`, `import_tasks` | Language | MVP | `import "./tasks/install.rcl"`, then `install: version: v` | A file is a module with typed parameters and an output |
+| `include_tasks`, `import_tasks` | Language | MVP | `import "./tasks/install.rcl"`, then `install version: v` | A file is a module with typed parameters and an output |
 | An include with a computed name | Language | MVP | `match` with one case for each file | Every file is checked, whichever a run takes |
-| `assert`, `fail` | Prelude | MVP | `fail "text": when: condition` | |
+| `assert`, `fail` | Prelude | MVP | `fail "text", when: condition` | |
 | `debug` | Prelude | MVP | `message "text"` | |
 | `pause` for input | Prelude | MVP | `prompt "Continue?"`; `prompt.secret "Password"` | |
 | `pause` for time, `wait_for` with a timeout | Prelude | MVP | `sleep 5s` | |
@@ -194,11 +194,11 @@ group "Upgrade":
     policy.allowFail: true
 
     steps:
-        package "app": state: "latest"
+        package "app", state: "latest"
         service.restart "app"
 
     on failure:
-        package "app": version: previous
+        package "app", version: previous
         service.restart "app"
 ```
 
@@ -255,12 +255,12 @@ group "Rolling update":
                     host: h.address ?? h.name
                     user: "deploy"
                     identity: deployKey
-                root: sudo: via: remote
+                root: sudo via: remote
 
             on: root
 
             steps:
-                update: version: "2.4.1"
+                update version: "2.4.1"
 
         @[title]: "Checking the first host of the batch"
         local.http.check "https://$(batch[0].name)/health":
@@ -274,7 +274,7 @@ group "Rolling update":
 | Vault variables | Language and the tool | MVP | `secret name: string`. `runcil run` takes the value from a source in `runcil.yaml`: `env`, `file` or `command`. A built program reads no manifest: see below | A scenario never holds a secret, not even encrypted |
 | An encrypted file | The tool | MVP | With `runcil run`: `command: ["sops", "--decrypt", "--extract", "[\"db\"]", "secrets.yaml"]` in `runcil.yaml`, or `age`, or `pass`. With a built program: whoever starts it decrypts, and passes the value in a variable or a file | Existing tools do the encryption. Runcil has no format of its own and no key management |
 | `--ask-vault-pass` | The tool | MVP | A secret without a source is asked for on the terminal, by `runcil run` and by a built program | |
-| `lookup('password', path)` | Prelude | MVP | `random.string 32 as pw: path: "/etc/app/db.password"` | The value is made once and kept in a file of the machine, so every run reads the same one |
+| `lookup('password', path)` | Prelude | MVP | `random.string 32 as pw, path: "/etc/app/db.password"` | The value is made once and kept in a file of the machine, so every run reads the same one |
 | `no_log` | Language | MVP | `sensitive: true`, or the names of result fields | The checker also knows where a secret flows, and rejects a public place before the run |
 | A secret in a command line | Language | MVP | An error, unless the author writes `expose(secret)` | Other users of the machine can read arguments |
 
@@ -311,12 +311,12 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
 | `uri` | Prelude | after the MVP | `http.get url as reply`, then `json.decode[Status](reply.body)` | A client inside the program. The request starts from the host, also through `ssh` |
-| `wait_for` on a URL | Prelude | after the MVP | `http.check url: policy: attempts: 30, delay: 2s` | |
+| `wait_for` on a URL | Prelude | after the MVP | `http.check url, policy.attempts: 30, policy.delay: 2s` | |
 | `wait_for` on a port | Standard package | later | `net.check "tcp://db01:5432"` | Until then: `probe` with a policy |
 | `firewalld`, `ufw`, `iptables` | Standard packages | later | `iptables.rules`, then `firewalld.rule`, `ufw.rule` | The real tasks use `iptables`. One package for each tool: their models differ too much for one contract |
-| `mount` | Standard package | later | `mount.point "/data": device: dev, type: "ext4"` | |
-| `sysctl` | Standard package | later | `sysctl.value "vm.swappiness": value: "10"` | |
-| `git` | Standard package | later | `git.checkout url: to: "/opt/app", version: tag` | |
+| `mount` | Standard package | later | `mount.point "/data", device: dev, type: "ext4"` | |
+| `sysctl` | Standard package | later | `sysctl.value "vm.swappiness", value: "10"` | |
+| `git` | Standard package | later | `git.checkout url, to: "/opt/app", version: tag` | |
 | `hostname`, `timezone`, `locale` | Standard package | later | `std/system` | |
 | `selinux`, `seboolean`, AppArmor | Standard package | later | `std/selinux`, `std/apparmor` | |
 | Cloud, containers, databases, Kubernetes | Extension | | A package of Runcil modules around the client programs (`psql`, `docker`, `kubectl`), and later LLVM extensions | Outside the base of a system. A database client with a password in the environment is `exec` with `env` today |

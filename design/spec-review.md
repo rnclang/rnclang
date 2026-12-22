@@ -139,7 +139,7 @@ The language version restarts at 1. Nothing selects a version inside a source fi
 - An operation of `host`, or a command whose receiver is `host`, that is written without a session works on the target.
 - The target of the entry scenario is the machine that runs the program, unless a tool binds another one (section 5.4, inventory).
 - A group sets the target of its steps with the property `on`.
-- A session before the head of an invocation sets the target of that invocation. This holds for an operation and for a module: `root.package "nginx"` and `root.webserver: domain: name`.
+- A session before the head of an invocation sets the target of that invocation. This holds for an operation and for a module: `root.package "nginx"` and `root.webserver domain: name`.
 - A module invocation without a session has the target of its caller.
 - `target` is a predeclared name for the current target. It stands where a session stands: `via: target`.
 - `local` and `sudo` can be used as sessions without a declaration ([sugar.md](sugar.md), S5).
@@ -294,7 +294,7 @@ Everything else is a package. The standard packages have names that start with `
 A value that must be the same in every run is kept on the machine, with the argument `path`:
 
 ```rcl
-random.string 32 as dbPassword: path: "/etc/app/db.password"
+random.string 32 as dbPassword, path: "/etc/app/db.password"
 ```
 
 - With `path` the operation works on the target. If the file exists, its content is the value, and `changed` is `false`. If not, the value is made and written, and `changed` is `true`.
@@ -325,7 +325,7 @@ apt.repository "https://packages.example.com/apt":
     suite: "stable"
     key: resources.repoKey
 
-pg.database "app": owner: "app"
+pg.database "app", owner: "app"
 ```
 
 The rule that keeps scenarios valid: a new name at the top level arrives only with a new language version. Within a version, the standard library grows by new packages and by new operations in a package. Both stand behind an alias, so they cannot collide with a name of a scenario.
