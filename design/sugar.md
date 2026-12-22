@@ -74,7 +74,7 @@ exec "systemctl daemon-reload", when: unit.changed
 ```
 
 - After a head, properties can follow on the same line. A comma before each property is optional; without it, a space separates the property from the token before it. Each property keeps its own colon. A colon after the head starts a block only when an indented line follows, so `exec "ls": readOnly: true` is an error. The line ends the step.
-- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (S3). A later part adds `sensitive` and `forward`. Its value is an expression.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (S3). A later part adds `sensitive`. `forward` stays in the block. Its value is an expression.
 - `output` with a type, `output: string = x`, is written in a block. On the line it is a syntax error (`RCL1101`), at the `=`.
 - A property whose value is a block (`policy`, `env`, `using`, `args`, `outputs`, a hook, a block literal) does not fit on the line. A step that has one is written as a block. The parts of a block can still be short themselves.
 - A block of fields under a key can stand on the line of the key, with the colon of the key and a comma between its entries: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. The comma is not optional there. One level only: a block of fields on a line cannot hold another one.
@@ -275,20 +275,18 @@ Need: the choice of a module by the system. The old scenarios did it with one sm
 # Canonical
 match machine.os.family:
     "debian":
-        debian:
-            forward params
+        debian release
     "redhat":
-        redhat:
-            forward params
+        redhat release
 
 # Short
 match machine.os.family:
-    "debian": debian forward params
-    "redhat": redhat forward params
+    "debian": debian release
+    "redhat": redhat release
 ```
 
 - A case whose body is one invocation can stand on the line of its patterns.
-- `forward` on the line of the head belongs to a later part ([language.md](../spec/language.md), section 39.3). Until then the canonical form is the only one for this example.
+- `forward` is written only in a block ([language.md](../spec/language.md), sections 18.5 and 39.3). A case whose invocation forwards the parameters keeps its block, so the short form needs no syntax for `forward` on the line of the head.
 
 Formatter: keeps a case on the line of its patterns if written there and the whole line still fits in 100 columns. A block stays a block.
 

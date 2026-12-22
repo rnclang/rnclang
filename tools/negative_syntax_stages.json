@@ -182,6 +182,9 @@
     "stage": "postparse",
     "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
   },
+  "forward.yaml:forward on the line of the head": {
+    "stage": "grammar"
+  },
   "header-guards.yaml:duplicate guard in a property block": {
     "stage": "postparse",
     "check": "owner_properties"
