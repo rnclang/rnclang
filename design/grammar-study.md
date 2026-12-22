@@ -226,7 +226,7 @@ Why: the form of an iteration, of the handlers and of a typed value is defined i
 
 ### 4.2. static-string
 
-One production for a string literal that inserts no value. **Adopt.**
+One production for a string literal that inserts no value. **Adopt.** Adopted with #242.
 
 ```diff
 -Path

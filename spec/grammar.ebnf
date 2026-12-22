@@ -18,7 +18,7 @@ File
    default alias. *)
 
 Import
-    = Directive* "import" Path ("as" ID)? NL
+    = Directive* "import" StaticString ("as" ID)? NL
 
 Decl
     = Directive* (Input | Secret)
@@ -202,8 +202,7 @@ Patterns
 
 Pattern
     = "-"? NUM
-    | STR
-    | RAW
+    | StaticString
     | "true"
     | "false"
 
@@ -216,9 +215,11 @@ Resources
     = "resources" ":" NL IN Asset+ OUT
 
 Asset
-    = ID ":" ("text" | "bytes") Path NL
+    = ID ":" ("text" | "bytes") StaticString NL
 
-Path
+(* A string literal that inserts no value: language.md, section 33.15. *)
+
+StaticString
     = STR
     | RAW
 
@@ -236,7 +237,7 @@ TemplateParam
     = "param" ID ParamValue NL
 
 Body
-    = "source" ":" Path NL
+    = "source" ":" StaticString NL
     | ("text" | "data") ":" Value
 
 Section
@@ -248,7 +249,7 @@ SectionPart
     | "separator" ":" Expr NL
 
 TestDecl
-    = "test" (STR | RAW) ":" NL IN
+    = "test" StaticString ":" NL IN
       ("template" ":" QName NL)*
       ("input" ":" Value)*
       ("expect" ":" Value)*
@@ -391,15 +392,11 @@ Selector
     = "(" ID ")"
 
 BuildValues
-    = BuildString
+    = StaticString
     | BuildList
 
 BuildList
-    = "[" BuildString ("," BuildString)* ","? "]"
-
-BuildString
-    = STR
-    | RAW
+    = "[" StaticString ("," StaticString)* ","? "]"
 
 BuildOr
     = BuildAnd ("or" BuildAnd)*
@@ -416,7 +413,7 @@ BuildTest
 
 BuildAtom
     = "build" "." ID
-    | BuildString
+    | StaticString
     | "true"
     | "false"
     | "(" BuildOr ")"
@@ -425,7 +422,7 @@ BuildAtom
    by its path: language.md, section 40.6. *)
 
 NoLint
-    = "@" "nolint" "(" Symbols ")" LintSelector? ":" (STR | RAW) NL
+    = "@" "nolint" "(" Symbols ")" LintSelector? ":" StaticString NL
 
 LintSelector
     = "[" QName "]"

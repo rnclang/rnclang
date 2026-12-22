@@ -362,77 +362,6 @@ facts:
     readings: 1
 
 candidates:
-  - id: static-string
-    question: 2
-    title: One production for a string literal that inserts no value.
-    advice: adopt
-    search:
-      - roots: {File: 7, Expr: 4}
-      - {roots: {Directive: 9}, as: File, after: [ID, NL, EOF]}
-    edits:
-      - old: '= Directive* "import" Path ("as" ID)? NL'
-        new: '= Directive* "import" StaticString ("as" ID)? NL'
-      - old: '= ID ":" ("text" | "bytes") Path NL'
-        new: '= ID ":" ("text" | "bytes") StaticString NL'
-      - old: |-
-          Path
-              = STR
-              | RAW
-        new: |-
-          StaticString
-              = STR
-              | RAW
-      - old: '= "source" ":" Path NL'
-        new: '= "source" ":" StaticString NL'
-      - old: '= "test" (STR | RAW) ":" NL IN'
-        new: '= "test" StaticString ":" NL IN'
-      - old: |-
-          = "-"? NUM
-              | STR
-              | RAW
-              | "true"
-        new: |-
-          = "-"? NUM
-              | StaticString
-              | "true"
-      - old: |-
-          BuildValues
-              = BuildString
-              | BuildList
-
-          BuildList
-              = "[" BuildString ("," BuildString)* ","? "]"
-
-          BuildString
-              = STR
-              | RAW
-        new: |-
-          BuildValues
-              = StaticString
-              | BuildList
-
-          BuildList
-              = "[" StaticString ("," StaticString)* ","? "]"
-      - old: |-
-          = "build" "." ID
-              | BuildString
-        new: |-
-          = "build" "." ID
-              | StaticString
-      - old: 'LintSelector? ":" (STR | RAW) NL'
-        new: 'LintSelector? ":" StaticString NL'
-    witnesses:
-      - source: |
-          @build(os): ["linux", 'darwin']
-          @nolint(hardcoded-path): 'Vendor path'
-          import "./a.rcl" as a
-
-          match os:
-              "linux", 'darwin': message "Unix"
-        before: 1
-        after: 1
-        note: Every changed production, with the same reading
-
   - id: uniform-property
     question: 1
     title: One form `key ":" value` for every property, and the form of the value checked after the parse.
@@ -1085,7 +1014,6 @@ probes:
         before: 1
         after: 0
     with:
-      - static-string
       - word-lists
       - candidate: prefix-key
         edits:
@@ -1158,7 +1086,7 @@ probes:
           deploy unless (x)
         before: 1
         after: 2
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: generic-head
     title: Type arguments on the head of an invocation.
@@ -1180,7 +1108,7 @@ probes:
           decode[Config] text
         before: 0
         after: 1
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: call-of-value
     title: A call of a value, such as an element of a list.
@@ -1191,7 +1119,7 @@ probes:
     witnesses:
       - {root: Expr, source: 'f[T](x)', before: 1, after: 2, note: 'A generic call, or an index and a call'}
       - {root: Expr, source: 'handlers[0](x)', before: 0, after: 1}
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: word-operator
     title: A new operator that is a word, `matches`, without a reserved word.
@@ -1216,7 +1144,7 @@ probes:
     before_witnesses:
       - {root: Expr, source: 'name matches pattern', before: 0, after: 1}
       - {root: Expr, source: 'f(a, matches: b)', before: 1, after: 1}
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: case-guard
     title: A guard after the patterns of a case.
@@ -1245,7 +1173,7 @@ probes:
                   else: "dnf"
         before: 0
         after: 1
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: build-pair
     title: Two selectors of a build condition.
@@ -1263,7 +1191,6 @@ probes:
         before: 0
         after: 1
     with:
-      - static-string
       - word-lists
       - prefix-key
       - defaults-args
@@ -1291,7 +1218,6 @@ probes:
         before: 0
         after: 1
     with:
-      - static-string
       - word-lists
       - prefix-key
       - defaults-args
@@ -1309,7 +1235,6 @@ probes:
         before: 0
         after: 1
     with:
-      - static-string
       - word-lists
       - prefix-key
       - defaults-args
@@ -1331,7 +1256,6 @@ probes:
         before: 0
         after: 1
     with:
-      - static-string
       - word-lists
       - prefix-key
       - defaults-args
@@ -1352,7 +1276,7 @@ probes:
         before: 1
         after: 2
         note: The argument `rescue` with a block of fields, or the steps of the hook
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: hook-on-event
     title: A new hook with two words, `on success`.
@@ -1369,7 +1293,7 @@ probes:
         before: 0
         after: 1
         note: The second word decides, so the argument `on` keeps its reading and no word is reserved
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: typed-literal
     title: 'A typed record on one line, `Server {host: "db"}`.' 
@@ -1406,4 +1330,4 @@ probes:
           deploy Server {host: "db"}: release: tag
         before: 0
         after: 1
-    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [word-lists, prefix-key, generic-directive, defaults-args]

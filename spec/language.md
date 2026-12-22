@@ -4715,10 +4715,9 @@ The syntax stage checks these constraints after the grammar.
 | Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
 | Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
-| Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
-| Condition of `@build` and `@unit.build` | A string literal has no insertion of a value (section 40.4) | `RCL1204`, at the opening quote |
+| `StaticString`: the path of an import, of a resource or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Directive `@nolint` | No two entries of one owner have the same rule and the same selector (section 40.6) | `RCL1201`, at the second symbol |
-| Reason of `@nolint` | The string is not blank and has no insertion of a value (section 40.6) | `RCL1202`, at the string, if it is blank; `RCL1204`, at the opening quote |
+| Reason of `@nolint` | The string is not blank (section 40.6) | `RCL1202`, at the string |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
 | Field of a record type | `?` and a default exclude each other | `RCL1203`, at the name of the field |
@@ -4728,7 +4727,6 @@ The syntax stage checks these constraints after the grammar.
 | Template | Exactly one body: `text`, `data` or `source` | `RCL1202`, at the name of the template, if it has none; `RCL1203`, at the name of the template, if it has more |
 | Section | Exactly one `text`; at most one `each`, `when` and `separator` | `RCL1202`, at the name of the section, if `text` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Test | Exactly one `template` and one `expect`; at most one `input` | `RCL1202`, at the name of the test, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
-| Path of an import, of a resource or of a template file; name of a test | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Dotted keys of one block, and of the prefix properties and the properties of one owner (section 39.12) | Keys with the same first part stand next to each other, and the first part is not also a key of the block that is written as an identifier | `RCL1201`: at the first part of a dotted key that another entry separates from the earlier ones; at the second of a key and a dotted key with the same first part |
 | `import` without `as` | The last part of the path, without `.rcl`, is an identifier and a name that a declaration can have | `RCL1202`, at the path |
 
