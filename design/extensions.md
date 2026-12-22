@@ -72,6 +72,7 @@ The contract of the operation is the module itself:
 |---|---|
 | Arguments, their types and defaults | The parameters of the module |
 | The primary argument | The `primary param` |
+| The contract keys `single`, `literal: command` and `utf8` | The marker of the parameter: the word `single`, `command` or `utf8` before its name |
 | Documentation | The documentation comments |
 | The output | `output` or `outputs` of the module |
 | Sinks | A parameter is a public sink. A secret of the module is a protected one |

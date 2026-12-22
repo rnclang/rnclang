@@ -55,7 +55,10 @@ cases:
             words: "tar --create --file $archive --label='nightly run' $paths"
             data: "é"
 
-        output: [shown.output.names, shown.output.words, shown.output.data]
+        outputs:
+            names: shown.output.names
+            words: shown.output.words
+            data: shown.output.data
       show.rcl: &show |
         primary param single names: list[string]
         param command words: list[string] = []
@@ -67,7 +70,7 @@ cases:
             data: hex.encode(data) if data != null else "none"
     world: []
     status: success
-    output: [["nginx"], ["tar", "--create", "--file", "my backup.tar", "--label=nightly run", "/etc", "/srv"], "c3a9"]
+    output: {names: ["nginx"], words: ["tar", "--create", "--file", "my backup.tar", "--label=nightly run", "/etc", "/srv"], data: "c3a9"}
     calls:
       - module: show.rcl
         args: {names: ["nginx"], words: ["tar", "--create", "--file", "my backup.tar", "--label=nightly run", "/etc", "/srv"], data: {"$bytes": "w6k="}}
@@ -83,11 +86,14 @@ cases:
             words: ["tar", "--create --file"]
             data: hex.decode("00ff")
 
-        output: [shown.output.names, shown.output.words, shown.output.data]
+        outputs:
+            names: shown.output.names
+            words: shown.output.words
+            data: shown.output.data
       show.rcl: *show
     world: []
     status: success
-    output: [["nginx", "curl"], ["tar", "--create --file"], "00ff"]
+    output: {names: ["nginx", "curl"], words: ["tar", "--create --file"], data: "00ff"}
     calls:
       - module: show.rcl
         args: {names: ["nginx", "curl"], words: ["tar", "--create --file"], data: {"$bytes": "AP8="}}
@@ -101,11 +107,14 @@ cases:
             words: ""
             data: null
 
-        output: [shown.output.names, shown.output.words, shown.output.data]
+        outputs:
+            names: shown.output.names
+            words: shown.output.words
+            data: shown.output.data
       show.rcl: *show
     world: []
     status: success
-    output: [[], [], "none"]
+    output: {names: [], words: [], data: "none"}
     calls:
       - module: show.rcl
         args: {names: [], words: [], data: null}

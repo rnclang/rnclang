@@ -342,7 +342,7 @@ params:
 - Each marker needs its type, so a parameter has at most one, and the grammar says so.
 - It holds for every module, not only for the operations of a package. A key in the manifest of a package would reach only those.
 
-Formatter: keeps the marker, with one space on each side.
+Formatter: keeps the marker, with one space between it and its neighbors on the line.
 
 Rejected spellings:
 

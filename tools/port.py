@@ -2423,6 +2423,10 @@ def edit_secrets(text, read):
                    "Without one: public |",
                    "| The class that the contract gives it with `sensitive` "
                    "([contracts/README.md](contracts/README.md)). Without one: public |")
+    # A parameter is a public sink with every marker (language.md, section 6.7).
+    text = replace(text, "| An argument of a module invocation | Public |",
+                   "| An argument of a module invocation, also the words of a command line for a "
+                   "parameter with the marker `command` (gdx.md, section 6.7) | Public |")
     text = replace(text, "| `description`; the name of a group; every policy; `concurrency`; `maxFailures` | Public |",
                    "| `title`; every policy; `concurrency`; `maxFailures` | Public |")
     text = replace(text, "| `output` and `outputs` of the entry scenario, if a command-line tool runs it | Public |",

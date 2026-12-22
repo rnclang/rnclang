@@ -40,7 +40,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - One space follows `not`. No space follows a unary `-`: `-1`.
 - No space stands after an opening bracket, before a closing bracket, before the opening bracket of a call, of an index, of type parameters and of type arguments, and on either side of a `.`. A list after a word, such as the primary argument in `exec ["ls"]`, follows the first rule.
 - Keep a parameter type only where the author wrote it. Write `param port = 8080` with one space on each side of `=`.
-- Keep the marker of a parameter where the author wrote it ([language.md](language.md), section 6.7). One space stands before and after it: `primary param single names: list[string]`. The formatter never adds, removes or moves a marker.
+- Keep the marker of a parameter where the author wrote it ([language.md](language.md), section 6.7). One space separates it from the word before it and from the name: `primary param single names: list[string]`. The formatter never adds, removes or moves a marker.
 - Keep the spelling of a map read. Both `labels.region` and `labels["region"]` keep their form.
 - No space stands before the `?` of a nullable type or of an optional field: `a?: string?`.
 - Inside a string literal nothing changes, also not in an insertion.

@@ -129,6 +129,17 @@ cases:
       site.rcl: *site
     ok: true
 
+  - name: a sensitive value in the command line of a parameter, also with expose
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        secret token: string
+
+        site "nginx", config: "listen 80;\n", validate: "check --token $(expose(token))"
+      site.rcl: *site
+    error: {code: RCL2401, at: "5:66"}
+
   # utf8 (section 12.9)
   - name: a value of another type for a parameter with utf8
     files:

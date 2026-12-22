@@ -383,6 +383,15 @@ cases:
         tag: [a]
     argv: ["--args-file=args.yaml"]
     args: {tag: [a]}
+  - name: a parameter with utf8 takes base64 from the argument file
+    source: |
+      param utf8 key: bytes
+    argsFile:
+      name: args.yaml
+      text: |
+        key: w6k=
+    argv: ["--args-file=args.yaml"]
+    args: {key: {"$bytes": "w6k="}}
   - name: one item for a parameter with single in the argument file
     source: |
       param single tag: list[string]
