@@ -84,7 +84,10 @@ cd ../grammar-study
 git checkout "$study" -- tools/grammar_study.py design/grammar-study
 python3 tools/grammar_study.py --measure
 ```
- The script has no random part: the corpus, the search and the order of the mutants are fixed, so there is no seed.
+
+The grammar of master is no longer the pinned grammar since #241, so on master `grammar_study.py` checks only the facts. A candidate that master adopts leaves `study.yaml`, and so do the runs of the probes on it. `results.json` and `report.md` stay the record of the measurement, and the commands above repeat it with the files of the study commit.
+
+The script has no random part: the corpus, the search and the order of the mutants are fixed, so there is no seed.
 
 ### 2.4. Bounds
 
@@ -182,7 +185,7 @@ Each candidate has its full difference, its measurements and its witnesses in [t
 
 ### 4.1. value-forms
 
-Name each value form of a property once. **Adopt.**
+Name each value form of a property once. **Adopt.** Adopted with #241.
 
 ```diff
  Each

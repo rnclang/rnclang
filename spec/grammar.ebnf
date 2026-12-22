@@ -183,7 +183,10 @@ CollectPart
     | "item" ":" Value
 
 Each
-    = "each" ":" ID ("," ID)? "in" Expr NL
+    = "each" ":" Iteration NL
+
+Iteration
+    = ID ("," ID)? "in" Expr
 
 MatchValue
     = "match" Expr NL IN Arm+ ElseArm? OUT
@@ -300,8 +303,8 @@ LinePart
     = ( "when" | "title" | "output" | "concurrency" | "maxFailures"
         | "sensitive" | ArgKey | PartKey
       ) ":" Expr
-    | "each" ":" ID ("," ID)? "in" Expr
-    | "notify" ":" (ID | "[" Names "]")
+    | "each" ":" Iteration
+    | "notify" ":" Handlers
 
 (* A dotted key: language.md, section 39.4. Its first part is an argument,
    or a structural property whose value is a block of fields. *)
@@ -320,7 +323,11 @@ Policy
     = "policy" ":" Fields
 
 Notify
-    = "notify" ":" (ID | "[" Names "]") NL
+    = "notify" ":" Handlers NL
+
+Handlers
+    = ID
+    | "[" Names "]"
 
 (* language.md, section 24.3 *)
 
@@ -421,7 +428,7 @@ NoLint
     = "@" "nolint" "(" Symbols ")" LintSelector? ":" (STR | RAW) NL
 
 LintSelector
-    = "[" ID ("." ID)* "]"
+    = "[" QName "]"
 
 Symbols
     = Symbol ("," Symbol)* ","?
@@ -438,16 +445,16 @@ Symbol
 Prefix
     = GroupPrefix
     | "@" "[" ("args" | "using") "]" ":" Fields
-    | "@" "[" "notify" "]" ":" (ID | "[" Names "]") NL
+    | "@" "[" "notify" "]" ":" Handlers NL
     | "@" "[" "sensitive" "]" ":" Expr NL
     | "@" "[" (PrefixKey ("." ID)* | ("outputs" | "args" | "using") ("." ID)+) "]" ":" Value
 
 GroupPrefix
     = "@" "[" ("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL
-    | "@" "[" "each" "]" ":" ID ("," ID)? "in" Expr NL
+    | "@" "[" "each" "]" ":" Iteration NL
     | "@" "[" ("policy" | "outputs") "]" ":" Fields
     | "@" "[" "policy" ("." ID)+ "]" ":" Value
-    | "@" "[" "output" "]" ":" (Type "=")? Value
+    | "@" "[" "output" "]" ":" TypedValue
     | "@" "[" ("on" "failure" | "always") "]" ":" Suite
 
 
@@ -487,8 +494,11 @@ Title
     = "title" ":" Expr NL
 
 Output
-    = "output" ":" (Type "=")? Value
+    = "output" ":" TypedValue
     | "outputs" ":" Fields
+
+TypedValue
+    = (Type "=")? Value
 
 
 (* Expressions and pipelines: language.md, chapters 8 and 9 *)

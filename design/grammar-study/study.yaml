@@ -362,77 +362,6 @@ facts:
     readings: 1
 
 candidates:
-  - id: value-forms
-    question: 1
-    title: Name each value form of a property once.
-    advice: adopt
-    search:
-      - roots: {File: 7, Expr: 4}
-      - {roots: {Prefix: 10}, as: File, after: [ID, NL, EOF]}
-    edits:
-      - old: |-
-          Each
-              = "each" ":" ID ("," ID)? "in" Expr NL
-        new: |-
-          Each
-              = "each" ":" Iteration NL
-
-          Iteration
-              = ID ("," ID)? "in" Expr
-      - old: |-
-          | "each" ":" ID ("," ID)? "in" Expr
-              | "notify" ":" (ID | "[" Names "]")
-        new: |-
-          | "each" ":" Iteration
-              | "notify" ":" Handlers
-      - old: |-
-          Notify
-              = "notify" ":" (ID | "[" Names "]") NL
-        new: |-
-          Notify
-              = "notify" ":" Handlers NL
-
-          Handlers
-              = ID
-              | "[" Names "]"
-      - old: '"@" "[" "notify" "]" ":" (ID | "[" Names "]") NL'
-        new: '"@" "[" "notify" "]" ":" Handlers NL'
-      - old: '"@" "[" "each" "]" ":" ID ("," ID)? "in" Expr NL'
-        new: '"@" "[" "each" "]" ":" Iteration NL'
-      - old: '"@" "[" "output" "]" ":" (Type "=")? Value'
-        new: '"@" "[" "output" "]" ":" TypedValue'
-      - old: |-
-          Output
-              = "output" ":" (Type "=")? Value
-              | "outputs" ":" Fields
-        new: |-
-          Output
-              = "output" ":" TypedValue
-              | "outputs" ":" Fields
-
-          TypedValue
-              = (Type "=")? Value
-      - old: |-
-          LintSelector
-              = "[" ID ("." ID)* "]"
-        new: |-
-          LintSelector
-              = "[" QName "]"
-    witnesses:
-      - source: |
-          exec "echo $name", each: j, other in others, notify: [restart, reload], when: j > 0
-        before: 1
-        after: 1
-      - source: |
-          @nolint(hardcoded-path)[env.PATH]: "Vendor path"
-          @[each]: i, name in names
-          @[notify]: [restart, reload]
-          @[output]: string = result.text
-          exec "echo $name", notify: restart
-        before: 1
-        after: 1
-        note: Every changed production, with the same reading
-
   - id: static-string
     question: 2
     title: One production for a string literal that inserts no value.
@@ -1156,7 +1085,6 @@ probes:
         before: 1
         after: 0
     with:
-      - value-forms
       - static-string
       - word-lists
       - candidate: prefix-key
@@ -1230,7 +1158,7 @@ probes:
           deploy unless (x)
         before: 1
         after: 2
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: generic-head
     title: Type arguments on the head of an invocation.
@@ -1252,7 +1180,7 @@ probes:
           decode[Config] text
         before: 0
         after: 1
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: call-of-value
     title: A call of a value, such as an element of a list.
@@ -1263,7 +1191,7 @@ probes:
     witnesses:
       - {root: Expr, source: 'f[T](x)', before: 1, after: 2, note: 'A generic call, or an index and a call'}
       - {root: Expr, source: 'handlers[0](x)', before: 0, after: 1}
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: word-operator
     title: A new operator that is a word, `matches`, without a reserved word.
@@ -1288,7 +1216,7 @@ probes:
     before_witnesses:
       - {root: Expr, source: 'name matches pattern', before: 0, after: 1}
       - {root: Expr, source: 'f(a, matches: b)', before: 1, after: 1}
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: case-guard
     title: A guard after the patterns of a case.
@@ -1317,7 +1245,7 @@ probes:
                   else: "dnf"
         before: 0
         after: 1
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: build-pair
     title: Two selectors of a build condition.
@@ -1335,7 +1263,6 @@ probes:
         before: 0
         after: 1
     with:
-      - value-forms
       - static-string
       - word-lists
       - prefix-key
@@ -1364,7 +1291,6 @@ probes:
         before: 0
         after: 1
     with:
-      - value-forms
       - static-string
       - word-lists
       - prefix-key
@@ -1383,7 +1309,6 @@ probes:
         before: 0
         after: 1
     with:
-      - value-forms
       - static-string
       - word-lists
       - prefix-key
@@ -1406,14 +1331,6 @@ probes:
         before: 0
         after: 1
     with:
-      - candidate: value-forms
-        edits:
-          - old: |-
-              LintSelector
-                  = "[" QName "]"
-            new: |-
-              LintSelector
-                  = "[" ID ("." (ID | STR | RAW))* "]"
       - static-string
       - word-lists
       - prefix-key
@@ -1435,7 +1352,7 @@ probes:
         before: 1
         after: 2
         note: The argument `rescue` with a block of fields, or the steps of the hook
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: hook-on-event
     title: A new hook with two words, `on success`.
@@ -1452,7 +1369,7 @@ probes:
         before: 0
         after: 1
         note: The second word decides, so the argument `on` keeps its reading and no word is reserved
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: typed-literal
     title: 'A typed record on one line, `Server {host: "db"}`.' 
@@ -1489,4 +1406,4 @@ probes:
           deploy Server {host: "db"}: release: tag
         before: 0
         after: 1
-    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
+    with: [static-string, word-lists, prefix-key, generic-directive, defaults-args]
