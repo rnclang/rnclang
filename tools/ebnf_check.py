@@ -9,13 +9,16 @@ parses every production and fails if
   makes (the comment "(* scanner: ... *)");
 - a production cannot be reached from the roots (the comment
   "(* roots: ... *)");
-- a reachable production cannot derive finite input.
+- a reachable production cannot derive finite input;
+- a repeated operand can derive empty input.
 
 The productivity check handles exact finite exclusions, exclusions from an
 infinite language proved by repetition, and exclusions from the broad scanner
 character classes by at most 4096 strings in total. Other exclusions,
 including recursion-derived infinite languages, fail explicitly.
 For example, `A = "x" A` reports `A -> A` because it has no finite base.
+Nullability is solved by dependency component. An exclusion cycle that makes
+nullability indeterminate fails explicitly.
 
 Usage: ebnf_check.py [grammar] | --self-test
 """
@@ -313,6 +316,156 @@ def unproductive_chain(name, expressions, possible, nonempty, infinite, scanner)
             return " -> ".join(path)
 
 
+def nullable(node, nullable_names):
+    """Whether an expression can derive empty input from known nullable names."""
+    if node.kind == "name":
+        return node.value in nullable_names
+    if node.kind == "literal":
+        return node.value == ""
+    if node.kind in ("code", "range"):
+        return False
+    if node.kind == "alt":
+        return any(nullable(child, nullable_names) for child in node.children)
+    if node.kind == "seq":
+        return all(nullable(child, nullable_names) for child in node.children)
+    if node.kind in ("opt", "star"):
+        return True
+    if node.kind == "plus":
+        return nullable(node.children[0], nullable_names)
+    if node.kind == "minus":
+        return (nullable(node.children[0], nullable_names)
+                and not nullable(node.children[1], nullable_names))
+    raise GrammarError(f"line {node.line}: unsupported expression {node.kind}")
+
+
+def nullable_dependencies(node, negative=False):
+    """Yield named dependencies and whether exclusion reverses their sense."""
+    if node.kind == "name":
+        yield node.value, negative
+    elif node.kind in ("opt", "star"):
+        return
+    elif node.kind == "minus":
+        yield from nullable_dependencies(node.children[0], negative)
+        yield from nullable_dependencies(node.children[1], not negative)
+    else:
+        for child in node.children:
+            yield from nullable_dependencies(child, negative)
+
+
+def find_nullable_analysis(expressions):
+    """Solve nullable names by dependency component, rejecting negative cycles."""
+    graph = {name: [(target, negative) for target, negative
+                    in nullable_dependencies(expression) if target in expressions]
+             for name, expression in expressions.items()}
+    next_index = 0
+    index = {}
+    low = {}
+    stack = []
+    on_stack = set()
+    components = []
+
+    def visit(name):
+        nonlocal next_index
+        index[name] = low[name] = next_index
+        next_index += 1
+        stack.append(name)
+        on_stack.add(name)
+        for target, _ in graph[name]:
+            if target not in index:
+                visit(target)
+                low[name] = min(low[name], low[target])
+            elif target in on_stack:
+                low[name] = min(low[name], index[target])
+        if low[name] == index[name]:
+            component = set()
+            while True:
+                member = stack.pop()
+                on_stack.remove(member)
+                component.add(member)
+                if member == name:
+                    break
+            components.append(component)
+
+    for name in sorted(expressions):
+        if name not in index:
+            visit(name)
+    owner = {name: number for number, component in enumerate(components)
+             for name in component}
+    bad = {number for number, component in enumerate(components)
+           if any(negative and owner[target] == number
+                  for name in component for target, negative in graph[name])}
+    found = set()
+    solved = set()
+
+    def solve(number):
+        if number in solved:
+            return
+        component = components[number]
+        for name in sorted(component):
+            for target, _ in graph[name]:
+                if owner[target] != number:
+                    solve(owner[target])
+        if number not in bad:
+            changed = True
+            while changed:
+                before = len(found)
+                for name in sorted(component):
+                    if nullable(expressions[name], found):
+                        found.add(name)
+                changed = len(found) != before
+        solved.add(number)
+
+    for number in range(len(components)):
+        solve(number)
+    return found, {name for number in bad for name in components[number]}
+
+
+def nullable_reason(node, names, expressions, seen=frozenset()):
+    """Explain one short derivation of empty input."""
+    if not nullable(node, names):
+        return None
+    if node.kind == "name":
+        if node.value in seen or node.value not in expressions:
+            return None
+        reason = nullable_reason(expressions[node.value], names, expressions,
+                                 seen | {node.value})
+        return None if reason is None else f"{node.value} -> {reason}"
+    if node.kind == "literal":
+        return "empty literal"
+    if node.kind == "opt":
+        return "optional term"
+    if node.kind == "star":
+        return "zero repetitions"
+    if node.kind == "plus":
+        return nullable_reason(node.children[0], names, expressions, seen)
+    if node.kind == "alt":
+        reasons = [nullable_reason(child, names, expressions, seen)
+                   for child in node.children if nullable(child, names)]
+        return min((reason for reason in reasons if reason is not None),
+                   key=len, default=None)
+    if node.kind == "seq":
+        reasons = [nullable_reason(child, names, expressions, seen)
+                   for child in node.children]
+        return None if None in reasons else " and ".join(reasons)
+    if node.kind == "minus":
+        reason = nullable_reason(node.children[0], names, expressions, seen)
+        return None if reason is None else f"{reason} survives exclusion"
+    return None
+
+
+def nullable_repetitions(name, node, names, expressions):
+    """Report repetitions whose operand can consume no input."""
+    errors = []
+    if node.kind in ("star", "plus") and nullable(node.children[0], names):
+        reason = nullable_reason(node.children[0], names, expressions)
+        symbol = "*" if node.kind == "star" else "+"
+        errors.append(f"line {node.line}: {name} repeats a nullable term with {symbol} "
+                      f"({reason or 'empty derivation'})")
+    for child in node.children:
+        errors.extend(nullable_repetitions(name, child, names, expressions))
+    return errors
+
+
 def unsupported_exclusions(node, definitions, scanner, productive, nonempty, infinite):
     """Find exclusions whose remaining language cannot be proved here."""
     errors = []
@@ -380,6 +533,7 @@ def check(text):
         errors.append(f"the scanner token {name} is not used")
 
     expressions = {name: expression for name, _, _, expression in productions}
+    nullable_names, negative_cycles = find_nullable_analysis(expressions)
     productive = set(scanner)
     nonempty = set(scanner)
     infinite = set()
@@ -411,8 +565,11 @@ def check(text):
                                        possible_nonempty, possible_infinite, scanner)
             errors.append(f"line {line}: {name} cannot derive finite input ({chain})")
         if name in reached:
+            if name in negative_cycles:
+                errors.append(f"line {line}: {name} has an unresolved nullable exclusion cycle")
             errors.extend(unsupported_exclusions(expression, expressions, scanner,
                                                  productive, nonempty, infinite))
+            errors.extend(nullable_repetitions(name, expression, nullable_names, expressions))
     return errors
 
 
@@ -456,7 +613,27 @@ def self_test():
         if len(found) != len(expected) or any(
                 expected_part not in error for expected_part, error in zip(expected, found)):
             raise AssertionError(f"expected {expected!r}, got {found}: {source}")
-    print(f"{len(cases) + len(broad_cases) + 1} productivity fixtures passed",
+    repetition_cases = (
+        ('A = ("x"?)*\n', ("A repeats a nullable term with * (optional term)",)),
+        ('A = B+\nB = "x"?\n', ("A repeats a nullable term with + (B -> optional term)",)),
+        ('A = B*\nB = C\nC = "" | "x"\n',
+         ("A repeats a nullable term with * (B -> C -> empty literal)",)),
+        ('A = (("x"?)*)+\n', ("A repeats a nullable term with + (zero repetitions)",
+                              "A repeats a nullable term with * (optional term)")),
+        ('A = ("x"? "y")*\n', ()),
+        ('A = "x"*\n', ()),
+        ('A = B?\nB = "x"\n', ()),
+        ('A = ("" - B)*\nB = "x"\n',
+         ("A repeats a nullable term with * (empty literal survives exclusion)",)),
+        ('A = (\n  "x"?\n)*\n', ("line 5: A repeats a nullable term with * (optional term)",)),
+    )
+    for source, expected in repetition_cases:
+        found = errors(source)
+        if len(found) != len(expected) or any(
+                expected_part not in error for expected_part, error in zip(expected, found)):
+            raise AssertionError(f"expected {expected!r}, got {found}: {source}")
+    print(f"{len(cases) + len(broad_cases) + 1} productivity and "
+          f"{len(repetition_cases)} nullable fixtures passed",
           file=sys.stderr)
 
 
