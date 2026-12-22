@@ -12,11 +12,16 @@ For a run case it also checks the status, the keys of the entries of
 "inventory", "args" and "status". The files of std/ of a check or run case have paths of a
 package below std/, and an error in one of them names it. In a run or evaluate
 case, a list that a scenario publishes as its output without a written type has
-elements with a common type (case_outputs.py).
+elements with a common type (case_outputs.py). The values of "args", "output",
+"world" and "calls" are in the notation of spec/values.md, section 16, and a
+bytes value is {$bytes: ...} with canonical base64 (conformance/README.md,
+section "Files").
 
 Usage: check_cases.py [root]
 """
 
+import base64
+import binascii
 import re
 import sys
 from pathlib import Path
@@ -178,6 +183,68 @@ def check_lint(case):
 TOOL_STATUS = {0, 2}
 
 
+# The markers of the notation of values (spec/values.md, section 16).
+MARKERS = {"$int", "$float", "$duration", "$datetime", "$bytes", "$map", "$missing",
+           "$redacted", "$unknown", "$stream"}
+
+
+def canonical_base64(text):
+    """Whether text is the base64 of RFC 4648, section 4, of its bytes: the
+    standard alphabet, with padding, and nothing else."""
+    try:
+        return base64.b64encode(base64.b64decode(text, validate=True)).decode() == text
+    except (binascii.Error, ValueError):
+        return False
+
+
+def value_errors(value, where):
+    """Return the errors of a value in the notation of values.md, section 16.
+    A marker is the only key of its object, a field that starts with $ is
+    written with $$, and bytes are {$bytes: ...} with canonical base64."""
+    if isinstance(value, (bytes, bytearray)):
+        return [f"{where}: a YAML binary value is not part of the notation; bytes are {{$bytes: ...}}"]
+    if isinstance(value, list):
+        return [e for i, item in enumerate(value) for e in value_errors(item, f"{where}[{i}]")]
+    if not isinstance(value, dict):
+        return []
+    marks = [k for k in value if isinstance(k, str) and k.startswith("$") and not k.startswith("$$")]
+    if not marks:
+        return [e for k, v in value.items() for e in value_errors(v, f"{where}.{k}")]
+    if len(value) != 1 or marks[0] not in MARKERS:
+        return [f"{where}: {', '.join(marks)} is not a marker of values.md, section 16: a marker is "
+                "the only key of its object, and a field that starts with $ is written with $$"]
+    mark, inner = marks[0], value[marks[0]]
+    if mark == "$bytes" and not (isinstance(inner, str) and canonical_base64(inner)):
+        return [f"{where}: $bytes holds the base64 of RFC 4648, section 4, with padding, not {inner!r}"]
+    if mark == "$map":
+        if not isinstance(inner, dict):
+            return [f"{where}: $map holds a mapping"]
+        return [e for k, v in inner.items() for e in value_errors(v, f"{where}[{k!r}]")]
+    if mark in ("$missing", "$redacted", "$unknown") and inner is not True:
+        return [f"{where}: {mark} holds true"]
+    if mark == "$stream" and not isinstance(inner, dict):
+        return [f"{where}: $stream holds a mapping"]
+    if mark in ("$int", "$float", "$duration", "$datetime") and not isinstance(inner, str):
+        return [f"{where}: {mark} holds a text"]
+    return []
+
+
+# A parameter of the type bytes in the source of a case.
+BYTES_PARAM = re.compile(r"^param (?:utf8 )?(\w+): bytes\??(?:\s|=|$)", re.MULTILINE)
+
+
+def bytes_arg_errors(case):
+    """Return the errors of the supplied arguments of the parameters of the
+    type bytes: a string is never bytes there, also with the marker utf8
+    (language.md, section 6.7)."""
+    args = case.get("args")
+    source = case.get("source")
+    if not isinstance(args, dict) or not isinstance(source, str):
+        return []
+    return [f"args.{name}: the parameter has the type bytes, so its argument is {{$bytes: ...}}, not a string"
+            for name in BYTES_PARAM.findall(source) if isinstance(args.get(name), str)]
+
+
 def check_run(case, codes):
     """Return the errors of the keys that only a run case has."""
     errors = []
@@ -198,6 +265,12 @@ def check_run(case, codes):
         failure = entry.get("failure")
         if failure is not None and (not isinstance(failure, dict) or failure.get("code") not in codes):
             errors.append(f"world entry {number}: the failure has no code of spec/diagnostics.yaml")
+        for key in ("args", "result"):
+            errors += value_errors(entry.get(key), f"world entry {number}: {key}")
+        result = entry.get("result")
+        if entry["operation"] == "fs.bytes" and isinstance(result, dict) and "output" in result:
+            if not (isinstance(result["output"], dict) and set(result["output"]) in ({"$bytes"}, {"$redacted"})):
+                errors.append(f"world entry {number}: the output of fs.bytes is bytes, {{$bytes: ...}}")
     errors += machine_errors(case.get("machines", {}), codes)
     calls = case.get("calls", [])
     if not isinstance(calls, list):
@@ -290,6 +363,7 @@ def call_errors(calls, label, dry_run=False):
         else:
             for key in sorted(entry.keys() - keys):
                 errors.append(f"{where}: unknown key {key}")
+            errors += value_errors(entry.get("args"), f"{where}: args")
     return errors
 
 
@@ -507,6 +581,10 @@ def check_case(stage, case, codes):
         errors.extend(check_run(case, codes))
     if stage in ("evaluate", "run"):
         errors.extend(output_errors(case))
+    if stage in ("evaluate", "run", "tool"):
+        for key in ("args", "output"):
+            errors.extend(value_errors(case.get(key), key))
+        errors.extend(bytes_arg_errors(case))
     if stage in ("check", "run"):
         errors.extend(std_errors(case))
     if stage in ("check", "evaluate", "run", "lint"):

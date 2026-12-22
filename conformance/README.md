@@ -27,6 +27,21 @@ A file is YAML 1.2 with one mapping. Its only key is `cases`, a list. Read it
 with a parser that keeps strings as they are: the sources contain tabs,
 trailing spaces and carriage returns, written with escapes.
 
+Arguments, results and outputs are values in the notation of
+values.md, section 16. A value of the type `bytes` is
+`{$bytes: "..."}` with the base64 of RFC 4648, section 4: the standard
+alphabet, with padding, and no other characters. Each sequence of bytes has
+exactly one such text. A YAML value with the tag `!!binary` is not part of the
+notation.
+
+A string stands for its UTF-8 bytes only where the value is a stream, which an
+operation reads as bytes: `stdin` and `content` of the operations of `host`,
+`body` of a network operation, and `content` of the result of `fs.open`. There
+`"abc"` and `{$bytes: "YWJj"}` are the same value, and a harness compares the
+bytes. Everywhere else a string is a string: an argument, a result or an output
+of the type `bytes` is written with `$bytes`, and a string is never equal to
+bytes.
+
 ## Cases of the `syntax` stage
 
 | Key | Meaning |
@@ -133,7 +148,7 @@ Rules:
 - A composed operation, such as `facts` or `package`, has one entry in `calls`. The calls of `host` that it makes are answered by entries of `world` and are not listed in `calls`. Its failure has the position of the invocation, without `file` and `frames` (language.md, section 13.16).
 - An invocation of `sh` is an `exec` (operations.md, section 3.7). In `world` and in `calls` it is an entry of `exec`, with the `cmd` and the `env` of that section. A command line is the list of its words.
 - A `probe` also uses `exec` in `world` and `calls`. The engine accepts every exit code and computes `ok` (operations.md, section 3.8).
-- A process receives `stdin` as bytes. The case uses `$bytes` for binary input and may write UTF-8 input as a string.
+- A process receives `stdin` as bytes. The case writes UTF-8 input as a string or with `$bytes`, and other input with `$bytes` (section "Files").
 - The path checks of `creates` and `removes` use `fs.stat` in `world`. The checks are absent from `calls`, even when they skip the process.
 - The `duration` of a result is never part of a case.
 - A stream (network.md, section 10) is read by the operation that takes it. If its file is on the machine of that operation, the argument of `world` is `{$stream: {file: …}}` and the machine reads the file itself. Otherwise the engine reads the stream through `fs.open` of the machine of the file, and the argument is the content that it read. `fs.stream` itself makes no call of `host`; its entry in `calls` has no `machine` when its session is not open yet.
