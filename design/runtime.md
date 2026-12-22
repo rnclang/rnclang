@@ -127,7 +127,12 @@ An operation implements one interface: perform, with a context and bound argumen
 
 The facts that the engine needs about an operation come from a constant next to its code, and that constant is generated from the contract file: the argument names, which sinks are protected, the capabilities, the value of `changed` after a success, whether it is safe to repeat. The engine has no list of operation names.
 
-`sh` and `probe` are not operations of the runtime. The checker turns both into `exec`.
+`sh` and `probe` are forms of `exec`: their contracts have the key `formOf` (`spec/contracts/README.md`). They reach the runtime in two ways.
+
+- `sh` is no operation of the runtime. The checker turns it into the `exec` of `operations.md`, section 3.7, and the plan holds that `exec`. The runtime has no symbol for `sh`.
+- `probe` has an operation of its own in the runtime, `rcl_op_probe` (rnclang/runtime#133). A plain `exec` cannot accept every exit code, and its result has no field `ok`, so the checker cannot turn a probe into one. The plan keeps the operation `core/exec` with a field that names the form, `probe` (rnclang/runcil#328). The generator calls `rcl_op_probe` for that form; `abi.json` lists the symbol as `core/probe`. The operation performs the `exec` with `readOnly: true`, accepts every exit code, and adds `ok` by `operations.md`, section 3.8.
+
+Events name a form by the operation of its `formOf`. The constant of `rcl_op_probe` carries `exec` from its contract, so the `started` and `finished` events of a probe name the operation `exec`, as the `world` and the `calls` of a run case do (`conformance/README.md`).
 
 ### 3.4. The record of a run
 
