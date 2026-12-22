@@ -4858,7 +4858,7 @@ A file can be empty after selection, as a file without steps can: it does nothin
 exec "vendor-tool"
 ```
 
-A linter reports advice, the codes `RCL7xxx` of [diagnostics.yaml](diagnostics.yaml). Each piece of advice comes from one lint rule and is about one owner: about the owner as a whole, or about one of its properties. `@nolint` keeps the advice of the rules that it names from being reported, and its reason says why. The rule names of the examples in this chapter stand for registered rules.
+A linter reports advice, the codes `RCL7xxx` of [diagnostics.yaml](diagnostics.yaml). Each piece of advice comes from one lint rule and is about one owner: about the owner as a whole, or about one of its properties. `@nolint` keeps the advice of the rules that it names from being reported, and its reason says why. The rule names of the examples in this section stand for registered rules. Section 40.7 lists the rules of this part.
 
 A lint rule has a name and a code, and diagnostics.yaml registers both: an advice code has the key `rule` with the name of its rule. A name is a symbol whose identifiers hold only lowercase letters and digits, such as `exec-prefer-native`, and it is unique. `all` is no name, and neither is a code: `@nolint(RCL7016)` names no rule. A rule needs either the syntax or the check, and a rule that needs the check runs only when the check passes. A tool can give a rule a level: `off`, `advice`, the default, or `error`. A level changes how advice is reported, and not what a directive matches.
 
@@ -4898,6 +4898,30 @@ After the rules have run, an entry that matched no advice is reported as the adv
 A comment never suppresses advice. `#@no-lint rule`, `#@no-lint-next-line rule`, a pair of comments around a block and `# lint: allow RCL7016` are ordinary comments (section 3.4), and a comment that starts with `##` stays documentation. No directive suppresses advice for a line, a range of lines or a file.
 
 The reason is for the readers of the source. It is in neither the help of a program, the progress, the events nor the plan.
+
+## 40.7. The lint rules
+
+Each rule of this part gives the advice of one code of [diagnostics.yaml](diagnostics.yaml), at the position that the file gives. The last column says what the advice is about: the owner as a whole, or one of its properties, by its path (section 40.6). A rule that needs the syntax reads the tree alone. A rule that needs the check also uses the names, types and contracts that the check resolved. No rule changes what the check accepts or what a run does.
+
+| Code | Rule | Needs | Advice | About |
+|---|---|---|---|---|
+| `RCL7001` | `missing-title` | Check | An invocation of an operation that can change a machine has no `title`. An operation can change a machine if its contract gives `changed` other than `false`, unless it is a process with `readOnly: true`, also through `exec.read` or as `probe` | The invocation |
+| `RCL7002` | `shell-in-exec` | Syntax | The command of `exec` is a list literal or a command line whose first word is `sh` or `bash`, or a path that ends in `/sh` or `/bash`, and whose second word is `-c`. `sh` runs a script (section 12.11) | The invocation |
+| `RCL7003` | `needless-shell` | Syntax | The script of `sh` is a literal that uses nothing of a shell. After its escapes, outside quotes it holds only letters, digits, spaces, insertions and the characters `-` `_` `.` `/` `:` `,` `+` `@` `%` `=`; between `"` it holds no `$`, `` ` `` or `\`; its quotes are closed; and its first word has no `=` and is no reserved word, special built-in or intrinsic utility of the POSIX shell, such as `cd`, `export` or `if`. `exec` runs the same program with the same text as a command line | The invocation |
+| `RCL7004` | `process-for-operation` | Syntax | The first word of the command of `exec`, or of the script of `sh`, names a program that does the work of an operation: `systemctl`, `apt`, `apt-get`, `dnf`, `yum`, `apk`, `zypper`, `mkdir`, `chown`, `chmod`, `ln`, `rm`, `useradd` or `usermod`, also as the last part of a path; `curl` with a word `-o` or `--output`; `sed` with a word that starts with `-i` or is `--in-place`; or, in a script, `echo` or `printf` with `>>` outside quotes | The invocation |
+| `RCL7005` | `unused` | Check | Nothing in its file uses a binding of a `values` block, the name that `as` gives a result, or the alias of an import: no expression reads it, no type names it, and no head starts with it | The binding, the invocation or the import |
+| `RCL7006` | `ignored-failure` | Check | An operation, a module invocation or a group has the policy `allowFail` with a value other than the constant `false`, and it has no name after `as`, or nothing reads that name | `policy.allowFail` |
+| `RCL7007` | `exposed-secret` | Check | A call of `expose` gives a sensitive value to an exposing sink: an argument of a process or an insertion of a script (section 24.4). `stdin`, `env` or a file keep the value out of the list of processes | The property whose value holds the call |
+| `RCL7008` | `untrimmed-stdout` | Check | An operand of `==` or `!=` reads the field `stdout` of the result of a process. The field `text` is `stdout` without white space at its end | The property whose value holds the comparison, or the owner |
+| `RCL7009` | `short-form` | Check | A short form fits that the formatter cannot choose (sections 39.5, 39.6 and 39.8). S6: three or more steps in a row of one block invoke the same operation and give one argument equal constant values, which `defaults` can give. S7: the value of an argument with `single: true` is a list literal with one element. S9: `x.output.name` reads a field `name` that is not a field of the result `x` | S6: the argument of the first of the steps. S7: the argument. S9: the property whose value holds the read, or the owner |
+| `RCL7010` | `constant-guard` | Check | The guard of a step is a constant expression (section 8.10) | `when` |
+| `RCL7011` | `attempts-without-delay` | Syntax | The policy `attempts` of an operation is an integer literal above 1, and the operation has no `delay`: it gives none, and no `defaults` of its scope gives one | `policy.attempts` |
+| `RCL7012` | `local-in-group` | Check | The head of an invocation starts with the session `local`, and the invocation is a step of a group that has `on` (chapter 25), at any depth | The invocation |
+| `RCL7013` | `camel-case` | Syntax | The name of a parameter, a value, a result, an import, a variable of `each`, a template or a handler has a `_` or starts with an uppercase letter, or the name of a type has a `_` or starts with a lowercase letter. The fields of a record type are left out, because they often follow the keys of a document | The declaration, or the step whose `as` or `each` gives the name |
+| `RCL7014` | `deprecated` | Check | An invocation names an operation, or binds an argument, that its contract marks with `deprecated: true` ([contracts/README.md](contracts/README.md)) | The invocation, or the argument |
+| `RCL7015` | `unconditional-process` | Check | A process that can change a machine, as for `RCL7001`, has no `creates`, no `removes`, no guard and no policy `changedWhen`, also not from `defaults`. Every run performs it and reports a change | The invocation |
+
+`RCL7015` is about a step that says nothing about a second run. `creates`, `removes` and a guard can leave the process out. `changedWhen` cannot: the process runs every time, and with it the author says when the process changed something. The rule accepts it all the same, because many programs find out by themselves whether there is work. Whether another try is safe is a different question, and there `changedWhen` does not count ([execution.md](execution.md), section 3.2).
 
 ---
 

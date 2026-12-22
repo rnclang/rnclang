@@ -55,7 +55,7 @@ STAGES = {
         "error": set(),
     },
     "lint": {
-        "case": {"name", "source", "files", "target", "rules", "advice", "error"},
+        "case": {"name", "source", "files", "target", "contracts", "rules", "advice", "error"},
         "error": {"code", "at", "file"},
     },
 }
@@ -118,7 +118,13 @@ def check_lint(case):
         if not isinstance(name, str) or not RULE.fullmatch(name) or name == "all":
             errors.append(f"rules: {name!r} is not a name of a lint rule")
         elif name in REGISTERED:
-            errors.append(f"rules: {name} is a rule of spec/diagnostics.yaml")
+            # A registered rule runs as language.md, section 40.7, defines
+            # it. The case gives only its level.
+            if not isinstance(rule, dict) or set(rule) - {"level"}:
+                errors.append(f"rules.{name}: a registered rule has only a level")
+            elif rule.get("level", "advice") not in LEVELS:
+                errors.append(f"rules.{name}: level must be one of {sorted(LEVELS)}")
+            continue
         if not isinstance(rule, dict) or not isinstance(rule.get("reports"), list):
             errors.append(f"rules.{name}: a mapping with a list reports is expected")
             continue
@@ -135,14 +141,20 @@ def check_lint(case):
     advice = case.get("advice", [])
     if not isinstance(advice, list):
         return errors + ["advice must be a list"]
+    # The rules that run: those that the case names with a level other than
+    # off, and unused-nolint unless the case names it.
+    running = {name for name, rule in rules.items()
+               if not isinstance(rule, dict) or rule.get("level", "advice") != "off"}
+    if "unused-nolint" not in rules:
+        running.add("unused-nolint")
     previous = (0, 0)
     for number, entry in enumerate(advice, 1):
         if (not isinstance(entry, dict) or set(entry) != {"rule", "at"}
                 or not isinstance(entry["rule"], str) or not in_source(main, entry["at"])):
             errors.append(f"advice {number}: a mapping with a rule and a position of main.rcl is expected")
             continue
-        if entry["rule"] not in rules and entry["rule"] not in REGISTERED:
-            errors.append(f"advice {number}: the rule {entry['rule']} is neither a rule of the case nor registered")
+        if entry["rule"] not in running:
+            errors.append(f"advice {number}: the rule {entry['rule']} does not run in the case")
         position = tuple(int(n) for n in entry["at"].split(":"))
         if position < previous:
             errors.append(f"advice {number}: not in the order of positions")

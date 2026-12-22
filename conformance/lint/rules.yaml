@@ -1,0 +1,462 @@
+# The lint rules of language.md, section 40.7. A case runs the registered
+# rules that it names, and no other rule but unused-nolint (README.md, cases
+# of the lint stage). Each rule has a case that reports its advice and one
+# that does not.
+cases:
+  - name: a step that can change a machine without a title
+    source: |
+      exec "make install"
+      directory "/opt/app"
+    rules:
+      missing-title: {}
+    advice:
+      - {rule: missing-title, at: "1:1"}
+      - {rule: missing-title, at: "2:1"}
+  - name: a title, a read-only process and an operation that changes nothing
+    source: |
+      exec "make install", title: "Install the application"
+      exec.read "git status"
+      probe "test -d /opt/app"
+      message "done"
+    rules:
+      missing-title: {}
+    advice: []
+
+  - name: exec that runs a shell with -c
+    source: |
+      exec ["sh", "-c", "make && make install"]
+      exec "bash -c 'make install'"
+      exec ["/bin/sh", "-c", "make"]
+    rules:
+      shell-in-exec: {}
+    advice:
+      - {rule: shell-in-exec, at: "1:1"}
+      - {rule: shell-in-exec, at: "2:1"}
+      - {rule: shell-in-exec, at: "3:1"}
+  - name: a shell without -c and a script of sh
+    source: |
+      exec ["sh", "./configure"]
+      exec "bash --version"
+      sh "make && make install"
+    rules:
+      shell-in-exec: {}
+    advice: []
+
+  - name: scripts that use nothing of a shell
+    source: |
+      param unit: string
+
+      sh "systemctl restart $unit"
+      sh "make --jobs=4 'install docs'"
+    rules:
+      needless-shell: {}
+    advice:
+      - {rule: needless-shell, at: "3:1"}
+      - {rule: needless-shell, at: "4:1"}
+  - name: scripts that need a shell
+    source: |
+      sh "make && make install"
+      sh "cd /opt/app"
+      sh "rm /tmp/*.log"
+      sh "echo $$HOME"
+      sh "LANG=C make"
+    rules:
+      needless-shell: {}
+    advice: []
+
+  - name: processes that do the work of an operation
+    source: |
+      exec "mkdir -p /opt/app"
+      exec ["/usr/bin/systemctl", "restart", "nginx"]
+      exec "curl -sS -o /tmp/app.tgz https://example.com/app.tgz"
+      exec "sed -i.bak s/8080/9090/ /etc/app.conf"
+      sh "echo 'port = 9090' >> /etc/app.conf"
+    rules:
+      process-for-operation: {}
+    advice:
+      - {rule: process-for-operation, at: "1:1"}
+      - {rule: process-for-operation, at: "2:1"}
+      - {rule: process-for-operation, at: "3:1"}
+      - {rule: process-for-operation, at: "4:1"}
+      - {rule: process-for-operation, at: "5:1"}
+  - name: processes that no operation replaces
+    source: |
+      exec "make install"
+      exec "curl -sS https://example.com/health"
+      exec "sed s/8080/9090/ /etc/app.conf"
+      sh "make | tee /tmp/make.log"
+    rules:
+      process-for-operation: {}
+    advice: []
+
+  - name: an import, a value and a result that are never used
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+        import "./types.rcl"
+
+        values:
+            unusedDir: "/tmp"
+            dir: "/opt/app"
+
+        exec "make install" as build:
+            workdir: dir
+      lib.rcl: |
+        message "lib"
+      types.rcl: |
+        type Server:
+            host: string
+    rules:
+      unused: {}
+    advice:
+      - {rule: unused, at: "1:23"}
+      - {rule: unused, at: "2:8"}
+      - {rule: unused, at: "5:5"}
+      - {rule: unused, at: "8:24"}
+  - name: an import, a value and a result that are used
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+        import "./types.rcl"
+
+        param server: types.Server
+
+        values:
+            dir: "/opt/app"
+
+        exec "make install" as build:
+            workdir: dir
+
+        lib build.text
+      lib.rcl: |
+        primary param text: string
+
+        message text
+      types.rcl: |
+        type Server:
+            host: string
+    rules:
+      unused: {}
+    advice: []
+
+  - name: a tolerated failure that nothing reads
+    source: |
+      exec "systemctl stop legacy":
+          policy.allowFail: true
+
+      exec "rm -f /tmp/app.lock" as unlock:
+          policy.allowFail: true
+    rules:
+      ignored-failure: {}
+    advice:
+      - {rule: ignored-failure, at: "2:23"}
+      - {rule: ignored-failure, at: "5:23"}
+  - name: a tolerated failure whose result is read
+    source: |
+      exec "systemctl stop legacy" as stop:
+          policy.allowFail: true
+
+      message "Stopped", when: stop.succeeded
+
+      exec "make install":
+          policy.allowFail: false
+    rules:
+      ignored-failure: {}
+    advice: []
+
+  - name: an exposed secret in a command line
+    source: |
+      secret token: string
+
+      exec "registry-cli login --password $(expose(token))"
+    rules:
+      exposed-secret: {}
+    advice:
+      - {rule: exposed-secret, at: "3:39"}
+  - name: a secret on standard input
+    source: |
+      secret token: string
+
+      exec "registry-cli login --password-stdin":
+          stdin: token
+    rules:
+      exposed-secret: {}
+    advice: []
+
+  - name: stdout in a comparison
+    source: |
+      exec.read "cat /etc/hostname" as host
+
+      message "Web server", when: host.stdout == "web01"
+    rules:
+      untrimmed-stdout: {}
+    advice:
+      - {rule: untrimmed-stdout, at: "3:29"}
+  - name: text and trimmed stdout in a comparison
+    source: |
+      exec.read "cat /etc/hostname" as host
+
+      message "Web server", when: host.text == "web01"
+      message "Some output", when: trim(host.stdout) != ""
+    rules:
+      untrimmed-stdout: {}
+    advice: []
+
+  # S6 and S9 (language.md, sections 39.5 and 39.8).
+  - name: defaults and a field of an output that the short forms give
+    source: |
+      type Release:
+          version: string
+          status: string
+
+      exec.read "app-release --json" as site:
+          output: json.decode[Release](result.stdout)
+
+      message site.output.version
+
+      exec "make", workdir: "/opt/app"
+      exec "make test", workdir: "/opt/app"
+      exec "make install", workdir: "/opt/app"
+    rules:
+      short-form: {}
+    advice:
+      - {rule: short-form, at: "8:14"}
+      - {rule: short-form, at: "10:23"}
+  - name: two steps in a row and a field that the result has too
+    source: |
+      type Release:
+          version: string
+          status: string
+
+      exec.read "app-release --json" as site:
+          output: json.decode[Release](result.stdout)
+
+      message site.output.status
+
+      exec "make", workdir: "/opt/app"
+      exec "make install", workdir: "/opt/app"
+      message "done"
+      exec "make clean", workdir: "/opt/app"
+    rules:
+      short-form: {}
+    advice: []
+  # S7 (language.md, section 39.6). The contract of the case marks an
+  # argument as the prelude marks names of package.
+  - name: a list with one element where one item is enough
+    source: |
+      install ["nginx"]
+      install ["nginx", "curl"]
+      install "curl"
+    contracts:
+      - contract: 1
+        name: case
+        commands:
+          install:
+            primary: names
+            changed: computed
+            arguments:
+              names:
+                type: list[string]
+                required: true
+                minItems: 1
+                single: true
+    rules:
+      short-form: {}
+    advice:
+      - {rule: short-form, at: "1:9"}
+
+  - name: guards that are constants
+    source: |
+      exec "make install" when true
+      message "debug", when: 1 > 2
+    rules:
+      constant-guard: {}
+    advice:
+      - {rule: constant-guard, at: "1:26"}
+      - {rule: constant-guard, at: "2:24"}
+  - name: a guard that reads a parameter
+    source: |
+      param enabled: bool = true
+
+      exec "make install" when enabled
+    rules:
+      constant-guard: {}
+    advice: []
+
+  - name: tries without a delay
+    source: |
+      exec "curl -sS https://example.com/health":
+          policy.attempts: 3
+    rules:
+      attempts-without-delay: {}
+    advice:
+      - {rule: attempts-without-delay, at: "2:22"}
+  - name: tries with a delay of the step and of defaults
+    source: |
+      defaults: policy.delay: 2s
+
+      exec "curl -sS https://example.com/health":
+          policy:
+              attempts: 3
+              delay: 5s
+
+      exec "curl -sS https://example.com/ready":
+          policy.attempts: 3
+    rules:
+      attempts-without-delay: {}
+    advice: []
+  - name: a selector keeps the advice about attempts from being reported
+    source: |
+      @nolint(attempts-without-delay)[policy.attempts]: "The service restarts at once"
+      exec "curl -sS https://example.com/health":
+          policy.attempts: 3
+    rules:
+      attempts-without-delay: {}
+    advice: []
+
+  # Needs sessions, a later part (chapter 25).
+  - name: an operation of local in a group with on
+    source: |
+      session web: host
+
+      group "Restart the application":
+          on: web
+          steps:
+              exec "systemctl restart app"
+              local.exec "date"
+    rules:
+      local-in-group: {}
+    advice:
+      - {rule: local-in-group, at: "7:9"}
+  # Needs sessions, a later part (chapter 25).
+  - name: an operation of local outside a group with on
+    source: |
+      session web: host
+
+      local.exec "date"
+
+      group "Restart the application":
+          on: web
+          steps:
+              exec "systemctl restart app"
+    rules:
+      local-in-group: {}
+    advice: []
+
+  - name: names that are not in camel case
+    source: |
+      param release_tag: string
+
+      type server:
+          host: string
+
+      values:
+          LogDir: "/var/log/app"
+
+      exec "make install" as build_step
+    rules:
+      camel-case: {}
+    advice:
+      - {rule: camel-case, at: "1:7"}
+      - {rule: camel-case, at: "3:6"}
+      - {rule: camel-case, at: "7:5"}
+      - {rule: camel-case, at: "9:24"}
+  - name: names in camel case and a field of a document
+    source: |
+      param releaseTag: string
+
+      type Server:
+          host_name: string
+
+      values:
+          logDir: "/var/log/app"
+          server01: "web01"
+
+      exec "make install" as buildStep
+    rules:
+      camel-case: {}
+    advice: []
+
+  - name: a deprecated operation and a deprecated argument
+    source: |
+      unpack "/tmp/app.tgz"
+      extract "/tmp/app.tgz", dir: "/opt/app"
+      extract "/tmp/app.tgz", into: "/opt/app"
+    contracts:
+      - contract: 1
+        name: case
+        commands:
+          unpack:
+            primary: archive
+            changed: computed
+            deprecated: true
+            arguments:
+              archive:
+                type: string
+                required: true
+          extract:
+            primary: archive
+            changed: computed
+            arguments:
+              archive:
+                type: string
+                required: true
+              into:
+                type: string
+              dir:
+                type: string
+                deprecated: true
+    rules:
+      deprecated: {}
+    advice:
+      - {rule: deprecated, at: "1:1"}
+      - {rule: deprecated, at: "2:30"}
+
+  - name: processes that say nothing about a second run
+    source: |
+      exec "make install"
+      sh "make && make install"
+    rules:
+      unconditional-process: {}
+    advice:
+      - {rule: unconditional-process, at: "1:1"}
+      - {rule: unconditional-process, at: "2:1"}
+  - name: changedWhen alone, creates, removes, a guard and a read-only process
+    source: |
+      param fresh: bool
+
+      exec "appctl update":
+          policy.changedWhen: result.stdout == "updated"
+
+      exec "tar -xzf /tmp/app.tgz -C /opt", creates: "/opt/app"
+      exec "rm /tmp/app.lock", removes: "/tmp/app.lock"
+      exec "make install" when fresh
+      exec.read "git status"
+    rules:
+      unconditional-process: {}
+    advice: []
+
+  - name: a rule that is off reports nothing
+    source: |
+      exec "make install"
+    rules:
+      missing-title: {level: "off"}
+      unconditional-process: {level: error}
+    advice:
+      - {rule: unconditional-process, at: "1:1"}
+  - name: an entry of a directive for a registered rule
+    source: |
+      @nolint(missing-title): "The command says what the step does"
+      exec "make install"
+
+      @nolint(missing-title): "The command says what the step does"
+      exec "make test", title: "Test the application"
+    rules:
+      missing-title: {}
+    advice:
+      - {rule: unused-nolint, at: "4:9"}
+  - name: no unused entry for a rule that does not run
+    source: |
+      @nolint(missing-title): "The command says what the step does"
+      exec "make test", title: "Test the application"
+    advice: []

@@ -79,10 +79,10 @@ cases:
     source: |
       param enabled: bool = true
 
-      @nolint(constant-guard)[when]: "Kept for a later change"
+      @nolint(guard-style)[when]: "Kept for a later change"
       exec "make install" when enabled
     rules:
-      constant-guard: {reports: ["4:26"]}
+      guard-style: {reports: ["4:26"]}
     advice: []
   - name: policy.timeout in three layouts
     source: |

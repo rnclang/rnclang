@@ -676,7 +676,109 @@ RCL6105:
 # A linter reports advice with a code of the range RCL7xxx. Advice is not
 # an error: a source with advice is accepted, and a tool need not report
 # it. An advice code has the key rule, the name of its lint rule, which
-# @nolint names (language.md, section 40.6).
+# @nolint names (language.md, section 40.6). language.md, section 40.7,
+# defines the rules and what their advice is about.
+
+RCL7001:
+  name: MissingTitle
+  title: A step that can change a machine has no title
+  at: the head of the invocation
+  rule: missing-title
+
+RCL7002:
+  name: ShellInExec
+  title: exec runs a shell with -c; sh runs a script
+  at: the head of the invocation
+  rule: shell-in-exec
+
+RCL7003:
+  name: NeedlessShell
+  title: A script of sh uses nothing of a shell; exec runs the program
+  at: the head of the invocation
+  rule: needless-shell
+
+RCL7004:
+  name: ProcessForOperation
+  title: A process does the work of an operation
+  at: the head of the invocation
+  rule: process-for-operation
+
+RCL7005:
+  name: UnusedName
+  title: A value, a result or an import is never used
+  at: >-
+    the name of the value or of the result, or the alias of the import; for
+    an import without "as", its path
+  rule: unused
+
+RCL7006:
+  name: IgnoredFailure
+  title: A step tolerates failure, and nothing reads its result
+  at: the value of allowFail
+  rule: ignored-failure
+
+RCL7007:
+  name: ExposedSecret
+  title: >-
+    expose puts a sensitive value into the arguments of a process or into a
+    script
+  at: the name expose of the call
+  rule: exposed-secret
+
+RCL7008:
+  name: UntrimmedOutput
+  title: stdout is compared with == or !=; text has no white space at its end
+  at: the first token of the operand that reads stdout
+  rule: untrimmed-stdout
+
+RCL7009:
+  name: ShortFormAvailable
+  title: >-
+    A short form is available that the formatter cannot choose: defaults
+    (S6), one item where a list is expected (S7), or a field of an output read
+    through the result (S9)
+  at: >-
+    for S6, the value of the argument in the first of the steps; for S7, the
+    opening bracket of the list; for S9, the word output
+  rule: short-form
+
+RCL7010:
+  name: ConstantGuard
+  title: A guard is a constant
+  at: the value of the guard
+  rule: constant-guard
+
+RCL7011:
+  name: TriesWithoutDelay
+  title: attempts is above 1, and the operation has no delay
+  at: the value of attempts
+  rule: attempts-without-delay
+
+RCL7012:
+  name: LocalInTargetGroup
+  title: An operation of local stands in a group that has on
+  at: the head of the invocation
+  rule: local-in-group
+
+RCL7013:
+  name: NotCamelCase
+  title: A declared name is not in camel case
+  at: the name where it is declared
+  rule: camel-case
+
+RCL7014:
+  name: Deprecated
+  title: An operation or an argument that its contract marks as deprecated
+  at: the head of the invocation; for an argument, its value
+  rule: deprecated
+
+RCL7015:
+  name: UnconditionalProcess
+  title: >-
+    A process that can change a machine has no creates, removes, when or
+    changedWhen: every run performs it and reports a change
+  at: the head of the invocation
+  rule: unconditional-process
 
 RCL7016:
   name: UnusedSuppression

@@ -135,7 +135,8 @@
         "sensitive": {"enum": ["accept", "expose", "reject"]},
         "literal": {"enum": ["command", "script"]},
         "utf8": {"const": true},
-        "single": {"type": "boolean"}
+        "single": {"type": "boolean"},
+        "deprecated": {"type": "boolean"}
       },
       "if": {"required": ["utf8"]},
       "then": {"properties": {"type": {"const": "bytes"}}},
@@ -197,6 +198,7 @@
           "additionalProperties": {"$ref": "#/$defs/resultField"}
         },
         "capabilities": {"$ref": "#/$defs/commandCapabilities"},
+        "deprecated": {"type": "boolean"},
         "timeout": {
           "description": "The default deadline: a duration literal above zero, or none.",
           "oneOf": [
