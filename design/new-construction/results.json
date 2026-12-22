@@ -1,0 +1,1822 @@
+{
+ "measurements": {
+  "candidate new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1113,
+    "rejected": 23
+   },
+   "base corpus witnesses": {
+    "rejected": [
+     "output : x\n    x\n",
+     "output : x\n    x\n    x\n",
+     "output : x\n    forward x\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 1145,
+    "generator": 145,
+    "negative": 741
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 27,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "rejected": [
+     "conformance/syntax/indentation-value-blocks.yaml: typed construction continues after its type",
+     "conformance/syntax/indentation-value-blocks.yaml: typed list element keeps its missing colon",
+     "conformance/syntax/short-forms.yaml: dotted key in a block of a map is printed as it is written"
+    ]
+   }
+  },
+  "candidate new-contextual": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 135,
+    "lr groups": 34,
+    "lr pairs": 5419,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1113,
+    "rejected": 23
+   },
+   "base corpus witnesses": {
+    "rejected": [
+     "output : x\n    x\n",
+     "output : x\n    x\n    x\n",
+     "output : x\n    forward x\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 1152,
+    "generator": 145,
+    "negative": 734
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 27,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "rejected": [
+     "conformance/syntax/indentation-value-blocks.yaml: typed construction continues after its type",
+     "conformance/syntax/indentation-value-blocks.yaml: typed list element keeps its missing colon",
+     "conformance/syntax/short-forms.yaml: dotted key in a block of a map is printed as it is written"
+    ]
+   }
+  },
+  "candidate new-contextual-when": {
+   "conflicts": {
+    "productions": 180,
+    "rules": 497,
+    "predictive": 135,
+    "lr groups": 34,
+    "lr pairs": 5405,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1111,
+    "rejected": 25
+   },
+   "base corpus witnesses": {
+    "rejected": [
+     "output : x\n    x\n",
+     "output : x\n    x\n    x\n",
+     "output : x\n    forward x\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 1150,
+    "generator": 145,
+    "negative": 736
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 27,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "rejected": [
+     "conformance/syntax/indentation-value-blocks.yaml: typed construction continues after its type",
+     "conformance/syntax/indentation-value-blocks.yaml: typed list element keeps its missing colon",
+     "conformance/syntax/short-forms.yaml: dotted key in a block of a map is printed as it is written"
+    ]
+   }
+  },
+  "candidate new-atom": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 496,
+    "predictive": 135,
+    "lr groups": 36,
+    "lr pairs": 5131,
+    "confirmed": 4
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1113,
+    "rejected": 23
+   },
+   "base corpus witnesses": {
+    "rejected": [
+     "output : x\n    x\n",
+     "output : x\n    x\n    x\n",
+     "output : x\n    forward x\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 1139,
+    "ambiguous": 6,
+    "generator": 145,
+    "negative": 730
+   },
+   "own corpus witnesses": [
+    "$(new x . x)\n",
+    "$(new x [ x ])\n",
+    "x new x . x\n",
+    "x new x [ x ]\n"
+   ],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 27,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "rejected": [
+     "conformance/syntax/indentation-value-blocks.yaml: typed construction continues after its type",
+     "conformance/syntax/indentation-value-blocks.yaml: typed list element keeps its missing colon",
+     "conformance/syntax/short-forms.yaml: dotted key in a block of a map is printed as it is written"
+    ]
+   }
+  },
+  "candidate new-line-anywhere": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 496,
+    "predictive": 139,
+    "lr groups": 68,
+    "lr pairs": 8923,
+    "confirmed": 44
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1113,
+    "rejected": 23
+   },
+   "base corpus witnesses": {
+    "rejected": [
+     "output : x\n    x\n",
+     "output : x\n    x\n    x\n",
+     "output : x\n    forward x\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 1152,
+    "ambiguous": 1,
+    "generator": 144,
+    "negative": 752
+   },
+   "own corpus witnesses": [
+    "x new x : x : x , x : x\n"
+   ],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 27,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "rejected": [
+     "conformance/syntax/indentation-value-blocks.yaml: typed construction continues after its type",
+     "conformance/syntax/indentation-value-blocks.yaml: typed list element keeps its missing colon",
+     "conformance/syntax/short-forms.yaml: dotted key in a block of a map is printed as it is written"
+    ]
+   }
+  },
+  "probe structural-workdir": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 493,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5043,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1146,
+    "generator": 144,
+    "negative": 720
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1695,
+    "other tree": 45,
+    "rejected": 16,
+    "ambiguous": 0,
+    "accepted": 1,
+    "still rejected": 166,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "rejected": [
+     "conformance/syntax/directives.yaml: directives before every owner that takes them",
+     "conformance/syntax/format.yaml: words of import and defaults",
+     "conformance/syntax/format.yaml: words of import and defaults (formatted)"
+    ],
+    "other tree": [
+     "conformance/syntax/format.yaml: steps that are blocks",
+     "conformance/syntax/format.yaml: steps that are blocks (formatted)",
+     "conformance/syntax/format.yaml: four spaces for each level"
+    ],
+    "accepted": [
+     "conformance/syntax/prefix-properties.yaml:an argument before a group (rejected)"
+    ]
+   }
+  },
+  "probe structural-workdir with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 500,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5115,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1155,
+    "generator": 145,
+    "negative": 741
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1668,
+    "other tree": 45,
+    "rejected": 16,
+    "ambiguous": 0,
+    "accepted": 1,
+    "still rejected": 193,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "rejected": [
+     "conformance/syntax/directives.yaml: directives before every owner that takes them",
+     "conformance/syntax/format.yaml: words of import and defaults",
+     "conformance/syntax/format.yaml: words of import and defaults (formatted)"
+    ],
+    "other tree": [
+     "conformance/syntax/format.yaml: steps that are blocks",
+     "conformance/syntax/format.yaml: steps that are blocks (formatted)",
+     "conformance/syntax/format.yaml: four spaces for each level"
+    ],
+    "accepted": [
+     "conformance/syntax/prefix-properties.yaml:an argument before a group (rejected)"
+    ]
+   }
+  },
+  "probe header-modifier": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 493,
+    "predictive": 134,
+    "lr groups": 42,
+    "lr pairs": 5185,
+    "confirmed": 2
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1147,
+    "generator": 144,
+    "negative": 720
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe header-modifier with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 500,
+    "predictive": 134,
+    "lr groups": 43,
+    "lr pairs": 5259,
+    "confirmed": 2
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1157,
+    "generator": 145,
+    "negative": 741
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe header-modifier with new-contextual-when": {
+   "conflicts": {
+    "productions": 180,
+    "rules": 500,
+    "predictive": 136,
+    "lr groups": 45,
+    "lr pairs": 5627,
+    "confirmed": 2
+   },
+   "base conflicts": {
+    "productions": 180,
+    "rules": 497,
+    "predictive": 135,
+    "lr groups": 34,
+    "lr pairs": 5405,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1150
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1162,
+    "generator": 145,
+    "negative": 736
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe generic-head": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 134,
+    "lr groups": 33,
+    "lr pairs": 4971,
+    "confirmed": 1
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1131,
+    "ambiguous": 5
+   },
+   "base corpus witnesses": {
+    "ambiguous": [
+     "x [ x ]\n",
+     "x [ x , x ]\n",
+     "x [ x , x , x ]\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 1125,
+    "ambiguous": 6,
+    "generator": 144,
+    "negative": 716
+   },
+   "own corpus witnesses": [
+    "x [ x ]\n"
+   ],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe generic-head with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 134,
+    "lr groups": 33,
+    "lr pairs": 5043,
+    "confirmed": 1
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1140,
+    "ambiguous": 5
+   },
+   "base corpus witnesses": {
+    "ambiguous": [
+     "x [ x ]\n",
+     "x [ x , x ]\n",
+     "x [ x , x , x ]\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 1135,
+    "ambiguous": 6,
+    "generator": 145,
+    "negative": 737
+   },
+   "own corpus witnesses": [
+    "x [ x ]\n"
+   ],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe call-of-value": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 491,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5030,
+    "confirmed": 6
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 964,
+    "ambiguous": 172
+   },
+   "base corpus witnesses": {
+    "ambiguous": [
+     "x x ( )\n",
+     "x x [ x ] ( )\n",
+     "x x ( x )\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 964,
+    "ambiguous": 172,
+    "generator": 144,
+    "negative": 720
+   },
+   "own corpus witnesses": [
+    "$(x ( ))\n",
+    "$(x ( build : x ))\n",
+    "$(x ( bytes : x ))\n",
+    "$(x ( collect : x ))\n",
+    "$(x ( command : x ))\n"
+   ],
+   "sources": {
+    "same": 1575,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 181,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "ambiguous": [
+     "conformance/syntax/accepted.yaml: generic call and index",
+     "conformance/syntax/accepted.yaml: match as the name of a field and of a function",
+     "conformance/syntax/comprehensions.yaml: the item can be conditional and nested in a call"
+    ]
+   }
+  },
+  "probe call-of-value with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 498,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5102,
+    "confirmed": 5
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 975,
+    "ambiguous": 170
+   },
+   "base corpus witnesses": {
+    "ambiguous": [
+     "x x ( )\n",
+     "x x ( x )\n",
+     "x x ( x , x )\n"
+    ]
+   },
+   "own corpus": {
+    "valid": 975,
+    "ambiguous": 170,
+    "generator": 145,
+    "negative": 741
+   },
+   "own corpus witnesses": [
+    "$(x ( ))\n",
+    "$(x ( collect : x ))\n",
+    "$(x ( command : x ))\n",
+    "$(x ( concurrency : x ))\n",
+    "$(x ( data : x ))\n"
+   ],
+   "sources": {
+    "same": 1550,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 179,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "ambiguous": [
+     "conformance/syntax/accepted.yaml: generic call and index",
+     "conformance/syntax/accepted.yaml: match as the name of a field and of a function",
+     "conformance/syntax/comprehensions.yaml: the item can be conditional and nested in a call"
+    ]
+   }
+  },
+  "probe word-operator": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 491,
+    "predictive": 133,
+    "lr groups": 33,
+    "lr pairs": 5045,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1146,
+    "generator": 144,
+    "negative": 720
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe word-operator with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 498,
+    "predictive": 133,
+    "lr groups": 33,
+    "lr pairs": 5117,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1155,
+    "generator": 145,
+    "negative": 741
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe word-operator with new-contextual-when": {
+   "conflicts": {
+    "productions": 180,
+    "rules": 498,
+    "predictive": 135,
+    "lr groups": 35,
+    "lr pairs": 5521,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 180,
+    "rules": 497,
+    "predictive": 135,
+    "lr groups": 34,
+    "lr pairs": 5405,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1150
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1160,
+    "generator": 145,
+    "negative": 736
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe case-guard": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5168,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1138,
+    "generator": 144,
+    "negative": 724
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe case-guard with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5243,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1147,
+    "generator": 145,
+    "negative": 745
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe build-pair": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1137,
+    "generator": 144,
+    "negative": 722
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 1,
+    "still rejected": 166,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "accepted": [
+     "conformance/syntax/directives.yaml:two selectors (rejected)"
+    ]
+   }
+  },
+  "probe build-pair with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1146,
+    "generator": 145,
+    "negative": 743
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 1,
+    "still rejected": 193,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "accepted": [
+     "conformance/syntax/directives.yaml:two selectors (rejected)"
+    ]
+   }
+  },
+  "probe declaration-directive": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 494,
+    "predictive": 135,
+    "lr groups": 32,
+    "lr pairs": 5043,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1146,
+    "generator": 144,
+    "negative": 726
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe declaration-directive with new-reserved": {
+   "conflicts": {
+    "productions": 180,
+    "rules": 501,
+    "predictive": 135,
+    "lr groups": 32,
+    "lr pairs": 5115,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1155,
+    "generator": 145,
+    "negative": 747
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe file-directive": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 494,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5043,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1146,
+    "generator": 144,
+    "negative": 725
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe file-directive with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 501,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5115,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1155,
+    "generator": 145,
+    "negative": 746
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe quoted-selector": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 495,
+    "predictive": 134,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1140,
+    "generator": 144,
+    "negative": 725
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1734,
+    "other tree": 22,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "other tree": [
+     "conformance/syntax/directives.yaml: a selector with two dots",
+     "conformance/syntax/nolint.yaml: a selector after the rules",
+     "conformance/syntax/nolint.yaml: spaces of a selector are removed"
+    ]
+   }
+  },
+  "probe quoted-selector with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 502,
+    "predictive": 134,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1149,
+    "generator": 145,
+    "negative": 746
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1707,
+    "other tree": 22,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "other tree": [
+     "conformance/syntax/directives.yaml: a selector with two dots",
+     "conformance/syntax/nolint.yaml: a selector after the rules",
+     "conformance/syntax/nolint.yaml: spaces of a selector are removed"
+    ]
+   }
+  },
+  "probe hook-word": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 493,
+    "predictive": 133,
+    "lr groups": 33,
+    "lr pairs": 5044,
+    "confirmed": 1
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1145,
+    "generator": 144,
+    "negative": 722
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe hook-word with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 500,
+    "predictive": 133,
+    "lr groups": 33,
+    "lr pairs": 5116,
+    "confirmed": 1
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1154,
+    "generator": 145,
+    "negative": 743
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe hook-on-event": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 494,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5043,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1145,
+    "generator": 144,
+    "negative": 722
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe hook-on-event with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 501,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5115,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1154,
+    "generator": 145,
+    "negative": 743
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe typed-literal": {
+   "conflicts": {
+    "productions": 178,
+    "rules": 491,
+    "predictive": 137,
+    "lr groups": 34,
+    "lr pairs": 5059,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 178,
+    "rules": 490,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 4969,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1136
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1139,
+    "generator": 144,
+    "negative": 722
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1756,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 167,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe typed-literal with new-reserved": {
+   "conflicts": {
+    "productions": 179,
+    "rules": 498,
+    "predictive": 137,
+    "lr groups": 34,
+    "lr pairs": 5043,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 179,
+    "rules": 497,
+    "predictive": 133,
+    "lr groups": 32,
+    "lr pairs": 5041,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1145
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1147,
+    "generator": 145,
+    "negative": 741
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1729,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 194,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  }
+ },
+ "exhaustive": {
+  "new-reserved": [
+   {
+    "search": {
+     "roots": {
+      "File": 7,
+      "Expr": 4
+     }
+    },
+    "master": {
+     "inputs": 13701,
+     "results": {
+      "generator": 38,
+      "valid": 13663
+     },
+     "valid": "1de15794e4601a3ff1b4379ee27cd72a3815763efc5e0386691894bd07b90aec",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 14255,
+     "results": {
+      "generator": 39,
+      "valid": 14216
+     },
+     "valid": "bbfcb1ca1ea05103576020199e7e56031c0a14cf814e10bf0f3e9a1f25ffcb5d",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Postfix": 6
+     },
+     "as": "Expr"
+    },
+    "master": {
+     "inputs": 21994,
+     "results": {
+      "valid": 21994
+     },
+     "valid": "585623075a19dd56230cd4e7c846884e7ef3dd169b0e6c43c76fe066197bc8a0",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 22591,
+     "results": {
+      "valid": 22591
+     },
+     "valid": "3df7a8f0cc2d2ea310f669b294416c0d16afd5759fee2c18179058979b763f36",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Construct": 10
+     },
+     "as": "File",
+     "before": [
+      "\"output\"",
+      "\":\""
+     ],
+     "after": [
+      "EOF"
+     ]
+    },
+    "master": {
+     "inputs": 3563,
+     "results": {
+      "valid": 3563
+     },
+     "valid": "12daee48db828d2925d6a6f07a8de2129c6a2b99c5f0e71b1bab1a7d0d9de0b1",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 19305,
+     "results": {
+      "valid": 19305
+     },
+     "valid": "f699e10d61639bee2a621b91aea4615760e0c3c8be0efe30fd4c4a9bbfdd01ec",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Elements": 9
+     },
+     "as": "File",
+     "before": [
+      "\"output\"",
+      "\":\""
+     ],
+     "after": [
+      "EOF"
+     ]
+    },
+    "master": {
+     "inputs": 5228,
+     "results": {
+      "generator": 78,
+      "valid": 5150
+     },
+     "valid": "d22a17bc56bc85172d2c5e721f64ea5d1a392b237a30b4c498ff504564d61b6f",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 5492,
+     "results": {
+      "generator": 81,
+      "valid": 5411
+     },
+     "valid": "f2c84b4dd764acbbe92a42be85f7f21b4d2b87bd9a26436269c73674e6fb7f1b",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Output": 8
+     },
+     "as": "File",
+     "after": [
+      "EOF"
+     ]
+    },
+    "master": {
+     "inputs": 125641,
+     "results": {
+      "valid": 125641
+     },
+     "valid": "a6f289ce763bd7e7b59614a64e9cbbcdfc461459a62d54dd178c2ef572ed7928",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 127081,
+     "results": {
+      "valid": 127081
+     },
+     "valid": "2d4977b046cb047e3c105f22558d724981a3d48bd4fe92285eacc55cb5555ed6",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Invoke": 7
+     },
+     "as": "File",
+     "after": [
+      "EOF"
+     ]
+    },
+    "master": {
+     "inputs": 154382,
+     "results": {
+      "generator": 1259,
+      "valid": 153123
+     },
+     "valid": "3ce4ef2fd4404a89b01d6ce583a13fa07cbf3e0e66048f71b8f0012823a481b3",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 156312,
+     "results": {
+      "generator": 1264,
+      "valid": 155048
+     },
+     "valid": "48e8e035eda3508e7ad708f2c7c7ea97d407feb61e7c17e0bf1ed30b467a37f8",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   }
+  ],
+  "new-contextual": [
+   {
+    "search": {
+     "roots": {
+      "File": 7,
+      "Expr": 4
+     }
+    },
+    "master": {
+     "inputs": 13701,
+     "results": {
+      "generator": 38,
+      "valid": 13663
+     },
+     "valid": "1de15794e4601a3ff1b4379ee27cd72a3815763efc5e0386691894bd07b90aec",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 14255,
+     "results": {
+      "generator": 39,
+      "valid": 14216
+     },
+     "valid": "bbfcb1ca1ea05103576020199e7e56031c0a14cf814e10bf0f3e9a1f25ffcb5d",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Postfix": 6
+     },
+     "as": "Expr"
+    },
+    "master": {
+     "inputs": 21994,
+     "results": {
+      "valid": 21994
+     },
+     "valid": "585623075a19dd56230cd4e7c846884e7ef3dd169b0e6c43c76fe066197bc8a0",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 22591,
+     "results": {
+      "valid": 22591
+     },
+     "valid": "3df7a8f0cc2d2ea310f669b294416c0d16afd5759fee2c18179058979b763f36",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Invoke": 7
+     },
+     "as": "File",
+     "after": [
+      "EOF"
+     ]
+    },
+    "master": {
+     "inputs": 154382,
+     "results": {
+      "generator": 1259,
+      "valid": 153123
+     },
+     "valid": "3ce4ef2fd4404a89b01d6ce583a13fa07cbf3e0e66048f71b8f0012823a481b3",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 156312,
+     "results": {
+      "generator": 1264,
+      "valid": 155048
+     },
+     "valid": "48e8e035eda3508e7ad708f2c7c7ea97d407feb61e7c17e0bf1ed30b467a37f8",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   }
+  ],
+  "new-contextual-when": [
+   {
+    "search": {
+     "roots": {
+      "File": 7,
+      "Expr": 4
+     }
+    },
+    "master": {
+     "inputs": 13701,
+     "results": {
+      "generator": 38,
+      "valid": 13663
+     },
+     "valid": "1de15794e4601a3ff1b4379ee27cd72a3815763efc5e0386691894bd07b90aec",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 14255,
+     "results": {
+      "generator": 39,
+      "valid": 14216
+     },
+     "valid": "bbfcb1ca1ea05103576020199e7e56031c0a14cf814e10bf0f3e9a1f25ffcb5d",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Postfix": 6
+     },
+     "as": "Expr"
+    },
+    "master": {
+     "inputs": 21994,
+     "results": {
+      "valid": 21994
+     },
+     "valid": "585623075a19dd56230cd4e7c846884e7ef3dd169b0e6c43c76fe066197bc8a0",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 22591,
+     "results": {
+      "valid": 22591
+     },
+     "valid": "3df7a8f0cc2d2ea310f669b294416c0d16afd5759fee2c18179058979b763f36",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   },
+   {
+    "search": {
+     "roots": {
+      "Invoke": 7
+     },
+     "as": "File",
+     "after": [
+      "EOF"
+     ]
+    },
+    "master": {
+     "inputs": 154382,
+     "results": {
+      "generator": 1259,
+      "valid": 153123
+     },
+     "valid": "3ce4ef2fd4404a89b01d6ce583a13fa07cbf3e0e66048f71b8f0012823a481b3",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 156312,
+     "results": {
+      "generator": 1264,
+      "valid": 155048
+     },
+     "valid": "48e8e035eda3508e7ad708f2c7c7ea97d407feb61e7c17e0bf1ed30b467a37f8",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   }
+  ],
+  "new-atom": [
+   {
+    "search": {
+     "roots": {
+      "Postfix": 6
+     },
+     "as": "Expr"
+    },
+    "master": {
+     "inputs": 21994,
+     "results": {
+      "valid": 21994
+     },
+     "valid": "585623075a19dd56230cd4e7c846884e7ef3dd169b0e6c43c76fe066197bc8a0",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 22633,
+     "results": {
+      "ambiguous": 11,
+      "valid": 22622
+     },
+     "valid": "52f50e7bb12af7e905dde1d35339d965ffeae8fed1cc65007e235a5ef463e91b",
+     "witnesses": [
+      "$(new x . x)\n",
+      "$(new x [ x ])\n",
+      "$(( new x . x ))\n",
+      "$([ new x . x ])\n",
+      "$(new x . x . x)\n"
+     ]
+    },
+    "same valid inputs": false
+   }
+  ]
+ }
+}

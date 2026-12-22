@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Reproduce the experiments of the grammar study (design/grammar-study.md).
+"""Reproduce the experiments of a grammar study.
 
-The study asks which parts of the grammar can become simpler without
-weakening the language or blocking later syntax. Its data is
-design/grammar-study/study.yaml:
+A study measures changes of the grammar before the language takes one.
+design/grammar-study.md asks which parts of the grammar can become simpler
+without weakening the language or blocking later syntax, and
+design/new-construction.md measures the typed construction with "new".
+The data of a study is the file study.yaml of its directory, which is
+design/grammar-study unless --study names another one:
 
 - facts: sources with the number of readings that the grammar of this
   revision gives them: 0, 1 or 2. They are the regression fixtures of the
@@ -18,13 +21,12 @@ design/grammar-study/study.yaml:
 A change is made in memory. This script never writes spec/grammar.ebnf,
 and it never runs a source.
 
-Two baselines are pinned by the SHA-256 of their grammar: "master", the
-grammar of the revision that the study measured, and "before", the
-grammar before the syntax revision, kept as
-design/grammar-study/grammar-before.ebnf. When spec/grammar.ebnf is no
-longer the pinned grammar, the experiments are skipped with a note, and
-only the facts are checked: check out the pinned revision to repeat the
-experiments.
+A baseline is pinned by the SHA-256 of its grammar: "master", the grammar
+of the revision that the study measured, and, if the study has one,
+"before", an older grammar that is kept as grammar-before.ebnf in the
+directory of the study. When spec/grammar.ebnf is no longer the pinned
+grammar, the experiments are skipped with a note, and only the facts are
+checked: check out the pinned revision to repeat the experiments.
 
 The reading of a fact and of a witness is that of grammar_review.py: its
 scanner, its chart parser, which keeps every reading, and its
@@ -39,23 +41,24 @@ grammar_conflicts.py is a choice that one token of lookahead cannot make,
 and it is no ambiguity. A bounded search that finds nothing shows nothing
 beyond its bounds.
 
-Usage: grammar_study.py [root]
-       grammar_study.py --measure [--write] [--only TEXT] [--exhaustive]
-                        [--words] [--compiler PATH] [root]
-       grammar_study.py --report [root]
+Usage: grammar_study.py [--study DIR] [root]
+       grammar_study.py [--study DIR] --measure [--write] [--only TEXT]
+                        [--exhaustive] [--words] [--compiler PATH] [root]
+       grammar_study.py [--study DIR] --report [root]
        grammar_study.py --self-test
+
+--study DIR names the directory of the study, relative to the root.
 
 Without an option, the script checks the facts and, at the pinned
 grammar, that every change applies, keeps the structure rules of
 ebnf_check.py, and gives every witness its stated number of readings,
 and that report.md is what the script writes from results.json.
 
---measure repeats the measurements of design/grammar-study/results.json
-and compares them: for each change the conflicts of grammar_conflicts.py,
+--measure repeats the measurements of results.json and compares them: for each change the conflicts of grammar_conflicts.py,
 the corpus of grammar_corpus.py of the unchanged and of the changed
 grammar, and the sources of the cases and documents, read with both
 grammars and compared tree by tree. --write stores the results and the
-report design/grammar-study/report.md; --report writes the report again
+report report.md; --report writes the report again
 from the stored results. --only TEXT measures only the changes whose
 name contains the text, such as "candidate named-comma" or "before the
 revision", and keeps the other stored results. These parts are slow and
@@ -178,6 +181,8 @@ def variants(study, master, before):
         yield variant("probe", probe, f"probe {probe['id']}", "master", master, probe["edits"],
                       witnesses, ("before", "after"))
         if "before_edits" in probe:
+            if before is None:
+                raise StudyError(f"probe {probe['id']}: before_edits without the baseline 'before'")
             edits = probe["edits"] if probe["before_edits"] == "same" else probe["before_edits"]
             yield variant("probe", probe, f"probe {probe['id']} before the revision", "before", before,
                           edits, probe.get("before_witnesses", witnesses), ("before", "after"))
@@ -368,18 +373,20 @@ def measure(study, master, before, root, only=None):
 def searched(text, spec):
     """Review every derivation of the roots of a search within its limits.
     A root other than File and Expr is read in a context: as an Expr, or
-    as a File with the tokens of "after" behind it."""
+    as a File with the tokens of "before" in front of it and the tokens
+    of "after" behind it."""
     from grammar_corpus import Tok, classify
     from grammar_exhaustive import Domain
     domain = Domain(text, dict(spec["roots"]))
     full = Grammar(text)
+    before = [Tok(name) for name in spec.get("before", [])]
     after = [Tok(name) for name in spec.get("after", [])]
     counts = {}
     valid = set()
     failures = set()
     for index in range(domain.total):
         root, tokens, _ = domain.input(index)
-        result, source, _ = classify(full, tokens + after, spec.get("as", root))
+        result, source, _ = classify(full, before + tokens + after, spec.get("as", root))
         counts[result] = counts.get(result, 0) + 1
         if result == "valid":
             valid.add(source)
@@ -518,7 +525,8 @@ def outcome(entry, variant):
 def extension_table(study, master, before, measurements):
     named = {entry if isinstance(entry, str) else entry["candidate"]
              for probe in study["probes"] for entry in probe.get("with", [])}
-    columns = ["master", "before"] + [c["id"] for c in study["candidates"] if c["id"] in named]
+    columns = ["master"] + ["before"] * (before is not None)
+    columns += [c["id"] for c in study["candidates"] if c["id"] in named]
     lines = ["| Probe | " + " | ".join(columns) + " |", "|---|" + "---|" * len(columns)]
     cells = {}
     for variant in variants(study, master, before):
@@ -532,15 +540,18 @@ def extension_table(study, master, before, measurements):
 
 def report(study, master, before, results):
     quick_results = results["measurements"]
-    out = ["# Grammar study: measurements", "",
-           "`tools/grammar_study.py --measure --write` writes this file from "
+    option = f" --study {study['directory']}" if "directory" in study else ""
+    out = [f"# {study.get('title', 'Grammar study')}: measurements", "",
+           f"`tools/grammar_study.py{option} --measure --write` writes this file from "
            "[study.yaml](study.yaml) and [results.json](results.json). "
-           "[The study](../grammar-study.md) explains it. `⏎` stands for a line break in a source.", ""]
+           f"[The study]({study.get('document', '../grammar-study.md')}) explains it. "
+           "`⏎` stands for a line break in a source.", ""]
     out += ["## Candidates", ""]
     for candidate in study["candidates"]:
         where = f"candidate {candidate['id']}"
         out += [f"### {candidate['id']}", "",
-                f"{candidate['title']} Question {candidate['question']}. Advice: {candidate['advice']}.", "",
+                candidate["title"] + (f" Question {candidate['question']}." if "question" in candidate else "")
+                + f" Advice: {candidate['advice']}.", "",
                 "```diff", diff(master, apply(master, candidate["edits"], where)), "```", ""]
         out += measured(quick_results[where]) + [""]
         if candidate.get("witnesses"):
@@ -551,8 +562,10 @@ def report(study, master, before, results):
             context = ""
             if "as" in spec:
                 context = f", read as `{spec['as']}`"
-                if spec.get("after"):
-                    context += " with the tokens " + " ".join(f"`{name}`" for name in spec["after"]) + " after it"
+                for side in ("before", "after"):
+                    if spec.get(side):
+                        context += (" and" if side == "after" and spec.get("before") else " with") + " the tokens "
+                        context += " ".join(f"`{name}`" for name in spec[side]) + f" {side} it"
             out += [f"Bounded search of every derivation of {limits}{context}:", ""]
             for name in ("master", "candidate"):
                 row = found[name]
@@ -561,10 +574,13 @@ def report(study, master, before, results):
             same = "the same" if found["same valid inputs"] else "not the same"
             out += [f"- The valid inputs of the two grammars are {same}.", ""]
     out += ["## Candidates by extension", "",
-            "Each cell says what a probe does to the grammar of its column: the grammar of master, the "
-            "grammar before the revision, or master with one candidate. `local` means that no source and "
-            "no input of the corpus changes its reading and that no input has two readings. `not "
-            "applicable` means that the grammar before the revision does not have the construct.", ""]
+            "Each cell says what a probe does to the grammar of its column: the grammar of master, "
+            + "the grammar before the revision, " * (before is not None)
+            + "or master with one candidate. `local` means that no source and "
+            "no input of the corpus changes its reading and that no input has two readings."
+            + (" `not applicable` means that the grammar before the revision does not have the "
+               "construct." if before is not None else
+               " `not applicable` means that the probe was not measured with that candidate."), ""]
     out += extension_table(study, master, before, quick_results) + [""]
     out += ["## Probes", ""]
     for probe in study["probes"]:
@@ -656,17 +672,21 @@ def main():
     parser.add_argument("--words", action="store_true")
     parser.add_argument("--compiler")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--study", default=str(STUDY))
     args = parser.parse_args()
     if args.self_test:
         return self_test()
     root = Path(args.root)
-    study = load(root / STUDY / "study.yaml")[0]
+    folder = root / args.study
+    study = load(folder / "study.yaml")[0]
     current = (root / "spec" / "grammar.ebnf").read_text(encoding="utf-8")
-    before = (root / STUDY / "grammar-before.ebnf").read_text(encoding="utf-8")
     pins = study["baselines"]
     errors = check_study(study)
-    if digest(before) != pins["before"]["sha256"]:
-        errors.append("grammar-before.ebnf is not the pinned grammar")
+    before = None
+    if "before" in pins:
+        before = (folder / "grammar-before.ebnf").read_text(encoding="utf-8")
+        if digest(before) != pins["before"]["sha256"]:
+            errors.append("grammar-before.ebnf is not the pinned grammar")
     errors += check_facts(lower(current, "spec/grammar.ebnf"), study["facts"])
     pinned = digest(current) == pins["master"]["sha256"]
     if not pinned:
@@ -676,13 +696,13 @@ def main():
             errors.append("--measure needs the pinned grammar")
     else:
         errors += quick(study, current, before)
-    path = root / STUDY / "results.json"
+    path = folder / "results.json"
     stored = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     if pinned and not args.measure and not errors:
         text = report(study, current, before, stored) + "\n"
         if args.report:
-            (root / STUDY / "report.md").write_text(text, encoding="utf-8")
-        elif text != (root / STUDY / "report.md").read_text(encoding="utf-8"):
+            (folder / "report.md").write_text(text, encoding="utf-8")
+        elif text != (folder / "report.md").read_text(encoding="utf-8"):
             errors.append("report.md is not what the script writes from results.json")
     if pinned and args.measure and not errors:
         results = dict(stored)
@@ -698,12 +718,12 @@ def main():
         text = report(study, current, before, results)
         if args.write:
             path.write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-            (root / STUDY / "report.md").write_text(text + "\n", encoding="utf-8")
+            (folder / "report.md").write_text(text + "\n", encoding="utf-8")
         else:
             if results != stored:
                 differing = sorted(key for key in results if results[key] != stored.get(key))
                 errors.append(f"results.json differs in: {', '.join(differing)}")
-            if text + "\n" != (root / STUDY / "report.md").read_text(encoding="utf-8"):
+            if text + "\n" != (folder / "report.md").read_text(encoding="utf-8"):
                 errors.append("report.md is not what the script writes")
     for error in errors:
         print(error, file=sys.stderr)

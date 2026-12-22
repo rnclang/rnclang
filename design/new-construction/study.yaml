@@ -1,0 +1,1302 @@
+# The data of the study of typed construction with `new`
+# (design/new-construction.md). tools/grammar_study.py reads this file with
+# --study design/new-construction and documents its keys.
+
+title: Typed construction with new
+directory: design/new-construction
+document: ../new-construction.md
+
+baselines:
+  master:
+    commit: 222375b6c9bb42e4ec9b04c2495714f4a3401e37
+    sha256: 1ed0a0f1e394f247ed3898b49e3a22337aa8c3224b4a43a9eec8ff41a229212e
+
+# Sources with the number of readings that the grammar gives them.
+facts:
+  # The forms of the proposal (issue 262).
+  - id: new-without-fields
+    source: |
+      values:
+          web: new Server
+    readings: 0
+  - id: new-fields-on-the-line
+    source: |
+      values:
+          web: new Server: host: "localhost", port: 8080
+    readings: 0
+  - id: new-fields-in-a-block
+    source: |
+      values:
+          web: new Server:
+              host: "localhost"
+              port: 8080
+    readings: 0
+  - id: new-braces
+    source: |
+      values:
+          web: new Server {host: "localhost", port: 8080}
+    readings: 0
+  - id: new-braces-without-fields
+    root: Expr
+    source: 'new Server {}'
+    readings: 0
+  - id: new-braces-on-several-lines
+    source: |
+      values:
+          servers: [
+              new Server {host: "a"},
+              new Server {
+                  host: "b",
+              },
+          ]
+    readings: 0
+  # Commas between the fields of a line are required.
+  - id: new-line-without-commas
+    source: |
+      values:
+          web: new Server: host: "localhost" port: 8080
+    readings: 0
+  # A line of fields after new stands where a value stands, not inside a line.
+  - id: new-braces-in-arguments
+    source: |
+      deploy "x", server: new Server {host: "a", port: 80}, force: true
+    readings: 0
+  - id: new-without-fields-in-arguments
+    source: |
+      deploy "x", server: new Server, force: true
+    readings: 0
+  - id: new-line-in-arguments
+    source: |
+      deploy "x", server: new Server: host: "a", force: true
+    readings: 0
+  - id: new-line-in-a-line-of-fields
+    source: |
+      values:
+          web: new Server: host: "a", limits: new Limits: max: 1
+    readings: 0
+  - id: new-braces-in-a-line-of-fields
+    source: |
+      values:
+          web: new Server: host: "a", limits: new Limits {max: 1}
+    readings: 0
+  - id: new-line-in-a-line-of-values
+    source: |
+      values: web: new Server: host: "a"
+    readings: 0
+  - id: new-as-the-primary-argument
+    source: |
+      deploy new Server {host: "a"} as job when ready, force: true
+    readings: 0
+  - id: new-then-a-property-without-comma
+    source: |
+      deploy new Server host: "a"
+    readings: 0
+  # The form without new.
+  - id: type-and-block-without-new
+    source: |
+      values:
+          web: Server
+              host: "web01"
+    readings: 1
+  - id: type-and-block-with-colon
+    source: |
+      values:
+          web: Server:
+              host: "web01"
+    readings: 0
+  - id: new-block-without-colon
+    source: |
+      values:
+          web: new Server
+              host: "web01"
+    readings: 0
+  - id: new-colon-without-fields
+    source: |
+      values:
+          web: new Server:
+          other: 1
+    readings: 0
+  # Lists with dashes: rule 12 of the scanner reads a key and a colon after a dash.
+  - id: dash-new-line
+    source: |
+      output:
+          - new Server: host: "db", port: 5432
+    readings: 0
+  - id: dash-new-block
+    source: |
+      output:
+          - new Server:
+              host: "db"
+    readings: 0
+  - id: dash-new-without-fields
+    source: |
+      output:
+          - new Server
+    readings: 0
+  - id: dash-new-braces
+    source: |
+      output:
+          - new Server {host: "db"}
+    readings: 0
+  - id: dash-type-and-block-without-new
+    source: |
+      output:
+          - Server
+              host: "db"
+    readings: 1
+  - id: dash-field-named-as-type
+    source: |
+      output:
+          - Server:
+              host: "db"
+    readings: 1
+  - id: dash-field-named-new
+    source: |
+      output:
+          - new: 1
+            old: 2
+    readings: 1
+  # match, collect and typed outputs.
+  - id: new-in-a-match-value
+    source: |
+      values:
+          web: match role
+              "db": new Server: host: "db"
+              "web": new Server {host: "web"}
+              else: new Server
+    readings: 0
+  - id: new-block-in-a-match-value
+    source: |
+      values:
+          web: match role
+              "db": new Server:
+                  host: "db"
+              else: new Server
+    readings: 0
+  - id: new-in-a-collect-item
+    source: |
+      values:
+          servers: collect
+              each: name in names
+              item: new Server:
+                  host: name
+    readings: 0
+  - id: new-line-in-a-collect-item
+    source: |
+      values:
+          servers: collect
+              each: name in names
+              item: new Server: host: name
+    readings: 0
+  - id: new-in-a-comprehension
+    root: Expr
+    source: '[new Server {host: name} for name in names when name != ""]'
+    readings: 0
+  - id: typed-output-new-line
+    source: |
+      output: Server = new Server: host: "a"
+    readings: 0
+  - id: typed-output-new-block
+    source: |
+      output: Server = new Server:
+          host: "a"
+    readings: 0
+  - id: typed-output-new-list
+    source: |
+      output: list[Server] = [new Server {host: "a"}, new Server]
+    readings: 0
+  # Guards, templates and insertions.
+  - id: barewhen-before-new
+    source: |
+      deploy when new Server {host: "a"} == server
+    readings: 0
+  - id: guard-after-new
+    source: |
+      deploy new Server when ready
+    readings: 0
+  - id: new-in-an-insertion
+    source: |
+      message "host $((new Server {host: "a"}).host)"
+    readings: 0
+  - id: new-in-a-template
+    source: |
+      template motd:
+          param server: Server = new Server {host: "a"}
+          values:
+              fallback: new Server: host: "b"
+          text: "Welcome to $(server.host)"
+    readings: 0
+  # Arguments, defaults and prefix properties.
+  - id: new-in-a-block-of-arguments
+    source: |
+      deploy "x":
+          server: new Server: host: "a", port: 80
+          force: true
+    readings: 0
+  - id: new-in-a-prefix-property
+    source: |
+      @[server]: new Server: host: "a"
+      deploy "x"
+    readings: 0
+  - id: new-in-a-prefix-property-block
+    source: |
+      @[server]: new Server:
+          host: "a"
+      deploy "x"
+    readings: 0
+  - id: new-in-defaults-block
+    source: |
+      defaults for deploy:
+          server: new Server: host: "a"
+    readings: 0
+  - id: new-braces-in-defaults-line
+    source: |
+      defaults for deploy: server: new Server {host: "a"}
+    readings: 0
+  - id: new-line-in-defaults-line
+    source: |
+      defaults for deploy: server: new Server: host: "a"
+    readings: 0
+  - id: new-in-a-call
+    root: Expr
+    source: 'f(new Server, new Server {host: "a"}, server: new Server)'
+    readings: 0
+  # Map types, qualified and generic types, and access.
+  - id: new-map-line
+    source: |
+      values:
+          ports: new map[int]: http: 80, https: 443
+    readings: 0
+  - id: new-map-block
+    source: |
+      values:
+          ports: new map[int]:
+              http: 80
+              "$name": 443
+    readings: 0
+  - id: new-qualified-type
+    root: Expr
+    source: 'new m.Server {host: "a"}'
+    readings: 0
+  - id: new-generic-type
+    root: Expr
+    source: 'new Pair[string, int] {first: "a", second: 1}'
+    readings: 0
+  - id: new-generic-type-without-fields
+    root: Expr
+    source: 'new Box[T]'
+    readings: 0
+  - id: new-nullable-type
+    root: Expr
+    source: 'new Server? {host: "a"}'
+    readings: 0
+  - id: new-dot-is-the-type
+    root: Expr
+    source: 'new Server.host'
+    readings: 0
+  - id: new-field-read-in-parentheses
+    root: Expr
+    source: '(new Server).host'
+    readings: 0
+  - id: new-braces-field-read
+    root: Expr
+    source: 'new Server {host: "a"}.host'
+    readings: 0
+  - id: new-braces-field-read-in-parentheses
+    root: Expr
+    source: '(new Server {host: "a"}).host'
+    readings: 0
+  - id: new-index
+    root: Expr
+    source: 'new Server {host: "a"}["host"]'
+    readings: 0
+  # forward and field shorthand.
+  - id: new-block-forward
+    source: |
+      values:
+          web: new Server:
+              forward base
+              host: "a"
+    readings: 0
+  - id: new-line-forward
+    source: |
+      values:
+          web: new Server: forward base
+    readings: 0
+  - id: new-block-shorthand
+    source: |
+      values:
+          web: new Server:
+              host
+              port: 80
+    readings: 0
+  - id: new-braces-shorthand
+    root: Expr
+    source: 'new Server {host, port: 80}'
+    readings: 0
+  - id: new-line-shorthand
+    source: |
+      values:
+          web: new Server: host, port: 80
+    readings: 0
+  # The word new as a name.
+  - id: result-named-new
+    source: |
+      file "/etc/app.conf" as new:
+          content: "x"
+    readings: 1
+  - id: value-named-new
+    source: |
+      values:
+          new: 1
+    readings: 1
+  - id: read-of-new
+    root: Expr
+    source: 'new.changed'
+    readings: 1
+  - id: new-in-a-test
+    root: Expr
+    source: 'new in old'
+    readings: 1
+  - id: argument-named-new
+    source: |
+      rename old: "a", new: "b"
+    readings: 1
+  - id: argument-named-new-first
+    source: |
+      rename new: "b"
+    readings: 1
+  - id: call-argument-named-new
+    root: Expr
+    source: 'replace(text, old: "a", new: "b")'
+    readings: 1
+  - id: field-named-new
+    root: Expr
+    source: '{old: 1, new: 2}'
+    readings: 1
+  - id: field-read-named-new
+    root: Expr
+    source: 'change.new'
+    readings: 1
+  - id: shorthand-named-new
+    root: Expr
+    source: '{new}'
+    readings: 1
+  - id: type-named-new
+    root: Expr
+    source: 'x is new'
+    readings: 1
+  - id: new-then-when-then-minus
+    source: |
+      deploy new when - 1
+    readings: 1
+  - id: new-then-when-then-braces
+    source: |
+      deploy new when {a: 1}
+    readings: 1
+  - id: new-then-when-in-a-comprehension
+    root: Expr
+    source: '[a for x in new when - 1]'
+    readings: 1
+  - id: new-then-a-guard
+    source: |
+      deploy new when ready
+    readings: 1
+  - id: new-then-a-property
+    source: |
+      deploy new host: x
+    readings: 1
+  # collect is no type today.
+  - id: collect-as-a-type
+    root: Expr
+    source: 'x is collect'
+    readings: 0
+  - id: collect-after-new
+    source: |
+      values:
+          hosts: new collect:
+              each: 1
+    readings: 0
+  - id: collect-block
+    source: |
+      values:
+          hosts: collect
+              each: server in servers
+              item: server.host
+    readings: 1
+
+# Changes of spec/grammar.ebnf, each a list of replacements.
+candidates:
+  - id: new-reserved
+    title: 'A construction starts with the word `new`, which is no name: `new T`, `new T {...}`, and `new T:` with the fields on the line or in a block. A type without `new` builds nothing, and `collect` is no longer kept out of the types.'
+    advice: adopt
+    search:
+      - roots: {File: 7, Expr: 4}
+      - {roots: {Postfix: 6}, as: Expr}
+      - {roots: {Construct: 10}, as: File, before: ['"output"', '":"'], after: [EOF]}
+      - {roots: {Elements: 9}, as: File, before: ['"output"', '":"'], after: [EOF]}
+      - {roots: {Output: 8}, as: File, after: [EOF]}
+      - {roots: {Invoke: 7}, as: File, after: [EOF]}
+    edits:
+      - old: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineField ("," LineField)* NL
+        new: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineFields
+        
+          LineFields
+              = LineField ("," LineField)* NL
+      - old: |-
+          Construct
+              = Type NL IN (Forward | Field)+ OUT
+        new: |-
+          Construct
+              = "new" Type ":" (NL IN (Forward | Field)+ OUT | LineFields)
+      - old: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+        new: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+              | New
+        
+          New
+              = "new" Type RecordLiteral?
+      - old: |-
+          TID
+              = ID - (VarWord | TypeWord)
+        new: |-
+          TID
+              = ID - VarWord
+      - old: |-
+          TypeWord
+              = "collect"
+        
+          PropertyWord
+        new: 'PropertyWord'
+      - old: |-
+          "match"
+        
+          RootWord
+        new: |-
+          "match" | "new"
+        
+          RootWord
+    witnesses:
+      - source: |
+          values:
+              web: new Server
+        before: 0
+        after: 1
+      - source: |
+          values:
+              web: new Server: host: "localhost", port: 8080
+        before: 0
+        after: 1
+      - source: |
+          values:
+              web: new Server:
+                  host: "localhost"
+                  port: 8080
+        before: 0
+        after: 1
+      - source: |
+          deploy "x", server: new Server {host: "a", port: 80}, force: true
+        before: 0
+        after: 1
+      - source: |
+          deploy "x", server: new Server: host: "a", force: true
+        before: 0
+        after: 0
+        note: 'A line of fields after `new` ends its line, so it has no place inside a line'
+      - source: |
+          values:
+              web: Server
+                  host: "web01"
+        before: 1
+        after: 0
+        note: 'The form of today'
+      - source: |
+          output:
+              - Server
+                  host: "db"
+        before: 1
+        after: 0
+        note: 'The typed element of today'
+      - source: |
+          output:
+              - new Server:
+                  host: "db"
+        before: 0
+        after: 1
+        note: 'Rule 12 of the scanner reads no field: no colon follows the first word'
+      - source: |
+          output:
+              - Server:
+                  host: "db"
+        before: 1
+        after: 1
+        note: 'The field `Server`, as today'
+      - root: Expr
+        source: 'new Server.host'
+        before: 0
+        after: 1
+        note: 'A dot after the type belongs to the type'
+      - root: Expr
+        source: 'new Server {host: "a"}.host'
+        before: 0
+        after: 0
+        note: 'A construction takes no access: write parentheses'
+      - source: |
+          deploy when new Server {host: "a"} == server
+        before: 0
+        after: 1
+        note: 'The guard of `BAREWHEN`'
+      - root: Expr
+        source: 'new.changed'
+        before: 1
+        after: 0
+        note: 'The word is no name'
+      - source: |
+          rename old: "a", new: "b"
+        before: 1
+        after: 1
+        note: 'The word stays a key, as `in` and `as` do'
+      - source: |
+          deploy new when - 1
+        before: 1
+        after: 1
+        note: 'Another reading than today: a construction of the type `when`, not the value `new` with a guard'
+      - source: |
+          deploy new Server: host
+        before: 1
+        after: 0
+        note: 'Today the value `new` and the property `Server`. After, `RCL1101` at the colon'
+      - source: |
+          values:
+              hosts: collect
+                  each: server in servers
+                  item: server.host
+        before: 1
+        after: 1
+        note: '`collect` needs no exclusion from the types: its block has no `new`'
+      - root: Expr
+        source: 'x is collect'
+        before: 0
+        after: 1
+        note: '`collect` can name a type'
+
+  - id: new-contextual
+    title: 'The same forms, and `new` stays a name: the grammar reads it as a construction where a type can follow it.'
+    advice: reject
+    search:
+      - roots: {File: 7, Expr: 4}
+      - {roots: {Postfix: 6}, as: Expr}
+      - {roots: {Invoke: 7}, as: File, after: [EOF]}
+    edits:
+      - old: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineField ("," LineField)* NL
+        new: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineFields
+        
+          LineFields
+              = LineField ("," LineField)* NL
+      - old: |-
+          Construct
+              = Type NL IN (Forward | Field)+ OUT
+        new: |-
+          Construct
+              = "new" Type ":" (NL IN (Forward | Field)+ OUT | LineFields)
+      - old: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+        new: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+              | New
+        
+          New
+              = "new" Type RecordLiteral?
+      - old: |-
+          TID
+              = ID - (VarWord | TypeWord)
+        new: |-
+          TID
+              = ID - VarWord
+      - old: |-
+          TypeWord
+              = "collect"
+        
+          PropertyWord
+        new: 'PropertyWord'
+    witnesses:
+      - source: |
+          deploy new when - 1
+        before: 1
+        after: 2
+        note: 'The value `new` with the guard `- 1`, or a construction of the type `when` minus one'
+      - source: |
+          deploy new when {a: 1}
+        before: 1
+        after: 2
+        note: 'The guard with a record, or a typed record'
+      - source: |
+          deploy new when [T]
+        before: 1
+        after: 2
+        note: 'The guard with a list, or type arguments'
+      - root: Expr
+        source: '[a for x in new when - 1]'
+        before: 1
+        after: 2
+        note: 'The filter of a comprehension, or a subtraction'
+      - root: Expr
+        source: 'new.changed'
+        before: 1
+        after: 1
+        note: 'The name keeps its reading'
+      - source: |
+          file "/etc/app.conf" as new:
+              content: "x"
+        before: 1
+        after: 1
+
+  - id: new-contextual-when
+    title: 'As `new-contextual`, and `when` is no name of a type, so that the word after `new` decides.'
+    advice: reject
+    search:
+      - roots: {File: 7, Expr: 4}
+      - {roots: {Postfix: 6}, as: Expr}
+      - {roots: {Invoke: 7}, as: File, after: [EOF]}
+    edits:
+      - old: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineField ("," LineField)* NL
+        new: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineFields
+        
+          LineFields
+              = LineField ("," LineField)* NL
+      - old: |-
+          Construct
+              = Type NL IN (Forward | Field)+ OUT
+        new: |-
+          Construct
+              = "new" Type ":" (NL IN (Forward | Field)+ OUT | LineFields)
+      - old: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+        new: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+              | New
+        
+          New
+              = "new" Type RecordLiteral?
+      - old: |-
+          TypeWord
+              = "collect"
+        new: |-
+          TypeWord
+              = "when"
+    witnesses:
+      - source: |
+          deploy new when - 1
+        before: 1
+        after: 1
+        note: 'The value `new` with a guard, as today'
+      - source: |
+          deploy new when {a: 1}
+        before: 1
+        after: 1
+      - root: Expr
+        source: '[a for x in new when - 1]'
+        before: 1
+        after: 1
+      - source: |
+          deploy new Server: host
+        before: 1
+        after: 1
+        note: 'The line form written in a head is no construction and no error of the syntax: it stays the value `new` and the property `Server`'
+      - source: |
+          deploy new a.b.c: 1
+        before: 1
+        after: 1
+        note: 'The value `new` and a dotted key'
+      - source: |
+          deploy new a.b.c {d: 1}
+        before: 0
+        after: 1
+        note: 'A construction. The token after the whole type decides between the two'
+      - source: |
+          values:
+              web: new Server: host: 1
+        before: 0
+        after: 1
+        note: 'After a key, the three tokens `new Server:` of the head above start a construction'
+
+  - id: new-atom
+    title: 'As `new-reserved`, with the construction as an atom, so that a field read and an index can follow it.'
+    advice: reject
+    search:
+      - {roots: {Postfix: 6}, as: Expr}
+    edits:
+      - old: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineField ("," LineField)* NL
+        new: |-
+          Fields
+              = NL IN Field+ OUT
+              | LineFields
+        
+          LineFields
+              = LineField ("," LineField)* NL
+      - old: |-
+          Construct
+              = Type NL IN (Forward | Field)+ OUT
+        new: |-
+          Construct
+              = "new" Type ":" (NL IN (Forward | Field)+ OUT | LineFields)
+      - old: |-
+          | RecordLiteral
+        
+          RecordLiteral
+        new: |-
+          | RecordLiteral
+              | "new" Type RecordLiteral?
+        
+          RecordLiteral
+      - old: |-
+          TID
+              = ID - (VarWord | TypeWord)
+        new: |-
+          TID
+              = ID - VarWord
+      - old: |-
+          TypeWord
+              = "collect"
+        
+          PropertyWord
+        new: 'PropertyWord'
+      - old: |-
+          "match"
+        
+          RootWord
+        new: |-
+          "match" | "new"
+        
+          RootWord
+    witnesses:
+      - root: Expr
+        source: 'new Server.host'
+        before: 0
+        after: 2
+        note: 'The type `Server.host`, or the field `host` of a new `Server`'
+      - root: Expr
+        source: 'new Box[T]'
+        before: 0
+        after: 2
+        note: 'Type arguments, or an index'
+      - root: Expr
+        source: 'new Server {host: "a"}.host'
+        before: 0
+        after: 1
+        note: 'Braces end the type, so this form alone has one reading'
+
+  - id: new-line-anywhere
+    title: 'As `new-reserved`, with the line of fields after `new` as a part of an expression, so that it can stand inside a line.'
+    advice: reject
+    edits:
+      - old: |-
+          Construct
+              = Type NL IN (Forward | Field)+ OUT
+        new: |-
+          Construct
+              = "new" Type ":" NL IN (Forward | Field)+ OUT
+      - old: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+        new: |-
+          Postfix
+              = Atom ("." ID | "[" Expr "]")*
+              | New
+        
+          New
+              = "new" Type (RecordLiteral | ":" LineField ("," LineField)*)?
+      - old: |-
+          TID
+              = ID - (VarWord | TypeWord)
+        new: |-
+          TID
+              = ID - VarWord
+      - old: |-
+          TypeWord
+              = "collect"
+        
+          PropertyWord
+        new: 'PropertyWord'
+      - old: |-
+          "match"
+        
+          RootWord
+        new: |-
+          "match" | "new"
+        
+          RootWord
+    witnesses:
+      - source: |
+          deploy "x", server: new Server: host: "a", force: true
+        before: 0
+        after: 2
+        note: '`force` is a field of the server, or a property of the invocation'
+      - source: |
+          exec "make":
+              env: A: new T: x: 1, y: 2
+        before: 0
+        after: 2
+        note: '`y` is a field of `T`, or a key of `env`'
+      - source: |
+          values:
+              web: new Server: host: "a", port: 1
+        before: 0
+        after: 1
+
+# The later constructs of design/grammar-study.md, section 5, on the grammar of this
+# study and on its candidates.
+probes:
+  - id: structural-workdir
+    title: 'A new structural property `workdir`, with the spelling of an argument that `exec` has.'
+    edits:
+      - old: |-
+          | "output" | "outputs"
+        
+        
+          (* Lexical grammar *)
+        new: |-
+          | "output" | "outputs" | "workdir"
+        
+        
+          (* Lexical grammar *)
+      - old: '= ("concurrency" | "maxFailures") ":" Expr NL'
+        new: '= ("concurrency" | "maxFailures" | "workdir") ":" Expr NL'
+      - old: |-
+          | ArgKey | PartKey
+                ) ":" Expr
+        new: |-
+          | "workdir" | ArgKey | PartKey
+                ) ":" Expr
+      - old: '("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL'
+        new: '("when" | "title" | "concurrency" | "maxFailures" | "workdir") "]" ":" Expr NL'
+    witnesses:
+      - source: |
+          exec "make":
+              workdir: "/opt"
+        before: 1
+        after: 1
+        note: 'One reading, but another one: the argument became the structural property'
+      - source: |
+          exec "make", args.workdir: "/opt"
+        before: 1
+        after: 1
+        note: 'The escape `args` still names the argument'
+      - source: |
+          defaults for exec:
+              workdir: "/opt"
+        before: 1
+        after: 0
+        note: '`defaults` has no escape: the default of the argument has no spelling left'
+    with:
+      - new-reserved
+
+  - id: header-modifier
+    title: 'A new modifier `unless` in the header of an invocation.'
+    edits:
+      - old: '| BAREWHEN Expr)?'
+        new: '| BAREWHEN Expr | "unless" Expr)?'
+      - old: |-
+          HeaderGuard
+              = "when" Expr
+        new: |-
+          HeaderGuard
+              = ("when" | "unless") Expr
+    witnesses:
+      - source: |
+          deploy server unless ready
+        before: 0
+        after: 1
+        note: 'After an argument the modifier is local'
+      - source: |
+          deploy server, unless: ready
+        before: 1
+        after: 1
+        note: 'The argument `unless` keeps its reading'
+      - source: |
+          deploy unless (x)
+        before: 1
+        after: 2
+        note: 'Directly after the head: the argument `unless(x)`, or the modifier. It needs the exception of BAREWHEN again, or a reserved word'
+    with:
+      - candidate: new-reserved
+        witnesses:
+          - source: |
+              deploy server unless ready
+            before: 0
+            after: 1
+            note: 'After an argument the modifier is local'
+          - source: |
+              deploy server, unless: ready
+            before: 1
+            after: 1
+            note: 'The argument `unless` keeps its reading'
+          - source: |
+              deploy unless (x)
+            before: 1
+            after: 2
+            note: 'Directly after the head: the argument `unless(x)`, or the modifier. It needs the exception of BAREWHEN again, or a reserved word'
+          - source: |
+              deploy new unless - 1
+            after: 1
+            note: 'A construction of the type `unless`'
+      - candidate: new-contextual-when
+        witnesses:
+          - source: |
+              deploy server unless ready
+            before: 0
+            after: 1
+            note: 'After an argument the modifier is local'
+          - source: |
+              deploy server, unless: ready
+            before: 1
+            after: 1
+            note: 'The argument `unless` keeps its reading'
+          - source: |
+              deploy unless (x)
+            before: 1
+            after: 2
+            note: 'Directly after the head: the argument `unless(x)`, or the modifier. It needs the exception of BAREWHEN again, or a reserved word'
+          - source: |
+              deploy new unless - 1
+            after: 2
+            note: 'The value `new` with the modifier, or a construction of the type `unless`'
+
+  - id: generic-head
+    title: 'Type arguments on the head of an invocation.'
+    edits:
+      - old: |-
+          Head
+              = ROOT ("." ID)*
+        new: |-
+          Head
+              = ROOT ("." ID)* TypeArgs?
+    witnesses:
+      - source: |
+          decode [Config]
+        before: 1
+        after: 2
+        note: 'A list as the argument, or type arguments: only a rule about the space, as rule 6, can decide'
+      - source: |
+          decode[Config] text
+        before: 0
+        after: 1
+    with:
+      - new-reserved
+
+  - id: call-of-value
+    title: 'A call of a value, such as an element of a list.'
+    edits:
+      - old: '= Atom ("." ID | "[" Expr "]")*'
+        new: '= Atom ("." ID | "[" Expr "]" | CallArgs)*'
+    witnesses:
+      - root: Expr
+        source: 'f[T](x)'
+        before: 1
+        after: 2
+        note: 'A generic call, or an index and a call'
+      - root: Expr
+        source: 'handlers[0](x)'
+        before: 0
+        after: 1
+    with:
+      - new-reserved
+
+  - id: word-operator
+    title: 'A new operator that is a word, `matches`, without a reserved word.'
+    edits:
+      - old: |-
+          | "in"
+              | "not" "in"
+        new: |-
+          | "in"
+              | "not" "in"
+              | "matches"
+    witnesses:
+      - root: Expr
+        source: 'name matches pattern'
+        before: 0
+        after: 1
+      - root: Expr
+        source: 'matches matches matches'
+        before: 0
+        after: 1
+        note: 'The word stays a name'
+      - root: Expr
+        source: 'f(a, matches: b)'
+        before: 1
+        after: 1
+      - source: |
+          deploy host: a matches: b
+        before: 1
+        after: 1
+        note: 'Two properties, as today. The token after `matches` decides'
+    with:
+      - candidate: new-reserved
+        witnesses:
+          - root: Expr
+            source: 'name matches pattern'
+            before: 0
+            after: 1
+          - root: Expr
+            source: 'matches matches matches'
+            before: 0
+            after: 1
+            note: 'The word stays a name'
+          - root: Expr
+            source: 'f(a, matches: b)'
+            before: 1
+            after: 1
+          - source: |
+              deploy host: a matches: b
+            before: 1
+            after: 1
+            note: 'Two properties, as today. The token after `matches` decides'
+          - root: Expr
+            source: 'new matches - 1'
+            after: 1
+            note: 'A construction of the type `matches`'
+      - candidate: new-contextual-when
+        witnesses:
+          - root: Expr
+            source: 'name matches pattern'
+            before: 0
+            after: 1
+          - root: Expr
+            source: 'matches matches matches'
+            before: 0
+            after: 1
+            note: 'The word stays a name'
+          - root: Expr
+            source: 'f(a, matches: b)'
+            before: 1
+            after: 1
+          - source: |
+              deploy host: a matches: b
+            before: 1
+            after: 1
+            note: 'Two properties, as today. The token after `matches` decides'
+          - root: Expr
+            source: 'new matches - 1'
+            after: 2
+            note: 'The test of the value `new`, or a construction of the type `matches`'
+
+  - id: case-guard
+    title: 'A guard after the patterns of a case.'
+    edits:
+      - old: |-
+          Arm
+              = Patterns ":" Value
+        new: |-
+          Arm
+              = Patterns ("when" Expr)? ":" Value
+      - old: '= Patterns ":" (CaseBody | Header LineTail)'
+        new: '= Patterns ("when" Expr)? ":" (CaseBody | Header LineTail)'
+    witnesses:
+      - source: |
+          match os:
+              "linux" when ready: deploy when ready
+              else:
+                  message "Other"
+        before: 0
+        after: 1
+      - source: |
+          values:
+              tool: match family
+                  "debian" when modern: "apt"
+                  else: "dnf"
+        before: 0
+        after: 1
+    with:
+      - new-reserved
+
+  - id: build-pair
+    title: 'Two selectors of a build condition.'
+    edits:
+      - old: |-
+          Selector
+              = "(" ID ")"
+        new: |-
+          Selector
+              = "(" ID ("," ID)* ")"
+    witnesses:
+      - source: |
+          @build(os, arch): ["linux", "arm64"]
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - new-reserved
+
+  - id: declaration-directive
+    title: 'A new directive of a declaration, `@deprecated`.'
+    edits:
+      - old: |-
+          Directive
+              = Build
+              | NoLint
+        new: |-
+          Directive
+              = Build
+              | NoLint
+              | Deprecated
+        
+          Deprecated
+              = "@" "deprecated" ":" (STR | RAW) NL
+    witnesses:
+      - source: |
+          @deprecated: "Use install"
+          param old: string
+        before: 0
+        after: 1
+    with:
+      - new-reserved
+
+  - id: file-directive
+    title: 'A new directive of the file, `@unit.requires`.'
+    edits:
+      - old: '= "@" "unit" "." "build" BuildCondition NL'
+        new: '= "@" "unit" "." ("build" BuildCondition | "requires" ":" (STR | RAW)) NL'
+    witnesses:
+      - source: |
+          @unit.requires: ">= 0.2"
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - new-reserved
+
+  - id: quoted-selector
+    title: 'A richer static selector, with a part in quotes.'
+    edits:
+      - old: |-
+          LintSelector
+              = "[" QName "]"
+        new: |-
+          LintSelector
+              = "[" ID ("." (ID | STR | RAW))* "]"
+    witnesses:
+      - source: |
+          @nolint(hardcoded-path)[env."a.b"]: "Vendor path"
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - new-reserved
+
+  - id: hook-word
+    title: 'A new hook with one word, `rescue`, that is not reserved.'
+    edits:
+      - old: '= ("on" "failure" | "always") ":" Suite'
+        new: '= ("on" "failure" | "always" | "rescue") ":" Suite'
+    witnesses:
+      - source: |
+          exec "make":
+              rescue:
+                  cleanup:
+                      force: true
+        before: 1
+        after: 2
+        note: 'The argument `rescue` with a block of fields, or the steps of the hook'
+    with:
+      - new-reserved
+
+  - id: hook-on-event
+    title: 'A new hook with two words, `on success`.'
+    edits:
+      - old: '= ("on" "failure" | "always") ":" Suite'
+        new: '= ("on" ("failure" | "success") | "always") ":" Suite'
+    witnesses:
+      - source: |
+          exec "make":
+              on success:
+                  message "Done"
+              on: host
+        before: 0
+        after: 1
+        note: 'The second word decides, so the argument `on` keeps its reading and no word is reserved'
+    with:
+      - new-reserved
+
+  - id: typed-literal
+    title: 'A typed record on one line, `Server {host: "db"}`.'
+    edits:
+      - old: |-
+          | RecordLiteral
+        
+          RecordLiteral
+        new: |-
+          | RecordLiteral
+              | Type RecordLiteral
+        
+          RecordLiteral
+    witnesses:
+      - root: Expr
+        source: 'Server {host: "db"}'
+        before: 0
+        after: 1
+      - root: Expr
+        source: 'list[Server] {host: "db"}'
+        before: 0
+        after: 1
+      - source: |
+          deploy Server {host: "db"}, release: tag
+        before: 0
+        after: 1
+      - source: |
+          deploy when {host: "db"}
+        before: 1
+        after: 2
+        note: 'The guard with a record, or the argument `when {...}`. BAREWHEN would have to look for a brace too'
+    with:
+      - candidate: new-reserved
+        witnesses:
+          - root: Expr
+            source: 'Server {host: "db"}'
+            before: 0
+            after: 1
+          - root: Expr
+            source: 'list[Server] {host: "db"}'
+            before: 0
+            after: 1
+          - source: |
+              deploy Server {host: "db"}, release: tag
+            before: 0
+            after: 1
+          - source: |
+              deploy when {host: "db"}
+            before: 1
+            after: 2
+            note: 'The guard with a record, or the argument `when {...}`. BAREWHEN would have to look for a brace too'
+          - source: |
+              deploy when new Server {host: "db"}
+            after: 1
+            note: 'With `new` the typed record after a bare guard has one reading'
