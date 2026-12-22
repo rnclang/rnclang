@@ -49,6 +49,7 @@ python3 tools/grammar_review.py
 python3 tools/grammar_corpus.py --self-test
 python3 tools/grammar_corpus.py
 python3 tools/grammar_exhaustive.py --self-test
+python3 tools/grammar_mutation.py --self-test
 python3 tools/grammar_conflicts.py --self-test
 python3 tools/grammar_conflicts.py
 python3 tools/check_cases.py
@@ -151,6 +152,20 @@ label is on, and removing the label stops the runs that would follow.
   `--replay N` reviews the input with the index `N` again, and
   `--self-test` checks small grammars with known counts and an ambiguity
   that the fast corpus does not find.
+- `ci-grammar-mutation`: `grammar_mutation.py` changes the grammar in
+  memory, one mutation at a time, and runs the structure check, the corpus
+  of the unchanged grammar and the review of `grammar_review.py` against
+  each mutant: about two thousand mutants of optionality, repetition,
+  alternatives, punctuation, word exclusions and the old command line, in
+  eight shards. A mutant is detected, surviving, invalid (it fails the
+  structure check or crashes a check, which is no detection), timed out,
+  or equivalent (listed in the script with its reason). The score is
+  detected / (detected + surviving). A missed control mutant fails the
+  run; a shard that is incomplete makes the run incomplete. The report
+  lists every surviving mutant with its diff and a replay command. Run it
+  locally with `python3 tools/grammar_mutation.py`, one shard with
+  `--shard 0/8`, or some mutants with `--only ID...`; `--list` prints the
+  ids.
 
 ## Moved files
 
