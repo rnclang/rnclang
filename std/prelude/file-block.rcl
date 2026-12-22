@@ -71,8 +71,8 @@ fail "file.block: $path has $(len(begins)) begin and $(len(ends)) end markers, n
 values:
     added: concat(old, [begin], block, [end]) if none else concat(take(old, begins[0] + 1), block, drop(old, ends[0]))
     removed: old if none else concat(take(old, begins[0]), drop(old, ends[0] + 1))
-    new: added if state == "present" else removed
-    newContent: text if new == old else join([l + "\n" for l in new], "")
+    next: added if state == "present" else removed
+    newContent: text if next == old else join([l + "\n" for l in next], "")
 
 file path:
     when: exists or state == "present"

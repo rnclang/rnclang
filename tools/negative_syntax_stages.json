@@ -878,5 +878,83 @@
   },
   "markers.yaml:a marker on a secret": {
     "stage": "grammar"
+  },
+  "construction.yaml:a type without new opens no block": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a type without new after a dash opens no block": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a typed output without new opens no block": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a block of a construction needs the colon": {
+    "stage": "grammar"
+  },
+  "construction.yaml:the colon of a construction needs its fields": {
+    "stage": "grammar"
+  },
+  "construction.yaml:the fields on the line of a construction need commas": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a line of a construction cannot stand in a line of properties": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a line of a construction cannot stand in a line of fields": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a line of a construction cannot stand in a line of values": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a line of a construction cannot stand in a line of defaults": {
+    "stage": "grammar"
+  },
+  "construction.yaml:the fields of a typed element do not go on in the column of the first": {
+    "stage": "grammar"
+  },
+  "construction.yaml:no field read follows a construction": {
+    "stage": "grammar"
+  },
+  "construction.yaml:no index follows a construction": {
+    "stage": "grammar"
+  },
+  "construction.yaml:forward cannot stand on the line of a construction": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a shorthand field cannot stand on the line of a construction": {
+    "stage": "grammar"
+  },
+  "construction.yaml:new needs a type": {
+    "stage": "grammar"
+  },
+  "construction.yaml:new is no name of a value": {
+    "stage": "grammar"
+  },
+  "construction.yaml:new is no name in a test": {
+    "stage": "grammar"
+  },
+  "construction.yaml:new is no name of a type": {
+    "stage": "grammar"
+  },
+  "construction.yaml:new is no shorthand field": {
+    "stage": "grammar"
+  },
+  "construction.yaml:new is no head of an invocation": {
+    "stage": "grammar"
+  },
+  "construction.yaml:a result cannot have the name new": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "construction.yaml:a value cannot have the name new": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "construction.yaml:a parameter cannot have the name new": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "map-reads.yaml:an index ends with its bracket before the next property": {
+    "stage": "grammar"
   }
 }

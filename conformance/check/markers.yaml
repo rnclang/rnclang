@@ -203,7 +203,7 @@ cases:
         import "./site.rcl" as site
 
         values:
-            input: site.Args
+            input: new site.Args:
                 packages: "nginx"
                 config: base64.decode("bGlzdGVuIDgwOwo=")
 

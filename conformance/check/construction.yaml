@@ -1,0 +1,184 @@
+# Typed construction with the word new (language.md, section 4.4): the four
+# forms, the types that a construction takes, and the positions of its
+# errors.
+cases:
+  - name: the four forms of a construction
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      type Limits:
+          max: int = 10
+          note?: string
+
+      values:
+          a: new Server:
+              host: "a"
+          b: new Server: host: "b", port: 81
+          c: new Server {host: "c"}
+          d: new Limits
+
+      output: list[Server] = [a, b, c]
+    ok: true
+  - name: empty braces construct like no braces
+    source: |
+      type Limits:
+          max: int = 10
+
+      output: list[Limits] = [new Limits {}, new Limits]
+    ok: true
+  - name: a construction in an expression
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      param host = "a"
+
+      values:
+          servers: [new Server {host}, new Server {host: "b", port: 81}]
+          first: (new Server {host: "c"}).host
+
+      output: string = first if len(servers) == 2 else host
+    ok: true
+  - name: a construction in match and collect
+    source: |
+      type Server:
+          host: string
+
+      param role = "db"
+      param names = ["a", "b"]
+
+      values:
+          one: match role
+              "db": new Server: host: "db"
+              else: new Server {host: "web"}
+          all: collect
+              each: name in names
+              item: new Server:
+                  host: name
+
+      output: list[Server] = concat([one], all)
+    ok: true
+  - name: a construction of a map type on a line and in a block
+    source: |
+      param name = "extra"
+
+      values:
+          ports: new map[int]: http: 80, https: 443
+          labels: new map[string]:
+              tier: "web"
+              "$name": "x"
+
+      output: int = len(ports) + len(labels)
+    ok: true
+  - name: a construction of a generic type
+    source: |
+      type Page[T]:
+          items: list[T]
+          total: int
+
+      output: Page[string] = new Page[string]: items: ["a"], total: 1
+    ok: true
+  - name: a construction is assigned by its structure
+    source: |
+      type Server:
+          host: string
+
+      type Named:
+          host: string
+          note?: string
+
+      output: Named = new Server {host: "a"}
+    ok: true
+  - name: new is the name of a field
+    source: |
+      output: int = {old: 1, new: 2}.new
+    ok: true
+
+  # Errors
+  - name: a construction of a type that is no record and no map
+    source: |
+      output: new list[int]: first: 1
+    error: {code: RCL2301, at: "1:13"}
+  - name: a construction of a primitive type without fields
+    source: |
+      output: new string
+    error: {code: RCL2301, at: "1:13"}
+  - name: braces after a map type
+    source: |
+      output: new map[int] {http: 80}
+    error: {code: RCL2301, at: "1:13"}
+  - name: a map type without fields
+    source: |
+      output: new map[int]
+    error: {code: RCL2301, at: "1:13"}
+  - name: a required field is missing on the line
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      output: new Server: port: 81
+    error: {code: RCL2203, at: "5:13"}
+  - name: a required field is missing between braces
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      output: [new Server {port: 81}]
+    error: {code: RCL2203, at: "5:14"}
+  - name: a required field is missing without fields
+    source: |
+      type Server:
+          host: string
+
+      output: new Server
+    error: {code: RCL2203, at: "4:13"}
+  - name: a required field is missing with empty braces
+    source: |
+      type Server:
+          host: string
+
+      output: new Server {}
+    error: {code: RCL2203, at: "4:13"}
+  - name: an unknown field on the line
+    source: |
+      type Server:
+          host: string
+
+      output: new Server: host: "a", prot: 1
+    error: {code: RCL2002, at: "4:32"}
+  - name: an unknown field between braces
+    source: |
+      type Server:
+          host: string
+
+      output: new Server {host: "a", prot: 1}
+    error: {code: RCL2002, at: "4:32"}
+  - name: a field twice on the line
+    source: |
+      type Server:
+          host: string
+
+      output: new Server: host: "a", host: "b"
+    error: {code: RCL2204, at: "4:32"}
+  - name: a field of another type on the line
+    source: |
+      type Server:
+          host: string
+
+      output: new Server: host: 1
+    error: {code: RCL2301, at: "4:27"}
+  - name: a construction that does not fit its place
+    source: |
+      type Server:
+          host: string
+
+      type Port:
+          port: int
+
+      output: Port = new Server {host: "a"}
+    error: {code: RCL2301, at: "7:16"}

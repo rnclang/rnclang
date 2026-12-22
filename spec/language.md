@@ -37,7 +37,7 @@ exec "make install":
 ```
 
 - Indentation is made of spaces. A tab in the indentation is the error `RCL1002`, at the tab.
-- A block is indented further than the logical line that opens it. The grammar decides whether that line admits or requires a block: look for `NL IN` after the construct in [grammar.ebnf](grammar.ebnf). A colon opens declaration, invocation and field blocks. A typed construction continues after its type, `collect` and a value `match` continue after their head, and a typed output can continue after `=`. These lines need no final colon. A list dash can introduce a value block; its first field may stand on the dash line (section 11.3).
+- A block is indented further than the logical line that opens it. The grammar decides whether that line admits or requires a block: look for `NL IN` after the construct in [grammar.ebnf](grammar.ebnf). A colon opens declaration, invocation and field blocks, and the fields of a typed construction after `new` and its type (section 4.4). `collect` and a value `match` continue after their head, and a typed output can continue after `=`. These lines need no final colon. A list dash can introduce a value block; its first field may stand on the dash line (section 11.3).
 - A line that is indented further than the line before it, where no block can start, is the error `RCL1002`, at its first character.
 - A line that is indented less returns to the indentation of an enclosing block. A line that returns to no such indentation is the error `RCL1002`, at its first character.
 - A required block has at least one line. If the required `IN` is missing, report `RCL1002` at the end of the opening logical line, after its last token and before any comment. This is the position after a final colon when the line ends in one.
@@ -62,7 +62,7 @@ values:
     server_01: "web01"
 ```
 
-Some words have a meaning of their own in some places of the grammar. Section 33.12 lists them. A name that a scenario declares, as a parameter, a value or the result of an operation, is not one of the words that an expression root excludes (section 33.12). Such a name is the error `RCL1205`, at the word.
+Some words have a meaning of their own in some places of the grammar. Section 33.12 lists them. A name that a scenario declares, as a parameter, a value or the result of an operation, is not one of the words that an expression root excludes (section 33.12). Such a name is the error `RCL1205`, at the word. `new` is one of these words: it starts a typed construction (section 4.4).
 
 The words `include`, `slot`, `fill`, `trait` and `use` are reserved for later use and have no meaning. A statement that starts with one of them, such as `include deploy:`, is the error `RCL1205`, at the word, and not `RCL1101`. A declaration with such a name is `RCL1205` too.
 
@@ -203,28 +203,47 @@ A record type is declared at the top of a file, before the steps (section 6.1). 
 
 ## 4.4. Typed construction
 
-A type before a block of fields builds a value of that type.
+The word `new` and a type build a value of that type.
 
 ```rcl
 values:
-    primaryServer: Server
+    primaryServer: new Server:
         name: "web01"
         host: "10.0.0.11"
+    standby: new Server: name: "web02", host: "10.0.0.12"
+    local: new Server {name: "local", host: "127.0.0.1"}
+    limits: new Limits
 ```
+
+A construction has one of four forms.
+
+| Form | Its fields | Where it stands |
+|---|---|---|
+| `new T:` and a block | One on each line of the block below | Where the grammar has a value: after the key of a block, after a list dash (section 11.3), after the patterns of a `match` value and after the `=` of a typed output |
+| `new T:` and fields on its line | On the line, with a comma between two fields | As the form with a block. The fields go on to the end of the line |
+| `new T {…}` | Between the braces, by the rules of a record literal (section 11.2) | Where an expression stands |
+| `new T` | None | Where an expression stands |
+
+- The colon after the type opens the fields, as the colon of a key opens a block of fields (section 11.2). A type without `new` builds nothing: `primaryServer: Server` is the value of the name `Server`, and a block below that line is the error `RCL1002`, at the first character of the block (section 3.2).
+- The fields on the line of `new T:` end with the line, so this form cannot stand inside a line of fields, of bindings, of entries or of properties: `deploy "x", server: new Server: host: "a"` is the error `RCL1101`, at the colon after `Server`. Inside a line, write the braces: `deploy "x", server: new Server {host: "a"}, force: true`.
+- `new T {}` and `new T` are the same construction. The canonical text is `new T` ([format.md](format.md), section 9.3).
+- A dot and a bracket after the type belong to the type: `new types.Server`, `new Page[Server]`. No field read and no index follows a construction. Write parentheses: `(new Server).host`.
+- The field shorthand of section 11.2 stands in a block and between braces, not on the line of `new T:`. `forward` stands in a block only (section 18.5).
+- `new` is a word of `VarWord` (section 33.12). It is no name of a value, of a type or of an operation, and a declaration with this name is the error `RCL1205` (section 3.3). It stays a key and the name of a field: `rename old: "a", new: "b"`, `{new: 1}` and `change.new` are valid.
 
 The type is a record type or a map type. Another type is the error `RCL2301`, at the type.
 
 For a record type:
 
-- Every key of the block names a field of the type, by the rules of a record in section 11.2. Another key is the error `RCL2002`, at the key.
+- Every key names a field of the type, by the rules of a record in section 11.2. Another key is the error `RCL2002`, at the key.
 - A key that occurs twice is the error `RCL2204`, at the second key.
 - The value of a field has the type of the field as its expected type (section 4.11).
-- A field that the block does not give takes its default. Without a default, an optional field stays missing, and a required field is the error `RCL2203`, at the type.
+- A field that the construction does not give takes its default. Without a default, an optional field stays missing, and a required field is the error `RCL2203`, at the type, in each of the four forms.
 - `forward` gives the fields that the block does not give and that its source has (section 18.7).
 
 The defaults of the fields are applied during the construction.
 
-For a map type, the block is a map. A bare key supplies its literal spelling, and a quoted key is a string that may insert values (section 11.2). Every value has the element type of the map as its expected type.
+For a map type, the fields are the entries of a map, in a block or on the line of `new T:`. A bare key supplies its literal spelling, and a quoted key is a string that may insert values (section 11.2). Every value has the element type of the map as its expected type. Braces hold a record and never a map (section 11.2), and the empty map is the call `emptyMap()`. So `new map[int] {a: 1}` and `new map[int]` are the error `RCL2301`, at the type.
 
 ## 4.5. Structural embedding
 
@@ -977,7 +996,7 @@ values:
 - A key of the block is an identifier, the name that it declares. A key in quotes is the error `RCL1101`, at the opening quote.
 - A value of a block can use the other values of the same block, in any order of the source. A cycle is the error `RCL2008`, at the name of the first value in the source that is part of the cycle.
 - A name is declared once. A second declaration of a name of the scenario is the error `RCL2006`, at the second name.
-- A value is an expression, or a block: a list (section 11.1), a block of fields (section 11.2), a typed construction (section 4.4), `collect` (section 11.5) or `match` (section 8.9).
+- A value is an expression, or a block: a list (section 11.1), a block of fields (section 11.2), a typed construction with its fields after a colon (section 4.4), `collect` (section 11.5) or `match` (section 8.9).
 
 The short form `values: root: "/opt/app", config: "/etc/app"` holds the same block on one line (section 39.3).
 
@@ -1723,9 +1742,9 @@ output: {name, port, tls: port == 443}
 ```
 
 - A shorthand field `name` means `name: name` at the position of that name. Apply the same name resolution, field order, duplicate, optional, null, default and unknown-field rules. For example, an unbound name is `RCL2001` at the name. A field in quotes always needs a value.
-- Shorthand is available in an indented record block, including a typed construction, and between braces. An unbraced name on the same line as the head is still an ordinary value. Thus `output: name` returns the value, and `output: {name}` returns a record. The same distinction applies after a list dash.
+- Shorthand is available in an indented record block, including the block of a typed construction, and between braces, also after `new T`. A line of fields has no shorthand. An unbraced name on the same line as the head is still an ordinary value. Thus `output: name` returns the value, and `output: {name}` returns a record. The same distinction applies after a list dash.
 - A record literal can stand anywhere an expression can stand. Write a comma between fields. A final comma is optional. Each explicit value is an expression. The keys follow the rules for record keys above. Only a block admits a dotted key or a `forward` directive.
-- With an expected record type, check the literal as a construction of that type. Use the first key for a missing required field, or the opening brace for `{}`. Without an expected type, infer an anonymous record in source order. The empty literal has no fields. The rules for `T?` and `any` are the same as for a record block.
+- With an expected record type, check the literal as a construction of that type. Use the first key for a missing required field, or the opening brace for `{}`. Without an expected type, infer an anonymous record in source order. The empty literal has no fields. The rules for `T?` and `any` are the same as for a record block. Braces after `new T` are a construction of `T` with any expected type (section 4.4).
 - A map still needs a block of key and value pairs. A braced literal in place of a map gives `RCL2301` at the opening brace. A shorthand field in a map block gives `RCL2301` at its name. Shorthand never declares a binding in `values`, an operation property or a field of a type.
 
 For every block of fields:
@@ -1764,6 +1783,20 @@ values:
             name: "web02"
             address: "10.0.0.12"
 ```
+
+An element can be a typed construction (section 4.4). Its fields stand on the line of the `-`, in a block below that line, or between braces:
+
+```rcl
+values:
+    servers:
+        - new Server: name: "web01", address: "10.0.0.11"
+        - new Server:
+            name: "web02"
+            address: "10.0.0.12"
+        - new Server {name: "web03", address: "10.0.0.13"}
+```
+
+The block of a typed element is indented further than its `-`. The fields of a typed element do not go on in the column of the first field: that rule is for an element whose line starts with a key and a colon (section 33.14, rule 12), and `new Server:` is no key. `- Server:` with a block below it is an element with the field `Server`.
 
 ## 11.4. Indexing
 
@@ -3526,7 +3559,7 @@ Section 18.7 checks the names of both lists.
 
 ## 18.5. Forwarding a record
 
-`forward` takes fields from another record: in a typed construction for the fields of its type, and in a module invocation for the parameters of the module. The source is a name or a sequence of names separated by dots. The directive is a line of the block of the construction or the invocation, and it has no short form on the line of the head (section 39.3). In a typed construction the receiver is the declared record type of the construction (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
+`forward` takes fields from another record: in a typed construction for the fields of its type, and in a module invocation for the parameters of the module. The source is a name or a sequence of names separated by dots. The directive is a line of the block of the construction or the invocation. It has no short form on the line of the head (section 39.3), on the line of `new T:` or between braces. In a typed construction the receiver is the declared record type of the construction (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
 
 ```rcl
 type Input:
@@ -3541,9 +3574,9 @@ type Server:
 param source: Input
 
 values:
-    web: Server
+    web: new Server:
         forward source only [host, port]
-    admin: Server
+    admin: new Server:
         forward source except [owner]
         port: 443
 
@@ -4648,7 +4681,7 @@ Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID
 |---|---|---|
 | `ROOT` | The first word of the head of an invocation | The words of `VarWord` and `RootWord` |
 | `VAR` | The first word of a name in an expression | The words of `VarWord` |
-| `TID` | A type | The words of `VarWord` and `TypeWord` |
+| `TID` | A type | The words of `VarWord` |
 | `ArgKey` | The name of an argument in the block or on the line of an invocation, in a prefix property (section 39.12), and in `defaults` | The words of `PropertyWord` |
 
 The grammar lists the words. The lists hold the words of the whole language, also those whose constructs belong to a later part, so that a scenario of this part keeps its meaning when the parts are added.
@@ -4674,7 +4707,7 @@ The markers `single`, `command` and `utf8` of a parameter (section 6.7) need no 
 
 The position of a token is the position of its first character. The position of a `BLOCK` is its marker. `NL` stands at the end of its line: the position after the last character of the line that is neither a space nor part of a comment. `OUT` stands at the first character of the line that is indented less, or at `EOF`. `EOF` stands at column 1 of the line after the last one.
 
-`RCL1101` stands at the first token that cannot continue the source. Two cases are `RCL1002` instead, because the indentation is wrong rather than a token: an `IN` that the grammar does not accept (section 3.2: at the first character of its line), and a missing `IN` where the grammar requires one (at the `NL` position after the last token of the opening logical line). The latter position does not require a colon: a value `match` requires `IN` after its subject. A `collect` or typed construction uses `NL IN` when it is parsed as such; a bare name without a body can instead be an expression. When the grammar rejects a separator before indentation, report `RCL1101` at the first token that cannot continue the source, such as the colon after a value `match` subject.
+`RCL1101` stands at the first token that cannot continue the source. Two cases are `RCL1002` instead, because the indentation is wrong rather than a token: an `IN` that the grammar does not accept (section 3.2: at the first character of its line), and a missing `IN` where the grammar requires one (at the `NL` position after the last token of the opening logical line). The latter position does not require a colon: a value `match` requires `IN` after its subject. A `collect` uses `NL IN` when it is parsed as such; the bare name without a body can instead be an expression. A typed construction whose line ends with the colon after its type requires `IN`. A name without `new` opens no block: a line that is indented further below `web: Server` is an `IN` that the grammar does not accept. When the grammar rejects a separator before indentation, report `RCL1101` at the first token that cannot continue the source, such as the colon after a value `match` subject.
 
 An error of the scanner, such as `RCL1003`, stands where the scanner cannot make the next token. If the tokens before that place already cannot continue the source, the error at that earlier token comes first. Otherwise the error of the scanner does: `a:` followed by a line that is indented with a tab is `RCL1002` at the tab, not a block without lines.
 
@@ -4791,6 +4824,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
+- The fields of a typed construction take the same form on the line of `new T:`, as in `web: new Server: host: "a", port: 80` (section 4.4). The comma between two fields is required, and the line holds no second line of fields.
 
 In `values: greeting: "Hello"` and `env: "A": "1", "B": "2"`, the colon before each value separates a key from that value. These compact logical lines do not open an indented continuation. The optional-comma rule does not apply to them. Section 3.2 uses the grammar's `NL IN` to decide whether a later line can be deeper.
 
@@ -5299,7 +5333,7 @@ It also rejects recursion that can return to a named production without consumin
 
 The grammar is checked with a chart parser that keeps every parse, `tools/grammar_review.py` in the repository of this specification. It makes the tokens of sections 33.13 and 33.14 and parses the sources of the syntax cases without an error, their canonical texts, the scenario and template files of the check, test, doc and lint cases, the fenced `rcl` blocks of the documents, and the expression of every insertion in them. No source has two parses, and every valid case source of this part has one. Every syntax case with an error has a rejection stage recorded in `tools/negative_syntax_stages.json`. The review checks rejection by the scanner, grammar, or source-space rule and the position of every such rejection; for the grammar it also checks the code `RCL1101` or `RCL1002` of section 33.14. A position that the reference cannot compute is listed with a reason, and the review fails a case with a wrong position. It checks the code and position of implemented postparse diagnostics, while reporting checks deferred for later implementation with a reason for each. The marked roots `File`, `CommandLine`, `TemplateFile`, `BlockMarker`, `Comment`, `Space`, `Newline`, `ID`, `NUM`, `DUR`, `STR` and `RAW` are also exercised using `tools/grammar_root_cases.json`, which also gives the number of words of some command lines. `File` consumes scanner tokens; the other roots consume characters. The expression of an insertion is one unit that uses the token chart. The command-line regression keeps the previous ambiguous rule as a witness, and the character evaluator tests range endpoints and a deliberately ambiguous grammar. CI reports case counts and gaps for each root. The review also checks the source positions of invocation heads and primary arguments after a unique grammar reading; it exercises the negative case `argument without a space` as well as paired accepted sources. This source rule is reported separately from a missing or ambiguous grammar reading. `tools/grammar_corpus.py` derives short inputs from the grammar for `File` and `Expr`, every rule in its shortest context and every rule in each place of another, renders them as text and reviews them in the same way: each has one parse. Its negative inputs leave out one symbol of a rule or use an excluded word, and `conformance/grammar/corpus.json` keeps the result of every input. A fenced block can be a part of a file or use a construct of a later part, so it can have no parse. The review does not replace the scanner's validation of token characters or the production formatter.
 
-In each place below, the same tokens could be read in two ways without a restriction, and the restriction decides. For the classes of section 33.12 the tool shows that the restriction is needed: without the words of `RootWord` in `ROOT`, of `VarWord` in `VAR`, of `TypeWord` in `TID`, or of `PropertyWord` in `ArgKey`, case sources have two parses.
+In each place below, the same tokens could be read in two ways without a restriction, and the restriction decides. For the classes of section 33.12 the tool shows that the restriction is needed: without the words of `RootWord` in `ROOT`, of `VarWord` in `VAR`, or of `PropertyWord` in `ArgKey`, case sources have two parses.
 
 ## A.1. A declaration or a block against an invocation
 
@@ -5320,16 +5354,16 @@ values:
 
 Without a restriction, `not (count == -1)` could call a function `not`, and `true` could be the name of a value. `VAR` excludes the words of `VarWord`, so `true`, `false` and `null` are always literals, and `not`, `and`, `or`, `if`, `else`, `is`, `has` and `in` are always operators.
 
-## A.3. `collect` against a typed construction
+## A.3. A typed construction against a name
 
 ```rcl
 values:
-    hosts: collect
-        each: server in servers
-        item: server.host
+    web: new Server
 ```
 
-Without a restriction, `collect` could be a record type, and the block below it a typed construction of that type (section 4.4) with the fields `each` and `item`. `TID` excludes `collect`, so the block holds the parts of `collect` (section 11.5).
+Without a restriction, `new` could be the name of a value. Then `deploy new when - 1` could be the argument `new` with the guard `- 1`, or a construction of a type `when` minus one. `VAR`, `ROOT` and `TID` exclude the words of `VarWord`, among them `new`, so the word always starts a construction (section 4.4). A key is no `VAR`: `new: 1` is a field or an argument with the name `new`.
+
+`collect` needs no restriction against a typed construction. A construction starts with `new`, so the block below `hosts: collect` holds the parts of `collect` (section 11.5).
 
 ## A.4. A presence predicate against a test of a type
 
@@ -5375,7 +5409,7 @@ exec "make":
     workdir: dir
 ```
 
-After the colon of a key, a block of fields on the line and an expression can both follow. An expression has no colon outside parentheses, where a named argument of a call has one, so an identifier or a string literal and a colon decide: `A: "1", B: "2"` is a block of fields, and `dir` is an expression. On the line of a `-`, a key and a colon start a block of fields too, which the scanner reads as if it started on the next line (section 33.14, rule 12). `- "web01"` is an element of the list.
+After the colon of a key, a block of fields on the line and an expression can both follow. An expression has no colon outside parentheses, where a named argument of a call has one, so an identifier or a string literal and a colon decide: `A: "1", B: "2"` is a block of fields, and `dir` is an expression. On the line of a `-`, a key and a colon start a block of fields too, which the scanner reads as if it started on the next line (section 33.14, rule 12). `- "web01"` is an element of the list. `new` and a type before a colon start the fields of a construction in the same way: `web: new Server: host: "a"` (section 4.4).
 
 ## A.8. A dotted key against a field read
 
@@ -5461,11 +5495,11 @@ type Server:
     host: string
 
 output:
-    - Server
+    - new Server:
         host: "db"
 ```
 
-The `Server` after the dash is a type, and its following block constructs a value of that type. Adding a colon changes the parse:
+The element is a construction of the type `Server`. After a dash, a key and a colon start a block of fields (section 33.14, rule 12). `new Server:` is no key and a colon, because two words stand before the colon, so the scanner needs no name of a type to read the line. Without `new` the parse is another one:
 
 ```rcl
 output:
@@ -5473,7 +5507,7 @@ output:
         host: "db"
 ```
 
-Here `Server` is a field name whose value is a block with the field `host`. The scanner's list-dash rule (section 33.14, rule 12) makes the first field available on the dash line. The formatter keeps the colon decision ([format.md](format.md), section 9.3).
+Here `Server` is a field name whose value is a block with the field `host`. `- Server` without a colon and with a block below it is the error `RCL1002`, at the first character of the block.
 
 ## A.16. An optional property comma against an expression
 

@@ -125,10 +125,10 @@ cases:
     source: |
       fs.read "/etc/app.conf" as old
 
-      file "/etc/app.conf" as new:
+      file "/etc/app.conf" as updated:
           content: replace(old.output, "8080", "9090")
 
-      output: new.changed
+      output: updated.changed
     world:
       - machine: local
         operation: fs.read

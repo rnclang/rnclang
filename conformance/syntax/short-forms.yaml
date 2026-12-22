@@ -182,13 +182,13 @@ cases:
   - name: dotted key in a block of a map is printed as it is written
     source: |
       values:
-          groups: map[map[string]]
+          groups: new map[map[string]]:
               web.role: "frontend"
               "db":
                   "role": "backend"
     formatted: |
       values:
-          groups: map[map[string]]
+          groups: new map[map[string]]:
               web.role: "frontend"
               "db":
                   "role": "backend"

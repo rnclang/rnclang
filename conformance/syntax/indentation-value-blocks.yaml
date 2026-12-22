@@ -1,11 +1,11 @@
 # Indented value bodies follow the grammar, not a final-colon test (language.md, section 3.2).
 cases:
-  - name: typed construction continues after its type
+  - name: typed construction opens its block with a colon
     source: |
       type Server:
           host: string
       values:
-          web: Server
+          web: new Server:
               host: "web01"
       output: web.host
   - name: collect value continues after its head
@@ -30,18 +30,18 @@ cases:
     source: |
       output: map[int] =
           one: 1
-  - name: typed list element keeps its missing colon
+  - name: typed list element has new and a colon
     source: |
       type Server:
           host: string
       output:
-          - Server
+          - new Server:
               host: "db"
     formatted: |
       type Server:
           host: string
       output:
-          - Server
+          - new Server:
               host: "db"
   - name: list element field keeps its colon
     source: |

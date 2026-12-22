@@ -101,6 +101,27 @@ def quoted_end(text, i):
     raise Unknown("a string without its end")
 
 
+def construction_type(text):
+    """The type of a typed construction (language.md, section 4.4): the
+    text between the word new and the colon or the brace of its fields.
+    None for a text that is no construction."""
+    found = re.match(r"new\s+(?=[A-Za-z_])", text)
+    if not found:
+        return None
+    end = found.end()
+    depth = 0
+    while end < len(text):
+        char = text[end]
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+        elif depth == 0 and not (char.isalnum() or char in "_.?"):
+            break
+        end += 1
+    return text[found.end():end]
+
+
 def tokens(text):
     out = []
     i = 0
@@ -450,9 +471,10 @@ class Scope:
             return self.names[name]
         if name in self.pending:
             text = self.pending.pop(name)
-            if text in self.types or re.fullmatch(r"(map|list)\[.*\]", text):
-                # A typed construction: the type, and a block below it.
-                self.names[name] = text
+            built = construction_type(text)
+            if built is not None:
+                # A typed construction: the word new, the type, and its fields.
+                self.names[name] = built
             else:
                 self.names[name] = self.type_of(Parser(text).parse(), {})
             return self.names[name]

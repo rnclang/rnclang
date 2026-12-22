@@ -64,10 +64,10 @@ cases:
   - name: merge takes the last entry
     source: |
       values:
-          a: map[int]
+          a: new map[int]:
               "x": 1
               "y": 2
-          b: map[int]
+          b: new map[int]:
               "y": 3
 
       output: merge(a, b)
@@ -75,7 +75,7 @@ cases:
   - name: keys are in the order of code points
     source: |
       values:
-          m: map[int]
+          m: new map[int]:
               "\uFFFD": 1
               "\uD83D\uDE00": 2
               "a": 3
@@ -163,10 +163,10 @@ cases:
           note: string? = null
 
       values:
-          a: Server
+          a: new Server:
               name: "web01"
 
-          b: Server
+          b: new Server:
               port: 80
               name: "web02"
               region: "eu"
@@ -188,14 +188,14 @@ cases:
           b: string = "default"
 
       values:
-          empty: Config
+          empty: new Config:
               a: "x"
 
           source: omit(values, [])
-          values: map[string]
+          values: new map[string]:
               "other": "y"
 
-          c: Config
+          c: new Config:
               a: source["a"]
               b: source["b"]
 
@@ -214,13 +214,13 @@ cases:
           c: int = 6
 
       values:
-          s: Source
+          s: new Source:
               a: 1
 
-          t: Target
+          t: new Target:
               forward s except [c]
 
-          u: Target
+          u: new Target:
               forward s only [a, b]
               a: 9
 
@@ -237,11 +237,11 @@ cases:
           port: int = 1
 
       values:
-          page: Page[int]
+          page: new Page[int]:
               items: [1]
               next: null
 
-          patch: partial[Settings]
+          patch: new partial[Settings]:
               port: 2
 
       output: "$(len(page.items)) $(page.next is null) $(patch.host is missing) $(patch.port ?? 0)"
@@ -256,7 +256,7 @@ cases:
           embed Target
           name: string
 
-      output: Server
+      output: new Server:
           name: "a"
           host: "b"
     output: {host: b, port: 22, name: a}
@@ -448,7 +448,7 @@ cases:
           n: string? = null
 
       values:
-          r: R
+          r: new R:
               z: 1m
           box: match true
               true: r
@@ -510,7 +510,7 @@ cases:
           y: list[float]
 
       values:
-          p: P
+          p: new P:
               x: 1 if flag else 2
               y: [1, 2.5]
 
@@ -548,7 +548,7 @@ cases:
           w: float = 1
 
       values:
-          t: T
+          t: new T:
               a: "x"
 
       output: t.w

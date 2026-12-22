@@ -4,3 +4,7 @@ cases:
       output:[labels.region ?? "",labels[ "region" ] ?? "",labels[region] ?? "",labels["app.name"] ?? ""]
     formatted: |
       output: [labels.region ?? "", labels["region"] ?? "", labels[region] ?? "", labels["app.name"] ?? ""]
+  - name: an index ends with its bracket before the next property
+    source: |
+      deploy servers[a b]
+    error: {code: RCL1101, at: "1:18"}

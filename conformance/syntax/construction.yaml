@@ -1,0 +1,376 @@
+# Typed construction with the word new (language.md, section 4.4) and its
+# canonical text (format.md, sections 4 and 9.3).
+cases:
+  # The four forms
+  - name: a construction with a block of fields
+    source: |
+      values:
+          web: new Server:
+              host: "localhost"
+              port: 8080
+    formatted: |
+      values:
+          web: new Server:
+              host: "localhost"
+              port: 8080
+  - name: a construction with its fields on the line
+    source: |
+      values:
+          web: new Server: host: "localhost", port: 8080
+    formatted: |
+      values:
+          web: new Server: host: "localhost", port: 8080
+  - name: a construction with braces
+    source: |
+      values:
+          web: new Server {host: "localhost", port: 8080}
+    formatted: |
+      values:
+          web: new Server {host: "localhost", port: 8080}
+  - name: a construction without fields
+    source: |
+      values:
+          web: new Server
+    formatted: |
+      values:
+          web: new Server
+
+  # Canonical text
+  - name: empty braces after a construction go
+    source: |
+      values:
+          web: new Server {}
+          all: [new Server{}, new Server { }]
+    formatted: |
+      values:
+          web: new Server
+          all: [new Server, new Server]
+  - name: the spaces of a construction
+    source: |
+      values:
+          a: new   Server : host:"a" ,port:1
+          b: new Server{host:"a",port:1}
+          c: new  Page [ Server ]{ items:[] }
+    formatted: |
+      values:
+          a: new Server: host: "a", port: 1
+          b: new Server {host: "a", port: 1}
+          c: new Page[Server] {items: []}
+  - name: four fields on the line of a construction become a block
+    source: |
+      values:
+          web: new Server: host: "a", port: 1, user: "u", tls: true
+    formatted: |
+      values:
+          web: new Server:
+              host: "a"
+              port: 1
+              user: "u"
+              tls: true
+  - name: a line of a construction that is too long becomes a block
+    source: |
+      values:
+          web: new Server: host: "a-host-with-a-long-name.example.com", description: "The first web server of the site"
+    formatted: |
+      values:
+          web: new Server:
+              host: "a-host-with-a-long-name.example.com"
+              description: "The first web server of the site"
+  - name: a block of a construction with one field stays a block
+    source: |
+      values:
+          web: new Server:
+              host: "a"
+    formatted: |
+      values:
+          web: new Server:
+              host: "a"
+  - name: braces of a construction never become a line or a block
+    source: |
+      values:
+          web: new Server {host: "a", port: 1, user: "u", tls: true}
+          db: new Server {
+              host: "b",
+              port: 2
+          }
+    formatted: |
+      values:
+          web: new Server {host: "a", port: 1, user: "u", tls: true}
+          db: new Server {
+              host: "b",
+              port: 2,
+          }
+
+  # Lists
+  - name: typed elements of a list block
+    source: |
+      output:
+          - new Server: host: "a", port: 1
+          - new Server:
+              host: "b"
+          - new Server {host: "c"}
+          - new Server
+    formatted: |
+      output:
+          - new Server: host: "a", port: 1
+          - new Server:
+              host: "b"
+          - new Server {host: "c"}
+          - new Server
+  - name: a typed element with four fields on its line becomes a block
+    source: |
+      output:
+          - new Server: host: "a", port: 1, user: "u", tls: true
+    formatted: |
+      output:
+          - new Server:
+              host: "a"
+              port: 1
+              user: "u"
+              tls: true
+  - name: a field named new after a dash
+    source: |
+      output:
+          - new: 1
+            old: 2
+    formatted: |
+      output:
+          - new: 1
+            old: 2
+  - name: constructions in a list in brackets
+    source: |
+      values:
+          servers: [new Server {host: "a"}, new Server]
+          names: [new Server {host: name} for name in names when name != ""]
+
+  # Places of a value and of an expression
+  - name: a construction in a match value and in collect
+    source: |
+      values:
+          web: match role
+              "db": new Server: host: "db"
+              "cache": new Server:
+                  host: "cache"
+              else: new Server
+          all: collect
+              each: name in names
+              item: new Server: host: name
+  - name: a construction as a typed output
+    source: |
+      output: Server = new Server:
+          host: "a"
+  - name: a construction on the line of a typed output
+    source: |
+      output: Server = new Server: host: "a"
+  - name: a construction in the properties of an invocation
+    source: |
+      deploy "x":
+          server: new Server: host: "a", port: 80
+          backup: new Server:
+              host: "b"
+          force: true
+  - name: braces of a construction inside a line of properties
+    source: |
+      deploy "x", server: new Server {host: "a", port: 80}, force: true
+    formatted: |
+      deploy "x", server: new Server {host: "a", port: 80}, force: true
+  - name: a construction without fields inside a line of properties
+    source: |
+      deploy "x", server: new Server, force: true
+  - name: a construction as the primary argument
+    source: |
+      deploy new Server {host: "a"} as job when ready, force: true
+  - name: a property without a comma after a construction
+    source: |
+      deploy new Server host: "a"
+    formatted: |
+      deploy new Server, host: "a"
+  - name: a construction in a bare guard
+    source: |
+      deploy when new Server {host: "a"} == server
+  - name: a construction in a prefix property and in defaults
+    source: |
+      defaults for deploy:
+          server: new Server: host: "a"
+
+      defaults for remove: server: new Server {host: "a"}
+
+      @[server]: new Server:
+          host: "b"
+      deploy "x"
+  - name: a construction in a line of fields and in a call
+    source: |
+      values:
+          pair: first: new Server {host: "a"}, second: new Server
+          found: lookup(new Server, key: new Key {id: 1})
+  - name: a construction in a template and in an insertion
+    source: |
+      template motd:
+          param server: Server = new Server {host: "a"}
+          text: "Welcome to $(server.host)"
+
+      message "host $((new Server {host: "a"}).host)"
+
+  # Types
+  - name: a construction of a map type
+    source: |
+      values:
+          ports: new map[int]: http: 80, https: 443
+          labels: new map[string]:
+              tier: "web"
+              "$name": "x"
+  - name: qualified and generic types of a construction
+    source: |
+      values:
+          a: new types.Server {host: "a"}
+          b: new Page[types.Server]:
+              items: []
+              total: 0
+          c: new Pair[string, int]: first: "a", second: 1
+  - name: a dot after the type of a construction belongs to the type
+    source: |
+      output: [new types.Server, (new Server).host, (new Server {host: "a"}).host]
+
+  # Shorthand and forward
+  - name: shorthand fields in the block and in the braces of a construction
+    source: |
+      values:
+          a: new Server:
+              host
+              port: 80
+          b: new Server {host, port: 80}
+  - name: forward in the block of a construction
+    source: |
+      values:
+          web: new Server:
+              forward base except [port]
+              port: 443
+
+  # The word new
+  - name: new stays a key and the name of a field
+    source: |
+      rename old: "a", new: "b"
+      rename new: "b"
+      values:
+          change: {old: 1, new: 2}
+          text: replace(input, old: "a", new: "b")
+      output: change.new
+  - name: a word after new is its type
+    source: |
+      deploy new when - 1
+    formatted: |
+      deploy new when - 1
+
+  # Errors
+  - name: a type without new opens no block
+    source: |
+      values:
+          web: Server
+              host: "web01"
+    error: {code: RCL1002, at: "3:9"}
+  - name: a type without new after a dash opens no block
+    source: |
+      output:
+          - Server
+              host: "db"
+    error: {code: RCL1002, at: "3:9"}
+  - name: a typed output without new opens no block
+    source: |
+      output: Server = Server
+          host: "a"
+    error: {code: RCL1002, at: "2:5"}
+  - name: a block of a construction needs the colon
+    source: |
+      values:
+          web: new Server
+              host: "web01"
+    error: {code: RCL1002, at: "3:9"}
+  - name: the colon of a construction needs its fields
+    source: |
+      values:
+          web: new Server:
+          other: 1
+    error: {code: RCL1002, at: "2:21"}
+  - name: the fields on the line of a construction need commas
+    source: |
+      values:
+          web: new Server: host: "localhost" port: 8080
+    error: {code: RCL1101, at: "2:40"}
+  - name: a line of a construction cannot stand in a line of properties
+    source: |
+      deploy "x", server: new Server: host: "a", force: true
+    error: {code: RCL1101, at: "1:31"}
+  - name: a line of a construction cannot stand in a line of fields
+    source: |
+      values:
+          web: new Server: host: "a", limits: new Limits: max: 1
+    error: {code: RCL1101, at: "2:51"}
+  - name: a line of a construction cannot stand in a line of values
+    source: |
+      values: web: new Server: host: "a"
+    error: {code: RCL1101, at: "1:24"}
+  - name: a line of a construction cannot stand in a line of defaults
+    source: |
+      defaults for deploy: server: new Server: host: "a"
+    error: {code: RCL1101, at: "1:40"}
+  - name: the fields of a typed element do not go on in the column of the first
+    source: |
+      output:
+          - new Server: host: "a"
+            port: 1
+    error: {code: RCL1002, at: "3:7"}
+  - name: no field read follows a construction
+    source: |
+      output: new Server {host: "a"}.host
+    error: {code: RCL1101, at: "1:31"}
+  - name: no index follows a construction
+    source: |
+      output: new Server {host: "a"}["host"]
+    error: {code: RCL1101, at: "1:31"}
+  - name: forward cannot stand on the line of a construction
+    source: |
+      values:
+          web: new Server: forward base
+    error: {code: RCL1101, at: "2:30"}
+  - name: a shorthand field cannot stand on the line of a construction
+    source: |
+      values:
+          web: new Server: host, port: 80
+    error: {code: RCL1101, at: "2:26"}
+  - name: new needs a type
+    source: |
+      output: new
+    error: {code: RCL1101, at: "1:12"}
+  - name: new is no name of a value
+    source: |
+      output: new.changed
+    error: {code: RCL1101, at: "1:12"}
+  - name: new is no name in a test
+    source: |
+      output: new in old
+    error: {code: RCL1101, at: "1:13"}
+  - name: new is no name of a type
+    source: |
+      output: x is new
+    error: {code: RCL1101, at: "1:14"}
+  - name: new is no shorthand field
+    source: |
+      output: {new}
+    error: {code: RCL1101, at: "1:13"}
+  - name: new is no head of an invocation
+    source: |
+      new "x"
+    error: {code: RCL1101, at: "1:1"}
+  - name: a result cannot have the name new
+    source: |
+      file "/etc/app.conf" as new
+    error: {code: RCL1205, at: "1:25"}
+  - name: a value cannot have the name new
+    source: |
+      values:
+          new: 1
+    error: {code: RCL1205, at: "2:5"}
+  - name: a parameter cannot have the name new
+    source: |
+      param new: string
+    error: {code: RCL1205, at: "1:7"}

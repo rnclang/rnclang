@@ -91,7 +91,7 @@ cases:
           port: int = 22
 
       values:
-          a: Server
+          a: new Server:
               name: "x"
           b: json(a)
     ok: true

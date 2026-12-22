@@ -70,7 +70,7 @@ cases:
             name: string
 
         values:
-            a: Local
+            a: new Local:
                 name: "x"
 
         show:
@@ -230,7 +230,7 @@ cases:
         import "./types.rcl" as types
 
         values:
-            page: types.Page[types.Server]
+            page: new types.Page[types.Server]:
                 items: ["a", "b"]
 
         message "x"

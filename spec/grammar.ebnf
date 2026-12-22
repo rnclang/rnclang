@@ -143,7 +143,10 @@ Value
 
 Fields
     = NL IN Field+ OUT
-    | LineField ("," LineField)* NL
+    | LineFields
+
+LineFields
+    = LineField ("," LineField)* NL
 
 Field
     = (Key | Dotted) ":" Value
@@ -162,13 +165,14 @@ Key
 
 
 (* Lists as blocks, typed construction, collect and match: language.md,
-   sections 4.4, 8.9, 11.1, 11.5 and 11.6 *)
+   sections 4.4, 8.9, 11.1, 11.5 and 11.6. The fields of a construction
+   stand in a block below its line or on its line, where a value stands. *)
 
 Elements
     = NL IN (DASH Value)+ OUT
 
 Construct
-    = Type NL IN (Forward | Field)+ OUT
+    = "new" Type ":" (NL IN (Forward | Field)+ OUT | LineFields)
 
 Forward
     = "forward" QName (("only" | "except") "[" Names "]")? NL
@@ -552,6 +556,14 @@ Unary
 
 Postfix
     = Atom ("." ID | "[" Expr "]")*
+    | New
+
+(* A construction in an expression: language.md, section 4.4. A dot and a
+   bracket after the type belong to the type, and no access follows the
+   construction. *)
+
+New
+    = "new" Type RecordLiteral?
 
 Atom
     = Literal
@@ -676,7 +688,7 @@ VAR
     = ID - VarWord
 
 TID
-    = ID - (VarWord | TypeWord)
+    = ID - VarWord
 
 ArgKey
     = ID - PropertyWord
@@ -684,7 +696,7 @@ ArgKey
 VarWord
     = "true" | "false" | "null" | "as" | "not" | "and" | "or"
     | "if" | "else" | "is" | "has" | "in" | "missing" | "present"
-    | "match"
+    | "match" | "new"
 
 RootWord
     = "import" | "primary" | "param" | "params" | "secret" | "session"
@@ -692,9 +704,6 @@ RootWord
     | "handler" | "template" | "test" | "group" | "embed"
     | "output" | "outputs" | "include" | "slot" | "fill" | "trait"
     | "use"
-
-TypeWord
-    = "collect"
 
 PropertyWord
     = "each" | "concurrency" | "maxFailures" | "when" | "title"

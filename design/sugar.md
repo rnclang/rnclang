@@ -79,6 +79,7 @@ exec "systemctl daemon-reload", when: unit.changed
 - A property whose value is a block (`policy`, `env`, `using`, `args`, `outputs`, a hook, a block literal) does not fit on the line. A step that has one is written as a block. The parts of a block can still be short themselves.
 - A block of fields under a key can stand on the line of the key, with the colon of the key and a comma between its entries: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. The comma is not optional there. One level only: a block of fields on a line cannot hold another one.
 - A session definition takes the same form: `root: sudo via: remote`.
+- The fields of a typed construction take the same form after the colon of `new T:`, as in `web: new Server: host: "a", port: 80`. This is the rule for a block of fields on the line of its key, with the same required comma and the same single level, and no short form of its own. The line holds the fields to its end, so the form stands only where a value stands. Inside a line a construction is written with braces, `new Server {host: "a"}`. Braces are an expression and no short form: the formatter keeps them ([new-construction.md](new-construction.md)).
 - Canonical form: one property on each line, in the order of the source.
 
 Formatter: keeps the layout of an invocation, a `values` block and each nested block independently. A compact form expands when it has more than three entries, an entry needs its own block or the printed line would exceed 100 columns including comments and indentation. It never collapses a block to save space. On the line it prints a comma and a space before each property, and only a space after a bare operation name ([format.md](../spec/format.md), section 9.2).
@@ -520,6 +521,9 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 | A path with dots in `$name` | `"$name.conf"` would change its meaning |
 | `owner: "app:app"` for owner and group | Two spellings. `defaults` removes the repetition |
 | A `become` property | [spec-review.md](spec-review.md), section 5.2 |
+| A typed construction without a word: `web: Server` and a block, or `Server {host: "a"}` | The first reads like a declaration with a type and has no form on one line. The second has two readings after a bare guard, `deploy when {host: "a"}` ([grammar-study.md](grammar-study.md), section 5). The word `new` marks both ([new-construction.md](new-construction.md)) |
+| `new` that stays a name | `deploy new when - 1` has two readings, and each later word after an expression would add one ([new-construction.md](new-construction.md), section 4) |
+| The fields of `new T:` on a line without commas, or inside another line | Without commas, a second rule for the comma of a line of fields ([grammar-study.md](grammar-study.md), section 4.8). Inside a line, `deploy "x", server: new Server: host: "a", force: true` has two readings |
 
 ## 7. What each short form needs from the tools
 

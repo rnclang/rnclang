@@ -21,7 +21,7 @@ cases:
       param stage: string
 
       values:
-          labels: map[string]
+          labels: new map[string]:
               "tier": "web"
               "stage_$stage": "1"
               stage: "current"

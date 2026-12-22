@@ -13,7 +13,7 @@ cases:
           role?: string
 
       values:
-          server: Server
+          server: new Server:
               name: "web01"
               ("role"): "db"
     error: {code: RCL1101, at: "8:9"}

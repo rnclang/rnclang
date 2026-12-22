@@ -35,7 +35,7 @@ values:
     id: last([e.value for e in entries when e.key == "ID"]) ?? ("linux" if exists else lower(kernel))
     like: [w for w in regex.split(last([e.value for e in entries when e.key == "ID_LIKE"]) ?? "", '\s+') when w != ""]
     version: last([e.value for e in entries when e.key == "VERSION_ID"]) ?? ("" if exists else fields[2])
-    families: map[string]
+    families: new map[string]:
         debian: "debian"
         ubuntu: "debian"
         rhel: "redhat"
@@ -50,7 +50,7 @@ values:
         "aarch64": "arm64"
         else: fields[3]
 
-output: HostFacts
+output: new HostFacts:
     os:
         id: id
         like: like

@@ -92,7 +92,7 @@ values:
             upgrade: ["apk", "upgrade"]
             remove: ["apk", "del"]
     # The calls of apt-get get this environment, and no other call gets one.
-    envs: map[map[string]]
+    envs: new map[map[string]]:
         apt:
             DEBIAN_FRONTEND: "noninteractive"
 

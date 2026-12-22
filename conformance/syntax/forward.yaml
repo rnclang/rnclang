@@ -4,7 +4,7 @@ cases:
   - name: a second forward after an explicit field
     source: |
       values:
-          server: Server
+          server: new Server:
               forward base
               port: 443
               forward extra only [host]
