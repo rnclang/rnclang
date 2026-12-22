@@ -1001,7 +1001,7 @@ The major version is `os.major`. A system without it gives `dnf`.
 | The family is not in the table, also on a machine without `/etc/os-release` | `RCL5007` |
 | `facts` fails | That failure |
 
-`user` and `user.group` work with the programs of the shadow suite, such as `useradd`, which Linux has. They always invoke `facts` first, and fail with `RCL5007` if its `kernel` is not `Linux`. On Alpine Linux the package `shadow` provides these programs; without it, `useradd` is not found (`RCL5102`).
+`user` and `user.group` work with the programs of the shadow suite, such as `useradd`, which Linux has. Only the profile `linux` lists them, and the machine of a session with that profile has Linux ([sessions.md](sessions.md), sections 1.3 and 4.2), so they do not invoke `facts`. On Alpine Linux the package `shadow` provides these programs; without it, `useradd` is not found (`RCL5102`).
 
 `facts` reads the system once for each session (section 8.1), so two operations on one machine read it once.
 
@@ -1181,17 +1181,16 @@ The operation fails with `RCL4005` if `name`, `group` or an element of `groups` 
 
 The calls, in this order:
 
-1. `facts` (section 9.2).
-2. The probe `getent` `passwd` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The user exists if the code is 0. Its entry is the `text` of the call: seven fields separated by `:`, the name, the password, the user ID, the group ID, a comment, the home directory and the shell. An entry of another form is `RCL5006`.
-3. If the user exists, `state` is `"present"`, and `group` or `groups` is given: the probe `getent` `group`, which lists every group, one on each line. A line has four fields separated by `:`: the name, the password, the group ID and the members, separated by `,`.
-4. For `"present"`, if the user does not exist: `useradd`, the options of the table for which the second column holds, and *name*.
-5. For `"present"`, if the user exists and an option differs by the third column: `usermod`, the options that differ, and *name*.
-6. For `"absent"`, if the user exists: `userdel` *name*. It removes neither the home directory nor the other files of the user.
+1. The probe `getent` `passwd` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The user exists if the code is 0. Its entry is the `text` of the call: seven fields separated by `:`, the name, the password, the user ID, the group ID, a comment, the home directory and the shell. An entry of another form is `RCL5006`.
+2. If the user exists, `state` is `"present"`, and `group` or `groups` is given: the probe `getent` `group`, which lists every group, one on each line. A line has four fields separated by `:`: the name, the password, the group ID and the members, separated by `,`.
+3. For `"present"`, if the user does not exist: `useradd`, the options of the table for which the second column holds, and *name*.
+4. For `"present"`, if the user exists and an option differs by the third column: `usermod`, the options that differ, and *name*.
+5. For `"absent"`, if the user exists: `userdel` *name*. It removes neither the home directory nor the other files of the user.
 
 | Option | `useradd` | `usermod` |
 |---|---|---|
 | `--uid` *uid* | `uid` is given | The user ID of the entry is not *uid* |
-| `--gid` *group* | `group` is given | No line of step 3 with the name or the group ID `group` has the group ID of the entry |
+| `--gid` *group* | `group` is given | No line of step 2 with the name or the group ID `group` has the group ID of the entry |
 | `--append` | Never | `append` is true and `--groups` differs |
 | `--groups` and the elements of `groups`, separated by `,` | `groups` is given | With `append`, a group of `groups` does not list the user among its members. Without it, the groups that list the user are not exactly those of `groups` |
 | `--shell` *shell* | `shell` is given | The shell of the entry is not *shell* |
@@ -1209,7 +1208,6 @@ The calls, in this order:
 | Does not exist, with `"present"` | `success`, `changed: true` |
 | Exists and differs; or exists, with `"absent"` | `success`, `changed: true` |
 | A value is not valid | `RCL4005` |
-| The kernel is not Linux | `RCL5007` |
 | A change ends with another code than 0 | `RCL5101` |
 
 ## 9.7. user.group
@@ -1231,10 +1229,9 @@ The operation fails with `RCL4005` if the name breaks the rule of `user` for a n
 
 The calls, in this order:
 
-1. `facts` (section 9.2).
-2. The probe `getent` `group` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The group exists if the code is 0. Its group ID is the third field of the `text`, separated by `:`.
-3. For `"present"`, if the group does not exist: `groupadd`, then `--gid` *gid* if `gid` is given, then `--system` if `system` is true, then *name*.
-4. For `"absent"`, if the group exists: `groupdel` *name*.
+1. The probe `getent` `group` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The group exists if the code is 0. Its group ID is the third field of the `text`, separated by `:`.
+2. For `"present"`, if the group does not exist: `groupadd`, then `--gid` *gid* if `gid` is given, then `--system` if `system` is true, then *name*.
+3. For `"absent"`, if the group exists: `groupdel` *name*.
 
 A group that exists with another group ID than `gid` fails the operation with `RCL5006`, and nothing changes. The files of the members would keep the old group ID, so the operation does not change it.
 
@@ -1245,7 +1242,6 @@ A group that exists with another group ID than `gid` fails the operation with `R
 | Exists, with `"absent"` | `success`, `changed: true` |
 | Exists with another group ID | `RCL5006` |
 | A value is not valid | `RCL4005` |
-| The kernel is not Linux | `RCL5007` |
 
 ## 9.8. Left out
 

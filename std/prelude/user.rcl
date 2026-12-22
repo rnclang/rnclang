@@ -40,12 +40,6 @@ fail "user: $(join(problems, '; '))":
     code: "RCL4005"
     when: len(problems) > 0
 
-facts as machine
-
-fail "user: useradd is a program of Linux, and the kernel is $(machine.output.kernel)":
-    code: "RCL5007"
-    when: machine.output.kernel != "Linux"
-
 exec.read ["getent", "passwd", name] as account:
     okCodes: [0, 2]
 

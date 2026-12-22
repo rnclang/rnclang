@@ -696,18 +696,6 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
-      - machine: local
-        operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
         result: {exitCode: 2, stdout: "", stderr: ""}
       - machine: local
@@ -724,18 +712,6 @@ cases:
     source: |
       user "alice"
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "passwd", "alice"]}
@@ -762,18 +738,6 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
-      - machine: local
-        operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
         result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
       - machine: local
@@ -796,18 +760,6 @@ cases:
 
       output: account.changed
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
@@ -836,18 +788,6 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
-      - machine: local
-        operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
         result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
       - machine: local
@@ -874,18 +814,6 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
-      - machine: local
-        operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
         result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
       - machine: local
@@ -905,18 +833,6 @@ cases:
 
       output: account.changed
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
@@ -944,18 +860,6 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
-      - machine: local
-        operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
         result: {exitCode: 0, stdout: "app:x:990:990::/srv/app:/usr/sbin/nologin\n", stderr: ""}
     status: success
@@ -971,18 +875,6 @@ cases:
 
       output: account.changed
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
@@ -1004,18 +896,6 @@ cases:
 
       output: account.changed
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
@@ -1058,41 +938,11 @@ cases:
       - operation: user
         args: {name: "app", shell: "/bin/sh:/bin/bash"}
 
-  - name: user on a machine whose kernel is not Linux
-    source: |
-      user "app"
-    world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Darwin mac.local 25.0.0 arm64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: null}
-    status: failed
-    error: {code: RCL5007, at: "1:1"}
-    calls:
-      - operation: user
-        args: {name: "app"}
-
   - name: user whose entry has another form
     source: |
       user "app":
           shell: "/bin/bash"
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
@@ -1108,18 +958,6 @@ cases:
       user "app":
           group: "nogroup-here"
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "passwd", "app"]}
@@ -1145,18 +983,6 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
-      - machine: local
-        operation: exec
         args: {cmd: ["getent", "group", "app"]}
         result: {exitCode: 2, stdout: "", stderr: ""}
       - machine: local
@@ -1178,18 +1004,6 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
-      - machine: local
-        operation: exec
         args: {cmd: ["getent", "group", "app"]}
         result: {exitCode: 0, stdout: "app:x:990:\n", stderr: ""}
     status: success
@@ -1203,18 +1017,6 @@ cases:
       user.group "app":
           gid: 990
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "group", "app"]}
@@ -1232,18 +1034,6 @@ cases:
 
       output: grp.changed
     world:
-      - machine: local
-        operation: exec
-        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
-        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
-      - machine: local
-        operation: fs.stat
-        args: {path: "/etc/os-release"}
-        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/os-release"}
-        result: {output: "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n"}
       - machine: local
         operation: exec
         args: {cmd: ["getent", "group", "app"]}
