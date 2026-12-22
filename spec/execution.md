@@ -6,7 +6,7 @@ This document is normative. It belongs to [language.md](language.md), language v
 
 [operations.md](operations.md) defines one operation and its result. This document defines what happens around it: repetition, groups, selection, policies, hooks, deadlines and cancellation. The examples of language.md, sections 14, 15, 21 and 27, show the syntax.
 
-dry-run.md says what is different in a dry run.
+[dry-run.md](dry-run.md) says what is different in a dry run.
 
 The codes are defined in [diagnostics.yaml](diagnostics.yaml).
 

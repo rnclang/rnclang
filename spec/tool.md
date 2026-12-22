@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a written or inferred type, an o
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets. Later parts add dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, dry runs, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets. Later parts add the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
 
 ## Commands
 
@@ -209,7 +209,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--events` | `text` or `json`: what the run reports on standard error | Section "What a tool writes" |
 | `--verbose` | Shows the output of processes | Section "What a tool writes" |
 | `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret | [secrets.md](secrets.md), section 8 |
-| `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | A later part |
+| `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | Section "Dry run" |
 | `--inventory`, `--limit` | Name the hosts of a run | A later part |
 | `--forks` | How many hosts of an inventory run at the same time | A later part |
 | `--max-failures` | After how many failed hosts of an inventory no new host starts | A later part |
@@ -276,6 +276,29 @@ A tool keeps the result of a scenario apart from what it tells a person.
 - `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive. With `--events json`, the output is in the stream instead, as `output` events ([events.md](events.md), section 3).
 - `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, and the error of a failed run is its last event; no text follows it. [events.md](events.md) defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
 
+## Dry run
+
+`--dry-run` makes a dry run ([dry-run.md](dry-run.md)): the program goes through the scenario, performs what only reads, and leaves out everything that would change a machine. It is an option of a program (section "Options of a program") if the tool that built the program has dry runs ([dry-run.md](dry-run.md), section 1).
+
+- The rest of the command line is that of a run: the arguments, the argument file and the secrets. The check, the binding of the arguments and their errors are the same.
+- A session is opened when an operation that the dry run performs needs it ([dry-run.md](dry-run.md), section 8).
+
+| What | Where |
+|---|---|
+| The report of the dry run ([dry-run.md](dry-run.md), section 9.3) | Standard output |
+| The text of `message`, and progress | Standard error |
+| The error of a dry run that failed | Standard error |
+
+- The report names every step that a run would perform and the dry run left out, every step that depends on a value that is not known before the run, the diffs of the files that would change, and the handlers.
+- The output of the scenario is not written as in a run. The report can show it.
+- No part of the report shows a value that is not public. A file with sensitive content has no diff.
+
+`--exit-code` takes no value and makes the exit status say whether work is left. It is valid only together with `--dry-run`; without it, it is an error of the command line (status 2).
+
+A dry run without `--exit-code` ends with 0 also when work is left. With the option, 0 means that a run would change nothing: the machines have the state that the scenario describes.
+
+A diff during a run, without `--dry-run`, is left out for now.
+
 ## Handlers that did not run
 
 A run that fails or is canceled can leave handlers that were notified and did not run ([language.md](language.md), section 27.7). At the end of such a run, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead.
@@ -290,9 +313,9 @@ A run that fails or is canceled can leave handlers that were notified and did no
 | 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled |
 | 2 | The command line or the arguments are not valid, a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
-| 4 | A dry run with `--exit-code` came to its end, and work is left |
+| 4 | A dry run with `--exit-code` came to its end, and work is left: at least one step is planned or unknown ([dry-run.md](dry-run.md), section 4) |
 
-A program never ends with 3: its scenario passed the check before it was built. The statuses of a dry run belong to a later part.
+A program never ends with 3: its scenario passed the check before it was built.
 
 ## Cancellation
 

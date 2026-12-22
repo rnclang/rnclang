@@ -415,7 +415,7 @@ A symbolic link at the end of the path is not followed: the output describes the
 
 ## 4.5. file in a dry run
 
-In a dry run (dry-run.md) `file` reads and compares. It writes nothing. It makes these calls of `host` and no others:
+In a dry run ([dry-run.md](dry-run.md)) `file` reads and compares. It writes nothing. It makes these calls of `host` and no others:
 
 1. `fs.stat` of the path.
 2. `fs.read` of the path, if `content` is given and the first call found a file or a link. `fs.read` follows a link.

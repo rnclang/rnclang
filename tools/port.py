@@ -2276,6 +2276,120 @@ def edit_secrets(text, read):
     return text
 
 
+DRY_RUN_OPERATIONS = """\
+For the operations of the prelude this gives:
+
+| Operation | In a dry run |
+|---|---|
+| `message` | Performed |
+| `sleep` | Performed, but it does not wait |
+| `fail` | Performed. The dry run fails as a run does |
+| `prompt`, `prompt.secret` | Performed: the question is asked, and the answer is the output ([operations.md](operations.md), section 5.1) |
+| `fs.read`, `fs.stat`, `fs.list`, `fs.bytes` | Performed |
+| `probe`, and `exec` or `sh` with `readOnly: true` | Performed. `readOnly` is an assertion of the author ([operations.md](operations.md), section 3) |
+| Every other `exec` and `sh` | Left out. With `creates` or `removes`, the check of the path is made first, and the step is skipped if it says so ([operations.md](operations.md), section 3.6) |
+| `file` | Compares, and writes nothing ([operations.md](operations.md), section 4.5) |
+| `directory`, `link` | Compare with one call of `fs.stat`, and change nothing ([operations.md](operations.md), sections 4.7 and 4.8) |
+| `random.string` | Without `path`, makes no value: the output is unknown. With `path`, reads a file that exists, and writes no file that does not ([operations.md](operations.md), section 5.2) |
+| An operation that is a module (gdx.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
+"""
+
+
+def edit_dry_run(text, read):
+    """Dry runs with the operations and the capabilities of Runcil, without
+    the stale points of section 11 (design/spec-review.md, findings C5 and
+    C6)."""
+    text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
+                   "It belongs to [gdx.md](gdx.md), language version 1.")
+    text = replace(text, "Section 29.6 of gdx.md introduces it. This document defines",
+                   "A tool starts it with `--dry-run` ([command-line.md](command-line.md)). This document defines")
+    text = replace(text, "[operations.md](operations.md), sections 4.5 and 9, defines what `writefile` and the "
+                   "state operations do in a dry run.",
+                   "[operations.md](operations.md) defines what each operation does in a dry run: section 2.1 "
+                   "by the capabilities of its contract, and the section of the operation where it compares.")
+
+    # 1. The processes and the composed operations of Runcil. The network
+    # operations belong to a later part.
+    text = replace(text, "- The engine never calls `writefile` of a machine. It calls `exec` only for a process "
+                   "that the scenario marks with `readOnly: true`, and for the probes of a composed operation "
+                   "(operations.md, sections 8 and 9).\n"
+                   "- It sends a network request only if the request cannot change anything "
+                   "([network.md](network.md), section 9.3).\n",
+                   "- The engine never changes a file, a directory or a link of a machine. It runs a process "
+                   "only if the process has `readOnly: true`, as `exec.read` and `probe` give it.\n")
+
+    # 2. operations.md, section 2.1, decides by the capabilities.
+    text = replace(text, between(text, "The contract of an operation says what a dry run does with it",
+                                 "A group, a module invocation and a `match` step are entered as in a run."),
+                   "The contract of an operation says what a dry run does with it, with the capabilities "
+                   "`planning` and `application` ([operations.md](operations.md), section 2.1). "
+                   "`planning: true` performs the operation, and `conditional` performs it if its argument "
+                   "`readOnly` is true. With `application: true` as well, the operation has a form for a dry "
+                   "run: it reads and compares, and leaves the change out. The specification of the operation "
+                   "defines the form. Every other operation is left out.\n\n"
+                   + DRY_RUN_OPERATIONS + "\n")
+
+    # 3 and 4. A step has a title (gdx.md, section 12.8).
+    text = replace(text, "| The description of a step; the name of a group | The step goes on. Its event has no "
+                   "description |",
+                   "| The title of a step or of a group | The step goes on. Its event has no title |")
+    text = replace(text, "- Nothing of a step in the state unknown is evaluated or performed: no description, no "
+                   "argument,",
+                   "- Nothing of a step in the state unknown is evaluated or performed: no title, no argument,")
+
+    # 5. The contract key changed (operations.md, section 2.1).
+    text = replace(text, "3. Null for `exec`, `http.post`, `http.put`, `http.patch`, `http.delete` and "
+                   "`http.upload`: that is what these operations give after every success.",
+                   "3. Null for an operation whose contract gives `changed: null`, such as `exec` and `sh`: "
+                   "that is what it gives after every success.")
+    text = replace(text, "`writefile` and the state operations publish what their comparison found: a success, "
+                   "the `changed` that the comparison gives, and an output that says what a run would do. "
+                   "operations.md, sections 4.5 and 9.1, defines the values.",
+                   "`file`, `directory`, `link` and `random.string` with `path` publish what their comparison "
+                   "found: a success, the `changed` that the comparison gives, and the output where the "
+                   "operation has one. operations.md, sections 4.5, 4.7, 4.8 and 5.2, defines the values.")
+
+    # 6. An operation of host works on a machine. Streams belong to a later
+    # part, and so do the state operations of GDX.
+    text = replace(text, " It covers a session that cannot be opened, and a state operation that finds no tool "
+                   "(`GDX5007`).", " It covers a session that cannot be opened.")
+    text = replace(text, "An operation works on a machine if it has the receiver `host` or reads a stream: "
+                   "`read` works on the machine of its source.",
+                   "An operation works on a machine if it is an operation of `host` "
+                   "([operations.md](operations.md)).")
+
+    # 9. Events are defined in events.md.
+    text = replace(text, "A dry run reports the events of a run (README.md),",
+                   "A dry run reports the events of a run ([events.md](events.md)),")
+    text = replace(text, "It names the step as the source writes it and has the position of the step. It has "
+                   "no description and no arguments.",
+                   "It names the step as the source writes it and has the position of the step. It has "
+                   "no title and no arguments.")
+    text = replace(text, "- Every step in the state planned or unknown: its position, its operation, its "
+                   "description, its state, and its `changed`.",
+                   "- Every step in the state planned or unknown: its position, its operation, its title, its "
+                   "state, and its `changed`.")
+
+    # 10. The calls of the operations that compare.
+    text = replace(text, "Its keys are those of a run case (README.md), with these differences.",
+                   "Its keys are those of a run case ([conformance/README.md](conformance/README.md)), with "
+                   "these differences.")
+    text = replace(text, "| `world` | Holds the calls that a dry run makes: the read-only operations, the calls of "
+                   "`writefile` in a dry run, and the probes.",
+                   "| `world` | Holds the calls that a dry run makes: the operations that only read, the calls "
+                   "that an operation with a form for a dry run makes, and the processes with "
+                   "`readOnly: true`.")
+
+    # 11. The events fix a format (finding C5), and no setting distrusts
+    # readOnly (finding C6).
+    text = replace(text, "- A format of the report for programs. The events carry everything that the report "
+                   "shows; their format is not fixed yet (README.md).\n",
+                   "- A format of the report for programs. Programs read the events, which carry everything "
+                   "that the report shows.\n")
+    text = replace(text, "- A setting that does not trust `readOnly: true` (gdx.md, section 12.7).\n", "")
+    return text
+
+
 def edit_functions(text, read):
     """A contract file of format 1 (contracts/README.md), with the functions
     that Runcil adds (design/spec-review.md, section 5.4)."""
@@ -2431,7 +2545,6 @@ MAP_KEYS_DOCUMENTS = [
 # The run and check cases of execution, processes, handlers, recovery, skip
 # and modules. The cases that are left out, by file, with the reason. The
 # pull requests that port them list the same.
-DRY_RUN = "a dry run needs dry-run.md and its keys of a case, which a later part ports"
 NO_INCLUDE = "include starts no invocation (language.md, section 3.3)"
 LEFT_OUT_CASES = {
     "run/execution.yaml": {
@@ -2457,13 +2570,13 @@ LEFT_OUT_CASES = {
             "the entries open and close of calls come with sessions.md, which a later part ports",
     },
     "run/recovery.yaml": {
-        "dry run writes no backup": DRY_RUN,
         "lost connection before the backup leaves the file unchanged":
             "a lost connection needs a session other than local; the part on sessions ports it",
     },
-    "run/skip.yaml": {
-        "dry run makes the check and skips the process": DRY_RUN,
-        "dry run makes the check and plans the process": DRY_RUN,
+    "run/dry-run.yaml": {
+        "state operations make their probes only":
+            "package and service are operations that are modules (language.md, section 13.16), which a "
+            "later part adds; their dry run follows from their steps",
     },
     "check/execution.yaml": {
         "policy that a module invocation cannot have":
@@ -2538,6 +2651,9 @@ LEFT_OUT_CASES = {
 }
 
 LATER_CASES = {
+    "run/dry-run.yaml": {
+        "operation that is left out does not open its session": LATER_SESSIONS,
+    },
     "check/processes.yaml": {"script on a session": LATER_SESSIONS},
 }
 
@@ -2549,6 +2665,17 @@ LATER_HEADER = (
 # The cases that change by hand, by file: (old, new, count). Each needs a
 # reason, which the comment before it gives.
 CASE_EDITS = {
+    "run/dry-run.yaml": [
+        # The argument permissions of file is mode (design/spec-review.md,
+        # section 5.2). The field of FileInfo keeps its name.
+        ("          permissions: 0o644\n", "          mode: 0o644\n", 1),
+        ("  - name: change of the permissions alone has no diff\n",
+         "  - name: change of the mode alone has no diff\n", 1),
+        ("          permissions: 0o600\n", "          mode: 0o600\n", 1),
+        # package and service are modules now (language.md, section 13.16).
+        ("# Dry runs (dry-run.md; operations.md, sections 4.5 and 9)\n",
+         "# Dry runs (dry-run.md; operations.md, section 4.5)\n", 1),
+    ],
     "run/execution.yaml": [
         # run is a predeclared record (language.md, section 6.4).
         ("              exec [\"install\"] as run\n", "              exec [\"install\"] as done\n", 1),
@@ -2646,6 +2773,7 @@ MOVES = [
     ("spec/contracts/functions.yaml", "spec/contracts/functions.yaml", edit_functions),
     ("spec/events.md", "spec/events.md", edit_events),
     ("spec/secrets.md", "spec/secrets.md", edit_secrets),
+    ("spec/dry-run.md", "spec/dry-run.md", edit_dry_run),
     ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
      edit_evaluate(outputs=11, edits=MAP_KEYS_COLLECTIONS)),
     ("spec/conformance/evaluate/documents.yaml", "conformance/evaluate/documents.yaml",
@@ -2663,6 +2791,7 @@ MOVES = [
     ("spec/conformance/run/handlers.yaml", "conformance/run/handlers.yaml", edit_cases("run/handlers.yaml")),
     ("spec/conformance/run/recovery.yaml", "conformance/run/recovery.yaml", edit_cases("run/recovery.yaml")),
     ("spec/conformance/run/skip.yaml", "conformance/run/skip.yaml", edit_cases("run/skip.yaml")),
+    ("spec/conformance/run/dry-run.yaml", "conformance/run/dry-run.yaml", edit_cases("run/dry-run.yaml")),
     ("spec/conformance/check/execution.yaml", "conformance/check/execution.yaml", edit_cases("check/execution.yaml")),
     ("spec/conformance/check/processes.yaml", "conformance/check/commands.yaml", edit_cases("check/processes.yaml")),
     ("spec/conformance/check/handlers.yaml", "conformance/check/handlers.yaml", edit_cases("check/handlers.yaml")),
