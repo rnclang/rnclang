@@ -4850,19 +4850,20 @@ exec "make install"
 - `defaults for a, b:` stands among the declarations at the top of a scenario, or in a group (section 15.1). It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
 - `defaults:` without `for` holds policies only. It applies to every operation.
 - The entries take the forms of the properties of an invocation: one on each line, or all on the line of `defaults`, with dotted keys for a block: `defaults: policy.timeout: 30m`.
-- An invocation of a named operation in the scope, at any depth, gets every entry that it does not give itself. An inner `defaults` wins over an outer one, entry by entry. In one scope, `defaults for` wins over `defaults` without `for`.
+- The entry `args` of `defaults for` holds arguments by name, in the forms that `args` has among the properties of an invocation: a block of fields, or a dotted key (section 12.9). It is the only spelling of a default for an argument whose name is a structural property: `defaults for report: args.title: "Weekly"`. Each argument in `args` is an entry of its own, with the rules of an argument by its name.
+- An invocation of a named operation in the scope, at any depth, gets every entry that it does not give itself. An argument is the same entry by its name and through `args`, in the invocation and in `defaults`: an invocation that gives `workdir` or `args.workdir` takes no default for `workdir`. An inner `defaults` wins over an outer one, entry by entry. In one scope, `defaults for` wins over `defaults` without `for`.
 - An argument is one entry, also when its value is a block of fields: an invocation that gives `env` gets no part of `env` from `defaults`. Every policy is an entry of its own: an invocation that gives `policy.attempts` still gets `policy.timeout` from `defaults`.
 - `defaults` does not reach into an invoked module, and it does not apply to the invocation of a module that a file imports. An operation of a package counts as an operation, also when a module implements it.
-- A default is an expression, or a block of fields. It is checked where it stands and can read the names that are visible there. It is evaluated for each execution that takes it, as if it were written in the invocation.
+- A default is an expression, or a block of fields. It is checked where it stands and can read the names that are visible there. It is evaluated for each execution that takes it, in the order of the entries, as if it were written in the invocation.
 
 | Situation | Code | Position |
 |---|---|---|
 | A name after `for` is no operation | `RCL2004` | The name |
-| An entry that an operation of the list does not have, or an entry of `defaults` without `for` that is no policy | `RCL2202` | The name of the entry |
+| An entry that an operation of the list does not have, or an entry of `defaults` without `for` that is no policy, such as `args` | `RCL2202` | The name of the entry; in `args` of `defaults for`, the name of the argument |
 | An entry of the wrong type for an operation of the list | The error of the argument (section 12.9) | The value |
-| One scope gives one entry to one operation twice: in one block, or in two blocks of the same kind | `RCL2204` | The second entry |
+| One scope gives one entry to one operation twice: in one block, or in two blocks of the same kind, also once by its name and once through `args` | `RCL2204` | The second entry; through `args`, the name of the argument |
 
-Canonical form: the entries, written in each invocation, after its own properties.
+Canonical form: the entries, written in each invocation, after its own properties. An entry of `args` stands in `args` of the invocation, after its own arguments there.
 
 Formatter: prints what is written ([format.md](format.md), section 9.6).
 

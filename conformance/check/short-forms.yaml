@@ -67,6 +67,68 @@ cases:
       defaults for exec:
           workdir: "/b"
     error: {code: RCL2204, at: "5:5"}
+  - name: a default through args for an argument with a structural name
+    source: |
+      import "std/fixture"
+
+      defaults for fixture.report: args.title: "Weekly"
+
+      fixture.report
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          report:
+            module: ./report.rcl
+      fixture/report.rcl: |
+        param title: string = "Daily"
+
+        message "Report: $title"
+    ok: true
+  - name: an entry of args that the operation does not have
+    source: |
+      defaults for exec:
+          args:
+              color: "red"
+    error: {code: RCL2202, at: "3:9"}
+  - name: an entry of args that another operation of the list does not have
+    source: |
+      defaults for exec, message:
+          args.workdir: "/opt/app"
+    error: {code: RCL2202, at: "2:10"}
+  - name: args in defaults without for
+    source: |
+      defaults:
+          args.workdir: "/opt/app"
+    error: {code: RCL2202, at: "2:5"}
+  - name: an entry of args of the wrong type
+    source: |
+      defaults for exec:
+          args.workdir: 1
+    error: {code: RCL2301, at: "2:19"}
+  - name: a default by its name and through args
+    source: |
+      defaults for exec:
+          workdir: "/a"
+          args.workdir: "/b"
+    error: {code: RCL2204, at: "3:10"}
+  - name: a default through args and by its name
+    source: |
+      defaults for exec:
+          args:
+              workdir: "/b"
+          workdir: "/a"
+    error: {code: RCL2204, at: "4:5"}
+  - name: an invocation that gives the argument takes no default for it
+    source: |
+      defaults for exec:
+          args.workdir: "/opt/app"
+          readOnly: true
+
+      exec "make", workdir: "/srv"
+      exec "make install", args.readOnly: false
+    ok: true
 
   # S7: one item where a list is expected. The contract of the case marks
   # an argument as the prelude marks names of package.

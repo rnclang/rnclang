@@ -122,6 +122,93 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["make"], env: {$map: {HOME: "/root"}}, workdir: "/opt/app"}
+  - name: arguments from defaults through args
+    source: |
+      defaults for exec:
+          args:
+              workdir: "/opt/app"
+          env: "LANG": "C"
+
+      exec "make"
+      exec "make install", workdir: "/srv"
+      exec "make test", args.workdir: "/tmp"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], workdir: "/srv", env: {$map: {LANG: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "test"], workdir: "/tmp", env: {$map: {LANG: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], workdir: "/srv", env: {$map: {LANG: "C"}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "test"], workdir: "/tmp", env: {$map: {LANG: "C"}}}
+  - name: an argument with a structural name takes its default through args
+    source: |
+      import "std/fixture"
+
+      defaults for fixture.report: args.title: "Weekly"
+
+      fixture.report
+      fixture.report args.title: "Monthly"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          report:
+            module: ./report.rcl
+      fixture/report.rcl: |
+        param title: string = "Daily"
+
+        message "Report: $title"
+    world: []
+    status: success
+    calls:
+      - operation: fixture.report
+        args: {title: "Weekly"}
+      - operation: fixture.report
+        args: {title: "Monthly"}
+  - name: defaults through args are evaluated in the order of the entries
+    source: |
+      param text: string
+
+      defaults for exec:
+          args:
+              workdir: "/srv/$(parse[int](text))"
+              env: "N": "$(parse[int](text))"
+
+      exec "make"
+    args: {text: "x"}
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "5:26"}
+    calls: []
+  - name: a default through args is evaluated after the arguments of the invocation
+    source: |
+      param text: string
+
+      defaults for exec: args.workdir: "/srv/$(parse[int](text))"
+
+      exec "make", okCodes: [parse[int](text)]
+    args: {text: "x"}
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "5:24"}
+    calls: []
 
   # S7: one item where a list is expected
   - name: one name and a list with one name

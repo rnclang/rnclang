@@ -203,6 +203,7 @@ file "/etc/app/b.conf", content: b
 
 - `defaults for a, b:` stands at the top of a scenario or in a group. It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
 - `defaults:` without `for` holds policies only. It applies to every operation.
+- An argument whose name is a structural property is given through `args`, as in a step: `defaults for report: args.title: "Weekly"`.
 - An invocation in the scope, or in a group inside it, gets every entry that it does not give itself. An inner `defaults` wins over an outer one, entry by entry.
 - `defaults` does not reach into an invoked module, and it does not apply to the invocation of a module that a file imports. An operation of a package counts as an operation, also when a module implements it.
 - A default is an expression. It is checked where it stands and can read the names that are visible there. It is evaluated for each execution that takes it, as if it were written in the step.

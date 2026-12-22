@@ -190,11 +190,11 @@ facts:
       defaults for report:
           args:
               title: "Weekly"
-    readings: 0
+    readings: 1
   - id: args-in-defaults-line
     source: |
       defaults for report: args.title: "Weekly"
-    readings: 0
+    readings: 1
   - id: value-named-as-property
     source: |
       values:
@@ -876,33 +876,6 @@ candidates:
         before: 1
         after: 1
 
-  - id: defaults-args
-    question: 5
-    title: An entry of `defaults` can be `args`, as a property of an invocation can.
-    advice: adopt
-    search:
-      - {roots: {Defaults: 9}, as: File, after: [EOF]}
-    edits:
-      - old: '= ("policy" | ArgKey) ("." ID)*'
-        new: '= ("policy" | "args" | ArgKey) ("." ID)*'
-    witnesses:
-      - source: |
-          defaults for report:
-              args:
-                  title: "Weekly"
-        before: 0
-        after: 1
-      - source: |
-          defaults for report: args.title: "Weekly", policy.timeout: 30s
-        before: 0
-        after: 1
-      - source: |
-          defaults for report:
-              title: "Weekly"
-        before: 0
-        after: 0
-        note: A structural property is still no entry
-
 # Later constructs, added to the grammar one at a time. They are examples
 # of the study, and no part of the language.
 probes:
@@ -1001,12 +974,6 @@ probes:
           - old: '("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL'
             new: '("when" | "title" | "concurrency" | "maxFailures" | "workdir") "]" ":" Expr NL'
       - generic-directive
-      - candidate: defaults-args
-        witnesses:
-          - source: |
-              defaults for exec: args.workdir: "/opt"
-            after: 1
-            note: With the candidate, the default of the argument keeps a spelling
 
   - id: header-modifier
     title: A new modifier `unless` in the header of an invocation.
@@ -1049,7 +1016,7 @@ probes:
           deploy unless (x)
         before: 1
         after: 2
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]
 
   - id: generic-head
     title: Type arguments on the head of an invocation.
@@ -1071,7 +1038,7 @@ probes:
           decode[Config] text
         before: 0
         after: 1
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]
 
   - id: call-of-value
     title: A call of a value, such as an element of a list.
@@ -1082,7 +1049,7 @@ probes:
     witnesses:
       - {root: Expr, source: 'f[T](x)', before: 1, after: 2, note: 'A generic call, or an index and a call'}
       - {root: Expr, source: 'handlers[0](x)', before: 0, after: 1}
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]
 
   - id: word-operator
     title: A new operator that is a word, `matches`, without a reserved word.
@@ -1107,7 +1074,7 @@ probes:
     before_witnesses:
       - {root: Expr, source: 'name matches pattern', before: 0, after: 1}
       - {root: Expr, source: 'f(a, matches: b)', before: 1, after: 1}
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]
 
   - id: case-guard
     title: A guard after the patterns of a case.
@@ -1136,7 +1103,7 @@ probes:
                   else: "dnf"
         before: 0
         after: 1
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]
 
   - id: build-pair
     title: Two selectors of a build condition.
@@ -1155,7 +1122,6 @@ probes:
         after: 1
     with:
       - prefix-key
-      - defaults-args
       - {candidate: generic-directive, edits: []}
 
   - id: declaration-directive
@@ -1181,7 +1147,6 @@ probes:
         after: 1
     with:
       - prefix-key
-      - defaults-args
       - {candidate: generic-directive, edits: []}
 
   - id: file-directive
@@ -1197,7 +1162,6 @@ probes:
         after: 1
     with:
       - prefix-key
-      - defaults-args
       - {candidate: generic-directive, edits: []}
 
   - id: quoted-selector
@@ -1217,7 +1181,6 @@ probes:
         after: 1
     with:
       - prefix-key
-      - defaults-args
       - generic-directive
 
   - id: hook-word
@@ -1235,7 +1198,7 @@ probes:
         before: 1
         after: 2
         note: The argument `rescue` with a block of fields, or the steps of the hook
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]
 
   - id: hook-on-event
     title: A new hook with two words, `on success`.
@@ -1252,7 +1215,7 @@ probes:
         before: 0
         after: 1
         note: The second word decides, so the argument `on` keeps its reading and no word is reserved
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]
 
   - id: typed-literal
     title: 'A typed record on one line, `Server {host: "db"}`.' 
@@ -1289,4 +1252,4 @@ probes:
           deploy Server {host: "db"}: release: tag
         before: 0
         after: 1
-    with: [prefix-key, generic-directive, defaults-args]
+    with: [prefix-key, generic-directive]

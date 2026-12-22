@@ -1,6 +1,6 @@
 {
  "version": 2,
- "grammar": {"path": "spec/grammar.ebnf", "sha256": "c4406e4a0d62fd8cff9f0dc08b3537faf25c1a26fb23b6bd7ce9dee33e9791b1"},
+ "grammar": {"path": "spec/grammar.ebnf", "sha256": "fd0a8238fa9cba5b8fa60cfbb5bd3ed9165de69f2ce29a6122df9dd53f6bf0d2"},
  "profile": {"depth": 2, "maxTokens": 40, "maxCases": 6000},
  "cases": [
   {"root": "Expr", "source": "$(\"s\")\n", "result": "accept", "shape": []},
@@ -753,6 +753,7 @@
   {"root": "File", "source": "defaults :\n    policy x : x\n    policy : |\n        text\n", "result": "reject", "error": {"code": "RCL1101", "at": "2:12"}},
   {"root": "File", "source": "defaults : : x\n", "result": "reject", "error": {"code": "RCL1101", "at": "1:12"}},
   {"root": "File", "source": "defaults : : x\nsession x : x\n", "result": "reject", "error": {"code": "RCL1101", "at": "1:12"}},
+  {"root": "File", "source": "defaults : args : x\n", "result": "accept", "shape": [[11, 18]]},
   {"root": "File", "source": "defaults : policy . : x\n", "result": "reject", "error": {"code": "RCL1101", "at": "1:21"}},
   {"root": "File", "source": "defaults : policy . x : x\n", "result": "accept", "shape": [[11, 20], [11, 24]]},
   {"root": "File", "source": "defaults : policy :\n", "result": "reject", "error": {"code": "RCL1101", "at": "1:20"}},

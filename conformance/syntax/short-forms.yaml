@@ -1,4 +1,4 @@
-# The short forms S1, S2, S3, S8 and S10 (language.md, chapter 39). The
+# The short forms S1, S2, S3, S6, S8 and S10 (language.md, chapter 39). The
 # cases of slice1.yaml cover the first forms of S2. The heads of
 # operations are not checked in this stage.
 cases:
@@ -293,6 +293,42 @@ cases:
       exec "a":
           when.x: 1
     error: {code: RCL1101, at: "2:9"}
+
+  # S6: defaults
+  - name: args with a block of fields in defaults
+    source: |
+      defaults for report:
+          args:
+              title: "Weekly"
+          format: "text"
+    formatted: |
+      defaults for report:
+          args:
+              title: "Weekly"
+          format: "text"
+  - name: a dotted key of args on the line of defaults
+    source: |
+      defaults for report:args.title :"Weekly",policy.timeout: 30s
+    formatted: |
+      defaults for report: args.title: "Weekly", policy.timeout: 30s
+  - name: a dotted key of args in the block of defaults
+    source: |
+      defaults for report:
+          args.title: "Weekly"
+          format: "text"
+    formatted: |
+      defaults for report:
+          args.title: "Weekly"
+          format: "text"
+  - name: args in defaults without for
+    source: |
+      defaults:
+          args.workdir: "/opt/app"
+  - name: a structural property as an entry of defaults
+    source: |
+      defaults for report:
+          title: "Weekly"
+    error: {code: RCL1101, at: "2:5"}
 
   # S8: the alias of an import
   - name: import without an alias
