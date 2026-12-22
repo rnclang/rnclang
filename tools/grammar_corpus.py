@@ -19,7 +19,19 @@ root, File and Expr, in this order:
   This is the depth of the profile: two rules that are not the shortest;
 - spellings: one input for every word that an identifier class admits,
   in the first place where the class stands, and one for every spelling
-  of a token kind and of a block marker below.
+  of a token kind and of a block marker below;
+- exclusions: one input for every word that an identifier class
+  excludes, in the first place where the class stands;
+- omissions: one input for every rule and every symbol of it that cannot
+  be empty, without that symbol. An IN, an OUT or a symbol between them
+  takes the whole block with it, because the scanner makes no empty
+  block. When the next symbol would give a BLOCK, which only a colon can
+  start, it takes its first rule that gives another token. An omitted NL
+  gets one more element of the deepest repetition of the context after
+  it, so that the next line does not hide it.
+
+The exclusions and the omissions are the negative inputs: their text
+need not be valid, and their reference result says how it fails.
 
 Terminals are those of grammar_conflicts.py: one for each word of the
 grammar and ID for every other identifier, spelled x. A NUM is 1, a DUR
@@ -41,6 +53,7 @@ The result of an input is one of:
   context-free grammar, so it is no evidence: the scan gives other tokens,
   a source-space rule rejects the text, or BAREWHEN stands before "(", "["
   or "-";
+- negative: a negative input that the review rejects;
 - ambiguous: the review finds two readings. This fails the run;
 - rejected: the scan gives the derived tokens and the review rejects them.
   This fails the run, because the input was derived from the grammar.
@@ -100,7 +113,10 @@ CORPUS = Path("conformance") / "grammar" / "corpus.json"
 FORMAT = 2
 # The tokens that a shape does not count: they stand between lines.
 LAYOUT = {"NL", "IN", "OUT", "EOF"}
+BRACKETS = {"[": "]", "(": ")", "{": "}"}
 SOURCE_RULE = re.compile(r"^(\d+:\d+): source rule ")
+# The kinds of inputs that the grammar is expected to reject.
+NEGATIVE = ("exclusions", "omissions")
 MAX_TOKENS = 40
 MAX_CASES = 6000
 # The most failures that are reduced; the others are shown as they are.
@@ -213,13 +229,15 @@ class Generator:
         return self.build(self.shortest[name])
 
     def build(self, r, override=None, force=None):
-        """The tokens of rule r. override is (k, tokens) for the k-th symbol;
-        force is the position of a symbol that must give a token."""
+        """The tokens of rule r. override maps the position of a symbol to
+        its tokens; force is the position of a symbol that must give a
+        token."""
         lhs, rhs = self.grammar.rules[r]
+        override = override or {}
         pieces = []
         for k, symbol in enumerate(rhs):
-            if override and override[0] == k:
-                pieces.append(list(override[1]))
+            if k in override:
+                pieces.append(list(override[k]))
             elif not isinstance(symbol, str):
                 pieces.append([self.terminal(symbol)])
             else:
@@ -233,7 +251,7 @@ class Generator:
             if j is None or any(pieces[i + 1:j]):
                 continue
             for p in range(i + 1, j):
-                if isinstance(rhs[p], str) and not (override and override[0] == p) and rhs[p] in self.nonempty:
+                if isinstance(rhs[p], str) and p not in override and rhs[p] in self.nonempty:
                     pieces[p] = self.expand(rhs[p], nonempty=True)
                     break
         out = [tok for piece in pieces for tok in piece]
@@ -241,11 +259,80 @@ class Generator:
             out = out[:1] + [Tok(t.name, t.text, True) for t in out[1:]]
         return out
 
-    def sentence(self, name, tokens):
+    def sentence(self, name, tokens, follow=False):
         """The tokens of the shortest context of name around tokens, a
-        list of tokens that stands for name."""
-        for r, k in reversed(self.context[name]):
-            tokens = self.build(r, (k, tokens))
+        list of tokens that stands for name. With follow, the deepest
+        repetition of the context gets one more element after them."""
+        path = self.context[name]
+        rules = self.grammar.rules
+        repeat = {}
+        if follow:
+            for n in reversed(range(len(path))):
+                lhs = rules[path[n][0]][0]
+                again = next((r for r in self.grammar.by_lhs[lhs] if rules[r][1][:1] == (lhs,)), None)
+                if again is not None:
+                    repeat[n] = again
+                    break
+        for n in reversed(range(len(path))):
+            r, k = path[n]
+            tokens = self.build(r, {k: tokens})
+            if n in repeat:
+                tokens = self.build(repeat[n], {0: tokens})
+        return tokens
+
+    def omission(self, r, k, follow=False, place=None):
+        """The tokens of rule r without its k-th symbol, in the shortest
+        context, or at place, a (rule, position) where the left side of r
+        stands. An IN or a part of a block takes the whole block with it,
+        because the scanner makes no empty block. An OUT leaves the block
+        open, and the context gets one more element after it. An opening
+        bracket takes its partner with it, and a closing bracket moves to
+        the end of its line, because the scanner rejects a bracket
+        without a partner. A symbol after the omission whose shortest
+        expansion is a BLOCK takes its first rule that starts with another
+        token, because a marker after anything but a colon makes no BLOCK.
+        With follow, the context gets one more element after it."""
+        lhs, rhs = self.grammar.rules[r]
+        omitted = [k]
+        block = False
+        moved = None
+        for i, symbol in enumerate(rhs):
+            j = next((j for j in range(i + 1, len(rhs)) if rhs[j] == ("kind", "OUT")), None)
+            if symbol == ("kind", "IN") and j is not None and i <= k < j:
+                omitted = list(range(i, j + 1))
+                block = True
+        if rhs[k] == ("kind", "OUT"):
+            follow = True
+        elif rhs[k][0] == "lit" and rhs[k][1] in BRACKETS:
+            depth = 0
+            for j in range(k, len(rhs)):
+                if rhs[j][:1] == ("lit",) and rhs[j][1] in (rhs[k][1], BRACKETS[rhs[k][1]]):
+                    depth += 1 if rhs[j][1] == rhs[k][1] else -1
+                    if depth == 0:
+                        omitted.append(j)
+                        break
+        elif rhs[k][0] == "lit" and rhs[k][1] in BRACKETS.values():
+            moved = self.terminal(rhs[k])
+        override = dict.fromkeys(omitted, [])
+        if moved:
+            override[k] = [Tok("MOVED")]
+        after = (omitted[-1] if block else k) + 1
+        if after < len(rhs) and isinstance(rhs[after], str) and self.expand(rhs[after])[:1] \
+                and self.expand(rhs[after])[0].name == "BLOCK":
+            for r2 in self.grammar.by_lhs[rhs[after]]:
+                tokens = self.build(r2)
+                if tokens and tokens[0].name != "BLOCK":
+                    override[after] = tokens
+                    break
+        tokens = self.build(r, override)
+        if place:
+            tokens = self.build(place[0], {place[1]: tokens})
+            lhs = self.grammar.rules[place[0]][0]
+        tokens = self.sentence(lhs, tokens, follow=follow)
+        if moved:
+            at = next(i for i, tok in enumerate(tokens) if tok.name == "MOVED")
+            end = next((i for i in range(at + 1, len(tokens)) if tokens[i].name in LAYOUT), len(tokens))
+            tokens = tokens[:at] + tokens[at + 1:end] + [moved] + tokens[end:]
         return tokens
 
     def inputs(self):
@@ -260,7 +347,7 @@ class Generator:
             for k, symbol in enumerate(rhs):
                 if isinstance(symbol, str):
                     for r2 in self.grammar.by_lhs[symbol]:
-                        yield "pairs", [r, r2], self.sentence(lhs, self.build(r, (k, self.build(r2))))
+                        yield "pairs", [r, r2], self.sentence(lhs, self.build(r, {k: self.build(r2)}))
         seen = set()
         for r in reachable:
             lhs, rhs = rules[r]
@@ -275,7 +362,33 @@ class Generator:
                     name = self.terminals.list(bits)[0]
                     spellings = [Tok(name, text) for text in SPELLINGS.get(name, [])]
                 for tok in spellings:
-                    yield "spellings", [r], self.sentence(lhs, self.build(r, (k, [tok])))
+                    yield "spellings", [r], self.sentence(lhs, self.build(r, {k: [tok]}))
+        # The inputs that leave out a part or put an excluded word in the
+        # place of an identifier cover no rule: they are expected to fail.
+        seen = set()
+        for r in reachable:
+            lhs, rhs = rules[r]
+            for k, symbol in enumerate(rhs):
+                if isinstance(symbol, tuple) and symbol[0] == "class" and symbol not in seen:
+                    seen.add(symbol)
+                    for word in sorted(symbol[2]):
+                        yield "exclusions", [], self.sentence(lhs, self.build(r, {k: [Tok(f'"{word}"')]}))
+        # A group or a repetition is one nonterminal in every place where
+        # it stands, so it also leaves out its parts in each of them.
+        places = {}
+        for r in reachable:
+            for k, symbol in enumerate(rules[r][1]):
+                if isinstance(symbol, str) and (not symbol[:1].isalpha() or symbol.endswith(("*", "+", "?"))):
+                    places.setdefault(symbol, []).append((r, k))
+        for r in reachable:
+            lhs, rhs = rules[r]
+            for k, symbol in enumerate(rhs):
+                if not isinstance(symbol, str) or symbol not in self.grammar.nullable:
+                    yield "omissions", [], self.omission(r, k)
+                    if k == len(rhs) - 1:
+                        yield "omissions", [], self.omission(r, k, follow=True)
+                    for place in places.get(lhs, []):
+                        yield "omissions", [], self.omission(r, k, place=place)
 
 
 def render(tokens, root):
@@ -432,6 +545,8 @@ def run(text, max_tokens=MAX_TOKENS, max_cases=MAX_CASES, replay=None):
             raise LookupError(f"no input {replay} with these limits")
     for case in cases:
         case["result"], case["source"], case["messages"] = classify(grammar, case["toks"], case["root"])
+        if case["kind"] in NEGATIVE and case["result"] == "rejected":
+            case["result"] = "negative"
     failures = [c for c in cases if c["result"] in ("ambiguous", "rejected")]
     for number, case in enumerate(failures):
         case["witness"] = case["source"]
@@ -475,11 +590,12 @@ def report(grammar, text, cases, coverage, digest, failures, max_tokens, max_cas
     out = ["# Grammar corpus", "",
            f"Grammar: `spec/grammar.ebnf`, SHA-256 `{digest}`. Profile: depth 2, at most {max_tokens} tokens "
            f"an input and {max_cases} inputs a root. Reproduce it with `python3 tools/grammar_corpus.py`.", "",
-           "| Root | Inputs | Valid | Generator output | Ambiguous | Rejected | Rules covered | Truncated |",
-           "|---|---|---|---|---|---|---|---|"]
+           "| Root | Inputs | Valid | Negative | Generator output | Ambiguous | Rejected | Rules covered | Truncated |",
+           "|---|---|---|---|---|---|---|---|---|"]
     for name, data in coverage.items():
         total = sum(v for (r, _), v in counts.items() if r == name)
-        out.append(f"| {name} | {total} | {counts.get((name, 'valid'), 0)} | {counts.get((name, 'generator'), 0)} "
+        out.append(f"| {name} | {total} | {counts.get((name, 'valid'), 0)} | {counts.get((name, 'negative'), 0)} "
+                   f"| {counts.get((name, 'generator'), 0)} "
                    f"| {counts.get((name, 'ambiguous'), 0)} | {counts.get((name, 'rejected'), 0)} "
                    f"| {data['covered']} of {data['rules']} "
                    f"| {data['truncated']['length']} too long, {data['truncated']['cases']} over the limit |")
@@ -553,17 +669,25 @@ def reference(grammar, text, root):
     return out
 
 
-def corpus_text(grammar, cases, digest, max_tokens=MAX_TOKENS, max_cases=MAX_CASES):
-    """The committed corpus: the texts of the inputs with their reference
-    results, one input a line, sorted by root and text."""
+def references(grammar, cases):
+    """The reference result of the text of every input that has one, by
+    root and text."""
     found = {}
     for case in cases:
         if case["source"] is not None and (case["root"], case["source"]) not in found:
             result = reference(grammar, case["source"], case["root"])
             if result is None:
                 raise ValueError(f"{case['id']} has two readings")
-            found[(case["root"], case["source"])] = {"root": case["root"], "source": case["source"]} | result
-    lines = [json.dumps(found[key], ensure_ascii=False) for key in sorted(found)]
+            found[(case["root"], case["source"])] = result
+    return found
+
+
+def corpus_text(grammar, cases, digest, max_tokens=MAX_TOKENS, max_cases=MAX_CASES):
+    """The committed corpus: the texts of the inputs with their reference
+    results, one input a line, sorted by root and text."""
+    found = references(grammar, cases)
+    lines = [json.dumps({"root": root, "source": source} | found[(root, source)], ensure_ascii=False)
+             for root, source in sorted(found)]
     head = {"version": FORMAT, "grammar": {"path": "spec/grammar.ebnf", "sha256": digest},
             "profile": {"depth": 2, "maxTokens": max_tokens, "maxCases": max_cases}}
     out = ["{"] + [f" {json.dumps(key)}: {json.dumps(value)}," for key, value in head.items()]
@@ -592,6 +716,8 @@ PLAIN = ('File = Item* EOF\nItem = "a" Word NL | "b" ":" NL IN Part* OUT | "c" "
          'Part = "p" NL\nWord = ID\nExpr = ID ("+" ID)*\n' + SCANNER)
 
 
+WORDS = ('File = Item* EOF\nItem = "k" ":" Value | Name NL\nValue = BLOCK | ID NL\nName = ID - Word\n'
+         'Word = "k"\nExpr = ID\n' + SCANNER)
 NESTED = 'File = "a" Expr NL EOF\nExpr = Product ("+" Product)*\nProduct = ID ("*" ID)*\n' + SCANNER
 
 
@@ -626,9 +752,20 @@ def self_test():
     grammar, cases, coverage, failures = run(PLAIN)
     # Only the empty repetition Part* is no text: an indented block is never
     # empty.
-    if failures or [c["source"] for c in cases if c["result"] != "valid"] != [None]:
+    derived = [c for c in cases if c["kind"] not in NEGATIVE]
+    if failures or [c["source"] for c in derived if c["result"] != "valid"] != [None]:
         errors.append("self-test: the plain grammar has inputs that are not valid: "
-                      + ", ".join(f"{c['id']} {c['result']} {c['source']!r}" for c in cases if c["result"] != "valid"))
+                      + ", ".join(f"{c['id']} {c['result']} {c['source']!r}" for c in derived if c["result"] != "valid"))
+    omitted = {c["source"]: c["result"] for c in cases if c["kind"] == "omissions"}
+    # An omitted IN takes its block with it, and an omitted NL gets a line
+    # after it.
+    if omitted.get("b :\n") != "negative" or omitted.get("b :\n    p p\n") != "negative":
+        errors.append(f"self-test: the omissions of a block and of an NL are missing: {omitted}")
+    _, words, _, _ = run(WORDS)
+    found = {c["source"]: (c["kind"], c["result"]) for c in words}
+    # A BLOCK cannot follow anything but a colon, so the value is ID NL.
+    if found.get("k x\n") != ("omissions", "negative") or found.get("k\n") != ("exclusions", "negative"):
+        errors.append(f"self-test: an omission before a BLOCK or an excluded word is missing: {found}")
     if coverage["File"]["uncovered"] or coverage["Expr"]["uncovered"]:
         errors.append("self-test: the plain grammar is not covered")
     if not any(c["source"] == "b :\n    p\n" for c in cases):

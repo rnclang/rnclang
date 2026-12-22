@@ -6,7 +6,7 @@
 
 (* scanner: NL IN OUT DASH BLOCK BAREWHEN EOF NonNewline StringCharacter RawCharacter *)
 
-(* roots: File CommandLine TemplateFile BlockMarker Comment Space Newline *)
+(* roots: File CommandLine TemplateFile BlockMarker Comment Space Newline ID NUM DUR STR RAW *)
 
 
 (* Files *)

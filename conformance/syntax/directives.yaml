@@ -103,6 +103,20 @@ cases:
       @nolint(exec-prefer-native): "Legacy installation procedure"
       @build(os): "linux"
       exec "make install"
+  - name: several directives before a parameter and a match step
+    source: |
+      @build(os): "linux"
+      @nolint(hardcoded-path): "The vendor fixes the path"
+      param prefix: string = "/opt/demo"
+
+      @build(os): "linux"
+      @build(arch): "amd64"
+      match family:
+          "debian": message "Debian"
+  - name: a selector with two dots
+    source: |
+      @nolint(hardcoded-path)[args.env.PATH]: "The vendor fixes the path"
+      exec "make"
   - name: a list of rules on several lines
     source: |
       @nolint(

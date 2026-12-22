@@ -4,13 +4,14 @@
   },
   "CommandLine": {
     "layer": "characters",
-    "valid": ["", " ", "echo hi", "  echo\t'hello world'  ", "\"hello world\"", "$name", "$(name)", "a\nb"],
-    "invalid": ["$$", "a|b", "a;b", "a`b", "a\\b", "'unclosed", "\"unclosed"]
+    "valid": ["", " ", "echo hi", "  echo\t'hello world'  ", "\"hello world\"", "$name", "$(name)", "a\nb", "\"$x\"", "\"a$(x)b\"", "a b c", "''", "\"\"", "'$x'", "\"a\nb\"", "\"a\rb\"", "a\fb", "a\rb", "a[b"],
+    "invalid": ["$$", "a|b", "a;b", "a`b", "a\\b", "'unclosed", "\"unclosed", "a&b", "a<b", "a>b", "a(b", "a)b", "\"a\"b\"", "\"$\"", "\"`\"", "\"\\\"", "a$"],
+    "words": {"a b": 2, "a\tb": 2, "a\nb": 2, "a\fb": 2, "a\rb": 2, " a\t\r\n\fb ": 2, "'a b'": 1, "\"a b\"": 1, "a$x": 1, "a $x": 2}
   },
   "TemplateFile": {
     "layer": "characters",
-    "valid": ["", "plain text", "first\nsecond", "Hello $name", "$(name)", "$$", "$[name]", "  $[name]  "],
-    "invalid": ["$[name] trailing", "prefix $[name]", "$[name", "$(name", "unescaped $", "a\r b"]
+    "valid": ["", "plain text", "first\nsecond", "Hello $name", "$(name)", "$$", "$[name]", "  $[name]  ", "a\nb\nc", "\n", "x]", "$(f(x))", "$(\"a)\")"],
+    "invalid": ["$[name] trailing", "prefix $[name]", "$[name", "$(name", "unescaped $", "a\r b", "$[]", "$()", "$(x]", "$[x)"]
   },
   "BlockMarker": {
     "layer": "characters",
@@ -31,5 +32,30 @@
     "layer": "characters",
     "valid": ["\n", "\r\n"],
     "invalid": ["", "\r", "\n\n", "\r\r\n", " "]
+  },
+  "ID": {
+    "layer": "characters",
+    "valid": ["x", "_", "A", "a1", "ab", "abc", "a_B9", "Z"],
+    "invalid": ["", "1a", "a-b", "a.b", "a b"]
+  },
+  "NUM": {
+    "layer": "characters",
+    "valid": ["0", "1", "7", "10", "15", "100", "1.5", "0.25", "0o7", "0o17"],
+    "invalid": ["", "01", "1.", ".5", "0o", "0o8", "1.5.5", "-1", "1,5", "0x1"]
+  },
+  "DUR": {
+    "layer": "characters",
+    "valid": ["1ns", "1us", "1ms", "1s", "1m", "1h", "15s", "1.5s", "1m30s", "10ms"],
+    "invalid": ["", "s", "1", "1.5", "1.s", ".5s", "1x", "1 s", "1,5s"]
+  },
+  "STR": {
+    "layer": "characters",
+    "valid": ["\"\"", "\"a\"", "\"ab\"", "\"n\"", "\"x)\"", "\"\\\\\"", "\"\\\"\"", "\"\\n\"", "\"\\r\"", "\"\\t\"", "\"\\u0041\"", "\"\\u00e9\"", "\"\\u00E9\"", "\"$x\"", "\"$$\"", "\"$(x)\""],
+    "invalid": ["", "\"", "\"a", "a\"", "\"\\\"", "\"\\x\"", "\"\\0041\"", "\"\\u123\"", "\"$\"", "\"$()\"", "\"$(x\"", "\"$(x]\"", "\"a\"b\""]
+  },
+  "RAW": {
+    "layer": "characters",
+    "valid": ["''", "'a'", "'ab'", "''''", "'a''b'", "'$x'", "'\\n'"],
+    "invalid": ["", "'", "'a", "a'", "'''", "'a'b'"]
   }
 }

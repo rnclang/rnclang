@@ -10,8 +10,9 @@ mutant it runs the checks of the grammar, against the corpus and the
 expected outcomes of the unchanged grammar:
 
 1. structure: ebnf_check.py, and the lowering of grammar_review.py;
-2. corpus: every input of grammar_corpus.py that is valid for the
-   unchanged grammar must stay valid;
+2. corpus: every input of grammar_corpus.py keeps the reference result
+   that the unchanged grammar gives its text: accepted with the same
+   shape, or rejected with the same code and position;
 3. review: the checks of grammar_review.py: the sources of the cases and
    the fenced blocks, the rejected syntax cases with their stage and
    position, the command line, the marked roots, the source-space and
@@ -78,7 +79,7 @@ from pathlib import Path
 
 import ebnf_check
 from ebnf_check import TOKEN, Expr, Parser, tokenize
-from grammar_corpus import classify
+from grammar_corpus import reference, references
 from grammar_corpus import run as fast_corpus
 from grammar_review import (Grammar, case_sources, check_command_line, check_grammar_roots,
                             check_invocation_spacing, check_negative_guard, check_negative_syntax,
@@ -89,8 +90,47 @@ OLD_COMMAND_LINE = 'Blank* (Word (Blank+ Word)*)? Blank*'
 SWAP = {":": "=", "=": ":", "(": "[", "[": "(", ")": "]", "]": ")", ",": ".", ".": ","}
 MUTANT_LIMIT = 120
 # Mutants that no check can detect, with the reason. A reviewer adds one
-# only after reading the mutant.
-EQUIVALENT = {}
+# only after reading the mutant. The reasons refer to the scanner of
+# language.md, section 33.14.
+EMPTY_BLOCK = ("the scanner makes no OUT right after an IN, so IN X+ OUT, IN X* OUT and IN (X+)? OUT "
+               "read the same tokens")
+NL_BEFORE_IN = ("the scanner makes an NL before every IN but one that starts the file, where no such rule "
+                "stands, and the symbol before the NL never ends with one, so NL? IN reads the same tokens "
+                "as NL IN")
+EQUIVALENT = {
+    **dict.fromkeys([
+        "Suite/2:plus-to-star", "Suite/2:required-to-opt", "Params/4:plus-to-star",
+        "Params/4:required-to-opt", "Sessions/4:plus-to-star", "Sessions/4:required-to-opt",
+        "Members/2:plus-to-star", "Members/2:required-to-opt", "Bindings/0.2:plus-to-star",
+        "Bindings/0.2:required-to-opt", "Fields/0.2:plus-to-star", "Fields/0.2:required-to-opt",
+        "Elements/2:plus-to-star", "Elements/2:required-to-opt", "Construct/3:plus-to-star",
+        "Construct/3:required-to-opt", "Collect/3:plus-to-star", "Collect/3:required-to-opt",
+        "Resources/4:plus-to-star", "Resources/4:required-to-opt", "Tail/1.3:plus-to-star",
+        "Tail/1.3:required-to-opt", "Group/6:plus-to-star", "Group/6:required-to-opt",
+        "Entries/0.2:plus-to-star", "Entries/0.2:required-to-opt", "CaseBody/2:required-to-opt",
+    ], EMPTY_BLOCK),
+    **dict.fromkeys([
+        "Suite/0:required-to-opt", "Params/2:required-to-opt", "Sessions/2:required-to-opt",
+        "Members/0:required-to-opt", "Bindings/0.0:required-to-opt", "Fields/0.0:required-to-opt",
+        "Elements/0:required-to-opt", "Construct/1:required-to-opt", "Collect/1:required-to-opt",
+        "MatchValue/2:required-to-opt", "Resources/2:required-to-opt",
+        "Template/4:required-to-opt", "Section/3:required-to-opt", "TestDecl/3:required-to-opt",
+        "Tail/1.1:required-to-opt", "Group/4:required-to-opt", "Entries/0.0:required-to-opt",
+        "MatchStep/4:required-to-opt", "CaseBody/0:required-to-opt",
+    ], NL_BEFORE_IN),
+    "File/5:required-to-opt": "the scanner ends every file with EOF, and EOF is in no other rule",
+    **dict.fromkeys(["ElseArm/2:required-to-opt", "ElseCase/2:required-to-opt"],
+                    'only OUT follows the arm, and the scanner makes an NL between ":" at the end of a line '
+                    "and an OUT"),
+    "Field/1.0:required-to-opt": ("a Field follows an IN or the end of a Field, an NL, an OUT or a BLOCK, and "
+                                  "the scanner makes no NL right after any of them"),
+    **dict.fromkeys(["UnitDirective/1:required-to-opt", "Build/1:required-to-opt", "NoLint/1:required-to-opt"],
+                    'the scanner rejects "@" before a character that is no letter or "[" (rule 13), and the '
+                    'token after the word is ".", "(" or ":"'),
+    "RootWord/16:drop-word": '"match" is also a word of VarWord, which ROOT excludes as well',
+    **dict.fromkeys(["TypeWord/1:drop-word", "TypeWord/2:drop-word", "TypeWord/3:drop-word"],
+                    '"missing", "present" and "null" are also words of VarWord, which TID excludes as well'),
+}
 # Mutants that the checks must detect, one or more of every family. A
 # change of the grammar that changes the shape of one of these productions
 # leaves its id unchecked, and the run is incomplete until it is updated.
@@ -303,10 +343,10 @@ class Checks:
 
     def __init__(self, text, root):
         self.root = root
-        _, cases, _, failures = fast_corpus(text)
+        grammar, cases, _, failures = fast_corpus(text)
         if failures:
             raise ValueError("the corpus of the unchanged grammar fails")
-        self.corpus = [c for c in cases if c["result"] == "valid"]
+        self.corpus = references(grammar, cases)
         self.sources = [*case_sources(root), *fenced_sources(root)]
         self.negative = negative_cases(root)
 
@@ -337,13 +377,11 @@ class Checks:
         return "surviving", None, []
 
     def corpus_errors(self, grammar):
-        errors = []
-        for case in self.corpus:
-            result, source, _ = classify(grammar, case["toks"], case["root"])
-            if result != "valid":
-                errors.append(f"{case['id']} is {result}: {source!r}")
-                break
-        return errors
+        for (root, source), wanted in self.corpus.items():
+            found = reference(grammar, source, root)
+            if found != wanted:
+                return [f"{root} {source!r}: {found or 'two readings'}, not {wanted}"]
+        return []
 
     def review_errors(self, text, grammar):
         root = self.root
@@ -523,9 +561,15 @@ def self_test():
         for name, expression, _, _, _ in productions(text):
             if strip(parse_expression(serialize(expression))) != strip(expression):
                 errors.append(f"self-test: the text of {name} does not parse back to it")
-        missing = set(CONTROLS) - {m["id"] for m in mutants(text)}
+        identifiers = {m["id"] for m in mutants(text)}
+        missing = set(CONTROLS) - identifiers
         if missing:
             errors.append(f"self-test: control mutants are no mutants of the grammar: {sorted(missing)}")
+        stale = set(EQUIVALENT) - identifiers
+        if stale:
+            errors.append(f"self-test: equivalent mutants are no mutants of the grammar: {sorted(stale)}")
+        if set(EQUIVALENT) & set(CONTROLS):
+            errors.append("self-test: a control mutant is listed as equivalent")
     if merge([shard_result([("a", "detected"), ("b", "surviving")])], 1, ["a"])[0] != "complete":
         errors.append("self-test: a run that detects its control mutants is not complete")
     if merge([shard_result([("a", "surviving")])], 1, ["a"])[0] != "failed":
