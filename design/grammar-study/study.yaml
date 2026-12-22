@@ -231,7 +231,8 @@ facts:
             other: 2
     readings: 1
   # The reference scanner misses rule 12 of section 33.14 for this key, and
-  # rejects the source. A compiler accepts it. See the study, section 7.
+  # rejects the source. A compiler accepts it. See the study, section 7,
+  # and issue 237.
   - id: nested-string-key-after-dash
     source: |
       output:
@@ -887,13 +888,15 @@ candidates:
       - {root: Expr, source: 'decode[User?](body)', before: 1, after: 0, note: A nullable type is no expression}
       - {root: Expr, source: 'names[0](x)', before: 0, after: 1, note: A call of an element, which the language does not have}
 
-  - id: type-word
+  - id: word-lists
     question: 4
-    title: '`TypeWord` lists only `collect`: the class `TID` excludes the other three words through `VarWord`.'
+    title: A word that `VarWord` excludes stands in no second list, so `RootWord` loses `match` and `TypeWord` three words.
     advice: adopt
     search:
       - roots: {File: 7, Expr: 4}
     edits:
+      - old: '| "group" | "embed" | "match"'
+        new: '| "group" | "embed"'
       - old: |-
           TypeWord
               = "collect" | "missing" | "present" | "null"
@@ -910,6 +913,16 @@ candidates:
         before: 1
         after: 1
         note: The three predicates and a test of a type, with the same reading
+      - source: |
+          match os:
+              "linux": deploy
+        before: 1
+        after: 1
+      - source: |
+          match (x)
+        before: 0
+        after: 0
+        note: '`match` starts no invocation, before and after'
 
   - id: prefix-key
     question: 4
@@ -1146,7 +1159,7 @@ probes:
     with:
       - value-forms
       - static-string
-      - type-word
+      - word-lists
       - candidate: prefix-key
         edits:
           - old: |-
@@ -1218,7 +1231,7 @@ probes:
           deploy unless (x)
         before: 1
         after: 2
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: generic-head
     title: Type arguments on the head of an invocation.
@@ -1240,7 +1253,7 @@ probes:
           decode[Config] text
         before: 0
         after: 1
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: call-of-value
     title: A call of a value, such as an element of a list.
@@ -1251,7 +1264,7 @@ probes:
     witnesses:
       - {root: Expr, source: 'f[T](x)', before: 1, after: 2, note: 'A generic call, or an index and a call'}
       - {root: Expr, source: 'handlers[0](x)', before: 0, after: 1}
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: word-operator
     title: A new operator that is a word, `matches`, without a reserved word.
@@ -1276,7 +1289,7 @@ probes:
     before_witnesses:
       - {root: Expr, source: 'name matches pattern', before: 0, after: 1}
       - {root: Expr, source: 'f(a, matches: b)', before: 1, after: 1}
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: case-guard
     title: A guard after the patterns of a case.
@@ -1305,7 +1318,7 @@ probes:
                   else: "dnf"
         before: 0
         after: 1
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: build-pair
     title: Two selectors of a build condition.
@@ -1325,7 +1338,7 @@ probes:
     with:
       - value-forms
       - static-string
-      - type-word
+      - word-lists
       - prefix-key
       - defaults-args
       - {candidate: generic-directive, edits: []}
@@ -1354,7 +1367,7 @@ probes:
     with:
       - value-forms
       - static-string
-      - type-word
+      - word-lists
       - prefix-key
       - defaults-args
       - {candidate: generic-directive, edits: []}
@@ -1373,7 +1386,7 @@ probes:
     with:
       - value-forms
       - static-string
-      - type-word
+      - word-lists
       - prefix-key
       - defaults-args
       - {candidate: generic-directive, edits: []}
@@ -1403,7 +1416,7 @@ probes:
               LintSelector
                   = "[" ID ("." (ID | STR | RAW))* "]"
       - static-string
-      - type-word
+      - word-lists
       - prefix-key
       - defaults-args
       - generic-directive
@@ -1423,7 +1436,7 @@ probes:
         before: 1
         after: 2
         note: The argument `rescue` with a block of fields, or the steps of the hook
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: hook-on-event
     title: A new hook with two words, `on success`.
@@ -1440,7 +1453,7 @@ probes:
         before: 0
         after: 1
         note: The second word decides, so the argument `on` keeps its reading and no word is reserved
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]
 
   - id: typed-literal
     title: 'A typed record on one line, `Server {host: "db"}`.' 
@@ -1477,4 +1490,4 @@ probes:
           deploy Server {host: "db"}: release: tag
         before: 0
         after: 1
-    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+    with: [value-forms, static-string, word-lists, prefix-key, generic-directive, defaults-args]

@@ -662,13 +662,18 @@ A call as a postfix form, without the productions `Call` and `FName`. Question 4
 | `decode[User?](body)` | Expr | 1 | 0 | A nullable type is no expression |
 | `names[0](x)` | Expr | 0 | 1 | A call of an element |
 
-### type-word
+### word-lists
 
-`TypeWord` lists only `collect`: the class `TID` excludes the other three words through `VarWord`. Question 4. Advice: adopt.
+A word that `VarWord` excludes stands in no second list, so `RootWord` loses `match` and `TypeWord` three words. Question 4. Advice: adopt.
 
 ```diff
 --- before
 +++ after
+@@ -686,3 +686,3 @@
+     | "type" | "values" | "resources" | "sessions" | "defaults"
+-    | "handler" | "template" | "test" | "group" | "embed" | "match"
++    | "handler" | "template" | "test" | "group" | "embed"
+     | "output" | "outputs" | "include" | "slot" | "fill" | "trait"
 @@ -691,3 +691,3 @@
  TypeWord
 -    = "collect" | "missing" | "present" | "null"
@@ -688,6 +693,8 @@ A call as a postfix form, without the productions `Call` and `FName`. Question 4
 | Source | Root | Readings before | Readings after | Note |
 |---|---|---|---|---|
 | `values:⏎    direct: proxy is null⏎    known: proxy is present⏎    unset: proxy is missing⏎    typed: proxy is Server` | File | 1 | 1 | The three predicates and a test of a type, with the same reading |
+| `match os:⏎    "linux": deploy` | File | 1 | 1 |  |
+| `match (x)` | File | 0 | 0 | `match` starts no invocation, before and after |
 
 Bounded search of every derivation of `File` with at most 7 tokens, `Expr` with at most 4 tokens:
 
@@ -860,7 +867,7 @@ Bounded search of every derivation of `Defaults` with at most 9 tokens, read as 
 
 Each cell says what a probe does to the grammar of its column: the grammar of master, the grammar before the revision, or master with one candidate. `local` means that no source and no input of the corpus changes its reading and that no input has two readings. `not applicable` means that the grammar before the revision does not have the construct.
 
-| Probe | master | before | value-forms | static-string | type-word | prefix-key | generic-directive | defaults-args |
+| Probe | master | before | value-forms | static-string | word-lists | prefix-key | generic-directive | defaults-args |
 |---|---|---|---|---|---|---|---|---|
 | structural-workdir | 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted | 36 sources read in another way; 12 sources rejected | 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted | 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted | 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted | 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted | 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted | 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted |
 | header-modifier | two readings | two readings | two readings | two readings | two readings | two readings | two readings | two readings |
@@ -973,7 +980,7 @@ A new structural property `workdir`, with the spelling of an argument that `exec
 
 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 45 sources read in another way; 14 sources rejected; 1 rejected sources accepted. The difference is that of the probe on master.
 
@@ -1067,7 +1074,7 @@ Two readings. The difference is that of the probe on master.
 
 Two readings. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Two readings. The difference is that of the probe on master.
 
@@ -1159,7 +1166,7 @@ Two readings. The difference is that of the probe on master.
 
 Two readings. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Two readings. The difference is that of the probe on master.
 
@@ -1257,7 +1264,7 @@ Two readings. The difference is that of the probe on master.
 
 Two readings. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Two readings. The difference is that of the probe on master.
 
@@ -1337,7 +1344,7 @@ Local. The difference is that of the probe on master.
 
 Local. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Local. The difference is that of the probe on master.
 
@@ -1427,7 +1434,7 @@ Local. The difference is that of the probe on master.
 
 Local. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Local. The difference is that of the probe on master.
 
@@ -1481,7 +1488,7 @@ Two selectors of a build condition.
 
 1 rejected sources accepted. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 1 rejected sources accepted. The difference is that of the probe on master.
 
@@ -1551,7 +1558,7 @@ Local. The difference is that of the probe on master.
 
 Local. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Local. The difference is that of the probe on master.
 
@@ -1619,7 +1626,7 @@ Local. The difference is that of the probe on master.
 
 Local. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Local. The difference is that of the probe on master.
 
@@ -1697,7 +1704,7 @@ A richer static selector, with a part in quotes.
 
 Local. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Local. The difference is that of the probe on master.
 
@@ -1775,7 +1782,7 @@ Two readings. The difference is that of the probe on master.
 
 Two readings. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Two readings. The difference is that of the probe on master.
 
@@ -1853,7 +1860,7 @@ Local. The difference is that of the probe on master.
 
 Local. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Local. The difference is that of the probe on master.
 
@@ -1935,7 +1942,7 @@ Two readings. The difference is that of the probe on master.
 
 Two readings. The difference is that of the probe on master.
 
-#### On master with type-word
+#### On master with word-lists
 
 Two readings. The difference is that of the probe on master.
 

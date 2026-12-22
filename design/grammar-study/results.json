@@ -4331,7 +4331,7 @@
    },
    "source examples": {}
   },
-  "candidate type-word": {
+  "candidate word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 492,
@@ -4368,7 +4368,7 @@
    },
    "source examples": {}
   },
-  "probe structural-workdir with type-word": {
+  "probe structural-workdir with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 495,
@@ -4419,7 +4419,7 @@
     ]
    }
   },
-  "probe header-modifier with type-word": {
+  "probe header-modifier with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 495,
@@ -4456,7 +4456,7 @@
    },
    "source examples": {}
   },
-  "probe generic-head with type-word": {
+  "probe generic-head with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 492,
@@ -4503,7 +4503,7 @@
    },
    "source examples": {}
   },
-  "probe call-of-value with type-word": {
+  "probe call-of-value with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 493,
@@ -4560,7 +4560,7 @@
     ]
    }
   },
-  "probe word-operator with type-word": {
+  "probe word-operator with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 493,
@@ -4597,7 +4597,7 @@
    },
    "source examples": {}
   },
-  "probe case-guard with type-word": {
+  "probe case-guard with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 492,
@@ -4634,7 +4634,7 @@
    },
    "source examples": {}
   },
-  "probe build-pair with type-word": {
+  "probe build-pair with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 492,
@@ -4675,7 +4675,7 @@
     ]
    }
   },
-  "probe declaration-directive with type-word": {
+  "probe declaration-directive with word-lists": {
    "conflicts": {
     "productions": 178,
     "rules": 494,
@@ -4712,7 +4712,7 @@
    },
    "source examples": {}
   },
-  "probe file-directive with type-word": {
+  "probe file-directive with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 494,
@@ -4749,7 +4749,7 @@
    },
    "source examples": {}
   },
-  "probe quoted-selector with type-word": {
+  "probe quoted-selector with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 497,
@@ -4786,7 +4786,7 @@
    },
    "source examples": {}
   },
-  "probe hook-word with type-word": {
+  "probe hook-word with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 495,
@@ -4823,7 +4823,7 @@
    },
    "source examples": {}
   },
-  "probe hook-on-event with type-word": {
+  "probe hook-on-event with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 496,
@@ -4860,7 +4860,7 @@
    },
    "source examples": {}
   },
-  "probe typed-literal with type-word": {
+  "probe typed-literal with word-lists": {
    "conflicts": {
     "productions": 177,
     "rules": 493,
@@ -5134,7 +5134,7 @@
     "same valid inputs": false
    }
   ],
-  "type-word": [
+  "word-lists": [
    {
     "search": {
      "roots": {

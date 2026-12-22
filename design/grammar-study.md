@@ -6,13 +6,13 @@ The data is in [grammar-study/study.yaml](grammar-study/study.yaml), the measure
 
 ## 1. Result
 
-Eighteen candidates were tested against the grammar and against thirteen later constructs. Five are worth adopting, one waits for a decision, and twelve are rejected. Keeping a rule is the result for most of the grammar: the rules that look like special cases each decide a place where the same tokens have two readings.
+Eighteen candidates were tested against the grammar. Thirteen later constructs were added to the grammar of master, to the grammar before the revision, and to master with each of the six candidates that are advised or deferred. Five candidates are worth adopting, one waits for a decision, and twelve are rejected. Keeping a rule is the result for most of the grammar: the rules that look like special cases each decide a place where the same tokens have two readings.
 
 | Rank | Candidate | Question | What it does | Advice |
 |---|---|---|---|---|
 | 1 | [value-forms](#41-value-forms) | 1 | Names each value form of a property once | Adopt |
 | 2 | [static-string](#42-static-string) | 2 | One production for a string literal that inserts no value | Adopt |
-| 3 | [type-word](#418-type-word) | 4 | `TypeWord` lists one word, because `VarWord` already excludes the other three | Adopt |
+| 3 | [word-lists](#418-word-lists) | 4 | A word that `VarWord` excludes leaves `TypeWord` and `RootWord`: four words | Adopt |
 | 4 | [defaults-args](#417-defaults-args) | 5 | `defaults` takes `args`, so the escape for an argument is complete | Adopt |
 | 5 | [prefix-key](#415-prefix-key) | 4 | The key of a prefix property is an `ArgKey`; the class `PrefixKey` goes | Adopt |
 | | [generic-directive](#416-generic-directive) | 5 | One production for every directive | Defer |
@@ -29,9 +29,9 @@ Eighteen candidates were tested against the grammar and against thirteen later c
 | | [no-barewhen](#413-no-barewhen) | 4 | The word `when` in the place of the token `BAREWHEN` | Reject |
 | | [call-postfix](#414-call-postfix) | 4 | A call as a postfix form | Reject |
 
-The first three ranks change the text of the grammar and not the language. Ranks 4 and 5 each accept one more form. All five leave every later construct of section 5 as it is on master.
+The first three ranks change the text of the grammar and not the language. Ranks 4 and 5 each accept forms that are errors today. All five leave the outcome of every later construct of section 5 as it is on master. One probe, a selector with a part in quotes, writes a production of `value-forms` out again.
 
-Three findings are no candidates:
+Three findings are not candidates:
 
 - A new hook should have two words, as `on failure` has. A hook with one word needs a reserved word, or it has two readings (section 5, `hook-word` and `hook-on-event`).
 - Every new structural property with one word silently changes the reading of sources that use the word as an argument (section 5, `structural-workdir`). The escape `args` is what keeps such a change possible, so it must work everywhere, which is rank 4.
@@ -74,7 +74,7 @@ python3 tools/grammar_study.py --measure --only "candidate named-comma"   # one 
 python3 tools/grammar_study.py --measure --exhaustive --words --compiler path/to/runcil
 ```
 
-The first command is needed only after the grammar or the cases changed: the measurements count the sources of that revision. `--measure --write` stores new results and writes the report. The script has no random part: the corpus, the search and the order of the mutants are fixed, so there is no seed.
+The `git checkout` is needed only after the grammar or the cases changed: the measurements count the sources of that revision. `--measure --write` stores new results and writes the report. The script has no random part: the corpus, the search and the order of the mutants are fixed, so there is no seed.
 
 ### 2.4. Bounds
 
@@ -106,7 +106,7 @@ Validation that would move to a later stage:
 |---|---|
 | value-forms, static-string | None |
 | uniform-property | The form of the value of `each`, `notify`, `output`, the hooks and every property with a block of fields: five rules, and the ambiguity stays |
-| one-part-list | Six parts by owner (`on`, `steps`, `values`, `defaults`, `handler`, `sessions` against arguments, `notify`, `sensitive`, `forward`), and six words reserved for every operation |
+| one-part-list | The owner of six parts of a group (`on`, `steps`, `values`, `defaults`, `handler`, `sessions`) and of five parts of an invocation (`notify`, `sensitive`, `forward`, `args`, `using`). Six words are reserved for every operation |
 | defaults-as-fields | A structural word as an entry, a key in quotes, a field without a value |
 | generic-directive | The name, the arguments, the selector, the payload and the owner of a directive: five rules |
 
@@ -117,22 +117,22 @@ Yes. Eight rules describe what the scanner and the grammar accept today, and eac
 1. A colon binds a key, a head or a declaration to what follows it. A line that ends with that colon opens a block.
 2. A value can continue without a colon in three places: after a type, after `collect` and after the subject of a `match` value. A colon there would bind a key.
 3. A comma separates the entries of one line and of a pair of brackets. It is required, with one exception: before a property on the line of an invocation it is optional.
-4. A space separates a head from its primary argument, and a property from the token before it where no comma stands. The parts of a symbol touch, and so does `@` and what follows it.
+4. A space separates a head from its primary argument, and a property from the token before it where no comma stands. The parts of a symbol touch, and so do `@` and what follows it.
 5. Inside parentheses, square brackets and braces, line breaks and indentation do not count. No block starts there.
 6. A dot joins the parts of a static name. Before a colon it nests keys, and in an expression it reads a field.
 7. A value without a name is positional. An invocation has at most one, first. A call has its positional arguments before its named ones.
 8. A string literal in a static place inserts no value: a path, the name of a test, a pattern, a string of a build condition, the reason of `@nolint`.
 
-The scanner and the formatter agree with the rules. The scanner accepts every mixture of commas on a line, and the formatter prints one: `deploy host: server release: tag` becomes `deploy host: server, release: tag`, and `deploy, host: server` becomes `deploy host: server` ([format.md](../spec/format.md), section 9.2). The compiler printed these texts in the comparison of section 7.
+The grammar and the formatter agree with the rules. The grammar accepts a comma or none before each property of a line, and the formatter prints one text: `deploy host: server release: tag` becomes `deploy host: server, release: tag`, and `deploy, host: server` becomes `deploy host: server` ([format.md](../spec/format.md), section 9.2). `runcil fmt -` at the commit of section 2.4 prints these texts.
 
-The variant of the issue, an optional comma only before a named argument of a call, has one reading for every input of the search (`named-comma`). It is rejected for another reason: it is a second spelling with no gain, and one colon then separates two arguments from one expression. `any-comma` reproduces the two readings that #139 found. `colon-before-body` reproduces the finding of #141.
+The variant of the issue, an optional comma only before a named argument of a call, has one reading for every input of the search (`named-comma`). It is rejected for another reason: it is a second spelling with no gain, and one colon is then the only difference between two arguments, `f(a in: b)`, and one test, `f(a in b)`. `any-comma` reproduces the two readings that #139 found. `colon-before-body` reproduces the finding of #141.
 
 ### 3.3. Can the two `match` forms and the value constructors share syntax?
 
 They share what they can: `Patterns`, `Each` and `Guard`. The rest has to stay apart.
 
 - A case line `"linux": deploy` is an invocation in a step and a value in a `match` value. One production for both has two readings (`one-match`). The place decides, so two productions are needed.
-- The colon after the subject is not needed to tell the two forms apart. The place already does. A colon on the `match` value is possible and has one reading in every test (`match-value-colon`). It breaks every `match` value in use and splits rule 2 above, so it is rejected.
+- The colon after the subject is not needed to tell the two forms apart. The place already does. A colon on the `match` value is possible and has one reading in every test (`match-value-colon`). It breaks every `match` value in use and splits rule 2 of section 3.2, so it is rejected.
 - A typed construction and `collect` cannot take a colon at all: after a dash, `- Server:` is a field (`colon-before-body`).
 - A case on a line holds an invocation without a block. Reusing `Invoke` there has one reading (`case-invoke`), and adds a second spelling of a case with one step.
 - A typed `output` and a typed construction differ on purpose: `output: string = result.text` gives a type to any value, and a typed construction builds a record from fields. `value-forms` gives the typed value one name.
@@ -237,7 +237,7 @@ One production for a string literal that inserts no value. **Adopt.**
 - Scanner: no change.
 - Parsed structure: the same tokens. One name for the node of the literal.
 - Formatter: no change.
-- Cost: the grammar, and section 33.15 of the language, where four rows say "a string literal has no insertion of a value" for four lists of places. One row for `StaticString` replaces them. The code `RCL1204` and its position stay.
+- Cost: the grammar, and section 33.15 of the language, where three rows say "a string literal has no insertion of a value" for three lists of places. One row for `StaticString` replaces them. The row of the reason of `@nolint` keeps its rule that the string is not blank. The code `RCL1204` and its position stay.
 - Evidence: the same language by construction. Measured: 176 productions in the place of 177, and the same conflicts. The corpus stays valid, and every source keeps its named nodes. The searches of `File` to 7 tokens with `Expr` to 4 (13,655 valid inputs) and of `Directive` to 9 tokens (1,346) have the same valid inputs in both grammars.
 
 Why: rule 8 of section 3.2 becomes one production and one row. A key is not a `StaticString`: a key in double quotes can insert a value.
@@ -326,7 +326,7 @@ An optional comma before a named argument of a function call. **Reject.**
 - Evidence: no input with two readings. Measured: 135 predictive conflicts and 37 groups of LR(1) conflicts, none of them an ambiguity. No source changes. The search of every `Call` to 8 tokens has 144,416 inputs with one reading each; master has 144,000.
 - Witness pair: `f(a in: b)` is two arguments, and `f(a in b)` is one test. After a positional argument, each word operator needs the token after it to be read: `in`, `and`, `or`, `if`, `is`, `has` and `not`.
 
-Why: the form saves one character and adds a second spelling (section 39.1, rule 5). On the line of a head the missing comma pays, because steps are short and many. Inside brackets rule 3 has no exception today, and that is worth more than the character.
+Why: the form saves one character and adds a second spelling, against rule 5 of section 39.1 of the language. On the line of a head the missing comma pays, because steps are short and many. Inside brackets rule 3 of section 3.2 has no exception today, and that is worth more than the character.
 
 ### 4.7. any-comma
 
@@ -359,13 +359,13 @@ An optional comma before every entry with a key and a colon: named arguments, fi
 +    = "{" (RecordEntry ("," RecordEntry | Key ":" Expr)* ","?)? "}"
 ```
 
-`Entries` and `Args` change as in `named-comma`.
+`Entries` takes the same optional comma, and `Args` changes as in `named-comma`.
 
 - Source: `values: a: 1 b: 2`, `{a: 1 b: 2}`, `env: A: "1" "B": "2"`.
 - Evidence: no input with two readings. Measured: 135 predictive conflicts and 37 groups of LR(1) conflicts, none of them an ambiguity. No source changes. The search of every `Call` and `RecordLiteral` to 8 tokens has 166,944 inputs with one reading each; master has 162,562.
 - The rule would not be "a comma is optional". A field without a value keeps its comma (`{a, b}`), and so do the names of `each`, the names of a list and the patterns. `{a: x and: y}` is two fields and `{a: x and y}` is one.
 
-Why: as `named-comma`, in five places. Rule 3 would get five exceptions with exceptions of their own.
+Why: as `named-comma`, in five places. Rule 3 of section 3.2 would get five exceptions with exceptions of their own.
 
 ### 4.9. colon-before-body
 
@@ -384,7 +384,7 @@ A colon before every indented body of a value. **Reject.**
 ```
 
 - Witness: `- Server` with an indented `host: "db"` is a typed element today and has no reading after. `- Server:` with the same line is the field `Server` today and after, because rule 12 of the scanner reads a key and a colon after a dash as the first field. The typed element has no spelling left. The same holds for `- collect:`.
-- Scanner: rule 12 would need to know that `Server` is a type, which is a resolution of names in the scanner.
+- Scanner: rule 12 of section 33.14 would need to know that `Server` is a type, which is a resolution of names in the scanner.
 - Measured: 60 sources and 82 inputs of the corpus are rejected.
 
 Why: this reproduces #141. Rule 2 of section 3.2 exists because a colon after a name binds a key.
@@ -492,12 +492,12 @@ The key of a prefix property is an `ArgKey`, without the class `PrefixKey`. **Ad
 
 - Source: `@[as]: job` before `exec "make"`. Today it has no reading: `RCL1101` at `as`. After, it is the argument `as`, as `as: job` is in a block and on a line today.
 - Scanner: no change.
-- Parsed structure: every prefix property of today keeps its reading. The new one is an argument with the name `as`.
+- Parsed structure: every prefix property of today keeps its reading. The new ones are an argument with the name `as`, and a dotted key that starts with it, `@[as.name]`.
 - Formatter: no change. It keeps a prefix property as written.
 - Cost: one production and one row of section 33.12 less. Sections 39.12 and A.17 lose the sentence about `as`. One syntax case changes its stage: the error of `@[as]` comes from the check, as an argument that the operation does not have (`RCL2202`), at the same position. A parser drops one class.
 - Evidence: no source changes its reading. Measured: 176 productions, and the same conflicts. One rejected syntax case gets a reading, the case of `@[as]`. The search of `Prefix` to 10 tokens has 35,888 inputs with one reading each.
 
-Why: section 39.12 says that the key of a prefix property is a key of the block of the owner. With the candidate that is exact, and the same mistake has the same code in the three places. No operation can have a parameter `as` (section 33.15, `RCL1205`), so the check always reports it. This was a decision of #124, so it is a proposal and no correction.
+Why: section 39.12 says that the key of a prefix property is a key of the block of the owner. With the candidate that is exact, and the same mistake has the same code in the three places. No operation can have a parameter `as` (section 33.15, `RCL1205`), so the check always reports it. This was a decision of #124, so it is a proposal and not a correction.
 
 ### 4.16. generic-directive
 
@@ -522,7 +522,7 @@ One production for every directive, and its name, arguments, payload and owner c
 `Build`, `BuildCondition`, `Selector`, `BuildValues` and `NoLint` go, and a declaration and a `match` step take `Directive*`.
 
 - Source: every directive of today keeps its text. `@deprecated: "Use install"`, `@build(os, arch): [...]` and `@nolint` before a `match` step get a reading, and a later stage rejects them.
-- Scanner: no change. The name `unit` still marks a directive of the file, because a directive before the first import would else belong to the file or to the import.
+- Scanner: no change. The name `unit` still marks a directive of the file, because a directive before the first import would otherwise belong to the file or to the import.
 - Parsed structure: one node for a directive, with a name, symbols, a selector and a static payload. The payload stays static: `@build: package == "demo"` has no reading.
 - Formatter: it could keep a directive that it does not know.
 - Cost: five productions go and three come, and section 33.15 gets five rows more: the name is known, the arguments fit the name, the selector stands only on `@nolint`, the payload fits the name, the owner takes the directive. Each needs a code and a position. Section 40.1 changes its statement that the grammar lists the directives. Seven rejected syntax cases get a reading and need another code.
@@ -549,39 +549,42 @@ An entry of `defaults` can be `args`, as a property of an invocation can. **Adop
 
 Why: an argument with the name of a structural word is written through `args`. In `defaults` it has no spelling, so it cannot have a default. The probe `structural-workdir` shows the same for every later structural word: the default of the argument is then lost with no way to write it.
 
-### 4.18. type-word
+### 4.18. word-lists
 
-`TypeWord` lists only `collect`. **Adopt.**
+A word that `VarWord` excludes stands in no second list. **Adopt.**
 
 ```diff
+ RootWord
+-    | "handler" | "template" | "test" | "group" | "embed" | "match"
++    | "handler" | "template" | "test" | "group" | "embed"
  TypeWord
 -    = "collect" | "missing" | "present" | "null"
 +    = "collect"
 ```
 
-- Source: `proxy is null`, `proxy is present`, `proxy is missing` and `proxy is Server` keep their one reading.
+- Source: `proxy is null`, `proxy is present`, `proxy is missing`, `proxy is Server` and a `match` step keep their one reading. `match (x)` as a step has no reading before and after.
 - Scanner: no change. Parsed structure: no change. Formatter: no change.
-- Cost: one line of the grammar. Appendix A.4 of the language says that `TID` excludes `null`, `missing` and `present`. That stays true, through `VarWord`, and the sentence names that list.
-- Evidence: `TID` is `ID - (VarWord | TypeWord)`, and `VarWord` holds the three words, so the class is the same set. Measured: the same 492 lowered rules, the same conflicts, corpus and sources, and the same valid inputs in the search of `File` to 7 tokens with `Expr` to 4. The mutants that drop one of the three words from `TypeWord` survive every check, because they change nothing.
+- Cost: two lines of the grammar. Appendix A.1 of the language names `match` among the words that `ROOT` excludes, and A.4 names `null`, `missing` and `present` for `TID`. Both stay true through `VarWord`, and the two sentences would name that list.
+- Evidence: `ROOT` is `ID - (VarWord | RootWord)` and `TID` is `ID - (VarWord | TypeWord)`. `VarWord` holds the four words, and no other production uses the two lists, so both classes are the same sets. Measured: the same 492 lowered rules, the same conflicts, corpus and sources, and the same valid inputs in the search of `File` to 7 tokens with `Expr` to 4. The four mutants that drop one of these words from its second list survive every check, because they change nothing.
 
-Why: a word that two lists exclude from one class has two places to change. The mutation run found it.
+Why: a word that two lists exclude from one class has two places to change. The mutation run found the four.
 
 ## 5. Extension probes
 
-A probe adds one later construct to the grammar. It is an example and no part of the language. The table of [the report](grammar-study/report.md#candidates-by-extension) has the outcome of every probe on master, on the grammar before the revision and on master with each candidate that is adopted or deferred.
+A probe adds one later construct to the grammar. It is an example and not a part of the language. Every probe gives a reading to its own new form, which is an error today. The fifth column lists what else changes: the reading or the rejection of a source that the repository has today. The table of [the report](grammar-study/report.md#candidates-by-extension) has the outcome of every probe on master, on the grammar before the revision and on master with each candidate that is adopted or deferred.
 
-| Probe | Added locally | Consumes a spelling | Reserves a name | Changes a reading or a diagnostic | Needs a rewrite |
+| Probe | Added locally | Consumes a spelling | Reserves a name | Changes a reading or a diagnostic of a source of today | Needs a rewrite |
 |---|---|---|---|---|---|
-| structural-workdir: a structural property with the name of an argument | No | `workdir:` as an argument | `workdir`, for every operation | 45 sources keep one reading and change it without an error. 14 are rejected, among them `workdir` as an entry of `defaults` | Every use of the argument, to `args.workdir` |
+| structural-workdir: a structural property with the name of an argument | No | `workdir:` as an argument | `workdir`, for every operation | 45 sources keep one reading and change it without an error. 14 are rejected, among them `workdir` as an entry of `defaults`. 1 rejected case becomes valid | Every use of the argument, to `args.workdir` |
 | header-modifier: `unless` in a header | After an argument or `as` | `x unless y` | None after an argument. Directly after the head: the word, or a second exception as `BAREWHEN` | `deploy unless (x)` gets two readings | No |
 | generic-head: type arguments on a head | No | `name[...]` at the start of a step | None | `decode [Config]` gets two readings | A rule about the space, as rule 6 |
 | call-of-value: `handlers[0](x)` | No | `value[...](...)` | None | `f[T](x)` gets two readings | Another spelling of a generic call |
 | word-operator: `matches` | Yes | `a matches b` | None | None. The token after the word decides | No |
 | case-guard: `"a" when c:` | Yes | `when` after patterns | None | None | No |
-| build-pair: `@build(os, arch)` | Yes | None | None | An error becomes valid | No |
-| declaration-directive: `@deprecated` | Yes | The name of the directive | None | An error becomes valid | No |
-| file-directive: `@unit.requires` | Yes | The name of the directive | None | An error becomes valid | No |
-| quoted-selector: `[env."a.b"]` | Yes | None | None | An error becomes valid | No |
+| build-pair: `@build(os, arch)` | Yes | None | None | 1 rejected case becomes valid, the case of two selectors | No |
+| declaration-directive: `@deprecated` | Yes | The name of the directive | None | None | No |
+| file-directive: `@unit.requires` | Yes | The name of the directive | None | None | No |
+| quoted-selector: `[env."a.b"]` | Yes | None | None | None | No |
 | hook-word: `rescue:` | No | `rescue:` as an argument | `rescue`, for every operation | A block under `rescue:` gets two readings | Every use of the argument |
 | hook-on-event: `on success:` | Yes | The second word after `on` | None | None | No |
 | typed-literal: `Server {host: "db"}` | In an expression and after an argument | A name before a brace | None | `deploy when {host: "db"}` gets two readings | `BAREWHEN` has to look for a brace too |
@@ -593,21 +596,23 @@ What the probes show:
 - A suffix of a head or of a value collides with the argument that follows it. A head and a value take what stands behind them today: a list after a head is the primary argument, and brackets with parentheses after a name are a generic call.
 - The outcome is the same on master and before the revision for every probe that both grammars can take. The revision caused none of the conflicts. `structural-workdir` changes 45 sources on master and 36 before, because the older grammar reads fewer of today's sources.
 - A clean corpus was no proof for `typed-literal`. The corpus of master with the probe has no input with two readings. The corpus of the grammar before the revision derives `x when { }`, which has two, and the same input has two on master. The witness is now part of the probe.
-- No adopted candidate and not the deferred one changes an outcome. With `generic-directive`, three directive probes need no change of the grammar. With `value-forms`, `quoted-selector` writes the selector out again, so the 21 sources with a selector lose the node `QName`: the one place where a shared name is undone. With `defaults-args`, the default of the argument `workdir` keeps a spelling.
+- Neither an adopted candidate nor the deferred one changes an outcome, with one exception of nodes. With `generic-directive`, three directive probes need no change of the grammar. With `value-forms`, `quoted-selector` writes the selector out again, so the 21 sources with a selector lose the node `QName`: the one place where a shared name is undone. With `defaults-args`, the default of the argument `workdir` keeps a spelling.
 
-Three probes of the issue are facts and no change of the grammar:
+Three probes of the issue are facts, not changes of the grammar:
 
 - An argument with the name of an operator or of a header word has one reading today: `deploy x in: y`, `deploy as: x`, `f(a, in: b)` (facts `argument-named-in`, `argument-named-as`, `call-argument-named-in`).
 - Punctuation inside a nested string or a key does not reach the outer scanner: facts `quoted-key-with-punctuation`, `quoted-key-after-dash` and `nested-string-with-punctuation`. One case fails in the reference (section 7).
-- An embedded language stays opaque in a block literal: fact `block-literal-is-opaque`. A marker with a tag, such as `sql|`, would be a local change of rule 10: a name before `|` at the end of a line is `RCL1101` today, so the spelling is free.
+- An embedded language stays opaque in a block literal: fact `block-literal-is-opaque`. A marker with a tag, such as `sql|`, would be a local change of rule 10 of section 33.14: a name before `|` at the end of a line is `RCL1101` today, so the spelling is free.
 
 ## 6. Contextual classes and scanner exceptions
 
+A rule with a number in this table is a rule of the scanner in section 33.14 of the language.
+
 | Mechanism | What it decides | Evidence that it is needed | Advice |
 |---|---|---|---|
-| `ROOT` without `RootWord` | A declaration or a block against an invocation (A.1) | 19 of its 24 words: without one of them a source has two readings or a case fails. `resources`, `match`, `slot`, `fill` and `trait` survive | Keep |
+| `ROOT` without `RootWord` | A declaration or a block against an invocation (A.1) | 19 of its 24 words: without one of them a source has two readings or a case fails. `resources`, `slot`, `fill` and `trait` survive, and `match`, which is in `VarWord` too | Keep the class. One word less in the list (`word-lists`) |
 | `VAR` without `VarWord` | A literal, an operator and `as` against a name (A.2, A.6) | 7 of its 15 words: `true`, `false`, `null`, `as`, `not`, `if`, `match`. The 8 that survive stand only after an expression: `and`, `or`, `else`, `is`, `has`, `in`, `missing`, `present` | Keep |
-| `TID` without `TypeWord` | `collect` and a presence predicate against a type (A.3, A.4) | `collect`. The other three words are in `VarWord` too | Keep the class. One word in the list (`type-word`) |
+| `TID` without `TypeWord` | `collect` and a presence predicate against a type (A.3, A.4) | `collect`. The other three words are in `VarWord` too | Keep the class. One word in the list (`word-lists`) |
 | `ArgKey` without `PropertyWord` | A structural property against an argument (A.5) | All 13 words | Keep |
 | `PrefixKey` | That `@[as]` is no property | None: no source has two readings without it | Remove (`prefix-key`) |
 | `BAREWHEN` | A bare guard against an argument named `when` | Four witnesses with two readings (`no-barewhen`) | Keep |
@@ -623,7 +628,7 @@ Three probes of the issue are facts and no change of the grammar:
 
 A shorter grammar forces one of four things in these places. `no-barewhen` and `any-comma` give two readings. `call-postfix` needs a second pass that reads types as expressions. `colon-before-body` needs names of types in the scanner. `one-part-list` needs words reserved for every operation.
 
-A word that survives its mutant is not shown to be needless. The run says only that no source of the repository has two readings without it. The lists hold the words of the whole language on purpose, so that a scenario keeps its meaning when a later part is added (section 33.12): `slot`, `fill` and `trait` are such words. The infix words of `VarWord` could be names without a second reading, as the probe `word-operator` shows for a new one, but then `x and y` and a value named `and` would need the token after the word. The study advises no removal there. Only the three words of `TypeWord` are provably without effect.
+A word that survives its mutant is not shown to be needless. The run says only that no source of the repository has two readings without it. The lists hold the words of the whole language on purpose, so that a scenario keeps its meaning when a later part is added (section 33.12): `slot`, `fill` and `trait` are such words. The infix words of `VarWord` could be names without a second reading, as the probe `word-operator` shows for a new one, but then `x and y` and a value named `and` would need the token after the word. The study advises no removal there. Four words are provably without effect, because `VarWord` excludes them from the same class: `missing`, `present` and `null` in `TypeWord`, and `match` in `RootWord`.
 
 ## 7. Other findings
 
@@ -635,7 +640,7 @@ output:
       other: 2
 ```
 
-Rule 12 of section 33.14 reads the key and the colon after the dash as the first field of a block. The reference scanner finds the key with a pattern that ends a string at the first `"`, so it does not see this key, makes no block and rejects the indentation of the second line. The compiler accepts the source and prints it unchanged. The fact `nested-string-key-after-dash` records the reference result, 0 readings, until the scanner is corrected. The same source with one field has one reading in both.
+Rule 12 of section 33.14 reads the key and the colon after the dash as the first field of a block. The reference scanner finds the key with a pattern that ends a string at the first `"`, so it does not see this key, makes no block and rejects the indentation of the second line. The compiler accepts the source and prints it unchanged. The fact `nested-string-key-after-dash` records the reference result, 0 readings, until the scanner is corrected. The same source with one field has one reading in both. [rnclang/rnclang#237](https://github.com/rnclang/rnclang/issues/237) tracks the correction.
 
 ### 7.2. The reference and the compiler
 
@@ -647,7 +652,7 @@ Only the candidates that keep every probe of section 5 as it is on master are ra
 
 1. `value-forms`: no change of the language, the most copies removed, nothing to implement.
 2. `static-string`: no change of the language, one rule in the place of four rows.
-3. `type-word`: no change of the language, one line.
+3. `word-lists`: no change of the language, two lines.
 4. `defaults-args`: one word in the grammar. It keeps later structural properties possible.
 5. `prefix-key`: one class less. One error changes its stage.
 
@@ -657,11 +662,11 @@ Only the candidates that keep every probe of section 5 as it is on master are ra
 
 Each proposal becomes an issue of its own with the labels `spec` and `design`, for the owner to accept or reject. Nothing of this section is part of the language until then.
 
-### 9.1. value-forms, static-string and type-word
+### 9.1. value-forms, static-string and word-lists
 
 Three issues with the same requirements, because none changes the language.
 
-- `spec/grammar.ebnf` changes as sections 4.1, 4.2 and 4.18 show. Section 33.15 of the language gets one row for `StaticString` in the place of the four rows about a string literal without an insertion.
+- `spec/grammar.ebnf` changes as sections 4.1, 4.2 and 4.18 show. Section 33.15 of the language gets one row for `StaticString` in the place of the three rows that only say that a string literal has no insertion.
 - No syntax case, no check case and no canonical text changes.
 - `python3 tools/grammar_review.py` reports the same counts of sources and of rejected cases as before the change.
 - `python3 tools/grammar_study.py --measure` at the pinned revision shows for each: every valid input of the corpus of master stays valid, every source keeps its named nodes, and the bounded searches have the same valid inputs.
@@ -679,6 +684,7 @@ Three issues with the same requirements, because none changes the language.
 
 - The syntax case of `@[as]` moves to the check: `RCL2202` at `as`, for an operation and for a module. The position does not change.
 - `@[as]: job` and `as: job` in a block and on a line report the same code at the key.
-- A dot after `as`, a key in quotes and `@[$key]` keep `RCL1101` and `RCL1007`.
+- `@[as.name]: v` is the argument `as` with a block of fields: `RCL2202` at `as` too.
+- A dot after the guard, `@[when.ready]`, and a key in quotes keep `RCL1101`, and `@[$key]` keeps `RCL1007`.
 - Formatter case: `@[as]: job` stays as written.
 - The fact `prefix-as` changes to one reading.
