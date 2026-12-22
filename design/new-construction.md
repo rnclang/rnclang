@@ -81,6 +81,7 @@ That is 327,094 strings in each of the two places, read with `readings` of `tool
 import itertools
 import sys
 import threading
+from pathlib import Path
 
 sys.path.insert(0, "tools")
 import grammar_study as gs
@@ -101,9 +102,10 @@ def balanced(words):
 
 
 def main():
-    study = load("design/new-construction/study.yaml")[0]
+    study = load(Path("design/new-construction/study.yaml"))[0]
     edits = {c["id"]: c["edits"] for c in study["candidates"]}.get(sys.argv[1], [])
-    grammar = gs.lower(gs.apply(open("spec/grammar.ebnf").read(), edits, sys.argv[1]), sys.argv[1])
+    text = Path("spec/grammar.ebnf").read_text(encoding="utf-8")
+    grammar = gs.lower(gs.apply(text, edits, sys.argv[1]), sys.argv[1])
     for root, form in (("Expr", "{}"), ("File", "deploy {}\n")):
         counts = [0, 0, 0]
         for length in range(int(sys.argv[2]) + 1):
@@ -216,7 +218,7 @@ As `new-contextual`, and `when` joins `TypeWord`, so no type has this name. **Re
 - The same tokens mean two things. After a key, `web: new Server: host: 1` is a construction. In a head, `deploy new Server: host` is the value `new` and the property `Server`, with no error of the syntax, so a line form that is written in a head by mistake is reported late and at another place.
 - A parser cannot decide at `new`. `deploy new a.b.c: 1` is the value `new` and a dotted key, and `deploy new a.b.c {d: 1}` is a construction: the token after the whole type decides, and a type can be long.
 
-Why: it keeps a name that is common in scenarios, `old` and `new`, at the price of a second reserved place and of a rule that every later word has to respect. Reserving `new` first is the order that can be undone: a later change from the reserved word to the contextual one makes sources valid and breaks none. The reverse breaks sources.
+Why: it keeps a name that is common in scenarios, `old` and `new`, at the price of a second reserved place and of a rule that every later word has to respect. Reserving `new` first is the order that can be undone. A later change from the reserved word to this variant makes the sources with a name `new` valid, and it breaks only a source that has a type with the name `when`: `deploy new when {a: 1}` is a construction of that type with the reserved word, and the value `new` with a guard after. The reverse change breaks every source with a name `new`.
 
 ### 4.4. new-atom
 
@@ -321,5 +323,5 @@ The name `new` is declared in four places: `std/prelude/file-block.rcl` and `std
 
 ## 9. Open questions
 
-- **`new` as a name.** The owner preferred a contextual word and decided that it becomes reserved if the tools find an ambiguity. They do (section 4.2). `new-contextual-when` is the one variant that keeps the name with one reading for every measured input, and section 4.3 says why it is not advised. If the name `new` matters more than those costs, the later change from the reserved word to that variant breaks no source.
+- **`new` as a name.** The owner preferred a contextual word and decided that it becomes reserved if the tools find an ambiguity. They do (section 4.2). `new-contextual-when` is the one variant that keeps the name with one reading for every measured input, and section 4.3 says why it is not advised. If the name `new` matters more than those costs, the later change from the reserved word to that variant breaks only a source with a type that has the name `when`.
 - **Sessions.** An entry of `sessions` is still a type with its settings below it or on its line, without a colon: `storage: ssh` and a block, `root: sudo via: remote`. The issue does not name it, and this study did not measure a change of it.

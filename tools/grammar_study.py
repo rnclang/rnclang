@@ -538,9 +538,9 @@ def extension_table(study, master, before, measurements):
     return lines
 
 
-def report(study, master, before, results):
+def report(study, master, before, results, directory=str(STUDY)):
     quick_results = results["measurements"]
-    option = f" --study {study['directory']}" if "directory" in study else ""
+    option = "" if Path(directory) == STUDY else f" --study {Path(directory).as_posix()}"
     out = [f"# {study.get('title', 'Grammar study')}: measurements", "",
            f"`tools/grammar_study.py{option} --measure --write` writes this file from "
            "[study.yaml](study.yaml) and [results.json](results.json). "
@@ -699,7 +699,7 @@ def main():
     path = folder / "results.json"
     stored = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     if pinned and not args.measure and not errors:
-        text = report(study, current, before, stored) + "\n"
+        text = report(study, current, before, stored, args.study) + "\n"
         if args.report:
             (folder / "report.md").write_text(text, encoding="utf-8")
         elif text != (folder / "report.md").read_text(encoding="utf-8"):
@@ -715,7 +715,7 @@ def main():
             results["words"] = words(current, root)
         if args.compiler:
             results["compiler"] = compiler(study, args.compiler)
-        text = report(study, current, before, results)
+        text = report(study, current, before, results, args.study)
         if args.write:
             path.write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
             (folder / "report.md").write_text(text + "\n", encoding="utf-8")

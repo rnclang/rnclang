@@ -3,7 +3,6 @@
 # --study design/new-construction and documents its keys.
 
 title: Typed construction with new
-directory: design/new-construction
 document: ../new-construction.md
 
 baselines:
