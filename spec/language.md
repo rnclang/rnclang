@@ -3413,7 +3413,7 @@ Section 18.7 checks the names of both lists.
 
 ## 18.5. Forwarding a record
 
-`forward` takes fields from another record: in a typed construction for the fields of its type, and in a module invocation for the parameters of the module. The source is a name or a sequence of names separated by dots. In a typed construction the receiver is the declared record type of the construction (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
+`forward` takes fields from another record: in a typed construction for the fields of its type, and in a module invocation for the parameters of the module. The source is a name or a sequence of names separated by dots. The directive is a line of the block of the construction or the invocation, and it has no short form on the line of the head (section 39.3). In a typed construction the receiver is the declared record type of the construction (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
 
 ```rcl
 type Input:
@@ -4250,7 +4250,8 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 ```
 
 - After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
-- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive` and `forward`. The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive`. The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
+- `forward` is written only in a block (section 18.5), so it has one form. On the line, `forward` is the name of an argument and needs a colon: in `deploy, forward params` the error is `RCL1101`, at `params`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.

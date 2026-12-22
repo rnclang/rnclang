@@ -1,4 +1,5 @@
-# A typed construction admits one directive (language.md, section 18.7).
+# A typed construction admits one directive (language.md, section 18.7), and
+# forward is a line of a block only (sections 18.5 and 39.3).
 cases:
   - name: a second forward after an explicit field
     source: |
@@ -8,3 +9,9 @@ cases:
               port: 443
               forward extra only [host]
     error: {code: RCL1201, at: "5:9"}
+  - name: forward on the line of the head
+    source: |
+      import "./deploy.rcl" as deploy
+
+      deploy, forward params
+    error: {code: RCL1101, at: "3:17"}
