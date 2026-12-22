@@ -213,9 +213,23 @@ cases:
         operation: http.get
         args: {url: "https://api.example.com/v1/dump", maxBody: 4}
         result: {statusCode: 200, headers: {"$map": {"content-type": "text/plain"}}, body: "12345"}
+      - machine: local
+        operation: http.get
+        args: {url: "https://api.example.com/v1/dump", maxBody: 4}
+        result: {statusCode: 200, headers: {"$map": {"content-type": "text/plain"}}, body: "12345"}
+      - machine: local
+        operation: http.get
+        args: {url: "https://api.example.com/v1/dump", maxBody: 4}
+        result: {statusCode: 200, headers: {"$map": {"content-type": "text/plain"}}, body: "12345"}
     status: success
-    output: {code: "RCL5008", statusCode: 200, type: "text/plain", body: false, attempts: 1}
+    output: {code: "RCL5008", statusCode: 200, type: "text/plain", body: false, attempts: 3}
     calls:
+      - machine: local
+        operation: http.get
+        args: {url: "https://api.example.com/v1/dump"}
+      - machine: local
+        operation: http.get
+        args: {url: "https://api.example.com/v1/dump"}
       - machine: local
         operation: http.get
         args: {url: "https://api.example.com/v1/dump"}

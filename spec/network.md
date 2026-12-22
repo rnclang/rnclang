@@ -435,7 +435,7 @@ The session of a file source is needed when a read begins (sessions.md, section 
 Three rules of `file` change when `content` is a stream:
 
 - **Dry run.** The stream is not read. `changed` is unknown, and there is no diff (operations.md, section 4.5).
-- **`backup`.** The old content is not compared with the stream before the copy (operations.md, section 4.2, the rule 4 of `backup`), because the stream is read once. A copy is made whenever the target exists.
+- **`backup`.** The stream is read once, by the write, so the old content is not compared with it before. The target is written first, and the copy of the old content follows only if the content changed (operations.md, section 4.2, the rule 4 of `backup`). The copy keeps the content before the last change. If the copy fails, the target is already written: the operation fails with `changed` `true`.
 - **The diff.** Content that is not text, a stream or `bytes` that are not valid UTF-8, has no diff.
 
 ## 10.5. Sensitive values and events

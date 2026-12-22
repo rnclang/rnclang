@@ -359,7 +359,7 @@ With `backup`, the old content is kept before it is replaced. This is for a roll
 1. `backup` must not be `path` (`RCL4005`).
 2. The engine calls `fs.stat` on `path`. If nothing is there, or it is not a regular file or a symbolic link, no copy is made, and rules 1 to 8 above decide.
 3. Otherwise the engine calls `fs.read` on `path`. A link to nothing gives no copy. A content that is not text fails the operation with the error of `fs.read`.
-4. If the content is the content to write, no copy is made. A stream is not compared: it is read only once, by the write.
+4. If the content is the content to write, no copy is made. A stream is read only once, by the write, so with a stream rule 6 changes: the engine writes `path` first, and calls `file` on `backup` with the old content after it only if `changed` is `true`. A failure of that copy fails the operation with `changed` `true` ([network.md](network.md), section 10.4).
 5. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `RCL5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
 6. Then the engine calls `file` with `backup` as the path, the old content, and the mode of the old file; for a symbolic link `0o600`. A copy of sensitive content is sensitive. Then it writes `path`.
 7. A failure in rules 2 to 6 fails the operation before `path` is written, and `changed` is `false`, whatever the failure is.
@@ -419,6 +419,8 @@ In a dry run ([dry-run.md](dry-run.md)) `file` reads and compares. It writes not
 
 1. `fs.stat` of the path.
 2. `fs.read` of the path, if `content` is given and the first call found a file or a link. `fs.read` follows a link.
+
+With a stream as `content` it makes no call: the stream is not read, `changed` is unknown, and the operation is planned ([network.md](network.md), section 10.4).
 
 The first row that fits decides.
 

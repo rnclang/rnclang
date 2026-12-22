@@ -1144,6 +1144,10 @@ def files(text):
     dry = between(old, "## 4.5. writefile in a dry run", "---\n")
     dry = replace(dry, "2. `readfile` of the path, if the first call found a file or a link.",
                   "2. `readfile` of the path, if `content` is given and the first call found a file or a link.")
+    dry = replace(dry, "`readfile` follows a link.\n",
+                  "`readfile` follows a link.\n\n"
+                  "With a stream as `content` it makes no call: the stream is not read, `changed` is unknown, "
+                  "and the operation is planned ([network.md](network.md), section 10.4).\n")
     dry = replace(dry, between(dry, "| What the calls find | Result |", "- Where the table gives"),
                   FILE_DRY_RUN_TABLE + "\n")
     dry = replace(dry, "at the directory of the path, at the owner, or at the right to write.",
@@ -1280,6 +1284,16 @@ sudo.reboot
 
 def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
+    # A stream is read once, so a copy written before the write would replace
+    # the rollback copy even when the content stays the same. With a stream
+    # the copy follows the write, and only a change makes it.
+    text = replace(text, "4. If the content is the content to write, no copy is made. A stream is not compared: "
+                   "it is read only once, by the write.\n",
+                   "4. If the content is the content to write, no copy is made. A stream is read only once, by "
+                   "the write, so with a stream rule 6 changes: the engine writes `path` first, and calls "
+                   "`writefile` on `backup` with the old content after it only if `changed` is `true`. A failure "
+                   "of that copy fails the operation with `changed` `true` ([network.md](network.md), "
+                   "section 10.4).\n")
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     # A step has a title, not a description (language.md, section 12.8).
@@ -1528,6 +1542,13 @@ def edit_execution(text, read):
     # 3.2. The outcome of a try decides. The categories, the backoff and
     # recovery are gone.
     text = replace(text, between(text, "## 3.2. Tries\n", "In the result, `attempts` is"), TRIES)
+
+    # 3.3. failedWhen judges an answer of a network operation as it judges an
+    # exit code (network.md, section 4.2).
+    text = replace(text, "or it is an `exec` that failed with `GDX5101`, because its exit code is not accepted.",
+                   "an `exec` that failed with `GDX5101`, because its exit code is not accepted, or a network "
+                   "operation that failed with `GDX5503`, because the status of the answer is not accepted "
+                   "([network.md](network.md), section 4.2).")
 
     # 3.4. No resumed runs.
     text = replace(text, " In a resumed run it does not cover `GDX4013` and `GDX5401` either, also not on "
@@ -3228,6 +3249,22 @@ LATER_HEADER = (
 # reason, which the comment before it gives.
 CASE_EDITS = {
     "run/http.yaml": [
+        # RCL5008 has the outcome completed, so it is tried again while tries
+        # are left (execution.md, section 3.2).
+        ("    world:\n      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\", maxBody: 4}\n"
+         "        result: {statusCode: 200, headers: {\"$map\": {\"content-type\": \"text/plain\"}}, body: \"12345\"}\n"
+         "    status: success\n"
+         "    output: {code: \"GDX5008\", statusCode: 200, type: \"text/plain\", body: false, attempts: 1}\n"
+         "    calls:\n      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\"}\n",
+         "    world:\n" + 3 * ("      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\", maxBody: 4}\n"
+         "        result: {statusCode: 200, headers: {\"$map\": {\"content-type\": \"text/plain\"}}, body: \"12345\"}\n")
+         + "    status: success\n"
+         "    output: {code: \"GDX5008\", statusCode: 200, type: \"text/plain\", body: false, attempts: 3}\n"
+         "    calls:\n" + 3 * ("      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\"}\n"), 1),
         ("# The operations of the extension godexer/http (network.md). The script\n"
          "# answers a network operation by its name, as it answers an operation of\n"
          "# host (README.md of the specification, \"Conformance\").\n",
@@ -3761,6 +3798,14 @@ def edit_network(text, read):
                    "| Has the digest and the mode | Given | `false` | Performed |\n"
                    "| Has the digest, and another mode | Given | `true` | Planned |")
 
+    text = replace(text, "- **`backup`.** The old content is not compared with the stream before the copy "
+                   "(operations.md, section 4.2, the rule 4 of `backup`), because the stream is read once. "
+                   "A copy is made whenever the target exists.\n",
+                   "- **`backup`.** The stream is read once, by the write, so the old content is not compared "
+                   "with it before. The target is written first, and the copy of the old content follows only "
+                   "if the content changed (operations.md, section 4.2, the rule 4 of `backup`). The copy keeps "
+                   "the content before the last change. If the copy fails, the target is already written: the "
+                   "operation fails with `changed` `true`.\n")
     text = replace(text, "as for `exec` (gdx.md, section 12.7)", "as for `exec` ([operations.md](operations.md), section 3)")
 
     # 9.4. No value reaches a process.

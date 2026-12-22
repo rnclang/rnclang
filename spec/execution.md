@@ -122,7 +122,7 @@ In the result, `attempts` is the number of tries that were made. `duration` cove
 
 ## 3.3. Conditions after a try
 
-`failedWhen` replaces the judgment of the operation. It is evaluated after a try in which the operation did its work: the try succeeded, or it is an `exec` that failed with `RCL5101`, because its exit code is not accepted.
+`failedWhen` replaces the judgment of the operation. It is evaluated after a try in which the operation did its work: the try succeeded, an `exec` that failed with `RCL5101`, because its exit code is not accepted, or a network operation that failed with `RCL5503`, because the status of the answer is not accepted ([network.md](network.md), section 4.2).
 
 - If it is true, the try failed, with the code `RCL5005`.
 - If it is false, the try succeeded.
