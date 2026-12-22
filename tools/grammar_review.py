@@ -27,7 +27,8 @@ The sources are:
 Every rejected syntax case is classified in tools/negative_syntax_stages.json.
 The review verifies scanner, grammar, and source-space rejection; the
 position of every such rejection, and for the grammar also the code
-RCL1101 or RCL1002 that language.md, section 33.14, gives it; and the first
+RCL1101 or RCL1002 that language.md, section 33.14, gives it, or RCL1205 for
+a reserved word that starts a statement (section 3.3); and the first
 diagnostic of implemented postparse checks. A postparse check that is not
 implemented, and a rejection by the grammar whose position the review
 cannot compute, carry a deferred reason. A deferred position that the
@@ -979,11 +980,18 @@ def fenced_sources(root):
 
 # ---------------------------------------------------------------------------
 
+# The words that section 3.3 of language.md reserves at the start of a
+# statement. ROOT excludes them, so the grammar rejects them where the first
+# word of a head can stand, and section 3.3 gives RCL1205 there.
+RESERVED = frozenset({"include", "slot", "fill", "trait", "use", "embed"})
+
+
 def rejection(chart, part, start):
     """The message of a part that does not parse, with the position of its
     diagnostic (language.md, section 33.14): RCL1101 at the first token that
     cannot continue the source; RCL1002 at an IN that the grammar does not
-    accept, or at the NL before a place where only an IN can continue."""
+    accept, or at the NL before a place where only an IN can continue;
+    RCL1205 at a reserved word that starts a statement (section 3.3)."""
     if chart.furthest >= len(part):
         # Only an insertion ends without EOF: it fails at its bracket.
         if hasattr(part, "end"):
@@ -998,6 +1006,9 @@ def rejection(chart, part, start):
             and part[chart.furthest - 1].kind == "NL"):
         nl = part[chart.furthest - 1]
         return f"{nl.line}:{nl.column}: no parse as {start}, a required IN is missing"
+    if at.kind == "ID" and at.text in RESERVED and any(
+            symbol[0] == "class" and symbol[1] == "ROOT" for symbol in chart.expected):
+        return f"{at.line}:{at.column}: no parse as {start}, a reserved word starts a statement"
     return f"{at.line}:{at.column}: no parse as {start}, at {at.text or at.kind}"
 
 
@@ -1011,8 +1022,11 @@ def grammar_diagnostic(message):
     if not found:
         return None
     rest = found.group(2)
-    code = "RCL1002" if rest.startswith(("an IN where", "a required IN")) else "RCL1101"
-    return code, found.group(1)
+    if rest.startswith(("an IN where", "a required IN")):
+        return "RCL1002", found.group(1)
+    if rest.startswith("a reserved word"):
+        return "RCL1205", found.group(1)
+    return "RCL1101", found.group(1)
 
 
 def review(grammar, text, kind, stats=None):
@@ -1629,10 +1643,11 @@ def negative_stage(parses, messages):
     return "unknown"
 
 
-# The codes that section 33.14 of language.md gives a rejection by the
-# grammar. A case with another code, such as RCL1205 for a reserved word,
-# names a rule of its own; the review compares only its position.
-GRAMMAR_CODES = {"RCL1101", "RCL1002"}
+# The codes that the review gives a rejection by the grammar: those of
+# section 33.14 of language.md, and RCL1205 of section 3.3 for a reserved
+# word that starts a statement. A case with another code names a rule of
+# its own; the review compares only its position.
+GRAMMAR_CODES = {"RCL1101", "RCL1002", "RCL1205"}
 
 
 def negative_manifest(root):
