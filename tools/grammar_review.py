@@ -343,8 +343,11 @@ class Insertion(list):
         self.end = end
 
 
+# A "|" that starts no BLOCK is a token that the grammar does not accept
+# (section 33.14, rule 10), so the review reports RCL1101 at the first
+# token that cannot continue, and not an error of the scanner.
 PUNCTUATION = ["==", "!=", "<=", ">=", "??", "|>", ":", ",", ".", "(", ")", "[", "]", "{", "}",
-               "=", "?", "-", "+", "*", "/", "%", "<", ">"]
+               "=", "?", "-", "+", "*", "/", "%", "<", ">", "|"]
 DURATION = re.compile(r"(?:\d+(?:\.\d+)?(?:ns|us|ms|s|m|h))+")
 NUMBER = re.compile(r"0o[0-7]+|(?:0|[1-9]\d*)(?:\.\d+)?")
 DIGITS = set("0123456789")
