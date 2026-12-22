@@ -789,6 +789,7 @@ In the module, `packages` is `["nginx"]`, `config` holds the bytes of the text, 
 - A marker holds for the value that an invocation writes for the parameter: the primary argument, or the value after the name of the argument, in the block, on the line, before the invocation, in the property `args` and in `defaults` (sections 12.5, 12.9 and 39.5). It holds in every module, also in one that is no operation of a package (section 13.16).
 - A marker does not change the type of the parameter. In the module, the parameter and its fields in `args` and `params` hold the list, the words or the bytes. The types `Args` and `Params` are the same with and without it (section 6.5).
 - A marker holds nowhere else. The default of the parameter is an expression of its type (section 6.1). `forward` gives the parameter a field by its type (section 18.7). The command line and the argument file of the entry scenario read a value by the type of the parameter ([tool.md](tool.md), section "Values"), and so do the `vars` of an inventory ([inventory.md](inventory.md), section 5.3).
+- A marker does not change the sink. A parameter of a module is a public sink (section 24.4), also for the words of a command line and for text that becomes bytes: a sensitive value there is the error `RCL2401`, with and without `expose`.
 - `embed` of the type `Params` of a module takes no marker over, as it takes no primary designation over (section 7.6). A scenario that wraps another one writes the markers of its own parameters.
 - The parameter has the type of the table, or its nullable form, such as `bytes?`. The type can come from the default (section 6.1). A value that is assignable to the type of the parameter is taken as it is, also `null`. A marker before a parameter of another type is the error `RCL2301`, at the marker.
 - A parameter has at most one marker. No two of them fit one parameter: `single` and `command` would give a string literal two meanings, and `utf8` needs another type. A second marker does not match the grammar: `RCL1101`, at the word after it.
@@ -2043,7 +2044,7 @@ The first `title` is the title of the step. The second is the argument `title` o
 
 A contract can limit an argument with `enum`, `minimum`, `maximum` and `minItems`. The checker tests a constant value against them. A computed value is tested when the operation is about to start. The operation then fails with the same code at the same position, and does not start.
 
-An argument of type `bytes` with `utf8: true` also accepts a `string`, and so does a parameter of a module with the marker `utf8` (section 6.7). Its value becomes the UTF-8 bytes of the string, without an added line feed. A string that can be missing or null is `RCL2303` or `RCL2304`, as for every argument (section 4.10). Other arguments of type `bytes` still require bytes.
+An argument of type `bytes` with `utf8: true` also accepts a `string`, and so does a parameter of a module with the marker `utf8` (section 6.7). Its value becomes the UTF-8 bytes of the string, without an added line feed. A string that can be missing or null follows the rules of every argument (sections 4.10 and 5.7). Other arguments of type `bytes` still require bytes.
 
 The position of `RCL2004` is the first part of the head that cannot be resolved:
 
@@ -2685,7 +2686,7 @@ The module is the contract of the operation. No contract file is written:
 | The documentation | The documentation comments of the module (section 3.4) |
 | The sinks | A parameter is a public sink, and a secret of the module is a protected one (section 24.4) |
 
-The checker binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of a contract. A parameter with a marker accepts what an argument of a contract with that key accepts: `validate` of `file.line` takes a command line, as `validate` of `file` does. The checker checks nothing else about the values of the arguments: the limits of an argument of a contract, such as `enum` and `minItems`, have no counterpart in a module. The module tests what its operation does not accept when it runs, and fails with `fail` and the code that the specification of the operation names ([operations.md](operations.md), section 5).
+The checker binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of a contract. A parameter with a marker accepts the form that an argument of a contract with that key accepts: `validate` of `file.line` takes a command line, as `validate` of `file` does. It stays a public sink. The checker checks nothing else about the values of the arguments: the limits of an argument of a contract, such as `enum` and `minItems`, have no counterpart in a module. The module tests what its operation does not accept when it runs, and fails with `fail` and the code that the specification of the operation names ([operations.md](operations.md), section 5).
 
 To the scenario it is one operation:
 
@@ -4129,7 +4130,7 @@ exec "registry-cli login --username deploy --password $(expose(registryToken))":
 
 Where a program can read the secret from its standard input, from the environment or from a file, that way is safer and needs no mark.
 
-A word of a command line is an argument of a process, and the same rules hold for it (section 12.10). An insertion of a script is an exposing sink too (section 12.11): the value reaches the shell privately, but the script usually passes it on to a program as an argument.
+A word of a command line is an argument of a process, and the same rules hold for it (section 12.10). The words of a command line for a parameter of a module are a public sink, as the parameter is (section 6.7). An insertion of a script is an exposing sink too (section 12.11): the value reaches the shell privately, but the script usually passes it on to a program as an argument.
 
 ### Environment variables and files
 
@@ -4836,7 +4837,7 @@ package "nginx"
 ```
 
 - A contract can mark an argument of the type `list[T]` with `single: true` ([contracts/README.md](contracts/README.md)), and a module marks a parameter with the word `single` (section 6.7). Such an argument also accepts an expression of the type `T`. It means the list with that one element.
-- A value that is assignable to the type of the argument is taken as it is: the list, or `null` for a parameter of the type `list[T]?`. Any other value is checked against `T`: a value that does not fit is the error `RCL2301`, and a value that can be missing or null is `RCL2303` or `RCL2304`, at the value (section 4.10).
+- A list that is written in place, in brackets or as a block, is the list, and its elements are checked against `T` (section 4.11). A value that is assignable to the type of the argument is taken as it is too: a list, or `null` for a parameter of the type `list[T]?`. Any other value is checked against `T`: a value that does not fit is the error `RCL2301`, and a value that can be missing or null follows the rules of every argument, at the value (sections 4.10 and 5.7).
 - The rule holds for the marked argument only. It is no conversion of the language: a `string` is not assignable to a `list[string]` anywhere else (`RCL2301`).
 - Marked in the prelude: `names` of `package`, `groups` of `user`, by the marker of their parameters.
 
@@ -5213,7 +5214,7 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7006` | `ignored-failure` | Check | An operation, a module invocation or a group has the policy `allowFail` with a value other than the constant `false`, and it has no name after `as`, or nothing reads that name | `policy.allowFail` |
 | `RCL7007` | `exposed-secret` | Check | A call of `expose` gives a sensitive value to an exposing sink: an argument of a process or an insertion of a script (section 24.4). `stdin`, `env` or a file keep the value out of the list of processes | The property whose value holds the call |
 | `RCL7008` | `untrimmed-stdout` | Check | An operand of `==` or `!=` reads the field `stdout` of the result of a process. The field `text` is `stdout` without white space at its end | The property whose value holds the comparison, or the owner |
-| `RCL7009` | `short-form` | Check | A short form fits that the formatter cannot choose (sections 39.5, 39.6 and 39.8). S6: three or more steps in a row of one block invoke the same operation and give one argument equal constant values, which `defaults` can give. S7: the value of an argument with `single: true`, or of a parameter with the marker `single`, is a list literal with one element. S9: `x.output.name` reads a field `name` that is not a field of the result `x` | S6: the argument of the first of the steps. S7: the argument. S9: the property whose value holds the read, or the owner |
+| `RCL7009` | `short-form` | Check | A short form fits that the formatter cannot choose (sections 39.5, 39.6 and 39.8). S6: three or more steps in a row of one block invoke the same operation and give one argument equal constant values, which `defaults` can give. S7: the value of an argument with `single: true`, or of a parameter with the marker `single`, is a list literal with one element, unless that element alone would be taken as the list (section 39.6). S9: `x.output.name` reads a field `name` that is not a field of the result `x` | S6: the argument of the first of the steps. S7: the argument. S9: the property whose value holds the read, or the owner |
 | `RCL7010` | `constant-guard` | Check | The guard of a step is a constant expression (section 8.10) | `when` |
 | `RCL7011` | `attempts-without-delay` | Syntax | The policy `attempts` of an operation is an integer literal above 1, and the operation has no `delay`: it gives none, and no `defaults` of its scope gives one | `policy.attempts` |
 | `RCL7012` | `local-in-group` | Check | The head of an invocation starts with the session `local`, and the invocation is a step of a group that has `on` (chapter 25), at any depth | The invocation |

@@ -49,7 +49,7 @@ apt.repository "https://download.docker.com/linux/ubuntu":
 | `name` | `string?` | The host of the URL | The name of the files |
 | `suite` | `string` | Required | The suite, such as the code name of a release |
 | `components` | `list[string]` | `["main"]` | The components of the suite |
-| `key` | `bytes`, or a `string` that is written as UTF-8 | No key | The key: an armored key or a binary key (section 1.2) |
+| `key` | `bytes?`, or a `string` that is written as UTF-8 | No key | The key: an armored key or a binary key (section 1.2) |
 | `arch` | `string?` | Every architecture of the machine | The architecture, such as `amd64` |
 
 The host of the URL is the text after `://` up to the first `/`, `:`, `?` or `#`. The name is a file name: a letter or a digit, then letters, digits, `.`, `_` and `-`.
