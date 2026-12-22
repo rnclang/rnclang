@@ -145,6 +145,11 @@ jobs:
       - name: Check the generator on small grammars
         run: python3 tools/grammar_corpus.py --self-test
 
+      # The search itself runs by label and every night
+      # (grammar-exhaustive.yml); its self-test takes less than a second.
+      - name: Check the exhaustive search on small grammars
+        run: python3 tools/grammar_exhaustive.py --self-test
+
       - name: Generate and review the corpus
         run: |
           status=0
