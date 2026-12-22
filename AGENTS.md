@@ -91,12 +91,17 @@ python3 tools/port.py --godexer ../godexer --check
   input, both readings and a command that replays it. Text that is no
   valid source for a reason outside the grammar, such as an empty indented
   block, is generator output and does not fail. The order, the limits and
-  the result are deterministic. `--corpus` writes the inputs with their
-  reference results as JSON for the tests of a compiler, and `--report`
-  the coverage of every alternative and the truncated inputs as Markdown;
-  CI keeps both. The script documents its profile and the JSON format. It
-  never runs an input. `--self-test` checks the repeatability, an injected
-  ambiguity, a rejection, generator output and the limits.
+  the result are deterministic. The texts of the inputs and their
+  reference results, with the shape of each reading, are committed as
+  `conformance/grammar/corpus.json` for the tests of a compiler
+  (`conformance/README.md`). After a change of the grammar or of the
+  tools, `--write` writes the file again; the run fails when the file is
+  not what the grammar gives. `--report` writes the coverage of every
+  alternative and the truncated inputs as Markdown, which CI keeps. The
+  script documents its profile. It never runs an input. `--self-test`
+  checks the repeatability, the order of the committed file, a stale
+  file, reference results, an injected ambiguity, a rejection, generator
+  output and the limits.
 - `grammar_conflicts.py`: an advisory report of the choices that one
   token of lookahead cannot make: FIRST/FIRST and FIRST/FOLLOW overlaps of
   every alternative, option and repetition, and the conflicts of a canonical

@@ -58,6 +58,53 @@ accepted.
 report more errors after it. Their number, and the text of all messages, are
 its own choice.
 
+## The grammar corpus
+
+`grammar/corpus.json` holds short inputs derived from spec/grammar.ebnf, with
+the results of the reference review (language.md, appendix A): every rule in
+its shortest context, every rule in each place of another rule, and every word
+and spelling of a token. It belongs to the `syntax` stage and is no case file.
+`tools/grammar_corpus.py --write` writes it, and the checks of this repository
+fail when it is not what the grammar gives.
+
+The file is one JSON object:
+
+| Key | Meaning |
+|---|---|
+| `version` | `2`, the version of this format |
+| `grammar` | `path` and `sha256` of the grammar that gives the inputs |
+| `profile` | The limits of the derivation: `depth`, `maxTokens` and `maxCases` |
+| `cases` | The inputs, sorted by `root` and then by `source`, one on each line of the file |
+
+An input has these keys:
+
+| Key | Meaning |
+|---|---|
+| `root` | `File`: `source` is a `.rcl` file. `Expr`: `source` is a template file `$(...)` whose insertion is the expression |
+| `source` | The text |
+| `result` | `accept` or `reject` |
+| `error` | For a rejected input, if the reference gives it: `code` and `at` (`line:column`) of the first error |
+| `shape` | For an accepted input: the shape of its reading |
+
+The result covers the scanner, the grammar and the rules of language.md,
+section 33.14, but not the constraints of section 33.15, whose codes are
+`RCL1201` to `RCL1205`. Compare it before those constraints: an accepted input
+has no other syntax error, though it can break a constraint, and a rejected
+input has a syntax error outside those constraints; `code` and `at` are those
+of the first one. A rejection by the scanner has no `error`, because a token
+before the place where the scanner stops can fail first (section 33.13).
+
+The shape is a sorted list of pairs `[first, last]`. Each pair is a node of a
+named production of the grammar that spans two tokens or more: the offsets of
+its first and its last token, in code points from the start of `source`. `NL`,
+`IN`, `OUT` and `EOF` do not count, the node of the whole input is left out,
+and so are the nodes of an insertion in a string. Compare the shape without the
+names of the grammar: no node of the tree of an implementation crosses a pair,
+where `[a, b]` and `[c, d]` cross if `a < c <= b < d` or `c < a <= d < b`. A
+tree with other nodes than the grammar can agree with the shape; a tree that
+groups the tokens in another way, such as `x + y * z` read as `(x + y) * z`,
+cannot.
+
 ## Cases of the `check` stage
 
 | Key | Meaning |

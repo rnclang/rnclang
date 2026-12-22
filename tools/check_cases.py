@@ -2,7 +2,8 @@
 """Check the form of the conformance cases.
 
 conformance/README.md defines the keys of a case for every stage. Each
-directory of conformance/ is a stage. For every case file the script checks
+directory of conformance/ is a stage, but grammar/, which holds the corpus
+that grammar_corpus.py writes and checks. For every case file the script checks
 that it is one mapping with the key "cases", that the names of its cases
 are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
@@ -679,6 +680,8 @@ def main():
     count = 0
     errors = []
     for directory in sorted(p for p in (root / "conformance").iterdir() if p.is_dir()):
+        if directory.name == "grammar":
+            continue
         if directory.name not in STAGES:
             errors.append(f"conformance/{directory.name}: not a stage of conformance/README.md")
             continue
