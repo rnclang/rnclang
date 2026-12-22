@@ -872,7 +872,7 @@ More rules:
 - A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. Hard links of the old file are not kept.
 - A session type that reaches its machine through a shell flushes the new file with `sync`. It promises the flush as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose the file.
 - Every failure comes before the new file takes the place of the target. After a failure the target is as it was before, and no temporary file is left.
-- After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem on standard error. A file system that cannot flush a directory is no problem.
+- After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem as a warning ([command-line.md](command-line.md), section "What a tool writes"). A file system that cannot flush a directory is no problem.
 
 **validate.** The command checks the new file before it can lock anyone out, as a wrong `sudoers` or `sshd_config` does:
 
@@ -2056,8 +2056,26 @@ A handler that was notified and did not run is pending ([gdx.md](gdx.md), sectio
 
 """
 
+# A warning of the tool during a run is an event, so that every line of the
+# stream is JSON (tool.md, section "What a tool writes"; rnclang/rnclang#206).
+WARNING_EVENT = """\
+## 7. Warnings
+
+A tool writes a warning when something goes wrong that does not change the result of the run, such as a record of the run that cannot be written ([command-line.md](command-line.md), section "The record of a run"). With `--events json`, every warning that the tool writes during the run is an event `warning`.
+
+| Field | Value |
+|---|---|
+| `message` | The text of the warning |
+| `code` | The code of the warning, if it has one. Absent otherwise |
+
+- A warning belongs to no step. It has no `at` and none of the fields of section 3.
+- A warning comes before the event `end`, which stays the last event. A warning that comes up when the run ends, such as an old record that cannot be removed, comes before it.
+- A warning never changes the status of the run.
+
+"""
+
 EVENTS_EXAMPLE = """\
-## 7. Example
+## 8. Example
 
 The scenario `site.gdx`:
 
@@ -2116,7 +2134,9 @@ def edit_events(text, read):
         "This document gives them a format: JSON, one object for each event.\n")
     text = replace(text, "`\"started\"`, `\"waiting\"`, `\"finished\"`, `\"opening\"`, `\"closed\"` or `\"end\"`",
                    "`\"started\"`, `\"waiting\"`, `\"output\"`, `\"finished\"`, `\"opening\"`, `\"closed\"`, "
-                   "`\"handler\"` or `\"end\"`")
+                   "`\"handler\"`, `\"warning\"` or `\"end\"`")
+    # A warning belongs to no step (rnclang/rnclang#206).
+    text = replace(text, "Absent in `closed` and `end` |", "Absent in `closed`, `warning` and `end` |")
 
     # 3. A step has a title, and a group always has one (language.md,
     # sections 12.8 and 15.1).
@@ -2147,7 +2167,7 @@ def edit_events(text, read):
                    "and for a failed run `error` with `code`, `message` and `at`. For a failure inside a "
                    "module, `error` also has `frames`: the module invocations that led to the failure, from "
                    "the innermost to the one in the entry file, each as `file:line:column`.")
-    text = text[:text.index("## 6. Example\n")] + EVENTS_EXAMPLE
+    text = text[:text.index("## 6. Example\n")] + WARNING_EVENT + EVENTS_EXAMPLE
 
     # 4. Every try to open a session reports its machine (sessions.md,
     # section 6.3), so that a test can tell the machines apart.

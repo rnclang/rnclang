@@ -1,6 +1,6 @@
 # The output of a process in the event stream (events.md, section 3). The
 # pieces of one stream of one try are compared joined (README.md, cases of
-# the run stage).
+# the run stage). A warning of the tool is an event too (events.md, section 7).
 cases:
   - name: output of a process with verbose
     source: |
@@ -50,3 +50,14 @@ cases:
       - {event: started, attempt: 2}
       - {event: output, attempt: 2, stream: stdout, text: "ready\n"}
       - {event: finished, result: {status: success, attempts: 2, stdout: "ready\n"}}
+  - name: a record that cannot be written is a warning event
+    source: |
+      message "deployed"
+    options: ["--history=/dev/null/records"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "deployed"}
+    events:
+      - {event: warning}
