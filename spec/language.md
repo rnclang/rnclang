@@ -549,6 +549,7 @@ A possibly missing expression is accepted in these places only:
 - As the left operand of `??`, the first argument of `default`, and the operand of `is missing`, `is present`, `is null`, `has value` and `is T`.
 - As the value of an optional field in a record or in a typed construction. A missing value leaves the field out.
 - As the value of a field with a default in a typed construction, and of an argument with a default in an invocation. A missing value leaves it unbound, and the default applies (section 18.7).
+- As the value of an argument of an operation that is neither required nor has a default, such as `owner` of `file`. A missing value leaves it unbound, as if the invocation did not give it. A module passes on an argument of its caller so: `owner: args.owner`.
 - As an argument of a function whose contract accepts a missing value.
 - As the value of a `values` entry, or of an entry of `outputs`. The field of the output record is then optional.
 - As the value of the type `any` that a field read or an index is applied to.
@@ -1969,7 +1970,7 @@ The checker expands `exec.read` (section 39.11) before it applies defaults. An i
 | A required argument is not bound | `RCL2203` | The first name of the head |
 | An argument is bound twice: by two properties, by a property and in `args`, or by the primary argument and by its name | `RCL2204` | The second binding |
 | A value does not fit the type of its argument | `RCL2301` | The value, or its innermost part that does not fit |
-| A value can be missing | `RCL2303` | The value |
+| A value can be missing, where section 5.7 does not accept it | `RCL2303` | The value |
 | A constant value is outside the limits of the contract | `RCL4005` | The value |
 
 The rows do not exclude each other. An invocation with a primary argument that its operation cannot take, and with a required argument that is not bound, has both `RCL2201` and `RCL2203`. The second stands at the head and is therefore the first.

@@ -1,0 +1,48 @@
+# A possibly missing value as an argument of an operation (language.md,
+# section 5.7). It leaves an argument that is neither required nor has a
+# default unbound, so a module can pass on what its caller gave.
+cases:
+  - name: a missing value leaves an optional argument of an operation unbound
+    source: |
+      param owner: string = ""
+      param mode: int = 0
+
+      file "/etc/app.conf":
+          content: "port=8080\n"
+          owner: args.owner
+          mode: args.mode
+    ok: true
+
+  - name: a module passes on what its caller gave
+    files:
+      main.rcl: |
+        import "./config.rcl" as config
+
+        config "/etc/app.conf":
+            owner: "app"
+      config.rcl: |
+        primary param path: string
+        param owner: string = ""
+        param group: string = ""
+
+        file path:
+            content: "port=8080\n"
+            owner: args.owner
+            group: args.group
+    ok: true
+
+  - name: a value that can be missing for a required argument
+    source: |
+      param text: string = "x"
+
+      message args.text
+    error: {code: RCL2303, at: "3:9"}
+
+  - name: a value that can be missing for an optional argument of another type
+    source: |
+      param owner: int = 0
+
+      file "/etc/app.conf":
+          content: "port=8080\n"
+          owner: args.owner
+    error: {code: RCL2301, at: "5:12"}
