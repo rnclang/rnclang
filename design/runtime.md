@@ -945,7 +945,7 @@ The run has one more object, the cancellation: a state (running, canceled at a m
 
 A control is stopped when the run is canceled or one of its deadlines has passed.
 
-1. A step, an iteration and a try start only under a control that is not stopped. A sequence whose next step cannot start fails at that step, with the code of rule 3. This is the rule of [execution.md](../spec/execution.md), section 8, for a cancellation. Section 3.5 of it names no position for a deadline that passes while nothing runs, and the engine uses the same rule there, as the Go engine did.
+1. A step, an iteration and a try start only under a control that is not stopped. A sequence whose next step cannot start fails at that step, with the code of rule 3. This is the rule of [execution.md](../spec/execution.md), section 8, for a cancellation, and of its section 3.5 for a deadline that passes while nothing runs. If no step would start, the group or the invocation that owns the deadline fails at its head.
 2. A try runs until the earliest of its own deadline and the deadlines of its control. The call of the machine and the wait between two tries observe that moment and the cancellation.
 3. What a stop ends fails with `RCL5004` for a cancellation and with `RCL5003` for a deadline. The cancellation wins if both hold. An execution does not tolerate such a failure and does not try again, whatever its policies say, because the stop belongs to its control.
 4. The group or the invocation that owns the deadline is not under it: its own control is not stopped. It fails with `RCL5003` as with a failure of its own, and its `allowFail` can cover it.

@@ -1,0 +1,120 @@
+# The position of a deadline that passes while nothing runs, and a second
+# stop during a cleanup (execution.md, sections 3.5 and 8). A call that ends
+# at the moment of a deadline keeps its result (conformance/README.md,
+# section "The clock").
+cases:
+  - name: group whose deadline passes between two steps
+    source: |
+      group "g":
+          policy.timeout: 1m
+
+          steps:
+              exec ["first"]
+              exec ["second"]
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "1m"}
+    status: failed
+    error: {code: RCL5003, at: "6:9"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+
+  - name: group whose deadline passes after its last step
+    source: |
+      group "g":
+          policy.timeout: 1m
+
+          steps:
+              exec ["first"]
+
+      message "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "1m"}
+    status: failed
+    error: {code: RCL5003, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+
+  - name: module whose deadline passes between two steps
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib:
+            policy.timeout: 1m
+
+        message "after"
+      lib.rcl: |
+        exec ["first"]
+
+        exec ["second"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "1m"}
+    status: failed
+    error: {code: RCL5003, at: "3:1", file: "lib.rcl", frames: ["main.rcl:3:1"]}
+    calls:
+      - module: lib.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+        file: lib.rcl
+
+  # The deadline of the group passes at 1m, and the cleanup may run until
+  # 1m30s. The cancellation at 1m20s ends the second sleep. The hook of that
+  # sleep runs until 1m30s, the earlier limit, and not until 1m50s.
+  - name: cancellation during the cleanup after a deadline gives no more time
+    source: |
+      group "g":
+          policy.timeout: 1m
+
+          steps:
+              exec ["first"]:
+                  always:
+                      sleep 15s
+                      sleep 30s:
+                          always:
+                              sleep 5s
+                              message "in time"
+                              sleep 10s
+                              message "never"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "2m"}
+    cancelAt: {"$duration": "1m20s"}
+    status: failed
+    error: {code: RCL5004, at: "8:17"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"]}
+      - operation: sleep
+        args: {duration: {"$duration": "15s"}}
+      - operation: sleep
+        args: {duration: {"$duration": "30s"}}
+      - operation: sleep
+        args: {duration: {"$duration": "5s"}}
+      - operation: message
+        args: {text: "in time"}
+      - operation: sleep
+        args: {duration: {"$duration": "10s"}}

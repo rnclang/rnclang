@@ -2019,6 +2019,16 @@ def edit_execution(text, read):
     text = replace(text, " In a resumed run it does not cover `GDX4013` and `GDX5401` either, also not on "
                    "a module invocation around the step that failed (resume.md, sections 7.2 and 8.4).", "")
 
+    # 1. The scope of a hook of a group (rnclang/rnclang#221).
+    text = replace(text, "A use of such a name outside is the error `GDX2009`, at the name.\n",
+                   "A use of such a name outside is the error `GDX2009`, at the name.\n"
+                   "- A hook belongs to its step: its scope is the scope of the step, not that of the steps "
+                   "of a group. A hook of a group reads `result` and the names that the group itself can "
+                   "read. A name that a step of the group binds is private to the group, and a use in a "
+                   "hook of the group is the error `GDX2009`, at the name. A handler that the group "
+                   "declares is not in the scope of the hook either: `notify` of it in a hook of the "
+                   "group is the error `GDX2001`, at the name (gdx.md, section 27.1).\n")
+
     # 3.5. A default deadline for every operation.
     text = replace(text, between(text, "## 3.5. Deadline\n", "When the deadline passes:"), DEADLINE)
     text = replace(text, "The deadline of a module invocation holds for everything inside the module.",
@@ -2027,7 +2037,11 @@ def edit_execution(text, read):
                    "Inside the group or the module this failure is not tolerated")
     text = replace(text, "The invocation fails with that error, and its own `allowFail` can cover it.",
                    "The group or the invocation fails with that error, and its own `allowFail` "
-                   "can cover it.")
+                   "can cover it.\n\n"
+                   "If the deadline passes while no operation inside runs, for example between two "
+                   "steps, the error `GDX5003` has the position of the step that would have started "
+                   "next, as for a cancellation (section 8). If no step would start, it has the "
+                   "position of the head of the group or of the invocation.")
     text = replace(text, "An operation has the earliest deadline of its own policy and of the invocations "
                    "around it.",
                    "An operation has the earliest of its own deadline and the deadlines of the groups "
@@ -2050,7 +2064,18 @@ def edit_execution(text, read):
                    "- The run ends with the status `failed` and the error `GDX5004`.\n"
                    "- A handler that was notified and did not run is pending (gdx.md, section 27.7).\n")
     text = replace(text, "after the deadline of an invocation around them has passed.",
-                   "after the deadline of a group or of a module invocation around them has passed.")
+                   "after the deadline of a group or of a module invocation around them has passed.\n\n"
+                   "A second stop can come during a cleanup: a cancellation while the hooks run after a "
+                   "deadline, or a deadline of a group or of a module invocation around the hooks. It "
+                   "ends the hook step that is running, with `GDX5004` for a cancellation and `GDX5003` "
+                   "for a deadline, and that step ends its hook. A hook that starts after it runs until "
+                   "the earlier of two moments: the end of the cleanup that was running, and the moment "
+                   "of the second stop plus the time limit. A second stop never gives a cleanup more "
+                   "time.")
+    # The position of a deadline that passes while nothing runs (rnclang/rnclang#221).
+    text = replace(text, "If none was running, it is the step that would have started next.",
+                   "If none was running, it is the step that would have started next. A deadline that "
+                   "passes while nothing runs has the same rule (section 3.5).")
 
     # 9 and 10.
     text = replace(text, "if it has no guard and, for a module, does not allow failure.",
@@ -2580,7 +2605,9 @@ clock, and their calls overlap in time.
 
 When the clock reaches a moment, a call or a wait that ends at that moment
 keeps its result. Then a deadline at that moment ends what runs under it, with
-`RCL5003`.
+`RCL5003`. An operation whose last try succeeded with such a call has ended
+and does not run then: the deadline of a group or of a module invocation
+around it stops the step that would start next (execution.md, section 3.5).
 
 ### Cancellation
 
