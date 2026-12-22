@@ -116,7 +116,7 @@ A runtime that provides the network operations has:
 - The store of a machine is the first of these files that exists there: the file that the variable `SSL_CERT_FILE` of the machine names, `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` and `/etc/ssl/cert.pem`. It is read as PEM text, up to 4 MiB. A certificate that cannot be read is passed over.
 - An authority that a machine keeps elsewhere, such as in the keychain of macOS, is given with `ca` or with `SSL_CERT_FILE`.
 - With `ca`, a server is trusted only if its certificate leads to one of the certificates of `ca`.
-- A certificate is always verified, and it must name the host of the URL. Nothing turns this off. A server that is not trusted fails the operation with `RCL5502`.
+- A certificate is always verified, and it must name the host of the URL. Nothing turns this off. A server that is not trusted fails the operation with `RCL5502`, and the operation is not tried again (section 9.2).
 - The roots that a runtime carries belong to its version. A newer set of roots comes with a newer runtime.
 
 ## 3.2. Proxies
@@ -244,7 +244,7 @@ It works like `file` (operations.md, section 4.2), with the content coming from 
 1. The rules for a symbolic link, for the directory of the target and for the kind of the target are those of `file`.
 2. With `sha256`: if the target exists and has this digest, nothing is requested. The digest of the target is computed on the machine where it has a program for it, and otherwise from the bytes of the file, read through the session. The machine needs no program for it.
 3. Otherwise the content is fetched into a new file in the directory of the target.
-4. With `sha256`: if the fetched content has another digest, the operation fails with `RCL5506`.
+4. With `sha256`: if the fetched content has another digest, the operation fails with `RCL5506`, and it is not tried again (section 9.2).
 5. If the target exists with the same content and the same mode, the new file is removed and `changed` is `false`. If only the mode differs, it is set and `changed` is `true`. Otherwise the new file takes the place of the target in one step and `changed` is `true`.
 6. The mode and the owner follow the rules of `file`. The file belongs to the user of the session.
 7. After a failure the target is as it was before, and no temporary file is left.
@@ -299,7 +299,7 @@ The policies of execution.md, section 3, work as for every operation. The outcom
 
 - A try that failed with the outcome `notStarted` or `completed` is made again while tries are left: a server that cannot be reached, or a status that is not accepted.
 - A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
-- `RCL5306` is never tried again: the machine will not allow the connection at the next try either.
+- `RCL5306`, `RCL5502` and `RCL5506` are never tried again, whatever their outcome ([execution.md](execution.md), section 3.2). The machine will not allow the connection at the next try either, the certificate of the server stays the same, and the server gives the same content.
 - The default deadline of a network operation is 10 minutes, and 30 minutes for `net.download` and `net.upload`: the key `timeout` of their contracts. The policy `timeout` replaces it. When the deadline passes, the operation is ended and fails with `RCL5003` (execution.md, section 3.5).
 - `connectTimeout` limits each connection to a server or to a proxy (section 3).
 - A cancellation ends the operation as it ends a process (operations.md, section 3.5).
