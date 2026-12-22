@@ -1,0 +1,41 @@
+# The scope of a hook of a group (execution.md, section 1): the hook reads
+# `result` and the names around the group, not the names and the handlers
+# inside the group.
+cases:
+  - name: hook of a group reads a name that a step of the group binds
+    source: |
+      group "g":
+          steps:
+              exec ["a"] as inner
+
+          always:
+              message inner.status
+    error: {code: RCL2009, at: "6:17"}
+  - name: hook of a group notifies a handler of the group
+    source: |
+      group "g":
+          handler restart:
+              exec ["restart"]
+
+          steps:
+              exec ["a"]
+
+          always:
+              exec ["b"]:
+                  notify: restart
+    error: {code: RCL2001, at: "10:21"}
+  - name: hook of a group reads the names around the group and notifies a handler of the file
+    source: |
+      handler restart:
+          exec ["restart"]
+
+      exec ["a"] as before
+
+      group "g":
+          steps:
+              exec ["b"]
+
+          always:
+              exec ["c", before.status, result.status]:
+                  notify: restart
+    ok: true

@@ -287,7 +287,9 @@ clock, and their calls overlap in time.
 
 When the clock reaches a moment, a call or a wait that ends at that moment
 keeps its result. Then a deadline at that moment ends what runs under it, with
-`RCL5003`.
+`RCL5003`. An operation whose last try succeeded with such a call has ended
+and does not run then: the deadline of a group or of a module invocation
+around it stops the step that would start next (execution.md, section 3.5).
 
 ### Cancellation
 

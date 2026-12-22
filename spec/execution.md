@@ -19,6 +19,7 @@ A sequence is a list of steps: the steps of a scenario, of a group, of a case of
 - The steps run in their order. A `values` block is evaluated when the run reaches it.
 - A name that a step binds with `as`, or that a `values` block binds, is visible in the later steps of the same sequence, and in everything that is nested in those steps.
 - A sequence has its own scope. A name that is bound inside a group, a case or a hook is private to it. A use of such a name outside is the error `RCL2009`, at the name.
+- A hook belongs to its step: its scope is the scope of the step, not that of the steps of a group. A hook of a group reads `result` and the names that the group itself can read. A name that a step of the group binds is private to the group, and a use in a hook of the group is the error `RCL2009`, at the name. A handler that the group declares is not in the scope of the hook either: `notify` of it in a hook of the group is the error `RCL2001`, at the name (language.md, section 27.1).
 - A step that fails ends its sequence, unless its failure is tolerated (section 3.4). The thing that owns the sequence then fails with the error of that step.
 
 Section 6 of operations.md says what this means for a whole run.
@@ -168,6 +169,8 @@ When the deadline passes:
 This failure is a failure of the operation. `allowFail` covers it.
 
 The deadline of a group or of a module invocation holds for everything inside it. When it passes, every operation that is running inside is ended with `RCL5003`. Inside the group or the module this failure is not tolerated and not tried again, whatever the policies of those operations say. The steps that did not start do not run. The group or the invocation fails with that error, and its own `allowFail` can cover it.
+
+If the deadline passes while no operation inside runs, for example between two steps, the error `RCL5003` has the position of the step that would have started next, as for a cancellation (section 8). If no step would start, it has the position of the head of the group or of the invocation.
 
 An operation has the earliest of its own deadline and the deadlines of the groups and module invocations around it.
 
@@ -323,13 +326,15 @@ A run can be canceled from outside, for example by a signal to the tool. From th
 - The run ends with the status `failed` and the error `RCL5004`.
 - A handler that was notified and did not run is pending (language.md, section 27.7).
 
-The position of that error is the operation that was ended. If several were running, it is the one that comes first: by the order of the collection for iterations, by the order of the source for steps of a batch. If none was running, it is the step that would have started next.
+The position of that error is the operation that was ended. If several were running, it is the one that comes first: by the order of the collection for iterations, by the order of the source for steps of a batch. If none was running, it is the step that would have started next. A deadline that passes while nothing runs has the same rule (section 3.5).
 
 Steps that never started have no result. They are not in `iterations`, and they are not skipped.
 
 The cleanup has a time limit. It is a setting of the engine, and 30 seconds without one. When it passes, the hook step that is running is ended with `RCL5004` and no further hook step starts. A second request to cancel ends the cleanup at once.
 
 The same limit holds for hooks that run after the deadline of a group or of a module invocation around them has passed.
+
+A second stop can come during a cleanup: a cancellation while the hooks run after a deadline, or a deadline of a group or of a module invocation around the hooks. It ends the hook step that is running, with `RCL5004` for a cancellation and `RCL5003` for a deadline, and that step ends its hook. A hook that starts after it runs until the earlier of two moments: the end of the cleanup that was running, and the moment of the second stop plus the time limit. A second stop never gives a cleanup more time.
 
 ---
 
