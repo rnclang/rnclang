@@ -24,7 +24,7 @@ The format has a version of its own. This is version 1.
 - The stream is text in UTF-8. Each event is one JSON object on one line, followed by a line feed.
 - The events come in the order in which they happened. Events of steps that run at the same time can interleave.
 - A reader ignores a field it does not know. A later version of the format can add fields and events; it raises the version when it changes the meaning of a field.
-- A value of the scenario is written in the notation of data files ([values.md](values.md), section 16). A value that is not public is `{"$redacted": true}` (secrets.md, section 7).
+- A value of the scenario is written in the notation of data files ([values.md](values.md), section 16). A value that is not public is `{"$redacted": true}` ([secrets.md](secrets.md), section 7).
 
 ## 2. Common fields
 

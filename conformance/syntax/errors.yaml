@@ -254,28 +254,24 @@ cases:
     error: {code: RCL1205, at: "1:6"}
 
   # Sensitive results
-  # Needs sensitive, a later part (section 24.3).
   - name: sensitive given twice
     source: |
       a:
           sensitive: true
           sensitive: false
     error: {code: RCL1201, at: "3:5"}
-  # Needs sensitive, a later part (section 24.3).
   - name: sensitive with a block
     source: |
       a:
           sensitive:
               b: 1
     error: {code: RCL1101, at: "2:15"}
-  # Needs sensitive, a later part (section 24.3).
   - name: sensitive with a text block
     source: |
       a:
           sensitive: |
               x
     error: {code: RCL1101, at: "2:16"}
-  # Needs sensitive, a later part (section 24.3).
   - name: sensitive on a group
     source: |
       group "g":

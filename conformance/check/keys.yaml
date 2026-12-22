@@ -1,6 +1,5 @@
 # Keys of a block of fields (language.md, section 11.2). In a map a bare key
-# is a literal string; in a record it is the name of a field. The
-# case "secret as a key of a map" needs the part on secrets (section 24).
+# is a literal string; in a record it is the name of a field.
 cases:
   # Keys of a map
   - name: keys of a map in every form

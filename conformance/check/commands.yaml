@@ -18,7 +18,6 @@ cases:
 
       message backup.stdout
     ok: true
-  # Needs secrets, a later part (chapter 24).
   - name: secret in a command line with expose
     source: |
       secret token: string
@@ -49,14 +48,12 @@ cases:
 
       exec "ls $dir"
     error: {code: RCL2304, at: "3:11"}
-  # Needs secrets, a later part (chapter 24).
   - name: secret in a command line
     source: |
       secret token: string
 
       exec "tool login --token $token"
     error: {code: RCL2401, at: "3:27"}
-  # Needs secrets, a later part (chapter 24).
   - name: marked and sensitive insertions in one word
     source: |
       secret token: string
@@ -90,7 +87,6 @@ cases:
 
       sh "echo $name \"to $name\" 'for $name' $$HOME # by $name"
     ok: true
-  # Needs secrets, a later part (chapter 24).
   - name: script in a block
     source: |
       param dir: string
@@ -152,7 +148,6 @@ cases:
 
       sh "sleep $pause; nc -z localhost $port"
     ok: true
-  # Needs secrets, a later part (chapter 24).
   - name: secret in a script with expose, in env and in stdin
     source: |
       secret token: string
@@ -227,7 +222,6 @@ cases:
 
       sh "ls " + dir
     error: {code: RCL2208, at: "3:12"}
-  # Needs secrets, a later part (chapter 24).
   - name: secret in a script
     source: |
       secret password: string

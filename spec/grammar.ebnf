@@ -21,7 +21,7 @@ Import
     = Directive* "import" Path ("as" ID)? NL
 
 Decl
-    = Directive* Input
+    = Directive* (Input | Secret)
     | Build* (Params | Record | Resources | Template | TestDecl | Defaults | Handler)
 
 Item
@@ -46,6 +46,11 @@ Param
 
 Params
     = "params" ":" NL IN ParamEntry+ OUT
+
+(* A secret: language.md, section 24.1. *)
+
+Secret
+    = "secret" ID ":" Type NL
 
 ParamEntry
     = "embed" Type NL
@@ -257,14 +262,16 @@ Part
     | Hook
     | Output
     | Forward
+    | Sensitive
     | "args" ":" Fields
+    | "using" ":" Fields
     | (ArgKey | PartKey) ":" Value
 
 (* Properties on the line of the head: language.md, section 39.3. *)
 
 LinePart
     = ( "when" | "title" | "output" | "concurrency" | "maxFailures"
-        | ArgKey | PartKey
+        | "sensitive" | ArgKey | PartKey
       ) ":" Expr
     | "each" ":" ID ("," ID)? "in" Expr
     | "notify" ":" (ID | "[" Names "]")
@@ -273,7 +280,7 @@ LinePart
    or a structural property whose value is a block of fields. *)
 
 PartKey
-    = ("policy" | "outputs" | "args" | ArgKey) ("." ID)+
+    = ("policy" | "outputs" | "args" | "using" | ArgKey) ("." ID)+
 
 
 (* Repetition, policies, handlers and hooks: language.md, sections 14.2,
@@ -287,6 +294,11 @@ Policy
 
 Notify
     = "notify" ":" (ID | "[" Names "]") NL
+
+(* language.md, section 24.3 *)
+
+Sensitive
+    = "sensitive" ":" Expr NL
 
 Hook
     = ("on" "failure" | "always") ":" Suite
@@ -396,9 +408,10 @@ Symbol
 
 Prefix
     = GroupPrefix
-    | "@" "[" "args" "]" ":" Fields
+    | "@" "[" ("args" | "using") "]" ":" Fields
     | "@" "[" "notify" "]" ":" (ID | "[" Names "]") NL
-    | "@" "[" (PrefixKey ("." ID)* | ("outputs" | "args") ("." ID)+) "]" ":" Value
+    | "@" "[" "sensitive" "]" ":" Expr NL
+    | "@" "[" (PrefixKey ("." ID)* | ("outputs" | "args" | "using") ("." ID)+) "]" ":" Value
 
 GroupPrefix
     = "@" "[" ("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL

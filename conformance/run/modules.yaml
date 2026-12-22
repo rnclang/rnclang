@@ -98,10 +98,10 @@ cases:
       main.rcl: |
         import "./lib.rcl" as lib
 
-        param run: bool
+        param enabled: bool
 
         lib "/opt" as r:
-            when: run
+            when: enabled
 
         outputs:
             status: r.status
@@ -112,7 +112,7 @@ cases:
         param keep: int = 5
 
         message "$dir $keep"
-    args: {run: false}
+    args: {enabled: false}
     world: []
     status: success
     output: {status: "skipped", outcome: "notStarted", changed: false}

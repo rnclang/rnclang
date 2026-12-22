@@ -292,6 +292,11 @@ RCL2205:
     its filter is not a field of the source
   at: the source, or the name in the filter
 
+RCL2206:
+  name: MissingResource
+  title: A required secret or session is not bound
+  at: the head of the invocation
+
 RCL2208:
   name: NotConstant
   title: An expression that must be constant is not
@@ -541,6 +546,12 @@ RCL5008:
   title: >-
     Data is larger than the limit that the operation has for holding it in
     memory
+  at: the operation
+
+RCL5009:
+  name: NoTerminal
+  title: >-
+    A prompt found no terminal to ask on, and has no default
   at: the operation
 
 RCL5101:

@@ -401,6 +401,47 @@ interfaces:
           application: true
           reconciliation: true
 
+      # A random string, kept in a file of the machine with path
+      # (operations.md, section 5.2). Without path it uses no machine.
+      random.string:
+        primary: length
+        changed: computed
+
+        arguments:
+          length:
+            type: int
+            required: true
+            minimum: 1
+            maximum: 4096
+
+          alphabet:
+            type: string
+            default: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+          path:
+            type: string
+
+          owner:
+            type: string
+
+          group:
+            type: string
+
+          mode:
+            type: int
+            minimum: 0
+            maximum: 4095
+
+        result:
+          output:
+            type: string
+            sensitive: true
+
+        capabilities:
+          planning: true
+          application: true
+          reconciliation: true
+
 sessions:
   # The machine that runs the scenario.
   local:
@@ -454,3 +495,60 @@ commands:
     capabilities:
       planning: true
       reconciliation: false
+
+  # Asks a person on the terminal of the program (operations.md, section
+  # 5.1). A prompt waits for a person and has no default deadline.
+  prompt:
+    primary: text
+    timeout: none
+    changed: false
+
+    arguments:
+      text:
+        type: string
+        required: true
+
+      default:
+        type: string
+
+      allowEmpty:
+        type: bool
+        default: false
+
+    result:
+      output:
+        type: string
+
+    capabilities:
+      cancellation: true
+      planning: true
+      reconciliation: true
+
+  # What is typed is not shown, and the answer is sensitive.
+  prompt.secret:
+    primary: text
+    timeout: none
+    changed: false
+
+    arguments:
+      text:
+        type: string
+        required: true
+
+      default:
+        type: string
+        sensitive: accept
+
+      confirm:
+        type: bool
+        default: false
+
+    result:
+      output:
+        type: string
+        sensitive: true
+
+    capabilities:
+      cancellation: true
+      planning: true
+      reconciliation: true

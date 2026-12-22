@@ -146,16 +146,14 @@
     "deferred": "Reserved-name validation is not modeled yet."
   },
   "errors.yaml:sensitive given twice": {
-    "stage": "grammar",
-    "deferred": "Needs sensitive, a later part (section 24.3). This grammar rejects the source at the first sensitive."
+    "stage": "postparse",
+    "check": "owner_properties"
   },
   "errors.yaml:sensitive with a block": {
-    "stage": "grammar",
-    "deferred": "Needs sensitive, a later part (section 24.3). This grammar rejects the source at sensitive."
+    "stage": "grammar"
   },
   "errors.yaml:sensitive with a text block": {
-    "stage": "grammar",
-    "deferred": "Needs sensitive, a later part (section 24.3). This grammar rejects the source at sensitive."
+    "stage": "grammar"
   },
   "errors.yaml:sensitive on a group": {
     "stage": "grammar"

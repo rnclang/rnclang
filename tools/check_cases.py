@@ -7,8 +7,9 @@ that it is one mapping with the key "cases", that the names of its cases
 are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
 For a run case it also checks the status, the keys of the entries of
-"world" and "calls", and the form of "options" and "events". For a tool case it checks the form of "argv",
-"argsFile", "args" and "status".
+"world" and "calls", and the form of "options", "events" and "terminal".
+For a tool case it checks the form of "argv", "argsFile", "args" and
+"status".
 
 Usage: check_cases.py [root]
 """
@@ -37,7 +38,7 @@ STAGES = {
         "case": {
             "name", "source", "files", "args", "world", "status", "output", "error",
             "calls", "cancelAt", "machines", "sessions", "dryRun", "earlier", "unknown",
-            "secrets", "options", "events", "target",
+            "secrets", "options", "events", "target", "terminal",
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
@@ -185,6 +186,9 @@ def check_run(case, codes):
     events = case.get("events", [])
     if not isinstance(events, list) or not all(isinstance(e, dict) and "event" in e for e in events):
         errors.append("events must be a list of mappings, each with the key event")
+    terminal = case.get("terminal", [])
+    if not isinstance(terminal, list) or not all(isinstance(line, str) for line in terminal):
+        errors.append("terminal must be a list of strings")
     return errors
 
 

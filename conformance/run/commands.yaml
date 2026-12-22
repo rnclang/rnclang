@@ -5,8 +5,6 @@
 # A command line reaches the machine as the list of its words. An invocation
 # of "sh" reaches it as an "exec" of the shell, with the variables of the
 # script in "env".
-# A comment before a case names the construct of a later part that the
-# case needs.
 cases:
   # Command lines
   - name: empty list in a command line
@@ -46,7 +44,6 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["docker", "run", "--rm", "--volume", "/srv/my data:/data", "tools:1", "backup"]}
-  # Needs secrets, a later part (chapter 24).
   - name: secret in a command line is redacted as a word
     source: |
       secret token: string
@@ -221,7 +218,6 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["sh", "-e", "-c", "echo a b"]}
-  # Needs secrets, a later part (chapter 24).
   - name: environment and variables of a script
     source: |
       secret password: string
@@ -248,7 +244,6 @@ cases:
         args:
           cmd: ["sh", "-e", "-c", "pg_dump \"${rcl_1}\" > /var/backups/db.sql"]
           env: {"$map": {PGPASSWORD: {"$redacted": true}, rcl_1: "app"}}
-  # Needs secrets, a later part (chapter 24).
   - name: marked secret in a script
     source: |
       secret token: string

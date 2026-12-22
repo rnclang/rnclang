@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a written or inferred type, an o
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. Later parts add secrets, dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets. Later parts add dry runs, the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
 
 ## Commands
 
@@ -208,7 +208,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--args-file` | Reads arguments from a file | Section "Argument file" |
 | `--events` | `text` or `json`: what the run reports on standard error | Section "What a tool writes" |
 | `--verbose` | Shows the output of processes | Section "What a tool writes" |
-| `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret | A later part |
+| `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret | [secrets.md](secrets.md), section 8 |
 | `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | A later part |
 | `--inventory`, `--limit` | Name the hosts of a run | A later part |
 | `--forks` | How many hosts of an inventory run at the same time | A later part |

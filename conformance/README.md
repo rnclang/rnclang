@@ -85,6 +85,7 @@ A run case replaces the machines with a script.
 | `cancelAt` | The time on the clock of the case at which the run is canceled |
 | `options` | Options of the program for the run, a list of strings, such as `--run-handlers` (tool.md) |
 | `events` | Events that the run must report, in their order. See below |
+| `terminal` | The lines that a person types on the terminal of the program, in their order. Without it, the program has no terminal (operations.md, section 5.1) |
 | `machines`, `sessions` | The scripted machines of the case by name, and the machines of the required sessions of the entry scenario (sessions.md, section 9) |
 | `dryRun` | `true` for a dry run. dry-run.md, section 10, gives the keys that such a case adds to the entries of `calls` |
 | `earlier`, `unknown` | For a resumed run: the earlier run that the case continues, and the decision for steps with an unknown outcome (resume.md, section 12) |
@@ -94,9 +95,9 @@ An entry of `world`:
 | Key | Meaning |
 |---|---|
 | `machine` | `local` for the machine that runs the engine, or the name of a machine of `machines` |
-| `operation` | An operation of `host`: `exec`, `fs.read`, `fs.bytes`, `file`, `directory`, `link`, `fs.stat` or `fs.list`; `fs.open`, the read of a stream from a file of the machine; or a network operation by its name, such as `http.get` (network.md) |
+| `operation` | An operation of `host`: `exec`, `fs.read`, `fs.bytes`, `file`, `directory`, `link`, `fs.stat`, `fs.list`, or `random.string` with `path`; `fs.open`, the read of a stream from a file of the machine; or a network operation by its name, such as `http.get` (network.md) |
 | `args` | Arguments that the operation must have, in the notation of values.md, section 16. An argument that is not listed is not compared |
-| `result` | The result fields that the machine returns: `exitCode`, `stdout` and `stderr` for `exec`; `output` for `fs.read`, `fs.bytes`, `fs.stat` and `fs.list`; `changed` for `file`, `directory` and `link`; `content` for `fs.open`, a string or `bytes`; for a network operation, see below |
+| `result` | The result fields that the machine returns: `exitCode`, `stdout` and `stderr` for `exec`; `output` for `fs.read`, `fs.bytes`, `fs.stat` and `fs.list`; `changed` for `file`, `directory` and `link`; `output` and `changed` for `random.string`; `content` for `fs.open`, a string or `bytes`; for a network operation, see below |
 | `failure` | The failure that the machine reports: `code`, and optionally `message`. It can stand next to `result`, for a process that was ended by a signal, and for `fs.open`, whose read then fails after the content |
 | `duration` | How long the operation takes on the clock of the case. Without it, no time |
 
@@ -106,7 +107,7 @@ A module invocation that is entered has an entry of its own in `calls`. In the p
 
 `frames` of an error lists the invocations that led to the failure, from the innermost to the entry file, each as `name:line:column`.
 
-`secrets` gives the values of the secrets of the entry scenario, by name. In `calls` and in `output`, a value that is not public is `{$redacted: true}`. In the `args` of an entry of `world` the real value stands, because the machine receives it (secrets.md, section 10).
+`secrets` gives the values of the secrets of the entry scenario, by name. In `calls`, a value that is not public is `{$redacted: true}`. In the `args` of an entry of `world` the real value stands, because the machine receives it (secrets.md, section 10).
 
 A run case has a clock of its own. It starts at zero and moves only when something takes time: `sleep`, a wait between two tries, and an operation whose entry has `duration`. Nothing waits in real time. A deadline and `cancelAt` are moments on this clock. An operation that is ended before its `duration` is over returns nothing: for `exec`, `stdout` and `stderr` are empty and `exitCode` is null.
 
@@ -124,9 +125,9 @@ The size of a piece of output is not defined (events.md, section 3), so `output`
 Rules:
 
 - The script stands for the machine, not for the engine. It returns what a machine observes, such as the exit code of a process. The engine under test applies `okCodes` and `readOnly`, evaluates `output`, and decides how the run goes on.
-- `message`, `sleep` and `fail` are performed by the engine and have no entry in `world`. `sleep` does not wait in a test.
+- `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, and `random.string` without `path`, are performed by the engine and have no entry in `world`. `sleep` does not wait in a test. A prompt reads the next line of `terminal`. A case that gives too few lines fails.
 - An operation is answered by the first entry that was not used before and that has its machine, its operation and its arguments. An operation without such an entry fails the case. So does an entry that is not used.
-- `calls` lists every operation that started, also `message`, `sleep` and `fail`. An operation that was skipped is not listed. Neither is one that a resumed run took from the record.
+- `calls` lists every operation that started, also those that the engine performs. An operation that was skipped is not listed. Neither is one that a resumed run took from the record.
 - A composed operation, such as `facts` or `package`, has one entry in `calls`. The calls of `host` that it makes are answered by entries of `world` and are not listed in `calls`.
 - An invocation of `sh` is an `exec` (operations.md, section 3.7). In `world` and in `calls` it is an entry of `exec`, with the `cmd` and the `env` of that section. A command line is the list of its words.
 - A `probe` also uses `exec` in `world` and `calls`. The engine accepts every exit code and computes `ok` (operations.md, section 3.8).
@@ -169,7 +170,9 @@ section 10, defines what `world` and `calls` hold in such a case. In a dry
 run `net.download` compares and fetches nothing (network.md, section 9.3):
 its entry in `world` has `dryRun: true` among its `args`, and its `result`
 has `changed` as `true`, `false`, or null if only the content of the URL can
-tell.
+tell. `random.string` with `path` has `dryRun: true` among its `args` too.
+Its `result` has `output` and `changed: false` for a file that exists, and
+only `changed: true` for a path where nothing is (operations.md, section 5.2).
 
 A case with `earlier` makes two runs: an earlier run, and a run that
 continues it from its record. resume.md, section 12, defines
@@ -211,10 +214,11 @@ requests to `W`. With the variable, the program works on no real machine:
   stream through `fs.open` is a request `call`.
 - Every time that passes in the run is a request `sleep`.
 - The value of every secret comes from a request `secret`.
+- Every line that a prompt reads is a request `terminal`.
 
-`message`, `sleep` and `fail` are performed by the program itself, as in
-every run. `local` is the machine of the program. It needs no `open` and no
-`close`.
+`message`, `sleep`, `fail`, and `random.string` without `path`, are performed
+by the program itself, as in every run. `local` is the machine of the
+program. It needs no `open` and no `close`.
 
 A message is one JSON object on one line, in UTF-8, followed by a line feed.
 Values are in the notation of values.md, section 16. A request has the key
@@ -229,6 +233,7 @@ request has one answer.
 | `close` | `machine` | An empty object |
 | `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
 | `secret` | `name` | `value`, the value from `secrets` of the case, or `{"$missing": true}` if the case gives none |
+| `terminal` | `secret`, `true` for `prompt.secret` | `line`, the next line of `terminal` of the case; or `none` with the value `true` if the case has no `terminal`. A request after the last line fails the case |
 
 The harness answers a `call` with the entry of `world` that the rules of the
 run stage choose, and an `open` by the description of the machine

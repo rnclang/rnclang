@@ -253,10 +253,10 @@ cases:
           when: install
 
           steps:
-              exec ["install"] as run
+              exec ["install"] as done
 
               values:
-                  version: trim(run.stdout)
+                  version: trim(done.stdout)
 
               message "Installed $version"
 
