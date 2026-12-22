@@ -10,7 +10,8 @@ them. An implementation can replace a module with its own code if the calls
 and the result stay the same.
 
 [language.md](../spec/language.md), section 13.16, says how an operation is a
-module.
+module. [std.md](../spec/std.md) specifies the operations of the standard
+packages.
 
 ## Layout
 

@@ -2618,7 +2618,7 @@ operations:
     timeout: 30m
 ```
 
-The composed operations of the prelude are modules of this kind. Their manifest is `std/prelude/package.yaml` in the repository of this specification, and the standard package `std/<name>` has its manifest in `std/<name>/` ([std/README.md](../std/README.md)). A package has a manifest of the same form, and its operations stand behind the alias of its import (section 13.2).
+The composed operations of the prelude are modules of this kind. Their manifest is `std/prelude/package.yaml` in the repository of this specification, and the standard package `std/<name>` has its manifest in `std/<name>/` ([std/README.md](../std/README.md)). [std.md](std.md) specifies the operations of the standard packages. A package has a manifest of the same form, and its operations stand behind the alias of its import (section 13.2).
 
 The module is the contract of the operation. No contract file is written:
 
