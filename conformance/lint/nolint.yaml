@@ -1,7 +1,8 @@
 # Lint directives (language.md, section 40.6): which advice an entry
 # matches, the paths of properties in every layout, unused entries, and the
 # errors of a directive. The rules of each case find advice at the
-# positions of reports (README.md, cases of the lint stage).
+# positions of reports (README.md, cases of the lint stage). The case
+# "exec.read gives readOnly" runs the registered rule suspicious-read-only.
 cases:
   - name: advice without a directive is reported
     source: |
@@ -73,7 +74,7 @@ cases:
       @nolint(suspicious-read-only)[readOnly]: "The fixture runs a recording stub"
       exec.read "git commit"
     rules:
-      suspicious-read-only: {reports: ["2:6"]}
+      suspicious-read-only: {}
     advice: []
   - name: the guard in the header is when
     source: |

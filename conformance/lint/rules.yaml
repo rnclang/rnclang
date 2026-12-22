@@ -460,3 +460,63 @@ cases:
       @nolint(missing-title): "The command says what the step does"
       exec "make test", title: "Test the application"
     advice: []
+
+  - name: read-only processes that run an action that changes a machine
+    source: |
+      exec.read "git commit --message 'Release'"
+      exec "systemctl restart web", readOnly: true
+      probe "rm -f /tmp/app.lock"
+      exec.read ["/usr/bin/kubectl", "delete", "job", "demo"]
+    rules:
+      suspicious-read-only: {}
+    advice:
+      - {rule: suspicious-read-only, at: "1:6"}
+      - {rule: suspicious-read-only, at: "2:41"}
+      - {rule: suspicious-read-only, at: "3:1"}
+      - {rule: suspicious-read-only, at: "4:6"}
+  - name: readOnly from defaults
+    source: |
+      defaults for exec:
+          readOnly: true
+
+      exec "git push"
+    rules:
+      suspicious-read-only: {}
+    advice:
+      - {rule: suspicious-read-only, at: "4:1"}
+  - name: read-only processes that only read
+    source: |
+      param action: string
+
+      exec.read "git status"
+      exec.read ["echo", "git commit"]
+      exec.read "kubectl apply --dry-run=client -f demo.yaml"
+      exec.read "git -C /srv/app commit"
+      exec.read "git $action"
+      probe "test -f /opt/app/ready"
+      exec "git commit --message 'Release'"
+    rules:
+      suspicious-read-only: {}
+    advice: []
+  - name: an entry keeps one owner quiet and not its neighbor
+    source: |
+      @nolint(suspicious-read-only)[readOnly]: "The test replaces systemctl with a recorder"
+      exec.read "systemctl restart web"
+      exec.read "systemctl restart db"
+    rules:
+      suspicious-read-only: {}
+    advice:
+      - {rule: suspicious-read-only, at: "3:6"}
+  - name: suspicious-read-only at the level off
+    source: |
+      exec.read "git commit"
+    rules:
+      suspicious-read-only: {level: "off"}
+    advice: []
+  - name: suspicious-read-only at the level error
+    source: |
+      exec.read "git commit"
+    rules:
+      suspicious-read-only: {level: error}
+    advice:
+      - {rule: suspicious-read-only, at: "1:6"}

@@ -758,6 +758,7 @@ The first rules:
 | `RCL7014` | An operation or an argument that its contract marks as deprecated | Check |
 | `RCL7015` | A process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`: every run performs it and reports a change | Check |
 | `RCL7016` | An entry of `@nolint` matches no advice of its rule (`unused-nolint`) | What its rule needs |
+| `RCL7017` | A process that is declared read-only runs a known action that changes a machine (`suspicious-read-only`) | Tree |
 
 `RCL7015` is about a step that says nothing about a second run. `creates`, `removes` and `when` can leave the process out. `changedWhen` cannot: the process runs every time, and with it the author says when the process changed something. The rule accepts it all the same. A program that finds out by itself whether there is work is common, and without `changedWhen` in the list each such step would need a `@nolint`. The rule `no-changed-when` of ansible-lint accepts `changed_when` for the same reason. Whether an operation is safe to try again is another question, and there `changedWhen` does not count ([spec-review.md](spec-review.md), section 5.7).
 

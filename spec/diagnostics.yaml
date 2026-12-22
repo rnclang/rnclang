@@ -785,3 +785,13 @@ RCL7016:
   title: An entry of @nolint matches no advice of its rule about its owner
   at: the symbol of the rule in the directive
   rule: unused-nolint
+
+RCL7017:
+  name: SuspiciousReadOnly
+  title: >-
+    A process that is declared read-only runs a known action that changes a
+    machine
+  at: >-
+    the value of readOnly, or the word read of exec.read; for probe and for
+    readOnly from defaults, the head of the invocation
+  rule: suspicious-read-only

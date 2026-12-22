@@ -543,6 +543,16 @@ def edit_diagnostics(text, read):
         "  title: An entry of @nolint matches no advice of its rule about its owner\n"
         "  at: the symbol of the rule in the directive\n"
         "  rule: unused-nolint\n"
+        "\n"
+        "GDX7017:\n"
+        "  name: SuspiciousReadOnly\n"
+        "  title: >-\n"
+        "    A process that is declared read-only runs a known action that changes a\n"
+        "    machine\n"
+        "  at: >-\n"
+        "    the value of readOnly, or the word read of exec.read; for probe and for\n"
+        "    readOnly from defaults, the head of the invocation\n"
+        "  rule: suspicious-read-only\n"
     )
     return text
 

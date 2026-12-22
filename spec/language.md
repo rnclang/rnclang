@@ -4920,8 +4920,26 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7013` | `camel-case` | Syntax | The name of a parameter, a value, a result, an import, a variable of `each`, a template or a handler has a `_` or starts with an uppercase letter, or the name of a type has a `_` or starts with a lowercase letter. The fields of a record type are left out, because they often follow the keys of a document | The declaration, or the step whose `as` or `each` gives the name |
 | `RCL7014` | `deprecated` | Check | An invocation names an operation, or binds an argument, that its contract marks with `deprecated: true` ([contracts/README.md](contracts/README.md)) | The invocation, or the argument |
 | `RCL7015` | `unconditional-process` | Check | A process that can change a machine, as for `RCL7001`, has no `creates`, no `removes`, no guard and no policy `changedWhen`, also not from `defaults`. Every run performs it and reports a change | The invocation |
+| `RCL7017` | `suspicious-read-only` | Syntax | A process that is declared read-only runs an action of the table below: the command of `exec` with `readOnly: true`, also through `exec.read` or from `defaults`, or the command of `probe` | `readOnly`, where the invocation gives it; otherwise the invocation |
 
 `RCL7015` is about a step that says nothing about a second run. `creates`, `removes` and a guard can leave the process out. `changedWhen` cannot: the process runs every time, and with it the author says when the process changed something. The rule accepts it all the same, because many programs find out by themselves whether there is work. Whether another try is safe is a different question, and there `changedWhen` does not count ([execution.md](execution.md), section 3.2).
+
+`RCL7017` tests the assertion of `readOnly` (section 39.11) against the command. The program is the first word of the command, or its last part if the word is a path. The action is the first word after the program that does not start with `-`, so an option with a separate value, as in `git -C /srv/app commit`, hides the action, and the rule reports nothing. The rule reads only words without an insertion: a program or an action with an insertion gets no advice. A command with a word `--dry-run` or `--simulate`, or a word that starts with `--dry-run=`, gets none either. A script of `sh` is left out, because a rule that reads the tree cannot tell its commands apart.
+
+| Program | Actions that change a machine |
+|---|---|
+| `git` | `add`, `am`, `apply`, `checkout`, `cherry-pick`, `clean`, `clone`, `commit`, `fetch`, `init`, `merge`, `mv`, `pull`, `push`, `rebase`, `reset`, `restore`, `revert`, `rm`, `switch` |
+| `systemctl` | `daemon-reload`, `disable`, `enable`, `isolate`, `kill`, `mask`, `poweroff`, `reboot`, `reenable`, `reload`, `reload-or-restart`, `restart`, `set-property`, `start`, `stop`, `try-restart`, `unmask` |
+| `apt`, `apt-get` | `autoremove`, `dist-upgrade`, `full-upgrade`, `install`, `purge`, `reinstall`, `remove`, `update`, `upgrade` |
+| `dnf`, `yum` | `autoremove`, `downgrade`, `erase`, `install`, `reinstall`, `remove`, `update`, `upgrade` |
+| `apk` | `add`, `del`, `fix`, `update`, `upgrade` |
+| `kubectl` | `annotate`, `apply`, `cordon`, `create`, `delete`, `drain`, `edit`, `label`, `patch`, `replace`, `scale`, `taint`, `uncordon` |
+| `docker` | `build`, `create`, `kill`, `pull`, `push`, `restart`, `rm`, `rmi`, `run`, `start`, `stop`, `tag` |
+| `chgrp`, `chmod`, `chown`, `cp`, `groupadd`, `groupdel`, `kill`, `ln`, `mkdir`, `mv`, `reboot`, `rm`, `rmdir`, `shutdown`, `touch`, `useradd`, `userdel`, `usermod` | Every action, also none |
+| `sed` | Every action, if a word starts with `-i` or is `--in-place` |
+| `curl` | Every action, if a word is `-o`, `-O`, `--output`, `-T` or `--upload-file`, or if `-X` or `--request` is followed by `POST`, `PUT`, `PATCH` or `DELETE` |
+
+The rule is a heuristic. Its advice does not make a command read-only or prove that it changes something, and it never runs the command. The advice names the program and the action, and no other word of the command, which can hold a sensitive value.
 
 ---
 
