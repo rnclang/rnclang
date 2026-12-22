@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a written or inferred type, an o
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, dry runs, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets. Later parts add the inventory, the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, dry runs, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts add the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
 
 ## Commands
 
@@ -36,7 +36,8 @@ A tool can have more commands and more options. This document does not define th
 
 - A scenario with an error of syntax or of the check is not built. The tool reports the errors and ends with the status 3.
 - Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
-- The options of `run` itself stand before the path: `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), and options of the tool that this document does not define.
+- The options of `run` itself stand before the path: `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), the options of a run over an inventory ([inventory.md](inventory.md), section 6), and options of the tool that this document does not define.
+- With `--inventory`, and without a parameter of the type `Inventory`, `run` runs the scenario once for each selected host, through the wrapper of [inventory.md](inventory.md), section 5.
 - The options of a program can also stand before the path, except `--help` and `--version`, which belong to the tool there. Before the path they mean the same as after it.
 
 A program that a tool builds from a scenario accepts the arguments that `run` accepts after the path.
@@ -195,6 +196,8 @@ The primary parameter can also be given as the positional argument. It can be gi
 
 Before `--`, an argument that starts with a hyphen is an option, unless it is the value of the option before it. An option that needs a value takes the next argument as its value, whatever it looks like: `--keep -3` gives -3. A positional argument that starts with a hyphen must stand after `--`. A single `-` is an ordinary value.
 
+A parameter of the type `Inventory` has no option: `--inventory` and `--limit` bind it ([inventory.md](inventory.md), section 4).
+
 There are no short options for parameters. An option that neither a parameter nor a program has is an error of the command line, with the status 2.
 
 ### Options of a program
@@ -210,9 +213,9 @@ A program has these options next to the options of its parameters. An option of 
 | `--verbose` | Shows the output of processes | Section "What a tool writes" |
 | `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret | [secrets.md](secrets.md), section 8 |
 | `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | Section "Dry run" |
-| `--inventory`, `--limit` | Name the hosts of a run | A later part |
-| `--forks` | How many hosts of an inventory run at the same time | A later part |
-| `--max-failures` | After how many failed hosts of an inventory no new host starts | A later part |
+| `--inventory`, `--limit` | Name the hosts of a run | [inventory.md](inventory.md), section 3 |
+| `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
+| `--max-failures` | After how many failed hosts of an inventory no new host starts | [inventory.md](inventory.md), section 6 |
 | `--run-handlers` | Makes every handler of the run count as notified | Section "Handlers that did not run" |
 | `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | A later part |
 
@@ -266,7 +269,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 | The help and the version | Standard output |
 | The reference from `doc` | Standard output, unless `-o` names a file |
 | The text of `message` | Standard error |
-| Progress: the steps with a title and their status, the handlers that did not run, and a summary at the end | Standard error |
+| Progress: the steps with a title and their status, the handlers that did not run, the hosts of an inventory by outcome ([inventory.md](inventory.md), section 7), and a summary at the end | Standard error |
 | The error of a run that failed, and every error of the command line, of the arguments and of the check | Standard error |
 | The output of processes | Nowhere, unless `--verbose` is given |
 

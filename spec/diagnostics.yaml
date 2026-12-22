@@ -313,6 +313,11 @@ RCL2210:
     the name of the second parameter; for the other causes, the name of the
     parameter
 
+RCL2211:
+  name: AmbiguousInventory
+  title: The entry scenario has a second parameter of the type Inventory
+  at: the name of the second parameter
+
 # ---------------------------------------------------------------------------
 # Checking: types
 

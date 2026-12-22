@@ -1,0 +1,167 @@
+# The inventory file and the selection of hosts (inventory.md, sections 2
+# to 4). Each case binds a parameter of the type Inventory.
+cases:
+  # Decoding
+  - name: hosts in the order of their names, with defaults and group values
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+
+        hosts:
+          web02: {address: 10.0.0.12, groups: [web], vars: {workers: 8}}
+          db01: {address: 10.0.0.21, port: 2222, user: admin, groups: [db], vars: {role: primary}}
+          web01: {address: 10.0.0.11, groups: [web, eu]}
+
+        groups:
+          eu: {vars: {region: eu-west, workers: 2}}
+          web: {vars: {workers: 4}}
+    argv: ["--inventory=hosts.yaml"]
+    args:
+      inventory:
+        hosts:
+          - {name: db01, address: 10.0.0.21, port: 2222, user: admin, groups: [db], vars: {role: primary}}
+          - {name: web01, address: 10.0.0.11, port: 22, user: deploy, groups: [eu, web], vars: {region: eu-west, workers: 4}}
+          - {name: web02, address: 10.0.0.12, port: 22, user: deploy, groups: [web], vars: {workers: 8}}
+  - name: a host without keys and without defaults
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web01: {}
+    argv: ["--inventory=hosts.yaml"]
+    args:
+      inventory:
+        hosts:
+          - {name: web01, port: 22, groups: [], vars: {}}
+  - name: an inventory file in JSON
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.json
+      text: |
+        {"hosts": {"web01": {"address": "10.0.0.11", "vars": {"workers": 4}}}}
+    argv: ["--inventory=hosts.json"]
+    args:
+      inventory:
+        hosts:
+          - {name: web01, address: 10.0.0.11, port: 22, groups: [], vars: {workers: 4}}
+
+  # Selection
+  - name: a group with an exclusion
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          db01: {groups: [db]}
+          web01: {groups: [web]}
+          web02: {groups: [web]}
+    argv: ["--inventory=hosts.yaml", "--limit=web,!web02"]
+    args:
+      inventory:
+        hosts:
+          - {name: web01, port: 22, groups: [web], vars: {}}
+  - name: an exclusion alone selects every other host
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          db01: {groups: [db]}
+          web01: {groups: [web]}
+          web02: {groups: [web]}
+    argv: ["--inventory=hosts.yaml", "--limit=!db"]
+    args:
+      inventory:
+        hosts:
+          - {name: web01, port: 22, groups: [web], vars: {}}
+          - {name: web02, port: 22, groups: [web], vars: {}}
+  - name: an exclusion wins over a selection
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          db01: {groups: [db]}
+          web01: {groups: [web]}
+    argv: ["--inventory=hosts.yaml", "--limit=!web01,web,db01"]
+    args:
+      inventory:
+        hosts:
+          - {name: db01, port: 22, groups: [db], vars: {}}
+
+  # Errors
+  - name: a number where a string is expected
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web01: {user: 1234}
+    argv: ["--inventory=hosts.yaml"]
+    status: 2
+  - name: a key that the file does not define
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web01: {adress: 10.0.0.11}
+    argv: ["--inventory=hosts.yaml"]
+    status: 2
+  - name: a port outside its range
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web01: {port: 70000}
+    argv: ["--inventory=hosts.yaml"]
+    status: 2
+  - name: a name of a host and of a group
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web: {groups: [web]}
+    argv: ["--inventory=hosts.yaml"]
+    status: 2
+  - name: a limit with a name that the file does not have
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web01: {groups: [web]}
+    argv: ["--inventory=hosts.yaml", "--limit=webs"]
+    status: 2
+  - name: a parameter of the type Inventory without an inventory
+    source: |
+      param inventory: Inventory
+    argv: []
+    status: 2
+  - name: an option of the wrapper for a parameter of the type Inventory
+    source: |
+      param inventory: Inventory
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web01: {}
+    argv: ["--inventory=hosts.yaml", "--forks=2"]
+    status: 2

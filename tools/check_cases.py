@@ -7,9 +7,9 @@ that it is one mapping with the key "cases", that the names of its cases
 are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
 For a run case it also checks the status, the keys of the entries of
-"world" and "calls", and the form of "options", "events" and "terminal".
-For a tool case it checks the form of "argv", "argsFile", "args" and
-"status". The files of std/ of a check or run case have paths of a
+"world" and "calls", and the form of "options", "events", "terminal" and
+"inventory". For a tool case it checks the form of "argv", "argsFile",
+"inventory", "args" and "status". The files of std/ of a check or run case have paths of a
 package below std/, and an error in one of them names it.
 
 Usage: check_cases.py [root]
@@ -39,7 +39,7 @@ STAGES = {
         "case": {
             "name", "source", "files", "std", "args", "world", "status", "output", "error",
             "calls", "cancelAt", "machines", "dryRun", "earlier", "unknown",
-            "secrets", "options", "events", "target", "terminal",
+            "secrets", "options", "events", "target", "terminal", "inventory",
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
@@ -52,7 +52,7 @@ STAGES = {
         "error": {"code", "at", "file"},
     },
     "tool": {
-        "case": {"name", "source", "argv", "argsFile", "args", "status"},
+        "case": {"name", "source", "argv", "argsFile", "inventory", "args", "status"},
         "error": set(),
     },
     "lint": {
@@ -210,7 +210,20 @@ def check_run(case, codes):
     terminal = case.get("terminal", [])
     if not isinstance(terminal, list) or not all(isinstance(line, str) for line in terminal):
         errors.append("terminal must be a list of strings")
+    if "inventory" in case:
+        errors += inventory_errors(case["inventory"], options if isinstance(options, list) else [])
     return errors
+
+
+def inventory_errors(file, arguments):
+    """Return the errors of the inventory file of a case: a name and a text,
+    and an option --inventory that names it (spec/inventory.md, section 9)."""
+    if (not isinstance(file, dict) or set(file) != {"name", "text"}
+            or not all(isinstance(value, str) for value in file.values())):
+        return ["inventory must have the texts name and text"]
+    if f"--inventory={file['name']}" not in arguments:
+        return [f"the options of the case must name the inventory with --inventory={file['name']}"]
+    return []
 
 
 def machine_errors(machines, codes):
@@ -290,6 +303,8 @@ def check_tool(case):
         if (not isinstance(file, dict) or set(file) != {"name", "text"}
                 or not all(isinstance(value, str) for value in file.values())):
             errors.append("argsFile must have the texts name and text")
+    if "inventory" in case:
+        errors += inventory_errors(case["inventory"], argv if isinstance(argv, list) else [])
     if ("args" in case) == ("status" in case):
         errors.append("a tool case has args or status")
     if "args" in case and not isinstance(case["args"], dict):

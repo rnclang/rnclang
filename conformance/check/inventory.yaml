@@ -1,0 +1,38 @@
+# The types Host and Inventory, and a parameter of the type Inventory
+# (inventory.md, sections 1 and 4).
+cases:
+  - name: Host and Inventory without an import
+    source: |
+      param hosts: list[Host]
+      param inventory: Inventory
+
+      output:
+          names: [h.name for h in inventory.hosts]
+          ports: [h.port for h in hosts]
+    ok: true
+  - name: a parameter of the type Inventory named inventory
+    source: |
+      param inventory: Inventory
+
+      message "$(len(inventory.hosts)) hosts":
+          when: len(inventory.hosts) > 0
+    ok: true
+  - name: a second parameter of the type Inventory
+    source: |
+      param all: Inventory
+      param web: Inventory
+    error: {code: RCL2211, at: "2:7"}
+  - name: a module with two parameters of the type Inventory
+    files:
+      main.rcl: |
+        import "./compare.rcl"
+
+        param inventory: Inventory
+
+        compare left: inventory, right: inventory
+      compare.rcl: |
+        param left: Inventory
+        param right: Inventory
+
+        message "$(len(left.hosts)) and $(len(right.hosts)) hosts"
+    ok: true

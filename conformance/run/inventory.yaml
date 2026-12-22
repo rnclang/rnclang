@@ -1,0 +1,516 @@
+# Runs over the hosts of an inventory (inventory.md). A case whose entry
+# scenario has no parameter of the type Inventory runs through the wrapper
+# of section 5; its calls hold the check and the run of each host.
+cases:
+  # A parameter of the type Inventory
+  - name: a scenario that loops over the selected hosts
+    source: |
+      param inventory: Inventory
+
+      secret key: string
+
+      group "Configure" as configured:
+          each: h in inventory.hosts
+
+          sessions:
+              remote: ssh
+                  host: h.address ?? h.name
+                  user: h.user ?? "deploy"
+                  identity: key
+
+          on: remote
+
+          steps:
+              file "/etc/app/name.conf", content: "name = $(h.name)\n"
+
+          output: h.name
+
+      output: configured.items
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          db1: {address: 10.0.0.21, user: admin, groups: [db]}
+          web1: {address: 10.0.0.11, groups: [web]}
+          web2: {address: 10.0.0.12, groups: [web]}
+    options: ["--inventory=hosts.yaml", "--limit=web"]
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "10.0.0.12", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: file
+        args: {path: "/etc/app/name.conf", content: "name = web1\n"}
+        result: {changed: true}
+      - machine: web2
+        operation: file
+        args: {path: "/etc/app/name.conf", content: "name = web2\n"}
+        result: {changed: false}
+    status: success
+    output: ["web1", "web2"]
+    calls:
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/app/name.conf", content: "name = web1\n"}
+      - close: web1
+      - open: web2
+      - machine: web2
+        operation: file
+        args: {path: "/etc/app/name.conf", content: "name = web2\n"}
+      - close: web2
+  - name: hosts from a program
+    source: |
+      exec ["./list-hosts"] as listed:
+          readOnly: true
+          output: json.decode[list[Host]](result.stdout)
+
+      message "configure $(host.name) at $(host.address ?? host.name):$(host.port)":
+          each: host in listed.output
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["./list-hosts"]}
+        result: {exitCode: 0, stdout: "[{\"name\": \"a\", \"address\": \"10.0.0.1\"}, {\"name\": \"b\", \"port\": 2222}]\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["./list-hosts"]}
+      - operation: message
+        args: {text: "configure a at 10.0.0.1:22"}
+      - operation: message
+        args: {text: "configure b at b:2222"}
+  - name: a host from a program that does not fit the type
+    source: |
+      exec ["./list-hosts"] as listed:
+          readOnly: true
+          output: json.decode[list[Host]](result.stdout)
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["./list-hosts"]}
+        result: {exitCode: 0, stdout: "[{\"address\": \"10.0.0.1\"}]", stderr: ""}
+    status: failed
+    error: {code: RCL6103, at: "3:13"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["./list-hosts"]}
+
+  # The wrapper
+  - name: one of three hosts cannot be reached and no host changes
+    source: |
+      file "/etc/motd", content: "managed\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {address: 10.0.0.11}
+          web2: {address: 10.0.0.12}
+          web3: {address: 10.0.0.13}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", port: 22, user: "deploy", agent: true}}
+      web2: {type: "ssh", settings: {host: "10.0.0.12", user: "deploy"}, open: [{failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+      web3: {type: "ssh", settings: {host: "10.0.0.13", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: failed
+    error: {code: RCL5301, at: "5:3", file: hosts.yaml}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web2
+      - wait: {"$duration": "1s"}
+      - open: web2
+      - wait: {"$duration": "3s"}
+      - open: web2
+      - open: web3
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web3
+  - name: with --max-failures 2 the two other hosts run
+    source: |
+      file "/etc/motd", content: "managed\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {address: 10.0.0.11}
+          web2: {address: 10.0.0.12}
+          web3: {address: 10.0.0.13}
+    options: ["--inventory=hosts.yaml", "--forks=1", "--max-failures=2"]
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "10.0.0.12", user: "deploy"}, open: [{failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+      web3: {type: "ssh", settings: {host: "10.0.0.13", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        result: {changed: true}
+      - machine: web3
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        result: {changed: false}
+    status: failed
+    error: {code: RCL5301, at: "5:3", file: hosts.yaml}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web2
+      - wait: {"$duration": "1s"}
+      - open: web2
+      - wait: {"$duration": "3s"}
+      - open: web2
+      - open: web3
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web3
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web1
+      - module: main.rcl
+        args: {}
+      - open: web3
+      - machine: web3
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web3
+  - name: a failure on a host starts no further host
+    source: |
+      exec ["deploy"]
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web1: {user: deploy}
+          web2: {user: deploy}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "web2", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: exec
+        args: {cmd: ["deploy"]}
+        result: {exitCode: 1, stdout: "", stderr: "failed\n"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web2
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web2
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - machine: web1
+        operation: exec
+        args: {cmd: ["deploy"]}
+      - close: web1
+  - name: a limit with a group and an exclusion
+    source: |
+      file "/etc/motd" as motd, content: "managed\n"
+
+      output: motd.changed
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          db1: {groups: [db]}
+          web1: {groups: [web]}
+          web2: {groups: [web]}
+    options: ["--inventory=hosts.yaml", "--limit=web,!web2"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        result: {changed: true}
+    status: success
+    output: {web1: true}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web1
+  - name: a parameter from the values of a host and of its group
+    source: |
+      param workers: int
+
+      file "/etc/app.conf", content: "workers = $workers\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {groups: [web]}
+          web2: {groups: [web], vars: {workers: 8}}
+        groups:
+          web: {vars: {workers: 4}}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "web2", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/app.conf", content: "workers = 4\n"}
+        result: {changed: true}
+      - machine: web2
+        operation: file
+        args: {path: "/etc/app.conf", content: "workers = 8\n"}
+        result: {changed: true}
+    status: success
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web2
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web2
+      - module: main.rcl
+        args: {workers: 4}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/app.conf", content: "workers = 4\n"}
+      - close: web1
+      - module: main.rcl
+        args: {workers: 8}
+      - open: web2
+      - machine: web2
+        operation: file
+        args: {path: "/etc/app.conf", content: "workers = 8\n"}
+      - close: web2
+  - name: an option wins over the values of a host
+    source: |
+      param workers: int
+
+      file "/etc/app.conf", content: "workers = $workers\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {vars: {workers: 8}}
+    options: ["--inventory=hosts.yaml", "--workers=2"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/app.conf", content: "workers = 2\n"}
+        result: {changed: true}
+    status: success
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - module: main.rcl
+        args: {workers: 2}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/app.conf", content: "workers = 2\n"}
+      - close: web1
+  - name: a value of vars that does not fit is found before the first step
+    source: |
+      param release: string
+
+      file "/etc/app/release", content: "$release\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {vars: {release: "1.20"}}
+          web2: {vars: {release: 1.20}}
+          web3: {vars: {release: "1.20"}}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+      web3: {type: "ssh", settings: {host: "web3", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: failed
+    error: {code: RCL6103, at: "5:26", file: hosts.yaml}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web3
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web3
+  - name: a parameter of the type Host receives the host
+    source: |
+      param host: Host
+
+      file "/etc/hostname", content: "$(host.name)\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {address: 10.0.0.11}
+    options: ["--inventory=hosts.yaml"]
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/hostname", content: "web1\n"}
+        result: {changed: true}
+    status: success
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - module: main.rcl
+        args: {host: {name: "web1", address: "10.0.0.11", port: 22, user: "deploy", groups: [], vars: {}}}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/hostname", content: "web1\n"}
+      - close: web1
+  - name: with --become every host works through sudo
+    source: |
+      exec "systemctl restart nginx"
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          web1: {address: 10.0.0.11, user: admin}
+    options: ["--inventory=hosts.yaml", "--become"]
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "admin"}}
+      web1-root: {type: "sudo", via: "web1", settings: {user: "root"}}
+    world:
+      - machine: web1-root
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1-root
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - open: web1
+      - open: web1-root
+      - machine: web1-root
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1-root
+      - close: web1
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - open: web1-root
+      - machine: web1-root
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "nginx"]}
+      - close: web1-root
+      - close: web1
