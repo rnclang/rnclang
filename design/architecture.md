@@ -506,6 +506,7 @@ A group, a hook, a case of a `match` step, a handler and a module hold sequences
 | Where a step names a sequence | In its list of properties. A row of `rcl_prop` holds a function, a sequence, or both |
 | A handler | A row of its sequence. `notify` names it by the address of the sequence table of the handler |
 | A module | A table, `rcl_module`. A step of the kind `invocation` names it in the place of an operation |
+| Parameters | The rows of `rcl_param` stand in the order of the declarations, and a row names the parameters that its default reads. The engine evaluates a default after those of them that are not bound |
 | Frames | One for each run of a sequence, with the names that the sequence binds. One of three slots for each execution of a step, with the names of `each` and with `result`. Every expression of a step receives the frame of the step |
 | `abi.json` | The new tables, kinds and keys. `results`, the layouts of the results that belong to no operation. `step_frame`, the slots of the frame of a step |
 | Functions | None is added |

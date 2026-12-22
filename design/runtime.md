@@ -581,6 +581,7 @@ struct rcl_module {
     uintptr_t param_count;               /* optional */
     const struct rcl_seq *seq;           /* the steps, the handlers and the output of its scenario */
     uintptr_t operation;                 /* optional: 1 for an operation that is a module */
+    rcl_thunk *timeout;                  /* optional: the default deadline of such an operation */
 };
 
 /* Changed: `thunk` is optional now, and `seq` is new. */
@@ -605,6 +606,26 @@ struct rcl_step {
     const struct rcl_module *module;     /* optional */
 };
 
+/* Changed: `reads` and `read_count` are new, and five fields are optional now. */
+struct rcl_param {
+    const uint8_t *name;
+    uintptr_t name_len;
+    const uint8_t *option;               /* optional now */
+    uintptr_t option_len;                /* optional now */
+    const struct rcl_type *type_ref;     /* optional now */
+    const uint8_t *ty;                   /* optional now */
+    uintptr_t ty_len;                    /* optional now */
+    const uint8_t *default_text;         /* optional */
+    uintptr_t default_len;               /* optional */
+    const uint8_t *doc;                  /* optional */
+    uintptr_t doc_len;                   /* optional */
+    uintptr_t primary;
+    uintptr_t slot;
+    rcl_thunk *default_;                 /* optional. The field is named `default` */
+    const uintptr_t *reads;              /* optional: the parameters that the default reads */
+    uintptr_t read_count;                /* optional */
+};
+
 /* Changed: the handlers of the entry scenario are new. */
 struct rcl_program {
     const struct rcl_position *positions;
@@ -622,10 +643,12 @@ struct rcl_program {
 
 - The entry scenario stays inline in `rcl_program`. With the two new fields it holds what an `rcl_seq` holds, and the loader reads both into one structure. The entry of rnclang/runtime#131 takes program tables, so the table keeps its fields.
 - `rcl_position` and `rcl_arg` do not change. An argument of a module invocation is an `rcl_arg` row with the name of the parameter.
-- `rcl_param` keeps its fields. `option`, `option_len`, `type_ref`, `ty` and `ty_len` become optional: only the command line reads them, so the generator leaves them zero in a module that is not an entry scenario.
+- In `rcl_param`, `option`, `option_len`, `type_ref`, `ty` and `ty_len` become optional: only the command line reads them, so the generator leaves them zero in a module that is not an entry scenario.
+- The rows of a table of parameters stand in the order of the declarations, in `rcl_program` and in `rcl_module`. `reads` lists the parameters whose values the default of a row reads, as indexes into the same table. The defaults are evaluated in the order of the declarations, each after the parameters that it reads ([language.md](../spec/language.md), section 13.14). Which parameters are bound is a fact of the run, so no order of the table can stand for this rule: the engine evaluates the default of a row after the defaults of the rows in `reads` that are not bound. The checker has refused a cycle.
+- `timeout` of `rcl_module` is a function that gives a duration: the key `timeout` of the manifest. It reads no variable. Without it, an operation that is a module has the default of 10 minutes that a contract without the key has. A duration is a value and not a word, because nanoseconds do not fit a word of 32 bits.
 - The generator writes one `rcl_seq` for each sequence of the source and one for each module. A module that is invoked in ten places is one table.
 - It writes one `rcl_module` for each pair of a module and a name: the head of the invocation, such as `retention`, or the name of an operation of a manifest, such as `package`. Two aliases of one module are two `rcl_module` tables with the same `params` and `seq`.
-- The address of an `rcl_seq` is the name of its sequence: the engine loads a sequence once by it, and `notify` names a handler by it. The generator therefore writes these tables as constants with a significant address, without `unnamed_addr`, so that the link never merges two of them.
+- The address of an `rcl_seq` is the name of its sequence: the engine loads a sequence once by it, and `notify` names a handler by it. The generator therefore writes these tables as constants with a significant address, without `unnamed_addr`, so that the optimizer never merges two of them, and the arguments of a pack do not ask the linker to fold equal data.
 
 **The kinds of a step.** `group` and `match` are new. `abi.json` gives the numbers.
 
@@ -681,7 +704,7 @@ The slots of the frame of a step:
 | 2 | `result` | The name `result` of the step |
 
 - The first two slots are those of the child frame of `rcl_collect`. The engine sets both for every iteration, also when the source binds one name.
-- `result` is Missing at first. For `failedWhen`, `changedWhen` and `output` it is the result of the try, without an output. In the hooks it is the result as it will be published. For a module invocation, `output` of the invocation reads the output of the module in it.
+- `result` is Missing at first. For `failedWhen`, `changedWhen` and `output` it is the result of the try. Its field `output` is what the body gave: the output of the contract or of the module, or Missing. `output` of the invocation replaces it. In the hooks, `result` is the result as it will be published.
 - The names of `each` and `result` get no slot of a sequence.
 
 Which frame a function receives:
@@ -694,6 +717,7 @@ Which frame a function receives:
 - `rcl_frame_get` and `rcl_frame_arg` do not change. A variable is a depth and a slot, and the depth counts frames outward from the frame that the function received ([architecture.md](architecture.md), section 5.3).
 - The generator gives every name that a sequence binds a slot of the frame of that sequence. It keeps a stack of frames while it walks the plan, and the depth of a name is its distance on that stack.
 - `slot` of a step names a slot of the frame of the sequence, for the name after `as`. The engine writes it when the step has ended. For a repeated step it is the result of the whole step. A step that reads `result` and has no name after `as` needs no slot there.
+- A hook stands in the frame of its step, not in the frame of the steps of a group. A hook of a group reads `result` and the names around the group, and the names that the group binds stay private to it ([execution.md](../spec/execution.md), section 1).
 - A frame is written only by the thread that made it, and it does not change while another thread can read it (section 13.7). A frame of a step is one small allocation for each execution.
 
 An example:
@@ -840,7 +864,7 @@ the step       rcl_step    kind invocation, module mod.retention, slot of cleanu
 
 - `forward` becomes arguments: one row for each parameter that it can bind. A function that gives Missing leaves its parameter unbound, and the default applies ([language.md](../spec/language.md), section 18.7).
 - A conversion that a marker of a parameter asks for is part of the function of the argument. The engine converts nothing.
-- For an operation that is a module, `name` is the name of the operation and `operation` is 1. The step always has `policy.timeout`: the generator writes the deadline of the manifest, or 10 minutes, where the source gives none. So the table needs no field for it.
+- For an operation that is a module, `name` is the name of the operation, `operation` is 1, and `timeout` is the function of the deadline of the manifest, if the manifest gives one.
 
 ### 13.5. Handlers
 
@@ -868,15 +892,16 @@ The guard, the title, the policies, the output of the invocation, the hooks, `no
 **A module invocation** follows [language.md](../spec/language.md), section 13.14:
 
 1. The arguments are evaluated in the frame of the step, in the order of the rows. The loader has matched each name with a parameter.
-2. The engine makes the frame of the module and writes the bound arguments into the slots of their parameters. Then it evaluates the defaults of the other parameters, in the order of the table, with that frame. `rcl_frame_arg` still gives Missing for such a parameter.
+2. The engine makes the frame of the module and writes the bound arguments into the slots of their parameters. Then it evaluates the defaults of the other parameters with that frame, in the order of the table, each after the rows of its `reads` that are not bound (section 13.2). `rcl_frame_arg` still gives Missing for such a parameter.
 3. The steps of the sequence run, then its handlers, then its output.
 4. `output` of the invocation is evaluated in the frame of the step.
 
-A run of a sequence returns what the result of its owner needs: the aggregate of `changed` over every operation that ran inside, also in hooks and handlers; whether one of them has another outcome than `notStarted`; and its output or its failure.
+A run of a sequence returns what the result of its owner needs: the aggregate of `changed` over every operation that ran inside, also in hooks and handlers; its output or its failure; and what `outcome` of the owner needs by section 13.14 of language.md. That is whether a step inside has another outcome than `notStarted`, and the outcome of the failure. A group and a module invocation are such steps, with the outcome of their own results, and an output that cannot be evaluated is a failure with the outcome `completed`.
 
-**An operation that is a module** ([language.md](../spec/language.md), section 13.16) differs in four points, all of them behind the flag `operation`:
+**An operation that is a module** ([language.md](../spec/language.md), section 13.16) differs in five points, all of them behind the flag `operation`:
 
-- It reports as one step. The control of its sequence is quiet (section 13.8): no step inside reports an event, and no operation inside has a default deadline.
+- It reports as one step. The control of its sequence is quiet (section 13.8): no step inside reports an event, and no invocation inside has a default deadline, neither that of a contract nor `timeout` of a module table. Only a `policy.timeout` that the module writes gives a step inside a deadline.
+- Its default deadline is `timeout` of its table, or 10 minutes. `policy.timeout` of the step replaces it.
 - It has tries, as an operation has. The arguments and the defaults are bound once, and every try runs the sequence in a new frame with the same values.
 - Its failure has the position of the invocation. The position inside the module is a detail of the message.
 - A failure that the operation `fail` made keeps its code and a mark when it leaves the module. The mark is why such an operation is not tried again ([execution.md](../spec/execution.md), section 3.2). `fail` itself is rnclang/runtime#132.
@@ -889,7 +914,7 @@ A run of a sequence returns what the result of its owner needs: the aggregate of
 
 1. The engine makes a frame of the step and evaluates `each`, `concurrency` and `maxFailures` with it. Its three slots are Missing. So these functions receive what every property receives, and the names around the step are at depth 1.
 2. For every element, in the order of a list or in ascending order of the keys of a map, it makes a frame of the step, sets `first` and `element`, and performs one execution with that frame, starting with the guard.
-3. The thread of the sequence collects the results of the iterations, builds the result of the layout `repeated`, and writes it to `slot`.
+3. The thread that performs the step collects the results of the iterations and builds the result of the layout `repeated`. It is published like the result of every step: by the thread of the sequence, and for a step of a batch when the batch has ended.
 
 **Workers.** With `concurrency` above 1, iterations run on worker threads (section 7).
 
@@ -900,7 +925,7 @@ A run of a sequence returns what the result of its owner needs: the aggregate of
 
 **The steps of a group at the same time** ([execution.md](../spec/execution.md), section 6.1). A batch is the rows of the sequence between two `value` rows, or between such a row and an end of the table. The workers each perform one step of the batch. When the batch has ended, the thread of the group writes the results to their slots, in the order of the source, and evaluates the `value` rows that follow. No step of a batch reads the result of another, so nothing is lost by the wait. A group without `each` evaluates `concurrency` and `maxFailures` with the frame of its step, after its policies.
 
-What threads share: the frames around them, which do not change; the list of notified handlers and the event sink, each behind a lock; the cancellation; and the clock. The scripted clock of rnclang/runtime#23 moves when nothing in the run can go on, so the clock is told when a worker starts and ends and when a thread waits for workers.
+What threads share: the frames around them, which do not change; the list of notified handlers and the event sink, each behind a lock; the cancellation; the clock; and the machines. A machine orders its own calls where it must: the world protocol takes one request at a time. The scripted clock of rnclang/runtime#23 moves when nothing in the run can go on, so the clock is told when a worker starts and ends and when a thread waits for workers.
 
 ### 13.8. Deadlines and cancellation
 
@@ -917,12 +942,13 @@ The run has one more object, the cancellation: a state (running, canceled at a m
 
 A control is stopped when the run is canceled or one of its deadlines has passed.
 
-1. A step, an iteration and a try start only under a control that is not stopped.
+1. A step, an iteration and a try start only under a control that is not stopped. A sequence whose next step cannot start fails at that step, with the code of rule 3. This is the rule of [execution.md](../spec/execution.md), section 8, for a cancellation. Section 3.5 of it names no position for a deadline that passes while nothing runs, and the engine uses the same rule there, as the Go engine did.
 2. A try runs until the earliest of its own deadline and the deadlines of its control. The call of the machine and the wait between two tries observe that moment and the cancellation.
 3. What a stop ends fails with `RCL5004` for a cancellation and with `RCL5003` for a deadline. The cancellation wins if both hold. An execution does not tolerate such a failure and does not try again, whatever its policies say, because the stop belongs to its control.
 4. The group or the invocation that owns the deadline is not under it: its own control is not stopped. It fails with `RCL5003` as with a failure of its own, and its `allowFail` can cover it.
 5. The failure travels outward like every failure, and each execution on the way runs its hooks. An execution whose control is stopped runs them under a cleanup control: the stop that happened no longer counts, and `cleanup` is the moment of the stop plus the limit, 30 seconds unless the engine is set otherwise. Deadlines that have not passed still count. When `cleanup` passes, the hook step that runs is ended with `RCL5004`, and no hook step starts.
 6. A cancellation ends every operation that runs, also one in a hook that started before it. It does not end the cleanup that it started itself. A second request aborts: it ends every cleanup at once.
+7. A cleanup control is a control like every other. A cancellation that comes after it started, and a deadline of it that passes later, stop it. Rules 1 to 3 then hold: the hook step that runs is ended and ends its hook, and a hook that starts after that runs under a new cleanup control. Its `cleanup` is the earlier of the old moment and the new one, so a second stop never gives a cleanup more time.
 
 So a cancellation reaches a nested sequence in two ways. Every start asks the control, and every blocking call is in the list of the cancellation. No function of a generated module takes part: an expression does not block, and it has no test of its own.
 
@@ -945,7 +971,7 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 - A `match` step reports no event, and neither does a repeated step as a whole. Its iterations report their own. A step inside an operation that is a module reports none.
 - An event passes through one lock. One thread performs an execution, so the events of an execution are in order.
 - A step inside an iteration does not name the iteration: events.md has no field for it. The conformance harness compares the calls of steps that ran at the same time as interleaved sequences and needs none.
-- The error of a run lists the module invocations that the failure left, from the innermost outward. Each invocation of a module that is not an operation adds its `pos` on the way.
+- The error of a run lists the module invocations that the failure left, from the innermost outward. An invocation of a module that is not an operation adds its `pos` to a failure that comes out of the module: of a default, a step, a handler or the output of the module. A failure of the guard, the title, a policy or an argument stands in the file of the caller and gets no entry.
 - A pending handler is reported with `name` and `pos` of its `rcl_handler` row.
 
 ### 13.10. What changes in interface 1
@@ -956,6 +982,7 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 | `rcl_prop` has `seq`, and its `thunk` is optional | None. A generator builds a row by the names of its fields and leaves an optional field that it does not know zero ([architecture.md](architecture.md), section 5.6) |
 | `rcl_step` has `module`, and `rcl_program` has `handlers` and `handler_count` | None, for the same reason |
 | Five fields of `rcl_param` are optional | None |
+| `rcl_param` has `reads` and `read_count`, and its rows stand in the order of the declarations | None for the layout. With no `reads`, the defaults are evaluated in the order of the table, as before. That order is wrong for some sets of bound parameters, for the entry scenario too: the evaluate case "defaults in the order of their declaration" needs `reads` |
 | The new tables, kinds, keys, `results` and `step_frame` | None |
 
 - The break is the price of one rule. With it, `result` and the names of `each` are found in the same way in an operation, a group, an iteration and a hook, and no frame is written by two threads.
@@ -975,7 +1002,9 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 | `notify` by a depth and an index | A row with two numbers that fit no field, and arithmetic in the generator that only a run can test. An address is checked by the loader |
 | Handlers as properties of the step that owns the scope | The entry scenario and a module have no such step. A handler belongs to a sequence |
 | A kind of step for a module invocation, or for an operation that is a module | The execution is the same. Only the body differs, and the body is one word of the step |
-| A deadline field in `rcl_module` | The deadline is a property that the step can already have. A duration in nanoseconds also does not fit a word of 32 bits |
+| The default deadline of an operation that is a module as a `policy.timeout` that the generator writes | Inside another such operation the default must not count, and a policy that the module wrote must. The engine could not tell the two apart |
+| That deadline as a word of `rcl_module` | A duration in nanoseconds does not fit a word of 32 bits |
+| The rows of `rcl_param` in the order in which the defaults are evaluated, as before | The order depends on which parameters are bound, and `forward` and a Missing argument decide that during the run |
 | A pointer to an `rcl_module` in the place of the fields of `rcl_program` | It breaks the table for no gain: the loader reads both forms into one structure |
 | A sequence as a generated function that calls the engine for each step | The order of the steps, the failure paths, the hooks and the cancellation would be IR text. In tables they are one function of the engine, which a unit test drives with tables built by hand ([architecture.md](architecture.md), section 4.2) |
 | A lock for each frame or slot | Not needed when a frame has one writer |
@@ -995,13 +1024,14 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 
 **rnclang/runtime#18: hooks, groups, selection, handlers, modules**
 
-- Add `rcl_seq`, `rcl_handler` and `rcl_module`; `seq` in `rcl_prop`, `module` in `rcl_step`, `handlers` and `handler_count` in `rcl_program`; the optional marks of `rcl_param`.
+- Add `rcl_seq`, `rcl_handler` and `rcl_module`; `seq` in `rcl_prop`, `module` in `rcl_step`, `handlers` and `handler_count` in `rcl_program`; `reads`, `read_count` and the optional marks of `rcl_param`.
+- Evaluate the defaults of parameters by `reads`, for the entry scenario and for a module.
 - Add the kinds `group` and `match`, the keys `steps`, `on failure`, `always`, `subject`, `case`, `else` and `notify`, and `results.sequence` and `step_frame` in `abi.json`. Update `docs/abi.md`, the generated contract and `abi-test`.
 - Load every sequence and every module once, by its address. Refuse the tables that section 13.2 lists. Resolve `notify`.
 - Make a frame for each run of a sequence and for each execution of a step. Move `result` to the frame of the step, and update the hand-written module `abi.ll` and the tests that read `result`.
 - Turn the function of one execution into one function with three bodies. Add the hooks and the `match` step.
 - Run the handlers: the list, its order, once for a run of the sequence, `--run-handlers`, the pending events.
-- Invoke modules: the binding, the defaults, the frame without a frame around it, the result, the invocations in the error of a run, and the four points of an operation that is a module.
+- Invoke modules: the binding, the defaults, the frame without a frame around it, the result, the invocations in the error of a run, and the five points of an operation that is a module.
 - Pass the control: `depth`, `quiet`, `deadlines`, and the cleanup after a deadline. Take the depth of an event from it.
 - Test each of these with tables that a test builds by hand, among them a step in a group that notifies a handler of the file.
 
@@ -1024,8 +1054,9 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 
 - Read the tables by the names of their fields, and the kinds, the keys, `results` and `step_frame` from `abi.json`. A name that the pack does not know is an error of the build.
 - Give every name a slot of the frame of its sequence. Keep the stack of frames of section 13.3 while walking the plan, and take every depth from it.
-- Write one `rcl_seq` for each sequence and each module, and one `rcl_module` for each pair of a module and a name. Keep the entry scenario in `rcl_program`.
+- Write one `rcl_seq` for each sequence and each module, without `unnamed_addr`, and one `rcl_module` for each pair of a module and a name. Keep the entry scenario in `rcl_program`.
+- Write the parameters in the order of their declarations, with `reads`.
 - Write the rows of section 13.4 for a group, a hook, a `match` step, a handler, a repeated step and a module invocation.
-- Lower `forward` and the markers of parameters into the functions of arguments. Write `policy.timeout` on every invocation of an operation that is a module.
+- Lower `forward` and the markers of parameters into the functions of arguments. Write `timeout` of the manifest into the table of an operation that is a module.
 - Read the fields of a result by the index that `abi.json` gives: `result` of the operation, `results.sequence` or `results.repeated`.
 - Pin the pack of rnclang/runtime#20, and add the example with a module, a repeated group and a handler.
