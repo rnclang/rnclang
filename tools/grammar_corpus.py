@@ -52,36 +52,55 @@ are reduced, so that a broken grammar still fails fast.
 The limits of the profile are the length of an input, --max-tokens, and
 the number of inputs of a root, --max-cases, in the order above. Inputs
 with the same tokens and spellings count once. An input that a limit drops
-is truncated coverage, and the report and the corpus say how much.
+is truncated coverage, and the report says how much.
 
-The corpus is JSON with these keys: "version" (1), "grammar" (its path and
-SHA-256), "profile" (the limits), "coverage" (for each root: the lowered
-rules, those covered, the uncovered ones and the truncated inputs), and
-"cases", a list of objects with "id", "root", "kind", "source" (the text,
-or null if the tokens have no text), "tokens" (the terminal names),
-"result" and "readings" (1 for valid, 2 for ambiguous, 0 otherwise).
+The texts of the inputs and their reference results are committed as
+conformance/grammar/corpus.json, so that a compiler compares its parser
+with them without these tools. conformance/README.md defines the format.
+The reference result belongs to the text, not to the derivation: the
+review of the text as a file, or as a template file for Expr, gives
+"accept" with the shape of its reading, or "reject" with the code and
+position of the first error where the review computes them. The shape
+lists, for every node of a named production that spans two tokens or
+more, the offsets of its first and last token; NL, IN, OUT and EOF do
+not count, and neither do the node of the whole input and the nodes of
+an insertion in a string. An input
+without text is left out, and the inputs are sorted by root and text.
+--write writes the file. A run with the default limits compares the
+file with the inputs and results that the grammar gives and fails if
+they differ.
 
-Usage: grammar_corpus.py [--corpus FILE] [--report FILE] [--max-tokens N]
+Usage: grammar_corpus.py [--write] [--report FILE] [--max-tokens N]
                          [--max-cases N] [--replay ID] [root]
        grammar_corpus.py --self-test
 
-The exit status is 0 when no input is ambiguous or rejected, and 1
-otherwise.
+The exit status is 0 when no input is ambiguous or rejected and the
+committed corpus is up to date, and 1 otherwise.
 """
 
 import argparse
+import difflib
 import hashlib
 import heapq
 import json
+import re
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
 from ebnf_check import Parser as EBNFParser, tokenize as ebnf_tokens
 from grammar_conflicts import Terminals
-from grammar_review import Grammar, ScanError, review, scan, scan_template
+from grammar_review import (Chart, Grammar, ScanError, grammar_diagnostic, review, scan, scan_template,
+                            tree_nodes)
 
 ROOTS = ("File", "Expr")
+# The committed corpus, from the root of the repository.
+CORPUS = Path("conformance") / "grammar" / "corpus.json"
+FORMAT = 2
+# The tokens that a shape does not count: they stand between lines.
+LAYOUT = {"NL", "IN", "OUT", "EOF"}
+SOURCE_RULE = re.compile(r"^(\d+:\d+): source rule ")
 MAX_TOKENS = 40
 MAX_CASES = 6000
 # The most failures that are reduced; the others are shown as they are.
@@ -490,15 +509,79 @@ def report(grammar, text, cases, coverage, digest, failures, max_tokens, max_cas
     return "\n".join(out) + "\n"
 
 
-def corpus_json(cases, coverage, digest, max_tokens, max_cases):
-    data = {"version": 1, "grammar": {"path": "spec/grammar.ebnf", "sha256": digest},
-            "profile": {"depth": 2, "maxTokens": max_tokens, "maxCases": max_cases},
-            "coverage": coverage,
-            "cases": [{"id": c["id"], "root": c["root"], "kind": c["kind"], "source": c["source"],
-                       "tokens": c["tokens"], "result": c["result"],
-                       "readings": {"valid": 1, "ambiguous": 2}.get(c["result"], 0)}
-                      for c in cases]}
-    return json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+def shape(grammar, text, root):
+    """The shape of the reading of a text that the review accepts: the
+    sorted pairs of offsets of the first and last token of every node of a
+    named production with two tokens or more, but the whole input."""
+    tokens = scan_template(text)[-1] if root == "Expr" else scan(text)[0]
+    starts = [0]
+    for line in text.split("\n"):
+        starts.append(starts[-1] + len(line) + 1)
+    offsets = [None if t.kind in LAYOUT else starts[t.line - 1] + t.column - 1 for t in tokens]
+    every = [o for o in offsets if o is not None]
+    spans = set()
+    for _, first, last in tree_nodes(Chart(grammar, tokens, root), set(grammar.definitions)):
+        inside = [o for o in offsets[first:last] if o is not None]
+        if len(inside) >= 2:
+            spans.add((inside[0], inside[-1]))
+    if every:
+        spans.discard((every[0], every[-1]))
+    return [list(span) for span in sorted(spans)]
+
+
+def reference(grammar, text, root):
+    """The reference result of a text: accept with its shape, or reject
+    with the code and position of the first error where the review
+    computes them. None if the text has two readings."""
+    parses, messages = review(grammar, text, "template" if root == "Expr" else "file")
+    if parses == 1:
+        return {"result": "accept", "shape": shape(grammar, text, root)}
+    if parses == 2:
+        return None
+    out = {"result": "reject"}
+    # The scanner gives no code, and a token before its position can fail
+    # first (language.md, section 33.13).
+    message = messages[0] if messages else ""
+    found = SOURCE_RULE.match(message)
+    if found:
+        # Rules 6, 14 and 15 of section 33.14 report RCL1101.
+        out["error"] = {"code": "RCL1101", "at": found.group(1)}
+    elif not message.startswith("scanner:"):
+        diagnostic = grammar_diagnostic(message)
+        if diagnostic:
+            out["error"] = {"code": diagnostic[0], "at": diagnostic[1]}
+    return out
+
+
+def corpus_text(grammar, cases, digest, max_tokens=MAX_TOKENS, max_cases=MAX_CASES):
+    """The committed corpus: the texts of the inputs with their reference
+    results, one input a line, sorted by root and text."""
+    found = {}
+    for case in cases:
+        if case["source"] is not None and (case["root"], case["source"]) not in found:
+            result = reference(grammar, case["source"], case["root"])
+            if result is None:
+                raise ValueError(f"{case['id']} has two readings")
+            found[(case["root"], case["source"])] = {"root": case["root"], "source": case["source"]} | result
+    lines = [json.dumps(found[key], ensure_ascii=False) for key in sorted(found)]
+    head = {"version": FORMAT, "grammar": {"path": "spec/grammar.ebnf", "sha256": digest},
+            "profile": {"depth": 2, "maxTokens": max_tokens, "maxCases": max_cases}}
+    out = ["{"] + [f" {json.dumps(key)}: {json.dumps(value)}," for key, value in head.items()]
+    out += [' "cases": ['] + [f"  {line}," for line in lines[:-1]] + [f"  {line}" for line in lines[-1:]]
+    return "\n".join(out + [" ]", "}"]) + "\n"
+
+
+def stale(path, text):
+    """The lines of a diff if the file at path is not text, or None."""
+    try:
+        committed = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return [f"{CORPUS} is missing"]
+    if committed == text:
+        return None
+    diff = difflib.unified_diff(committed.splitlines(), text.splitlines(), f"{CORPUS} (committed)",
+                                f"{CORPUS} (generated)", n=0, lineterm="")
+    return list(diff)
 
 
 # ---------------------------------------------------------------------------
@@ -509,11 +592,37 @@ PLAIN = ('File = Item* EOF\nItem = "a" Word NL | "b" ":" NL IN Part* OUT | "c" "
          'Part = "p" NL\nWord = ID\nExpr = ID ("+" ID)*\n' + SCANNER)
 
 
+NESTED = 'File = "a" Expr NL EOF\nExpr = Product ("+" Product)*\nProduct = ID ("*" ID)*\n' + SCANNER
+
+
 def self_test():
     errors = []
-    first = corpus_json(*run(PLAIN)[1:3], "x", MAX_TOKENS, MAX_CASES)
-    if first != corpus_json(*run(PLAIN)[1:3], "x", MAX_TOKENS, MAX_CASES):
+    first = corpus_text(*run(PLAIN)[:2], "x")
+    if first != corpus_text(*run(PLAIN)[:2], "x"):
         errors.append("self-test: two corpora of one grammar differ")
+    keys = [(case["root"], case["source"]) for case in
+            (json.loads(line.strip().rstrip(",")) for line in first.splitlines() if line.startswith("  {"))]
+    if not keys or keys != sorted(set(keys)) or len(json.loads(first)["cases"]) != len(keys):
+        errors.append("self-test: the corpus is not one input a line, sorted by root and text")
+    nested = Grammar(NESTED)
+    # x at 2, + at 4, x at 6, * at 8 and x at 10: the product is a node.
+    for text, root, wanted in (("$(x + x * x)\n", "Expr", {"result": "accept", "shape": [[6, 10]]}),
+                               ("a x * x + x\n", "File", {"result": "accept", "shape": [[2, 6], [2, 10]]}),
+                               ("a x +\n", "File", {"result": "reject", "error": {"code": "RCL1101", "at": "1:6"}}),
+                               ("a x\n  x\n", "File", {"result": "reject", "error": {"code": "RCL1002", "at": "2:3"}}),
+                               ("a x ~\n", "File", {"result": "reject"})):
+        if reference(nested, text, root) != wanted:
+            errors.append(f"self-test: the reference result of {text!r} is {reference(nested, text, root)}, "
+                          f"not {wanted}")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "corpus.json"
+        missing = stale(path, first)
+        path.write_text(first, encoding="utf-8")
+        same = stale(path, first)
+        path.write_text(first.replace('"accept"', '"reject"', 1), encoding="utf-8")
+        changed = stale(path, first)
+        if not missing or same is not None or not changed or not any('"accept"' in line for line in changed):
+            errors.append("self-test: a missing or changed corpus is not reported, or an equal one is")
     grammar, cases, coverage, failures = run(PLAIN)
     # Only the empty repetition Part* is no text: an indented block is never
     # empty.
@@ -547,7 +656,8 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
-    parser.add_argument("--corpus", help="write the corpus with the reference results as JSON to this file")
+    parser.add_argument("--write", action="store_true",
+                        help=f"write the inputs with their reference results to {CORPUS}")
     parser.add_argument("--report", help="write the report as Markdown to this file")
     parser.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     parser.add_argument("--max-cases", type=int, default=MAX_CASES)
@@ -560,21 +670,39 @@ def main():
             print(error)
         print(f"self-test: {len(errors)} errors", file=sys.stderr)
         return 1 if errors else 0
+    # Only the default limits give the committed corpus.
+    committed = args.max_tokens == MAX_TOKENS and args.max_cases == MAX_CASES and not args.replay
+    if args.write and not committed:
+        # A SystemExit would end only the thread of main, without a message.
+        print("grammar_corpus.py: --write takes the default limits and no --replay", file=sys.stderr)
+        return 1
     data = (Path(args.root) / "spec" / "grammar.ebnf").read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     text = data.decode("utf-8")
     try:
         grammar, cases, coverage, failures = run(text, args.max_tokens, args.max_cases, args.replay)
     except LookupError as error:
-        # A SystemExit would end only the thread of main, without a message.
         print(f"grammar_corpus.py: {error}", file=sys.stderr)
         return 1
     if args.report:
         Path(args.report).write_text(report(grammar, text, cases, coverage, digest, failures,
                                             args.max_tokens, args.max_cases, args.root), encoding="utf-8")
-    if args.corpus:
-        Path(args.corpus).write_text(corpus_json(cases, coverage, digest, args.max_tokens, args.max_cases),
-                                     encoding="utf-8")
+    differences = None
+    if committed and not failures:
+        corpus = corpus_text(grammar, cases, digest)
+        path = Path(args.root) / CORPUS
+        if args.write:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(corpus, encoding="utf-8")
+        differences = stale(path, corpus)
+        if differences:
+            print(f"{CORPUS} is not what the grammar gives; run python3 tools/grammar_corpus.py --write:")
+            for line in differences[:40]:
+                print(f"  {line}")
+            if len(differences) > 40:
+                print(f"  ... {len(differences) - 40} more lines of the diff")
+    elif args.write:
+        print(f"grammar_corpus.py: {CORPUS} is not written, because inputs fail", file=sys.stderr)
     for case, ids in witnesses(failures):
         print(f"{case['id']}: {case['result']}; reduced from {', '.join(ids)}")
         print("  " + (case["witness"] or "").rstrip("\n").replace("\n", "\n  "))
@@ -590,7 +718,10 @@ def main():
               + ", ".join(f"{k} {v}" for k, v in sorted(results.items()))
               + f"; rules {data['covered']} of {data['rules']}; truncated {data['truncated']['length']} "
               f"too long, {data['truncated']['cases']} over the limit", file=sys.stderr)
-    return 1 if failures else 0
+    if committed and not failures:
+        print(f"{CORPUS}: {corpus.count(chr(10))} lines, {len(corpus.encode())} bytes"
+              + ("" if differences is None else ", out of date"), file=sys.stderr)
+    return 1 if failures or differences else 0
 
 
 if __name__ == "__main__":
