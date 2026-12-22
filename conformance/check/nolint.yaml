@@ -1,0 +1,30 @@
+# Lint directives in the check (language.md, section 40.6). The check
+# validates every directive of a kept owner against the rules of
+# diagnostics.yaml. No rule that a directive can name is registered yet, so
+# a directive here names no rule; conformance/lint registers rules for its
+# cases.
+cases:
+  - name: a rule that is not registered
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install"
+    error: {code: RCL2010, at: "1:9"}
+  - name: the rule of unused entries cannot be named
+    source: |
+      @nolint(unused-nolint): "Nothing to report"
+      exec "make install"
+    error: {code: RCL2010, at: "1:9"}
+  - name: a code is no rule
+    source: |
+      @nolint(RCL7016): "Nothing to report"
+      exec "make install"
+    error: {code: RCL2010, at: "1:9"}
+  - name: the directive of a removed owner is not validated
+    target: {os: darwin, arch: arm64}
+    source: |
+      @build(os): "linux"
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install"
+
+      message "done"
+    ok: true

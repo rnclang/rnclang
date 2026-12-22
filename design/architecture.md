@@ -731,11 +731,12 @@ Configuration, in `runcil.yaml`:
 
 ```yaml
 lint:
-  RCL7001: off
-  RCL7006: error
+  unused-nolint: error
 ```
 
-A rule can be `off`, `advice` (the default) or `error`. A comment `# lint: allow RCL7004` before a step silences one rule for that step.
+A rule can be `off`, `advice` (the default) or `error`. The configuration names a rule as `@nolint` does: by the name that `spec/diagnostics.yaml` gives its code. The rules of the table below get their names when their codes are registered.
+
+`@nolint(rule): "reason"` before an owner keeps one rule from reporting advice about that owner, and `@nolint(rule)[path]` about one of its properties ([language.md](../spec/language.md), section 40.6). The reason is required. A comment never silences a rule, and nothing silences a rule for a line, a range or a file.
 
 The first rules:
 
@@ -756,8 +757,9 @@ The first rules:
 | `RCL7013` | A name is not in camel case | Tree |
 | `RCL7014` | An operation or an argument that its contract marks as deprecated | Check |
 | `RCL7015` | A process that can change a machine has no `creates`, `removes`, `when` or `changedWhen`: every run performs it and reports a change | Check |
+| `RCL7016` | An entry of `@nolint` matches no advice of its rule (`unused-nolint`) | What its rule needs |
 
-`RCL7015` is about a step that says nothing about a second run. `creates`, `removes` and `when` can leave the process out. `changedWhen` cannot: the process runs every time, and with it the author says when the process changed something. The rule accepts it all the same. A program that finds out by itself whether there is work is common, and without `changedWhen` in the list each such step would need a `# lint: allow`. The rule `no-changed-when` of ansible-lint accepts `changed_when` for the same reason. Whether an operation is safe to try again is another question, and there `changedWhen` does not count ([spec-review.md](spec-review.md), section 5.7).
+`RCL7015` is about a step that says nothing about a second run. `creates`, `removes` and `when` can leave the process out. `changedWhen` cannot: the process runs every time, and with it the author says when the process changed something. The rule accepts it all the same. A program that finds out by itself whether there is work is common, and without `changedWhen` in the list each such step would need a `@nolint`. The rule `no-changed-when` of ansible-lint accepts `changed_when` for the same reason. Whether an operation is safe to try again is another question, and there `changedWhen` does not count ([spec-review.md](spec-review.md), section 5.7).
 
 The codes and their meanings are data in `spec/diagnostics.yaml`. A tool need not report them.
 

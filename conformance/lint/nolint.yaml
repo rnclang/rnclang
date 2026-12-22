@@ -1,0 +1,309 @@
+# Lint directives (language.md, section 40.6): which advice an entry
+# matches, the paths of properties in every layout, unused entries, and the
+# errors of a directive. The rules of each case find advice at the
+# positions of reports (README.md, cases of the lint stage).
+cases:
+  - name: advice without a directive is reported
+    source: |
+      exec "make install"
+    rules:
+      exec-prefer-native: {reports: ["1:1"]}
+    advice:
+      - {rule: exec-prefer-native, at: "1:1"}
+  - name: an entry without a selector matches the owner and its properties
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install":
+          workdir: "/opt/app"
+    rules:
+      exec-prefer-native: {reports: ["2:1", "3:14"]}
+    advice: []
+  - name: a selector matches only its property
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(os): "linux"
+      @nolint(hardcoded-path)[env.PATH]: "Vendor tool uses an absolute search path"
+      @[title]: "Run the vendor tool"
+      @[env.PATH]: "/opt/vendor/bin"
+      @[env.HOME]: "/home/service"
+      exec "vendor-tool"
+    rules:
+      hardcoded-path: {reports: ["4:14", "5:14"]}
+    advice:
+      - {rule: hardcoded-path, at: "5:14"}
+  - name: the same selector with the properties in a block and in another order
+    source: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor tool uses an absolute search path"
+      exec "vendor-tool":
+          env.HOME: "/home/service"
+          env.PATH: "/opt/vendor/bin"
+    rules:
+      hardcoded-path: {reports: ["3:15", "4:15"]}
+    advice:
+      - {rule: hardcoded-path, at: "3:15"}
+  - name: the same selector with the properties nested
+    source: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor tool uses an absolute search path"
+      exec "vendor-tool":
+          env:
+              PATH: "/opt/vendor/bin"
+              HOME: "/home/service"
+    rules:
+      hardcoded-path: {reports: ["4:15", "5:15"]}
+    advice:
+      - {rule: hardcoded-path, at: "5:15"}
+  - name: a selector does not match advice about the owner as a whole
+    source: |
+      @nolint(exec-prefer-native)[cmd]: "Legacy installation procedure"
+      exec "make install"
+    rules:
+      exec-prefer-native: {reports: ["2:1"]}
+    advice:
+      - {rule: unused-nolint, at: "1:9"}
+      - {rule: exec-prefer-native, at: "2:1"}
+  - name: the primary argument of exec is cmd
+    source: |
+      @nolint(hardcoded-path)[cmd]: "The vendor ships one absolute path"
+      exec "/opt/vendor/bin/tool"
+    rules:
+      hardcoded-path: {reports: ["2:6"]}
+    advice: []
+  - name: exec.read gives readOnly
+    source: |
+      @nolint(suspicious-read-only)[readOnly]: "The fixture runs a recording stub"
+      exec.read "git commit"
+    rules:
+      suspicious-read-only: {reports: ["2:6"]}
+    advice: []
+  - name: the guard in the header is when
+    source: |
+      param enabled: bool = true
+
+      @nolint(constant-guard)[when]: "Kept for a later change"
+      exec "make install" when enabled
+    rules:
+      constant-guard: {reports: ["4:26"]}
+    advice: []
+  - name: policy.timeout in three layouts
+    source: |
+      @nolint(long-timeout)[policy.timeout]: "The migration is slow"
+      @[policy.timeout]: 2h
+      exec "migrate"
+
+      @nolint(long-timeout)[policy.timeout]: "The migration is slow"
+      exec "migrate":
+          policy.timeout: 2h
+
+      @nolint(long-timeout)[policy.timeout]: "The migration is slow"
+      exec "migrate":
+          policy:
+              timeout: 2h
+    rules:
+      long-timeout: {reports: ["2:20", "7:21", "12:18"]}
+    advice: []
+  - name: the title in the head of a group is title
+    source: |
+      @nolint(title-style)[title]: "The product name is lowercase"
+      group "deploy web":
+          steps:
+              exec "deploy"
+    rules:
+      title-style: {reports: ["2:7"]}
+    advice: []
+  - name: an argument title of a module is args.title
+    files:
+      main.rcl: |
+        import "./publish.rcl"
+
+        @nolint(title-style)[args.title]: "The document keeps its own spelling"
+        @[title]: "publishing the document"
+        @[args.title]: "annual report"
+        publish
+      publish.rcl: |
+        param title: string
+
+        message "Publishing $title"
+    rules:
+      title-style: {reports: ["4:11", "5:16"]}
+    advice:
+      - {rule: title-style, at: "4:11"}
+  - name: an import, a parameter and a binding
+    files:
+      main.rcl: |
+        @nolint(unused-import): "Loaded for its tests"
+        import "./lib.rcl" as lib
+
+        @nolint(hardcoded-path): "The documented location"
+        param prefix: string = "/usr/local"
+
+        values:
+            @nolint(hardcoded-path): "The documented location"
+            configDir: "/etc/demo"
+
+        output: [prefix, configDir]
+      lib.rcl: |
+        message "lib"
+    rules:
+      unused-import: {reports: ["2:1"]}
+      hardcoded-path: {reports: ["5:1", "9:5"]}
+    advice: []
+  - name: no entry reaches the steps of a group
+    source: |
+      @nolint(exec-prefer-native): "Legacy group"
+      group "Install":
+          steps:
+              exec "make install"
+    rules:
+      exec-prefer-native: {reports: ["4:9"]}
+    advice:
+      - {rule: unused-nolint, at: "1:9"}
+      - {rule: exec-prefer-native, at: "4:9"}
+  - name: no entry reaches a hook
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install":
+          on failure:
+              exec "make clean"
+    rules:
+      exec-prefer-native: {reports: ["2:1", "4:9"]}
+    advice:
+      - {rule: exec-prefer-native, at: "4:9"}
+  - name: no entry reaches a sibling
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install"
+      exec "make clean"
+    rules:
+      exec-prefer-native: {reports: ["2:1", "3:1"]}
+    advice:
+      - {rule: exec-prefer-native, at: "3:1"}
+  - name: an entry with a selector matches before one without
+    source: |
+      @nolint(hardcoded-path): "Vendor tool"
+      @nolint(hardcoded-path)[env.PATH]: "Vendor search path"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+    rules:
+      hardcoded-path: {reports: ["3:14"]}
+    advice:
+      - {rule: unused-nolint, at: "1:9"}
+  - name: one rule with two selectors
+    source: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor search path"
+      @nolint(hardcoded-path)[env.HOME]: "Service home"
+      @[env.PATH]: "/opt/vendor/bin"
+      @[env.HOME]: "/home/service"
+      exec "vendor-tool"
+    rules:
+      hardcoded-path: {reports: ["3:14", "4:14"]}
+    advice: []
+  - name: an unused entry
+    source: |
+      @nolint(exec-prefer-native, hardcoded-path): "Legacy installation procedure"
+      exec "make install"
+    rules:
+      exec-prefer-native: {reports: ["2:1"]}
+      hardcoded-path: {reports: []}
+    advice:
+      - {rule: unused-nolint, at: "1:29"}
+  - name: a rule that is off reports no unused entry
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install"
+      exec "make clean"
+    rules:
+      exec-prefer-native: {reports: ["2:1", "3:1"], level: "off"}
+    advice: []
+  - name: a promoted rule is suppressed like any other
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install"
+      exec "make clean"
+    rules:
+      exec-prefer-native: {reports: ["2:1", "3:1"], level: error}
+    advice:
+      - {rule: exec-prefer-native, at: "3:1"}
+  - name: a rule that needs the check reports no unused entry when the check fails
+    source: |
+      @nolint(unused-result): "Kept for debugging"
+      exec "make install" as install
+
+      output: notDeclared
+    rules:
+      unused-result: {reports: ["2:1"], needs: check}
+      exec-prefer-native: {reports: ["2:1"]}
+    error: {code: RCL2001, at: "4:9"}
+    advice:
+      - {rule: exec-prefer-native, at: "2:1"}
+  - name: a removed owner has no unused entry
+    target: {os: darwin, arch: arm64}
+    source: |
+      @build(os): "linux"
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install"
+
+      message "done"
+    rules:
+      exec-prefer-native: {reports: []}
+    advice: []
+  - name: a rule that is not registered rejects the whole directive
+    source: |
+      @nolint(exec-prefer-native, no-such-rule): "Legacy installation procedure"
+      exec "make install"
+    rules:
+      exec-prefer-native: {reports: ["2:1"]}
+    error: {code: RCL2010, at: "1:29"}
+    advice:
+      - {rule: exec-prefer-native, at: "2:1"}
+  - name: the error of a directive stays with a promoted rule
+    source: |
+      @nolint(exec-prefer-native, no-such-rule): "Legacy installation procedure"
+      exec "make install"
+    rules:
+      exec-prefer-native: {reports: ["2:1"], level: error}
+    error: {code: RCL2010, at: "1:29"}
+    advice:
+      - {rule: exec-prefer-native, at: "2:1"}
+  - name: all is no rule
+    source: |
+      @nolint(all): "Everything"
+      exec "make install"
+    rules:
+      exec-prefer-native: {reports: ["2:1"]}
+    error: {code: RCL2010, at: "1:9"}
+    advice:
+      - {rule: exec-prefer-native, at: "2:1"}
+  - name: a selector names a property that the owner does not have
+    source: |
+      @nolint(hardcoded-path)[env.HOME]: "Service home"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+    rules:
+      hardcoded-path: {reports: ["2:14"]}
+    error: {code: RCL2010, at: "1:29"}
+    advice:
+      - {rule: hardcoded-path, at: "2:14"}
+  - name: a parameter has no properties to select
+    source: |
+      @nolint(hardcoded-path)[default]: "The documented location"
+      param prefix: string = "/usr/local"
+
+      output: prefix
+    rules:
+      hardcoded-path: {reports: ["2:1"]}
+    error: {code: RCL2010, at: "1:25"}
+    advice:
+      - {rule: hardcoded-path, at: "2:1"}
+  - name: comments do not suppress advice
+    source: |
+      #@no-lint exec-prefer-native -- The fixture runs a stub.
+      exec "make install"
+      exec "make clean"  #@no-lint exec-prefer-native -- Stub.
+      # lint: allow RCL7016
+      exec "make test"
+    rules:
+      exec-prefer-native: {reports: ["2:1", "3:1", "5:1"]}
+    advice:
+      - {rule: exec-prefer-native, at: "2:1"}
+      - {rule: exec-prefer-native, at: "3:1"}
+      - {rule: exec-prefer-native, at: "5:1"}

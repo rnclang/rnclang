@@ -373,8 +373,14 @@ BuildAtom
     | "false"
     | "(" BuildOr ")"
 
+(* A lint directive names rules and can select one property of its owner
+   by its path: language.md, section 40.6. *)
+
 NoLint
-    = "@" "nolint" "(" Symbols ")" ":" (STR | RAW) NL
+    = "@" "nolint" "(" Symbols ")" LintSelector? ":" (STR | RAW) NL
+
+LintSelector
+    = "[" ID ("." ID)* "]"
 
 Symbols
     = Symbol ("," Symbol)* ","?

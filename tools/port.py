@@ -356,7 +356,7 @@ def edit_diagnostics(text, read):
         '    directive or a prefix property that its owner does not follow directly,\n'
         '    its "@"; for a limit without "each", the value of the limit; for a block\n'
         '    that the build target leaves empty, the first token of the line that\n'
-        '    opens it\n',
+        '    opens it; for a blank reason of @nolint, the string\n',
     )
     # Target selection (language.md, chapter 40) excludes files and checks
     # the values of a condition.
@@ -406,8 +406,28 @@ def edit_diagnostics(text, read):
         "  at: the string\n",
         "  title: >-\n"
         "    A string that must be known before execution contains an interpolation:\n"
-        "    a path, a key that names a field, the name of a test or a pattern of a match\n"
+        "    a path, a key that names a field, the name of a test, a pattern of a\n"
+        "    match, a string of a condition of a build target or the reason of a lint\n"
+        "    directive\n"
         "  at: the string\n",
+    )
+    # A lint directive names registered rules and properties of its owner
+    # (language.md, section 40.6).
+    text = replace(
+        text,
+        "    where a value is needed, or it is the type \"Output\" inside its own module\n"
+        "  at: the name\n",
+        "    where a value is needed, or it is the type \"Output\" inside its own module\n"
+        "  at: the name\n"
+        "\n"
+        "GDX2010:\n"
+        "  name: InvalidSuppression\n"
+        "  title: >-\n"
+        "    A directive @nolint names a lint rule that is not registered, or the rule\n"
+        "    unused-nolint, or selects a property that its owner does not have\n"
+        "  at: >-\n"
+        "    the symbol of the rule; for a selector, the first part of the path that\n"
+        "    the owner does not have\n",
     )
     text = replace(
         text,
@@ -499,7 +519,14 @@ def edit_diagnostics(text, read):
         "#\n"
         "# A linter reports advice with a code of the range GDX7xxx. Advice is not\n"
         "# an error: a source with advice is accepted, and a tool need not report\n"
-        "# it. No code of this range is defined yet.\n"
+        "# it. An advice code has the key rule, the name of its lint rule, which\n"
+        "# @nolint names (language.md, section 40.6).\n"
+        "\n"
+        "GDX7016:\n"
+        "  name: UnusedSuppression\n"
+        "  title: An entry of @nolint matches no advice of its rule about its owner\n"
+        "  at: the symbol of the rule in the directive\n"
+        "  rule: unused-nolint\n"
     )
     return text
 
@@ -1476,6 +1503,41 @@ working directory. No path in the case can leave it.
 """
 
 
+LINT_STAGE = """\
+## Cases of the `lint` stage
+
+A case runs a linter on the entry file of the case. Its rules stand for
+registered lint rules: each finds advice at the positions that the case
+gives. So a case tests the lint directives of language.md, section 40.6,
+and no rule of a later part.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `source`, `files`, `target` | As for the check stage |
+| `rules` | The rules of the case by name. A rule has `reports`, the positions where it finds something, each `line:column` in `main.rcl`; `level`, `off`, `advice` or `error`, by default `advice`; and `needs`, `syntax` or `check`, by default `syntax` |
+| `advice` | The advice that the linter reports, in the order of positions: `rule` and `at` |
+| `error` | The first error of the syntax or of the check, as in a check case |
+
+The rules of a case are registered next to the rules of
+[diagnostics.yaml](../spec/diagnostics.yaml), and their names differ from
+theirs. The advice of a rule is about the construct that starts at its
+position:
+
+- At the first token of an owner, after its directives and prefix
+  properties: the owner as a whole.
+- At the first token of the value of a property: that property. The
+  primary argument, the guard in the header and the title in the head of a
+  group have their value there too.
+- At the word `read` of `exec.read`: the property `readOnly` that it gives.
+
+A rule with the level `off` reports nothing, and a rule that needs the
+check reports nothing when the check fails. `advice` lists the advice of
+every level. The rule `unused-nolint` runs in every case with its default
+level.
+"""
+
+
 DOC_STAGE = """\
 ## Cases of the `doc` stage
 
@@ -1734,7 +1796,8 @@ def edit_conformance_readme(text, read):
         "| `run` | Operations, against scripted machines | The operations that ran, the status, and the output or an error |\n"
         "| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |\n"
         "| `test` | The tests of selected files | The exit status and the tests that failed |\n"
-        "| `doc` | The reference for the selected files | The public document or an error |\n",
+        "| `doc` | The reference for the selected files | The public document or an error |\n"
+        "| `lint` | Lint directives, against rules of the case | The advice that is reported, or an error |\n",
     )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
     # The argument permissions of a file is mode (design/spec-review.md,
@@ -1821,7 +1884,7 @@ def edit_conformance_readme(text, read):
     # How a built program meets the harness (design/backends.md, section 4.1,
     # constraint B9).
     text = (text.rstrip("\n") + "\n\n" + WORLD_PROTOCOL + "\n" + TOOL_STAGE + "\n" + TEST_STAGE + "\n"
-            + DOC_STAGE)
+            + DOC_STAGE + "\n" + LINT_STAGE)
 
     stages = between(readme, "**Which stages an implementation must pass**\n", "## Versions")
     stages = rebase(stages, "spec/README.md", "spec/conformance/README.md")
@@ -1829,7 +1892,7 @@ def edit_conformance_readme(text, read):
                             "## Which stages an implementation must pass\n")
     stages = replace(stages, "| Checker | Syntax, Check |",
                      "| Checker | Syntax, Check |\n| Built-in test command | Test |\n"
-                     "| Built-in doc command | Doc |")
+                     "| Built-in doc command | Doc |\n| Linter | Syntax, Check, Lint |")
     stages = replace(stages, "| Engine that reads plans | Evaluate, Run, with plans",
                      "| Engine that reads plans | Evaluate, Run, Tool, with plans")
     stages = replace(stages, "| Compilation target | Evaluate, Run: each case is compiled and the program is run",
