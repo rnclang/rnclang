@@ -720,3 +720,8 @@ cases:
       exec "make install":
           when: enabled
           env: "A": "1", "B": "2"
+  - name: a function name with two dots
+    source: |
+      output: tools.text.upper( name )
+    formatted: |
+      output: tools.text.upper(name)
