@@ -21,6 +21,7 @@ Usage: ebnf_check.py [grammar] | --self-test
 
 import re
 import sys
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -261,17 +262,17 @@ def properties(node, productive, nonempty, infinite, definitions, scanner):
 
 def unproductive_chain(name, used, productive):
     """Show a short path to a dead end or repeated unproductive rule."""
-    path = [name]
-    while True:
-        if path[-1] not in used:
+    paths = deque([[name]])
+    while paths:
+        path = paths.popleft()
+        following = sorted(used.get(path[-1], set()) - productive)
+        if not following:
             return " -> ".join(path)
-        next_names = sorted(used[path[-1]] - productive)
-        if not next_names:
-            return " -> ".join(path)
-        following = next_names[0]
-        path.append(following)
-        if following in path[:-1]:
-            return " -> ".join(path)
+        for next_name in following:
+            candidate = path + [next_name]
+            if next_name in path:
+                return " -> ".join(candidate)
+            paths.append(candidate)
 
 
 def unsupported_exclusions(node, definitions, scanner, productive, nonempty, infinite):
