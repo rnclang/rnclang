@@ -39,9 +39,9 @@ cases:
     error: {code: RCL1101, at: "2:19"}
   - name: block literal on the line of the head
     source: |
-      message: text: |
+      message text: |
           x
-    error: {code: RCL1101, at: "1:16"}
+    error: {code: RCL1101, at: "1:15"}
 
   # S3: dotted keys
   - name: dotted keys in the block of an invocation

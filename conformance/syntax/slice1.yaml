@@ -188,7 +188,7 @@ cases:
     error: {code: RCL1002, at: "1:10"}
   - name: indented line after properties on the line
     source: |
-      a: b: 1
+      a b: 1
           c: 2
     error: {code: RCL1002, at: "2:5"}
 
@@ -264,7 +264,7 @@ cases:
   - name: two arguments
     source: |
       a b c
-    error: {code: RCL1101, at: "1:5"}
+    error: {code: RCL1101, at: "1:6"}
   - name: argument without a space
     source: |
       retention(dir)
@@ -313,7 +313,7 @@ cases:
     error: {code: RCL1101, at: "1:13"}
   - name: output with a type on the line of the head
     source: |
-      exec "nproc" as cpus: output: string = result.text
+      exec "nproc" as cpus, output: string = result.text
     error: {code: RCL1101, at: "1:38"}
   - name: values on one line with a comma at the end
     source: |
@@ -706,7 +706,7 @@ cases:
           env: "PREFIX": "/opt/app", "JOBS": "4"
   - name: block of fields on the line of the head
     source: |
-      exec "make install": env: "PREFIX": "/opt/app"
+      exec "make install", env: "PREFIX": "/opt/app"
     error: {code: RCL1101, at: "1:35"}
   - name: block of fields without fields
     source: |
