@@ -207,7 +207,7 @@ file "/etc/app/b.conf", content: b
 - An invocation in the scope, or in a group inside it, gets every entry that it does not give itself. An inner `defaults` wins over an outer one, entry by entry.
 - `defaults` does not reach into an invoked module, and it does not apply to the invocation of a module that a file imports. An operation of a package counts as an operation, also when a module implements it.
 - A default is an expression. It is checked where it stands and can read the names that are visible there. It is evaluated for each execution that takes it, as if it were written in the step.
-- An entry that an operation of the list does not have is `RCL2202`, at the name. An entry of the wrong type is the error of the argument, at the value.
+- An entry that an operation of the list does not have is `RCL2202`, at the name. An entry of the wrong type is the error of the argument, at the value. `policy` and `args` hold a block of fields, as in a step; another value, such as `policy: strict`, is `RCL1202`, at the value.
 - Canonical form: the entries, written in each step, after its own.
 
 Formatter: prints what is written.

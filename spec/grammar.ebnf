@@ -456,7 +456,8 @@ GroupPrefix
 
 
 (* Defaults: language.md, section 39.5. The entries are arguments and
-   policies, in the forms of the properties of an invocation. *)
+   policies, in the forms of the properties of an invocation. The value
+   of policy and of args is a block of fields: section 33.15. *)
 
 Defaults
     = "defaults" ("for" QName ("," QName)*)? ":" Entries

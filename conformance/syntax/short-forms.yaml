@@ -329,6 +329,31 @@ cases:
       defaults for report:
           title: "Weekly"
     error: {code: RCL1101, at: "2:5"}
+  - name: policy with a block of fields in defaults
+    source: |
+      defaults:
+          policy: attempts: 3, delay: 5s
+      group "Deploy":
+          defaults:
+              policy:
+                  timeout: 30m
+          steps:
+              exec "make install"
+  - name: policy with a value that is no block in defaults
+    source: |
+      defaults:
+          policy: strict
+    error: {code: RCL1202, at: "2:13"}
+  - name: args with a value that is no block on the line of defaults
+    source: |
+      defaults for report: args: options
+    error: {code: RCL1202, at: "1:28"}
+  - name: args with a list in defaults
+    source: |
+      defaults for report:
+          args:
+              - "Weekly"
+    error: {code: RCL1202, at: "3:9"}
 
   # S8: the alias of an import
   - name: import without an alias
