@@ -244,6 +244,9 @@ Tail
 LineTail
     = (","? LinePart)* NL
 
+(* forward stands in the block of a module invocation: language.md,
+   sections 18.2 to 18.5. *)
+
 Part
     = Guard
     | Title
@@ -253,6 +256,7 @@ Part
     | Notify
     | Hook
     | Output
+    | Forward
     | "args" ":" Fields
     | (ArgKey | PartKey) ":" Value
 

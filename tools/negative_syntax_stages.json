@@ -714,5 +714,18 @@
   "slice1.yaml:title before the step and on the line": {
     "stage": "postparse",
     "check": "owner_properties"
+  },
+  "modules.yaml:include is a reserved word": {
+    "stage": "grammar"
+  },
+  "modules.yaml:embed is reserved at the start of a statement": {
+    "stage": "grammar"
+  },
+  "modules.yaml:use is a reserved word": {
+    "stage": "grammar"
+  },
+  "modules.yaml:a second forward in a module invocation": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
   }
 }

@@ -201,6 +201,11 @@ RCL2101:
   title: A module, a resource or an external template cannot be found
   at: the path
 
+RCL2103:
+  name: NoEntryPoint
+  title: A module without a scenario is invoked
+  at: the head of the invocation
+
 RCL2104:
   name: NotSupported
   title: >-

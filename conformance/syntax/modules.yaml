@@ -1,0 +1,47 @@
+# Module invocations, forward and reserved words (language.md, sections 3.3,
+# 13.3 and 18).
+cases:
+  - name: include is a reserved word
+    source: |
+      include deploy:
+          host: "web01"
+    error: {code: RCL1205, at: "1:1"}
+  - name: embed is reserved at the start of a statement
+    source: |
+      embed "./deploy.rcl":
+          host: "web01"
+    error: {code: RCL1205, at: "1:1"}
+  - name: use is a reserved word
+    source: |
+      use retry
+    error: {code: RCL1205, at: "1:1"}
+  - name: embed in a type declaration and in a params block
+    source: |
+      type Target:
+          host: string
+
+      type Server:
+          embed Target
+          port: int = 22
+
+      params:
+          embed Server
+          user: string
+  - name: forward in a module invocation
+    source: |
+      import "./deploy.rcl" as deploy
+
+      param release: string
+
+      deploy:
+          forward params only [release]
+          host: "web01"
+  - name: a second forward in a module invocation
+    source: |
+      import "./deploy.rcl" as deploy
+
+      deploy:
+          forward params
+          host: "web01"
+          forward args
+    error: {code: RCL1201, at: "6:5"}
