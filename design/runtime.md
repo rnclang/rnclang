@@ -20,6 +20,7 @@ Facts that were measured are marked **Measured**.
 | 8 | A local-only program stays below 1.5 MB, one with network steps below 2.7 MB, and one with SSH below 3.5 MB. CI enforces the limits. A program pays only for what its scenario uses |
 | 9 | Every run writes a record of what it did to a default place, line by line while it goes on. Nothing continues from a record: a run that failed is run again |
 | 10 | Nothing waits forever for a machine. Every operation has a deadline by default, except `sleep`, which ends by itself, and the two prompts, which wait for a person. A connection is opened with three tries of 30 seconds each, and a process on another machine is ended when its deadline passes |
+| 11 | Every sequence of steps is one kind of table, and one function of the engine runs it: the steps of a scenario, a group, a hook, a case, a handler and a module. A frame is written by one thread (section 13) |
 
 ## 2. The repository
 
@@ -80,6 +81,8 @@ Each is behind one module, so that it can be replaced. `cargo deny` has an excep
 
 The engine reads step tables. A table row has the operation, the position, and a function for each expression of the step. The LLVM backend writes the tables as constants of the program. A unit test of the engine builds them by hand, with closures in the place of generated functions.
 
+A step that holds a sequence, such as a group or a step with a hook, names the table of that sequence in its row. Section 13 defines these tables and the frames of their names.
+
 The engine publishes results into frames and reports events to a sink. It returns the status of the run, its error and its output.
 
 ### 3.2. One execution path
@@ -95,6 +98,8 @@ The engine publishes results into frames and reports events to a sink. It return
 7. `on failure`.
 8. `always`.
 9. Publication.
+
+An operation, a module invocation and a group go through the same nine steps. They differ in step 5, in what a try performs (section 13.6).
 
 Everything that differs between a run and a dry run is in one place, the mode. It has two cases, and it is not a place for more.
 
@@ -406,7 +411,7 @@ Decision: threads of the operating system, and blocking calls.
 - A group whose steps run at the same time uses the same workers, one batch after the other.
 - One thread watches deadlines. One thread waits for signals.
 - A cancellation is a flag that every blocking call checks, and a list of things to end: processes, channels, waits.
-- Values are immutable and counted, so threads share them without a lock. A frame is written by one thread.
+- Values are immutable and counted, so threads share them without a lock. A frame is written by one thread, and it does not change while another thread can read it (section 13.7).
 - Events pass through one lock. The events of one frame keep their order.
 
 Reasons:
@@ -520,3 +525,539 @@ For comparison: the Go implementation gave 1.8 MB for the smallest scenario.
 | An unknown option ends with the status 2 | Confirmed |
 | The toolchain is Rust 1.100.1 with LLVM 23, and the first measurements used 1.96 with LLVM 22 | Fine. The kit comes from the same release as the packs, so nothing can differ. The probe was repeated with 1.100.1 ([architecture.md](architecture.md), section 12, rows 19 to 23). Three things changed, and the pack and kit tasks follow them: the stub for macOS needs one more name, the tools for macOS load a shared LLVM, and cargo writes the bitcode to another place |
 | The tables of `docs/abi.md` | Reviewed: [architecture.md](architecture.md), section 5.6 |
+
+## 13. Sequences inside a step
+
+A group, a hook, a case of a `match` step, a handler and a module each hold a sequence of steps ([execution.md](../spec/execution.md), section 1). Until now the engine ran one sequence, the entry scenario. This section says how every other sequence reaches the engine through the tables of the interface ([architecture.md](architecture.md), section 5), which frames hold its names, and what repetition, deadlines, cancellation and events need from the same structures.
+
+It is the design for three issues of the engine, rnclang/runtime#18, #19 and #20, and for the generator, rnclang/runcil#28. Section 13.13 has a checklist for each.
+
+### 13.1. Decisions
+
+| # | Decision |
+|---|---|
+| 1 | Every sequence is one kind of table, `rcl_seq`: the slots of its frame, its steps, its handlers and its output. One function of the engine runs every sequence |
+| 2 | A step names its sequences in its list of properties. A row of `rcl_prop` holds a function, a sequence, or both. `rcl_step` gets no field for a body, a hook or a case |
+| 3 | There are two kinds of frames, and they alternate. A run of a sequence has a frame for the names that the sequence binds. An execution of a step has a frame of three slots, for the names of `each` and for `result` |
+| 4 | Every expression of a step receives the frame of the step. This changes interface 1: until now such a function received the frame of the scenario, and `result` was in the slot of the step |
+| 5 | A frame is written only by the thread that made it. Results of steps that run at the same time are published when all of them have ended. Frames need no lock |
+| 6 | Handlers belong to a sequence. `notify` names a handler by the address of the sequence table of the handler |
+| 7 | A module is a table, `rcl_module`: its name, its file, its parameters and its sequence. A module invocation is a step of the kind `invocation` that names a module in the place of an operation. An operation that is a module is the same step, with a flag in the module table |
+| 8 | An operation, a module invocation and a group go through the one execution path of section 3.2. They differ in what a try performs |
+| 9 | A deadline and a cancellation reach a nested sequence through a value that the engine passes down, the control. They need no table, no exported function and no code in a generated function |
+| 10 | The interface gets no new function, and its number stays 1 |
+
+### 13.2. The tables
+
+The declarations are in C, for a reader. A table is an array of words ([architecture.md](architecture.md), section 5.1): `uintptr_t` is a number, and a pointer has the size of a word.
+
+```c
+typedef int32_t rcl_thunk(void *ctx, const void *frame, void *out);
+
+/* New. A sequence: the steps of a module, a group, a hook, a case or a handler. */
+struct rcl_seq {
+    uintptr_t slots;                     /* the slots of the frame of the sequence */
+    const struct rcl_step *steps;        /* optional */
+    uintptr_t step_count;                /* optional */
+    const struct rcl_handler *handlers;  /* optional: in the order of the declarations */
+    uintptr_t handler_count;             /* optional */
+    rcl_thunk *output;                   /* optional: called with the frame of the sequence */
+};
+
+/* New. A handler of a sequence. */
+struct rcl_handler {
+    const uint8_t *name;                 /* for the event `handler` */
+    uintptr_t name_len;
+    uintptr_t pos;                       /* the name in the declaration */
+    const struct rcl_seq *seq;           /* its steps. No other handler has this table */
+};
+
+/* New. A module, as the head of an invocation names it. */
+struct rcl_module {
+    const uint8_t *name;                 /* the field `operation` of events */
+    uintptr_t name_len;
+    const uint8_t *file;                 /* the field `module` of events */
+    uintptr_t file_len;
+    const struct rcl_param *params;      /* optional: in the order of the declarations */
+    uintptr_t param_count;               /* optional */
+    const struct rcl_seq *seq;           /* the steps, the handlers and the output of its scenario */
+    uintptr_t operation;                 /* optional: 1 for an operation that is a module */
+    rcl_thunk *timeout;                  /* optional: gives the default deadline of such an operation */
+};
+
+/* Changed: `thunk` is optional now, and `seq` is new. */
+struct rcl_prop {
+    uintptr_t key;
+    uintptr_t pos;
+    rcl_thunk *thunk;                    /* optional */
+    const struct rcl_seq *seq;           /* optional */
+};
+
+/* Changed: `module` is new. */
+struct rcl_step {
+    uintptr_t kind;                      /* value, invocation, group or match */
+    const void *op;                      /* optional: the address of rcl_op_... */
+    uintptr_t pos;
+    uintptr_t slot;
+    const struct rcl_arg *args;          /* optional */
+    uintptr_t arg_count;                 /* optional */
+    const struct rcl_prop *props;        /* optional */
+    uintptr_t prop_count;                /* optional */
+    rcl_thunk *expr;                     /* optional */
+    const struct rcl_module *module;     /* optional */
+};
+
+/* Changed: `reads` and `read_count` are new, and five fields are optional now. */
+struct rcl_param {
+    const uint8_t *name;
+    uintptr_t name_len;
+    const uint8_t *option;               /* optional now */
+    uintptr_t option_len;                /* optional now */
+    const struct rcl_type *type_ref;     /* optional now */
+    const uint8_t *ty;                   /* optional now */
+    uintptr_t ty_len;                    /* optional now */
+    const uint8_t *default_text;         /* optional */
+    uintptr_t default_len;               /* optional */
+    const uint8_t *doc;                  /* optional */
+    uintptr_t doc_len;                   /* optional */
+    uintptr_t primary;
+    uintptr_t slot;
+    rcl_thunk *default_;                 /* optional. The field is named `default` */
+    const uintptr_t *reads;              /* optional: the parameters that the default reads */
+    uintptr_t read_count;                /* optional */
+};
+
+/* Changed: the handlers of the entry scenario are new. */
+struct rcl_program {
+    const struct rcl_position *positions;
+    uintptr_t position_count;
+    const struct rcl_param *params;      /* optional: in the order of the declarations */
+    uintptr_t param_count;               /* optional */
+    uintptr_t slots;
+    const struct rcl_step *steps;        /* optional */
+    uintptr_t step_count;                /* optional */
+    rcl_thunk *output;                   /* optional */
+    const struct rcl_handler *handlers;  /* optional */
+    uintptr_t handler_count;             /* optional */
+};
+```
+
+- The entry scenario stays inline in `rcl_program`. With the two new fields it holds what an `rcl_seq` holds, and the loader reads both into one structure. The entry of rnclang/runtime#131 takes program tables, so the table keeps its fields.
+- `rcl_position` and `rcl_arg` do not change. An argument of a module invocation is an `rcl_arg` row with the name of the parameter.
+- In `rcl_param`, `option`, `option_len`, `type_ref`, `ty` and `ty_len` become optional: only the command line reads them, so the generator leaves them zero in a module that is not an entry scenario.
+- The rows of a table of parameters stand in the order of the declarations, in `rcl_program` and in `rcl_module`. `reads` lists the parameters whose values the default of a row reads, as indexes into the same table. The defaults are evaluated in the order of the declarations, each after the parameters that it reads ([language.md](../spec/language.md), section 13.14). Which parameters are bound is a fact of the run, so no order of the table can stand for this rule: the engine evaluates the default of a row after the defaults of the rows in `reads` that are not bound. The checker has refused a cycle.
+- `timeout` of `rcl_module` is a function that gives a duration: the key `timeout` of the manifest. It reads no variable. Without it, an operation that is a module has the default of 10 minutes that a contract without the key has. A duration is a value and not a word, because nanoseconds do not fit a word of 32 bits.
+- The generator writes one `rcl_seq` for each sequence of the source and one for each module. A module that is invoked in ten places is one table.
+- It writes one `rcl_module` for each pair of a module and a name: the head of the invocation, such as `retention`, or the name of an operation of a manifest, such as `package`. Two aliases of one module are two `rcl_module` tables with the same `params` and `seq`.
+- The address of an `rcl_seq` is the name of its sequence: the engine loads a sequence once by it, and `notify` names a handler by it. The generator therefore writes these tables as constants with a significant address, without `unnamed_addr`, so that the optimizer never merges two of them, and the arguments of a pack do not ask the linker to fold equal data.
+
+**The kinds of a step.** `group` and `match` are new. `abi.json` gives the numbers.
+
+| Kind | `op`, `module` | `slot` | `args` | `expr` | Properties |
+|---|---|---|---|---|---|
+| `value` | | The slot of the value | | The expression | |
+| `invocation` | Exactly one of the two | The slot of the name after `as` plus 1, or 0 | By the name of the contract, or of the parameter | | `when`, `title`, `output`, the policies, `each`, `concurrency`, `maxFailures`, `on failure`, `always`, `notify` |
+| `group` | | The same | | | `when`, `title`, `policy.timeout`, `policy.allowFail`, `each`, `concurrency`, `maxFailures`, `steps`, `on failure`, `always` |
+| `match` | | The same | | | `subject`, `case`, `else` |
+
+**The properties.** The keys of rnclang/runtime#128 keep their meaning. These are new:
+
+| Key | `thunk` | `seq` | Rule |
+|---|---|---|---|
+| `each` | The collection | | The step is repeated |
+| `concurrency`, `maxFailures` | An `int` of at least 1 | | `RCL4005` at `pos` for a smaller value |
+| `steps` | | The steps of a group | Exactly once in a group. The `values` blocks of the group are `value` rows of this sequence, and the output and the handlers of the group are those of the table |
+| `on failure`, `always` | | The steps of the hook | |
+| `subject` | The subject of a `match` step | | `RCL4010` at `pos` if no case fits and the step has no `else` |
+| `case` | One pattern: a function that gives the constant | The steps of the case | One row for each pattern, in the order of the source. The alternatives of one case name the same table. The output of a case is the output of its table |
+| `else` | | The steps of the case | |
+| `notify` | | The table of the handler | One row for each handler that the step names |
+
+- `pos` of a row is the position of its value. For a sequence it is the first word of the block, for `case` the pattern, and for `notify` the name of the handler.
+- A key stands once in a list, except `case` and `notify`.
+- The loader refuses a table that the generator does not write: a key that the kind of the step does not have, a group without `steps`, an invocation with both or neither of `op` and `module`, a `notify` that names no handler of a sequence around the step, two handlers with one table. It evaluates nothing, as before.
+
+**`abi.json`.** The generator reads all of this from the pack and holds none of it ([architecture.md](architecture.md), section 5.6):
+
+| Key | New content |
+|---|---|
+| `tables` | `rcl_seq`, `rcl_handler`, `rcl_module`, and the new fields and marks of the other tables |
+| `kinds` | `group`, `match` |
+| `properties` | The keys of the table above |
+| `results` | New. Two layouts that belong to no operation. `sequence` is the common fields and `output`: the result of a group, of a `match` step and of a module invocation. `repeated` is the common fields, `items` and `iterations`: the result of a repeated step. `items` is Missing if the step has no output |
+| `step_frame` | New. The slots of the frame of a step by name: `first`, `element` and `result` |
+
+Each of the two has one layout for all its results, as an operation has ([architecture.md](architecture.md), section 5.7), so a field has one index wherever the value came from.
+
+### 13.3. Frames and slots
+
+| Frame | The engine makes one | Slots | The frame around it |
+|---|---|---|---|
+| Of a sequence | For each run of a sequence | `slots` of the table. They hold what the sequence binds: parameters, entries of `values`, and results with a name after `as` | For the steps of a group, a hook and a case: the frame of the step that owns them. For a handler: the frame of the sequence that declares it. For a module and for the entry scenario: none |
+| Of a step | For each execution of an invocation, a group or a `match` step: one for a step without `each`, one for every iteration. A repeated step has one more, for its collection and its limits | Three, the same for every step | The frame of the sequence that holds the step |
+
+The slots of the frame of a step:
+
+| Slot | Name in `abi.json` | Holds |
+|---|---|---|
+| 0 | `first` | The index or the key of the iteration. Missing in a step without `each` |
+| 1 | `element` | The element of the iteration. Missing in a step without `each` |
+| 2 | `result` | The name `result` of the step |
+
+- The first two slots are those of the child frame of `rcl_collect`. The engine sets both for every iteration, also when the source binds one name.
+- `result` is Missing at first. For `failedWhen`, `changedWhen` and `output` it is the result of the try. Its field `output` is what the body gave: the output of the contract or of the module, or Missing. `output` of the invocation replaces it. In the hooks, `result` is the result as it will be published.
+- The names of `each` and `result` get no slot of a sequence.
+
+Which frame a function receives:
+
+| Function | Receives |
+|---|---|
+| The default of a parameter, an entry of `values`, the output of a sequence (`output` of `rcl_seq` and of `rcl_program`) | The frame of the sequence |
+| An argument and a property, also the pattern of a case | The frame of the step |
+
+- `rcl_frame_get` and `rcl_frame_arg` do not change. A variable is a depth and a slot, and the depth counts frames outward from the frame that the function received ([architecture.md](architecture.md), section 5.3).
+- The generator gives every name that a sequence binds a slot of the frame of that sequence. It keeps a stack of frames while it walks the plan, and the depth of a name is its distance on that stack.
+- `slot` of a step names a slot of the frame of the sequence, for the name after `as`. The engine writes it when the step has ended. For a repeated step it is the result of the whole step. A step that reads `result` and has no name after `as` needs no slot there.
+- A hook stands in the frame of its step, not in the frame of the steps of a group. A hook of a group reads `result` and the names around the group, and the names that the group binds stay private to it ([execution.md](../spec/execution.md), section 1).
+- A frame is written only by the thread that made it, and it does not change while another thread can read it (section 13.7). A frame of a step is one small allocation for each execution.
+
+An example:
+
+```rcl
+param fresh: bool
+
+group "Install" as install:
+    when: fresh
+
+    values:
+        dir: "/opt/app"
+
+    steps:
+        exec ["mkdir", "-p", dir] as made
+
+    output: made.changed
+
+    on failure:
+        message "The installation failed: $(result.status)"
+```
+
+```text
+frame of the scenario                  fresh, install
+└── frame of the step `group`          first, element, result
+    ├── frame of `steps`               dir, made
+    │   └── frame of the step `exec`   first, element, result
+    └── frame of `on failure`
+        └── frame of the step `message`
+```
+
+| Expression | Its function receives | Reads | Depth, slot |
+|---|---|---|---|
+| `when: fresh` | The frame of the step `group` | `fresh` | 1, 0 |
+| `["mkdir", "-p", dir]` | The frame of the step `exec` | `dir` | 1, 0 |
+| `output: made.changed` | The frame of `steps` | `made` | 0, 1 |
+| `result.status` in the hook | The frame of the step `message` | `result` of the group | 2, 2 |
+
+### 13.4. What the generator writes
+
+The rows are shown as text. A name such as `seq.steps` is a constant of the module.
+
+**A group, with a hook.** The example of section 13.3:
+
+```text
+seq.steps    rcl_seq    slots 2
+                        steps   { value, slot 0, expr }
+                                { invocation, op rcl_op_exec, slot 2, args { cmd } }
+                        output  the function of made.changed
+seq.failure  rcl_seq    slots 0
+                        steps   { invocation, op rcl_op_message, args { text } }
+the step     rcl_step   kind group, slot 2
+                        props   { when } { title }
+                                { steps, seq.steps } { on failure, seq.failure }
+```
+
+A hook of an operation or of a module invocation is the same row, `{ on failure, seq }` or `{ always, seq }`, in the properties of that step.
+
+**A `match` step.**
+
+```rcl
+param family: string
+
+match family as packages:
+    "debian", "ubuntu":
+        exec "apt-get update"
+        output: "apt"
+
+    else:
+        exec "dnf makecache"
+        output: "dnf"
+```
+
+```text
+seq.apt   rcl_seq   steps { invocation, exec }, output the function of "apt"
+seq.dnf   rcl_seq   steps { invocation, exec }, output the function of "dnf"
+the step  rcl_step  kind match, slot of packages plus 1
+                    props { subject, the function of family }
+                          { case, the function of "debian", seq.apt }
+                          { case, the function of "ubuntu", seq.apt }
+                          { else, seq.dnf }
+```
+
+**A handler.**
+
+```rcl
+param config: string
+
+handler reload:
+    exec "systemctl reload nginx"
+
+group "Configure":
+    steps:
+        file "/etc/nginx/nginx.conf":
+            content: config
+            notify: reload
+```
+
+```text
+seq.reload  rcl_seq      steps { invocation, exec }
+the program rcl_program  handlers { "reload", pos, seq.reload }
+the step    rcl_step     kind invocation, op rcl_op_file
+                         props { notify, seq.reload }
+```
+
+A handler of a group is a row in `handlers` of the table of its `steps`.
+
+**A repeated step.**
+
+```rcl
+param hosts: list[string]
+
+exec ["ping", "-c", "1", host] as pings:
+    each: host in hosts
+    concurrency: 4
+    output: result.exitCode
+```
+
+```text
+the step  rcl_step  kind invocation, op rcl_op_exec, slot of pings plus 1
+                    args  { cmd }
+                    props { each, the function of hosts } { concurrency } { output }
+```
+
+`hosts` is read at depth 1. `host` is the slot `element` and `result` the slot `result`, both at depth 0. `pings` holds the result of the whole step, with the layout `repeated`. A repeated group and a repeated module invocation have the same three properties.
+
+**A module invocation.**
+
+```rcl
+import "./retention.rcl" as retention
+
+retention "/opt/releases" as cleanup:
+    keep: 5
+```
+
+```text
+seq.retention  rcl_seq     the steps, the handlers and the output of retention.rcl
+mod.retention  rcl_module  name "retention", file "retention.rcl"
+                           params { "dir", slot 0 } { "keep", slot 1, default }
+                           seq seq.retention
+the step       rcl_step    kind invocation, module mod.retention, slot of cleanup plus 1
+                           args { "dir" } { "keep" }
+```
+
+- `forward` becomes arguments: one row for each parameter that it can bind. A function that gives Missing leaves its parameter unbound, and the default applies ([language.md](../spec/language.md), section 18.7).
+- A conversion that a marker of a parameter asks for is part of the function of the argument. The engine converts nothing.
+- For an operation that is a module, `name` is the name of the operation, `operation` is 1, and `timeout` is the function of the deadline of the manifest, if the manifest gives one.
+
+### 13.5. Handlers
+
+- The handlers of a scope are the rows `handlers` of its sequence: of the entry scenario, of a module, or of the steps of a group.
+- The loader resolves every `notify` row once. It looks for the table of the row among the handlers of the sequences around the step, from the innermost outward, and stops at the sequence of the module: a module does not see the handlers of its caller. The result is a number of sequences outward and an index.
+- A run of a sequence that has handlers keeps a list of those that were notified, in the order of their first notification. An execution that succeeded with `changed: true` adds its handlers, after its output and before `always`. Executions on several threads can add to one list, so the list has a lock.
+- When the steps of the sequence have succeeded, the engine runs the handlers of the list, one after the other, before the output of the sequence. A handler is a sequence like every other. Its frame stands in the frame of the sequence that declares it, so its steps see what the last step of the scope sees. A handler that a handler notifies joins the end of the list. A handler runs once for a run of its sequence.
+- A step of a handler that fails is the failure of the sequence.
+- When the sequence ends after a failure or a cancellation, each handler that is still in the list is reported in an event `handler` (section 13.9).
+- With `--run-handlers` the list starts with every handler of the sequence, in the order of the declarations.
+
+### 13.6. One execution, three bodies
+
+The steps of one execution (section 3.2) are one function. An invocation of an operation, a module invocation and a group use it. They give it a body, and a try performs the body:
+
+| Body | A try | Tries |
+|---|---|---|
+| An operation of the runtime | Performs the operation | By the policies |
+| A module | Runs the sequence of the module in a new frame without a frame around it | One |
+| A module that is an operation | The same | By the policies |
+| A group | Runs the sequence of `steps` in a new frame inside the frame of the step | One |
+
+The guard, the title, the policies, the output of the invocation, the hooks, `notify` and the publication are the same code for all of them.
+
+**A module invocation** follows [language.md](../spec/language.md), section 13.14:
+
+1. The arguments are evaluated in the frame of the step, in the order of the rows. The loader has matched each name with a parameter.
+2. The engine makes the frame of the module and writes the bound arguments into the slots of their parameters. Then it evaluates the defaults of the other parameters with that frame, in the order of the table, each after the rows of its `reads` that are not bound (section 13.2). `rcl_frame_arg` still gives Missing for such a parameter.
+3. The steps of the sequence run, then its handlers, then its output.
+4. `output` of the invocation is evaluated in the frame of the step.
+
+A run of a sequence returns what the result of its owner needs: the aggregate of `changed` over every operation that ran inside, also in hooks and handlers; its output or its failure; and what `outcome` of the owner needs by section 13.14 of language.md. That is whether a step inside has another outcome than `notStarted`, and the outcome of the failure. A group and a module invocation are such steps, with the outcome of their own results, and an output that cannot be evaluated is a failure with the outcome `completed`.
+
+**An operation that is a module** ([language.md](../spec/language.md), section 13.16) differs in five points, all of them behind the flag `operation`:
+
+- It reports as one step. The control of its sequence is quiet (section 13.8): no step inside reports an event, and no invocation inside has a default deadline, neither that of a contract nor `timeout` of a module table. Only a `policy.timeout` that the module writes gives a step inside a deadline.
+- Its default deadline is `timeout` of its table, or 10 minutes. `policy.timeout` of the step replaces it.
+- It has tries, as an operation has. The arguments and the defaults are bound once, and every try runs the sequence in a new frame with the same values.
+- Its failure has the position of the invocation. The position inside the module is a detail of the message.
+- A failure that the operation `fail` made keeps its code and a mark when it leaves the module. The mark is why such an operation is not tried again ([execution.md](../spec/execution.md), section 3.2). `fail` itself is rnclang/runtime#132.
+
+**A `match` step** is not an execution: it has no guard, no policy and no hook. The engine makes the frame of the step, evaluates `subject`, and compares it with the patterns in the order of the rows. It runs the sequence of the first case that fits, or of `else`, in a frame inside the frame of the step. Its result has the layout `sequence`, by the rules of a group.
+
+### 13.7. Repetition and steps at the same time
+
+**A repeated step** (rnclang/runtime#19):
+
+1. The engine makes a frame of the step and evaluates `each`, `concurrency` and `maxFailures` with it. Its three slots are Missing. So these functions receive what every property receives, and the names around the step are at depth 1.
+2. For every element, in the order of a list or in ascending order of the keys of a map, it makes a frame of the step, sets `first` and `element`, and performs one execution with that frame, starting with the guard.
+3. The thread that performs the step collects the results of the iterations and builds the result of the layout `repeated`. It is published like the result of every step: by the thread of the sequence, and for a step of a batch when the batch has ended.
+
+**Workers.** With `concurrency` above 1, iterations run on worker threads (section 7).
+
+- The workers are threads of a scope (`std::thread::scope`). They borrow the frames around them, and the thread that started them waits for them.
+- A worker makes the frames of its own work: the frame of its step, and every frame inside it. It returns the result of its execution and writes to no frame that it did not make.
+- Every worker has a context of its own. The `ctx` of a function holds the error of one evaluation.
+- A function of the module keeps its state in the slots of its own stack ([architecture.md](architecture.md), section 5.5), so one function can run on several threads.
+
+**The steps of a group at the same time** ([execution.md](../spec/execution.md), section 6.1). A batch is the rows of the sequence between two `value` rows, or between such a row and an end of the table. The workers each perform one step of the batch. When the batch has ended, the thread of the group writes the results to their slots, in the order of the source, and evaluates the `value` rows that follow. No step of a batch reads the result of another, so nothing is lost by the wait. A group without `each` evaluates `concurrency` and `maxFailures` with the frame of its step, after its policies.
+
+What threads share: the frames around them, which do not change; the list of notified handlers and the event sink, each behind a lock; the cancellation; the clock; and the machines. A machine orders its own calls where it must: the world protocol takes one request at a time. The scripted clock of rnclang/runtime#23 moves when nothing in the run can go on, so the clock is told when a worker starts and ends and when a thread waits for workers.
+
+### 13.8. Deadlines and cancellation
+
+The function that runs a sequence takes a value, the control, and gives a copy to everything that it starts.
+
+| Field | Holds | Changes |
+|---|---|---|
+| `depth` | The depth for events (section 13.9) | Plus one for the steps of a group, the sequence of a module and a hook |
+| `quiet` | The sequence is inside an operation that is a module | Set by such an invocation |
+| `deadlines` | The deadlines of the groups and module invocations around, as a chain | A group or an invocation with `policy.timeout` adds its own for its sequence |
+| `cleanup` | The moment until which a cleanup may run, or none | Set when hooks start after a stop |
+
+The run has one more object, the cancellation: a state (running, canceled at a moment, aborted) and the list of what can be ended, which is processes, channels and waits (section 7). The signal thread and the scripted clock change the state.
+
+A control is stopped when the run is canceled or one of its deadlines has passed.
+
+1. A step, an iteration and a try start only under a control that is not stopped. A sequence whose next step cannot start fails at that step, with the code of rule 3. This is the rule of [execution.md](../spec/execution.md), section 8, for a cancellation. Section 3.5 of it names no position for a deadline that passes while nothing runs, and the engine uses the same rule there, as the Go engine did.
+2. A try runs until the earliest of its own deadline and the deadlines of its control. The call of the machine and the wait between two tries observe that moment and the cancellation.
+3. What a stop ends fails with `RCL5004` for a cancellation and with `RCL5003` for a deadline. The cancellation wins if both hold. An execution does not tolerate such a failure and does not try again, whatever its policies say, because the stop belongs to its control.
+4. The group or the invocation that owns the deadline is not under it: its own control is not stopped. It fails with `RCL5003` as with a failure of its own, and its `allowFail` can cover it.
+5. The failure travels outward like every failure, and each execution on the way runs its hooks. An execution whose control is stopped runs them under a cleanup control: the stop that happened no longer counts, and `cleanup` is the moment of the stop plus the limit, 30 seconds unless the engine is set otherwise. Deadlines that have not passed still count. When `cleanup` passes, the hook step that runs is ended with `RCL5004`, and no hook step starts.
+6. A cancellation ends every operation that runs, also one in a hook that started before it. It does not end the cleanup that it started itself. A second request aborts: it ends every cleanup at once.
+7. A cleanup control is a control like every other. A cancellation that comes after it started, and a deadline of it that passes later, stop it. Rules 1 to 3 then hold: the hook step that runs is ended and ends its hook, and a hook that starts after that runs under a new cleanup control. Its `cleanup` is the earlier of the old moment and the new one, so a second stop never gives a cleanup more time.
+
+So a cancellation reaches a nested sequence in two ways. Every start asks the control, and every blocking call is in the list of the cancellation. No function of a generated module takes part: an expression does not block, and it has no test of its own.
+
+rnclang/runtime#18 builds the control with `depth`, `quiet` and `deadlines`, and the cleanup after a deadline. rnclang/runtime#20 adds the cancellation, the abort and the signals.
+
+### 13.9. Events
+
+The format is that of [events.md](../spec/events.md), and this design adds no field to it.
+
+| Field | Comes from |
+|---|---|
+| `at` | `pos` of the step |
+| `depth` | The control. It is not the depth of a frame |
+| `operation` | The name of the operation of the runtime, `name` of the module table, or `"group"` |
+| `module` | `file` of the module table, if `operation` of the table is 0 |
+| `args` | For a module, its parameters after the binding and the defaults |
+| `index`, `key` | The place of the iteration in its collection, and the slot `first` if the collection is a map |
+
+- The steps of a group, of a module and of a hook have the depth of their owner plus one. The steps of a case have the depth of the `match` step, and the steps of a handler have the depth of the steps of its scope: events.md counts groups, module invocations and hooks.
+- A `match` step reports no event, and neither does a repeated step as a whole. Its iterations report their own. A step inside an operation that is a module reports none.
+- An event passes through one lock. One thread performs an execution, so the events of an execution are in order.
+- A step inside an iteration does not name the iteration: events.md has no field for it. The conformance harness compares the calls of steps that ran at the same time as interleaved sequences and needs none.
+- The error of a run lists the module invocations that the failure left, from the innermost outward. An invocation of a module that is not an operation adds its `pos` to a failure that comes out of the module: of a default, a step, a handler or the output of the module. A failure of the guard, the title, a policy or an argument stands in the file of the caller and gets no entry.
+- A pending handler is reported with `name` and `pos` of its `rcl_handler` row.
+
+### 13.10. What changes in interface 1
+
+| Change | Effect on a generator for the interface before |
+|---|---|
+| A function of a step receives the frame of the step. `result` is the slot `result` of that frame, and `slot` of a step is only the name after `as` | It breaks: such a generator reads the names of the scenario at depth 0 and `result` in the slot of the step |
+| `rcl_prop` has `seq`, and its `thunk` is optional | None. A generator builds a row by the names of its fields and leaves an optional field that it does not know zero ([architecture.md](architecture.md), section 5.6) |
+| `rcl_step` has `module`, and `rcl_program` has `handlers` and `handler_count` | None, for the same reason |
+| Five fields of `rcl_param` are optional | None |
+| `rcl_param` has `reads` and `read_count`, and its rows stand in the order of the declarations | None for the layout. With no `reads`, the defaults are evaluated in the order of the table, as before. That order is wrong for some sets of bound parameters, for the entry scenario too: the evaluate case "defaults in the order of their declaration" needs `reads` |
+| The new tables, kinds, keys, `results` and `step_frame` | None |
+
+- The break is the price of one rule. With it, `result` and the names of `each` are found in the same way in an operation, a group, an iteration and a hook, and no frame is written by two threads.
+- `runcil` pins a pack from before the property list of rnclang/runtime#128. rnclang/runcil#28 moves to the list and to this rule in one step.
+- The number of the interface stays 1 until the first release ([architecture.md](architecture.md), section 5.6).
+- All changes of a layout land with rnclang/runtime#18. rnclang/runtime#19 adds three keys and the layout `repeated`. rnclang/runtime#20 changes nothing in the interface.
+
+### 13.11. Rejected
+
+| Option | Reason |
+|---|---|
+| A field of `rcl_step` for each sequence: the body, each hook, the cases | The row grows with every construct, most steps have none of them, and the cases need a list all the same. [architecture.md](architecture.md), section 5.6, moved the optional parts into a list for this reason |
+| A second list in a step, `rcl_block`, with a key, a position and a sequence | Two lists of the same shape, two words more in every step, and two sets of keys. One more word in `rcl_prop` does the same |
+| The names of a nested sequence in slots of the frame around it | An iteration needs a frame of its own in any case. Steps that run at the same time would then write one frame from several threads, with a lock or with a second rule for such steps |
+| A frame for each sequence, and `result` in the slot of the step | The same writes from several threads for the steps of a batch, and two places for `result`: a slot of the sequence, or a slot of the iteration |
+| `notify` by the name of the handler | A comparison of text at run time, and a second resolution of names next to that of the checker |
+| `notify` by a depth and an index | A row with two numbers that fit no field, and arithmetic in the generator that only a run can test. An address is checked by the loader |
+| Handlers as properties of the step that owns the scope | The entry scenario and a module have no such step. A handler belongs to a sequence |
+| A kind of step for a module invocation, or for an operation that is a module | The execution is the same. Only the body differs, and the body is one word of the step |
+| The default deadline of an operation that is a module as a `policy.timeout` that the generator writes | Inside another such operation the default must not count, and a policy that the module wrote must. The engine could not tell the two apart |
+| That deadline as a word of `rcl_module` | A duration in nanoseconds does not fit a word of 32 bits |
+| The rows of `rcl_param` in the order in which the defaults are evaluated, as before | The order depends on which parameters are bound, and `forward` and a Missing argument decide that during the run |
+| A pointer to an `rcl_module` in the place of the fields of `rcl_program` | It breaks the table for no gain: the loader reads both forms into one structure |
+| A sequence as a generated function that calls the engine for each step | The order of the steps, the failure paths, the hooks and the cancellation would be IR text. In tables they are one function of the engine, which a unit test drives with tables built by hand ([architecture.md](architecture.md), section 4.2) |
+| A lock for each frame or slot | Not needed when a frame has one writer |
+| A test of the cancellation in generated functions | An expression does not block |
+| An id of the frame in every event | A change of the event format. Nothing in this design needs it |
+
+### 13.12. Not designed here
+
+| Part | Where it fits |
+|---|---|
+| Sessions, `on`, `using`, and the target of a module (rnclang/runtime#33) | New keys in the property list, and a field of the control |
+| `once: session` of an operation that is a module (rnclang/runtime#33) | An optional field of `rcl_module` |
+| The marks for redaction (rnclang/runtime#26) | The tables, as section 8 says |
+| A dry run (rnclang/runtime#28) | The mode (section 3.2). The prediction of handlers reads the lists of section 13.5 |
+
+### 13.13. Checklists
+
+**rnclang/runtime#18: hooks, groups, selection, handlers, modules**
+
+- Add `rcl_seq`, `rcl_handler` and `rcl_module`; `seq` in `rcl_prop`, `module` in `rcl_step`, `handlers` and `handler_count` in `rcl_program`; `reads`, `read_count` and the optional marks of `rcl_param`.
+- Evaluate the defaults of parameters by `reads`, for the entry scenario and for a module.
+- Add the kinds `group` and `match`, the keys `steps`, `on failure`, `always`, `subject`, `case`, `else` and `notify`, and `results.sequence` and `step_frame` in `abi.json`. Update `docs/abi.md`, the generated contract and `abi-test`.
+- Load every sequence and every module once, by its address. Refuse the tables that section 13.2 lists. Resolve `notify`.
+- Make a frame for each run of a sequence and for each execution of a step. Move `result` to the frame of the step, and update the hand-written module `abi.ll` and the tests that read `result`.
+- Turn the function of one execution into one function with three bodies. Add the hooks and the `match` step.
+- Run the handlers: the list, its order, once for a run of the sequence, `--run-handlers`, the pending events.
+- Invoke modules: the binding, the defaults, the frame without a frame around it, the result, the invocations in the error of a run, and the five points of an operation that is a module.
+- Pass the control: `depth`, `quiet`, `deadlines`, and the cleanup after a deadline. Take the depth of an event from it.
+- Test each of these with tables that a test builds by hand, among them a step in a group that notifies a handler of the file.
+
+**rnclang/runtime#19: repetition, concurrency, failure limits**
+
+- Add the keys `each`, `concurrency` and `maxFailures`, and `results.repeated`.
+- Perform a repeated step as section 13.7 says: the frame for the collection and the limits, a frame for every iteration, the result of the whole step.
+- Run iterations and the steps of a batch on scoped worker threads: at most `concurrency` at a time, started in their order, none after `maxFailures` failures.
+- Give every worker its own context. Share frames for reading only, and publish the results of a batch when it has ended.
+- Put the list of notified handlers and the event sink behind a lock. Tell the clock about workers.
+
+**rnclang/runtime#20: cancellation and signals**
+
+- Add the cancellation of the run: its state, and the list of processes, channels and waits that it ends.
+- Count a canceled run as a stop of every control. Run hooks under a cleanup control, and abort on a second request.
+- Start the signal thread: `SIGINT`, `SIGTERM`, `SIGHUP` unless it was ignored at the start, and a second signal.
+- Change no table and no key.
+
+**rnclang/runcil#28: every kind of step, and modules**
+
+- Read the tables by the names of their fields, and the kinds, the keys, `results` and `step_frame` from `abi.json`. A name that the pack does not know is an error of the build.
+- Give every name a slot of the frame of its sequence. Keep the stack of frames of section 13.3 while walking the plan, and take every depth from it.
+- Write one `rcl_seq` for each sequence and each module, without `unnamed_addr`, and one `rcl_module` for each pair of a module and a name. Keep the entry scenario in `rcl_program`.
+- Write the parameters in the order of their declarations, with `reads`.
+- Write the rows of section 13.4 for a group, a hook, a `match` step, a handler, a repeated step and a module invocation.
+- Lower `forward` and the markers of parameters into the functions of arguments. Write `timeout` of the manifest into the table of an operation that is a module.
+- Read the fields of a result by the index that `abi.json` gives: `result` of the operation, `results.sequence` or `results.repeated`.
+- Pin the pack of rnclang/runtime#20, and add the example with a module, a repeated group and a handler.
