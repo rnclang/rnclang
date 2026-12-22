@@ -16,18 +16,29 @@ relationships across the document.
 - a signature of a function names each argument and type parameter once,
   only its last argument is variadic, and every code of its errors is in
   spec/diagnostics.yaml;
-- a contract file and a profile file hold exactly one document.
+- a contract file and a profile file hold exactly one document;
+- every manifest of std/ validates against std/schema.json, every module of
+  std/prelude/package.yaml has one parse, a module of "once: session" has
+  no parameter, and every operation that such a module can reach exists;
+- a profile lists an operation of the prelude only with every operation that
+  its module can reach (language.md, section 13.16).
+
+A fixture shows that the last check fails for a profile that lists an
+operation of the prelude whose module runs exec, and not exec.
 
 Usage: check_contracts.py [root]
 """
 
 import json
+import posixpath
+import re
 import sys
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
 from check_yaml import load
+from grammar_review import Grammar, tree_nodes, unique_chart
 
 
 def schema_errors(validator, document):
@@ -109,6 +120,137 @@ def function_errors(contract, codes):
     return errors
 
 
+# A path of an import, and the last part of it, which is the alias of an
+# import without "as" (language.md, section 39.7).
+IMPORT_PATH = re.compile(r'^"(.*)"$')
+
+
+class Prelude:
+    """The operations of std/prelude/package.yaml and what each can reach.
+
+    files maps a path relative to the manifest to the text of a module, so
+    that the fixture needs no files."""
+
+    def __init__(self, grammar, manifest, files, contracts):
+        self.grammar = grammar
+        self.operations = manifest.get("operations", {})
+        self.files = files
+        self.contracts = contracts
+        self.sessions = {name for contract in contracts.values()
+                         for name in contract.get("sessions", {})}
+        self.errors = []
+        self.parsed = {}
+        self.reach = {}
+        for name in self.operations:
+            self.reached(name, ())
+        for name, entry in self.operations.items():
+            if entry.get("once") == "session" and self.has_parameters(entry["module"]):
+                self.errors.append(f"{name}: once: session needs a module without parameters")
+
+    def chart(self, path):
+        if path not in self.parsed:
+            text = self.files.get(path)
+            chart = None
+            if text is None:
+                self.errors.append(f"{path}: the module does not exist")
+            else:
+                chart = unique_chart(self.grammar, text)
+                if chart is None:
+                    self.errors.append(f"{path}: the module has no single parse")
+            self.parsed[path] = chart
+        return self.parsed[path]
+
+    def has_parameters(self, path):
+        chart = self.chart(path)
+        return chart is not None and bool(tree_nodes(chart, {"Param", "Params"}))
+
+    def reached(self, name, stack):
+        """The operations that the operation name of the prelude can reach."""
+        if name in self.reach:
+            return self.reach[name]
+        if name in stack:
+            self.errors.append(f"{name}: the operations of the prelude invoke each other in a cycle")
+            return set()
+        self.reach[name] = found = self.module_reach(self.operations[name]["module"], stack + (name,), ())
+        return found
+
+    def module_reach(self, path, stack, modules):
+        """The operations that the module at path can reach."""
+        if path in modules:
+            return set()
+        chart = self.chart(path)
+        if chart is None:
+            return set()
+        tokens = chart.tokens
+        aliases = {}
+        for _, first, last in tree_nodes(chart, {"Import"}):
+            words = [token.text for token in tokens[first:last] if token.kind not in ("NL", "IN", "OUT")]
+            match = IMPORT_PATH.match(words[words.index("import") + 1])
+            target = match.group(1) if match else ""
+            alias = words[-1] if "as" in words else target.rsplit("/", 1)[-1].removesuffix(".rcl")
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+            if not target.startswith(("./", "../")) or resolved.startswith(".."):
+                self.errors.append(f"{path}: the module imports {target}, which is not a file of std/prelude")
+                continue
+            aliases[alias] = "./" + resolved
+        found = set()
+        for _, first, last in tree_nodes(chart, {"Head"}):
+            head = "".join(token.text for token in tokens[first:last])
+            parts = head.split(".")
+            if parts[0] in aliases and len(parts) == 1:
+                found |= self.module_reach(aliases[parts[0]], stack, modules + (path,))
+                continue
+            if parts[0] in self.sessions and len(parts) > 1:
+                head = ".".join(parts[1:])
+            if head == "exec.read":
+                head = "exec"
+            if head in self.operations:
+                found.add(head)
+                found |= self.reached(head, stack)
+            elif any(head in operations(contract) for contract in self.contracts.values()):
+                found.add(head)
+            else:
+                self.errors.append(f"{path}: {head} is no operation of a contract or of the prelude")
+        return found
+
+
+def prelude_errors(profile, contracts, prelude):
+    """A profile lists an operation of the prelude only with every operation
+    that its module can reach."""
+    errors = []
+    listed = set(profile.get("prelude", []))
+    provided = {name: set(body.get("operations", []))
+                for name, body in profile.get("contracts", {}).items()}
+    for name in sorted(listed):
+        if name not in prelude.operations:
+            errors.append(f"no operation {name} in std/prelude/package.yaml")
+            continue
+        for operation in sorted(prelude.reach.get(name, set())):
+            if operation in prelude.operations:
+                if operation not in listed:
+                    errors.append(f"{name} reaches {operation} of the prelude, which the profile does not list")
+                continue
+            owners = [contract for contract, body in contracts.items() if operation in operations(body)]
+            if not any(operation in provided.get(owner, set()) for owner in owners):
+                errors.append(f"{name} reaches {operation}, which the profile does not list")
+    return errors
+
+
+def prelude_fixture(grammar, contracts):
+    """The errors of the fixture: the first profile must fail, the second
+    must pass."""
+    manifest = {"operations": {"package": {"module": "./package.rcl"}}}
+    files = {"./package.rcl": 'primary param name: string\n\nexec "apt-get install --yes $name"\n'}
+    prelude = Prelude(grammar, manifest, files, contracts)
+    without = {"contracts": {"core": {"sessions": ["local"], "operations": ["message"]}}, "prelude": ["package"]}
+    with_exec = {"contracts": {"core": {"sessions": ["local"], "operations": ["exec"]}}, "prelude": ["package"]}
+    errors = [f"fixture: {error}" for error in prelude.errors]
+    if not prelude_errors(without, contracts, prelude):
+        errors.append("fixture: a profile with package and without exec passed")
+    errors += [f"fixture: {error}" for error in prelude_errors(with_exec, contracts, prelude)]
+    return errors
+
+
 def profile_errors(profile, contracts):
     errors = []
     for name, provided in profile.get("contracts", {}).items():
@@ -141,12 +283,35 @@ def checked_contract(validator, contract, codes):
             or contract_errors(contract) + function_errors(contract, codes))
 
 
+def manifests(root, errors):
+    """Validate every manifest of std/, and return the manifest of the
+    prelude, or None, and the texts of the modules of std/prelude/."""
+    validator = Draft202012Validator(json.loads((root / "std/schema.json").read_text(encoding="utf-8")))
+    prelude = None
+    for path in sorted((root / "std").glob("*/package.yaml")):
+        relative = path.relative_to(root)
+        manifest = single(root, path, errors)
+        if manifest is None:
+            continue
+        found = schema_errors(validator, manifest)
+        errors += [f"{relative}: {error}" for error in found]
+        if path.parent.name == "prelude" and not found:
+            prelude = manifest
+    if prelude is None:
+        errors.append("std/prelude/package.yaml: no valid manifest of the prelude")
+    directory = root / "std/prelude"
+    files = {"./" + path.relative_to(directory).as_posix(): path.read_text(encoding="utf-8")
+             for path in sorted(directory.rglob("*.rcl"))}
+    return prelude, files
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     contract_validator = Draft202012Validator(
         json.loads((root / "spec/contracts/schema.json").read_text(encoding="utf-8")))
     profile_validator = Draft202012Validator(
         json.loads((root / "spec/profiles/schema.json").read_text(encoding="utf-8")))
+    grammar = Grammar((root / "spec/grammar.ebnf").read_text(encoding="utf-8"))
     codes = set(load(root / "spec/diagnostics.yaml")[0])
     errors = []
     count = 0
@@ -189,14 +354,20 @@ def main():
                 errors += [f"{label}: contract {number}: {error}" for error in found]
             if "profile" in case:
                 profiles.append((label, case["profile"], scope))
+    manifest, files = manifests(root, errors)
+    prelude = Prelude(grammar, manifest or {}, files, contracts)
+    errors += [f"std/prelude/{error.removeprefix('./')}" for error in prelude.errors]
     for label, profile, scope in profiles:
         count += 1
-        found = schema_errors(profile_validator, profile) or profile_errors(profile, scope)
+        found = (schema_errors(profile_validator, profile)
+                 or profile_errors(profile, scope) + prelude_errors(profile, scope, prelude))
         errors += [f"{label}: {error}" for error in found]
+    errors += prelude_fixture(grammar, contracts)
 
     for error in errors:
         print(error)
-    print(f"{count} contracts and profiles checked, {len(errors)} errors", file=sys.stderr)
+    print(f"{count} contracts and profiles and {len(prelude.operations)} operations of the prelude "
+          f"checked, {len(errors)} errors; the fixture of the prelude ran", file=sys.stderr)
     return 1 if errors else 0
 
 

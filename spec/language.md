@@ -2603,6 +2603,51 @@ The error of a run names the file and the position where the failure happened. I
 
 A module invocation is a frame of its own in the events of a run. It has a start and an end, and the frames of its steps lie inside it.
 
+## 13.16. Operations that are modules
+
+An operation can be a module. A manifest maps the name of the operation to the module, and the scenario invokes the operation like any other:
+
+```yaml
+operations:
+  facts:
+    module: ./facts.rcl
+    once: session
+  package:
+    module: ./package.rcl
+    timeout: 30m
+```
+
+The composed operations of the prelude are modules of this kind. Their manifest is `std/prelude/package.yaml` in the repository of this specification, and the standard package `std/<name>` has its manifest in `std/<name>/` ([std/README.md](../std/README.md)). A package has a manifest of the same form, and its operations stand behind the alias of its import (section 13.2).
+
+The module is the contract of the operation. No contract file is written:
+
+| Part of the contract | Comes from |
+|---|---|
+| The arguments, their types and their defaults | The parameters of the module |
+| The primary argument | The primary parameter of the module (chapter 7) |
+| The output | `output` or `outputs` of the module (sections 13.7 and 13.8) |
+| The documentation | The documentation comments of the module (section 3.4) |
+| The sinks | A parameter is a public sink, and a secret of the module is a protected one (section 24.4) |
+
+The checker binds and checks an invocation against the parameters of the module, with the same diagnostics as for an operation of a contract.
+
+To the scenario it is one operation:
+
+- It is one step in the progress and in the events. The steps inside it are not reported as steps of their own.
+- Its result is that of a module invocation (section 13.14). `changed` is the aggregate over the operations that ran inside it.
+- A failure inside it is reported at the invocation, in the file of the caller. The position inside the module is a detail of the error, and the invocation is not a frame.
+- It takes the properties and the policies of an operation, and `defaults` names it like an operation (section 39.5).
+- A dry run goes through the module. The operation is planned if one of its steps is.
+
+A manifest has two more keys for an operation:
+
+- `timeout` is the default deadline of an invocation: a duration such as `30m`, never `none`. Without it, the default is 10 minutes, as for a contract without `timeout`. The policy `timeout` of the step replaces it ([execution.md](execution.md), section 3.5). The steps inside the module then have no default deadline of their own; only a `policy.timeout` that the module writes gives one of them a deadline.
+- `once: session` is for an operation without parameters whose result is the same for a whole session, such as the facts of a machine. The engine performs it once for each session and gives that result to every later invocation on the same session. An invocation that fails keeps no result, so the next one performs the operation again. A session that is opened again performs it again.
+
+The operations that a module can reach are those that it invokes, also through the modules that it imports and the operations of the prelude that it invokes. A profile lists an operation that is a module only if it lists all of these ([profiles/README.md](profiles/README.md)). So `RCL2104` is reported at the invocation in the scenario, never inside the module.
+
+In a run case of the conformance suite, an operation that is a module has one entry in `calls`. The calls of `host` that its module makes are answered by entries of `world` and are not listed in `calls` ([conformance/README.md](../conformance/README.md)).
+
 ---
 
 # 14. Guards and repetition

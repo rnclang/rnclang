@@ -128,7 +128,7 @@ Rules:
 - `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, and `random.string` without `path`, are performed by the engine and have no entry in `world`. `sleep` does not wait in a test. A prompt reads the next line of `terminal`. A case that gives too few lines fails.
 - An operation is answered by the first entry that was not used before and that has its machine, its operation and its arguments. An operation without such an entry fails the case. So does an entry that is not used.
 - `calls` lists every operation that started, also those that the engine performs. An operation that was skipped is not listed. Neither is one that a resumed run took from the record.
-- A composed operation, such as `facts` or `package`, has one entry in `calls`. The calls of `host` that it makes are answered by entries of `world` and are not listed in `calls`.
+- A composed operation, such as `facts` or `package`, has one entry in `calls`. The calls of `host` that it makes are answered by entries of `world` and are not listed in `calls`. Its failure has the position of the invocation, without `file` and `frames` (language.md, section 13.16).
 - An invocation of `sh` is an `exec` (operations.md, section 3.7). In `world` and in `calls` it is an entry of `exec`, with the `cmd` and the `env` of that section. A command line is the list of its words.
 - A `probe` also uses `exec` in `world` and `calls`. The engine accepts every exit code and computes `ok` (operations.md, section 3.8).
 - A process receives `stdin` as bytes. The case uses `$bytes` for binary input and may write UTF-8 input as a string.

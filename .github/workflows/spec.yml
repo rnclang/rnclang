@@ -159,7 +159,7 @@ jobs:
       - name: Install the dependencies of the tools
         run: python3 -m pip install --requirement tools/requirements.txt
 
-      - name: Check spec/contracts/ and spec/profiles/
+      - name: Check spec/contracts/, spec/profiles/ and std/
         run: python3 tools/check_contracts.py
 
   port:
