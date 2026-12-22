@@ -1577,12 +1577,36 @@ def owner_properties(grammar, source):
     return sorted(errors, key=lambda error: tuple(int(n) for n in error[1].split(":")))
 
 
+def defaults_entries(grammar, source):
+    """The value of the entry policy and of the entry args of defaults:
+    language.md, sections 33.15 and 39.5. It is a block of fields; a dotted
+    key gives one field of it. Another value is RCL1202, at its first
+    token."""
+    chart = unique_chart(grammar, source)
+    if chart is None:
+        return []
+    tokens = chart.tokens
+    nodes = tree_nodes(chart, {"EntryKey", "Fields"})
+    fields = {first for name, first, _ in nodes if name == "Fields"}
+    errors = []
+    for name, first, last in nodes:
+        if (name != "EntryKey" or last != first + 1 or tokens[first].text not in ("policy", "args")
+                or tokens[last].text != ":" or last + 1 in fields):
+            continue
+        value = next((token for token in tokens[last + 1:]
+                      if token.kind not in ("NL", "IN", "OUT")), None)
+        if value is not None:
+            errors.append(("RCL1202", f"{value.line}:{value.column}"))
+    return sorted(errors, key=lambda error: tuple(int(n) for n in error[1].split(":")))
+
+
 # The postparse checks that the review implements, by their names in
 # tools/negative_syntax_stages.json.
 POSTPARSE_CHECKS = {
     "owner_properties": owner_properties,
     "prefix_attachment": prefix_attachment,
     "directive_payloads": directive_payloads,
+    "defaults_entries": defaults_entries,
 }
 
 

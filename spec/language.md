@@ -4713,6 +4713,7 @@ The syntax stage checks these constraints after the grammar.
 | Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
 | Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
 | Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| `defaults` | The value of the entry `policy` and of the entry `args` is a block of fields, as in an invocation; a dotted key, such as `policy.timeout`, gives one field of it (section 39.5) | `RCL1202`, at the value |
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | `StaticString`: the path of an import, of a resource or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Directive `@nolint` | No two entries of one owner have the same rule and the same selector (section 40.6) | `RCL1201`, at the second symbol |
@@ -4857,6 +4858,7 @@ exec "make install"
 
 | Situation | Code | Position |
 |---|---|---|
+| `policy` or `args` with a value that is no block of fields, such as `policy: strict` (section 33.15) | `RCL1202` | The value |
 | A name after `for` is no operation | `RCL2004` | The name |
 | An entry that an operation of the list does not have, or an entry of `defaults` without `for` that is no policy, such as `args` | `RCL2202` | The name of the entry; in `args` of `defaults for`, the name of the argument |
 | An entry of the wrong type for an operation of the list | The error of the argument (section 12.9) | The value |

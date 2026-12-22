@@ -290,6 +290,18 @@
   "short-forms.yaml:a structural property as an entry of defaults": {
     "stage": "grammar"
   },
+  "short-forms.yaml:policy with a value that is no block in defaults": {
+    "stage": "postparse",
+    "check": "defaults_entries"
+  },
+  "short-forms.yaml:args with a value that is no block on the line of defaults": {
+    "stage": "postparse",
+    "check": "defaults_entries"
+  },
+  "short-forms.yaml:args with a list in defaults": {
+    "stage": "postparse",
+    "check": "defaults_entries"
+  },
   "short-forms.yaml:path whose last part is no identifier": {
     "stage": "postparse",
     "deferred": "Attachment and required-content check is not modeled yet."
