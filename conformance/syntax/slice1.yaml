@@ -377,7 +377,7 @@ cases:
       exec "a":
           env:
               (): "1"
-    error: {code: RCL1101, at: "3:10"}
+    error: {code: RCL1101, at: "3:9"}
   - name: call as a key without parentheses
     source: |
       exec "a":

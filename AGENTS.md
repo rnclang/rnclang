@@ -69,11 +69,13 @@ python3 tools/port.py --godexer ../godexer --check
   parses by `spec/grammar.ebnf`, and every valid case source of this part has
   one (`spec/language.md`, appendix A). Every rejected syntax case is listed
   in `tools/negative_syntax_stages.json`; the review checks its rejection
-  stage, source position where available, and implemented postparse
-  diagnostic. The marked grammar roots are exercised at their input layers
-  with `tools/grammar_root_cases.json`; root and insertion counts and gaps
-  appear in CI. It reports deferred postparse checks separately. `--verbose`
-  lists the sources that need not parse and do not.
+  stage, the position of every rejection by the scanner, the grammar or a
+  source-space rule, the code of a rejection by the grammar, and implemented
+  postparse diagnostics. A position that the review cannot compute carries a
+  deferred reason. The marked grammar roots are exercised at their input
+  layers with `tools/grammar_root_cases.json`; root and insertion counts and
+  gaps appear in CI. It reports deferred postparse checks and positions
+  separately. `--verbose` lists the sources that need not parse and do not.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position.
 - `check_contracts.py`: every contract file and every profile validates
