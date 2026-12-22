@@ -1,0 +1,10 @@
+# The standard package std/openssh: authorized keys of the SSH server
+# (std.md, section 4). README.md in std/ defines the keys.
+
+package: std/openssh
+language: 1
+description: Authorized keys of the SSH server of OpenSSH.
+
+operations:
+  authorizedKey:
+    module: ./authorized-key.rcl

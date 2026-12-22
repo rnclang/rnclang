@@ -16,7 +16,7 @@ apt.repository "https://download.docker.com/linux/ubuntu":
 These rules hold for every operation of this document:
 
 - The checker binds the arguments by the parameters of the module. The operation tests their values when it runs, before its first call of `host`, and fails with the code that its section names. Such a failure has the position of the invocation.
-- The operations write with `file` ([operations.md](operations.md), section 4.2). `file` writes only what differs, so `changed` is the aggregate of the `changed` of the `file` operations. A dry run compares and writes nothing, and reports the diffs ([dry-run.md](dry-run.md), section 9.1).
+- The operations write files with `file` ([operations.md](operations.md), section 4.2), which writes only what differs. `changed` is the aggregate over the operations inside ([language.md](language.md), section 16.3). A dry run compares and writes nothing, and reports the diffs ([dry-run.md](dry-run.md), section 9.1).
 - A call of `host` that fails fails the operation with its code. A directory of a path that does not exist is `RCL5201`.
 - An operation has no output.
 
@@ -160,4 +160,107 @@ The call of `host` is `file` of `/etc/yum.repos.d/<name>.repo` with the lines as
 |---|---|
 | Has this content and the mode `0o644` | `success`, `changed: false` |
 | Does not exist, or has other content or another mode | `success`, `changed: true` |
+| A value is not valid | `RCL4005` |
+
+---
+
+# 3. std/systemd
+
+The package `std/systemd` keeps unit files of systemd and makes systemd read them.
+
+## 3.1. systemd.unit
+
+`systemd.unit` keeps a unit file in `/etc/systemd/system`, and makes systemd read the unit files again when the file changed. It does not start, stop or enable the unit: `service` does.
+
+```rcl
+import "std/systemd" as systemd
+
+systemd.unit "app.service":
+    content: |
+        [Unit]
+        Description=The application
+
+        [Service]
+        ExecStart=/opt/app/bin/app
+        User=app
+
+        [Install]
+        WantedBy=multi-user.target
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the unit file, such as `app.service` |
+| `content` | `string` | Required | The content of the unit file |
+| `state` | `string` | `"present"` | `"present"`: the unit file has the content. `"absent"`: there is no unit file |
+
+The operation fails with `RCL4005` if `state` is neither `"present"` nor `"absent"`, or if the name is not the name of a unit file: letters, digits, `:`, `_`, `.`, `@` and `-`, then a dot and one of the types `service`, `socket`, `device`, `mount`, `automount`, `swap`, `target`, `path`, `timer`, `slice` and `scope`.
+
+The calls of `host`, in this order:
+
+1. With `"present"`: `file` of `/etc/systemd/system/<name>` with the content and the mode `0o644`. With `"absent"`: `file` of that path with `state: "absent"`.
+2. If the `file` changed something: `exec` of `systemctl daemon-reload`.
+
+| The unit file | Result |
+|---|---|
+| Has the content and the mode `0o644`; or does not exist, with `"absent"` | `success`, `changed: false`, and no `systemctl` |
+| Does not exist, has other content or another mode; or exists, with `"absent"` | `success`, `changed: true` |
+| A value is not valid | `RCL4005` |
+| `systemctl` fails | `RCL5101`; the unit file is already written |
+
+A dry run leaves `systemctl` out, as every `exec` without `readOnly` ([dry-run.md](dry-run.md), section 2).
+
+## 3.2. systemd.reload
+
+`systemd.reload` makes systemd read its unit files again. It has no arguments. A handler can use it after a change that `systemd.unit` does not make.
+
+```rcl
+import "std/systemd" as systemd
+
+systemd.reload
+```
+
+The call of `host` is `exec` of `systemctl daemon-reload`. Its result is that of the `exec` ([operations.md](operations.md), section 3.4): `changed` is null, and an exit code other than 0 is `RCL5101`. A dry run leaves it out.
+
+---
+
+# 4. std/openssh
+
+The package `std/openssh` keeps the keys that the SSH server of OpenSSH accepts.
+
+## 4.1. openssh.authorizedKey
+
+`openssh.authorizedKey` keeps one public key in `~/.ssh/authorized_keys` of a user. The other lines of the file stay.
+
+```rcl
+import "std/openssh" as openssh
+
+openssh.authorizedKey "deploy":
+    key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl ci@build"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `user` | `string` | Required. The primary argument | The name of the user |
+| `key` | `string` | Required | One public key line: options if any, the type, the data in base64 and a comment if any |
+| `state` | `string` | `"present"` | `"present"`: the file has the key. `"absent"`: the file has no line with the key |
+
+A line of the file is the key if it has the type and the data of `key`, separated by white space, whatever its options and its comment. The type starts with `ssh-`, `ecdsa-` or `sk-`.
+
+The operation fails with `RCL4005` if `state` is neither `"present"` nor `"absent"`, or if `key` holds a line feed or no type with data. These tests come before the first call of `host`.
+
+The calls of `host`, in this order:
+
+1. `probe` of `getent passwd <user>`. An exit code other than 0, or an entry without seven fields or without a home directory, fails the operation with `RCL5006`: the user does not exist.
+2. With `"present"`: `directory` of `<home>/.ssh` with the user as the owner, the primary group of the user as the group, and the mode `0o700`. The group is the number of the entry.
+3. The calls of `file.line` for `<home>/.ssh/authorized_keys` ([operations.md](operations.md), section 4.9), with `line` the key, `pattern` the type and the data of the key, `state`, `create: true`, the owner and the group of step 2, and the mode `0o600`.
+
+So with `"present"` a file that does not exist is created with the one line, a line with the key and another comment or other options is replaced, and another key is added after the last line. Two lines with the key are `RCL5006`, by the rule of `file.line`. With `"absent"` every line with the key is removed, and a file that does not exist stays so.
+
+| The file | Result |
+|---|---|
+| Has the line, with the owner, the group and the modes | `success`, `changed: false` |
+| Does not exist, has no line with the key, or has it with other options or another comment | `success`, `changed: true` |
+| Has two lines with the key, with `"present"` | `RCL5006` |
+| The user does not exist | `RCL5006` |
 | A value is not valid | `RCL4005` |

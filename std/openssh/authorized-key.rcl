@@ -1,0 +1,53 @@
+## Keeps one public key in the authorized_keys file of a user (std.md,
+## section 4.1).
+
+## The name of the user.
+primary param user: string
+
+## One public key line, such as "ssh-ed25519 AAAAC3Nz... alice@laptop".
+param key: string
+
+## "present": the file has the key. "absent": it has no line with the key.
+param state: string = "present"
+
+values:
+    found: regex.find(key, '(^|\s)((ssh|ecdsa|sk)-[A-Za-z0-9@.-]+)\s+([A-Za-z0-9+/]+=*)(\s|$)') ?? []
+
+fail "openssh.authorizedKey: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "openssh.authorizedKey: the key is not one public key line":
+    code: "RCL4005"
+    when: len(found) == 0 or contains(key, "\n")
+
+probe ["getent", "passwd", user] as account
+
+values:
+    fields: split(account.text ?? "", ":")
+
+fail "openssh.authorizedKey: getent passwd has no entry of the user $user":
+    code: "RCL5006"
+    when: not (account.ok ?? false) or len(fields) != 7 or fields[5] == ""
+
+values:
+    home: fields[5]
+    gid: fields[3]
+    # A line with the type and the data of the key is the key, whatever its
+    # options and its comment.
+    pattern: '(^|\s)' + regex.escape(found[2]) + '\s+' + regex.escape(found[4]) + '(\s|$)'
+
+directory "$home/.ssh":
+    when: state == "present"
+    owner: user
+    group: gid
+    mode: 0o700
+
+file.line "$home/.ssh/authorized_keys":
+    line: key
+    pattern: pattern
+    state: state
+    create: true
+    owner: user
+    group: gid
+    mode: 0o600

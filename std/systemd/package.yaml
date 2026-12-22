@@ -1,0 +1,12 @@
+# The standard package std/systemd: unit files of systemd (std.md,
+# section 3). README.md in std/ defines the keys.
+
+package: std/systemd
+language: 1
+description: Unit files of systemd.
+
+operations:
+  unit:
+    module: ./unit.rcl
+  reload:
+    module: ./reload.rcl
