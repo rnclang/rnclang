@@ -822,5 +822,9 @@
   },
   "nolint.yaml:a selector before the rules": {
     "stage": "grammar"
+  },
+  "nolint.yaml:a reason of an escaped space": {
+    "stage": "postparse",
+    "check": "directive_payloads"
   }
 }

@@ -100,6 +100,11 @@ cases:
       @nolint(rule-a): "\t\n"
       exec "make"
     error: {code: RCL1202, at: "1:18"}
+  - name: a reason of an escaped space
+    source: |
+      @nolint(rule-a): "\u0020"
+      exec "make"
+    error: {code: RCL1202, at: "1:18"}
   - name: an insertion in a reason
     source: |
       param reason: string = "Legacy"

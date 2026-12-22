@@ -1346,12 +1346,27 @@ def has_insertion(text):
     return False
 
 
+ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"'}
+
+
 def is_blank(token):
-    """Whether a string literal holds only spaces, tabs and line breaks."""
+    """Whether a string literal holds only spaces, tabs and line breaks,
+    after the escapes of a string in double quotes (language.md, section
+    10.2). A raw string has no escapes."""
     body = token.text[1:-1]
     if token.kind == "STR":
-        for escape in ("\\n", "\\r", "\\t"):
-            body = body.replace(escape, " ")
+        text, at = [], 0
+        while at < len(body):
+            if body[at] == "\\" and body[at + 1:at + 2] == "u":
+                text.append(chr(int(body[at + 2:at + 6], 16)))
+                at += 6
+            elif body[at] == "\\":
+                text.append(ESCAPES.get(body[at + 1:at + 2], "\\"))
+                at += 2
+            else:
+                text.append(body[at])
+                at += 1
+        body = "".join(text)
     return not body.strip(" \t\r\n")
 
 

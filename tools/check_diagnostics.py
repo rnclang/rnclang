@@ -56,7 +56,7 @@ def check(path):
             errors.append(f"{code}: unknown key {key}")
         rule = entry.get("rule")
         if "rule" in keys and "rule" in entry:
-            if not isinstance(rule, str) or not RULE.match(rule) or rule == "all":
+            if not isinstance(rule, str) or not RULE.fullmatch(rule) or rule == "all":
                 errors.append(f"{code}: the rule {rule!r} is not a name of a lint rule")
             elif rule in rules:
                 errors.append(f"{code}: the rule {rule} is also the rule of {rules[rule]}")

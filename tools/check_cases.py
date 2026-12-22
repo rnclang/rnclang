@@ -96,14 +96,25 @@ NEEDS = {"syntax", "check"}
 REGISTERED = set()
 
 
+def in_source(text, at):
+    """Whether the position line:column names a character of the text."""
+    if not isinstance(text, str) or not isinstance(at, str) or not POSITION.fullmatch(at):
+        return False
+    line, column = (int(n) for n in at.split(":"))
+    lines = text.splitlines()
+    return line <= len(lines) and column <= len(lines[line - 1])
+
+
 def check_lint(case):
-    """Return the errors of the rules and the advice of a lint case."""
+    """Return the errors of the rules and the advice of a lint case. Their
+    positions are in main.rcl."""
     errors = []
+    main = case["source"] if "source" in case else (case.get("files") or {}).get("main.rcl")
     rules = case.get("rules", {})
     if not isinstance(rules, dict):
         return ["rules must be a mapping"]
     for name, rule in rules.items():
-        if not isinstance(name, str) or not RULE.match(name) or name == "all":
+        if not isinstance(name, str) or not RULE.fullmatch(name) or name == "all":
             errors.append(f"rules: {name!r} is not a name of a lint rule")
         elif name in REGISTERED:
             errors.append(f"rules: {name} is a rule of spec/diagnostics.yaml")
@@ -113,11 +124,12 @@ def check_lint(case):
         for key in sorted(rule.keys() - RULE_KEYS):
             errors.append(f"rules.{name}: unknown key {key}")
         for at in rule["reports"]:
-            if not isinstance(at, str) or not POSITION.match(at):
-                errors.append(f"rules.{name}: the position {at!r} is not line:column")
-        if rule.get("level", "advice") not in LEVELS:
+            if not in_source(main, at):
+                errors.append(f"rules.{name}: the position {at!r} is not a position of main.rcl")
+        level, needs = rule.get("level", "advice"), rule.get("needs", "syntax")
+        if not isinstance(level, str) or level not in LEVELS:
             errors.append(f"rules.{name}: level must be one of {sorted(LEVELS)}")
-        if rule.get("needs", "syntax") not in NEEDS:
+        if not isinstance(needs, str) or needs not in NEEDS:
             errors.append(f"rules.{name}: needs must be one of {sorted(NEEDS)}")
     advice = case.get("advice", [])
     if not isinstance(advice, list):
@@ -125,8 +137,8 @@ def check_lint(case):
     previous = (0, 0)
     for number, entry in enumerate(advice, 1):
         if (not isinstance(entry, dict) or set(entry) != {"rule", "at"}
-                or not isinstance(entry["at"], str) or not POSITION.match(entry["at"])):
-            errors.append(f"advice {number}: a mapping with rule and at as line:column is expected")
+                or not isinstance(entry["rule"], str) or not in_source(main, entry["at"])):
+            errors.append(f"advice {number}: a mapping with a rule and a position of main.rcl is expected")
             continue
         if entry["rule"] not in rules and entry["rule"] not in REGISTERED:
             errors.append(f"advice {number}: the rule {entry['rule']} is neither a rule of the case nor registered")

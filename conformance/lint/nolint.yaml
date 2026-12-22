@@ -99,7 +99,7 @@ cases:
           policy:
               timeout: 2h
     rules:
-      long-timeout: {reports: ["2:20", "7:21", "11:18"]}
+      long-timeout: {reports: ["2:20", "7:21", "12:18"]}
     advice: []
   - name: the title in the head of a group is title
     source: |
