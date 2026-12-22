@@ -323,10 +323,15 @@ A run can be canceled from outside, for example by a signal to the tool. From th
 - An operation that had already done its work when the request came keeps its result. The run ends at the next step.
 - `RCL5004` is never tolerated and never tried again.
 - The hooks of the executions that were ended, and of the groups and invocations around them, still run. This is the cleanup.
-- The run ends with the status `failed` and the error `RCL5004`.
+- The run ends with the status `failed` and the error `RCL5004`, unless a failure came before the request (below).
 - A handler that was notified and did not run is pending (language.md, section 27.7).
 
 The position of that error is the operation that was ended. If several were running, it is the one that comes first: by the order of the collection for iterations, by the order of the source for steps of a batch. If none was running, it is the step that would have started next. A deadline that passes while nothing runs has the same rule (section 3.5).
+
+A failure that is not tolerated can come before the request, such as an iteration that failed while another one still runs. A request that finds the run already ending with such a failure changes nothing: the run ends with the error of the first failure that ended it. `RCL5004` is the error of the run only when the request ended work that was running or about to start, and no failure came before that work in the order below.
+
+- Of iterations and of the steps of a batch, the first failure is the first in the order of section 5.3 or 6.1. An iteration or a step that the request ended fails there with `RCL5004`. One that the request kept from starting was not reached, so an earlier failure keeps its place.
+- A hook step that runs when the request comes is work that was running. Its `RCL5004` is the error of the run, also after the failure of its execution (section 4).
 
 Steps that never started have no result. They are not in `iterations`, and they are not skipped.
 

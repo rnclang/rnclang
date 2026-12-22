@@ -2057,7 +2057,8 @@ def edit_execution(text, read):
 
     # 8. Cancellation: handlers, and the deadline of a group.
     text = replace(text, "- The run ends with the status `failed` and the error `GDX5004`.\n",
-                   "- The run ends with the status `failed` and the error `GDX5004`.\n"
+                   "- The run ends with the status `failed` and the error `GDX5004`, unless a failure "
+                   "came before the request (below).\n"
                    "- A handler that was notified and did not run is pending (gdx.md, section 27.7).\n")
     text = replace(text, "after the deadline of an invocation around them has passed.",
                    "after the deadline of a group or of a module invocation around them has passed.\n\n"
@@ -2072,6 +2073,22 @@ def edit_execution(text, read):
     text = replace(text, "If none was running, it is the step that would have started next.",
                    "If none was running, it is the step that would have started next. A deadline that "
                    "passes while nothing runs has the same rule (section 3.5).")
+    # A failure before the cancellation keeps its error (rnclang/rnclang#258).
+    text = replace(text, "has the same rule (section 3.5).\n",
+                   "has the same rule (section 3.5).\n\n"
+                   "A failure that is not tolerated can come before the request, such as an iteration "
+                   "that failed while another one still runs. A request that finds the run already "
+                   "ending with such a failure changes nothing: the run ends with the error of the first "
+                   "failure that ended it. `GDX5004` is the error of the run only when the request ended "
+                   "work that was running or about to start, and no failure came before that work in the "
+                   "order below.\n\n"
+                   "- Of iterations and of the steps of a batch, the first failure is the first in the "
+                   "order of section 5.3 or 6.1. An iteration or a step that the request ended fails "
+                   "there with `GDX5004`. One that the request kept from starting was not reached, so "
+                   "an earlier failure keeps its place.\n"
+                   "- A hook step that runs when the request comes is work that was running. Its "
+                   "`GDX5004` is the error of the run, also after the failure of its execution "
+                   "(section 4).\n")
 
     # 9 and 10.
     text = replace(text, "if it has no guard and, for a module, does not allow failure.",
