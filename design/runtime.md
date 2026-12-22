@@ -577,11 +577,11 @@ struct rcl_module {
     uintptr_t name_len;
     const uint8_t *file;                 /* the field `module` of events */
     uintptr_t file_len;
-    const struct rcl_param *params;      /* optional: in the order in which defaults are evaluated */
+    const struct rcl_param *params;      /* optional: in the order of the declarations */
     uintptr_t param_count;               /* optional */
     const struct rcl_seq *seq;           /* the steps, the handlers and the output of its scenario */
     uintptr_t operation;                 /* optional: 1 for an operation that is a module */
-    rcl_thunk *timeout;                  /* optional: the default deadline of such an operation */
+    rcl_thunk *timeout;                  /* optional: gives the default deadline of such an operation */
 };
 
 /* Changed: `thunk` is optional now, and `seq` is new. */
@@ -630,7 +630,7 @@ struct rcl_param {
 struct rcl_program {
     const struct rcl_position *positions;
     uintptr_t position_count;
-    const struct rcl_param *params;      /* optional */
+    const struct rcl_param *params;      /* optional: in the order of the declarations */
     uintptr_t param_count;               /* optional */
     uintptr_t slots;
     const struct rcl_step *steps;        /* optional */
