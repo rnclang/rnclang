@@ -93,8 +93,12 @@ section 33.14, but not the constraints of section 33.15, whose codes are
 `RCL1201` to `RCL1205`. Compare it before those constraints: an accepted input
 has no other syntax error, though it can break a constraint, and a rejected
 input has a syntax error outside those constraints; `code` and `at` are those
-of the first one. A rejection by the scanner has no `error`, because a token
-before the place where the scanner stops can fail first (section 33.13).
+of the first one. Only one code of that range is in the corpus, because
+section 3.3 gives it in place of an error of the grammar: a statement that
+starts with a reserved word, such as `use` or `embed`, is `RCL1205` at the
+word, not `RCL1101`. Compare it as an error of the grammar. A rejection by the
+scanner has no `error`, because a token before the place where the scanner
+stops can fail first (section 33.13).
 
 The shape is a sorted list of pairs `[first, last]`. Each pair is a node of a
 named production of the grammar that spans two tokens or more: the offsets of
