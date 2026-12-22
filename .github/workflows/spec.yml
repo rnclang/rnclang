@@ -124,6 +124,44 @@ jobs:
       - name: Parse the cases and the fenced blocks
         run: python3 tools/grammar_review.py
 
+  grammar-corpus:
+    name: Inputs derived from the grammar have one parse
+    runs-on: ubuntu-latest
+    # The fast profile takes a few seconds: at most 40 tokens an input and
+    # 6000 inputs a root (tools/grammar_corpus.py).
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check the generator on small grammars
+        run: python3 tools/grammar_corpus.py --self-test
+
+      - name: Generate and review the corpus
+        run: |
+          status=0
+          python3 tools/grammar_corpus.py --corpus grammar-corpus.json --report grammar-corpus.md || status=$?
+          if [ -f grammar-corpus.md ]; then cat grammar-corpus.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$status"
+
+      - name: Keep the corpus and the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: grammar-corpus
+          path: |
+            grammar-corpus.json
+            grammar-corpus.md
+          if-no-files-found: ignore
+
   grammar-conflicts:
     name: Grammar conflicts (advisory)
     runs-on: ubuntu-latest
