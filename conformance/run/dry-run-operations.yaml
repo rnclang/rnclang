@@ -1,0 +1,94 @@
+# Dry runs of the operations that Runcil adds to GDX (dry-run.md, section 2):
+# probe and exec.read are performed and sh is left out, directory and link
+# compare with one call of fs.stat, and a prompt asks its question.
+cases:
+  - name: probe and exec.read are performed and sh is left out
+    source: |
+      probe "test -d /opt/app" as present
+      exec.read "git rev-parse HEAD" as rev
+
+      sh "make && make install"
+
+      output: [present.ok, rev.text]
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-d", "/opt/app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "rev-parse", "HEAD"]}
+        result: {exitCode: 0, stdout: "4f2a9c1\n", stderr: ""}
+    status: success
+    output: [true, "4f2a9c1"]
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["test", "-d", "/opt/app"]}
+        changed: false
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "rev-parse", "HEAD"]}
+        changed: false
+      - operation: exec
+        args: {cmd: ["sh", "-e", "-c", "make && make install"]}
+        state: planned
+        changed: null
+
+  - name: directory and link compare with one call of fs.stat
+    source: |
+      directory "/opt/app" as dir, mode: 0o755
+      link "/opt/app/current" as current, to: "/opt/app/releases/2"
+
+      output: [dir.changed, current.changed]
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app"}
+        result: {output: {name: "app", path: "/opt/app", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/current"}
+        result: {output: null}
+    status: success
+    output: [false, true]
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/opt/app", mode: 493}
+        changed: false
+      - machine: local
+        operation: link
+        args: {path: "/opt/app/current", to: "/opt/app/releases/2"}
+        state: planned
+        changed: true
+
+  - name: the answer of a prompt reaches the diff of a file
+    source: |
+      prompt "Port of the application" as port, default: "8080"
+
+      file "/etc/app.conf", content: "port=$(port.output)\n"
+    dryRun: true
+    terminal: ["9090"]
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+        result: {output: "port=8080\n"}
+    status: success
+    calls:
+      - operation: prompt
+        args: {text: "Port of the application", default: "8080"}
+        changed: false
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=9090\n"}
+        state: planned
+        changed: true
+        diff: {before: "port=8080\n", after: "port=9090\n"}

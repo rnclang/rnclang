@@ -3,6 +3,29 @@
 # Backups of files and rollbacks (operations.md, section 4.2; language.md,
 # section 27.3; execution.md, sections 4 and 6)
 cases:
+  - name: dry run writes no backup
+    dryRun: true
+    source: |
+      file "/etc/app.conf":
+          content: "port=9090\n"
+          backup: "/etc/app.conf.bak"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 416}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+        result: {output: "port=8080\n"}
+    status: success
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=9090\n", backup: "/etc/app.conf.bak"}
+        state: planned
+        changed: true
+        diff: {before: "port=8080\n", after: "port=9090\n"}
   - name: backup of a file whose content changes
     source: |
       file "/etc/app.conf":

@@ -94,3 +94,32 @@ cases:
     status: success
     output: {code: "RCL5202", outcome: "notStarted", changed: false}
     calls: []
+  - name: dry run makes the check and skips the process
+    dryRun: true
+    source: |
+      exec ["tar", "-xzf", "app.tgz", "-C", "/opt/app"]:
+          creates: "/opt/app/bin/app"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/bin/app"}
+        result: {output: {name: "app", path: "/opt/app/bin/app", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: success
+    calls: []
+  - name: dry run makes the check and plans the process
+    dryRun: true
+    source: |
+      exec ["tar", "-xzf", "app.tgz", "-C", "/opt/app"]:
+          creates: "/opt/app/bin/app"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/bin/app"}
+        result: {output: null}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "app.tgz", "-C", "/opt/app"]}
+        state: planned
+        changed: null

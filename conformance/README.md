@@ -165,7 +165,7 @@ work, including the digest (`RCL5506`) and a status outside 200 to 299
 The cases do not test how a machine reaches the network. Tests against real
 servers do that, as for the session types.
 
-A case with `dryRun: true` makes a dry run. dry-run.md,
+A case with `dryRun: true` makes a dry run. [dry-run.md](../spec/dry-run.md),
 section 10, defines what `world` and `calls` hold in such a case. In a dry
 run `net.download` compares and fetches nothing (network.md, section 9.3):
 its entry in `world` has `dryRun: true` among its `args`, and its `result`
