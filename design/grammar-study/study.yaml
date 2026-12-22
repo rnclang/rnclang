@@ -230,15 +230,14 @@ facts:
           - "a: b": 1
             other: 2
     readings: 1
-  # The reference scanner misses rule 12 of section 33.14 for this key, and
-  # rejects the source. A compiler accepts it. See the study, section 7,
-  # and issue 237.
+  # Rule 12 of section 33.14 for a key whose insertion holds a string. The
+  # reference scanner missed it until issue 237. See the study, section 7.
   - id: nested-string-key-after-dash
     source: |
       output:
           - "$(names["a"])": 1
             other: 2
-    readings: 0
+    readings: 1
   - id: qualified-head
     source: |
       target.exec "nginx -t"
