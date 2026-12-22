@@ -670,8 +670,8 @@ RCL5306:
 RCL5307:
   name: SystemMismatch
   title: >-
-    The machine of a session has another operating system than the profile of
-    the session
+    The operating system of the machine of a session is not that of the
+    profile of the session, or the machine does not name its system
   at: the operation
 
 # resume.md defines when this failure occurs.

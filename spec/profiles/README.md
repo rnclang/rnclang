@@ -38,7 +38,7 @@ The two profiles provide the same session types, `local`, `sudo` and `ssh` of se
 
 A profile can list any part of the operations of a contract, also a part of the operations of one interface. An interface is not a unit of a profile: a system can lack `exec` and provide the other operations of `host` that later parts add.
 
-An operation that is a module is listed only together with every operation that its module can reach: the operations that it invokes, also through the modules that it imports and the operations of the prelude that it invokes ([language.md](../language.md), section 13.16). If the module of `package` runs `exec`, a profile that lists `package` lists `exec` too. So `RCL2104` is reported at the invocation in the scenario, never inside a module of the prelude. The check of this repository holds this for every profile.
+An operation that is a module is listed only together with every operation that its module can reach: the operations that it invokes, also through the modules that it imports and the operations of the prelude that it invokes ([language.md](../language.md), section 13.16). If the module of `package` runs `exec`, a profile that lists `package` lists `exec` too. So `RCL2104` is reported at the invocation in the scenario, never inside a module of the prelude. The invocation is checked as one operation, with the profile of its target, and the operations inside its module are not checked again: a profile that lists `package` also answers for the `fail` that its module invokes. The check of this repository holds this for every profile.
 
 ## The check
 
@@ -46,12 +46,12 @@ The check reports `RCL2104` for anything that the profile of its execution conte
 
 | Construct | The profile | It lacks | Position |
 |---|---|---|---|
-| An invocation of an operation of an interface, such as `exec` or `http.get` | Of the session that the operation works on, its target | The operation | The name of the operation |
+| An invocation of an operation that needs a session: an operation of an interface, such as `exec`, or with an interface as its receiver, such as `http.get` | Of the session that the operation works on, its target | The operation | The name of the operation |
 | An invocation of an operation of the prelude that is a module | Of its target | The operation, under `prelude` | The name of the operation |
-| An invocation of an operation that belongs to no interface, such as `message` | Of the program | The operation | The name of the operation |
+| An invocation of an operation that needs no session, such as `message` | Of the program | The operation | The name of the operation |
 | A session of a type that works through another session, such as `sudo` | Of that session | The session type | The type in the declaration of the session. Without a declaration, the name of the type where it stands for the session |
 | A session of another type, such as `ssh` and `local` | Of the program | The session type | The same |
-| An invocation of an operation of an interface on the target of the entry scenario | Of the program | The session type `local`, which nothing names | The name of the operation |
+| An invocation of an operation that needs a session on the target of the entry scenario, where that target is the `local` session that nothing names | Of the program | The session type `local` | The name of the operation |
 
 The name of the operation is the first word of the head, or the first word after the session if the head starts with one: `package` in `web.package "nginx"`.
 
@@ -59,6 +59,6 @@ The contract of a session type says where the profile of its sessions comes from
 
 A module of a scenario or of a package is checked with the profiles that its invocations give it: once for each set of profiles of its target and of its required sessions (sessions.md, section 1.3). `RCL2104` then stands in the file of the module, at the operation that a profile lacks. The standard packages are checked in this way too: a profile does not list their operations.
 
-The check reports only what the scenario uses. A step that the build target removes uses nothing ([language.md](../language.md), section 40.5). A scenario that passes the check uses nothing outside the profiles of its execution contexts, so it does not fail later because a system lacks something. The run holds the other half: when it opens a session that names its profile, it verifies that the machine has that system (sessions.md, section 4.2).
+The check reports only what the scenario uses. A step that the build target removes uses nothing ([language.md](../language.md), section 40.5). A scenario that passes the check uses nothing outside the profiles of its execution contexts, so it does not fail later because a system lacks something. This holds only if every machine has the system of its profile. The run verifies that when it opens a session that names its profile (sessions.md, section 4.2).
 
 A tool chooses the profile of the program by its build target ([tool.md](../tool.md)). A case of the conformance suite that has neither `profile` nor `profiles` is checked with profiles that provide every session type and every operation of the contracts of the specification, and every operation of the prelude, for the program and for every session ([conformance/README.md](../../conformance/README.md)).

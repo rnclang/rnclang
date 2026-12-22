@@ -290,7 +290,7 @@ output: outputs
 
 What it does:
 
-1. **The check.** For every selected host, `--forks` at a time, it binds the parameters of the entry scenario for that host, and then opens and closes the session of the host, with `sudo` when the run uses it. `fs.stat "/"` is the operation that opens the session: it changes nothing and needs no program beyond those of sessions.md, section 5.3. `allowFail` lets every host be tried, so a host that cannot be reached, that refuses the login or `sudo`, that has another system than the run expects (section 5.5), or that has a value that does not fit, is found before any host changes.
+1. **The check.** For every selected host, `--forks` at a time, it binds the parameters of the entry scenario for that host, and then opens and closes the session of the host, with `sudo` when the run uses it. `fs.stat "/"` is the operation that opens the session: it changes nothing and needs no program beyond those of sessions.md, section 5.3. `allowFail` lets every host be tried, so a host that cannot be reached, that refuses the login or `sudo`, whose system is not that of the profile of the hosts (section 5.5), or that has a value that does not fit, is found before any host changes.
 2. **The limit.** A host that failed the check counts for `--max-failures`. If as many hosts failed as the limit allows, no host starts. Otherwise the second group gets what is left of the limit.
 3. **The run.** For every host that passed the check, `--forks` at a time, it opens the sessions again and invokes the entry scenario on them, with the parameters of the check. After the first failure that reaches the limit no new host starts, and the hosts that run go on to their end ([language.md](language.md), section 15.5).
 4. **The end.** If a host failed the check, the run fails. Otherwise its output is a map from the name of each host to the output of the entry scenario there.
@@ -349,7 +349,7 @@ A required session of the entry scenario cannot be bound by the wrapper. Such a 
 Every host of a run through the wrapper has one profile: `linux`, or the profile that `--os` names. It is the profile of the `ssh` session of the wrapper, and with `--become` of its `sudo` session ([sessions.md](sessions.md), section 1.3).
 
 - The entry scenario is a module of the wrapper, and its target is the session of a host. So its steps are checked with the profile of the hosts, not with that of the machine that runs the tool: on a Mac, `package "nginx"` is valid in a run over an inventory of Linux hosts, and an error in a run without an inventory.
-- The check opens the session of every selected host, and an `ssh` session verifies the system of its machine when it opens (sessions.md, section 4.2). A host of another system fails the check with `RCL5307`. It counts for `--max-failures`, and the run ends as for every host that fails the check: no host changes if the limit is reached, and the run fails.
+- The check opens the session of every selected host, and an `ssh` session verifies the system of its machine when it opens (sessions.md, section 4.2). A host whose system is not that of the profile fails the check with `RCL5307`. It counts for `--max-failures`, and the run ends as for every host that fails the check: no host changes if the limit is reached, and the run fails.
 - A host that `--limit` does not select is not contacted, so its system plays no part. Hosts of two systems need two runs, each with a `--limit` that selects the hosts of one system.
 - The inventory file has no key for the system of a host. The profile of a session cannot come from data of the run.
 
@@ -390,7 +390,7 @@ At its end, a run through the wrapper lists the selected hosts by outcome, on st
 |---|---|
 | changed | Ran the entry scenario, which succeeded with `changed` other than `false` |
 | unchanged | Ran the entry scenario, which succeeded with `changed: false` |
-| failed | Failed the check with a value that does not fit or with another system than the profile of the run (`RCL5307`), or failed in the entry scenario |
+| failed | Failed the check with a value that does not fit, or because its system is not that of the profile of the hosts (`RCL5307`, section 5.5), or failed in the entry scenario |
 | not reached | Failed the check because its session could not be opened: `RCL5301`, `RCL5302`, `RCL5303` or `RCL5305` |
 | not started | Passed the check and did not start, because of `--max-failures` or because the run was canceled |
 
@@ -422,7 +422,7 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 | A second parameter of the type `Inventory` in the entry scenario | `RCL2211` | The name of the second parameter |
 | A value of the inventory file that does not fit, a number where a string is expected | `RCL6103` | The value in the file |
 | A value of `vars` that does not fit its parameter, a parameter that gets no value | `RCL6103` | Section 7.2 |
-| A host with another system than the profile of the run | `RCL5307` | Section 7.2: the name of the host |
+| A host whose system is not that of the profile of the hosts (section 5.5) | `RCL5307` | Section 7.2: the name of the host |
 
 An error of the file or of the selection ends the tool with the status 2 before anything runs (sections 2.5 and 3).
 

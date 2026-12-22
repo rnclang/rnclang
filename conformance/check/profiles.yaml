@@ -1,8 +1,8 @@
 # The profile of a session (language.md, sections 12.12 and 25.13;
-# sessions.md, sections 1.3 and 8; profiles/README.md). Every case is a
-# program for macOS unless its name says otherwise. In the profiles "small",
-# a Linux machine provides file and a Mac does not, so that a case shows
-# which profile a step is checked with.
+# sessions.md, sections 1.3 and 8; profiles/README.md). The target of a case
+# is the build target of its program. In the profiles "small", a Linux
+# machine provides file and a Mac does not, so that a case shows which
+# profile a step is checked with.
 cases:
   # The profile of a session
   - name: a step over ssh has the profile linux in a program for macOS
@@ -150,6 +150,25 @@ cases:
               file "/etc/motd", content: "managed\n"
               local.file "/tmp/done", content: "web01\n"
     error: {code: RCL2104, at: "12:15"}
+  - name: an ssh session through another one keeps the profile of its own setting
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          bastion: ssh
+              host: "bastion01"
+              user: "jump"
+              agent: true
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              via: bastion
+              os: "darwin"
+
+      bastion.file "/etc/motd", content: "managed\n"
+      mac.file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "14:5"}
 
   # The setting os
   - name: the setting os is a constant expression
@@ -340,6 +359,42 @@ cases:
               exec "true"
               sleep 1s
     error: {code: RCL2104, at: "12:9"}
+  - name: an operation with the receiver host has the profile of its target
+    target: {os: darwin, arch: arm64}
+    profiles: &network
+      darwin:
+        profile: 1
+        name: darwin
+        contracts:
+          core:
+            sessions: [local]
+            operations: [message, exec]
+          ssh:
+            sessions: [ssh]
+      linux:
+        profile: 1
+        name: linux
+        contracts:
+          core:
+            sessions: [local]
+            operations: [message, exec]
+          net:
+            operations: [http.check]
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.http.check "http://localhost:8080/health"
+    ok: true
+  - name: the same network operation on the machine of the program
+    target: {os: darwin, arch: arm64}
+    profiles: *network
+    source: |
+      http.check "http://localhost:8080/health"
+    error: {code: RCL2104, at: "1:1"}
   - name: ssh is a session type of the profile of the program
     target: {os: darwin, arch: arm64}
     profiles: &nested

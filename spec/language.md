@@ -2329,7 +2329,7 @@ The target of the entry scenario is the machine that runs the program, a session
 
 The check takes profiles as an input ([profiles/README.md](profiles/README.md)). A profile says what a system provides. The program has the profile of the operating system of its build target (section 40.3), and every session has the profile of the system of its machine (section 25.13). The target of the entry scenario is a session of the type `local`, which has the profile of the program.
 
-An invocation of an operation that the profile of its target does not provide is the error `RCL2104`, at the name of the operation: the first word of the head, or the first word after the session if the head starts with one. So is an invocation of an operation of `host` on the target of the entry scenario when the profile of the program does not provide the session type `local`. An operation that belongs to no interface, such as `message`, is performed by the program and needs the profile of the program. A step that the build target removes is not checked (section 40.5).
+An invocation of an operation that the profile of its target does not provide is the error `RCL2104`, at the name of the operation: the first word of the head, or the first word after the session if the head starts with one. So is an invocation of an operation of `host` on the target of the entry scenario when the profile of the program does not provide the session type `local`. An operation that needs no session, such as `message`, is performed by the program and is checked with the profile of the program. An operation needs a session if it belongs to an interface or has one as its receiver, as the network operations have `host`. A step that the build target removes is not checked (section 40.5).
 
 ---
 
@@ -2703,7 +2703,7 @@ A manifest has two more keys for an operation:
 - `timeout` is the default deadline of an invocation: a duration such as `30m`, never `none`. Without it, the default is 10 minutes, as for a contract without `timeout`. The policy `timeout` of the step replaces it ([execution.md](execution.md), section 3.5). The steps inside the module then have no default deadline of their own; only a `policy.timeout` that the module writes gives one of them a deadline.
 - `once: session` is for an operation without parameters whose result is the same for a whole session, such as the facts of a machine. The engine performs it once for each session and gives that result to every later invocation on the same session. An invocation that fails keeps no result, so the next one performs the operation again. A session that is opened again performs it again.
 
-The operations that a module can reach are those that it invokes, also through the modules that it imports and the operations of the prelude that it invokes. A profile lists an operation of the prelude that is a module only if it lists all of these ([profiles/README.md](profiles/README.md)). So `RCL2104` is reported at the invocation in the scenario, never inside a module of the prelude. The invocation is checked with the profile of its target (section 25.13): `package` on a session whose profile does not list it is this error. The module of an operation of a package is checked like every module, with the profiles that its invocations give it.
+The operations that a module can reach are those that it invokes, also through the modules that it imports and the operations of the prelude that it invokes. A profile lists an operation of the prelude that is a module only if it lists all of these ([profiles/README.md](profiles/README.md)). So `RCL2104` is reported at the invocation in the scenario, never inside a module of the prelude. The invocation is checked as one operation, with the profile of its target (section 25.13): `package` on a session whose profile does not list it is this error, and the operations inside its module are not checked again. The module of an operation of a package is checked like every module, with the profiles that its invocations give it.
 
 In a run case of the conformance suite, an operation that is a module has one entry in `calls`. The calls of `host` that its module makes are answered by entries of `world` and are not listed in `calls` ([conformance/README.md](../conformance/README.md)).
 
@@ -4388,14 +4388,14 @@ A profile says what a system provides ([profiles/README.md](profiles/README.md))
 |---|---|
 | A session of the type `local` | The profile of the program |
 | A session of the type `ssh` | The profile that its setting `os` names: `linux` without the setting |
-| A session of the type `sudo` | The profile of the session of `via`: of the target without the setting |
+| A session of the type `sudo` | The profile of the session of `via`. A `sudo` without `via` works through the target and has its profile |
 | A required session | The profile of the session that the caller binds |
 | `target` | The profile of the session that it names |
 
 - The check knows the profile of every session. The setting `os` is therefore a constant expression (section 8.10). Another expression is the error `RCL2208`, at the first name or call that is not constant, and a value that names no profile is the error `RCL4005`, at the value.
 - A step is checked with the profile of its target (section 25.10). An operation that the profile lacks is the error `RCL2104`, at the name of the operation (section 12.12): `mac.package "nginx"` above would be this error, at `package`. `on` of a group and a session before the head of an invocation set the target, and with it the profile.
-- A module is checked once for each set of profiles that its invocations give to its target and to its required sessions. An operation that one of these profiles lacks is the error `RCL2104` in the file of the module, at the name of the operation. A module that is right for a Linux machine can so be wrong for a Mac, and the same file is not an error where no invocation gives it that profile.
-- In an entry file the target has the profile of the program, and so has a required session, which nothing binds. A tool can give the target of an entry file another profile ([tool.md](tool.md), section "The build target").
+- A module is checked once for each set of profiles that its invocations give to its target and to its required sessions. An operation that one of these profiles lacks is the error `RCL2104` in the file of the module, at the name of the operation. One module file can therefore be valid for a Linux machine and an error for a Mac. It is an error only if an invocation gives it a profile that lacks one of its operations.
+- The target of an entry file has the profile of the program, unless a tool gives it another profile ([tool.md](tool.md), section "The build target"). A required session of an entry file, which nothing binds, has the profile of that target.
 - `@build` and `@unit.build` do not look at a session (section 40.3). They select the source of the program, which runs on one machine. No directive selects source by the profile of a session: a step for one system stands in a module of its own, or on a session of its own.
 - The run verifies the profile of an `ssh` session when it opens the session. A machine of another system fails the operation that needed the session with `RCL5307`, before any operation runs there ([sessions.md](sessions.md), section 4.2).
 
@@ -4407,7 +4407,7 @@ A session type of a later part or of a package names its profile in its contract
 
 ## 26.1. Opening a connection
 
-`ssh` opens a connection with up to three tries, one second and then three seconds apart. Only a machine that cannot be reached, `RCL5301`, leads to a further try: a failure before the login changed nothing. A key or a login that the machine refuses is not tried again. Neither is a machine of another system than the profile of the session, `RCL5307` (section 25.13). `connectTimeout` limits each try, and for `sudo` the test of `sudo` when its session opens. Operations that wait for the same session share one opening.
+`ssh` opens a connection with up to three tries, one second and then three seconds apart. Only a machine that cannot be reached, `RCL5301`, leads to a further try: a failure before the login changed nothing. A key or a login that the machine refuses is not tried again. Neither is a machine whose system is not that of the profile of the session, `RCL5307` (section 25.13). `connectTimeout` limits each try, and for `sudo` the test of `sudo` when its session opens. Operations that wait for the same session share one opening.
 
 The tries to open a connection are separate from the tries of an operation (section 21.3). [sessions.md](sessions.md), section 6, defines the failures and their codes.
 

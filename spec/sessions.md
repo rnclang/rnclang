@@ -84,16 +84,16 @@ A profile says what a system provides (profiles/README.md). The program has the 
 |---|---|
 | A session of the type `local` | The profile of the program |
 | A session of the type `ssh` | The profile that its setting `os` names: `linux` without the setting |
-| A session of the type `sudo` | The profile of the session of `via`: of the target without the setting |
+| A session of the type `sudo` | The profile of the session of `via`. A `sudo` without `via` works through the target and has its profile |
 | A required session | The profile of the session that the caller binds |
 | `target` | The profile of the session that it names |
 
 The contract of a session type says which of the first three rows holds for it, with the key `profile` ([contracts/README.md](contracts/README.md)). A session type of a later part or of a package says it in the same way, so a machine of another kind brings a profile of its own.
 
 - The check knows the profile of every session. A profile never depends on a value of the run: the setting `os` is a constant expression ([language.md](language.md), section 8.10), and its value is the name of a profile.
-- A step is checked with the profile of its target (section 1.1). An operation that this profile lacks is the error `RCL2104` (section 8). An operation that belongs to no interface, such as `message`, is performed by the program and is checked with the profile of the program.
+- A step is checked with the profile of its target (section 1.1). An operation that this profile lacks is the error `RCL2104` (section 8). An operation that needs no session, such as `message`, is performed by the program and is checked with the profile of the program. An operation needs a session if it belongs to an interface or has one as its receiver, as the network operations have `host`.
 - A module is checked once for each set of profiles that its invocations give to its target and to its required sessions. An operation that one of these profiles lacks is the error `RCL2104` in the file of the module. So a module that invokes `package` is valid on a Linux machine, and an invocation on a session with `os: "darwin"` makes it an error.
-- In an entry file, the target is a session of the type `local`, and a required session, which nothing binds, has the profile of the target. A tool can give the target of an entry file another profile ([tool.md](tool.md), section "The build target"), as a run over an inventory does (inventory.md, section 5.5).
+- In an entry file, the target is a session of the type `local`, unless a tool binds another session. A tool does so in a run over an inventory (inventory.md, section 5.5), and for a check with `--os` ([tool.md](tool.md), section "The build target"): the target then has the profile that the tool names. A required session of an entry file, which nothing binds, has the profile of that target.
 - An `ssh` session that connects through another session keeps the profile of its own setting `os`: `via` of `ssh` is a way to reach the machine, and the machine is not that of `via` (section 4.2).
 - `@build` and `@unit.build` select source by the build target of the program, never by a session ([language.md](language.md), section 40.3).
 - The run verifies the profile of an `ssh` session each time it opens it (section 4.2).
@@ -211,7 +211,7 @@ A `local` session is always available. It is not opened or closed, so no event r
 | `knownHosts` | `string` | The file of the user who runs the engine | The path of a file of known hosts, in the format of OpenSSH |
 | `hostKey` | `string` | None | The public key of the machine, as a key type and the key in base64 |
 | `via` | `session[ssh]` | None | A session to connect through |
-| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each try to reach the machine and log in (section 6.3) |
+| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each try to reach the machine, log in and read its system (section 6.3) |
 | `keepAlive` | `duration` | `30s` | Not negative. The time between two checks of an idle connection; `0s` turns them off |
 
 `identity`, `passphrase` and `password` accept a sensitive value and keep it protected ([secrets.md](secrets.md)).
@@ -236,7 +236,15 @@ A machine whose key differs from the one in the file is never accepted. A key th
 
 **The system of the machine.** Each time `ssh` opens a connection, it reads the name of the kernel of the machine after the login, as `uname -s` prints it, and compares it with the key `kernel` of the profile of the session (profiles/README.md). `facts` gives the same name as `kernel` ([operations.md](operations.md), section 8.1). A profile without the key is not compared.
 
-A machine with another name, and a machine that gives none, does not have the system that the scenario was checked for. The try fails with `RCL5307`, and the engine closes the connection: the session is not open, and no operation of the scenario has run on the machine. The failure is not tried again (section 6.1). Its message names the machine, the kernel that it reported and the profile of the session, and says that the setting `os` names the profile.
+If the machine reports a name that is not the `kernel` of the profile, it does not have the system that the scenario was checked for. The try fails with `RCL5307`, and the engine closes the connection: the session is not open, and no operation of the scenario has run on the machine. The failure is not tried again (section 6.1). Its message names the machine, the kernel that it reported and the profile of the session, and says that the setting `os` names the profile.
+
+The read is part of the try and of its limit `connectTimeout`:
+
+| The read | The try |
+|---|---|
+| Gives a name | Succeeds if the name is the `kernel` of the profile. Otherwise it fails with `RCL5307` |
+| Gives no name: the machine has no `uname`, or `uname` ends with another exit code than 0 or prints nothing | Fails with `RCL5307`. The message says that the machine did not name its system |
+| Does not end within `connectTimeout`, or the connection is lost before it ends | Fails with `RCL5301`, as for a machine that does not answer, and is tried again (section 6.3) |
 
 ## 4.3. sudo
 
@@ -305,7 +313,7 @@ The operations on files follow operations.md, section 4, with these additions:
 | Session type | The machine has |
 |---|---|
 | `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); and `uname` to name its system when the session opens (section 4.2) |
-| `sudo` | The program `sudo`; `sh`; and the same tools as `ssh` |
+| `sudo` | The program `sudo`; `sh`; and the same tools as `ssh`, without `uname` |
 
 `setsid` is the one tool that a machine can lack. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1).
 
@@ -336,7 +344,7 @@ An operation that is a module ([language.md](language.md), section 13.16) works 
 | `RCL5303` | AuthenticationFailed | The machine does not accept the user with the given key, agent or password, or the key cannot be used | `notStarted` |
 | `RCL5304` | ConnectionLost | The connection ended while the operation ran | `unknown` |
 | `RCL5305` | ElevationFailed | `sudo` refused to run the operation as the other user | `notStarted` |
-| `RCL5307` | SystemMismatch | The machine has another system than the profile of the session (section 4.2) | `notStarted` |
+| `RCL5307` | SystemMismatch | The system of the machine is not that of the profile of the session, or the machine does not name its system (section 4.2) | `notStarted` |
 
 The failure belongs to the operation that needed the session. Its position is that operation. It is a failure of the operation in the sense of execution.md, section 2: `allowFail` covers it, and the hooks run.
 

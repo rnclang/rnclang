@@ -174,9 +174,9 @@ A file that a directory selects and that the target excludes by `@unit.build` is
 
 The build target is the system of the program. It is not the system of the machines that the scenario works on: every session has a profile of its own, and the check uses it for the steps on that session ([sessions.md](sessions.md), section 1.3). A session of the type `local` has the profile of the program, an `ssh` session has `linux` unless its setting `os` names another profile, and a `sudo` session has the profile of the session that it works through.
 
-- The target of an entry file is a session of the type `local`. `run`, `check`, `test` and `doc` therefore check the steps of an entry file that have no session with the profile of the program.
+- The target of an entry file is a session of the type `local`. A step of an entry file that names no session works on that target, so `run`, `check`, `test` and `doc` check it with the profile of the program.
 - A run over an inventory through the wrapper gives the entry scenario the session of a host as its target. `run` then checks those steps with the profile of the hosts: `linux`, or the one that `--os` of [inventory.md](inventory.md), section 6, names.
-- `check`, `test` and `doc` take `--os=name` to make the same check without a run: the target of each entry file then has the profile `name`, `linux` or `darwin`, in the place of the profile of the program. So `tool check --os=linux site.rcl` on a Mac checks `site.rcl` as a run over an inventory of Linux hosts does.
+- `check`, `test` and `doc` take `--os=name` to make the same check without a run. The target of each entry file is then no `local` session. It is a session that a tool binds, as the wrapper binds the session of a host: its type implements `host`, and its profile is `name`, `linux` or `darwin`. No profile has to provide a session type for it. A required session of the entry file has the same profile. So `tool check --os=linux site.rcl` on a Mac checks `site.rcl` as a run over an inventory of Linux hosts does.
 - `--os` changes neither the build target nor the selection of source. `--target` changes the profile of the program and of its `local` sessions only: an `ssh` session keeps `linux`, or the profile that its setting `os` names. A value of `--os` that names no profile is an error of the command line.
 
 ## The command line of a scenario
