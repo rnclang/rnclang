@@ -37,20 +37,12 @@ cases:
         args: {path: "/etc/app.conf"}
         result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 416}}
       - machine: local
-        operation: fs.read
-        args: {path: "/etc/app.conf"}
-        result: {output: "port=8080\n"}
-      - machine: local
         operation: fs.stat
         args: {path: "/etc/app.conf.bak"}
         result: {output: null}
       - machine: local
         operation: file
-        args: {path: "/etc/app.conf.bak", content: "port=8080\n", mode: 416}
-        result: {changed: true}
-      - machine: local
-        operation: file
-        args: {path: "/etc/app.conf", content: "port=9090\n"}
+        args: {path: "/etc/app.conf", content: "port=9090\n", backup: "/etc/app.conf.bak"}
         result: {changed: true}
     status: success
     calls:
@@ -70,12 +62,12 @@ cases:
         args: {path: "/etc/app.conf"}
         result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
       - machine: local
-        operation: fs.read
-        args: {path: "/etc/app.conf"}
-        result: {output: "port=8080\n"}
+        operation: fs.stat
+        args: {path: "/etc/app.conf.bak"}
+        result: {output: null}
       - machine: local
         operation: file
-        args: {path: "/etc/app.conf", content: "port=8080\n"}
+        args: {path: "/etc/app.conf", content: "port=8080\n", backup: "/etc/app.conf.bak"}
         result: {changed: false}
     status: success
     output: false
@@ -102,7 +94,7 @@ cases:
       - machine: local
         operation: file
         args: {path: "/etc/app.conf", content: "port=9090\n", backup: "/etc/app.conf.bak"}
-  - name: backup of a link is for its owner only
+  - name: backup of a file behind a link
     source: |
       file "/etc/app.conf":
           content: "b"
@@ -113,20 +105,12 @@ cases:
         args: {path: "/etc/app.conf"}
         result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 511}}
       - machine: local
-        operation: fs.read
-        args: {path: "/etc/app.conf"}
-        result: {output: "a"}
-      - machine: local
         operation: fs.stat
         args: {path: "/root/app.conf.old"}
         result: {output: null}
       - machine: local
         operation: file
-        args: {path: "/root/app.conf.old", content: "a", mode: 384}
-        result: {changed: true}
-      - machine: local
-        operation: file
-        args: {path: "/etc/app.conf", content: "b"}
+        args: {path: "/etc/app.conf", content: "b", backup: "/root/app.conf.old"}
         result: {changed: true}
     status: success
     calls:
@@ -160,16 +144,12 @@ cases:
         args: {path: "/etc/app.conf"}
         result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 1, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
       - machine: local
-        operation: fs.read
-        args: {path: "/etc/app.conf"}
-        result: {output: "a"}
-      - machine: local
         operation: fs.stat
         args: {path: "/backup/app.conf"}
         result: {output: null}
       - machine: local
         operation: file
-        args: {path: "/backup/app.conf", content: "a", mode: 420}
+        args: {path: "/etc/app.conf", content: "b", backup: "/backup/app.conf"}
         failure: {code: RCL5201}
     status: success
     output: false
@@ -193,10 +173,6 @@ cases:
         operation: fs.stat
         args: {path: "/etc/app.conf"}
         result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 1, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
-      - machine: local
-        operation: fs.read
-        args: {path: "/etc/app.conf"}
-        result: {output: "a"}
       - machine: local
         operation: fs.stat
         args: {path: "/etc/app.conf.bak"}
@@ -238,6 +214,73 @@ cases:
       - machine: web01
         operation: file
         args: {path: "/etc/app.conf", content: "b", backup: "/etc/app.conf.bak"}
+  - name: no backup and no change when a stream has the same content
+    source: |
+      fs.stream "/srv/release/app.conf" as release
+
+      file "/etc/app.conf" as conf:
+          content: release.output
+          backup: "/etc/app.conf.bak"
+
+      output: conf.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf.bak"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf"}}, backup: "/etc/app.conf.bak"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: fs.stream
+        args: {path: "/srv/release/app.conf"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf", session: "local"}}, backup: "/etc/app.conf.bak"}
+  - name: a failed backup of a stream leaves the file unchanged
+    source: |
+      fs.stream "/srv/release/app.conf" as release
+
+      file "/etc/app.conf" as conf:
+          content: release.output
+          backup: "/backup/app.conf"
+
+          policy:
+              allowFail: true
+
+      outputs:
+          changed: conf.changed
+          code: conf.error.code if conf.failed else ""
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/backup/app.conf"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf"}}, backup: "/backup/app.conf"}
+        failure: {code: RCL5201}
+    status: success
+    output: {changed: false, code: "RCL5201"}
+    calls:
+      - machine: local
+        operation: fs.stream
+        args: {path: "/srv/release/app.conf"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: {"$stream": {file: "/srv/release/app.conf", session: "local"}}, backup: "/backup/app.conf"}
   - name: rollback of a configuration when the restart fails
     source: |
       file "/etc/app.conf" as conf:
@@ -256,20 +299,12 @@ cases:
         args: {path: "/etc/app.conf"}
         result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
       - machine: local
-        operation: fs.read
-        args: {path: "/etc/app.conf"}
-        result: {output: "port=8080\n"}
-      - machine: local
         operation: fs.stat
         args: {path: "/etc/app.conf.bak"}
         result: {output: null}
       - machine: local
         operation: file
-        args: {path: "/etc/app.conf.bak", content: "port=8080\n", mode: 420}
-        result: {changed: true}
-      - machine: local
-        operation: file
-        args: {path: "/etc/app.conf", content: "port=9090\n"}
+        args: {path: "/etc/app.conf", content: "port=9090\n", backup: "/etc/app.conf.bak"}
         result: {changed: true}
       - machine: local
         operation: exec
@@ -314,12 +349,12 @@ cases:
         args: {path: "/etc/app.conf"}
         result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
       - machine: local
-        operation: fs.read
-        args: {path: "/etc/app.conf"}
-        result: {output: "port=9090\n"}
+        operation: fs.stat
+        args: {path: "/etc/app.conf.bak"}
+        result: {output: null}
       - machine: local
         operation: file
-        args: {path: "/etc/app.conf", content: "port=9090\n"}
+        args: {path: "/etc/app.conf", content: "port=9090\n", backup: "/etc/app.conf.bak"}
         result: {changed: false}
       - machine: local
         operation: exec
