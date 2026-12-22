@@ -201,6 +201,8 @@ exec "make"
 
 Keep every directive in its place and order: before its owner at the indentation of the owner, or at the start of the file for a directive of the whole file ([language.md](language.md), chapter 40).
 
+The formatter needs no build target. It formats the owners that a target removes and the files that it excludes like every other source, and it keeps them ([language.md](language.md), section 40.5).
+
 - Write `@`, the name and `(` with no space between them. The arguments take one of the two forms of section 6: on one line with a comma and a space between two arguments and no comma after the last, or one argument on each line with a comma after each, when a line break follows `(` in the source or the list holds a comment. No space stands inside a symbol.
 - No space stands before the colon, and one space follows it. The payload follows the rules of expressions, and a string literal keeps its text (section 7).
 

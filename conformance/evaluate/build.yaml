@@ -1,0 +1,74 @@
+# Bindings of a values block that the build target selects (language.md,
+# sections 40.3 to 40.5), on the four targets.
+cases:
+  - name: Linux on amd64
+    target: {os: linux, arch: amd64}
+    source: |
+      values:
+          @build(os): "linux"
+          configDir: "/etc/demo"
+          @build(os): "darwin"
+          configDir: "/Library/Application Support/demo"
+          @build(arch): "amd64"
+          machine: "x86-64"
+          @build: build.arch == "arm64"
+          machine: "AArch64"
+
+      output: {configDir: configDir, machine: machine}
+    output: {configDir: "/etc/demo", machine: "x86-64"}
+  - name: Linux on arm64
+    target: {os: linux, arch: arm64}
+    source: |
+      values:
+          @build(os): "linux"
+          configDir: "/etc/demo"
+          @build(os): "darwin"
+          configDir: "/Library/Application Support/demo"
+          @build(arch): "amd64"
+          machine: "x86-64"
+          @build: build.arch == "arm64"
+          machine: "AArch64"
+
+      output: {configDir: configDir, machine: machine}
+    output: {configDir: "/etc/demo", machine: "AArch64"}
+  - name: Darwin on amd64
+    target: {os: darwin, arch: amd64}
+    source: |
+      values:
+          @build(os): "linux"
+          configDir: "/etc/demo"
+          @build(os): "darwin"
+          configDir: "/Library/Application Support/demo"
+          @build(arch): "amd64"
+          machine: "x86-64"
+          @build: build.arch == "arm64"
+          machine: "AArch64"
+
+      output: {configDir: configDir, machine: machine}
+    output: {configDir: "/Library/Application Support/demo", machine: "x86-64"}
+  - name: Darwin on arm64
+    target: {os: darwin, arch: arm64}
+    source: |
+      values:
+          @build(os): "linux"
+          configDir: "/etc/demo"
+          @build(os): "darwin"
+          configDir: "/Library/Application Support/demo"
+          @build(arch): "amd64"
+          machine: "x86-64"
+          @build: build.arch == "arm64"
+          machine: "AArch64"
+
+      output: {configDir: configDir, machine: machine}
+    output: {configDir: "/Library/Application Support/demo", machine: "AArch64"}
+  - name: two parameters of one name for disjoint targets
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(os): "darwin"
+      param prefix: string = "/opt/homebrew"
+
+      @build(os): "linux"
+      param prefix: string = "/usr/local"
+
+      output: prefix
+    output: "/usr/local"

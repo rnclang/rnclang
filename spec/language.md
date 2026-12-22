@@ -2263,7 +2263,7 @@ An operation without a session works on the target. The target of the entry scen
 
 In this part the target is a session of the type `local`, the default of the interface `host` ([contracts/core.yaml](contracts/core.yaml)). An operation of `host`, such as `exec`, works on it. `message` belongs to no interface and needs no session.
 
-The check takes the profile of the target as an input ([profiles/README.md](profiles/README.md)). An invocation of an operation that the profile does not provide, or of an operation of `host` when the profile does not provide the session type `local`, is the error `RCL2104`, at the first word of the head.
+The check takes the profile of the target as an input ([profiles/README.md](profiles/README.md)): the profile of the operating system of the build target (section 40.3). An invocation of an operation that the profile does not provide, or of an operation of `host` when the profile does not provide the session type `local`, is the error `RCL2104`, at the first word of the head. A step that the build target removes is not checked (section 40.5).
 
 ---
 
@@ -2310,9 +2310,9 @@ The same rules apply to local imports, resources (chapter 23) and external templ
 
 ### Checking a project
 
-The project of an entry file contains that file and the files reachable from it through imports, resources and template sources. A file outside that set plays no part in the check.
+The project of an entry file contains that file and the files reachable from it through imports, resources and template sources that the build target keeps (section 40.5). A file outside that set plays no part in the check.
 
-A cycle of imports is `RCL2008` at the path of every import in the cycle. So a module never invokes itself, also not through other modules. Check syntax across the project before checking names and types. If any file has a syntax error, report no diagnostics of the check.
+A cycle of kept imports is `RCL2008` at the path of every import in the cycle. So a module never invokes itself, also not through other modules. Check syntax across the project before checking names and types. If any file has a syntax error, report no diagnostics of the check.
 
 Check the tests in each module. Only the files selected by the [test command](tool.md#test) contribute tests to the run. A module imported by a selected file can itself be selected.
 
@@ -2631,6 +2631,8 @@ The guard `when` is evaluated first, before the title, the policies and the argu
 - The operation notifies no handler, and its hooks do not run.
 
 The guard is checked like every expression, also when a run never evaluates it. [execution.md](execution.md), section 2, gives the steps of one execution.
+
+A guard decides during the run. A directive `@build` decides before the check, by the build target, and a step that it removes has no result and no event (section 40.5).
 
 ## 14.2. Repeated operations
 
@@ -4176,6 +4178,7 @@ The syntax stage checks these constraints after the grammar.
 | Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
+| Condition of `@build` and `@unit.build` | A string literal has no insertion of a value (section 40.4) | `RCL1204`, at the opening quote |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
 | Field of a record type | `?` and a default exclude each other | `RCL1203`, at the name of the field |
@@ -4533,9 +4536,90 @@ install package
 | `@unit.build` | As for `@build` | As for `@build` | The whole file |
 | `@nolint` | One or more symbols: the names of lint rules | A string literal: the reason | An import; a parameter, also of a `params` block; a binding of a `values` block; an invocation; a group |
 
-- `@build` keeps its owner only in a program for a build target that the condition selects. `@unit.build` does the same for the whole file.
+- `@build` keeps its owner only in a program for a build target that its condition selects, and `@unit.build` does the same for the whole file (sections 40.3 to 40.5).
 - `@nolint` keeps the named lint rules from reporting advice about its owner. The string says why.
 - A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`.
+
+## 40.3. The build target
+
+A program is built for one build target: an operating system and an architecture. `@build` and `@unit.build` select the source of the program by its target.
+
+| Field | Values |
+|---|---|
+| `os` | `"linux"`, `"darwin"` |
+| `arch` | `"amd64"`, `"arm64"` |
+
+- The target is the system that the program runs on, not a machine that a step reaches. A program that is built on macOS for Linux selects the source for Linux. A session, a remote host, an environment variable, an argument and a parameter do not change the target. A condition that depends on the run is a guard (section 14.1).
+- The tool decides the target before it reads the source ([tool.md](tool.md), section "The build target"). Every stage of one program uses the same target: the check, advice, documentation, tests, the plan and the program.
+
+## 40.4. Conditions
+
+```rcl
+@build(os): ["linux", "darwin"]
+@build(arch): "arm64"
+@[title]: "Check architecture"
+exec.read "uname -m"
+```
+
+The step above has the same conditions as this one:
+
+```rcl
+@build: (build.os == "linux" or build.os == "darwin") and build.arch == "arm64"
+exec ["uname", "-m"]:
+    title: "Check architecture"
+    readOnly: true
+```
+
+The grammar gives a condition its form ([grammar.ebnf](grammar.ebnf), `BuildCondition`):
+
+- With a selector, the payload is a string literal or a nonempty list of string literals. `@build(os): "linux"` means `@build: build.os == "linux"`. A list is a choice: `@build(os): ["linux", "darwin"]` means `@build: build.os in ["linux", "darwin"]`.
+- Without a selector, the payload is an expression of a small static form. It holds `build.os` and `build.arch`, string literals, `true` and `false`, the operators `==`, `!=`, `in`, `not in`, `not`, `and` and `or`, and parentheses. The right operand of `in` and `not in` is a list of string literals. The operators have their meaning and their precedence of chapter 8.
+- Another construct does not match the grammar: `RCL1101`, at its first token. So a name of the scenario, a call, an index, another operator, an expression after a selector and an empty list are errors: `@build: package == "demo"` is `RCL1101` at `package`, `@build(os): []` is `RCL1101` at `]`. A selector in quotes and two selectors are errors too: `@build("os"): "linux"` is `RCL1101` at `"os"`, and `@build(os, arch): ["linux", "arm64"]` is `RCL1101` at `,`.
+- A string literal of a condition has no insertion: `@build(os): "$targetOS"` is the error `RCL1204`, at the opening quote (section 33.15). In a raw string literal `$` is a character.
+
+The check takes a condition as an expression of chapter 8 in a static context of its own. Its only name is `build`, a record with the fields `os` and `arch` of the type `string`. In a condition `build` is always the target: `exec "make" as build` is a valid step, and its result is not visible in a condition.
+
+- The selector is `os` or `arch`. Another identifier is the error `RCL2002`, at the selector. After `build.` the same holds: `build.cpu` is `RCL2002` at `cpu`.
+- A condition without a selector has the type `bool`. Another type is the error `RCL2301`, at the payload: `@build: "linux"` is such an error.
+- A string literal that a condition compares with `build.os` or `build.arch`, by `==` or `!=` or as an element of the list of `in` or `not in`, is a value of that field (section 40.3). Another value is the error `RCL2308`, at the literal. Case matters: `"Linux"` is not a value of `os`.
+- The check checks every condition of a file that it reads, also the conditions of an owner that a condition before it removes. So the errors of a condition do not depend on the target.
+
+The conditions of an owner all hold or the owner is removed: the directives `@build` before it, the directives `@unit.build` of its file, and the conditions of the groups around it.
+
+## 40.5. Selection
+
+Selection happens between the syntax and the check of a file:
+
+1. The syntax of the file is checked, in all its branches. A syntax error in a branch that the target does not select is still an error.
+2. The conditions of the file are checked by section 40.4 and evaluated for the target.
+3. A file whose `@unit.build` conditions do not all hold is excluded. In a file that is kept, an owner whose conditions do not all hold is removed, with all that it holds: its documentation, its directives, its prefix properties, its properties, its body and its name after `as`.
+4. The kept imports are loaded, each file by the same steps. Then the check declares and resolves names, checks types and contracts, and the program is built, on the source that remains.
+
+A removed owner is absent. It declares no name, and it is no step and no binding: it has no result, no event and no entry in the plan. A step whose guard is false is different: it exists, and it has a skipped result and an event `finished` (section 14.1). No condition reaches the plan or the program.
+
+| Owner | What its removal means |
+|---|---|
+| An import | The file is not loaded, and it need not exist. The alias is not declared |
+| A parameter, also of a `params` block | The parameter is not declared. The program has no option for it, and `args` and `params` have no field for it |
+| A `params` block, a record type, `resources`, a template, a test, `defaults`, a handler | The declaration is not made: its names are not declared, its test does not run, its defaults do not apply |
+| A binding of a `values` block | The name is not declared |
+| An invocation, a group, a `match` step | The step is not part of the program |
+
+So:
+
+- A name that only a removed owner declares is unknown, and a reference to it is the error `RCL2001`. With `@build(os): "linux"` before `exec.read "uname" as info`, an `output: info.status` without a condition fails the check for Darwin.
+- Two declarations of one name conflict only when both are kept (`RCL2006`, at the second). Two imports with the alias `install` for disjoint targets are valid, and so are two bindings of one name in a `values` block.
+- An import that the target does not select plays no part: neither its file, nor its syntax, nor its operations, nor its own imports, also in a cycle.
+- An operation that the target does not provide is the error `RCL2104` only in a step that is kept (section 12.12).
+- The formatter keeps every branch ([format.md](format.md), section 10).
+
+| Situation | Code | Position |
+|---|---|---|
+| The entry file is excluded | `RCL2108` | The `@` of the first directive `@unit.build` of the file whose condition is false |
+| A kept import names a file that is excluded | `RCL2108` | The path of the import |
+| A block that needs an entry has none left: a `params` or `values` block, the `steps` of a group, a hook, the body of a handler, a case of a `match` step | `RCL1202` | The first token of the line that opens the block |
+
+A file can be empty after selection, as a file without steps can: it does nothing, or it is a library of declarations.
 
 ---
 

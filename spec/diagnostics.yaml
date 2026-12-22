@@ -103,7 +103,9 @@ RCL1202:
   at: >-
     the name of the construct, or its first word if it has no name; for a
     directive or a prefix property that its owner does not follow directly,
-    its "@"; for a limit without "each", the value of the limit
+    its "@"; for a limit without "each", the value of the limit; for a block
+    that the build target leaves empty, the first token of the line that
+    opens it
 
 RCL1203:
   name: ConflictingParts
@@ -234,6 +236,15 @@ RCL2107:
     limit of the implementation
   at: the path
 
+RCL2108:
+  name: ExcludedFile
+  title: >-
+    The directives @unit.build of the entry file, or of a file that a kept
+    import names, exclude it from the build target
+  at: >-
+    the path of the import; for the entry file, the "@" of its first
+    directive @unit.build whose condition is false
+
 # ---------------------------------------------------------------------------
 # Checking: arguments and bindings
 
@@ -349,7 +360,10 @@ RCL2307:
 
 RCL2308:
   name: ConstantOutOfRange
-  title: A literal is outside the range of its type
+  title: >-
+    A literal is outside the range of its type, or a string that a condition
+    of a build target compares with a field of the target is not a value of
+    the field
   at: the literal
 
 RCL2309:

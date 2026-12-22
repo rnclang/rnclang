@@ -347,14 +347,43 @@ def edit_diagnostics(text, read):
         "    For a cycle of inferred types, the first parameter name in the cycle\n",
     )
     # A prefix line without its owner has no name and no word (language.md,
-    # section 3.6).
+    # section 3.6). A block that the build target leaves empty has no part
+    # to point at (language.md, section 40.5).
     text = replace(
         text,
         '    the name of the construct, or its first word if it has no name; for a limit\n'
         '    without "each", the value of the limit\n',
         '    the name of the construct, or its first word if it has no name; for a\n'
         '    directive or a prefix property that its owner does not follow directly,\n'
-        '    its "@"; for a limit without "each", the value of the limit\n',
+        '    its "@"; for a limit without "each", the value of the limit; for a block\n'
+        '    that the build target leaves empty, the first token of the line that\n'
+        '    opens it\n',
+    )
+    # Target selection (language.md, chapter 40) excludes files and checks
+    # the values of a condition.
+    text = replace(
+        text,
+        "    limit of the implementation\n"
+        "  at: the path\n",
+        "    limit of the implementation\n"
+        "  at: the path\n"
+        "\n"
+        "GDX2108:\n"
+        "  name: ExcludedFile\n"
+        "  title: >-\n"
+        "    The directives @unit.build of the entry file, or of a file that a kept\n"
+        "    import names, exclude it from the build target\n"
+        "  at: >-\n"
+        "    the path of the import; for the entry file, the \"@\" of its first\n"
+        "    directive @unit.build whose condition is false\n",
+    )
+    text = replace(
+        text,
+        "  title: A literal is outside the range of its type\n",
+        "  title: >-\n"
+        "    A literal is outside the range of its type, or a string that a condition\n"
+        "    of a build target compares with a field of the target is not a value of\n"
+        "    the field\n",
     )
     text = replace(
         text,
@@ -822,6 +851,14 @@ def edit_events(text, read):
     """The event output (design/spec-review.md, finding C4), the event
     handler (language.md, section 27.7), and no resumed run. The README of
     Runcil has no section on events, so its requirements move here."""
+    # A step that the build target removes does not exist in the program
+    # (language.md, section 40.5).
+    text = replace(
+        text,
+        "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n",
+        "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n"
+        "- A step that the build target removes has no event ([language.md](language.md), section 40.5).\n",
+    )
     readme = read("spec/README.md")
     requirements = between(readme, "A run reports events.", "\n## Extensions in a separate process")
     requirements = replace(
@@ -1151,10 +1188,14 @@ The harness builds the program from the case file, starts it, and stands for
 the machines of the case through the world protocol. Everything that passes
 between the two is text, so a program of any language can take part.
 
+The program is built for the `target` of the case, or for the machine of the
+harness if the case has none, and it runs on a machine of that target.
+
 ### Starting a case
 
-A program can hold all cases of a file, numbered from 0 in the order of the
-file. The harness starts it once for each case:
+A program can hold all cases of a file that have one target. The cases are
+numbered from 0 in the order of the file. The harness starts the program once
+for each case:
 
 - The arguments of the command line are `--events json` and then the
   `options` of the case.
@@ -1384,7 +1425,15 @@ def edit_conformance_readme(text, read):
         "| `files` | Instead of `source`: the texts of several files by their names. The entry is `main.gdx` |\n",
         "| `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.gdx` |\n"
         "| `contracts` | Contract documents in addition to those of the specification |\n"
-        "| `profile` | A profile, for a case about `GDX2104` |\n",
+        "| `profile` | A profile, for a case about `GDX2104`. Without it, the profile of the target |\n"
+        "| `target` | The build target: a mapping with `os` and `arch` ([language.md](../spec/language.md), section 40.3). A case that uses `@build` or `@unit.build` has one. A case without it has the same result for every target |\n",
+    )
+    # The target selects the source of every stage that checks it.
+    text = replace(
+        text,
+        "| `args` | The supplied arguments by name, in the notation of [portability.md](../portability.md), section 16 |\n",
+        "| `args` | The supplied arguments by name, in the notation of [portability.md](../portability.md), section 16 |\n"
+        "| `target` | As for the check stage |\n",
     )
 
     # The overview of godexer defined the keys of a run case. Runcil keeps
@@ -1393,6 +1442,8 @@ def edit_conformance_readme(text, read):
     run = replace(run, "for a network operation, see [conformance/README.md](conformance/README.md)",
                   "for a network operation, see below")
     run = rebase(run, "spec/README.md", "spec/conformance/README.md")
+    run = replace(run, "| `name`, `source`, `files`, `args` | As above |",
+                  "| `name`, `source`, `files`, `args`, `target` | As above |")
     run = replace(run, "A command line is the list of its words.",
                   "A command line is the list of its words.\n"
                   "- A `probe` also uses `exec` in `world` and `calls`. The engine accepts "

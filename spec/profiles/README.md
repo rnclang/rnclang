@@ -7,7 +7,7 @@ A profile says what a target provides: the session types and the operations of e
 | [linux.yaml](linux.yaml) | A program for Linux that a tool compiles from a scenario |
 | [darwin.yaml](darwin.yaml) | A program for macOS that a tool compiles from a scenario |
 
-There is no profile for the command `run` of a tool: `run` builds a program for the machine that runs it, so the profile of that target applies.
+There is no profile for the command `run` of a tool: `run` builds a program for the machine that runs it, so the profile of that target applies. `check`, `test` and `doc` use the profile of the operating system of their build target ([tool.md](../tool.md#the-build-target), section "The build target").
 
 In this part of the specification the two profiles provide the same: the session type `local` and the operations `message` and `exec`. They differ when later parts add operations that only some targets have.
 
@@ -36,6 +36,6 @@ The check takes a profile as an input and reports `RCL2104` for anything outside
 
 In this part every operation of `host` works on the target, and the target is a session of the type `local` ([language.md](../language.md), section 12.12). So an invocation of `exec` needs both `exec` and `local`.
 
-The check reports only what the scenario uses. A scenario that passes the check with a profile uses nothing outside it, so it does not fail later because the target lacks something.
+The check reports only what the scenario uses. A step that the build target removes uses nothing ([language.md](../language.md), section 40.5). A scenario that passes the check with a profile uses nothing outside it, so it does not fail later because the target lacks something.
 
 A tool chooses the profile of its target ([tool.md](../tool.md)). A check case of the conformance suite that has no `profile` is checked with a profile that provides every session type and every operation of the contracts of the specification.
