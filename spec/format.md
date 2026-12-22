@@ -144,6 +144,8 @@ A trailing comment stays on that line. A scalar such as `output: name` stays a s
 
 When a record in a list block starts with a shorthand field and has other fields, keep the dash on its own line. Indent all the fields by four spaces from the dash. Putting the first name after the dash would turn it into a scalar.
 
+Keep the colon, or its absence, after the first name on a list dash. `- Server` followed by an indented `host: "db"` is a typed element; `- Server:` followed by the same field is a record element with a field named `Server` ([language.md](language.md), section 3.2 and appendix A). Formatting either form must keep its distinct syntax tree.
+
 ## 9.4. S3: Dotted keys
 
 Keep a written dotted key, including every part of a path such as `config.server.port`. When several keys share a prefix, keep each path in its original position. They still form a single block for checking and evaluation ([language.md](language.md), section 39.4). Never turn an explicit nested block or an entry on the line of its key into a dotted key. The grammar still excludes dotted keys in `values` and in a compact block of fields.

@@ -1,0 +1,111 @@
+# Indented value bodies follow the grammar, not a final-colon test (language.md, section 3.2).
+cases:
+  - name: typed construction continues after its type
+    source: |
+      type Server:
+          host: string
+      values:
+          web: Server
+              host: "web01"
+      output: web.host
+  - name: collect value continues after its head
+    source: |
+      values:
+          hosts: collect
+              each: server in servers
+              item: server.host
+  - name: match value continues after its subject
+    source: |
+      values:
+          tool: match system
+              "linux": "apt"
+              else: "brew"
+  - name: match step keeps its final colon
+    source: |
+      match system:
+          "linux": message "Linux"
+          else:
+              message "Other"
+  - name: typed output map continues after equals
+    source: |
+      output: map[int] =
+          one: 1
+  - name: typed list element keeps its missing colon
+    source: |
+      type Server:
+          host: string
+      output:
+          - Server
+              host: "db"
+    formatted: |
+      type Server:
+          host: string
+      output:
+          - Server
+              host: "db"
+  - name: list element field keeps its colon
+    source: |
+      output:
+          - Server:
+              host: "db"
+    formatted: |
+      output:
+          - Server:
+                host: "db"
+  - name: dash on its own line opens a value block
+    source: |
+      output:
+          -
+              name: "db"
+  - name: first field on a dash line starts a field block
+    source: |
+      output:
+          - name: "db"
+            port: 80
+  - name: compact values and argument fields stay on their lines
+    source: |
+      values: greeting: "Hello"
+      exec "echo ok":
+          env: "A": "1", "B": "2"
+  - name: bracketed continuation does not open a block
+    source: |
+      output: [
+          1,
+          2,
+      ]
+  - name: continued pipeline is one logical expression
+    source: |
+      values:
+          text: body
+              |> trim
+  - name: block literal indentation is text
+    source: |
+      output: |
+          first
+            second
+  - name: unexpected indentation after a compact line
+    source: |
+      values: greeting: "Hello"
+          more: "x"
+    error: {code: RCL1002, at: "2:5"}
+  - name: value match needs an indented body without a colon
+    source: |
+      values:
+          tool: match system
+      output: 1
+    error: {code: RCL1002, at: "2:23"}
+  - name: typed output needs an indented map body after equals
+    source: |
+      output: map[int] =
+    error: {code: RCL1002, at: "1:19"}
+  - name: empty list dash needs a value body
+    source: |
+      output:
+          -
+    error: {code: RCL1002, at: "2:6"}
+  - name: a colon after a value match subject is invalid syntax
+    source: |
+      values:
+          tool: match system:
+              "linux": "apt"
+    error: {code: RCL1101, at: "2:23"}

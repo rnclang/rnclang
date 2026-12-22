@@ -46,7 +46,7 @@ RCL1002:
   title: Invalid indentation
   at: >-
     the first tab of the indentation; the first character of a line with an
-    unexpected indentation; or the end of the line that should open a block
+    unexpected indentation; or the end of a logical line that requires a block
 
 RCL1003:
   name: InvalidNumber
