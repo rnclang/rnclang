@@ -328,10 +328,13 @@ def case_manifest_errors(validator, case):
             continue
         if manifest["package"] != f"std/{directory}":
             errors.append(f"std/{name}: the package is not std/{directory}")
-        for operation, entry in manifest["operations"].items():
-            module = posixpath.normpath(posixpath.join(directory, entry["module"]))
-            if module not in std:
-                errors.append(f"std/{name}: the module of {operation} is not in std of the case")
+        modules = [(f"the module of {operation}", entry["module"])
+                   for operation, entry in manifest["operations"].items()]
+        if "types" in manifest:
+            modules.append(("the module of types", manifest["types"]))
+        for what, module in modules:
+            if posixpath.normpath(posixpath.join(directory, module)) not in std:
+                errors.append(f"std/{name}: {what} is not in std of the case")
     return errors
 
 

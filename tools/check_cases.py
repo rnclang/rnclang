@@ -80,7 +80,8 @@ DIRECTIVE = re.compile(r"^[ \t]*@(unit\.)?build\b", re.MULTILINE)
 def target_errors(case):
     """Return the errors of the build target of a case. A case whose source
     selects by the target must name one."""
-    texts = [case.get("source")] + list((case.get("files") or {}).values())
+    texts = ([case.get("source")] + list((case.get("files") or {}).values())
+             + list((case.get("std") or {}).values()))
     selects = any(isinstance(text, str) and DIRECTIVE.search(text) for text in texts)
     if "target" not in case:
         return ["a case that uses @build or @unit.build has a target"] if selects else []
@@ -391,8 +392,10 @@ def std_errors(case):
               for name in std if name.split("/")[0] == "prelude"]
     error = case.get("error")
     file = error.get("file") if isinstance(error, dict) else None
-    if isinstance(file, str) and file.startswith("std/") and file.removeprefix("std/") not in std:
-        errors.append(f"the file {file} of the error is not in std")
+    files = case.get("files") or {}
+    if (isinstance(file, str) and file.startswith("std/") and file not in files
+            and file.removeprefix("std/") not in std):
+        errors.append(f"the file {file} of the error is not in files or in std")
     return errors
 
 

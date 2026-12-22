@@ -923,15 +923,17 @@ def case_sources(root):
                 error = case.get("error", {})
                 if "source" in case and not error.get("code", "").startswith("RCL1"):
                     yield label, "file", case["source"], required
-                files = dict(case.get("files", {}))
-                files.update({"std/" + name: text for name, text in case.get("std", {}).items()})
-                for file, source in sorted(files.items()):
+                files = [(file, f"{label} ({file})", source)
+                         for file, source in sorted(case.get("files", {}).items())]
+                files += [("std/" + name, f"{label} (std: {name})", source)
+                          for name, source in sorted(case.get("std", {}).items())]
+                for file, where, source in files:
                     if (error.get("code", "").startswith("RCL1")
                             and file == error.get("file", "main.rcl")):
                         continue
                     kind = FILE_KINDS.get(Path(file).suffix)
                     if kind:
-                        yield f"{label} ({file})", kind, source, required
+                        yield where, kind, source, required
 
 
 FENCE = re.compile(r"^```rcl[ \t]*$")

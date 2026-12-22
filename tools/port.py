@@ -1280,7 +1280,7 @@ The outcome `unknown` means that the engine cannot tell how far the try got. A p
 These failures are never tried again:
 
 - A failure of the guard or of the binding.
-- `GDX5001`, the failure of the operation `fail`.
+- The failure of the operation `fail`: `GDX5001`, or the code that a module of `std/` gives it ([operations.md](operations.md), section 5). The same holds for an operation that is such a module and fails so.
 - `GDX5003` when the deadline of the execution passed (section 3.5).
 - `GDX5004`, a cancellation (section 8).
 - `GDX5007`, a system that the operation does not support.
