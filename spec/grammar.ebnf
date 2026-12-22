@@ -467,7 +467,7 @@ ExprList
    is one item of that text, not its characters. *)
 
 CommandLine
-    = Blank* (Word (Blank+ Word)*)? Blank*
+    = Blank* (Word (Blank+ Word)* Blank*)?
 
 Word
     = Piece+

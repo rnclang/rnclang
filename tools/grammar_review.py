@@ -154,7 +154,7 @@ class Grammar:
     text that it stands for.
     """
 
-    def __init__(self, text):
+    def __init__(self, text, roots=("File", "Expr")):
         parser = GrammarParser(text)
         self.definitions = parser.productions()
         self.scanner = set(parser.marked.get("scanner", []))
@@ -163,7 +163,7 @@ class Grammar:
         self.literals = set()
         self.made = {}
         self.queue = []
-        for start in ("File", "Expr"):
+        for start in roots:
             self.nonterminal(start)
         while self.queue:
             name, node = self.queue.pop()
@@ -595,12 +595,13 @@ def scan_template(text):
 
 class Chart:
     """An Earley chart of a token list, with the number of parses of every
-    part, counted up to two."""
+    part, counted up to count_limit (two by default)."""
 
-    def __init__(self, grammar, tokens, start):
+    def __init__(self, grammar, tokens, start, count_limit=2):
         self.grammar = grammar
         self.tokens = tokens
         self.start = start
+        self.count_limit = count_limit
         self.ends = {}
         self.parse()
         self.memo = {}
@@ -655,8 +656,8 @@ class Chart:
         self.busy.add(key)
         total = 0
         for r in self.grammar.by_lhs[name]:
-            total = min(2, total + self.count_seq(r, 0, i, j))
-            if total == 2:
+            total = min(self.count_limit, total + self.count_seq(r, 0, i, j))
+            if total == self.count_limit:
                 break
         self.busy.discard(key)
         self.memo[key] = total
@@ -681,8 +682,8 @@ class Chart:
                         continue
                     rest = self.count_seq(r, k + 1, m, j)
                     if rest:
-                        result = min(2, result + rest * self.count(symbol, i, m))
-                    if result == 2:
+                        result = min(self.count_limit, result + rest * self.count(symbol, i, m))
+                    if result == self.count_limit:
                         break
         self.seq_memo[key] = result
         return result
@@ -860,6 +861,38 @@ def review(grammar, text, kind):
     return worst, messages
 
 
+def check_command_line(grammar_text):
+    """Count the actual CommandLine rule with lexical words as single items."""
+    production = str(GrammarParser(grammar_text).productions()["CommandLine"])
+
+    def readings(rule, source):
+        lexical = f'CommandLine = {rule}\nBlank = "b"\nWord = "w"\n'
+        grammar = Grammar(lexical, roots=("CommandLine",))
+        assert all(letter == "w" or letter in " \t\r\n\f" for letter in source)
+        tokens = [Token("PUNCT", "w" if letter == "w" else "b", 1, index + 1)
+                  for index, letter in enumerate(source)]
+        chart = Chart(grammar, tokens, "CommandLine", count_limit=3)
+        return chart.count("CommandLine", 0, len(tokens))
+
+    old = "Blank* (Word (Blank+ Word)*)? Blank*"
+    if readings(old, " ") != 2 or readings(old, "  ") != 3:
+        return ["CommandLine regression witness no longer reproduces the old ambiguity"]
+
+    valid = ("", " ", "\t", "\n", " \t\r\n\f", "w", " w", "w\t", " \tw\n",
+             "w \t w", "  w w  ")
+    invalid = ("ww", " ww", "ww ")
+    errors = []
+    for source in valid:
+        count = readings(production, source)
+        if count != 1:
+            errors.append(f"CommandLine has {count} parses of {source!r}, expected one")
+    for source in invalid:
+        count = readings(production, source)
+        if count != 0:
+            errors.append(f"CommandLine has {count} parses of {source!r}, expected none")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--verbose", action="store_true",
@@ -867,11 +900,16 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     args = parser.parse_args()
     root = Path(args.root).resolve()
-    grammar = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
+    grammar_text = (root / "spec" / "grammar.ebnf").read_text(encoding="utf-8")
+    grammar = Grammar(grammar_text)
+
+    command_line_errors = check_command_line(grammar_text)
+    for error in command_line_errors:
+        print(error)
 
     reviewed = 0
     unparsed = 0
-    errors = 0
+    errors = len(command_line_errors)
     for label, kind, text, required in [*case_sources(root), *fenced_sources(root)]:
         reviewed += 1
         parses, messages = review(grammar, text, kind)

@@ -2043,6 +2043,8 @@ The plan holds the words, not the literal: each word as the sequence of its piec
 
 [grammar.ebnf](grammar.ebnf) gives the form of the text of a command line, from the production `CommandLine` on. The productions read the text of the literal after its escapes, or of a block literal after its folding and chomping. An insertion of the literal is one item of that text, `LineInsertion`, and not its characters.
 
+A command line with only white space has one grammar reading and no words. Leading, repeated and trailing white space around words does not create an extra reading.
+
 | Production | Holds |
 |---|---|
 | `Blank` | A character of white space |
