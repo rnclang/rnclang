@@ -508,7 +508,12 @@ def edit_diagnostics(text, read):
         "    no valid option: it starts or ends with \"_\", or holds \"__\"\n"
         "  at: >-\n"
         "    the name of the second parameter; for the other causes, the name of the\n"
-        "    parameter\n",
+        "    parameter\n"
+        "\n"
+        "GDX2211:\n"
+        "  name: AmbiguousInventory\n"
+        "  title: The entry scenario has a second parameter of the type Inventory\n"
+        "  at: the name of the second parameter\n",
     )
     # validate of file (design/spec-review.md, section 5.7).
     text = replace(
@@ -2170,6 +2175,7 @@ which arguments the command line binds, not what the scenario does.
 | `source` | Text of the entry scenario. The check accepts it |
 | `argv` | The arguments after the path of the scenario, a list of strings |
 | `argsFile` | A file for `--args-file`: `name`, the name of the file, and `text`, its content. The file is in the working directory of the run, and `argv` names it |
+| `inventory` | A file for `--inventory`, with the same keys. `argv` names it (inventory.md, section 9) |
 | `args` | The arguments that the command line binds, by the names of the parameters, in the notation of values.md, section 16 |
 | `status` | The exit status |
 
@@ -2259,7 +2265,10 @@ def edit_conformance_readme(text, read):
     # section 3).
     run = replace(run, "| `machines`, `sessions` | The scripted machines of the case by name, and the machines "
                   "of the required sessions of the entry scenario (sessions.md, section 9) |",
-                  "| `machines` | The scripted machines of the case by name (sessions.md, section 9) |")
+                  "| `machines` | The scripted machines of the case by name (sessions.md, section 9) |\n"
+                  "| `inventory` | The inventory file: `name` and `text`. `options` names it with "
+                  "`--inventory=name`. Without a parameter of the type `Inventory` the case runs through "
+                  "the wrapper (inventory.md, section 9) |")
     run = replace(run, "| `name`, `source`, `files`, `args` | As above |",
                   "| `name`, `source`, `files`, `std`, `args`, `target` | As above |")
     run = replace(run, "A command line is the list of its words.",

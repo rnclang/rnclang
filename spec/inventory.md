@@ -1,0 +1,426 @@
+# Inventories in Runcil
+
+This document is normative. It belongs to [language.md](language.md), language version 1.
+
+An inventory is a list of hosts in a file. A tool reads the file, selects some of its hosts, and runs a scenario against them in one of two ways:
+
+- The entry scenario has a parameter of the type `Inventory`. It receives the selected hosts and loops over them itself (section 4). This is the form for a rolling update, a probe of all nodes, and every task where hosts depend on each other.
+- It has none. `runcil run` then runs the scenario once for each host, with the target bound to that host. This document defines that run as the run of a wrapper scenario that it writes out (section 5), so the tool adds no rules of execution of its own.
+
+A program that a tool builds has the first form only. It has no wrapper.
+
+[contracts/core.yaml](contracts/core.yaml) holds the types. [sessions.md](sessions.md) defines the sessions that the wrapper opens, and [tool.md](tool.md) the rest of the command line. The codes are defined in [diagnostics.yaml](diagnostics.yaml).
+
+---
+
+# 1. The types
+
+`Host` and `Inventory` are record types of the prelude. A scenario uses them without an import.
+
+```rcl
+type Host:
+    name: string
+    address?: string
+    port: int = 22
+    user?: string
+    groups: list[string] = []
+    vars: map[any] = emptyMap()
+
+type Inventory:
+    hosts: list[Host]
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | The name of the host in the file |
+| `address` | The name or the address to connect to. Without it, the wrapper connects to `name` |
+| `port` | The port of the SSH server, from 1 to 65535 |
+| `user` | The user to log in as |
+| `groups` | The names of the groups of the host |
+| `vars` | Values for the host: its own, and those of its groups (section 2.3) |
+
+---
+
+# 2. The inventory file
+
+## 2.1. Form
+
+The file is YAML, or JSON if its name ends in `.json`. It is read by the rules of [values.md](values.md), section 13.2 or 12.2, with the one difference of section 2.4.
+
+```yaml
+defaults:
+  user: deploy
+
+hosts:
+  db01: {address: 10.0.0.21, groups: [db], vars: {role: primary}}
+  web01: {address: 10.0.0.11, groups: [web]}
+  web02: {address: 10.0.0.12, groups: [web], vars: {workers: 8}}
+
+groups:
+  web: {vars: {workers: 4}}
+```
+
+The document is a mapping with these keys:
+
+| Key | Required | Value |
+|---|:---:|---|
+| `hosts` | Yes | A mapping from the name of a host to a mapping with the keys `address`, `port`, `user`, `groups` and `vars`, each of which can be left out |
+| `groups` | No | A mapping from the name of a group to a mapping with the key `vars`, which can be left out |
+| `defaults` | No | A mapping with the keys `port` and `user`, each of which can be left out |
+
+| Key of a host | Type | Without it |
+|---|---|---|
+| `address` | `string` | Missing |
+| `port` | `int`, from 1 to 65535 | `port` of `defaults`, else 22 |
+| `user` | `string` | `user` of `defaults`, else missing |
+| `groups` | `list[string]` | No groups |
+| `vars` | `map[any]` | No values of its own |
+
+`vars` of a group is a `map[any]` too.
+
+## 2.2. Names
+
+- The name of a host or of a group is not empty and holds only ASCII letters, digits, `.`, `-` and `_`. So a name never starts with `!` and never holds `,`, which `--limit` uses (section 3).
+- A name is the name of a host or of a group, not of both.
+- A host can name a group that `groups` does not list. Such a group has no `vars`. A group that `groups` lists and no host names has no hosts.
+- A host names a group at most once.
+
+## 2.3. Decoding
+
+The file is decoded into a value of the type `Inventory`:
+
+- `hosts` holds one `Host` for each host of the file, in ascending order of the names ([values.md](values.md), section 8.5).
+- `name` is the key of the host. `groups` holds its groups in ascending order.
+- `vars` starts empty. The `vars` of the groups of the host are merged into it, in ascending order of the group names, and then the `vars` of the host itself. A later key replaces an earlier one with the same name; the merge is not deep. So a value of a host wins over a value of its groups, and of two groups the one whose name comes last wins.
+
+With the file above, `web02` gets `vars: {workers: 8}`, `web01` gets `vars: {workers: 4}`, and both have the user `deploy` and the port 22.
+
+## 2.4. Strict values
+
+The file is decoded as strictly as the language. A plain scalar of YAML that resolves to a `bool`, an `int` or a `float` where a `string` is expected is the error `RCL6103`, and the message says to put the value in quotes: `user: 1234` is an error, `user: "1234"` is the user `1234`. This is the one difference from values.md, section 13.2, which takes such a scalar as its text. Inside `vars` every value has the type that its scalar resolves to, as for the target `any`.
+
+## 2.5. Errors of the file
+
+A file that cannot be read, that is not valid JSON or YAML, that has a key twice, a key that this section does not define, a value of the wrong type, or a name that breaks section 2.2, is an error of the command line. The tool reports every such error with its place in the file, as `file:line:column`, and with its code where values.md gives one (`RCL6101`, `RCL6102`, `RCL6103`, `RCL6105`). It runs nothing and ends with the status 2.
+
+---
+
+# 3. Selection
+
+| Option | Meaning |
+|---|---|
+| `--inventory path` | The inventory file. `-` reads it from standard input, as YAML |
+| `--limit list` | The hosts to select, as a list of entries that commas separate |
+
+- An entry is the name of a host or of a group. It selects that host, or every host of the group.
+- An entry that starts with `!` excludes the host, or every host of the group, that the rest of the entry names. An exclusion wins over a selection, whatever the order of the entries.
+- Without an entry that selects, every host of the file is selected, and the exclusions apply to all of them. Without `--limit`, every host is selected.
+- An entry that names neither a host nor a group of the file, and an empty entry, are errors of the command line (status 2).
+- The selected hosts keep the order of section 2.3. The selection can be empty.
+
+`--limit 'web,!web02'` selects `web01` in the example of section 2.1, and `--limit '!db'` selects `web01` and `web02`. A shell reads `!` itself, so the value is quoted.
+
+Each option can be given once. `--limit` without `--inventory` is an error of the command line (status 2).
+
+---
+
+# 4. A parameter of the type Inventory
+
+A parameter of the entry scenario whose type is `Inventory` receives the selected hosts.
+
+```rcl
+import "./update.rcl"
+
+param inventory: Inventory
+secret deployKey: string
+
+values:
+    web: collect
+        each: h in inventory.hosts
+        when: "web" in h.groups
+        item: h
+
+group "Rolling update":
+    each: batch in chunk(web, 2)
+
+    steps:
+        group "Batch":
+            each: h in batch
+            concurrency: 2
+
+            sessions:
+                remote: ssh
+                    host: h.address ?? h.name
+                    port: h.port
+                    user: h.user ?? "deploy"
+                    identity: deployKey
+                root: sudo via: remote
+
+            on: root
+
+            steps:
+                update
+```
+
+- The parameter has no option of its own: `--inventory` and `--limit` bind it, and the rules of tool.md, section "Options", for the option of a parameter (`RCL2210`) do not apply to it. The argument file cannot give it.
+- It is required like every parameter without a default: without `--inventory` the command line is not valid, and nothing runs (status 2).
+- The entry scenario can have one such parameter. A second one is the error `RCL2211`, at the name of the second parameter in the source. A module can have any number of them, because its caller binds them.
+- `runcil run` and a program that a tool builds bind the parameter in the same way. Neither runs the wrapper for such a scenario.
+- The options of section 6 belong to the wrapper. For such a scenario each of them is an error of the command line (status 2).
+
+A program without such a parameter has no `--inventory` and no `--limit`: it rejects them as options that it does not know (status 2).
+
+---
+
+# 5. The wrapper
+
+## 5.1. When it runs
+
+`runcil run` runs the wrapper when the command line has `--inventory` and the entry scenario has no parameter of the type `Inventory`. A tool writes the wrapper for the run, builds it with the entry scenario as a module, and runs it in the place of the entry scenario. The wrapper is no file of the project.
+
+```text
+runcil run --inventory hosts.yaml --limit web --become --forks 10 site.rcl --domain example.com
+```
+
+## 5.2. The source
+
+This is the wrapper for an entry scenario `site.rcl` that has one secret, `registryToken`, and an output, for a run with every option of section 6. Section 5.4 says which lines depend on the entry scenario and on the options.
+
+```rcl
+import "./site.rcl" as entry
+
+param inventory: Inventory
+param given: map[any]
+param names: list[string]
+param hostParams: list[string]
+param forks: int = 5
+param maxFailures: int = 1
+param user: string? = null
+param localUser: string
+param verify: string = "known"
+param becomeUser: string = "root"
+
+secret identity: string
+secret password: string
+secret becomePassword: string
+secret registryToken: string
+
+group "Check the hosts" as checked:
+    each: h in inventory.hosts
+    concurrency: forks
+    policy.allowFail: true
+
+    values:
+        hostEntries: collect
+            each: p in hostParams
+            key: p
+            item: h
+        hostArgs: bind[entry.Args](merge(pick(h.vars, names), given, hostEntries))
+
+    sessions:
+        remote: ssh
+            host: h.address ?? h.name
+            port: h.port
+            user: user ?? h.user ?? localUser
+            identity: identity
+            password: password
+            agent: true
+            verify: verify
+        root: sudo
+            via: remote
+            user: becomeUser
+            password: becomePassword
+
+    on: root
+
+    steps:
+        fs.stat "/"
+
+    outputs:
+        host: h
+        args: hostArgs
+
+values:
+    failed: len(inventory.hosts) - len(checked.items)
+    ready: checked.items if failed < maxFailures else []
+
+group "Run on the hosts" as ran:
+    each: c in ready
+    concurrency: forks
+    maxFailures: max(1, maxFailures - failed)
+
+    sessions:
+        remote: ssh
+            host: c.host.address ?? c.host.name
+            port: c.host.port
+            user: user ?? c.host.user ?? localUser
+            identity: identity
+            password: password
+            agent: true
+            verify: verify
+        root: sudo
+            via: remote
+            user: becomeUser
+            password: becomePassword
+
+    on: root
+
+    steps:
+        entry as done:
+            forward c.args
+            using:
+                registryToken: registryToken
+
+    outputs:
+        name: c.host.name
+        output: done.output
+
+fail "Hosts failed the check":
+    when: failed > 0
+
+values:
+    outputs: collect
+        each: r in ran.items
+        key: r.name
+        item: r.output
+
+output: outputs
+```
+
+What it does:
+
+1. **The check.** For every selected host, `--forks` at a time, it binds the parameters of the entry scenario for that host, and then opens and closes the session of the host, with `sudo` when the run uses it. `fs.stat "/"` is the operation that opens the session: it changes nothing and needs no program beyond those of sessions.md, section 5.3. `allowFail` lets every host be tried, so a host that cannot be reached, that refuses the login or `sudo`, or that has a value that does not fit, is found before any host changes.
+2. **The limit.** A host that failed the check counts for `--max-failures`. If as many hosts failed as the limit allows, no host starts. Otherwise the second group gets what is left of the limit.
+3. **The run.** For every host that passed the check, `--forks` at a time, it opens the sessions again and invokes the entry scenario on them, with the parameters of the check. After the first failure that reaches the limit no new host starts, and the hosts that run go on to their end ([language.md](language.md), section 15.5).
+4. **The end.** If a host failed the check, the run fails. Otherwise its output is a map from the name of each host to the output of the entry scenario there.
+
+## 5.3. The names of the wrapper
+
+The tool binds the parameters and the secrets of the wrapper. None of them is an option of the command line.
+
+| Name | Value |
+|---|---|
+| `inventory` | The selected hosts (section 3) |
+| `given` | The values that the options, the positional arguments and the argument file give to the parameters of the entry scenario ([tool.md](tool.md), section "The command line of a scenario"), converted to their types, by the names of the parameters |
+| `names` | The names of the parameters of the entry scenario |
+| `hostParams` | The names of the parameters of the entry scenario whose type is `Host` |
+| `forks` | `--forks`, else 5 |
+| `maxFailures` | `--max-failures`, else 1, the default of the language |
+| `user` | `--user`, else null |
+| `localUser` | The name of the user that runs the tool |
+| `verify` | `--verify`, else `"known"` |
+| `becomeUser` | `--become-user`, else `"root"` |
+| `identity` | The content of the file that `--identity-file` names, read as a file source of [secrets.md](secrets.md), section 8 |
+| `password` | The answer to a prompt, for `--ask-password` |
+| `becomePassword` | The answer to a prompt, for `--ask-become-password` |
+| A secret of the entry scenario | From the sources of secrets.md, section 8, as in every run |
+
+The names of the wrapper are not visible to the entry scenario. A tool gives the parameters, the secrets and the alias of the wrapper names that the entry scenario does not use; the names of this section stand for them.
+
+So a parameter of the entry scenario gets, for each host, the first of these that exists:
+
+1. The host itself, if the type of the parameter is `Host`.
+2. The value that the command line gives.
+3. The entry of `vars` of the host whose key is the name of the parameter.
+4. The default of the parameter.
+
+A parameter without any of them, and a value of `vars` that does not fit the type of its parameter, fail the check of that host with `RCL6103`. `bind` converts the values of `vars` as values.md, section 12.3, converts data: a number is no `string`, so `release: 1.20` in `vars` does not fit a parameter `release: string`, and the message says to quote the value. A key of `vars` that names no parameter is not used.
+
+## 5.4. Lines that depend on the entry scenario and on the options
+
+| Lines | When the wrapper has them |
+|---|---|
+| `import "./site.rcl" as entry` | Always, with the path of the entry scenario |
+| `secret registryToken: string` and `registryToken: registryToken` in `using` | One pair for each secret of the entry scenario. Without a secret there is no `using` block |
+| `output: done.output` in `outputs`, and the last `values` block and `output` | Only if the entry scenario has an output. Without it, the outputs of the second group hold `name` only, and the wrapper has no output |
+| `secret identity: string`, and `identity: identity` in both sessions | Only with `--identity-file` |
+| `secret password: string`, and `password: password` in both `ssh` sessions | Only with `--ask-password` |
+| The session `root`, with its settings | Only with `--become`. Without it, both groups have `on: remote` |
+| `secret becomePassword: string`, and `password: becomePassword` in both `sudo` sessions | Only with `--ask-become-password` |
+
+`agent: true` is always there. The `ssh` session tries the given ways to log in in the order of sessions.md, section 4.2: the key, the agent, the password.
+
+A required session of the entry scenario cannot be bound by the wrapper. Such a scenario is refused before the run, as sessions.md, section 3, says for every entry scenario.
+
+---
+
+# 6. Options of a run over an inventory
+
+These options belong to a run through the wrapper. They stand before the path of the scenario, among the options of `run` ([tool.md](tool.md), section "run"). After the path every option belongs to the scenario, so a parameter `user` of the entry scenario keeps its option `--user`.
+
+| Option | Value | Without it |
+|---|---|---|
+| `--forks n` | How many hosts are checked, and run, at the same time. An integer of at least 1 | 5 |
+| `--max-failures n` | After how many failed hosts no new host starts. An integer of at least 1. A host that failed the check counts | 1 |
+| `--user name` | The user to log in as on every host. It wins over `user` of the file | `user` of the host, else the user that runs the tool |
+| `--identity-file path` | A file with the private key for the login, as the setting `identity` of `ssh` takes it. A relative path is relative to the working directory | No key |
+| `--ask-password` | Asks on the terminal for the password of the login | No password |
+| `--verify known` or `--verify new` | The setting `verify` of `ssh` | `known` |
+| `--become` | Works on every host through `sudo`, over its `ssh` session | The `ssh` session |
+| `--become-user name` | The user that `sudo` changes to | `root` |
+| `--ask-become-password` | Asks on the terminal for the password that `sudo` asks for | No password |
+
+- `--forks` and `--max-failures` are also in the table of the options of a program in tool.md, so that no parameter of a scenario takes them. They can stand after the path too, and mean the same there.
+- `--become-user` and `--ask-become-password` without `--become` are an error of the command line (status 2). So is a value of `--forks`, `--max-failures` or `--verify` outside the column "Value".
+- A prompt needs a terminal. Without one, `--ask-password` and `--ask-become-password` leave a secret that cannot be obtained, and nothing runs (secrets.md, section 8).
+- Each option can be given once.
+- In a run without the wrapper, each option of this section is an error of the command line (status 2).
+
+---
+
+# 7. What a run over an inventory reports
+
+## 7.1. The hosts
+
+At its end, a run through the wrapper lists the selected hosts by outcome, on standard error with the progress ([tool.md](tool.md), section "What a tool writes"):
+
+| Outcome | The host |
+|---|---|
+| changed | Ran the entry scenario, which succeeded with `changed` other than `false` |
+| unchanged | Ran the entry scenario, which succeeded with `changed: false` |
+| failed | Failed the check with a value that does not fit, or failed in the entry scenario |
+| not reached | Failed the check because its session could not be opened: `RCL5301`, `RCL5302`, `RCL5303` or `RCL5305` |
+| not started | Passed the check and did not start, because of `--max-failures` or because the run was canceled |
+
+A failed or unreached host is listed with the code of its failure. For the hosts that failed, were not reached or did not start, the run prints the value for `--limit` that selects exactly them: their names in the order of section 2.3, separated by commas. A second run with it works on these hosts only. The layout of the list is the choice of the tool.
+
+## 7.2. The error of the run
+
+A run through the wrapper succeeds only if every selected host succeeded. Its exit status is that of every run ([tool.md](tool.md), section "Exit status").
+
+The error of a run that failed is the error of the first host that failed, in the order of section 2.3, with its own code:
+
+- A failure in the entry scenario has its position there, as in a run of the entry scenario alone. The invocation by the wrapper is not one of its frames.
+- A failure of the check has its position in the inventory file: a value of `vars` that does not fit, at that value, where the file writes it, in the host or in a group; every other failure of the check, at the name of the host under `hosts`.
+
+The wrapper itself has no positions. The error of its `fail` step is never reported: that step only makes the run fail when a host failed the check.
+
+## 7.3. A dry run
+
+`--dry-run` makes a dry run of the wrapper ([dry-run.md](dry-run.md)). The check is performed, because `fs.stat` only reads: the sessions are opened and the parameters bound as in a run. The entry scenario then runs as a dry run on every host that passed.
+
+---
+
+# 8. Diagnostics
+
+| Situation | Code | Position |
+|---|---|---|
+| A second parameter of the type `Inventory` in the entry scenario | `RCL2211` | The name of the second parameter |
+| A value of the inventory file that does not fit, a number where a string is expected | `RCL6103` | The value in the file |
+| A value of `vars` that does not fit its parameter, a parameter that gets no value | `RCL6103` | Section 7.2 |
+
+An error of the file or of the selection ends the tool with the status 2 before anything runs (sections 2.5 and 3).
+
+---
+
+# 9. Conformance cases
+
+A run case and a tool case can have the key `inventory`:
+
+| Key | Meaning |
+|---|---|
+| `inventory` | The inventory file: `name`, the name of the file, and `text`, its content. The file is in the working directory of the run, and `options` of a run case, or `argv` of a tool case, names it with `--inventory=name` |
+
+- A tool case with `inventory` tests the selection: `args` holds the value that the parameter of the type `Inventory` receives.
+- A run case whose entry scenario has a parameter of the type `Inventory` runs as every run case does, with the options of the case.
+- A run case whose entry scenario has no such parameter runs through the wrapper, as `runcil run` does with the options of the case. The options of sections 3 and 6 stand before the path of the scenario, and the others after it. Its `machines` are the hosts of the file. In `calls`, the invocation of the entry scenario is an entry with `module: main.rcl`, and the steps of `main.rcl` have no `file`. The `fail` step of the wrapper has no entry. The error of a failed case has the position of section 7.2, with `file` set to the name of the inventory file for a failure of the check.

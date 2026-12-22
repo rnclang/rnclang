@@ -38,6 +38,35 @@ types:
       permissions:
         type: int
 
+  # A host of an inventory (inventory.md, section 1).
+  Host:
+    fields:
+      name:
+        type: string
+      address:
+        type: string
+        optional: true
+      port:
+        type: int
+        default: 22
+        minimum: 1
+        maximum: 65535
+      user:
+        type: string
+        optional: true
+      groups:
+        type: list[string]
+        default: []
+      vars:
+        type: map[any]
+        default: {}
+
+  # The selected hosts of an inventory (inventory.md, section 1).
+  Inventory:
+    fields:
+      hosts:
+        type: list[Host]
+
 interfaces:
   # A machine that runs processes and holds files.
   host:
