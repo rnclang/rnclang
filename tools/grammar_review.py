@@ -38,7 +38,8 @@ import threading
 from pathlib import Path
 
 from check_yaml import load
-from ebnf_check import tokenize as ebnf_tokens
+from ebnf_check import (Parser as EBNFParser, find_nullable_analysis,
+                        nullable_repetitions, tokenize as ebnf_tokens)
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +161,18 @@ class Grammar:
         parser = GrammarParser(text)
         self.definitions = parser.productions()
         self.scanner = set(parser.marked.get("scanner", []))
+        source_tokens, _ = ebnf_tokens(text)
+        source_expressions = {name: expression for name, _, _, expression
+                              in EBNFParser(source_tokens).productions()}
+        self.source_nullable, negative_cycles = find_nullable_analysis(source_expressions)
+        repetition_errors = [error for name, expression in source_expressions.items()
+                             for error in nullable_repetitions(name, expression,
+                                                               self.source_nullable,
+                                                               source_expressions)]
+        if negative_cycles or repetition_errors:
+            raise ValueError("unsafe EBNF before expansion: " + "; ".join(
+                [f"nullable exclusion cycle in {name}" for name in sorted(negative_cycles)]
+                + repetition_errors))
         self.rules = []
         self.by_lhs = {}
         self.literals = set()
@@ -172,6 +185,9 @@ class Grammar:
             for alternative in (node.children if node.kind == "alt" else [node]):
                 self.add(name, self.symbols(alternative))
         self.nullable = self.find_nullable()
+        for name in self.by_lhs.keys() & source_expressions.keys():
+            if (name in self.nullable) != (name in self.source_nullable):
+                raise ValueError(f"nullable analysis disagrees for {name}")
 
     def words(self, node):
         """The words of a node that lists words, such as VarWord."""
@@ -955,6 +971,18 @@ def check_invocation_spacing(grammar, root):
     return errors
 
 
+def check_nullable_preflight():
+    """Keep nullable repetitions out of the expanded chart grammar."""
+    source = 'File = A\nExpr = "x"\nA = ("x"?)*\n'
+    try:
+        Grammar(source)
+    except ValueError as error:
+        if "A repeats a nullable term with *" in str(error):
+            return []
+        return [f"nullable preflight reported the wrong error: {error}"]
+    return ["nullable preflight accepted a repetition with an empty operand"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--verbose", action="store_true",
@@ -962,6 +990,9 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     args = parser.parse_args()
     root = Path(args.root).resolve()
+    preflight_errors = check_nullable_preflight()
+    for error in preflight_errors:
+        print(error)
     grammar_text = (root / "spec" / "grammar.ebnf").read_text(encoding="utf-8")
     grammar = Grammar(grammar_text)
 
@@ -975,7 +1006,7 @@ def main():
 
     reviewed = 0
     unparsed = 0
-    errors = len(command_line_errors) + len(spacing_errors)
+    errors = len(preflight_errors) + len(command_line_errors) + len(spacing_errors)
     for label, kind, text, required in [*case_sources(root), *fenced_sources(root)]:
         reviewed += 1
         parses, messages = review(grammar, text, kind)
