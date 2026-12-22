@@ -4,7 +4,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe` and `random.string` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe` and `random.string` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `file.line` and `file.block` are operations of the prelude that are modules in `std/prelude` ([language.md](language.md), section 13.16).
 
 The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own.
 
@@ -240,7 +240,7 @@ A missing program, a failure to start, a signal, a timeout and a cancellation ar
 
 # 4. Files
 
-The operations of this chapter belong to the interface `host`. They work on the files of the machine of their session. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+The operations of this chapter belong to the interface `host`, except `file.line` and `file.block`. They work on the files of the machine of their session. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `file.line` and `file.block` are modules that use them (sections 4.9 and 4.10).
 
 These rules hold for all of them:
 
@@ -563,6 +563,101 @@ In a dry run `link` makes one call of `host`, `fs.stat` of the path, and changes
 | A link | `changed` is unknown: `fs.stat` does not say where a link points |
 | Another kind of entry | The failure `RCL5203`, as in a run |
 | `fs.stat` fails | That failure, as in a run |
+
+## 4.9. file.line
+
+`file.line` keeps one line in a text file. It adds the line, replaces the line that a pattern finds, or removes lines. It is an operation of the prelude that is a module, `std/prelude/file-line.rcl` ([language.md](language.md), section 13.16).
+
+```rcl
+file.line "/etc/ssh/sshd_config":
+    pattern: '^#?PermitRootLogin'
+    line: "PermitRootLogin no"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `line` | `string` | Required | The line, without a line end |
+| `pattern` | `string?` | No pattern | A regular expression ([values.md](values.md), section 14). It is searched in each line, and finds the line to replace or the lines to remove |
+| `state` | `string` | `"present"` | `"present"`: the file has the line. `"absent"`: the file has no line that equals `line`, or that `pattern` finds |
+| `create` | `bool` | `false` | `true`: a file that does not exist counts as empty |
+| `owner`, `group`, `mode` | As for `file` | Not passed on | Passed on to `file` (section 4.2) |
+| `validate` | `list[string]` | Not passed on | Passed on to `file`. It is written as a list: a string is not read as a command line here |
+
+A line is the text before a line feed, or after the last line feed if text follows it. A carriage return is part of a line.
+
+With `state: "present"` the first rule that fits decides:
+
+1. Without `pattern`: if a line equals `line`, the lines stay as they are. Otherwise `line` is added after the last line.
+2. With `pattern`, `pattern` must find `line` itself. Otherwise the operation fails with `RCL4005` before it reads the file. So a second run finds the line that the first one wrote, and does not add it again.
+3. If `pattern` finds exactly one line, that line is replaced with `line`.
+4. If it finds no line, `line` is added after the last line.
+5. If it finds more than one, the operation fails with `RCL5006` and writes nothing. The message of the error names the numbers of the lines, counted from 1. A program such as `sshd` reads the first of two settings and another program the last, so the operation does not choose one.
+
+With `state: "absent"` every line that equals `line`, or that `pattern` finds, is removed. `pattern` need not find `line`.
+
+The new content is the lines, each followed by a line feed. A file without lines has the empty content. If the lines stay as they were, the content stays as it was, also without a line feed at its end.
+
+- `line` holds no line feed, and `state` is `"present"` or `"absent"` (`RCL4005`).
+- A pattern that is not valid is the error `RCL4011`.
+- The file must exist (`RCL5201`), unless `create` is true. Then a file that does not exist counts as empty. With `state: "present"`, `file` creates it with the owner, the group and the mode that are given; with `"absent"` nothing is written.
+- The checker binds the arguments by their types (language.md, section 13.16). The operation tests their values when it runs, before its first call of `host`. Such a failure has the position of the invocation, as every failure of the operation has.
+
+The calls of `host`, in this order:
+
+1. With `create: true`: `fs.stat` of the path.
+2. `fs.read` of the path, unless the first call found nothing.
+3. `file` of the path with the new content, and with `owner`, `group`, `mode` and `validate` where they are given. There is no such call if the file does not exist and `state` is `"absent"`.
+
+`file` writes only what differs (section 4.2), so `changed` is the `changed` of `file`. A call that fails fails the operation with its code: `fs.read` of a directory is `RCL5203`, content that is not text `RCL5205`, and a command of `validate` that fails `RCL5206`, with the file as it was.
+
+| The file | Result |
+|---|---|
+| Has the line; with `pattern`, has one line that `pattern` finds and it equals `line` | `success`, `changed: false`, unless the owner, the group or the mode differ |
+| Has no line that equals `line`, or that `pattern` finds | `success`, `changed: true` |
+| Has one line that `pattern` finds, and it differs from `line` | `success`, `changed: true` |
+| Has more than one line that `pattern` finds | `RCL5006` |
+| Any file, when `pattern` does not find `line` | `RCL4005` |
+| Does not exist, without `create` | `RCL5201` |
+| Does not exist, with `create` and `state: "present"` | `success`, `changed: true` |
+
+In a dry run `fs.stat` and `fs.read` are performed, and `file` compares and writes nothing (section 4.5). The end of the operation reports the diff of its `file` ([dry-run.md](dry-run.md), section 9.1).
+
+## 4.10. file.block
+
+`file.block` keeps a block of lines between two marker lines in a text file. It is an operation of the prelude that is a module, `std/prelude/file-block.rcl`.
+
+```rcl
+file.block "/etc/hosts":
+    content: "10.0.0.5 db\n10.0.0.6 cache\n"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `content` | `string` | Required | The lines of the block, by the rule of `file.line` for a file |
+| `marker` | `string` | `"# {mark} MANAGED BLOCK"` | The marker lines. `{mark}` becomes `BEGIN` in the first and `END` in the second |
+| `state` | `string` | `"present"` | `"present"`: the file has the block. `"absent"`: the file has no block |
+| `create` | `bool` | `false` | As for `file.line` |
+| `owner`, `group`, `mode`, `validate` | As for `file.line` | Not passed on | Passed on to `file`, as for `file.line` |
+
+A line is a line of `file.line`. A marker line equals the marker with `{mark}` replaced, white space included.
+
+1. If the file has no marker line, `state: "present"` adds the begin marker, the lines of the block and the end marker after the last line. `"absent"` keeps the lines.
+2. If the file has one begin marker and one end marker after it, `"present"` replaces the lines between them with the lines of the block. `"absent"` removes the two markers and the lines between them.
+3. Every other set of marker lines, such as two begin markers, an end marker without a begin marker, or an end marker before the begin marker, fails the operation with `RCL5006`. It writes nothing.
+
+- `marker` holds `{mark}` and no line feed, no line of `content` is a marker line, and `state` is `"present"` or `"absent"` (`RCL4005`).
+- The new content, the file that does not exist, the calls of `host`, `changed` and a dry run are those of `file.line`.
+
+| The file | Result |
+|---|---|
+| Has the block with these lines | `success`, `changed: false`, unless the owner, the group or the mode differ |
+| Has no marker line | `success`, `changed: true` |
+| Has the block with other lines | `success`, `changed: true` |
+| Has another set of marker lines | `RCL5006` |
+| Does not exist, without `create` | `RCL5201` |
+| Does not exist, with `create` and `state: "present"` | `success`, `changed: true` |
 
 ---
 

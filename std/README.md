@@ -22,8 +22,10 @@ module.
 | `<name>/*.rcl` | The modules of that package |
 | [schema.json](schema.json) | The form of a manifest |
 
-`prelude/package.yaml` lists no operation yet. The operations that later
-parts of the specification add as modules are listed there.
+`prelude/package.yaml` lists `file.line` and `file.block`
+([operations.md](../spec/operations.md), sections 4.9 and 4.10). The
+operations that later parts of the specification add as modules are listed
+there too.
 
 ## The keys of a manifest
 

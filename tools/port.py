@@ -726,7 +726,7 @@ A missing program, a failure to start, a signal, a timeout and a cancellation ar
 FILES_INTRO = """\
 # 4. Files
 
-The operations of this chapter belong to the interface `host`. They work on the files of the machine of their session. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+The operations of this chapter belong to the interface `host`, except `file.line` and `file.block`. They work on the files of the machine of their session. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `file.line` and `file.block` are modules that use them (sections 4.9 and 4.10).
 
 These rules hold for all of them:
 
@@ -967,7 +967,103 @@ In a dry run `link` makes one call of `host`, `fs.stat` of the path, and changes
 | Another kind of entry | The failure `GDX5203`, as in a run |
 | `fs.stat` fails | That failure, as in a run |
 
----
+"""
+
+FILE_LINES = """\
+## 4.9. file.line
+
+`file.line` keeps one line in a text file. It adds the line, replaces the line that a pattern finds, or removes lines. It is an operation of the prelude that is a module, `std/prelude/file-line.rcl` ([gdx.md](gdx.md), section 13.16).
+
+```gdx
+file.line "/etc/ssh/sshd_config":
+    pattern: '^#?PermitRootLogin'
+    line: "PermitRootLogin no"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `line` | `string` | Required | The line, without a line end |
+| `pattern` | `string?` | No pattern | A regular expression ([portability.md](portability.md), section 14). It is searched in each line, and finds the line to replace or the lines to remove |
+| `state` | `string` | `"present"` | `"present"`: the file has the line. `"absent"`: the file has no line that equals `line`, or that `pattern` finds |
+| `create` | `bool` | `false` | `true`: a file that does not exist counts as empty |
+| `owner`, `group`, `mode` | As for `file` | Not passed on | Passed on to `file` (section 4.2) |
+| `validate` | `list[string]` | Not passed on | Passed on to `file`. It is written as a list: a string is not read as a command line here |
+
+A line is the text before a line feed, or after the last line feed if text follows it. A carriage return is part of a line.
+
+With `state: "present"` the first rule that fits decides:
+
+1. Without `pattern`: if a line equals `line`, the lines stay as they are. Otherwise `line` is added after the last line.
+2. With `pattern`, `pattern` must find `line` itself. Otherwise the operation fails with `GDX4005` before it reads the file. So a second run finds the line that the first one wrote, and does not add it again.
+3. If `pattern` finds exactly one line, that line is replaced with `line`.
+4. If it finds no line, `line` is added after the last line.
+5. If it finds more than one, the operation fails with `GDX5006` and writes nothing. The message of the error names the numbers of the lines, counted from 1. A program such as `sshd` reads the first of two settings and another program the last, so the operation does not choose one.
+
+With `state: "absent"` every line that equals `line`, or that `pattern` finds, is removed. `pattern` need not find `line`.
+
+The new content is the lines, each followed by a line feed. A file without lines has the empty content. If the lines stay as they were, the content stays as it was, also without a line feed at its end.
+
+- `line` holds no line feed, and `state` is `"present"` or `"absent"` (`GDX4005`).
+- A pattern that is not valid is the error `GDX4011`.
+- The file must exist (`GDX5201`), unless `create` is true. Then a file that does not exist counts as empty. With `state: "present"`, `file` creates it with the owner, the group and the mode that are given; with `"absent"` nothing is written.
+- The checker binds the arguments by their types (gdx.md, section 13.16). The operation tests their values when it runs, before its first call of `host`. Such a failure has the position of the invocation, as every failure of the operation has.
+
+The calls of `host`, in this order:
+
+1. With `create: true`: `fs.stat` of the path.
+2. `fs.read` of the path, unless the first call found nothing.
+3. `file` of the path with the new content, and with `owner`, `group`, `mode` and `validate` where they are given. There is no such call if the file does not exist and `state` is `"absent"`.
+
+`file` writes only what differs (section 4.2), so `changed` is the `changed` of `file`. A call that fails fails the operation with its code: `fs.read` of a directory is `GDX5203`, content that is not text `GDX5205`, and a command of `validate` that fails `GDX5206`, with the file as it was.
+
+| The file | Result |
+|---|---|
+| Has the line; with `pattern`, has one line that `pattern` finds and it equals `line` | `success`, `changed: false`, unless the owner, the group or the mode differ |
+| Has no line that equals `line`, or that `pattern` finds | `success`, `changed: true` |
+| Has one line that `pattern` finds, and it differs from `line` | `success`, `changed: true` |
+| Has more than one line that `pattern` finds | `GDX5006` |
+| Any file, when `pattern` does not find `line` | `GDX4005` |
+| Does not exist, without `create` | `GDX5201` |
+| Does not exist, with `create` and `state: "present"` | `success`, `changed: true` |
+
+In a dry run `fs.stat` and `fs.read` are performed, and `file` compares and writes nothing (section 4.5). The end of the operation reports the diff of its `file` ([dry-run.md](dry-run.md), section 9.1).
+
+## 4.10. file.block
+
+`file.block` keeps a block of lines between two marker lines in a text file. It is an operation of the prelude that is a module, `std/prelude/file-block.rcl`.
+
+```gdx
+file.block "/etc/hosts":
+    content: "10.0.0.5 db\\n10.0.0.6 cache\\n"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `content` | `string` | Required | The lines of the block, by the rule of `file.line` for a file |
+| `marker` | `string` | `"# {mark} MANAGED BLOCK"` | The marker lines. `{mark}` becomes `BEGIN` in the first and `END` in the second |
+| `state` | `string` | `"present"` | `"present"`: the file has the block. `"absent"`: the file has no block |
+| `create` | `bool` | `false` | As for `file.line` |
+| `owner`, `group`, `mode`, `validate` | As for `file.line` | Not passed on | Passed on to `file`, as for `file.line` |
+
+A line is a line of `file.line`. A marker line equals the marker with `{mark}` replaced, white space included.
+
+1. If the file has no marker line, `state: "present"` adds the begin marker, the lines of the block and the end marker after the last line. `"absent"` keeps the lines.
+2. If the file has one begin marker and one end marker after it, `"present"` replaces the lines between them with the lines of the block. `"absent"` removes the two markers and the lines between them.
+3. Every other set of marker lines, such as two begin markers, an end marker without a begin marker, or an end marker before the begin marker, fails the operation with `GDX5006`. It writes nothing.
+
+- `marker` holds `{mark}` and no line feed, no line of `content` is a marker line, and `state` is `"present"` or `"absent"` (`GDX4005`).
+- The new content, the file that does not exist, the calls of `host`, `changed` and a dry run are those of `file.line`.
+
+| The file | Result |
+|---|---|
+| Has the block with these lines | `success`, `changed: false`, unless the owner, the group or the mode differ |
+| Has no marker line | `success`, `changed: true` |
+| Has the block with other lines | `success`, `changed: true` |
+| Has another set of marker lines | `GDX5006` |
+| Does not exist, without `create` | `GDX5201` |
+| Does not exist, with `create` and `state: "present"` | `success`, `changed: true` |
 
 """
 
@@ -1017,7 +1113,8 @@ def files(text):
                   "In a dry run a stream is not read, and `changed` is unknown "
                   "([network.md](network.md), section 10.4).",
                   "- The new content is not text: `bytes` that are not valid UTF-8.")
-    return FILES_INTRO + read + write + stat + listing + dry + FS_BYTES + DIRECTORY + LINK_OPERATION
+    return (FILES_INTRO + read + write + stat + listing + dry + FS_BYTES + DIRECTORY + LINK_OPERATION
+            + FILE_LINES + "---\n\n")
 
 
 # The operations for a person and for random values (design/spec-review.md,
@@ -1136,7 +1233,9 @@ def edit_operations(text, read):
                    "`host`, and its operations "
                    "on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, "
                    "`directory` and `link`. "
-                   "[contracts/core.yaml](contracts/core.yaml) holds their contracts.")
+                   "[contracts/core.yaml](contracts/core.yaml) holds their contracts. "
+                   "`file.line` and `file.block` are operations of the prelude that are modules "
+                   "in `std/prelude` ([gdx.md](gdx.md), section 13.16).")
 
     # 1. The result of an operation
     text = replace(text, "`Status` and `Outcome` in gdx.md, section 16.1, are names for the type "
@@ -1503,9 +1602,13 @@ def edit_events(text, read):
         "| `output` | A process of the try wrote to its standard output or standard error, and the tool "
         "was asked for the output. See below | `stream`: `\"stdout\"` or `\"stderr\"`; `text`: a piece "
         "of the output |\n| `finished` |")
+    text = replace(text, "`diff` has `before` (null for a new file) and `after`.",
+                   "`diff` has `before` (null for a new file) and `after`. `diffs`, of an operation "
+                   "that is a module, lists the diffs of the `writefile` operations inside it, each with "
+                   "`path`, `before` and `after`.")
     text = replace(text, " In a dry run also `state`, `diff`, `failure` and `handler`. In a resumed run "
                    "`taken` is `true` for a step whose result comes from the earlier run |",
-                   " In a dry run also `state`, `diff`, `failure` and `handler` |")
+                   " In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |")
     text = replace(text, "- Version 1 has no pieces of the output of a process. The result holds the "
                    "complete text.\n", OUTPUT_RULES)
 
@@ -2322,6 +2425,7 @@ For the operations of the prelude this gives:
 | `file` | Compares, and writes nothing ([operations.md](operations.md), section 4.5) |
 | `directory`, `link` | Compare with one call of `fs.stat`, and change nothing ([operations.md](operations.md), sections 4.7 and 4.8) |
 | `random.string` | Without `path`, makes no value: the output is unknown. With `path`, reads a file that exists, and writes no file that does not ([operations.md](operations.md), section 5.2) |
+| `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
 | An operation that is a module (gdx.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 """
 
@@ -2389,7 +2493,22 @@ def edit_dry_run(text, read):
                    "An operation works on a machine if it is an operation of `host` "
                    "([operations.md](operations.md)).")
 
-    # 9. Events are defined in events.md.
+    # 9. Events are defined in events.md. An operation that is a module is
+    # one step, so it carries the diffs of the files that it compares.
+    text = replace(text, "| `diff` | For `writefile`: the old and the new content (operations.md, section 4.5) |\n",
+                   "| `diff` | For `writefile`: the old and the new content (operations.md, section 4.5) |\n"
+                   "| `diffs` | For an operation that is a module: the diffs of the `writefile` operations "
+                   "inside it that have one, in their order, each with `path` in addition. Absent if "
+                   "none has one |\n")
+    text = replace(text, "- The diff of every `writefile` that has one.",
+                   "- The diff of every `writefile` that has one, also inside an operation that is a module.")
+    text = replace(text, "| `diff` | For `writefile`: `before` and `after`. It is always compared: an entry of a "
+                   "`writefile` without it expects that the engine reports no diff |\n",
+                   "| `diff` | For `writefile`: `before` and `after`. It is always compared: an entry of a "
+                   "`writefile` without it expects that the engine reports no diff |\n"
+                   "| `diffs` | For an operation that is a module: its list of diffs, each with `path`, "
+                   "`before` and `after`. It is always compared: an entry of such an operation without "
+                   "it expects that the engine reports no diff |\n")
     text = replace(text, "A dry run reports the events of a run (README.md),",
                    "A dry run reports the events of a run ([events.md](events.md)),")
     text = replace(text, "It names the step as the source writes it and has the position of the step. It has "

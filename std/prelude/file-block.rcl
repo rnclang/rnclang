@@ -1,0 +1,83 @@
+## Keeps a block of lines between two marker lines in a text file
+## (operations.md, section 4.10).
+
+## The path of the file.
+primary param path: string
+
+## The lines of the block.
+param content: string
+
+## The marker lines: {mark} becomes BEGIN in the first and END in the second.
+param marker: string = "# {mark} MANAGED BLOCK"
+
+## "present": the file has the block. "absent": it has none.
+param state: string = "present"
+
+## true: a file that does not exist counts as empty.
+param create: bool = false
+
+# Passed on to file only if the caller gives them.
+param owner: string = ""
+param group: string = ""
+param mode: int = 0
+param validate: list[string] = []
+
+values:
+    begin: replace(marker, "{mark}", "BEGIN")
+    end: replace(marker, "{mark}", "END")
+    blockParts: split(content, "\n")
+    block: take(blockParts, len(blockParts) - 1) if blockParts[len(blockParts) - 1] == "" else blockParts
+
+fail "file.block: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "file.block: the marker needs {mark} and no line feed":
+    code: "RCL4005"
+    when: not contains(marker, "{mark}") or contains(marker, "\n")
+
+fail "file.block: a line of the content is a marker line":
+    code: "RCL4005"
+    when: begin in block or end in block
+
+fs.stat path as found:
+    when: create
+
+values:
+    exists: not create or found.output has value
+
+fs.read path as current:
+    when: exists
+
+values:
+    text: current.output ?? ""
+    parts: split(text, "\n")
+    old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
+    begins: collect
+        each: i, l in old
+        when: l == begin
+        item: i
+    ends: collect
+        each: i, l in old
+        when: l == end
+        item: i
+    none: len(begins) == 0 and len(ends) == 0
+    one: len(begins) == 1 and len(ends) == 1 and begins[0] < ends[0]
+
+fail "file.block: $path has $(len(begins)) begin and $(len(ends)) end markers, not one block":
+    code: "RCL5006"
+    when: not none and not one
+
+values:
+    added: concat(old, [begin], block, [end]) if none else concat(take(old, begins[0] + 1), block, drop(old, ends[0]))
+    removed: old if none else concat(take(old, begins[0]), drop(old, ends[0] + 1))
+    new: added if state == "present" else removed
+    newContent: text if new == old else join([l + "\n" for l in new], "")
+
+file path:
+    when: exists or state == "present"
+    content: newContent
+    owner: args.owner
+    group: args.group
+    mode: args.mode
+    validate: args.validate

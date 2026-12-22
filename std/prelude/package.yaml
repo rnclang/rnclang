@@ -6,4 +6,8 @@ package: std/prelude
 language: 1
 description: The operations of the prelude that are written in Runcil.
 
-operations: {}
+operations:
+  file.line:
+    module: ./file-line.rcl
+  file.block:
+    module: ./file-block.rcl

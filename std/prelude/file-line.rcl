@@ -1,0 +1,75 @@
+## Keeps one line in a text file (operations.md, section 4.9).
+
+## The path of the file.
+primary param path: string
+
+## The line, without a line end.
+param line: string
+
+## A regular expression that finds the line to replace or the lines to remove.
+param pattern: string? = null
+
+## "present": the file has the line. "absent": it has none.
+param state: string = "present"
+
+## true: a file that does not exist counts as empty.
+param create: bool = false
+
+# Passed on to file only if the caller gives them.
+param owner: string = ""
+param group: string = ""
+param mode: int = 0
+param validate: list[string] = []
+
+fail "file.line: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "file.line: the line holds a line feed":
+    code: "RCL4005"
+    when: contains(line, "\n")
+
+# The pattern is tested here also for "absent", so that a pattern that is not
+# valid fails before the first call of host.
+fail "file.line: the pattern does not find the line, so a second run would add it again":
+    code: "RCL4005"
+    when: pattern != null and not regex.matches(line, pattern) and state == "present"
+
+fs.stat path as found:
+    when: create
+
+values:
+    exists: not create or found.output has value
+
+fs.read path as current:
+    when: exists
+
+values:
+    text: current.output ?? ""
+    parts: split(text, "\n")
+    old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
+    hits: collect
+        each: i, l in old
+        when: regex.matches(l, pattern) if pattern != null else l == line
+        item: i + 1
+    numbers: join(["$n" for n in hits], ", ")
+
+fail "file.line: $(len(hits)) lines of $path match the pattern, numbers $numbers":
+    code: "RCL5006"
+    when: state == "present" and pattern != null and len(hits) > 1
+
+values:
+    kept: [l for l in old when not (regex.matches(l, pattern) if pattern != null else l == line)]
+    replaced: collect
+        each: i, l in old
+        item: line if (i + 1) in hits else l
+    new: kept if state == "absent" else (concat(old, [line]) if len(hits) == 0 else (replaced if pattern != null else old))
+    content: text if new == old else join([l + "\n" for l in new], "")
+
+file path:
+    when: exists or state == "present"
+    content: content
+    owner: args.owner
+    group: args.group
+    mode: args.mode
+    validate: args.validate

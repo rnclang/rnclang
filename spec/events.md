@@ -55,13 +55,13 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 | `started` | A try of an operation starts, or a group or a module invocation starts. Every iteration of a repeated step has events of its own | `args`: the arguments, or the parameters of a module |
 | `waiting` | The engine waits before the next try of an operation, or of the opening of a session | `wait`: the time, as a duration literal; `session` if it is a session that failed |
 | `output` | A process of the try wrote to its standard output or standard error, and the tool was asked for the output. See below | `stream`: `"stdout"` or `"stderr"`; `text`: a piece of the output |
-| `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `failure` and `handler` |
+| `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |
 
 - The text of `message` is the argument `text` of its event `started`.
 - A step whose guard is false has only the event `finished`, with the status `skipped`.
 - A step that the build target removes has no event (language.md, section 40.5).
 - A step that runs more than once has a `started` for every try, and one `finished`.
-- The fields of a dry run ([dry-run.md](dry-run.md), section 9.1): `state` is `"planned"` or `"unknown"`. `diff` has `before` (null for a new file) and `after`. `failure` has the `code`, `message` and `at` of a failure that the dry run let pass. `handler` names a handler in the state `unknown`.
+- The fields of a dry run ([dry-run.md](dry-run.md), section 9.1): `state` is `"planned"` or `"unknown"`. `diff` has `before` (null for a new file) and `after`. `diffs`, of an operation that is a module, lists the diffs of the `file` operations inside it, each with `path`, `before` and `after`. `failure` has the `code`, `message` and `at` of a failure that the dry run let pass. `handler` names a handler in the state `unknown`.
 - A process of `exec`, `sh` or `probe` reports its output in `output` events only when the tool is asked for it, with `--verbose` ([tool.md](tool.md)). Without the option, a run has no `output` event.
 - The `output` events of a try come after its `started`, and before the `waiting`, `started` or `finished` event that follows the try.
 - `text` is a piece of the output, decoded as [operations.md](operations.md), section 3.3, says.

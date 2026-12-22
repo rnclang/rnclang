@@ -1,0 +1,392 @@
+# file.line and file.block (operations.md, sections 4.9 and 4.10). Each is
+# one entry in calls. world answers the calls of host that its module makes:
+# fs.stat with create, fs.read, and file with the new content.
+cases:
+  # 4.9. file.line
+  - name: file.line finds the line and changes nothing
+    source: |
+      file.line "/etc/environment" as env:
+          line: "LANG=C.UTF-8"
+
+      output: env.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/environment"}
+        result: {output: "PATH=/usr/bin\nLANG=C.UTF-8\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/environment", content: "PATH=/usr/bin\nLANG=C.UTF-8\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: file.line
+        args: {path: "/etc/environment", line: "LANG=C.UTF-8"}
+
+  - name: file.line adds the line after a last line without a line feed
+    source: |
+      file.line "/etc/environment" as env:
+          line: "LANG=C.UTF-8"
+
+      output: env.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/environment"}
+        result: {output: "PATH=/usr/bin"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/environment", content: "PATH=/usr/bin\nLANG=C.UTF-8\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.line
+        args: {path: "/etc/environment", line: "LANG=C.UTF-8"}
+
+  - name: file.line replaces the one line that the pattern finds
+    source: |
+      file.line "/etc/ssh/sshd_config" as root:
+          pattern: '^#?PermitRootLogin'
+          line: "PermitRootLogin no"
+
+      output: root.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: "Port 22\n#PermitRootLogin yes\nUsePAM yes\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/ssh/sshd_config", content: "Port 22\nPermitRootLogin no\nUsePAM yes\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.line
+        args: {path: "/etc/ssh/sshd_config", line: "PermitRootLogin no", pattern: "^#?PermitRootLogin"}
+
+  - name: a pattern that does not find the line fails before the file is read
+    source: |
+      file.line "/etc/ssh/sshd_config":
+          pattern: '^PermitRootLogin yes'
+          line: "PermitRootLogin no"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: file.line
+        args: {path: "/etc/ssh/sshd_config", line: "PermitRootLogin no", pattern: "^PermitRootLogin yes"}
+
+  - name: two lines that the pattern finds fail and nothing is written
+    source: |
+      file.line "/etc/ssh/sshd_config":
+          pattern: '^#?PermitRootLogin'
+          line: "PermitRootLogin no"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: "PermitRootLogin yes\nPort 22\nPermitRootLogin no\n"}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: file.line
+        args: {path: "/etc/ssh/sshd_config", line: "PermitRootLogin no", pattern: "^#?PermitRootLogin"}
+
+  - name: file.line removes every line that the pattern finds
+    source: |
+      file.line "/etc/hosts.allow" as allow:
+          pattern: '^#?sshd:'
+          line: "sshd: ALL"
+          state: "absent"
+
+      output: allow.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/hosts.allow"}
+        result: {output: "ALL: LOCAL\n#sshd: 10.0.0.0/8\nsshd: ALL\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hosts.allow", content: "ALL: LOCAL\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.line
+        args: {path: "/etc/hosts.allow", line: "sshd: ALL", state: "absent"}
+
+  - name: file.line on a file that does not exist, without create
+    source: |
+      file.line "/etc/app.conf":
+          line: "port=8080"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.conf"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - operation: file.line
+        args: {path: "/etc/app.conf", line: "port=8080"}
+
+  - name: file.line with create makes the file with its owner, group and mode
+    source: |
+      file.line "/etc/app.conf" as conf:
+          line: "port=8080"
+          create: true
+          owner: "app"
+          group: "app"
+          mode: 0o640
+
+      output: conf.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf", content: "port=8080\n", owner: "app", group: "app", mode: 416}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.line
+        args: {path: "/etc/app.conf", line: "port=8080", create: true, owner: "app", group: "app", mode: 416}
+
+  - name: validate of file.line accepts the new file
+    source: |
+      file.line "/etc/sudoers.d/app" as rule:
+          line: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app"
+          validate: ["visudo", "-cf"]
+
+      output: rule.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sudoers.d/app"}
+        result: {output: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", content: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n", validate: ["visudo", "-cf"]}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.line
+        args: {path: "/etc/sudoers.d/app", validate: ["visudo", "-cf"]}
+
+  - name: a failed validation of file.line leaves the file as it was
+    source: |
+      file.line "/etc/sudoers.d/app" as rule:
+          line: "app ALL=(root"
+          validate: ["visudo", "-cf"]
+          policy.allowFail: true
+
+      fs.read "/etc/sudoers.d/app" as now
+
+      output: [rule.error.code, rule.changed, now.output]
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sudoers.d/app"}
+        result: {output: "Defaults env_reset\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sudoers.d/app", content: "Defaults env_reset\napp ALL=(root\n", validate: ["visudo", "-cf"]}
+        failure: {code: RCL5206, message: "visudo: syntax error near line 2"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sudoers.d/app"}
+        result: {output: "Defaults env_reset\n"}
+    status: success
+    output: ["RCL5206", false, "Defaults env_reset\n"]
+    calls:
+      - operation: file.line
+        args: {path: "/etc/sudoers.d/app", validate: ["visudo", "-cf"]}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sudoers.d/app"}
+
+  # 4.10. file.block
+  - name: file.block adds a new block after the last line
+    source: |
+      file.block "/etc/hosts" as hosts:
+          content: "10.0.0.5 db\n"
+
+      output: hosts.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/hosts"}
+        result: {output: "127.0.0.1 localhost\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hosts", content: "127.0.0.1 localhost\n# BEGIN MANAGED BLOCK\n10.0.0.5 db\n# END MANAGED BLOCK\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.block
+        args: {path: "/etc/hosts", content: "10.0.0.5 db\n"}
+
+  - name: file.block replaces the lines between its markers
+    source: |
+      file.block "/etc/hosts" as hosts:
+          content: "10.0.0.5 db\n10.0.0.6 cache\n"
+
+      output: hosts.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/hosts"}
+        result: {output: "127.0.0.1 localhost\n# BEGIN MANAGED BLOCK\n10.0.0.4 db\n# END MANAGED BLOCK\n::1 localhost\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hosts", content: "127.0.0.1 localhost\n# BEGIN MANAGED BLOCK\n10.0.0.5 db\n10.0.0.6 cache\n# END MANAGED BLOCK\n::1 localhost\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.block
+        args: {path: "/etc/hosts", content: "10.0.0.5 db\n10.0.0.6 cache\n"}
+
+  - name: file.block with an equal block changes nothing
+    source: |
+      file.block "/etc/hosts" as hosts:
+          content: "10.0.0.5 db"
+          marker: "## {mark} app"
+
+      output: hosts.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/hosts"}
+        result: {output: "127.0.0.1 localhost\n## BEGIN app\n10.0.0.5 db\n## END app\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hosts", content: "127.0.0.1 localhost\n## BEGIN app\n10.0.0.5 db\n## END app\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: file.block
+        args: {path: "/etc/hosts", content: "10.0.0.5 db", marker: "## {mark} app"}
+
+  - name: file.block removes its block
+    source: |
+      file.block "/etc/hosts" as hosts:
+          content: ""
+          state: "absent"
+
+      output: hosts.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/hosts"}
+        result: {output: "127.0.0.1 localhost\n# BEGIN MANAGED BLOCK\n10.0.0.5 db\n# END MANAGED BLOCK\n::1 localhost\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hosts", content: "127.0.0.1 localhost\n::1 localhost\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.block
+        args: {path: "/etc/hosts", state: "absent"}
+
+  - name: file.block with two begin markers fails and nothing is written
+    source: |
+      file.block "/etc/hosts":
+          content: "10.0.0.5 db\n"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/hosts"}
+        result: {output: "# BEGIN MANAGED BLOCK\n# BEGIN MANAGED BLOCK\n10.0.0.4 db\n# END MANAGED BLOCK\n"}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: file.block
+        args: {path: "/etc/hosts", content: "10.0.0.5 db\n"}
+
+  - name: file.block with create makes the file
+    source: |
+      file.block "/etc/app/hosts" as hosts:
+          content: "10.0.0.5 db\n"
+          create: true
+          mode: 0o644
+
+      output: hosts.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app/hosts"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app/hosts", content: "# BEGIN MANAGED BLOCK\n10.0.0.5 db\n# END MANAGED BLOCK\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.block
+        args: {path: "/etc/app/hosts", create: true, mode: 420}
+
+  - name: validate of file.block accepts the new file
+    source: |
+      file.block "/etc/ssh/sshd_config" as sshd:
+          content: "PasswordAuthentication no\n"
+          validate: ["sshd", "-t", "-f"]
+
+      output: sshd.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: "Port 22\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/ssh/sshd_config", content: "Port 22\n# BEGIN MANAGED BLOCK\nPasswordAuthentication no\n# END MANAGED BLOCK\n", validate: ["sshd", "-t", "-f"]}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: file.block
+        args: {path: "/etc/ssh/sshd_config", validate: ["sshd", "-t", "-f"]}
+
+  - name: a failed validation of file.block leaves the file as it was
+    source: |
+      file.block "/etc/ssh/sshd_config" as sshd:
+          content: "PasswordAuthentication maybe\n"
+          validate: ["sshd", "-t", "-f"]
+          policy.allowFail: true
+
+      fs.read "/etc/ssh/sshd_config" as now
+
+      output: [sshd.error.code, sshd.changed, now.output]
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: "Port 22\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/ssh/sshd_config", content: "Port 22\n# BEGIN MANAGED BLOCK\nPasswordAuthentication maybe\n# END MANAGED BLOCK\n", validate: ["sshd", "-t", "-f"]}
+        failure: {code: RCL5206, message: "unsupported option \"maybe\""}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: "Port 22\n"}
+    status: success
+    output: ["RCL5206", false, "Port 22\n"]
+    calls:
+      - operation: file.block
+        args: {path: "/etc/ssh/sshd_config", validate: ["sshd", "-t", "-f"]}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
