@@ -12,7 +12,9 @@ For a run case it also checks the status, the keys of the entries of
 "inventory", "args" and "status". The files of std/ of a check or run case have paths of a
 package below std/, and an error in one of them names it. In a run or evaluate
 case, a list that a scenario publishes as its output without a written type has
-elements with a common type (case_outputs.py). The values of "args", "output",
+elements with a common type, and in these cases and the check cases that are
+accepted, no field is read on a value that can be null before a test narrows
+it (case_outputs.py). The values of "args", "output",
 "world" and "calls" are in the notation of spec/values.md, section 16, and a
 bytes value is {$bytes: ...} with canonical base64 (conformance/README.md,
 section "Files").
@@ -26,7 +28,7 @@ import re
 import sys
 from pathlib import Path
 
-from case_outputs import load_contracts, output_list_errors
+from case_outputs import load_contracts, nullable_read_errors, output_list_errors
 from check_yaml import load
 
 # The keys of a case and of its error, by stage; conformance/README.md.
@@ -539,14 +541,22 @@ def std_errors(case):
 CONTRACTS = ({}, {})
 
 
-def output_errors(case):
-    """Return the errors of the output lists of the sources of a case."""
+def source_errors(case, stage):
+    """Return the errors of the sources of a case that a checker must accept:
+    an untyped output list without a common element type, of an evaluate or
+    run case, and a field read on a value that can be null without a test."""
     sources = [("source", case.get("source"))]
     for table in ("files", "std"):
         if isinstance(case.get(table), dict):
             sources += [(name, text) for name, text in case[table].items() if name.endswith(".rcl")]
-    return [f"{name}: {error}" for name, text in sources if isinstance(text, str)
-            for error in output_list_errors(text, *CONTRACTS)]
+    errors = []
+    for name, text in sources:
+        if not isinstance(text, str):
+            continue
+        if stage in ("evaluate", "run"):
+            errors += [f"{name}: {error}" for error in output_list_errors(text, *CONTRACTS)]
+        errors += [f"{name}: {error}" for error in nullable_read_errors(text, *CONTRACTS)]
+    return errors
 
 
 def check_case(stage, case, codes):
@@ -579,8 +589,8 @@ def check_case(stage, case, codes):
         errors.append("ok must be true")
     if stage == "run":
         errors.extend(check_run(case, codes))
-    if stage in ("evaluate", "run"):
-        errors.extend(output_errors(case))
+    if stage in ("evaluate", "run") or (stage == "check" and case.get("ok") is True):
+        errors.extend(source_errors(case, stage))
     if stage in ("evaluate", "run", "tool"):
         for key in ("args", "output"):
             errors.extend(value_errors(case.get(key), key))
