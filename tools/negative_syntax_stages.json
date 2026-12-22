@@ -514,5 +514,32 @@
   },
   "slice1.yaml:block of fields without fields": {
     "stage": "grammar"
+  },
+  "optional-inline-commas.yaml:glued property after a string": {
+    "stage": "source-space"
+  },
+  "optional-inline-commas.yaml:glued property after a string value": {
+    "stage": "source-space"
+  },
+  "optional-inline-commas.yaml:glued property after a call value": {
+    "stage": "source-space"
+  },
+  "optional-inline-commas.yaml:glued property after a list value": {
+    "stage": "source-space"
+  },
+  "optional-inline-commas.yaml:two adjacent commas": {
+    "stage": "grammar"
+  },
+  "optional-inline-commas.yaml:trailing property comma": {
+    "stage": "grammar"
+  },
+  "optional-inline-commas.yaml:missing separator inside each binder": {
+    "stage": "grammar"
+  },
+  "optional-inline-commas.yaml:old colon before inline properties": {
+    "stage": "grammar"
+  },
+  "optional-inline-commas.yaml:typed output stays in a block": {
+    "stage": "grammar"
   }
 }

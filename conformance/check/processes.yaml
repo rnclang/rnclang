@@ -26,7 +26,7 @@ cases:
       probe "check" as state:
           removes: "/srv/backup"
 
-      message "ready": when: state.ok
+      message "ready", when: state.ok
     error: {code: RCL2303, at: "4:24"}
 
   - name: creates makes the text optional

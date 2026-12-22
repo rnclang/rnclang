@@ -37,10 +37,10 @@ cases:
               message "a"
   - name: repetition and notification on the line of the head
     source: |
-      message "$key": each: key, value in labels, when: value != "", notify: [a, b]
+      message "$key", each: key, value in labels, when: value != "", notify: [a, b]
   - name: limits on the line of the head
     source: |
-      exec "a": each: x in xs, concurrency: 2, maxFailures: 1
+      exec "a", each: x in xs, concurrency: 2, maxFailures: 1
   - name: on as the name of an argument
     source: |
       exec "a":

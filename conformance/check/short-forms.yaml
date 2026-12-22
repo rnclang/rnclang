@@ -13,7 +13,7 @@ cases:
     error: {code: RCL2204, at: "5:9"}
   - name: dotted key into a map needs no variable declaration
     source: |
-      exec "make install": env.PREFIX: "/opt/app"
+      exec "make install", env.PREFIX: "/opt/app"
     ok: true
 
   # S6: defaults
@@ -24,7 +24,7 @@ cases:
           env: "LANG": "C"
 
       exec "make"
-      exec "make install": workdir: "/srv"
+      exec "make install", workdir: "/srv"
     ok: true
   - name: default that reads a parameter
     source: |
@@ -120,7 +120,7 @@ cases:
     error: {code: RCL2304, at: "3:9"}
   - name: argument that is not marked
     source: |
-      install "nginx": hosts: "web01"
+      install "nginx", hosts: "web01"
     contracts: *install
     error: {code: RCL2301, at: "1:25"}
   - name: no conversion outside a contract

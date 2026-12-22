@@ -36,7 +36,7 @@ cases:
     source: |
       values: name: "PREFIX"
 
-      exec "make install": env.name: "/opt/app", workdir: "/src"
+      exec "make install", env.name: "/opt/app", workdir: "/src"
 
       exec "make install":
           env:
@@ -111,9 +111,9 @@ cases:
   # S7: one item where a list is expected
   - name: one name and a list with one name
     source: |
-      package "nginx" as short: manager: "apt"
+      package "nginx" as short, manager: "apt"
 
-      package ["nginx"] as canonical: manager: "apt"
+      package ["nginx"] as canonical, manager: "apt"
 
       output: [short.installed, canonical.installed]
     world:

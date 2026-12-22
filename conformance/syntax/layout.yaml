@@ -1,9 +1,9 @@
 cases:
   - name: a compact invocation keeps its layout
     source: |
-      exec  "git status":readOnly:true
+      exec  "git status",readOnly:true
     formatted: |
-      exec "git status": readOnly: true
+      exec "git status", readOnly: true
   - name: the same invocation in a block
     source: |
       exec  "git status":
@@ -13,12 +13,12 @@ cases:
           readOnly: true
   - name: a trailing comment at column 100
     source: |
-      exec "git status": readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+      exec "git status", readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
     formatted: |
-      exec "git status": readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+      exec "git status", readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
   - name: a trailing comment past column 100
     source: |
-      exec "git status": readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+      exec "git status", readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
     formatted: |
       exec "git status":
           readOnly: true    # XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
@@ -42,7 +42,7 @@ cases:
           config: port: 22
   - name: four dotted properties still count as four
     source: |
-      deploy: a.b: 1, a.c: 2, a.d: 3, a.e: 4
+      deploy a.b: 1, a.c: 2, a.d: 3, a.e: 4
     formatted: |
       deploy:
           a.b: 1
@@ -81,11 +81,11 @@ cases:
     source: |
       "Ready"
       message "ready"
-      message "ok": description: "OK"
+      message "ok", description: "OK"
     formatted: |
       "Ready"
       message "ready"
-      message "ok": description: "OK"
+      message "ok", description: "OK"
   - name: both forms of a case keep their layout
     source: |
       match n:

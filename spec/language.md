@@ -47,6 +47,8 @@ A line inside parentheses, brackets or braces is a continuation, not a new block
 
 Read the complete head before deciding whether an invocation has a body. Its primary argument, `as` binding and header `when` stay on that head; a final colon introduces its property block (section 12.5). A named value after a colon or a default after `=` can be an expression that ends on the line. Their separators do not by themselves promise an indented body.
 
+An invocation can instead put properties on the head line, with or without a comma before each property (section 39.3). A colon after the head starts a block only when `NL IN` follows it; `exec "ls": readOnly: true` is invalid. The same optional-comma rule applies to one invocation on a `match` pattern line, not to the comma-separated elements of a function call, list, map, record, pattern or `each` binder.
+
 The canonical text uses four spaces for each level ([format.md](format.md)).
 
 ## 3.3. Identifiers
@@ -453,10 +455,10 @@ A missing value cannot be an element of a list, cannot be inserted into a string
 ```rcl
 param description: string? = null
 
-message "No description": when: args.description is missing
-message "A description was given": when: args.description is present
-message "The description is null": when: description is null
-message "Description: $description": when: description has value
+message "No description", when: args.description is missing
+message "A description was given", when: args.description is present
+message "The description is null", when: description is null
+message "Description: $description", when: description has value
 ```
 
 | Value | `is missing` | `is present` | `is null` | `has value` |
@@ -965,7 +967,7 @@ values:
 A condition has the type `bool`. There is no conversion of other types to truth values. An operand of `and`, `or` and `not`, a guard, or another condition of another type, including `any`, is the error `RCL2301`, at the expression.
 
 ```rcl
-message "Deploying": when: len(servers) > 0
+message "Deploying", when: len(servers) > 0
 ```
 
 `and` and `or` evaluate their right operand only if the left one does not decide the result. `??` evaluates its right operand only for a missing value or null, and `x if c else y` evaluates `c` first, then one of the two branches.
@@ -1322,7 +1324,7 @@ values:
 Parentheses apply another operator to the result of a pipeline.
 
 ```rcl
-exec ["systemctl", "start", "app"]: when: (status.stdout |> trim) == "inactive"
+exec ["systemctl", "start", "app"], when: (status.stdout |> trim) == "inactive"
 ```
 
 ```rcl
@@ -2504,7 +2506,7 @@ group "Deploy the servers":
 
     steps:
         message "Deploying to $server"
-        deploy: host: server, release: release
+        deploy host: server, release: release
 ```
 
 Every iteration has its own names.
@@ -2543,7 +2545,7 @@ group "Deploy":
     concurrency: 5
 
     steps:
-        deploy: host: server
+        deploy host: server
 ```
 
 `concurrency` is the largest number of iterations that run at the same time. It is an `int` of at least 1, and 1 without it. An iteration counts until all its work has ended, with its hooks and its handlers.
@@ -2576,7 +2578,7 @@ group "Rolling deployment":
     maxFailures: 1
 
     steps:
-        deploy: host: server
+        deploy host: server
 ```
 
 When `maxFailures` iterations have failed without being tolerated:
@@ -2641,7 +2643,7 @@ group "Rolling update":
             concurrency: 2
 
             steps:
-                update: host: server
+                update host: server
 
         http.check "https://$(batch[0])/health"
 ```
@@ -2753,7 +2755,7 @@ exec "nproc" as cpus:
 
 An optional type stands before the value: `output: string = result.stdout`. The value must be present (`RCL2303`).
 
-`output` without a type can also stand on the line of the head: `exec "nproc" as cpus: output: result.text` (section 39.3).
+`output` without a type can also stand on the line of the head: `exec "nproc" as cpus, output: result.text` (section 39.3).
 
 ## 16.6. Multiple outputs
 
@@ -3648,6 +3650,7 @@ The scanner:
 11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). A `BLOCK` is never continued. Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
 12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
 13. Rejects a character that starts no token, such as `@`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
+14. Requires at least one source space before every inline invocation property whose preceding separator is not a comma, including the first property. This is checked after a unique grammar reading because token kinds alone admit glued properties. Report `RCL1101` at the property key. A line break in a continued expression also separates the tokens.
 
 The scanner emits `IN` for a deeper indentation between logical lines and the matching `OUT` on dedent. The grammar decides whether the `IN` is legal at that point. Rule 12 creates the field-block reading of a list element without requiring the first field to start on a later physical line. Rules 5, 10 and 11 keep bracket continuations, block-literal text and continued pipelines out of this indentation comparison.
 
@@ -3727,16 +3730,16 @@ exec "systemctl daemon-reload":
     workdir: "/"
 
 # Short
-exec "systemctl daemon-reload": when: changed, workdir: "/"
+exec "systemctl daemon-reload", when: changed, workdir: "/"
 ```
 
-- After the colon of a head, properties can follow on the same line, separated by commas. The line ends the invocation: a line indented further after it is the error `RCL1002`.
-- A property on the line is an argument, `when`, `description`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive` and `forward`. The value of a property is an expression: `exec "nproc" as cpus: output: result.text`.
+- After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
+- A property on the line is an argument, `when`, `description`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive` and `forward`. The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
 
-In `values: greeting: "Hello"` and `env: "A": "1", "B": "2"`, the colon before each value separates a key from that value. These compact logical lines do not open an indented continuation. Section 3.2 uses the grammar's `NL IN` to decide whether a later line can be deeper.
+In `values: greeting: "Hello"` and `env: "A": "1", "B": "2"`, the colon before each value separates a key from that value. These compact logical lines do not open an indented continuation. The optional-comma rule does not apply to them. Section 3.2 uses the grammar's `NL IN` to decide whether a later line can be deeper.
 
 Canonical form: one property on each line, in the order of the source.
 
@@ -3751,7 +3754,7 @@ package "nginx":
         allowFail: true
 
 # Short
-package "nginx": policy.allowFail: true
+package "nginx", policy.allowFail: true
 ```
 
 - A key `a.b` in a block of fields, or among the properties of an invocation, is the key `a` with a block of fields that holds the key `b`. A dotted key can have more parts: `a.b.c` is `a` with a block that holds `b.c`. Every part is an identifier.
@@ -4094,10 +4097,10 @@ exec "make install":
 ```rcl
 param labels: map[string]
 
-message "$key = $value": each: key, value in labels, when: key != "internal"
+message "$key = $value", each: key, value in labels, when: key != "internal"
 ```
 
-On the line of the head, a comma separates the properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property. A property always has a colon after its key, and the names of `each` never have one.
+On the line of the head, a comma can separate properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property. A property always has a colon after its key, and the names of `each` never have one. Without the separating comma, at least one source space precedes the next property.
 
 ## A.15. A typed list element against a field after a dash
 
@@ -4119,3 +4122,12 @@ output:
 ```
 
 Here `Server` is a field name whose value is a block with the field `host`. The scanner's list-dash rule (section 33.14, rule 12) makes the first field available on the dash line. The formatter keeps the colon decision ([format.md](format.md), section 9.3).
+
+## A.16. An optional property comma against an expression
+
+```rcl
+deploy host: server release: tag
+deploy server, release: tag
+```
+
+The colon after `host` makes it a named property. The primary argument `server` in the second invocation has no colon. A comma can precede each `LinePart` but is not required; the source-space rule separates an omitted comma from a preceding complete token. The expression cannot end with a dot before a static dotted property key. A function's positional arguments keep their required commas: making those separators optional would make `f(a - b)` and `f(a [i])` ambiguous between an expression and two arguments. This change applies only to invocation properties.

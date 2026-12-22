@@ -1,0 +1,116 @@
+cases:
+  - name: omitted separators between named properties
+    source: |
+      deploy host: server release: tag
+    formatted: |
+      deploy host: server, release: tag
+  - name: leading comma before a named property
+    source: |
+      deploy, host: server, release: tag
+    formatted: |
+      deploy host: server, release: tag
+  - name: omitted separator after a primary argument
+    source: |
+      deploy server release: tag
+    formatted: |
+      deploy server, release: tag
+  - name: omitted separator after an alias
+    source: |
+      deploy as job host: server
+    formatted: |
+      deploy as job, host: server
+  - name: omitted separator after a header guard
+    source: |
+      deploy when enabled host: server
+    formatted: |
+      deploy when enabled, host: server
+  - name: mixed separators after a header guard
+    source: |
+      deploy when enabled, host: server
+    formatted: |
+      deploy when enabled, host: server
+  - name: omitted separators with a read-only head
+    source: |
+      exec "ls" as listing readOnly: true workdir: "/tmp"
+    formatted: |
+      exec "ls" as listing, readOnly: true, workdir: "/tmp"
+  - name: omitted separator before a dotted key
+    source: |
+      deploy config.server env.PATH: "/bin"
+    formatted: |
+      deploy config.server, env.PATH: "/bin"
+  - name: mixed separators after a primary argument
+    source: |
+      deploy server when: enabled, release: tag
+    formatted: |
+      deploy server, when: enabled, release: tag
+  - name: a call on a match pattern line
+    source: |
+      match os:
+          "linux": deploy host: server release: tag
+    formatted: |
+      match os:
+          "linux": deploy host: server, release: tag
+  - name: a qualified call with a dotted property
+    source: |
+      app.deploy server env.PATH: "/bin"
+    formatted: |
+      app.deploy server, env.PATH: "/bin"
+  - name: a word operator before the next property
+    source: |
+      deploy host: a and b release: x
+    formatted: |
+      deploy host: a and b, release: x
+  - name: a nested call before the next property
+    source: |
+      deploy host: resolve(name) release: tag
+    formatted: |
+      deploy host: resolve(name), release: tag
+  - name: the each binder retains its comma
+    source: |
+      exec "echo" each: i, item in items concurrency: 2
+    formatted: |
+      exec "echo", each: i, item in items, concurrency: 2
+  - name: subtraction remains one function argument
+    source: |
+      message f(a - b)
+  - name: indexing remains one function argument
+    source: |
+      message f(a [i])
+
+  - name: glued property after a string
+    source: |
+      exec "ls"readOnly: true
+    error: {code: RCL1101, at: "1:10"}
+  - name: glued property after a string value
+    source: |
+      deploy host: "web"release: tag
+    error: {code: RCL1101, at: "1:19"}
+  - name: glued property after a call value
+    source: |
+      deploy host: resolve(name)release: tag
+    error: {code: RCL1101, at: "1:27"}
+  - name: glued property after a list value
+    source: |
+      deploy host: ["web"]release: tag
+    error: {code: RCL1101, at: "1:21"}
+  - name: two adjacent commas
+    source: |
+      deploy host: server,, release: tag
+    error: {code: RCL1101, at: "1:21"}
+  - name: trailing property comma
+    source: |
+      deploy host: server,
+    error: {code: RCL1101, at: "1:21"}
+  - name: missing separator inside each binder
+    source: |
+      deploy each: i item in items
+    error: {code: RCL1101, at: "1:16"}
+  - name: old colon before inline properties
+    source: |
+      exec "ls": readOnly: true
+    error: {code: RCL1101, at: "1:12"}
+  - name: typed output stays in a block
+    source: |
+      deploy server output: string = result.text
+    error: {code: RCL1101, at: "1:30"}

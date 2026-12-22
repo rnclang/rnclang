@@ -109,8 +109,10 @@ Keep an invocation on one line when its properties are on the line of the head i
 
 Otherwise print a block with one property on each line. Keep the order of the properties, which determines the order in which the arguments are evaluated. The following two sources are both canonical.
 
+In a compact invocation, print one space after a bare operation name before its first property. Print comma-space before the first property after a primary argument, alias or header guard, and between properties. Remove an optional comma written immediately after a bare operation name. Never print a trailing comma. Apply the line-length and property-count rules to this canonical spacing, and keep an explicit block expanded.
+
 ```rcl
-exec "git status": readOnly: true
+exec "git status", readOnly: true
 ```
 
 ```rcl
@@ -178,4 +180,4 @@ Keep `exec.read` as written. Keep an explicit `readOnly: true` on `exec` in the 
 
 ## 9.11. A guard on the header
 
-Keep the author's choice of a header guard or a `when:` property. A header guard follows the argument and binding, each if present. Put one space on each side of its `when`. The colon of any properties immediately follows the condition. Count the whole header when measuring a line. Keep its comments with it.
+Keep the author's choice of a header guard or a `when:` property. A header guard follows the argument and binding, each if present. Put one space on each side of its `when`. Print comma-space before the first inline property after the condition. Count the whole header when measuring a line. Keep its comments with it.

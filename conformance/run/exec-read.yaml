@@ -4,7 +4,7 @@ cases:
     source: |
       defaults for exec: readOnly: false
       exec.read "git rev-parse HEAD" as a
-      exec ["git", "rev-parse", "HEAD"] as b: readOnly: true
+      exec ["git", "rev-parse", "HEAD"] as b, readOnly: true
       output: a.changed == false and b.changed == false and a.text == b.text
     world:
       - machine: local
@@ -40,7 +40,7 @@ cases:
         args: {cmd: ["test", "-e", "flag"]}
   - name: an explicit okCodes can accept exit code one
     source: |
-      exec.read ["test", "-e", "flag"] as state: okCodes: [0, 1]
+      exec.read ["test", "-e", "flag"] as state, okCodes: [0, 1]
       output: [state.succeeded, state.changed == false, state.exitCode == 1]
     world:
       - machine: local
