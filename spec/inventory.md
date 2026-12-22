@@ -384,6 +384,8 @@ At its end, a run through the wrapper lists the selected hosts by outcome, on st
 
 A failed or unreached host is listed with the code of its failure. For the hosts that failed, were not reached or did not start, the run prints the value for `--limit` that selects exactly them: their names in the order of section 2.3, separated by commas. A second run with it works on these hosts only. The layout of the list is the choice of the tool.
 
+The record of the run has a line for the outcome of each host ([tool.md](tool.md), section "The record of a run").
+
 ## 7.2. The error of the run
 
 A run through the wrapper succeeds only if every selected host succeeded. Its exit status is that of every run ([tool.md](tool.md), section "Exit status").

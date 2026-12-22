@@ -206,7 +206,7 @@ An engine never shows the value of an expression that is not public. In events, 
 | The diff of a file in a dry run | None is reported if the new content is not public, or if the operation has `sensitive: true`. Only the fact of a change is reported (operations.md, section 4.5) |
 | An unknown value in a dry run | It is redacted like a known one, if its expression is not public |
 | The output of the scenario | It is never sensitive (section 4) |
-| The record of a run | A value that is not public is redacted, in the arguments and in the results |
+| The record of a run (tool.md, section "The record of a run") | A value that is not public is redacted, in the arguments and in the messages of failures. The record holds no result |
 | The help of a tool | It names the secrets with their types and documentation comments. It shows no value and no length |
 
 The text that a tool prints in the place of a redacted value is its own choice.

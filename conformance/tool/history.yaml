@@ -1,0 +1,58 @@
+# The options of the record of a run (tool.md, sections "Options of a
+# program" and "The record of a run"). They bind no parameter.
+cases:
+  - name: history with a directory as the next argument
+    source: |
+      param name: string
+    argv: ["--history", "records", "--name=web"]
+    args: {name: web}
+  - name: history with a directory after an equals sign
+    source: |
+      param name: string
+    argv: ["--name=web", "--history=records"]
+    args: {name: web}
+  - name: no-history
+    source: |
+      param name: string
+    argv: ["--no-history", "--name", "web"]
+    args: {name: web}
+  - name: no-history with a primary parameter
+    source: |
+      primary param host: string
+    argv: ["web01", "--no-history"]
+    args: {host: web01}
+  - name: history without a value
+    source: |
+      param name: string = "web"
+    argv: ["--history"]
+    status: 2
+  - name: history with an empty value
+    source: |
+      param name: string = "web"
+    argv: ["--history="]
+    status: 2
+  - name: history twice
+    source: |
+      param name: string = "web"
+    argv: ["--history=a", "--history=b"]
+    status: 2
+  - name: no-history with a value
+    source: |
+      param name: string = "web"
+    argv: ["--no-history=true"]
+    status: 2
+  - name: no-history twice
+    source: |
+      param name: string = "web"
+    argv: ["--no-history", "--no-history"]
+    status: 2
+  - name: history and no-history together
+    source: |
+      param name: string = "web"
+    argv: ["--history=records", "--no-history"]
+    status: 2
+  - name: help with no-history
+    source: |
+      param name: string
+    argv: ["--no-history", "--help"]
+    status: 0

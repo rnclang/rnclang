@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a written or inferred type, an o
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt` and `version`, the project, the command line of a scenario, what a tool writes, dry runs, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts add the record of runs and further commands. The table of the options of a program (section "Options of a program") already lists their options, because a parameter cannot take them.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt`, `version` and `history`, the project, the command line of a scenario, what a tool writes, dry runs, the record of a run, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts can add further commands.
 
 ## Commands
 
@@ -24,6 +24,7 @@ tool fmt --check path...
 tool fmt --diff path...
 tool fmt -
 tool version
+tool history [dir] [--last | id]
 ```
 
 A command line that names no command, a command that the tool does not have, or an option that the tool does not know, is an error of the command line, with the status 2 (section "Exit status"). `--help` without a command prints the help of the tool, and `--help` after the name of a command prints the help of the command. `--version` without a command prints what `version` prints. Both options print to standard output, end with the status 0, and do nothing else.
@@ -115,6 +116,18 @@ The form of usage text and the layout of a page are the choice of the tool.
 ### version
 
 `version` prints the version of the tool and the language version that it implements to standard output, and ends with the status 0. The form of the text is the choice of the tool.
+
+### history
+
+`history` shows the records of runs (section "The record of a run"). `dir` names the directory of the records. Without it, `history` reads the directory where a run without `--history` writes: the list of section "The directory" from its second entry, where `RUNCIL_HISTORY=off` names no directory.
+
+- Without `--last` and without an id, it lists the records, the oldest first: for each its id, its start time, the user, the machine, the entry file, its status, and the number of steps that changed something.
+- With an id, it shows the record of that run: the facts of its first line, its lines of steps, handlers and hosts in their order, and its end. `--last` shows the newest record.
+- A record without a last line has the status `running`, and shows the lines that it has.
+- It writes to standard output. The layout is the choice of the tool.
+- A file of the directory whose name does not have the form of a record is passed over. A record whose first line cannot be read is passed over with a warning on standard error.
+
+The exit status is 0, or 2 if the command line is not valid, the directory cannot be read, or no record has the id.
 
 ## The project
 
@@ -219,7 +232,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
 | `--max-failures` | After how many failed hosts of an inventory no new host starts | [inventory.md](inventory.md), section 6 |
 | `--run-handlers` | Makes every handler of the run count as notified | Section "Handlers that did not run" |
-| `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | A later part |
+| `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | Section "The record of a run" |
 
 `--help` and `--version` print to standard output, end with the status 0 and run nothing. With one of them, the arguments are not bound, so a required parameter that is missing is no error.
 
@@ -276,6 +289,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 | Progress: the steps with a title and their status, the handlers that did not run, the hosts of an inventory by outcome ([inventory.md](inventory.md), section 7), and a summary at the end | Standard error |
 | The error of a run that failed, and every error of the command line, of the arguments and of the check | Standard error |
 | The output of processes | Nowhere, unless `--verbose` is given |
+| The record of a run | A file in the directory of the records (section "The record of a run") |
 
 - After a run that succeeded, the output of the scenario is written as the text of `json(output)` ([values.md](values.md), section 12.1) and a line feed. Nothing else is ever written to standard output during a run, so the output can be piped into another program. A scenario without an output writes nothing there.
 - The text of `message` is written with a line feed after it, in the order of the run.
@@ -308,15 +322,115 @@ A diff during a run, without `--dry-run`, is left out for now.
 
 ## Handlers that did not run
 
-A run that fails or is canceled can leave handlers that were notified and did not run ([language.md](language.md), section 27.7). At the end of such a run, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead.
+A run that fails or is canceled can leave handlers that were notified and did not run ([language.md](language.md), section 27.7). At the end of such a run, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead. The record of the run has a line for each (section "The record of a run").
 
 `--run-handlers` takes no value. With it, every handler of the run counts as notified when its scope starts, so it runs at the end of its scope if the steps of the scope succeed. A second run with the option performs the handlers that the first run left, together with every other handler of the scenario.
+
+## The record of a run
+
+Every run writes a record: who ran which program, on which machine, with which arguments, how the run ended, and what it changed. The record is an audit log. It holds no result of an operation.
+
+A program writes the record on the machine that runs it, and `run` executes a program, so a run of `run` writes one too. A run starts when its arguments are bound and its secrets are loaded (section "Argument file"; [secrets.md](secrets.md), section 8). A command line that ends with the status 2 or 3 starts no run and writes no record. A dry run writes no record. `--help` and `--version` run nothing.
+
+### The directory
+
+The record goes into the first directory of this list:
+
+1. The directory that `--history` names.
+2. The directory that the environment variable `RUNCIL_HISTORY` names, if it is set, is not empty and is not `off`.
+3. `runcil/history` in the directory that `XDG_STATE_HOME` names, if that is an absolute path.
+4. For root, the user with the id 0: `/var/lib/runcil/history` on Linux and `/var/db/runcil/history` on macOS.
+5. For every other user: `.local/state/runcil/history` in the directory that `HOME` names.
+
+`--no-history`, or `RUNCIL_HISTORY=off`, turns the record off. `--no-history` wins over everything, and `--history` wins over `RUNCIL_HISTORY=off`. Root has a place of its own, so that a run under `sudo` leaves no file of root in the home directory of a user.
+
+`--history` takes a path, in the two forms of the options of a program (section "Options of a program"). `--no-history` takes no value. Like every option of a program, both can stand before the path of `run`. The command line is not valid, with the status 2, if it gives both options, gives one of them twice, gives `--history` an empty value, or gives `--no-history` a value.
+
+A directory that does not exist is created with its parents, with the mode `0o700`, so that only its owner can enter it. A file of a record has the mode `0o600` from the moment it is created.
+
+### The file
+
+Every run has a file of its own. Its name is the start time of the run in UTC as `YYYYMMDDTHHMMSSZ`, a hyphen, the id of the run, and `.jsonl`, for example `20261222T091403Z-63602871-b334-45a5-8984-62b452e2f92a.jsonl`. The names sort by the start time.
+
+The id is `run.id` and the start time is `run.started` ([language.md](language.md), section 6.4). The id has 1 to 64 characters, each a lower-case ASCII letter, a digit or a hyphen, and does not start with a hyphen. The program chooses it so that no other run has it, for example as a random UUID in lower case. A run with `--no-history` has an id too.
+
+- The file holds JSON lines: each line is one JSON object in UTF-8, followed by a line feed.
+- The first line is written when the run starts. Every other line is appended as soon as it is known, with one write.
+- The file is flushed to permanent storage once, after the last line. A line that was written survives the end of the program without that; only a loss of power can lose the last lines.
+- A line without a line feed at the end of the file is not part of the record: the program ended while it wrote that line.
+- A record without a last line belongs to a run that still goes on, or to a program that was killed before its end.
+- A value is written in the notation of data files ([values.md](values.md), section 16) and redacted as in events ([events.md](events.md), section 1): a value that is not public is `{"$redacted": true}`, in the arguments and in the message of a failure ([secrets.md](secrets.md), section 7).
+
+### The lines
+
+Every line has the field `record`, which names its kind. The directory [history/](history/) holds a JSON Schema for each kind. A reader ignores a field that it does not know.
+
+| `record` | Written | Fields |
+|---|---|---|
+| `start` | First, when the run starts | `version`, the version of this format, `1`; `id`; `started`; `program`; `args`; `user`; `machine` |
+| `step` | When a step ends that failed, or whose result has `changed` other than `false` | `time`; `at`; `depth`; `operation`; `title`; `module`, `group`, `index`, `key` and `machine` as in events; `status`; `changed`; `error` |
+| `handler` | When the scope of a handler that was notified and did not run ends | `time`; `at`, the position of the name of the handler in its declaration; `name`; `machine`, the machine of the target of its scope |
+| `host` | In a run over an inventory, when the outcome of a host is known | `time`; `name`, the name of the host; `outcome`; `error` |
+| `end` | Last, when the run ends | `ended`; `status`; `exitStatus`; `steps`; `error` |
+
+- `started`, `ended` and `time` are times in RFC 3339 with the fraction of the second, in UTC, as `time` of an event. `time` is when the line was known.
+- `program` has `entry`, the path of the entry file, and `files`, which maps the path of every file of the project that the program was built from to the SHA-256 of its bytes, in lower-case hexadecimal. These files are the entry file, every module that it imports directly or through another module, every external template and static resource that they name, and the files of the packages below `.runcil/packages/` that they import ([project.md](project.md)). A path is relative to the root of the project. The prelude and the standard packages come with the tool and are not listed.
+- `args` holds the values that the command line and the argument file gave, by the names of the parameters. A parameter that took its default is not listed.
+- `user` is the name of the user that runs the program, or its id as a string if the user has no name. `machine` is the host name of the machine that runs the program.
+- A step is a step of [events.md](events.md), section 3: an operation, a module invocation, a group, or an iteration of a repeated step. A step that was skipped, or that succeeded with `changed: false`, has no line. `status` is `"success"` or `"failed"`, and `changed` is that of the result. A failed step has `error`, with the `code` and the `message` of its failure, also when `allowFail` let the run go on.
+- `outcome` is `"changed"`, `"unchanged"`, `"failed"`, `"notReached"` or `"notStarted"` ([inventory.md](inventory.md), section 7.1). A host that failed or was not reached has `error`, with the `code` of its failure. The steps of the wrapper itself have no line ([inventory.md](inventory.md), section 5). The steps of the entry scenario on each host have lines as in every run.
+- `status` is that of the event `end`, `"success"` or `"failed"`; a canceled run has failed. `exitStatus` is the exit status of the program (section "Exit status"). A failed run has `error`, with `code`, `message`, `at` and `frames` as in the event `end` ([events.md](events.md), section 6).
+- `steps` counts the steps of the run that ended or were skipped, each iteration on its own, by four keys: `ok`, succeeded with `changed: false`; `changed`, succeeded with `changed` other than `false`; `failed`; and `skipped`. In a run over an inventory it counts the steps of the entry scenario on all hosts.
+
+### Old records
+
+When a run ends, after its last line, the program removes the files of records in its directory that started more than 90 days before. It reads the start time from the name of a file, and passes over a file whose name does not have the form of section "The file". The environment variable `RUNCIL_HISTORY_DAYS` sets another number of days, a whole number from 0. `0` keeps every record. A value of another form is a warning, and no record is removed.
+
+### A failure to write
+
+If the directory cannot be created, or a line cannot be written, the program writes one warning on standard error, with the path and the reason, and goes on without the record. A file that cannot be removed is a warning too. A warning never changes the exit status. With `--events json` the warning is a line of text between the events.
+
+### Example
+
+The scenario `app.rcl`:
+
+```rcl
+param release: string
+
+handler restart:
+    exec "systemctl restart app"
+
+file "/etc/app/app.conf":
+    content: "release = $release\n"
+    notify: restart
+    title: "Writing the configuration"
+
+exec "app migrate":
+    title: "Migrating the database"
+```
+
+`tool run app.rcl --release=2.4.1` writes the file, and the migration ends with the exit code 1. The handler `restart` was notified and does not run. The run writes this record:
+
+```json
+{"record":"start","version":1,"id":"63602871-b334-45a5-8984-62b452e2f92a","started":"2026-12-22T09:14:03.218044Z","program":{"entry":"app.rcl","files":{"app.rcl":"1ff419a7c424917975fa7661c652fe31f4310492aca877684a1719adeca5309b"}},"args":{"release":"2.4.1"},"user":"deploy","machine":"build01"}
+{"record":"step","time":"2026-12-22T09:14:03.402117Z","at":"app.rcl:6:1","depth":0,"operation":"file","title":"Writing the configuration","machine":"local","status":"success","changed":true}
+{"record":"step","time":"2026-12-22T09:14:05.911630Z","at":"app.rcl:11:1","depth":0,"operation":"exec","title":"Migrating the database","machine":"local","status":"failed","changed":null,"error":{"code":"RCL5101","message":"app migrate ended with the exit code 1"}}
+{"record":"handler","time":"2026-12-22T09:14:05.911702Z","at":"app.rcl:3:9","name":"restart","machine":"local"}
+{"record":"end","ended":"2026-12-22T09:14:05.912390Z","status":"failed","exitStatus":1,"error":{"code":"RCL5101","message":"app migrate ended with the exit code 1","at":"app.rcl:11:1"},"steps":{"ok":0,"changed":1,"failed":1,"skipped":0}}
+```
+
+In a run over an inventory, where the session of `db01` could not be opened and `web01` changed:
+
+```json
+{"record":"host","time":"2026-12-22T10:02:41.530117Z","name":"db01","outcome":"notReached","error":{"code":"RCL5301"}}
+{"record":"host","time":"2026-12-22T10:02:57.004311Z","name":"web01","outcome":"changed"}
+```
 
 ## Exit status
 
 | Status | Meaning |
 |---|---|
-| 0 | The run succeeded, the check found no error, all tests passed, the reference was written, or the formatter is done. Help or a version was printed. A dry run came to its end |
+| 0 | The run succeeded, the check found no error, all tests passed, the reference was written, or the formatter is done. Help, a version or the history was printed. A dry run came to its end |
 | 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled |
 | 2 | The command line or the arguments are not valid, a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |

@@ -36,7 +36,10 @@ relationships across the document.
 - in the files of a check or run case, runcil.yaml, runcil.lock and every
   package.yaml validate against their schemas, and the digest of a package
   below .runcil/packages/ is that of the lock file unless the case expects
-  RCL2102.
+  RCL2102;
+- every schema of spec/history is valid, and every line of the JSON blocks of
+  the section "The record of a run" of spec/tool.md validates against the
+  schema of its kind, with every kind among them.
 
 A fixture shows that the last check fails for a profile that lists an
 operation of the prelude whose module runs exec, and not exec.
@@ -472,6 +475,43 @@ def example_errors(root, validators, grammar, contracts, prelude_operations):
     return [f"spec/project/example/{error}" if not error.startswith("spec/") else error for error in errors]
 
 
+RECORD_KINDS = ("start", "step", "handler", "host", "end")
+RECORD_SECTION = "## The record of a run\n"
+
+
+def record_errors(root):
+    """The errors of the example record of tool.md against the schemas of the
+    lines of a record."""
+    validators = {}
+    errors = []
+    for kind in RECORD_KINDS:
+        schema = json.loads((root / f"spec/history/{kind}.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        validators[kind] = Draft202012Validator(schema)
+    text = (root / "spec/tool.md").read_text(encoding="utf-8")
+    if text.count(RECORD_SECTION) != 1:
+        return ["spec/tool.md: the section \"The record of a run\" is missing"]
+    section = text.split(RECORD_SECTION, 1)[1].split("\n## ", 1)[0]
+    seen = set()
+    for block in re.findall(r"^```json\n(.*?)^```$", section, re.M | re.S):
+        for line in block.splitlines():
+            label = f"spec/tool.md: record line {line[:40]!r}"
+            try:
+                document = json.loads(line)
+            except json.JSONDecodeError as err:
+                errors.append(f"{label}: {err}")
+                continue
+            kind = document.get("record") if isinstance(document, dict) else None
+            if kind not in validators:
+                errors.append(f"{label}: no kind of line")
+                continue
+            seen.add(kind)
+            errors += [f"{label}: {error}" for error in schema_errors(validators[kind], document)]
+    errors += [f"spec/tool.md: the example record has no line of the kind {kind}"
+               for kind in RECORD_KINDS if kind not in seen]
+    return errors
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     contract_validator = Draft202012Validator(
@@ -549,6 +589,7 @@ def main():
         errors += [f"{label}: {error}" for error in found]
     errors += prelude_fixture(grammar, contracts)
     errors += example_errors(root, validators, grammar, contracts, prelude.operations)
+    errors += record_errors(root)
 
     for error in errors:
         print(error)

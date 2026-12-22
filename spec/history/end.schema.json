@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/history/end.schema.json",
+  "title": "The last line of the record of a run",
+  "description": "Written when the run ends. A record without it belongs to a run that still goes on or that was killed. tool.md, section \"The record of a run\", defines the fields.",
+  "type": "object",
+  "required": [
+    "record",
+    "ended",
+    "status",
+    "exitStatus",
+    "steps"
+  ],
+  "properties": {
+    "record": {
+      "const": "end"
+    },
+    "ended": {
+      "description": "The end time of the run.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "status": {
+      "enum": [
+        "success",
+        "failed"
+      ]
+    },
+    "exitStatus": {
+      "description": "The exit status of the program.",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "steps": {
+      "description": "The steps that ended or were skipped, by their status.",
+      "type": "object",
+      "required": [
+        "ok",
+        "changed",
+        "failed",
+        "skipped"
+      ],
+      "properties": {
+        "ok": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "error": {
+      "description": "The error of a failed run, as in the event end of events.md, section 6.",
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "at"
+      ],
+      "properties": {
+        "code": {
+          "description": "A code of spec/diagnostics.yaml.",
+          "type": "string",
+          "pattern": "^RCL[0-9]{4}$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "at": {
+          "description": "A position as file:line:column.",
+          "type": "string",
+          "pattern": "^.+:[1-9][0-9]*:[1-9][0-9]*$"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "description": "A position as file:line:column.",
+            "type": "string",
+            "pattern": "^.+:[1-9][0-9]*:[1-9][0-9]*$"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "exitStatus": {
+            "const": 1
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "error"
+          ]
+        },
+        "properties": {
+          "exitStatus": {
+            "const": 0
+          }
+        }
+      }
+    }
+  ]
+}
