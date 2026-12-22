@@ -1,10 +1,18 @@
-"""Find output lists of cases whose elements have no common type.
+"""Find what a checker rejects in the sources of cases, with a small model.
 
 A scenario that publishes a list literal without a written type, such as
 `output: [conf.error.code, conf.changed]`, gives the list the common type of
 its elements (language.md, section 4.11). A string and a `bool?` have none, so
 a conforming checker rejects the scenario before it runs. check_cases.py calls
 `output_list_errors` for the source of every run and evaluate case.
+
+A value that can be null, such as the `error` of a result or the output of
+`fs.stat`, takes no field read and no index before a test narrows it
+(language.md, sections 5.7 and 8.7): `conf.error.code` alone is `RCL2304`,
+`conf.error.code if conf.failed else ""` is not. `nullable_read_errors`
+finds such reads on the names that the model can type. It knows the tests of
+section 8.7 on one line, in a conditional or after `and`, and in the `when`
+of an operation, a group or a comprehension around the read.
 
 The check types the elements of such a list with a small model of the
 checker: literals, operators, the standard functions, parameters, the entries
@@ -660,4 +668,185 @@ def output_list_errors(source, contracts, types):
                           "or use outputs")
         except Unknown as error:
             errors.append(f"the output list of line {number}: cannot type {error}; write its type")
+    return errors
+
+
+# A reference followed by a field read or an index, such as conf.error.code
+# or r.iterations[0].error (language.md, section 8.7).
+CHAIN = re.compile(r"(?<![\w.$\]\)])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[[^\[\]]*\])+(?![\w(\[])")
+SEGMENT = re.compile(r"\.[A-Za-z_]\w*|\[[^\[\]]*\]")
+OPEN, CLOSE = "([{", ")]}"
+
+
+def code_only(text):
+    """The text with its strings and its comment replaced by spaces, except
+    the insertions $(...), which are expressions. Columns stay the same."""
+    out = []
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "#":
+            break
+        if c == "'":
+            j = i + 1
+            while j < len(text) and not (text[j] == "'" and text[j + 1:j + 2] != "'"):
+                j += 2 if text[j:j + 2] == "''" else 1
+            j = min(j + 1, len(text))
+            out.append(" " * (j - i))
+            i = j
+            continue
+        if c != '"':
+            out.append(c)
+            i += 1
+            continue
+        try:
+            end = quoted_end(text, i)
+        except Unknown:
+            end = len(text)
+        out.append(" ")
+        i += 1
+        while i < end:
+            if text[i] == "\\":
+                out.append(" " * len(text[i:i + 2]))
+                i += 2
+            elif text.startswith("$(", i):
+                j = i + 2
+                depth = 1
+                while j < end and depth:
+                    if text[j] == '"':
+                        j = quoted_end(text, j)
+                        continue
+                    depth += {"(": 1, ")": -1}.get(text[j], 0)
+                    j += 1
+                out.append("  " + code_only(text[i + 2:j - 1]) + " ")
+                i = j
+            else:
+                out.append(" ")
+                i += 1
+    return "".join(out).ljust(len(text))
+
+
+def narrows(condition, ref):
+    """Whether condition, when it is true, tells that ref is not null
+    (language.md, section 8.7). A condition with "or" tells nothing here."""
+    if re.search(r"\bor\b", condition):
+        return False
+    r = r"(?<![\w.])" + re.escape(ref)
+    tests = [r + r"\s*!=\s*null\b", r + r"\s+has\s+value\b",
+             r + r"\s+is\s+(?!null\b|missing\b|present\b|not\b)\w"]
+    if ref.endswith(".error"):
+        tests.append(r"(?<![\w.])" + re.escape(ref[:-len(".error")]) + r"\.failed\b")
+    for test in tests:
+        for m in re.finditer(test, condition):
+            if not re.search(r"\bnot\s*\(?\s*$", condition[:m.start()]):
+                return True
+    return False
+
+
+def keyword_at(code, i, *words):
+    """The keyword of words that starts at index i of code, or None."""
+    if code[i - 1:i].isalnum() or code[i - 1:i] in "_.":
+        return None
+    m = re.match(r"(\w+)\b", code[i:])
+    return m.group(1) if m and m.group(1) in words else None
+
+
+def narrowed_inline(code, start, end, ref):
+    """Whether the expression on one line narrows ref where it is read, from
+    start to end: in the first branch of a conditional whose condition
+    narrows it, in the second branch of one whose condition is "ref == null",
+    or after "and" whose left operand narrows it. The other elements of a
+    list or of the arguments of a call are skipped."""
+    depth = 0
+    sibling = False
+    for i in range(end, len(code)):
+        c = code[i]
+        if c in OPEN:
+            depth += 1
+        elif c in CLOSE:
+            if depth == 0:
+                sibling = False
+            depth = max(depth - 1, 0)
+        elif depth == 0 and c == ",":
+            sibling = True
+        elif depth == 0 and not sibling and keyword_at(code, i, "if"):
+            m = re.match(r"if\b(.*?)\belse\b", code[i:])
+            if m and narrows(m.group(1), ref):
+                return True
+            break
+    depth = 0
+    sibling = False
+    for i in range(start - 1, -1, -1):
+        c = code[i]
+        if c in CLOSE:
+            depth += 1
+        elif c in OPEN:
+            if depth == 0:
+                sibling = False
+            depth = max(depth - 1, 0)
+        elif depth == 0 and c == ",":
+            sibling = True
+        elif depth > 0 or sibling:
+            continue
+        elif keyword_at(code, i, "and"):
+            left = re.split(r"[,:(\[]|\b(?:or|if|else)\b", code[:i])[-1]
+            if narrows(left, ref):
+                return True
+        elif keyword_at(code, i, "else"):
+            m = re.search(r"\bif\s+(.*?)\s+else$", code[:i + 4])
+            null = re.escape(ref) + r"\s*(?:==\s*null|is\s+null)"
+            return bool(m and re.fullmatch(r"\(?\s*" + null + r"\s*\)?", m.group(1).strip()))
+        elif keyword_at(code, i, "or", "if"):
+            break
+    return False
+
+
+def narrowed_by_block(lines, number, ref):
+    """Whether a "when" of the operation, group or comprehension around line
+    number narrows ref (language.md, section 8.7)."""
+    def indent(line):
+        return len(line) - len(line.lstrip(" "))
+
+    owners = [number]
+    lowest = indent(lines[number])
+    for j in range(number - 1, -1, -1):
+        if lines[j].strip() and indent(lines[j]) < lowest:
+            owners.append(j)
+            lowest = indent(lines[j])
+    for owner in owners:
+        m = re.search(r"\bwhen:?\s+(.+)$", lines[owner])
+        if m and narrows(m.group(1), ref):
+            return True
+        for line in lines[owner + 1:]:
+            if line.strip() and indent(line) <= indent(lines[owner]):
+                break
+            m = re.match(r"\s*when:\s*(.+)$", line)
+            if m and indent(line) == indent(lines[owner]) + 4 and narrows(m.group(1), ref):
+                return True
+    return False
+
+
+def nullable_read_errors(source, contracts, types):
+    """Return the field reads and indexes on a value that can be null and
+    that no test narrows (language.md, sections 4.10 and 8.7: RCL2304).
+    Only the names that the model can type are checked."""
+    scope = Scope(source, contracts, types)
+    lines = [code_only(line) for line in source.split("\n")]
+    errors = []
+    for number, code in enumerate(lines):
+        for chain in CHAIN.finditer(code):
+            segments = SEGMENT.findall(chain.group())
+            prefix = chain.group()[:len(chain.group()) - len("".join(segments))]
+            for segment in segments:
+                try:
+                    nullable = scope.type_of(Parser(prefix).parse(), {}).endswith("?")
+                except (Unknown, MixedList, IndexError):
+                    break
+                if nullable and not narrowed_inline(code, chain.start(), chain.start() + len(prefix), prefix) \
+                        and not narrowed_by_block(lines, number, prefix):
+                    errors.append(f"line {number + 1}: {prefix} can be null, so {prefix}{segment} "
+                                  "is RCL2304; test it first, such as with "
+                                  f"\"{prefix}{segment} if {prefix} != null else ...\"")
+                    break
+                prefix += segment
     return errors

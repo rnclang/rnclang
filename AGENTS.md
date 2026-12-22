@@ -82,6 +82,10 @@ python3 tools/port.py --godexer ../godexer --check
   elements with a common type (`spec/language.md`, section 4.11).
   `case_outputs.py` types the elements; an element that it cannot type needs
   a written type too, such as `output: list[any] = [...]`.
+  In these cases and in the check cases that are accepted, a field read or
+  an index on a value that can be null, such as `conf.error.code`, has a
+  test before it (`spec/language.md`, sections 5.7 and 8.7), such as
+  `conf.error.code if conf.failed else ""`.
   Values use the markers of `spec/values.md`, section 16, and bytes are
   `{$bytes: ...}` with canonical base64, never a YAML binary value or a
   string where the type is `bytes` (`conformance/README.md`, section

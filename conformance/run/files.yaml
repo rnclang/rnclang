@@ -9,7 +9,7 @@ cases:
           content: "x"
           policy.allowFail: true
 
-      output: list[any] = [conf.error.code, conf.outcome, conf.changed]
+      output: list[any] = [conf.error.code if conf.failed else "", conf.outcome, conf.changed]
     world:
       - machine: local
         operation: file
@@ -342,7 +342,7 @@ cases:
 
       fs.read "/etc/sudoers.d/app" as now
 
-      output: list[any] = [rules.error.code, rules.changed, now.output]
+      output: list[any] = [rules.error.code if rules.failed else "", rules.changed, now.output]
     world:
       - machine: local
         operation: file
@@ -394,7 +394,7 @@ cases:
     source: |
       fs.stat "/opt/app" as found
 
-      output: list[any] = [found.output.kind, found.output.permissions, found.changed]
+      output: list[any] = [found.output.kind, found.output.permissions, found.changed] if found.output != null else []
     world:
       - machine: local
         operation: fs.stat
