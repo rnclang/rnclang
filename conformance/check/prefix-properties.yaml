@@ -64,7 +64,7 @@ cases:
     source: |
       @[workdir]: 1
       exec "make"
-    error: {code: RCL2001, at: "1:13"}
+    error: {code: RCL2301, at: "1:13"}
   - name: a prefix that binds the primary argument again
     source: |
       @[cmd]: ["make", "install"]
