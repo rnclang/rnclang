@@ -1,0 +1,119 @@
+name: Grammar mutations
+
+# The mutations of tools/grammar_mutation.py take about forty minutes of
+# runner time, so they run every night on the default branch and on pull
+# requests with the label ci-grammar-mutation, never on others. Adding the
+# label starts them; a new commit or a reopen starts them again while the
+# label is on. Removing the label stops the runs that would follow. The
+# exhaustive search (grammar-exhaustive.yml) has a label of its own.
+on:
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    types: [opened, labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A pull request keeps one run: a new commit cancels the run of the commit
+# before. A run that skips its jobs, such as one for another label, gets a
+# group of its own and cancels nothing.
+concurrency:
+  group: grammar-mutation-${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci-grammar-mutation') && (github.event.action != 'labeled' || github.event.label.name == 'ci-grammar-mutation') && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  mutate:
+    name: Mutants of shard ${{ matrix.shard }} of 8
+    if: >-
+      github.event_name != 'pull_request'
+      || (contains(github.event.pull_request.labels.*.name, 'ci-grammar-mutation')
+          && (github.event.action != 'labeled' || github.event.label.name == 'ci-grammar-mutation'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Check the mutations on small grammars
+        run: python3 tools/grammar_mutation.py --self-test
+
+      # The time limit ends the shard as a timeout before the job limit. The
+      # runner sends a cancellation to the process of the step, so exec
+      # makes it the run, which then writes its result as canceled.
+      - name: Check the mutants of the shard
+        run: >-
+          exec python3 tools/grammar_mutation.py --shard ${{ matrix.shard }}/8 --time-limit 1500
+          --result shard-${{ matrix.shard }}.json
+
+      # The mutants live in memory; the files of the checkout stay as they
+      # were.
+      - name: Check that no tracked file changed
+        if: always()
+        run: git diff --exit-code && test -z "$(git status --porcelain --untracked-files=no)"
+
+      - name: Keep the result of the shard
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: grammar-mutation-shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+
+  report:
+    name: Mutations of the grammar
+    needs: mutate
+    if: always() && needs.mutate.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install the dependencies of the tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Download the results of the shards
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: grammar-mutation-shard-*
+          merge-multiple: true
+          path: shards
+
+      # A missed control mutant fails the job. A shard without a result, a
+      # timeout or a cancellation makes the run incomplete, and it fails too.
+      - name: Merge the results
+        run: |
+          status=0
+          python3 tools/grammar_mutation.py --shards 8 --report grammar-mutation.md \
+            --merge shards/shard-0.json shards/shard-1.json shards/shard-2.json shards/shard-3.json \
+            shards/shard-4.json shards/shard-5.json shards/shard-6.json shards/shard-7.json || status=$?
+          if [ -f grammar-mutation.md ]; then cat grammar-mutation.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$status"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: grammar-mutation
+          path: grammar-mutation.md
+          if-no-files-found: ignore

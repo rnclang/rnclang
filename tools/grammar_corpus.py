@@ -410,7 +410,7 @@ def run(text, max_tokens=MAX_TOKENS, max_cases=MAX_CASES, replay=None):
     if replay:
         cases = [c for c in cases if c["id"] == replay]
         if not cases:
-            raise SystemExit(f"grammar_corpus.py: no input {replay} with these limits")
+            raise LookupError(f"no input {replay} with these limits")
     for case in cases:
         case["result"], case["source"], case["messages"] = classify(grammar, case["toks"], case["root"])
     failures = [c for c in cases if c["result"] in ("ambiguous", "rejected")]
@@ -563,7 +563,12 @@ def main():
     data = (Path(args.root) / "spec" / "grammar.ebnf").read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     text = data.decode("utf-8")
-    grammar, cases, coverage, failures = run(text, args.max_tokens, args.max_cases, args.replay)
+    try:
+        grammar, cases, coverage, failures = run(text, args.max_tokens, args.max_cases, args.replay)
+    except LookupError as error:
+        # A SystemExit would end only the thread of main, without a message.
+        print(f"grammar_corpus.py: {error}", file=sys.stderr)
+        return 1
     if args.report:
         Path(args.report).write_text(report(grammar, text, cases, coverage, digest, failures,
                                             args.max_tokens, args.max_cases, args.root), encoding="utf-8")
