@@ -913,7 +913,7 @@ def fenced_sources(root):
 
 # ---------------------------------------------------------------------------
 
-def review(grammar, text, kind):
+def review(grammar, text, kind, stats=None):
     """Return (parses, messages) for a source: the number of parses up to
     two, counted for the file and every insertion; 0 if any part has none."""
     try:
@@ -924,6 +924,9 @@ def review(grammar, text, kind):
     except ScanError as error:
         return 0, [f"scanner: {error}"]
     parts = ([("File", tokens)] if tokens is not None else []) + [("Expr", t) for t in insertions]
+    if stats is not None:
+        for start, _ in parts:
+            stats[start] = stats.get(start, 0) + 1
     worst = 1
     messages = []
     for start, part in parts:
@@ -973,6 +976,190 @@ def check_command_line(grammar_text):
         if count != 0:
             errors.append(f"CommandLine has {count} parses of {source!r}, expected none")
     return errors
+
+
+def character_root_readings(definitions, root, source, token_grammar):
+    """Return up to two derivations of a character-layer grammar root.
+
+    Insertions are parsed as one unit whose expression is checked by the
+    token-layer chart. Other input remains characters, including range ends.
+    """
+    memo = {}
+    active = set()
+
+    def add(out, end, reading):
+        bucket = out.setdefault(end, [])
+        if len(bucket) < 2:
+            bucket.append(reading)
+
+    def evaluate(node, at):
+        key = (node, at)
+        if key in memo:
+            return memo[key]
+        if key in active:
+            return {}
+        active.add(key)
+        result = {}
+        kind = node.kind
+        if kind == "literal":
+            if source.startswith(node.value, at):
+                add(result, at + len(node.value), repr(node.value))
+        elif kind == "code":
+            char = chr(int(node.value[2:], 16))
+            if source.startswith(char, at):
+                add(result, at + len(char), node.value)
+        elif kind == "range":
+            first, last = node.value.split("\0")
+            if at < len(source) and first <= source[at] <= last:
+                add(result, at + 1, f"{first!r}…{last!r}")
+        elif kind == "name":
+            name = node.value
+            if name in ("NonNewline", "StringCharacter", "RawCharacter"):
+                if at < len(source) and source[at] not in "\r\n":
+                    add(result, at + 1, name)
+            elif name in ("Insertion", "FragmentInsertion"):
+                if name == "Insertion" and source.startswith("$$", at):
+                    add(result, at + 2, "escaped dollar")
+                elif name == "Insertion" and source.startswith("$", at):
+                    found = IDENT.match(source, at + 1)
+                    if found:
+                        add(result, found.end(), "named insertion")
+                close = ")" if name == "Insertion" else "]"
+                if source.startswith("$(" if name == "Insertion" else "$[", at):
+                    try:
+                        end = closing(source, at + 2, close)
+                        expr = source[at + 2:end]
+                        inner = Scanner("", [])
+                        inner.scan_line(expr, 0, 1, 1, 0, 0)
+                        tokens, nested = inner.tokens, inner.insertions
+                        chart = Chart(token_grammar, tokens, "Expr")
+                        if not nested and chart.accepted:
+                            for _ in range(min(2, chart.count("Expr", 0, len(tokens)))):
+                                add(result, end + 1, f"{name} Expr")
+                    except ScanError:
+                        pass
+            elif name == "Expr":
+                raise ValueError("Expr must be checked inside an insertion unit")
+            else:
+                for end, readings in evaluate(definitions[name], at).items():
+                    for reading in readings:
+                        add(result, end, f"{name}({reading})")
+        elif kind == "alt":
+            for child in node.children:
+                for end, readings in evaluate(child, at).items():
+                    for reading in readings:
+                        add(result, end, reading)
+        elif kind == "seq":
+            current = {at: [""]}
+            for child in node.children:
+                following = {}
+                for start, prefixes in current.items():
+                    for end, suffixes in evaluate(child, start).items():
+                        for prefix in prefixes:
+                            for suffix in suffixes:
+                                add(following, end, (prefix + " " + suffix).strip())
+                current = following
+            result = current
+        elif kind == "opt":
+            add(result, at, "empty")
+            for end, readings in evaluate(node.children[0], at).items():
+                for reading in readings:
+                    add(result, end, reading)
+        elif kind in ("star", "plus"):
+            if kind == "star":
+                add(result, at, "empty")
+            frontier = {at: [""]}
+            while frontier:
+                following = {}
+                for start, prefixes in frontier.items():
+                    for end, suffixes in evaluate(node.children[0], start).items():
+                        if end <= start:
+                            continue
+                        for prefix in prefixes:
+                            for suffix in suffixes:
+                                reading = (prefix + " " + suffix).strip()
+                                if len(result.get(end, ())) < 2:
+                                    add(result, end, reading)
+                                    add(following, end, reading)
+                frontier = following
+        elif kind == "minus":
+            excluded = evaluate(node.children[1], at)
+            for end, readings in evaluate(node.children[0], at).items():
+                if end not in excluded:
+                    for reading in readings:
+                        add(result, end, reading)
+        else:
+            raise ValueError(f"unsupported character grammar node {kind}")
+        active.remove(key)
+        memo[key] = result
+        return result
+
+    return evaluate(definitions[root], 0).get(len(source), [])
+
+
+def check_grammar_roots(grammar_text, grammar, root):
+    """Exercise every marked root at its declared input layer."""
+    source_tokens, marked = ebnf_tokens(grammar_text)
+    definitions = {name: expression for name, _, _, expression
+                   in EBNFParser(source_tokens).productions()}
+    roots = set(marked.get("roots", ()))
+    fixtures = json.loads((root / "tools" / "grammar_root_cases.json").read_text(encoding="utf-8"))
+    errors = []
+    if not roots:
+        return ["grammar has no marked roots"], {}
+    for missing in sorted(roots - fixtures.keys()):
+        errors.append(f"grammar root {missing}: no input-layer fixtures")
+    for stale in sorted(fixtures.keys() - roots):
+        errors.append(f"grammar root {stale}: not marked in the grammar")
+    counts = {}
+    for name in sorted(roots & fixtures.keys()):
+        entry = fixtures[name]
+        layer = entry.get("layer")
+        if name == "File":
+            if layer != "scanner tokens":
+                errors.append("grammar root File: expected scanner tokens")
+            counts[name] = {"valid": 0, "invalid": 0, "layer": layer}
+            continue
+        if layer != "characters":
+            errors.append(f"grammar root {name}: expected character input layer")
+            continue
+        valid = entry.get("valid", [])
+        invalid = entry.get("invalid", [])
+        if not valid or not invalid:
+            errors.append(f"grammar root {name}: valid and invalid fixtures are both required")
+        counts[name] = {"valid": len(valid), "invalid": len(invalid), "layer": layer}
+        for expected, sources in ((1, valid), (0, invalid)):
+            for source in sources:
+                readings = character_root_readings(definitions, name, source, grammar)
+                if len(readings) != expected:
+                    errors.append(f"grammar root {name}: {source!r} has {len(readings)} readings, "
+                                  f"expected {expected}: {readings}")
+    # Verify every declared range at both inclusive boundaries and just
+    # outside them. A recognition-only parser could hide two derivations.
+    def ranges(node):
+        if node.kind == "range":
+            yield node
+        for child in node.children:
+            yield from ranges(child)
+
+    for name, expression in definitions.items():
+        for range_node in ranges(expression):
+            first, last = range_node.value.split("\0")
+            probe = {"Range": range_node}
+            for source, expected in ((first, 1), (last, 1),
+                                     (chr(ord(first) - 1), 0), (chr(ord(last) + 1), 0)):
+                readings = character_root_readings(probe, "Range", source, grammar)
+                if len(readings) != expected:
+                    errors.append(f"grammar range in {name}: {source!r} has {readings}, "
+                                  f"expected {expected}")
+    probe_text = 'Ambiguous = "a" | "a"\n'
+    probe_tokens, _ = ebnf_tokens(probe_text)
+    probes = {name: expression for name, _, _, expression
+              in EBNFParser(probe_tokens).productions()}
+    readings = character_root_readings(probes, "Ambiguous", "a", grammar)
+    if len(readings) != 2:
+        errors.append(f"grammar root Ambiguous probe: 'a' has {readings}, expected two readings")
+    return errors, counts
 
 
 def invocation_spacing(chart):
@@ -1201,6 +1388,10 @@ def main():
     for error in command_line_errors:
         print(error)
 
+    root_errors, root_counts = check_grammar_roots(grammar_text, grammar, root)
+    for error in root_errors:
+        print(error)
+
     spacing_errors = check_invocation_spacing(grammar, root)
     for error in spacing_errors:
         print(error)
@@ -1214,11 +1405,13 @@ def main():
 
     reviewed = 0
     unparsed = 0
-    errors = (len(preflight_errors) + len(command_line_errors) + len(spacing_errors)
+    errors = (len(preflight_errors) + len(command_line_errors) + len(root_errors)
+              + len(spacing_errors)
               + len(negative_errors) + len(guard_errors))
+    source_counts = {}
     for label, kind, text, required in [*case_sources(root), *fenced_sources(root)]:
         reviewed += 1
-        parses, messages = review(grammar, text, kind)
+        parses, messages = review(grammar, text, kind, source_counts)
         if parses == 1:
             continue
         if parses == 0 and not required:
@@ -1236,6 +1429,17 @@ def main():
     print(f"{sum(negative_counts.values())} rejected syntax cases classified: "
           + ", ".join(f"{stage} {count}" for stage, count in negative_counts.items())
           + f"; {negative_deferred} postparse checks deferred", file=sys.stderr)
+    if "File" in root_counts:
+        root_counts["File"]["valid"] = source_counts.get("File", 0)
+        root_counts["File"]["invalid"] = sum(negative_counts.values())
+    print("grammar roots: " + ", ".join(
+        (f"File {counts['valid']} corpus sources/{counts['invalid']} negative cases "
+         f"({counts['layer']})" if name == "File" else
+         f"{name} {counts['valid']} valid/{counts['invalid']} invalid ({counts['layer']})")
+        for name, counts in sorted(root_counts.items()))
+        + f"; Expr {source_counts.get('Expr', 0)} insertion checks"
+        + ("; gaps: " + ", ".join(root_errors) if root_errors else "; gaps: none"),
+        file=sys.stderr)
     return 1 if errors else 0
 
 
