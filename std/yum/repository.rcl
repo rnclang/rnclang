@@ -1,0 +1,42 @@
+## Adds a repository of YUM and DNF (std.md, section 2.1).
+
+## The ID of the repository, and the name of its file.
+primary param name: string
+
+## The URL of the repository.
+param baseurl: string
+
+## A name for a person. Without it, the ID.
+param description: string? = null
+
+## The URL of the key that signs the packages.
+param gpgkey: string? = null
+
+## true: the signature of every package is checked.
+param gpgcheck: bool = true
+
+## false: the repository is configured and not used.
+param enabled: bool = true
+
+fail "yum.repository: the name $name is not a file name of letters, digits, '.', '_' and '-'":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[A-Za-z0-9][A-Za-z0-9._-]*$')
+
+fail "yum.repository: baseurl is empty, or a value holds a line feed":
+    code: "RCL4005"
+    when: baseurl == "" or contains(baseurl, "\n") or contains(description ?? "", "\n") or contains(gpgkey ?? "", "\n")
+
+values:
+    entries: [
+        "[$name]",
+        "name=$(description ?? name)",
+        "baseurl=$baseurl",
+        "enabled=1" if enabled else "enabled=0",
+        "gpgcheck=1" if gpgcheck else "gpgcheck=0",
+        "gpgkey=$gpgkey" if gpgkey != null else null,
+    ]
+    content: join([e + "\n" for e in entries when e != null], "")
+
+file "/etc/yum.repos.d/$(name).repo":
+    content: content
+    mode: 0o644

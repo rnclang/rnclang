@@ -18,8 +18,9 @@ relationships across the document.
   spec/diagnostics.yaml;
 - a contract file and a profile file hold exactly one document;
 - every manifest of std/ validates against std/schema.json, every module of
-  std/prelude/package.yaml has one parse, a module of "once: session" has
-  no parameter, and every operation that such a module can reach exists;
+  a manifest of std/ has one parse, a module of "once: session" has no
+  parameter, and every operation that such a module can reach exists: an
+  operation of a contract, of the prelude or of its own package;
 - a profile lists an operation of the prelude only with every operation that
   its module can reach (language.md, section 13.16);
 - every manifest in "std" of a check or run case validates against
@@ -130,13 +131,16 @@ IMPORT_PATH = re.compile(r'^"(.*)"$')
 
 
 class Prelude:
-    """The operations of std/prelude/package.yaml and what each can reach.
+    """The operations of std/prelude/package.yaml, or of another manifest of
+    std/, and what each can reach.
 
     files maps a path relative to the manifest to the text of a module, so
-    that the fixture needs no files."""
+    that the fixture needs no files. outer holds the operations of the
+    prelude, which a module of another package can invoke."""
 
-    def __init__(self, grammar, manifest, files, contracts):
+    def __init__(self, grammar, manifest, files, contracts, outer=()):
         self.grammar = grammar
+        self.outer = set(outer)
         self.operations = manifest.get("operations", {})
         self.files = files
         self.contracts = contracts
@@ -194,7 +198,7 @@ class Prelude:
             alias = words[-1] if "as" in words else target.rsplit("/", 1)[-1].removesuffix(".rcl")
             resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
             if not target.startswith(("./", "../")) or resolved.startswith(".."):
-                self.errors.append(f"{path}: the module imports {target}, which is not a file of std/prelude")
+                self.errors.append(f"{path}: the module imports {target}, which is not a file of its package")
                 continue
             aliases[alias] = "./" + resolved
         found = set()
@@ -211,10 +215,10 @@ class Prelude:
             if head in self.operations:
                 found.add(head)
                 found |= self.reached(head, stack)
-            elif any(head in operations(contract) for contract in self.contracts.values()):
+            elif any(head in operations(contract) for contract in self.contracts.values()) or head in self.outer:
                 found.add(head)
             else:
-                self.errors.append(f"{path}: {head} is no operation of a contract or of the prelude")
+                self.errors.append(f"{path}: {head} is no operation of a contract, of the prelude or of the package")
         return found
 
 
@@ -288,10 +292,10 @@ def checked_contract(validator, contract, codes):
 
 
 def manifests(root, errors):
-    """Validate every manifest of std/, and return the manifest of the
-    prelude, or None, and the texts of the modules of std/prelude/."""
+    """Validate every manifest of std/, and return the valid ones by the name
+    of their directory, each with the texts of its modules."""
     validator = Draft202012Validator(json.loads((root / "std/schema.json").read_text(encoding="utf-8")))
-    prelude = None
+    packages = {}
     for path in sorted((root / "std").glob("*/package.yaml")):
         relative = path.relative_to(root)
         manifest = single(root, path, errors)
@@ -299,14 +303,14 @@ def manifests(root, errors):
             continue
         found = schema_errors(validator, manifest)
         errors += [f"{relative}: {error}" for error in found]
-        if path.parent.name == "prelude" and not found:
-            prelude = manifest
-    if prelude is None:
+        if not found:
+            directory = path.parent
+            files = {"./" + module.relative_to(directory).as_posix(): module.read_text(encoding="utf-8")
+                     for module in sorted(directory.rglob("*.rcl"))}
+            packages[directory.name] = (manifest, files)
+    if "prelude" not in packages:
         errors.append("std/prelude/package.yaml: no valid manifest of the prelude")
-    directory = root / "std/prelude"
-    files = {"./" + path.relative_to(directory).as_posix(): path.read_text(encoding="utf-8")
-             for path in sorted(directory.rglob("*.rcl"))}
-    return prelude, files
+    return packages
 
 
 def case_manifest_errors(validator, case):
@@ -394,9 +398,13 @@ def main():
                 if isinstance(case, dict) and isinstance(case.get("std"), dict):
                     label = f"{path.relative_to(root)} ({case.get('name')})"
                     errors += [f"{label}: {error}" for error in case_manifest_errors(std_validator, case)]
-    manifest, files = manifests(root, errors)
-    prelude = Prelude(grammar, manifest or {}, files, contracts)
+    packages = manifests(root, errors)
+    prelude = Prelude(grammar, *packages.get("prelude", ({}, {})), contracts)
     errors += [f"std/prelude/{error.removeprefix('./')}" for error in prelude.errors]
+    for name, (manifest, files) in sorted(packages.items()):
+        if name != "prelude":
+            package = Prelude(grammar, manifest, files, contracts, prelude.operations)
+            errors += [f"std/{name}/{error.removeprefix('./')}" for error in package.errors]
     for label, profile, scope in profiles:
         count += 1
         found = (schema_errors(profile_validator, profile)

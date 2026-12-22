@@ -1,0 +1,10 @@
+# The standard package std/yum: repositories of YUM and DNF (std.md,
+# section 2). README.md in std/ defines the keys.
+
+package: std/yum
+language: 1
+description: Repositories of YUM and DNF.
+
+operations:
+  repository:
+    module: ./repository.rcl

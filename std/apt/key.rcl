@@ -1,0 +1,25 @@
+## Writes the key of an APT repository (std.md, section 1.2).
+
+## The name of the file of the key.
+primary param name: string
+
+## The key: an armored key as text, or a binary key as bytes.
+param key: any
+
+fail "apt.key: the name $name is not a file name of letters, digits, '.', '_' and '-'":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[A-Za-z0-9][A-Za-z0-9._-]*$')
+
+fail "apt.key: the key is neither text nor bytes":
+    code: "RCL4005"
+    when: not (key is string or key is bytes)
+
+file "/etc/apt/keyrings/$(name).asc":
+    when: key is string
+    content: key
+    mode: 0o644
+
+file "/etc/apt/keyrings/$(name).gpg":
+    when: key is bytes
+    content: key
+    mode: 0o644

@@ -1,0 +1,12 @@
+# The standard package std/apt: repositories and keys of APT (std.md,
+# section 1). README.md in std/ defines the keys.
+
+package: std/apt
+language: 1
+description: Repositories and keys of APT.
+
+operations:
+  repository:
+    module: ./repository.rcl
+  key:
+    module: ./key.rcl

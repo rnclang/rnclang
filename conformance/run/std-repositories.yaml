@@ -1,0 +1,330 @@
+# The standard packages std/apt and std/yum (std.md, sections 1 and 2). Each
+# operation is one entry in calls. world answers the calls of file that its
+# module makes.
+cases:
+  # 1.1. apt.repository
+  - name: apt.repository writes a new key and a new source file
+    source: |
+      import "std/apt" as apt
+
+      apt.repository "https://download.docker.com/linux/ubuntu" as repo:
+          name: "docker"
+          suite: "noble"
+          components: ["stable"]
+          key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n"
+          arch: "amd64"
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        result: {changed: true}
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/sources.list.d/docker.sources", content: "Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: noble\nComponents: stable\nArchitectures: amd64\nSigned-By: /etc/apt/keyrings/docker.asc\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: apt.repository
+        args: {url: "https://download.docker.com/linux/ubuntu", name: "docker", suite: "noble", components: ["stable"], arch: "amd64"}
+
+  - name: apt.repository with equal files changes nothing
+    source: |
+      import "std/apt" as apt
+
+      apt.repository "https://download.docker.com/linux/ubuntu" as repo:
+          name: "docker"
+          suite: "noble"
+          components: ["stable"]
+          key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n"
+          arch: "amd64"
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        result: {changed: false}
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/sources.list.d/docker.sources", content: "Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: noble\nComponents: stable\nArchitectures: amd64\nSigned-By: /etc/apt/keyrings/docker.asc\n", mode: 420}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: apt.repository
+        args: {url: "https://download.docker.com/linux/ubuntu", name: "docker", suite: "noble", components: ["stable"], arch: "amd64"}
+
+  - name: apt.repository changes a source file of another suite
+    source: |
+      import "std/apt" as apt
+
+      apt.repository "https://download.docker.com/linux/ubuntu" as repo:
+          name: "docker"
+          suite: "noble"
+          components: ["stable"]
+          key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n"
+          arch: "amd64"
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        result: {changed: false}
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/sources.list.d/docker.sources", content: "Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: noble\nComponents: stable\nArchitectures: amd64\nSigned-By: /etc/apt/keyrings/docker.asc\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: apt.repository
+        args: {url: "https://download.docker.com/linux/ubuntu", name: "docker", suite: "noble", components: ["stable"], arch: "amd64"}
+
+  - name: apt.repository takes its name from the host of the URL
+    source: |
+      import "std/apt" as apt
+
+      apt.repository "http://deb.debian.org/debian" as repo:
+          suite: "bookworm-backports"
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/sources.list.d/deb.debian.org.sources", content: "Types: deb\nURIs: http://deb.debian.org/debian\nSuites: bookworm-backports\nComponents: main\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: apt.repository
+        args: {url: "http://deb.debian.org/debian", suite: "bookworm-backports"}
+
+  - name: apt.repository writes a binary key to a file that ends in .gpg
+    source: |
+      import "std/apt" as apt
+
+      fs.bytes "/srv/keys/vendor.gpg" as vendorKey
+
+      apt.repository "https://packages.example.com/apt" as repo:
+          name: "vendor"
+          suite: "stable"
+          key: vendorKey.output
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/srv/keys/vendor.gpg"}
+        result: {output: {"$bytes": "mQINBFit"}}
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/vendor.gpg", content: {"$bytes": "mQINBFit"}, mode: 420}
+        result: {changed: true}
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/sources.list.d/vendor.sources", content: "Types: deb\nURIs: https://packages.example.com/apt\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/vendor.gpg\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/srv/keys/vendor.gpg"}
+      - operation: apt.repository
+        args: {url: "https://packages.example.com/apt", name: "vendor", suite: "stable"}
+
+  - name: apt.repository without a name for a URL without a host fails before it writes
+    source: |
+      import "std/apt" as apt
+
+      apt.repository "file:/srv/mirror":
+          suite: "stable"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.repository
+        args: {url: "file:/srv/mirror", suite: "stable"}
+
+  - name: apt.repository with white space in a component fails before it writes
+    source: |
+      import "std/apt" as apt
+
+      apt.repository "https://download.docker.com/linux/ubuntu":
+          name: "docker"
+          suite: "noble"
+          components: ["stable test"]
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.repository
+        args: {url: "https://download.docker.com/linux/ubuntu", components: ["stable test"]}
+
+  # 1.2. apt.key
+  - name: apt.key writes a new armored key
+    source: |
+      import "std/apt" as apt
+
+      apt.key "docker" as docker:
+          key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n"
+
+      output: docker.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: apt.key
+        args: {name: "docker"}
+
+  - name: apt.key with an equal key changes nothing
+    source: |
+      import "std/apt" as apt
+
+      apt.key "docker" as docker:
+          key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n"
+
+      output: docker.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: apt.key
+        args: {name: "docker"}
+
+  - name: apt.key with a name that is no file name fails before it writes
+    source: |
+      import "std/apt" as apt
+
+      apt.key "../docker":
+          key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.key
+        args: {name: "../docker"}
+
+  - name: apt.key with a key that is neither text nor bytes fails
+    source: |
+      import "std/apt" as apt
+
+      apt.key "docker":
+          key: 42
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.key
+        args: {name: "docker", key: 42}
+
+  # 2.1. yum.repository
+  - name: yum.repository writes a new file
+    source: |
+      import "std/yum" as yum
+
+      yum.repository "nginx" as repo:
+          baseurl: "https://nginx.org/packages/rhel/9/x86_64/"
+          description: "nginx stable"
+          gpgkey: "https://nginx.org/keys/nginx_signing.key"
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/nginx.repo", content: "[nginx]\nname=nginx stable\nbaseurl=https://nginx.org/packages/rhel/9/x86_64/\nenabled=1\ngpgcheck=1\ngpgkey=https://nginx.org/keys/nginx_signing.key\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: yum.repository
+        args: {name: "nginx", baseurl: "https://nginx.org/packages/rhel/9/x86_64/"}
+
+  - name: yum.repository with an equal file changes nothing
+    source: |
+      import "std/yum" as yum
+
+      yum.repository "nginx" as repo:
+          baseurl: "https://nginx.org/packages/rhel/9/x86_64/"
+          description: "nginx stable"
+          gpgkey: "https://nginx.org/keys/nginx_signing.key"
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/nginx.repo", content: "[nginx]\nname=nginx stable\nbaseurl=https://nginx.org/packages/rhel/9/x86_64/\nenabled=1\ngpgcheck=1\ngpgkey=https://nginx.org/keys/nginx_signing.key\n", mode: 420}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: yum.repository
+        args: {name: "nginx", baseurl: "https://nginx.org/packages/rhel/9/x86_64/"}
+
+  - name: yum.repository disables a repository
+    source: |
+      import "std/yum" as yum
+
+      yum.repository "nginx" as repo:
+          baseurl: "https://nginx.org/packages/rhel/9/x86_64/"
+          description: "nginx stable"
+          gpgkey: "https://nginx.org/keys/nginx_signing.key"
+          enabled: false
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/nginx.repo", content: "[nginx]\nname=nginx stable\nbaseurl=https://nginx.org/packages/rhel/9/x86_64/\nenabled=0\ngpgcheck=1\ngpgkey=https://nginx.org/keys/nginx_signing.key\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: yum.repository
+        args: {name: "nginx", baseurl: "https://nginx.org/packages/rhel/9/x86_64/"}
+
+  - name: yum.repository without a key and its check
+    source: |
+      import "std/yum" as yum
+
+      yum.repository "local" as repo:
+          baseurl: "file:///srv/rpms"
+          gpgcheck: false
+
+      output: repo.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/local.repo", content: "[local]\nname=local\nbaseurl=file:///srv/rpms\nenabled=1\ngpgcheck=0\n", mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: yum.repository
+        args: {name: "local", gpgcheck: false}
+
+  - name: yum.repository with a line feed in a value fails before it writes
+    source: |
+      import "std/yum" as yum
+
+      yum.repository "nginx":
+          baseurl: "https://nginx.org/packages/rhel/9/x86_64/"
+          description: "nginx\nenabled=0"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: yum.repository
+        args: {name: "nginx"}
