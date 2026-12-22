@@ -26,7 +26,6 @@ Usage: ebnf_check.py [grammar] | --self-test
 
 import re
 import sys
-from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -513,21 +512,34 @@ def zero_width_cycles(expressions, nullable_names):
     for component in components_of(graph):
         if len(component) == 1 and not graph[next(iter(component))] & component:
             continue
-        start = min(component)
-        paths = deque([(start, [])])
-        cycle = None
-        while paths and cycle is None:
-            name, path = paths.popleft()
-            used = {start} | {edge[1] for edge in path}
+        visited = set()
+        active = {}
+        path = []
+
+        def find_cycle(name):
+            active[name] = len(path)
             for target, line, context in sorted(edges[name], key=lambda edge: (edge[0], edge[1])):
                 if target not in component:
                     continue
                 edge = (name, target, line, context)
-                if target == start:
-                    cycle = path + [edge]
+                if target in active:
+                    return path[active[target]:] + [edge]
+                if target not in visited:
+                    path.append(edge)
+                    cycle = find_cycle(target)
+                    if cycle is not None:
+                        return cycle
+                    path.pop()
+            active.pop(name)
+            visited.add(name)
+            return None
+
+        cycle = None
+        for start in sorted(component):
+            if start not in visited:
+                cycle = find_cycle(start)
+                if cycle is not None:
                     break
-                if target not in used:
-                    paths.append((target, path + [edge]))
         if cycle is None:
             raise GrammarError(f"no cycle found in component {sorted(component)}")
         trail = cycle[0][0] + "".join(
@@ -721,9 +733,17 @@ def self_test():
         if len(found) != len(expected) or any(
                 expected_part not in error for expected_part, error in zip(expected, found)):
             raise AssertionError(f"expected {expected!r}, got {found}: {source}")
+    layers = ['A = A1 | B1 | "x"']
+    for level in range(1, 24):
+        next_level = f"A{level + 1} | B{level + 1} | \"x\""
+        layers.extend((f"A{level} = {next_level}", f"B{level} = {next_level}"))
+    layers.extend(('A24 = A | "x"', 'B24 = A | "x"'))
+    layered = errors("\n".join(layers) + "\n")
+    if len(layered) != 1 or "recursion can consume no input" not in layered[0]:
+        raise AssertionError(f"layered cycle was not reported once: {layered}")
     print(f"{len(cases) + len(broad_cases) + 1} productivity, "
           f"{len(repetition_cases)} nullable, "
-          f"and {len(cycle_cases)} recursion fixtures passed", file=sys.stderr)
+          f"and {len(cycle_cases) + 1} recursion fixtures passed", file=sys.stderr)
 
 
 def main():
