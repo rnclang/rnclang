@@ -9,7 +9,7 @@ A profile says what a target provides: the session types and the operations of e
 
 There is no profile for the command `run` of a tool: `run` builds a program for the machine that runs it, so the profile of that target applies. `check`, `test` and `doc` use the profile of the operating system of their build target ([tool.md](../tool.md#the-build-target), section "The build target").
 
-In this part of the specification the two profiles provide the same: the session types `local`, `sudo` and `ssh` of [sessions.md](../sessions.md) and every operation of [operations.md](../operations.md). They differ when later parts add operations that only some targets have.
+In this part of the specification the two profiles provide the same: the session types `local`, `sudo` and `ssh` of [sessions.md](../sessions.md), every operation of [operations.md](../operations.md), and the network operations and `fs.stream` of [network.md](../network.md). They differ when later parts add operations that only some targets have.
 
 ## Keys
 

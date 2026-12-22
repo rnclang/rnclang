@@ -7,6 +7,7 @@ A scenario is checked against contracts, never against code. A contract file des
 | [core.yaml](core.yaml) | The core operations. [operations.md](../operations.md) defines what they do |
 | [functions.yaml](functions.yaml) | The standard functions. [values.md](../values.md) defines their results |
 | [ssh.yaml](ssh.yaml) | The session type `ssh`. [sessions.md](../sessions.md) defines what it does |
+| [net.yaml](net.yaml) | The network operations. [network.md](../network.md) defines what they do |
 | [schema.json](schema.json) | The form of a contract file, as a JSON Schema |
 
 The contract decides where it and a table of the text differ.
@@ -30,7 +31,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 
 | Key | Meaning |
 |---|---|
-| `receiver` | The interface whose session the operation needs. A command of an interface has none: it belongs to the interface |
+| `receiver` | The interface whose session the operation needs: an interface of the file or of [core.yaml](core.yaml). A command of an interface has none: it belongs to the interface |
 | `primary` | The argument that the primary argument of an invocation binds ([language.md](../language.md), section 12.4) |
 | `formOf` | `exec` for another form of the same process operation on the same interface. The engine translates its arguments and result by [operations.md](../operations.md), sections 3.7 and 3.8 |
 | `changed` | Required. The value after success before policies. `false` means no change, `true` means that every success changes the machine, `null` means the operation cannot tell, and `computed` means it determines the value for each call. A read-only process always has `false` |

@@ -532,6 +532,23 @@ def edit_diagnostics(text, read):
         "  title: The entry scenario has a second parameter of the type Inventory\n"
         "  at: the name of the second parameter\n",
     )
+    # A machine that does not forward a connection (design/runtime.md,
+    # section 4.4). A server has no key that is trusted: sftp is gone
+    # (network.md, section 4.1).
+    text = replace(text, "  title: The certificate or the key of a server is not trusted\n",
+                   "  title: The certificate of a server is not trusted\n")
+    text = replace(
+        text,
+        "  title: The machine refused to run the operation as another user\n"
+        "  at: the operation\n",
+        "  title: The machine refused to run the operation as another user\n"
+        "  at: the operation\n"
+        "\n"
+        "RCL5306:\n"
+        "  name: ForwardingRefused\n"
+        "  title: The machine does not allow a connection through its session\n"
+        "  at: the operation\n",
+    )
     # validate of file (design/spec-review.md, section 5.7).
     text = replace(
         text,
@@ -778,7 +795,7 @@ FILE_RULES = """\
 | Argument | Type | Without it | Meaning |
 |---|---|---|---|
 | `path` | `string` | Required. The primary argument | The path of the file |
-| `content` | `bytes`, or a `string` that is written as UTF-8 | The content stays as it is | The content of the file |
+| `content` | `stream`: `bytes`, a `string` that is written as UTF-8, or a file of a machine ([network.md](network.md), section 10) | The content stays as it is | The content of the file |
 | `owner` | `string` | Rule 5 | The user that owns the file |
 | `group` | `string` | Rule 5 | The group of the file |
 | `mode` | `int` | Rule 5 | The permission bits, from 0 to `0o7777` (`GDX4005`) |
@@ -791,7 +808,7 @@ FILE_RULES = """\
 1. If the path is a symbolic link, the file that the link points to is the target, and the link stays. A link to nothing is treated as a new file at the place it points to.
 2. The directory of the target must exist. `file` creates no directories (`GDX5201`).
 3. If the target exists, it must be a regular file. A directory or another kind is `GDX5203`.
-4. The content is `content`: a `string` encoded as UTF-8, or `bytes` as they are. Nothing is added or changed, also no line end.
+4. The content is `content`: a `string` encoded as UTF-8, `bytes` as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Nothing is added or changed, also no line end.
 5. The owner, the group and the mode are those of the arguments. One that is not given is that of the existing file. A new file belongs to the user of the session and has the group that the system gives a new file in its directory. Its mode is `0o644`, or `0o600` if its content is sensitive (gdx.md, section 24.4). The mode does not depend on the file mode mask of the engine.
 6. If the target exists with this content, owner, group and mode, nothing is written. `changed` is `false`.
 7. If only the owner, the group or the mode differ, they are set on the target: the owner and the group first, then the mode. `changed` is `true`.
@@ -1105,7 +1122,6 @@ def files(text):
                     FILE_RULES)
     write = replace(write, "the old content, and the permissions of the old file;",
                     "the old content, and the mode of the old file;")
-    write = replace(write, " A stream is not compared: it is read only once, by the write.", "")
 
     stat = between(old, "## 4.3. fs.stat", "## 4.4. fs.list")
     # The field of FileInfo keeps its name; only the argument is mode.
@@ -1128,16 +1144,16 @@ def files(text):
     dry = between(old, "## 4.5. writefile in a dry run", "---\n")
     dry = replace(dry, "2. `readfile` of the path, if the first call found a file or a link.",
                   "2. `readfile` of the path, if `content` is given and the first call found a file or a link.")
+    dry = replace(dry, "`readfile` follows a link.\n",
+                  "`readfile` follows a link.\n\n"
+                  "With a stream as `content` it makes no call: the stream is not read, `changed` is unknown, "
+                  "and the operation is planned ([network.md](network.md), section 10.4).\n")
     dry = replace(dry, between(dry, "| What the calls find | Result |", "- Where the table gives"),
                   FILE_DRY_RUN_TABLE + "\n")
     dry = replace(dry, "at the directory of the path, at the owner, or at the right to write.",
                   "at the directory of the path or at the right to write.")
     dry = replace(dry, "- Only the permissions change.", "- Only the owner, the group or the mode change.\n"
                   "- The file is removed: `state: \"absent\"`.")
-    dry = replace(dry, "- The new content is not text: `bytes` that are not valid UTF-8, or a stream. "
-                  "In a dry run a stream is not read, and `changed` is unknown "
-                  "([network.md](network.md), section 10.4).",
-                  "- The new content is not text: `bytes` that are not valid UTF-8.")
     return (FILES_INTRO + read + write + stat + listing + dry + FS_BYTES + DIRECTORY + LINK_OPERATION
             + FILE_LINES + "---\n\n")
 
@@ -1268,6 +1284,16 @@ sudo.reboot
 
 def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
+    # A stream is read once, so a copy written before the write would replace
+    # the rollback copy even when the content stays the same. With a stream
+    # the copy follows the write, and only a change makes it.
+    text = replace(text, "4. If the content is the content to write, no copy is made. A stream is not compared: "
+                   "it is read only once, by the write.\n",
+                   "4. If the content is the content to write, no copy is made. A stream is read only once, by "
+                   "the write, so with a stream rule 6 changes: the engine writes `path` first, and calls "
+                   "`writefile` on `backup` with the old content after it only if `changed` is `true`. A failure "
+                   "of that copy fails the operation with `changed` `true` ([network.md](network.md), "
+                   "section 10.4).\n")
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     # A step has a title, not a description (language.md, section 12.8).
@@ -1301,10 +1327,7 @@ def edit_operations(text, read):
     text = replace(text, ". A failure of an extension has the code that the extension gives it |", " |")
     text = replace(text, "---\n\n# 3. exec", CAPABILITIES + "# 3. exec")
 
-    # 3. Processes. Streams come with network.md.
-    text = replace(text, "`stdin` can also be `bytes`, given as they are, or a stream, "
-                   "which is read once in every try ([network.md](network.md), section 10.4).",
-                   "For `bytes`, the process receives the bytes as they are.")
+    # 3. Processes.
     text = replace(text, "No shell is involved.",
                    "No shell is involved.\n\n"
                    "`exec.read` is the short form of `exec` with `readOnly: true` "
@@ -1315,7 +1338,6 @@ def edit_operations(text, read):
                    "The result and `okCodes` are those of `exec`. In particular, exit code 1 "
                    "fails with `GDX5101` unless the author accepts it. Only `probe` accepts "
                    "every exit code by default and supplies the field `ok` (section 3.8).")
-    text = replace(text, "is `stdin`, encoded as UTF-8", "is the string `stdin`, encoded as UTF-8")
     text = replace(text, "The process gets the environment of the engine, with the entries of `env` added.",
                    "The process gets the environment of the engine without the variables "
                    "`RUNCIL_SECRET_…` ([secrets.md](secrets.md), section 8), and with the "
@@ -1442,6 +1464,7 @@ These failures are never tried again:
 - `GDX5004`, a cancellation (section 8).
 - `GDX5007`, a system that the operation does not support.
 - A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
+- `RCL5306`, a machine that does not allow a connection through its session ([network.md](network.md), section 3).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
@@ -1519,6 +1542,13 @@ def edit_execution(text, read):
     # 3.2. The outcome of a try decides. The categories, the backoff and
     # recovery are gone.
     text = replace(text, between(text, "## 3.2. Tries\n", "In the result, `attempts` is"), TRIES)
+
+    # 3.3. failedWhen judges an answer of a network operation as it judges an
+    # exit code (network.md, section 4.2).
+    text = replace(text, "or it is an `exec` that failed with `GDX5101`, because its exit code is not accepted.",
+                   "an `exec` that failed with `GDX5101`, because its exit code is not accepted, or a network "
+                   "operation that failed with `GDX5503`, because the status of the answer is not accepted "
+                   "([network.md](network.md), section 4.2).")
 
     # 3.4. No resumed runs.
     text = replace(text, " In a resumed run it does not cover `GDX4013` and `GDX5401` either, also not on "
@@ -2214,6 +2244,9 @@ its own choice, for example a scenario that writes them as its output.
 def edit_conformance_readme(text, read):
     readme = read("spec/README.md")
 
+    # net.upload speaks http and https only (network.md, section 4.1).
+    text = replace(text, "| `statusCode`, missing for a scheme without a status |", "| `statusCode` |")
+
     text = replace(text, "| `yaml` | Reading the YAML form | Rejected, or the GDX text that a YAML file denotes |\n", "")
     text = replace(
         text,
@@ -2499,6 +2532,11 @@ For the operations of the prelude this gives:
 | `random.string` | Without `path`, makes no value: the output is unknown. With `path`, reads a file that exists, and writes no file that does not ([operations.md](operations.md), section 5.2) |
 | `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
 | `reboot` | Left out. It reads no boot id and opens no session ([operations.md](operations.md), section 5.3) |
+| `fs.stream` | Performed. It reads nothing ([network.md](network.md), section 10.1) |
+| `http.get`, `http.check` | Performed ([network.md](network.md), section 9.3) |
+| `http.post`, `http.put`, `http.patch`, `http.delete` | Performed with `readOnly: true`, and left out without it |
+| `net.download` | Compares, and fetches nothing ([network.md](network.md), section 9.3) |
+| `net.upload` | Left out |
 | An operation that is a module (gdx.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 """
 
@@ -2516,15 +2554,16 @@ def edit_dry_run(text, read):
                    "[operations.md](operations.md) defines what each operation does in a dry run: section 2.1 "
                    "by the capabilities of its contract, and the section of the operation where it compares.")
 
-    # 1. The processes and the composed operations of Runcil. The network
-    # operations belong to a later part.
+    # 1. The processes and the composed operations of Runcil.
     text = replace(text, "- The engine never calls `writefile` of a machine. It calls `exec` only for a process "
                    "that the scenario marks with `readOnly: true`, and for the probes of a composed operation "
                    "(operations.md, sections 8 and 9).\n"
                    "- It sends a network request only if the request cannot change anything "
                    "([network.md](network.md), section 9.3).\n",
                    "- The engine never changes a file, a directory or a link of a machine. It runs a process "
-                   "only if the process has `readOnly: true`, as `exec.read` and `probe` give it.\n")
+                   "only if the process has `readOnly: true`, as `exec.read` and `probe` give it.\n"
+                   "- It sends a network request only if the request cannot change anything "
+                   "([network.md](network.md), section 9.3).\n")
 
     # 2. operations.md, section 2.1, decides by the capabilities.
     text = replace(text, between(text, "The contract of an operation says what a dry run does with it",
@@ -2677,7 +2716,7 @@ When the run is canceled or a deadline passes, the engine asks the machine to en
 SESSION_TOOLS = """\
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command; a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; and `sleep` to end a process (section 5.1) |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; and `sleep` to end a process (section 5.1) |
 | `sudo` | The program `sudo`; `sh`; and the same tools as `ssh` |
 
 `setsid` is the one tool that a machine can lack. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1).
@@ -3055,6 +3094,37 @@ MAP_KEYS_DOCUMENTS = [
 # pull requests that port them list the same.
 NO_INCLUDE = "include starts no invocation (language.md, section 3.3)"
 LEFT_OUT_CASES = {
+    "run/http.yaml": {
+        "a server that is not trusted is not tried again":
+            "the outcome of a try decides whether it is made again (execution.md, section 3.2), so a server "
+            "that is not trusted (notStarted) is tried again; run/network-tries.yaml has the case",
+        "a digest that does not match is not tried again":
+            "the outcome of a try decides whether it is made again (execution.md, section 3.2), so a digest "
+            "that does not match (completed) is tried again; run/network-tries.yaml has the case",
+        "download over sftp with a login that is refused":
+            "net.download speaks http and https only (network.md, section 4.1), and RCL5504 is not part of Runcil",
+        "upload to ftp has no status":
+            "net.upload speaks http and https only (network.md, section 4.1); \"upload to https judges the "
+            "status\" covers the status",
+        "an upload with an unknown outcome is sent again only with retry":
+            "recovery is not part of Runcil, and net.upload is not safe to repeat (network.md, section 9.2); "
+            "run/network-tries.yaml has the case",
+    },
+    "run/streams.yaml": {
+        "resumed run makes the stream again": "resumed runs are not part of Runcil",
+        "read of a file into bytes":
+            "read is not part of Runcil; run/files.yaml has the same case for fs.bytes as \"fs.bytes returns the "
+            "bytes of a file below the default limit\"",
+        "read of a value": "read is not part of Runcil, and fs.bytes reads a file, not a value",
+        "read of a file that does not exist":
+            "read is not part of Runcil; run/files.yaml has the same case for fs.bytes as \"fs.bytes of a path "
+            "that nothing has\"",
+    },
+    "check/streams.yaml": {
+        "output of read from a secret is sensitive":
+            "read is not part of Runcil, and fs.bytes takes a path, not a secret; \"sensitive output of "
+            "fs.bytes\" covers a sensitive output",
+    },
     "run/execution.yaml": {
         "tries with growing waits":
             "backoff and maxDelay are not part of Runcil; the wait is always delay "
@@ -3178,6 +3248,81 @@ LATER_HEADER = (
 # The cases that change by hand, by file: (old, new, count). Each needs a
 # reason, which the comment before it gives.
 CASE_EDITS = {
+    "run/http.yaml": [
+        # RCL5008 has the outcome completed, so it is tried again while tries
+        # are left (execution.md, section 3.2).
+        ("    world:\n      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\", maxBody: 4}\n"
+         "        result: {statusCode: 200, headers: {\"$map\": {\"content-type\": \"text/plain\"}}, body: \"12345\"}\n"
+         "    status: success\n"
+         "    output: {code: \"GDX5008\", statusCode: 200, type: \"text/plain\", body: false, attempts: 1}\n"
+         "    calls:\n      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\"}\n",
+         "    world:\n" + 3 * ("      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\", maxBody: 4}\n"
+         "        result: {statusCode: 200, headers: {\"$map\": {\"content-type\": \"text/plain\"}}, body: \"12345\"}\n")
+         + "    status: success\n"
+         "    output: {code: \"GDX5008\", statusCode: 200, type: \"text/plain\", body: false, attempts: 3}\n"
+         "    calls:\n" + 3 * ("      - machine: local\n        operation: http.get\n"
+         "        args: {url: \"https://api.example.com/v1/dump\"}\n"), 1),
+        ("# The operations of the extension godexer/http (network.md). The script\n"
+         "# answers a network operation by its name, as it answers an operation of\n"
+         "# host (README.md of the specification, \"Conformance\").\n",
+         "# The network operations (network.md). The script answers a network\n"
+         "# operation by its name, as it answers an operation of host\n"
+         "# (conformance/README.md).\n", 1),
+        # recovery is not part of Runcil: http.put has the capability
+        # reconciliation (network.md, section 9.2).
+        ("  - name: recovery reconcile sends an interrupted put again\n",
+         "  - name: an interrupted put is sent again\n", 1),
+        ("              attempts: 2\n              recovery: \"reconcile\"\n", "              attempts: 2\n", 1),
+        # A required session of the entry scenario is refused (sessions.md,
+        # section 3), so the case declares the session.
+        ("      session target: host\n\n      target.http.check \"http://localhost:8080/health\"\n"
+         "    sessions: {target: web01}\n",
+         "      secret key: ssh.identity\n\n      sessions:\n          web: ssh\n              host: \"web01\"\n"
+         "              user: \"deploy\"\n              identity: key\n\n"
+         "      web.http.check \"http://localhost:8080/health\"\n"
+         "    secrets: {key: \"PRIVATE KEY\"}\n"
+         "    machines: {web01: {type: \"ssh\", settings: {host: \"web01\", user: \"deploy\"}}}\n", 1),
+        ("        result: {statusCode: 204}\n    status: success\n    calls:\n      - machine: web01\n"
+         "        operation: http.check\n        args: {url: \"http://localhost:8080/health\"}\n",
+         "        result: {statusCode: 204}\n    status: success\n    calls:\n      - open: web01\n"
+         "      - machine: web01\n        operation: http.check\n        args: {url: \"http://localhost:8080/health\"}\n"
+         "      - close: web01\n", 1),
+        # The argument permissions is mode, as for file (design/spec-review.md,
+        # section 5.2).
+        ("          permissions: 0o640\n", "          mode: 0o640\n", 1),
+        ("          permissions: 416\n", "          mode: 416\n", 1),
+        ("permissions: null, sha256: \"\"}", "mode: null, sha256: \"\"}", 1),
+        ("          permissions: 0o600\n", "          mode: 0o600\n", 1),
+        ("          permissions: 384\n", "          mode: 384\n", 1),
+    ],
+    "run/streams.yaml": [
+        # The argument permissions of file is mode (design/spec-review.md,
+        # section 5.2).
+        ("            permissions: 0o755\n", "            mode: 0o755\n", 1),
+        ("content: {\"$bytes\": \"f0VMRgAB\"}, permissions: 493}", "content: {\"$bytes\": \"f0VMRgAB\"}, mode: 493}", 1),
+    ],
+    "check/streams.yaml": [
+        ("            permissions: 0o755\n", "            mode: 0o755\n", 1),
+        # read is not part of Runcil: fs.bytes reads a file of a machine
+        # (design/spec-review.md, section 5.2).
+        ("  - name: read of a stream and of a value\n    source: |\n      fs.stream \"/etc/app/version\" as file\n\n"
+         "      read file.output as version:\n          limit: 64\n\n      read \"text\" as text\n\n"
+         "      message \"$(len(version.output))\"\n\n      outputs:\n          version: version.output\n"
+         "          text: text.output\n",
+         "  - name: fs.bytes in the place of read\n    source: |\n      fs.bytes \"/etc/app/version\" as version:\n"
+         "          limit: 64\n\n      message \"$(len(version.output))\"\n\n      outputs:\n"
+         "          version: version.output\n", 1),
+        ("  - name: read of a number\n    source: |\n      read 42\n    error: {code: GDX2301, at: \"1:6\"}\n",
+         "  - name: fs.bytes of a number\n    source: |\n      fs.bytes 42\n    error: {code: GDX2301, at: \"1:10\"}\n", 1),
+        ("  - name: output of read from a sensitive stream is sensitive\n    source: |\n"
+         "      fs.stream \"/etc/app/key\" as key:\n          sensitive: true\n\n      read key.output as copy\n\n"
+         "      message \"$(len(copy.output))\"\n    error: {code: GDX2401, at: \"6:9\"}\n",
+         "  - name: sensitive output of fs.bytes\n    source: |\n      fs.bytes \"/etc/app/key\" as key:\n"
+         "          sensitive: true\n\n      message \"$(len(key.output))\"\n    error: {code: GDX2401, at: \"4:9\"}\n", 1),
+    ],
     "check/sessions.yaml": [
         # A step has a title, not a description (language.md, section 12.8).
         ("  - name: secret in a description\n", "  - name: secret in a title\n", 1),
@@ -3349,6 +3494,432 @@ CASE_EDITS = {
 }
 
 
+# Network operations and streams (design/spec-review.md, section 5.2,
+# "Network operations"; design/runtime.md, section 6): the client is part of
+# the runtime, a connection starts on the machine of the session, the
+# transfers are net.download and net.upload and speak http and https only,
+# and the outcome of a try decides whether it is made again.
+NETWORK_OVERVIEW = """\
+# 1. Overview
+
+This document defines two parts of the language.
+
+| Part | What it adds | Sections |
+|---|---|---|
+| The network operations | Requests with a typed answer: `http.get`, `http.post`, `http.put`, `http.patch` and `http.delete`. A check of a service: `http.check`. Transfers of a file: `net.download` and `net.upload` | 2 to 9 |
+| The type `stream` | A reference to bytes that an operation passes on without holding them | 10 |
+
+```gdx
+param version: string
+param digest: string
+
+secret apiToken: string
+secret backupPassword: string
+
+net.download "https://releases.example.com/app-$version.tar.gz" as artifact:
+    to: "/opt/app/releases/app-$version.tar.gz"
+    sha256: digest
+
+sh "tar -xzf /opt/app/releases/app-$version.tar.gz --directory /opt/app/current":
+    when: artifact.changed ?? true
+
+http.check "http://localhost:8080/health":
+    title: "Waiting for the application"
+    expect: 200
+
+    policy:
+        attempts: 30
+        delay: 2s
+
+values:
+    deployment:
+        version: version
+        state: "running"
+
+http.post "https://api.example.com/v1/deployments" as created:
+    body: json(deployment)
+
+    headers:
+        Authorization: "Bearer $apiToken"
+        "Content-Type": "application/json"
+
+message "The API answered with the status $(created.statusCode)"
+
+net.upload "/var/backups/db.sql.gz":
+    to: "https://backup.example.com/incoming/"
+    user: "backup"
+    password: backupPassword
+```
+
+The design follows four rules.
+
+- No protocol is written in GDX. The runtime of a program provides the operations (section 3).
+- A network operation belongs to a machine, as a process does. It runs where its session is.
+- A contract says what an operation does. It does not say which program or which library does it.
+- A stream is a reference and not an open connection. Nothing stays open between two operations.
+
+---
+
+# 2. The operations
+
+The network operations belong to the prelude: a scenario uses them without an import. [contracts/http.yaml](contracts/http.yaml) holds their contracts.
+
+Each of them is an operation whose receiver is the interface `host` ([gdx.md](gdx.md), section 25.8). Written without a session, it works on the target ([sessions.md](sessions.md), section 1.1). Written after a session, it works on the machine of that session.
+
+```gdx
+http.check "https://example.com/health"
+
+remote.http.check "http://localhost:8080/health"
+```
+
+A module uses them without a session. It runs unchanged on `local`, through `ssh` and through `sudo`, as its caller decides.
+
+---
+
+# 3. Where an operation runs
+
+A network operation runs on the machine of its session.
+
+- The connection starts from that machine. Names are resolved there, its routes and its firewall apply, and `localhost` is that machine.
+- The settings of that machine apply: the certificates that it trusts (section 3.1), and the proxy that its environment names (section 3.2).
+- Under `sudo` the operation works as the user that `sudo` changes to. That user owns a downloaded file and must be able to read an uploaded one.
+
+A machine needs no program for a network operation. The runtime of the program has the client, and the session opens the connection for it:
+
+| Session type | The connection starts | The certificate store and the proxy variables |
+|---|---|---|
+| `local` | On the machine that runs the program | Its files, and the environment of the engine |
+| `ssh` | On the machine: the SSH server makes the connection and forwards it through the session | Read through the session, once for each session |
+| `sudo` | As on the session that it works through. The network of a machine is the same for all its users | Read through `sudo`, once for each session |
+
+- TLS ends in the program. The server sees a connection from the machine of the session.
+- The URL, the headers, the body and the credentials go to the server and nowhere else. No process gets them, and nothing of them is written to a file of the machine.
+- The data of a request, of a download and of an upload passes through the program. Through `ssh` it crosses the connection of the session: from the server to the program, and from the program to the file of `net.download`. A transfer of many gigabytes to a machine is better done by a program of that machine.
+- Through `ssh`, the machine must allow forwarded connections ([sessions.md](sessions.md), section 5.3). If it does not, the operation fails with `RCL5306`, with the outcome `notStarted`, and it is not tried again ([execution.md](execution.md), section 3.2). A connection that the machine cannot make is `GDX5501`.
+- `connectTimeout` limits each connection to a server or to a proxy. The deadline of the operation and a cancellation end the connection.
+
+A runtime that provides the network operations has:
+
+- A client for HTTP/1.1, with TLS 1.2 and 1.3 for `https`. It sends one request on each connection and asks for no compression.
+- A set of root certificates of public authorities that it carries itself (section 3.1).
+- For every session type that it provides, a way to open a TCP connection from the machine of the session to a host and a port, as the table above says.
+
+## 3.1. Trust
+
+- Without `ca`, a server is trusted if its certificate leads to a root that the runtime carries, or to a root of the certificate store of the machine. Both are used: a container can have no store, and a company puts its own authority into the store of its machines.
+- The store of a machine is the first of these files that exists there: the file that the variable `SSL_CERT_FILE` of the machine names, `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` and `/etc/ssl/cert.pem`. It is read as PEM text, up to 4 MiB. A certificate that cannot be read is passed over.
+- An authority that a machine keeps elsewhere, such as in the keychain of macOS, is given with `ca` or with `SSL_CERT_FILE`.
+- With `ca`, a server is trusted only if its certificate leads to one of the certificates of `ca`.
+- A certificate is always verified, and it must name the host of the URL. Nothing turns this off. A server that is not trusted fails the operation with `GDX5502`.
+- The roots that a runtime carries belong to its version. A newer set of roots comes with a newer runtime.
+
+## 3.2. Proxies
+
+- For an `https` URL, the proxy is the first of the variables `https_proxy`, `HTTPS_PROXY`, `all_proxy` and `ALL_PROXY` that is set in the environment of the machine. For an `http` URL, it is `http_proxy`, then `all_proxy` and `ALL_PROXY`. `HTTP_PROXY` in capitals is not read: a program that serves CGI gets that variable from the header `Proxy` of a request.
+- `no_proxy`, or `NO_PROXY`, lists the hosts that are reached without a proxy, separated by commas: `*` for every host, a name together with its subdomains, an address, or a block of addresses in CIDR notation, each with an optional port.
+- The proxy is reached through the session, so it is the proxy as the machine of the session sees it. For `https` the client asks the proxy for a tunnel with `CONNECT`. For `http` it sends the request to the proxy.
+- A user name and a password in the URL of the proxy are sent to the proxy with Basic authentication. They are never shown.
+- A proxy that the runtime cannot use, such as one whose URL has another scheme than `http`, fails the operation with `GDX5501`. It is not passed over in silence.
+
+---
+
+# 4. Common arguments
+
+## 4.1. URLs
+
+- Every network operation speaks `http` and `https`. Another scheme is the error `GDX4005`, at the URL.
+- A URL is a protected sink (section 9.4). It often holds a token, and a URL that was signed is a secret as a whole.
+- A URL can hold a user name and a password. The arguments `user` and `password` are the better place for them.
+
+"""
+
+NETWORK_FAILURES = """\
+## 9.1. Failures
+
+diagnostics.yaml lists these codes.
+
+| Code | Name | When | `outcome` |
+|---|---|---|---|
+| `GDX5501` | ServerUnreachable | The name of the server cannot be resolved, the server refuses the connection, it does not answer within `connectTimeout`, or the proxy cannot be used (section 3.2) | `notStarted` |
+| `GDX5502` | ServerNotTrusted | The certificate of the server is not trusted (section 3.1) | `notStarted` |
+| `GDX5503` | UnacceptedStatus | The server answered with a status that is not accepted | `completed` |
+| `GDX5505` | TransferInterrupted | The connection ended before the answer or the data was complete | `unknown`; `completed` for `net.download` |
+| `GDX5506` | DigestMismatch | The fetched content does not have the digest of `sha256` | `completed` |
+| `GDX5008` | DataTooLarge | The answer is larger than `maxBody` | `completed` |
+| `RCL5306` | ForwardingRefused | The machine does not allow a connection through its session (section 3) | `notStarted` |
+
+The position of each of them is the operation. A failure of the file on the machine has its code of operations.md, section 7. A failure of the session has its code of sessions.md, section 6.
+
+## 9.2. Tries and deadlines
+
+The policies of execution.md, section 3, work as for every operation. The outcome of a try decides whether it is made again ([execution.md](execution.md), section 3.2).
+
+- A try that failed with the outcome `notStarted` or `completed` is made again while tries are left: a server that cannot be reached, or a status that is not accepted.
+- A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
+- `RCL5306` is never tried again: the machine will not allow the connection at the next try either.
+- The default deadline of a network operation is 10 minutes, and 30 minutes for `net.download` and `net.upload`: the key `timeout` of their contracts. The policy `timeout` replaces it. When the deadline passes, the operation is ended and fails with `GDX5003` (execution.md, section 3.5).
+- `connectTimeout` limits each connection to a server or to a proxy (section 3).
+- A cancellation ends the operation as it ends a process (operations.md, section 3.5).
+
+"""
+
+NETWORK_CONTRACTS = """\
+## 10.6. The contracts
+
+[contracts/core.yaml](contracts/core.yaml) gives `stdin` of `exec`, `sh` and `probe`, and `content` of `writefile`, the type `stream`. It declares `fs.stream`, an operation of `host` whose output is a `stream`. [contracts/http.yaml](contracts/http.yaml) gives `body` of `http.post`, `http.put` and `http.patch` the same type.
+
+---
+
+# 11. What is left out, and open points
+
+Left out, with the reasons:
+
+- **The output of a process as a source.** A reference must be readable again, and a process that runs again on every read would hide an effect in another operation. A process writes to a file on its machine with `sh`, and the file is the source. Or it sends the data itself, with a program of the machine.
+- **A URL as a source.** A source that performs a `GET` when it is read fits the rules of section 10, and can follow when a scenario needs it. Until then `net.download` writes the content of a URL to a file, and the file is the source.
+- **Places that take bytes as values.** A stream is always read by an operation. There is no reference to a place that is written.
+- **Parts of a stream.** No offset, no range, no reading twice from one opening.
+- **Work on the bytes of a stream inside the engine.** Compression and encryption are done by programs on a machine.
+- **Streams as parameters of modules, and in collections.** Section 10.3 gives the reason.
+- **Other schemes.** `ftp`, `ftps` and `sftp`. A file of a machine that speaks SSH is reached with an `ssh` session.
+- **`HEAD` and `OPTIONS`, client certificates, cookies, a proxy as an argument, and proxies over TLS or SOCKS.** They can be added later without a change to the rest.
+
+Open points:
+
+- A check of a port that speaks no HTTP, such as a database. It can come as an operation of a standard package.
+- A check of freshness for `net.download` without `sha256`, with the headers `ETag` and `If-Modified-Since`, so that an unchanged file is not fetched again.
+- Progress of a long transfer as events.
+
+---
+
+# 12. Conformance cases
+
+A run case scripts a network operation by its name, as it scripts an operation of `host` ([conformance/README.md](conformance/README.md)). The cases do not test how an operation reaches the network, so they do not change with the place of the client. That needs tests against real servers and proxies, as for the session types.
+"""
+
+
+def edit_network(text, read):
+    """network.md with the client in the runtime, the new names of the
+    transfers, http and https only, and the tries of execution.md."""
+    text = replace(text, between(text, "**Status: normative.**", "---\n\n# 1. Overview"),
+                   "This document is normative. It belongs to [gdx.md](gdx.md), language version 1. "
+                   "[contracts/http.yaml](contracts/http.yaml) holds the contracts of the network operations, and "
+                   "[conformance/run/network.yaml](conformance/run/network.yaml) and "
+                   "[conformance/run/network-tries.yaml](conformance/run/network-tries.yaml) their cases. The type "
+                   "`stream` and "
+                   "`fs.stream` are in [contracts/core.yaml](contracts/core.yaml), and the conformance cases "
+                   "[conformance/check/streams.yaml](conformance/check/streams.yaml) and "
+                   "[conformance/run/streams.yaml](conformance/run/streams.yaml) cover them.\n\n")
+
+    # 1 to 4.1. The overview, the operations of the prelude, where an
+    # operation runs, and the schemes.
+    text = replace(text, between(text, "# 1. Overview\n", "## 4.2. Arguments that several operations have"),
+                   NETWORK_OVERVIEW)
+
+    # 4.2. Credentials go only to the first place.
+    text = replace(text, "| `user` | `string` | None | The user name for the server: Basic authentication for `http` "
+                   "and `https`, the login for `ftp`, `ftps` and `sftp` |",
+                   "| `user` | `string` | None | The user name for the server, sent with Basic authentication |")
+    text = replace(text, "| `password` | `secret[string]` | None | The password of that user |",
+                   "| `password` | `string` | None | The password of that user. It accepts a sensitive value and "
+                   "keeps it protected |")
+    text = replace(text, "| `ca` | `string` | The certificates that the machine trusts |",
+                   "| `ca` | `string` | The roots of the runtime and of the machine (section 3.1) |")
+    text = replace(text, "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit for reaching the server |",
+                   "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each connection to a server "
+                   "or to a proxy |")
+    text = replace(text, "- For `sftp` the key of the server must be in the file of known hosts of the user on the "
+                   "machine.\n",
+                   "- After a redirection, `user`, `password` and the headers `Authorization` and `Cookie` are sent "
+                   "only to the scheme, host and port of the first URL. A request to another place goes without "
+                   "them.\n")
+
+    # 5. A body from another machine comes through its session.
+    text = replace(text, "A body from a file of another machine passes through the engine (section 10.4), and its "
+                   "length is known only at its end",
+                   "A body from a file of another machine is read through the session of that machine "
+                   "(section 10.4), and its length is known only at its end")
+    text = replace(text, "| The server was not reached, or is not trusted | `failed` | `notStarted` | Missing | "
+                   "`GDX5501`, `GDX5502` |",
+                   "| The server was not reached, or is not trusted | `failed` | `notStarted` | Missing | "
+                   "`GDX5501`, `GDX5502`, `RCL5306` |")
+
+    # 6. The outcome decides about another try.
+    text = replace(text, "- A check is one try. To wait for a service, give the operation a policy: `attempts` and "
+                   "`delay`. With the default `retryOn`, a server that cannot be reached and a status that is not "
+                   "accepted are both tried again.",
+                   "- A check is one try. To wait for a service, give the operation a policy: `attempts` and "
+                   "`delay`. A server that cannot be reached and a status that is not accepted are both tried "
+                   "again (section 9.2).")
+
+    # 7. net.download has the argument mode of file.
+    text = replace(text, "| `permissions` | `int` | As for `writefile` | The permissions of the file |",
+                   "| `mode` | `int` | As for `writefile` | The mode of the file |")
+    text = replace(text, "2. With `sha256`: if the target exists and has this digest, nothing is requested.",
+                   "2. With `sha256`: if the target exists and has this digest, nothing is requested. The digest of "
+                   "the target is computed on the machine where it has a program for it, and otherwise from the "
+                   "bytes of the file, read through the session. The machine needs no program for it.")
+    text = replace(text, "5. If the target exists with the same content and the same permissions, the new file is "
+                   "removed and `changed` is `false`. If only the permissions differ, they are set and `changed` is "
+                   "`true`.",
+                   "5. If the target exists with the same content and the same mode, the new file is removed and "
+                   "`changed` is `false`. If only the mode differs, it is set and `changed` is `true`.")
+    text = replace(text, "6. The permissions and the owner follow the rules of `writefile`.",
+                   "6. The mode and the owner follow the rules of `writefile`. The file belongs to the user of the "
+                   "session.")
+    text = replace(text, "- For `http` and `https` a status outside 200 to 299, after the redirections, is `GDX5503`.",
+                   "- A status outside 200 to 299, after the redirections, is `GDX5503`.")
+
+    # 8. net.upload: http and https only, and no recovery.
+    text = replace(text, "| `method` | `string` | `\"PUT\"` | For `http` and `https`: `PUT` or `POST` |",
+                   "| `method` | `string` | `\"PUT\"` | `PUT` or `POST` |")
+    text = replace(text, "- For `http` and `https` the content of the file is the body of the request. For `ftp`, "
+                   "`ftps` and `sftp` the file is stored under the name that the URL gives, and replaces a file with "
+                   "that name.\n- The result field `statusCode` is an `int?`. It is null for a scheme without a "
+                   "status.\n",
+                   "- The content of the file is the body of the request.\n"
+                   "- The result field `statusCode` is the status. It is an optional field, like those of a "
+                   "request.\n")
+    text = replace(text, "- It does not have the capability `reconciliation`. After an unknown outcome the author "
+                   "decides with `recovery: \"retry\"`.",
+                   "- It does not have the capability `reconciliation`, so a try with the outcome `unknown` is not "
+                   "made again (section 9.2).")
+
+    # 9.1 and 9.2. No categories, no recovery.
+    text = replace(text, between(text, "## 9.1. Failures\n", "## 9.3. Dry runs"), NETWORK_FAILURES)
+
+    # 9.3. A dry run needs no program on the machine; fs.bytes is an
+    # operation of operations.md.
+    text = replace(text, "| `read` | Performed. `changed` is `false` |\n", "")
+    text = replace(text, " It applies the rules of a run to the target (section 7, rule 1), and fails as a run fails "
+                   "when a program is missing (section 3). Then it compares:",
+                   " It applies the rules of a run to the target (section 7, rule 1). Then it compares:")
+    text = replace(text, "| Has the digest and the permissions | Given | `false` | Performed |\n"
+                   "| Has the digest, and other permissions | Given | `true` | Planned |",
+                   "| Has the digest and the mode | Given | `false` | Performed |\n"
+                   "| Has the digest, and another mode | Given | `true` | Planned |")
+
+    text = replace(text, "- **`backup`.** The old content is not compared with the stream before the copy "
+                   "(operations.md, section 4.2, the rule 4 of `backup`), because the stream is read once. "
+                   "A copy is made whenever the target exists.\n",
+                   "- **`backup`.** The stream is read once, by the write, so the old content is not compared "
+                   "with it before. The target is written first, and the copy of the old content follows only "
+                   "if the content changed (operations.md, section 4.2, the rule 4 of `backup`). The copy keeps "
+                   "the content before the last change. If the copy fails, the target is already written: the "
+                   "operation fails with `changed` `true`.\n")
+    text = replace(text, "as for `exec` (gdx.md, section 12.7)", "as for `exec` ([operations.md](operations.md), section 3)")
+
+    # 9.4. No value reaches a process.
+    text = replace(text, "- A value that is not public never becomes part of a command line, on no machine. A session "
+                   "type that cannot guarantee this fails the operation with `GDX5002` before it starts (sessions.md, "
+                   "section 5.1).",
+                   "- A value that is not public goes to the server and nowhere else (section 3). No process gets "
+                   "it, and it is never part of a command line.")
+
+    # 10.1. The argument mode of file.
+    text = replace(text, "    content: artifact.output\n    permissions: 0o644\n",
+                   "    content: artifact.output\n    mode: 0o644\n")
+
+    # 10.2. read goes: fs.bytes reads a file of a machine.
+    text = replace(text, between(text, "## 10.2. Places that take a stream\n", "## 10.3. What a scenario can do"),
+                   "## 10.2. Places that take a stream\n\n"
+                   "| Operation | Argument |\n"
+                   "|---|---|\n"
+                   "| `writefile` | `content` |\n"
+                   "| `exec`, `sh`, `probe` | `stdin` |\n"
+                   "| `http.post`, `http.put`, `http.patch` | `body` |\n\n"
+                   "A `string` in these places means the text itself, never the name of a file. A `bytes` value "
+                   "is given as it is. With it, `writefile` writes a binary file from a static resource.\n\n"
+                   "A scenario gets the content of a file as a value with `readfile` or `fs.bytes` "
+                   "([operations.md](operations.md), sections 4.1 and 4.6). Each reads the file on the machine of "
+                   "its session.\n\n"
+                   "```gdx\n"
+                   "resources:\n"
+                   "    wanted: bytes \"./VERSION\"\n\n"
+                   "remote.fs.bytes \"/opt/app/VERSION\" as current:\n"
+                   "    limit: 64\n\n"
+                   "remote.sh \"systemctl restart app\":\n"
+                   "    when: current.output != resources.wanted\n"
+                   "```\n\n")
+
+    # 10.4. The client is in the program, and there is no resumed run.
+    text = replace(text, "A scenario gets facts about a file from `fs.stat`, and content as a value from `readfile` "
+                   "or `read`.",
+                   "A scenario gets facts about a file from `fs.stat`, and content as a value from `readfile` "
+                   "or `fs.bytes`.")
+    text = replace(text, "| A value | From the engine to the reader |\n",
+                   "| A value | From the engine to the reader |\n"
+                   "| The body of a request | Through the engine, which holds the client (section 3) |\n")
+    text = replace(text, between(text, "**Resumed runs.**", "## 10.5."), "")
+
+    # 10.6 to 13. The contracts in short; no section on an implementation;
+    # what is left out; the cases.
+    text = replace(text, text[text.index("## 10.6. The contracts\n"):], NETWORK_CONTRACTS)
+    return text
+
+
+NET_CONTRACT_HEADER = """\
+# Contract of the network operations of the prelude.
+#
+# README.md in this directory defines the keys, and schema.json their form.
+# network.md, sections 2 to 9, defines what the operations do. Section 9.3
+# says what a dry run does with them; the capabilities "planning" and
+# "application" say the same (dry-run.md, section 2).
+#
+# Every command has the receiver "host" of core.yaml: it works on the target,
+# or on the machine of the session that its head names (network.md,
+# section 2).
+#
+# "body" has the type stream (network.md, section 10.2): a string, bytes,
+# or a file of a machine.
+#
+# "expect" has no default, because a contract cannot write a range. Without
+# the argument, every status from 200 to 299 is accepted.
+
+contract: 1
+name: net
+"""
+
+# The value of changed after a success (contracts/README.md) and the default
+# deadline of each command (design/spec-review.md, section 5.7).
+NET_COMMANDS = [
+    ("get", "http.get", "false", None),
+    ("post", "http.post", "null", None),
+    ("put", "http.put", "null", None),
+    ("patch", "http.patch", "null", None),
+    ("delete", "http.delete", "null", None),
+    ("check", "http.check", "false", None),
+    ("download", "net.download", "computed", "30m"),
+    ("upload", "net.upload", "null", "30m"),
+]
+
+
+def edit_net_contract(text, read):
+    """contracts/http.yaml as contracts/net.yaml: the format of contract 1,
+    the names of the prelude, changed and timeout, and no capability outside
+    the closed set (operations.md, section 2.1)."""
+    text = replace(text, between(text, "# Contract of the extension", "commands:\n"), NET_CONTRACT_HEADER + "\n")
+    for old, new, changed, timeout in NET_COMMANDS:
+        primary = "path" if old == "upload" else "url"
+        keys = f"    changed: {changed}\n" + (f"    timeout: {timeout}\n" if timeout else "")
+        text = replace(text, f"  {old}:\n    receiver: host\n    primary: {primary}\n",
+                       f"  {new}:\n    receiver: host\n    primary: {primary}\n{keys}")
+    # A password is a string that accepts a sensitive value, as the
+    # settings of ssh are (contracts/ssh.yaml).
+    text = replace(text, "      password:\n        type: secret[string]\n",
+                   "      password:\n        type: string\n        sensitive: accept\n", 8)
+    # inspection is not a capability of Runcil.
+    text = replace(text, "      inspection: true\n", "", 3)
+    # net.download has the argument mode of file.
+    text = replace(text, "      permissions:\n        type: int\n        minimum: 0\n        maximum: 4095       # 0o7777\n",
+                   "      mode:\n        type: int\n        minimum: 0\n        maximum: 4095       # 0o7777\n")
+    # Every scheme of net.upload has a status.
+    text = replace(text, "  # A file of the machine sent to a URL (network.md, section 8). \"statusCode\"\n"
+                   "  # is null for a scheme without a status.\n",
+                   "  # A file of the machine sent to a URL (network.md, section 8).\n")
+    text = replace(text, "      statusCode:\n        type: int?\n", "      statusCode:\n        type: int\n")
+    return text
+
+
 def edit_cases(name):
     """The edit of the case file name, such as "run/execution.yaml": the
     cases that are left out, the edits by hand, and the comments that name
@@ -3365,6 +3936,120 @@ def edit_cases(name):
         return text
 
     return edit
+
+
+# The cases of read, rewritten to fs.bytes, which reads a file of a machine
+# (design/spec-review.md, section 5.2). They replace the end of
+# run/streams.yaml, from its comment on read; LEFT_OUT_CASES removes the
+# cases of read that run/files.yaml already has.
+STREAM_BYTES_CASES = """\
+  # fs.bytes reads a file of a machine in the place of read (network.md,
+  # section 10.2)
+  - name: fs.bytes of a file of another machine
+    source: |
+      secret key: ssh.identity
+
+      sessions:
+          build: ssh
+              host: "build01"
+              user: "ci"
+              identity: key
+
+      build.fs.bytes "/srv/out/digest" as digest
+
+      output: digest.output
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      build01: {type: "ssh", settings: {host: "build01", user: "ci"}}
+    world:
+      - machine: build01
+        operation: fs.bytes
+        args: {path: "/srv/out/digest", limit: 1048576}
+        result: {output: {"$bytes": "AP8="}}
+    status: success
+    output: {"$bytes": "AP8="}
+    calls:
+      - open: build01
+      - machine: build01
+        operation: fs.bytes
+        args: {path: "/srv/out/digest"}
+      - close: build01
+  - name: fs.bytes of more bytes than the limit has no output
+    source: |
+      fs.bytes "/var/log/app.log" as tail:
+          limit: 4
+
+          policy:
+              allowFail: true
+
+      outputs:
+          status: tail.status
+          outcome: tail.outcome
+          code: tail.error.code if tail.error != null else ""
+          output: tail.output is present
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/var/log/app.log", limit: 4}
+        failure: {code: GDX5008}
+    status: success
+    output: {status: "failed", outcome: "completed", code: "GDX5008", output: false}
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {limit: 4}
+  - name: dry run performs fs.bytes
+    dryRun: true
+    source: |
+      fs.bytes "/etc/app/version" as version
+
+      output: version.output
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/etc/app/version"}
+        result: {output: {"$bytes": "MQ=="}}
+    status: success
+    output: {"$bytes": "MQ=="}
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/etc/app/version"}
+        changed: false
+  - name: fs.bytes that fails after left-out work does not fail the dry run
+    dryRun: true
+    source: |
+      exec ["make", "dist/VERSION"]
+
+      fs.bytes "dist/VERSION" as version
+
+      output: version.output
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "dist/VERSION"}
+        failure: {code: GDX5201}
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - operation: exec
+        args: {cmd: ["make", "dist/VERSION"]}
+        state: planned
+        changed: null
+      - machine: local
+        operation: fs.bytes
+        args: {path: "dist/VERSION"}
+        state: planned
+        changed: false
+        failure: {code: GDX5201}
+"""
+
+
+def edit_run_streams(text, read):
+    """run/streams.yaml: the cases of edit_cases, and the cases of read
+    rewritten to fs.bytes."""
+    text = edit_cases("run/streams.yaml")(text, read)
+    return replace(text, text[text.index("  # read (network.md, section 10.2)\n"):], STREAM_BYTES_CASES)
 
 
 # (source in godexer, destination here, edit)
@@ -3408,6 +4093,11 @@ MOVES = [
     ("spec/conformance/run/modules.yaml", "conformance/run/modules.yaml", edit_cases("run/modules.yaml")),
     ("spec/conformance/check/modules.yaml", "conformance/check/modules.yaml", edit_cases("check/modules.yaml")),
     ("spec/sessions.md", "spec/sessions.md", edit_sessions),
+    ("spec/network.md", "spec/network.md", edit_network),
+    ("spec/contracts/http.yaml", "spec/contracts/net.yaml", edit_net_contract),
+    ("spec/conformance/run/http.yaml", "conformance/run/network.yaml", edit_cases("run/http.yaml")),
+    ("spec/conformance/run/streams.yaml", "conformance/run/streams.yaml", edit_run_streams),
+    ("spec/conformance/check/streams.yaml", "conformance/check/streams.yaml", edit_cases("check/streams.yaml")),
     ("spec/contracts/ssh.yaml", "spec/contracts/ssh.yaml", edit_ssh_contract),
     ("spec/conformance/check/sessions.yaml", "conformance/check/sessions.yaml", edit_cases("check/sessions.yaml")),
     ("spec/conformance/run/sessions.yaml", "conformance/run/sessions.yaml", edit_cases("run/sessions.yaml")),

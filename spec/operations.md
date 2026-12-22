@@ -129,7 +129,7 @@ No program found is the failure `RCL5102`. A program that was found and cannot b
 
 - The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` ([secrets.md](secrets.md), section 8), and with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`).
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
-- The standard input of the process is the string `stdin`, encoded as UTF-8, and then the end of the input. For `bytes`, the process receives the bytes as they are. Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
+- The standard input of the process is `stdin`, encoded as UTF-8, and then the end of the input. `stdin` can also be `bytes`, given as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
 - A process that ends without reading all of its input is not a failure for that reason.
 
 ## 3.3. Output
@@ -272,7 +272,7 @@ These rules hold for all of them:
 | Argument | Type | Without it | Meaning |
 |---|---|---|---|
 | `path` | `string` | Required. The primary argument | The path of the file |
-| `content` | `bytes`, or a `string` that is written as UTF-8 | The content stays as it is | The content of the file |
+| `content` | `stream`: `bytes`, a `string` that is written as UTF-8, or a file of a machine ([network.md](network.md), section 10) | The content stays as it is | The content of the file |
 | `owner` | `string` | Rule 5 | The user that owns the file |
 | `group` | `string` | Rule 5 | The group of the file |
 | `mode` | `int` | Rule 5 | The permission bits, from 0 to `0o7777` (`RCL4005`) |
@@ -285,7 +285,7 @@ These rules hold for all of them:
 1. If the path is a symbolic link, the file that the link points to is the target, and the link stays. A link to nothing is treated as a new file at the place it points to.
 2. The directory of the target must exist. `file` creates no directories (`RCL5201`).
 3. If the target exists, it must be a regular file. A directory or another kind is `RCL5203`.
-4. The content is `content`: a `string` encoded as UTF-8, or `bytes` as they are. Nothing is added or changed, also no line end.
+4. The content is `content`: a `string` encoded as UTF-8, `bytes` as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Nothing is added or changed, also no line end.
 5. The owner, the group and the mode are those of the arguments. One that is not given is that of the existing file. A new file belongs to the user of the session and has the group that the system gives a new file in its directory. Its mode is `0o644`, or `0o600` if its content is sensitive (language.md, section 24.4). The mode does not depend on the file mode mask of the engine.
 6. If the target exists with this content, owner, group and mode, nothing is written. `changed` is `false`.
 7. If only the owner, the group or the mode differ, they are set on the target: the owner and the group first, then the mode. `changed` is `true`.
@@ -359,7 +359,7 @@ With `backup`, the old content is kept before it is replaced. This is for a roll
 1. `backup` must not be `path` (`RCL4005`).
 2. The engine calls `fs.stat` on `path`. If nothing is there, or it is not a regular file or a symbolic link, no copy is made, and rules 1 to 8 above decide.
 3. Otherwise the engine calls `fs.read` on `path`. A link to nothing gives no copy. A content that is not text fails the operation with the error of `fs.read`.
-4. If the content is the content to write, no copy is made.
+4. If the content is the content to write, no copy is made. A stream is read only once, by the write, so with a stream rule 6 changes: the engine writes `path` first, and calls `file` on `backup` with the old content after it only if `changed` is `true`. A failure of that copy fails the operation with `changed` `true` ([network.md](network.md), section 10.4).
 5. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `RCL5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
 6. Then the engine calls `file` with `backup` as the path, the old content, and the mode of the old file; for a symbolic link `0o600`. A copy of sensitive content is sensitive. Then it writes `path`.
 7. A failure in rules 2 to 6 fails the operation before `path` is written, and `changed` is `false`, whatever the failure is.
@@ -420,6 +420,8 @@ In a dry run ([dry-run.md](dry-run.md)) `file` reads and compares. It writes not
 1. `fs.stat` of the path.
 2. `fs.read` of the path, if `content` is given and the first call found a file or a link. `fs.read` follows a link.
 
+With a stream as `content` it makes no call: the stream is not read, `changed` is unknown, and the operation is planned ([network.md](network.md), section 10.4).
+
 The first row that fits decides.
 
 | What the calls find | Result |
@@ -451,7 +453,7 @@ There is no diff in these cases:
 - Only the owner, the group or the mode change.
 - The file is removed: `state: "absent"`.
 - The old content is not text.
-- The new content is not text: `bytes` that are not valid UTF-8.
+- The new content is not text: `bytes` that are not valid UTF-8, or a stream. In a dry run a stream is not read, and `changed` is unknown ([network.md](network.md), section 10.4).
 - The value of `content` is not public, or the operation has `sensitive: true`. The event then says only that the file changes ([secrets.md](secrets.md), section 7).
 
 An engine cannot know whether the old content of a file is a secret. An author who knows it marks the operation with `sensitive: true`.

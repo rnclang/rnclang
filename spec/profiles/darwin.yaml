@@ -8,9 +8,12 @@ contracts:
   core:
     sessions: [local, sudo]
     operations: [message, sleep, fail, prompt, prompt.secret, exec, sh, probe,
-                 fs.read, file, fs.stat, fs.list, fs.bytes, directory, link,
+                 fs.read, file, fs.stat, fs.list, fs.bytes, fs.stream, directory, link,
                  random.string, reboot]
   ssh:
     sessions: [ssh]
+  net:
+    operations: [http.get, http.post, http.put, http.patch, http.delete, http.check,
+                 net.download, net.upload]
 
 prelude: [file.line, file.block]
