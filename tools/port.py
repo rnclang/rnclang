@@ -2679,6 +2679,23 @@ its own choice, for example a scenario that writes them as its output.
 def edit_conformance_readme(text, read):
     readme = read("spec/README.md")
 
+    # One notation for bytes in the values of a case (rnclang/rnclang#200).
+    text = replace(text, "trailing spaces and carriage returns, written with escapes.\n",
+                   "trailing spaces and carriage returns, written with escapes.\n\n"
+                   "Arguments, results and outputs are values in the notation of\n"
+                   "values.md, section 16. A value of the type `bytes` is\n"
+                   "`{$bytes: \"...\"}` with the base64 of RFC 4648, section 4: the standard\n"
+                   "alphabet, with padding, and no other characters. Each sequence of bytes has\n"
+                   "exactly one such text. A YAML value with the tag `!!binary` is not part of the\n"
+                   "notation.\n\n"
+                   "A string stands for its UTF-8 bytes only where the value is a stream, which an\n"
+                   "operation reads as bytes: `stdin` and `content` of the operations of `host`,\n"
+                   "`body` of a network operation, and `content` of the result of `fs.open`. There\n"
+                   "`\"abc\"` and `{$bytes: \"YWJj\"}` are the same value, and a harness compares the\n"
+                   "bytes. Everywhere else a string is a string: an argument, a result or an output\n"
+                   "of the type `bytes` is written with `$bytes`, and a string is never equal to\n"
+                   "bytes.\n")
+
     # net.upload speaks http and https only (network.md, section 4.1).
     text = replace(text, "| `statusCode`, missing for a scheme without a status |", "| `statusCode` |")
 
@@ -2760,8 +2777,8 @@ def edit_conformance_readme(text, read):
                   "A command line is the list of its words.\n"
                   "- A `probe` also uses `exec` in `world` and `calls`. The engine accepts "
                   "every exit code and computes `ok` (operations.md, section 3.8).\n"
-                  "- A process receives `stdin` as bytes. The case uses `$bytes` for "
-                  "binary input and may write UTF-8 input as a string.\n"
+                  "- A process receives `stdin` as bytes. The case writes UTF-8 input as a "
+                  "string or with `$bytes`, and other input with `$bytes` (section \"Files\").\n"
                   "- The path checks of `creates` and `removes` use `fs.stat` in `world`. "
                   "The checks are absent from `calls`, even when they skip the process.")
     # Options of the program, and the events of a run (execution.md, section

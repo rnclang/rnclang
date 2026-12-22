@@ -82,6 +82,10 @@ python3 tools/port.py --godexer ../godexer --check
   elements with a common type (`spec/language.md`, section 4.11).
   `case_outputs.py` types the elements; an element that it cannot type needs
   a written type too, such as `output: list[any] = [...]`.
+  Values use the markers of `spec/values.md`, section 16, and bytes are
+  `{$bytes: ...}` with canonical base64, never a YAML binary value or a
+  string where the type is `bytes` (`conformance/README.md`, section
+  "Files").
 - `check_contracts.py`: every contract file and every profile validates
   against its JSON Schema, and names only arguments, interfaces, session
   types and operations that exist. The example project of `project.md` and
