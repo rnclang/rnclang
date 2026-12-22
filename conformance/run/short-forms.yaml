@@ -1,7 +1,7 @@
 # The short forms S1, S3, S6, S7, S9 and S10 (language.md, chapter 39) run
 # as their canonical forms: each source holds both forms, and both make the
-# same calls. The case of S7 needs the operation package, and the case of
-# S10 the match step; both come with a later part.
+# same calls. The case of S7 uses the operation package (operations.md,
+# section 9.3).
 cases:
   # S1: the title of a group in its head
   - name: title in the head and in the block of a group
@@ -130,32 +130,30 @@ cases:
 
       package ["nginx"] as canonical, manager: "apt"
 
-      output: [short.installed, canonical.installed]
+      output: list[list[string]] = [short.installed, canonical.installed]
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status}\\n", "nginx"]}
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
         result: {exitCode: 1, stdout: "", stderr: "dpkg-query: no packages found matching nginx\n"}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "install", "--yes", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"]}
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status}\\n", "nginx"]}
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "nginx"]}
         result: {exitCode: 1, stdout: "", stderr: "dpkg-query: no packages found matching nginx\n"}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "install", "--yes", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"]}
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: [["nginx"], ["nginx"]]
     calls:
-      - machine: local
-        operation: package
+      - operation: package
         args: {names: ["nginx"], manager: "apt"}
-      - machine: local
-        operation: package
+      - operation: package
         args: {names: ["nginx"], manager: "apt"}
 
   # S9: the fields of an output, read through the result
@@ -167,7 +165,7 @@ cases:
       exec "app-release --json" as site:
           output: json.decode[Release](result.stdout)
 
-      output: [site.version, site.output.version]
+      output: list[string] = [site.version, site.output.version]
     world:
       - machine: local
         operation: exec

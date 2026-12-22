@@ -17,7 +17,7 @@ cases:
               attempts: 3
               allowFail: true
 
-      output: [health.outcome, health.attempts, health.error.code if health.error != null else ""]
+      output: list[any] = [health.outcome, health.attempts, health.error.code if health.error != null else ""]
     secrets: {key: "PRIVATE KEY"}
     machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
     world:
@@ -69,7 +69,7 @@ cases:
               attempts: 2
               allowFail: true
 
-      output: [sent.attempts, sent.outcome]
+      output: list[any] = [sent.attempts, sent.outcome]
     world:
       - machine: local
         operation: net.upload

@@ -189,7 +189,7 @@ cases:
 
       fs.read "/etc/sudoers.d/app" as now
 
-      output: [rule.error.code, rule.changed, now.output]
+      output: list[any] = [rule.error.code, rule.changed, now.output]
     world:
       - machine: local
         operation: fs.read
@@ -368,7 +368,7 @@ cases:
 
       fs.read "/etc/ssh/sshd_config" as now
 
-      output: [sshd.error.code, sshd.changed, now.output]
+      output: list[any] = [sshd.error.code, sshd.changed, now.output]
     world:
       - machine: local
         operation: fs.read

@@ -10,7 +10,7 @@ cases:
 
       sh "make && make install"
 
-      output: [present.ok, rev.text]
+      output: list[any] = [present.ok, rev.text]
     dryRun: true
     world:
       - machine: local
