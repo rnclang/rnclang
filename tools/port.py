@@ -534,8 +534,10 @@ def edit_diagnostics(text, read):
         "# A linter reports advice with a code of the range GDX7xxx. Advice is not\n"
         "# an error: a source with advice is accepted, and a tool need not report\n"
         "# it. An advice code has the key rule, the name of its lint rule, which\n"
-        "# @nolint names (language.md, section 40.6).\n"
+        "# @nolint names (language.md, section 40.6). language.md, section 40.7,\n"
+        "# defines the rules and what their advice is about.\n"
         "\n"
+        + ADVICE_CODES +
         "GDX7016:\n"
         "  name: UnusedSuppression\n"
         "  title: An entry of @nolint matches no advice of its rule about its owner\n"
@@ -543,6 +545,113 @@ def edit_diagnostics(text, read):
         "  rule: unused-nolint\n"
     )
     return text
+
+
+# The advice codes of design/architecture.md, section 9, with the names of
+# their rules (language.md, section 40.7).
+ADVICE_CODES = """\
+GDX7001:
+  name: MissingTitle
+  title: A step that can change a machine has no title
+  at: the head of the invocation
+  rule: missing-title
+
+GDX7002:
+  name: ShellInExec
+  title: exec runs a shell with -c; sh runs a script
+  at: the head of the invocation
+  rule: shell-in-exec
+
+GDX7003:
+  name: NeedlessShell
+  title: A script of sh uses nothing of a shell; exec runs the program
+  at: the head of the invocation
+  rule: needless-shell
+
+GDX7004:
+  name: ProcessForOperation
+  title: A process does the work of an operation
+  at: the head of the invocation
+  rule: process-for-operation
+
+GDX7005:
+  name: UnusedName
+  title: A value, a result or an import is never used
+  at: >-
+    the name of the value or of the result, or the alias of the import; for
+    an import without "as", its path
+  rule: unused
+
+GDX7006:
+  name: IgnoredFailure
+  title: A step tolerates failure, and nothing reads its result
+  at: the value of allowFail
+  rule: ignored-failure
+
+GDX7007:
+  name: ExposedSecret
+  title: >-
+    expose puts a sensitive value into the arguments of a process or into a
+    script
+  at: the name expose of the call
+  rule: exposed-secret
+
+GDX7008:
+  name: UntrimmedOutput
+  title: stdout is compared with == or !=; text has no white space at its end
+  at: the first token of the operand that reads stdout
+  rule: untrimmed-stdout
+
+GDX7009:
+  name: ShortFormAvailable
+  title: >-
+    A short form is available that the formatter cannot choose: defaults
+    (S6), one item where a list is expected (S7), or a field of an output read
+    through the result (S9)
+  at: >-
+    for S6, the value of the argument in the first of the steps; for S7, the
+    opening bracket of the list; for S9, the word output
+  rule: short-form
+
+GDX7010:
+  name: ConstantGuard
+  title: A guard is a constant
+  at: the value of the guard
+  rule: constant-guard
+
+GDX7011:
+  name: TriesWithoutDelay
+  title: attempts is above 1, and the operation has no delay
+  at: the value of attempts
+  rule: attempts-without-delay
+
+GDX7012:
+  name: LocalInTargetGroup
+  title: An operation of local stands in a group that has on
+  at: the head of the invocation
+  rule: local-in-group
+
+GDX7013:
+  name: NotCamelCase
+  title: A declared name is not in camel case
+  at: the name where it is declared
+  rule: camel-case
+
+GDX7014:
+  name: Deprecated
+  title: An operation or an argument that its contract marks as deprecated
+  at: the head of the invocation; for an argument, its value
+  rule: deprecated
+
+GDX7015:
+  name: UnconditionalProcess
+  title: >-
+    A process that can change a machine has no creates, removes, when or
+    changedWhen: every run performs it and reports a change
+  at: the head of the invocation
+  rule: unconditional-process
+
+"""
 
 
 CAPABILITIES = """\
@@ -1612,23 +1721,29 @@ working directory. No path in the case can leave it.
 LINT_STAGE = """\
 ## Cases of the `lint` stage
 
-A case runs a linter on the entry file of the case. Its rules stand for
-registered lint rules: each finds advice at the positions that the case
-gives. So a case tests the lint directives of language.md, section 40.6,
-and no rule of a later part.
+A case runs a linter on the entry file of the case, with the rules that
+it names. A rule is a registered rule of language.md, section 40.7, or a
+rule of the case. A rule of the case stands for a registered rule and finds
+advice at the positions that the case gives, so that a case can test the
+lint directives of section 40.6 apart from the registered rules.
 
 | Key | Meaning |
 |---|---|
 | `name` | Unique within the file |
-| `source`, `files`, `target` | As for the check stage |
-| `rules` | The rules of the case by name. A rule has `reports`, the positions where it finds something, each `line:column` in `main.rcl`; `level`, `off`, `advice` or `error`, by default `advice`; and `needs`, `syntax` or `check`, by default `syntax` |
+| `source`, `files`, `target`, `contracts` | As for the check stage |
+| `rules` | The rules that run, by name. Each has `level`, `off`, `advice` or `error`, by default `advice`. A rule of the case also has `reports`, the positions where it finds something, each `line:column` in `main.rcl`, and `needs`, `syntax` or `check`, by default `syntax` |
 | `advice` | The advice that the linter reports, in the order of positions: `rule` and `at` |
 | `error` | The first error of the syntax or of the check, as in a check case |
 
+A registered rule that a case does not name has the level `off`, so a case
+keeps its result when more rules are registered. The rule `unused-nolint`
+is the exception: it runs in every case with its default level, unless the
+case names it.
+
 The rules of a case are registered next to the rules of
 [diagnostics.yaml](../spec/diagnostics.yaml), and their names differ from
-theirs. The advice of a rule is about the construct that starts at its
-position:
+theirs. The advice of a rule of the case is about the construct that
+starts at its position:
 
 - At the first token of an owner, after its directives and prefix
   properties: the owner as a whole.
@@ -1639,8 +1754,7 @@ position:
 
 A rule with the level `off` reports nothing, and a rule that needs the
 check reports nothing when the check fails. `advice` lists the advice of
-every level. The rule `unused-nolint` runs in every case with its default
-level.
+every level.
 """
 
 
@@ -1905,7 +2019,7 @@ def edit_conformance_readme(text, read):
         "| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |\n"
         "| `test` | The tests of selected files | The exit status and the tests that failed |\n"
         "| `doc` | The reference for the selected files | The public document or an error |\n"
-        "| `lint` | Lint directives, against rules of the case | The advice that is reported, or an error |\n",
+        "| `lint` | Lint rules and directives | The advice that is reported, or an error |\n",
     )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
     # The argument permissions of a file is mode (design/spec-review.md,
@@ -2027,12 +2141,17 @@ def edit_conformance_readme(text, read):
     stages = replace(stages, "| Checker | Syntax, Check |",
                      "| Checker | Syntax, Check |\n| Built-in test command | Test |\n"
                      "| Built-in doc command | Doc |\n| Linter | Syntax, Check, Lint |")
+    # A tool need not report advice (design/spec-review.md, finding K9).
+    stages = replace(stages, "| Engine that reads source | All |",
+                     "| Engine that reads source | All but Lint |")
     stages = replace(stages, "| Engine that reads plans | Evaluate, Run, with plans",
                      "| Engine that reads plans | Evaluate, Run, Tool, with plans")
     stages = replace(stages, "| Compilation target | Evaluate, Run: each case is compiled and the program is run",
                      "| Compilation target | Evaluate, Run, Tool: each case is compiled, and the program is run "
                      "as section \"Built programs\" says")
-    text = text.rstrip("\n") + "\n\n" + stages.rstrip("\n") + "\n"
+    text = (text.rstrip("\n") + "\n\n" + stages.rstrip("\n") + "\n\n"
+            "A tool need not report advice, the codes `RCL7xxx`. Only a linter runs\n"
+            "the lint stage.\n")
     # A step has a title, not a description (language.md, section 12.8).
     text = replace(text, "`machine` for an operation of `host`, and `description` if the case compares it.",
                    "`machine` for an operation of `host`, and `title` if the case compares it.")

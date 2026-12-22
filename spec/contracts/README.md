@@ -36,6 +36,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `arguments` | The arguments, by name |
 | `result` | The fields of the result that the operation adds to the common fields of operations.md, section 1, in their order |
 | `capabilities` | What the operation can do besides its work. See below |
+| `deprecated` | `true` if a linter advises against the operation ([language.md](../language.md), section 40.7). It changes nothing else |
 | `timeout` | The default deadline of the operation: a duration literal such as `30m`, or `none`. Without the key it is 10 minutes. `none` means that the operation has no default deadline, and only `sleep`, `prompt` and `prompt.secret` have it. The policy `timeout` of a step replaces the default ([execution.md](../execution.md), section 3.5) |
 
 ## Arguments
@@ -51,6 +52,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `sensitive` | How the argument treats a sensitive value: `accept` keeps it protected, `expose` passes it on where it can be seen, `reject` or no key accepts none |
 | `literal` | `command` reads a string literal for a `list[string]` argument as a command line. `script` reads a string literal for a `string` argument as a shell script ([language.md](../language.md), sections 12.10 and 12.11) |
 | `utf8` | `true` on a `bytes` argument also accepts a `string` and uses its UTF-8 bytes. No line feed is added |
+| `deprecated` | `true` if a linter advises against binding the argument ([language.md](../language.md), section 40.7). It changes nothing else |
 | `single` | `true` if the argument also accepts one value of the type `T` and means the list with that element ([language.md](../language.md), section 39.6). It belongs to an argument of the type `list[T]` |
 
 A value outside `enum`, `minimum`, `maximum` or `minItems` is the error `RCL4005`, at the value ([language.md](../language.md), section 12.9). For a list or a map, `sensitive` holds for every element. The keys of a map are always public.

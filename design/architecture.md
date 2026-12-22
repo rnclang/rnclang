@@ -734,7 +734,7 @@ lint:
   unused-nolint: error
 ```
 
-A rule can be `off`, `advice` (the default) or `error`. The configuration names a rule as `@nolint` does: by the name that `spec/diagnostics.yaml` gives its code. The rules of the table below get their names when their codes are registered.
+A rule can be `off`, `advice` (the default) or `error`. The configuration names a rule as `@nolint` does: by the name that `spec/diagnostics.yaml` gives its code. [language.md](../spec/language.md), section 40.7, names and defines the rules of the table below.
 
 `@nolint(rule): "reason"` before an owner keeps one rule from reporting advice about that owner, and `@nolint(rule)[path]` about one of its properties ([language.md](../spec/language.md), section 40.6). The reason is required. A comment never silences a rule, and nothing silences a rule for a line, a range or a file.
 

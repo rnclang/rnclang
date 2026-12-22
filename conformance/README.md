@@ -19,7 +19,7 @@ stages runs only their directories.
 | `tool` | The command line of a scenario | The arguments that it binds, or the exit status |
 | `test` | The tests of selected files | The exit status and the tests that failed |
 | `doc` | The reference for the selected files | The public document or an error |
-| `lint` | Lint directives, against rules of the case | The advice that is reported, or an error |
+| `lint` | Lint rules and directives | The advice that is reported, or an error |
 
 ## Files
 
@@ -438,23 +438,29 @@ as differences so that a case can check that a value stays private.
 
 ## Cases of the `lint` stage
 
-A case runs a linter on the entry file of the case. Its rules stand for
-registered lint rules: each finds advice at the positions that the case
-gives. So a case tests the lint directives of language.md, section 40.6,
-and no rule of a later part.
+A case runs a linter on the entry file of the case, with the rules that
+it names. A rule is a registered rule of language.md, section 40.7, or a
+rule of the case. A rule of the case stands for a registered rule and finds
+advice at the positions that the case gives, so that a case can test the
+lint directives of section 40.6 apart from the registered rules.
 
 | Key | Meaning |
 |---|---|
 | `name` | Unique within the file |
-| `source`, `files`, `target` | As for the check stage |
-| `rules` | The rules of the case by name. A rule has `reports`, the positions where it finds something, each `line:column` in `main.rcl`; `level`, `off`, `advice` or `error`, by default `advice`; and `needs`, `syntax` or `check`, by default `syntax` |
+| `source`, `files`, `target`, `contracts` | As for the check stage |
+| `rules` | The rules that run, by name. Each has `level`, `off`, `advice` or `error`, by default `advice`. A rule of the case also has `reports`, the positions where it finds something, each `line:column` in `main.rcl`, and `needs`, `syntax` or `check`, by default `syntax` |
 | `advice` | The advice that the linter reports, in the order of positions: `rule` and `at` |
 | `error` | The first error of the syntax or of the check, as in a check case |
 
+A registered rule that a case does not name has the level `off`, so a case
+keeps its result when more rules are registered. The rule `unused-nolint`
+is the exception: it runs in every case with its default level, unless the
+case names it.
+
 The rules of a case are registered next to the rules of
 diagnostics.yaml, and their names differ from
-theirs. The advice of a rule is about the construct that starts at its
-position:
+theirs. The advice of a rule of the case is about the construct that
+starts at its position:
 
 - At the first token of an owner, after its directives and prefix
   properties: the owner as a whole.
@@ -465,8 +471,7 @@ position:
 
 A rule with the level `off` reports nothing, and a rule that needs the
 check reports nothing when the check fails. `advice` lists the advice of
-every level. The rule `unused-nolint` runs in every case with its default
-level.
+every level.
 
 ## Which stages an implementation must pass
 
@@ -477,6 +482,9 @@ level.
 | Built-in test command | Test |
 | Built-in doc command | Doc |
 | Linter | Syntax, Check, Lint |
-| Engine that reads source | All |
+| Engine that reads source | All but Lint |
 | Engine that reads plans | Evaluate, Run, Tool, with plans from a conforming checker |
 | Compilation target | Evaluate, Run, Tool: each case is compiled, and the program is run as section "Built programs" says |
+
+A tool need not report advice, the codes `RCL7xxx`. Only a linter runs
+the lint stage.

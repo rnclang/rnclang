@@ -1,9 +1,14 @@
 # Lint directives in the check (language.md, section 40.6). The check
 # validates every directive of a kept owner against the rules of
-# diagnostics.yaml. No rule that a directive can name is registered yet, so
-# a directive here names no rule; conformance/lint registers rules for its
-# cases.
+# diagnostics.yaml (section 40.7). exec-prefer-native and the other names of
+# these cases are not registered; conformance/lint registers them as rules
+# of its cases.
 cases:
+  - name: a registered rule
+    source: |
+      @nolint(missing-title): "The command says what the step does"
+      exec "make install"
+    ok: true
   - name: a rule that is not registered
     source: |
       @nolint(exec-prefer-native): "Legacy installation procedure"
