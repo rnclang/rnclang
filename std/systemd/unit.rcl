@@ -1,0 +1,30 @@
+## Keeps a unit file of systemd (std.md, section 3.1).
+
+## The name of the unit file, such as app.service.
+primary param name: string
+
+## The content of the unit file.
+param content: string
+
+## "present": the unit file has the content. "absent": there is no unit file.
+param state: string = "present"
+
+fail "systemd.unit: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "systemd.unit: $name is not the name of a unit file, such as app.service":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[A-Za-z0-9:_.@-]+\.(service|socket|device|mount|automount|swap|target|path|timer|slice|scope)$')
+
+file "/etc/systemd/system/$name" as written:
+    when: state == "present"
+    content: content
+    mode: 0o644
+
+file "/etc/systemd/system/$name" as removed:
+    when: state == "absent"
+    state: "absent"
+
+exec ["systemctl", "daemon-reload"]:
+    when: written.changed or removed.changed

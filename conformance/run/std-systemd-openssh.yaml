@@ -1,0 +1,338 @@
+# The standard packages std/systemd and std/openssh (std.md, sections 3 and
+# 4). Each operation is one entry in calls. world answers the calls of host
+# that its module makes, also those of file.line inside openssh.authorizedKey.
+cases:
+  # 3.1. systemd.unit
+  - name: systemd.unit writes a new unit file and reloads systemd
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.unit "app.service" as unit:
+          content: "[Service]\nExecStart=/opt/app/bin/app\n"
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/systemd/system/app.service", content: "[Service]\nExecStart=/opt/app/bin/app\n", mode: 420}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.unit
+        args: {name: "app.service"}
+
+  - name: systemd.unit with an equal unit file does not reload systemd
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.unit "app.service" as unit:
+          content: "[Service]\nExecStart=/opt/app/bin/app\n"
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/systemd/system/app.service", content: "[Service]\nExecStart=/opt/app/bin/app\n", mode: 420}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: systemd.unit
+        args: {name: "app.service"}
+
+  - name: systemd.unit removes a unit file and reloads systemd
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.unit "app.service" as unit:
+          content: ""
+          state: "absent"
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/systemd/system/app.service", state: "absent"}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.unit
+        args: {name: "app.service", state: "absent"}
+
+  - name: systemd.unit with a name without a type of unit fails before it writes
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.unit "app":
+          content: "[Service]\n"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: systemd.unit
+        args: {name: "app"}
+
+  - name: systemd.unit fails when systemctl fails, after it wrote the file
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.unit "app.service":
+          content: "[Service]\nExecStart=/opt/app/bin/app\n"
+
+      message "not reached"
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/systemd/system/app.service", content: "[Service]\nExecStart=/opt/app/bin/app\n", mode: 420}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 1, stdout: "", stderr: "Failed to connect to bus"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: systemd.unit
+        args: {name: "app.service"}
+
+  # 3.2. systemd.reload
+  - name: systemd.reload runs systemctl daemon-reload
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.reload as reload
+
+      output: reload.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: null
+    calls:
+      - operation: systemd.reload
+
+  - name: systemd.reload fails when systemctl fails
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.reload
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 1, stdout: "", stderr: "Failed to connect to bus"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: systemd.reload
+
+  # 4.1. openssh.authorizedKey
+  - name: openssh.authorizedKey adds the first key of a user who has no file
+    source: |
+      import "std/openssh" as openssh
+
+      openssh.authorizedKey "alice" as authorized:
+          key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop"
+
+      output: authorized.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "alice"]}
+        result: {exitCode: 0, stdout: "alice:x:1000:1000:Alice:/home/alice:/bin/bash\n", stderr: ""}
+      - machine: local
+        operation: directory
+        args: {path: "/home/alice/.ssh", owner: "alice", group: "1000", mode: 448}
+        result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/home/alice/.ssh/authorized_keys", content: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop\n", owner: "alice", group: "1000", mode: 384}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: openssh.authorizedKey
+        args: {user: "alice"}
+
+  - name: openssh.authorizedKey adds a second key and keeps the first
+    source: |
+      import "std/openssh" as openssh
+
+      openssh.authorizedKey "alice" as authorized:
+          key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk"
+
+      output: authorized.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "alice"]}
+        result: {exitCode: 0, stdout: "alice:x:1000:1000:Alice:/home/alice:/bin/bash\n", stderr: ""}
+      - machine: local
+        operation: directory
+        args: {path: "/home/alice/.ssh", owner: "alice", group: "1000", mode: 448}
+        result: {changed: false}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: {name: "authorized_keys", path: "/home/alice/.ssh/authorized_keys", kind: "file", size: 94, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop\n"}
+      - machine: local
+        operation: file
+        args: {path: "/home/alice/.ssh/authorized_keys", content: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk\n", owner: "alice", group: "1000", mode: 384}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: openssh.authorizedKey
+        args: {user: "alice"}
+
+  - name: openssh.authorizedKey finds the key and changes nothing
+    source: |
+      import "std/openssh" as openssh
+
+      openssh.authorizedKey "alice" as authorized:
+          key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop"
+
+      output: authorized.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "alice"]}
+        result: {exitCode: 0, stdout: "alice:x:1000:1000:Alice:/home/alice:/bin/bash\n", stderr: ""}
+      - machine: local
+        operation: directory
+        args: {path: "/home/alice/.ssh", owner: "alice", group: "1000", mode: 448}
+        result: {changed: false}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: {name: "authorized_keys", path: "/home/alice/.ssh/authorized_keys", kind: "file", size: 186, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop\n"}
+      - machine: local
+        operation: file
+        args: {path: "/home/alice/.ssh/authorized_keys", content: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop\n", owner: "alice", group: "1000", mode: 384}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: openssh.authorizedKey
+        args: {user: "alice"}
+
+  - name: openssh.authorizedKey replaces the line of the key with another comment
+    source: |
+      import "std/openssh" as openssh
+
+      openssh.authorizedKey "alice" as authorized:
+          key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop"
+
+      output: authorized.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "alice"]}
+        result: {exitCode: 0, stdout: "alice:x:1000:1000:Alice:/home/alice:/bin/bash\n", stderr: ""}
+      - machine: local
+        operation: directory
+        args: {path: "/home/alice/.ssh", owner: "alice", group: "1000", mode: 448}
+        result: {changed: false}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: {name: "authorized_keys", path: "/home/alice/.ssh/authorized_keys", kind: "file", size: 184, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl old@laptop\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk\n"}
+      - machine: local
+        operation: file
+        args: {path: "/home/alice/.ssh/authorized_keys", content: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk\n", owner: "alice", group: "1000", mode: 384}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: openssh.authorizedKey
+        args: {user: "alice"}
+
+  - name: openssh.authorizedKey removes the key and keeps the other lines
+    source: |
+      import "std/openssh" as openssh
+
+      openssh.authorizedKey "alice" as authorized:
+          key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop"
+          state: "absent"
+
+      output: authorized.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "alice"]}
+        result: {exitCode: 0, stdout: "alice:x:1000:1000:Alice:/home/alice:/bin/bash\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: {name: "authorized_keys", path: "/home/alice/.ssh/authorized_keys", kind: "file", size: 186, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/home/alice/.ssh/authorized_keys"}
+        result: {output: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk\n"}
+      - machine: local
+        operation: file
+        args: {path: "/home/alice/.ssh/authorized_keys", content: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEm2jTyf3bJ5u4bOAFwqGd1ZbNqv2wXcJmSL1u9N5eHk alice@desk\n", owner: "alice", group: "1000", mode: 384}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: openssh.authorizedKey
+        args: {user: "alice", state: "absent"}
+
+  - name: openssh.authorizedKey for a user that does not exist
+    source: |
+      import "std/openssh" as openssh
+
+      openssh.authorizedKey "nobody-here":
+          key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl alice@laptop"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "nobody-here"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: openssh.authorizedKey
+        args: {user: "nobody-here"}
+
+  - name: openssh.authorizedKey with a key that is no public key line fails before the first call
+    source: |
+      import "std/openssh" as openssh
+
+      openssh.authorizedKey "alice":
+          key: "not a key"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: openssh.authorizedKey
+        args: {user: "alice", key: "not a key"}
