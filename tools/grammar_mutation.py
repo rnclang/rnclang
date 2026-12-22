@@ -35,13 +35,13 @@ where PATH lists the child indexes from the root of the production:
 
 - optionality and repetition: opt-to-required (X? to X), required-to-opt
   (X to X? in a sequence), star-to-plus, plus-to-star, star-to-opt;
-- alternatives: drop-alternative, duplicate-alternative (never for a
-  word that a minus excludes, which is no choice);
+- alternatives: drop-alternative, duplicate-alternative (never in a list
+  of words that a minus excludes, which is no choice);
 - punctuation: drop-punctuation (a mark in a sequence, such as a required
   separator), swap-punctuation (":" and "=", "(" and "[", ")" and "]",
   "," and ".");
-- contextual word exclusions: drop-word, a word removed from a list of
-  words that a class of identifiers excludes;
+- contextual word exclusions: drop-word, a word or a named list of words
+  removed from a list of words that a class of identifiers excludes;
 - CommandLine/:old-command-line, the old rule, under which a command line
   of blanks only has two readings.
 
@@ -225,8 +225,8 @@ def nodes(node, path=()):
 
 def changes(name, expression, words):
     """The mutations of one production: (operator, path, new expression).
-    An alternative in the words that a minus excludes is no choice, so it
-    is never doubled."""
+    An alternative of a list of words that a minus excludes is no choice,
+    so it is never doubled, and removing it is drop-word."""
     excluded = set()
     for path, node in nodes(expression):
         if node.kind == "minus":
@@ -252,7 +252,7 @@ def changes(name, expression, words):
         if node.kind == "literal" and node.value in SWAP and parent is not None:
             yield "swap-punctuation", path, replace(expression, path, Expr("literal", (), SWAP[node.value]))
         if parent is not None and parent.kind == "alt":
-            if name in words and node.kind == "literal":
+            if name in words:
                 yield "drop-word", path, replace(expression, path, None)
             else:
                 yield "drop-alternative", path, replace(expression, path, None)
@@ -479,8 +479,8 @@ def merge(results, shards, controls=None):
 # Self-test
 
 SMALL = ('(* scanner: EOF NL *)\n(* roots: File *)\n'
-         'File = Item* EOF\nItem = "a" Name ("," Name)* NL | "b" Other NL\nName = ID - Word\nWord = "a" | "b"\n'
-         'Other = ID - ("c" | "d")\nExpr = Name\n')
+         'File = Item* EOF\nItem = "a" Name ("," Name)* NL | "b" Other NL\nName = ID - Word\n'
+         'Word = "a" | "b" | More\nMore = "e"\nOther = ID - ("c" | "d")\nExpr = Name\n')
 
 
 def shard_result(outcomes, shard=0, shards=1):
@@ -500,11 +500,12 @@ def self_test():
         errors.append("self-test: the ids of the mutants are not stable and unique")
     expected = {"File/0:star-to-plus", "Item/0.2:star-to-opt", "Item/0.2.0.0:drop-punctuation",
                 "Item/0.2.0.0:swap-punctuation", "Item/1:drop-alternative", "Word/0:drop-word",
-                "Other/1.0:drop-alternative"}
+                "Other/1.0:drop-alternative", "Word/2:drop-word"}
     if not expected <= set(identifiers):
         errors.append(f"self-test: mutations are missing: {sorted(expected - set(identifiers))}")
-    if "Other/1.0:duplicate-alternative" in identifiers:
-        errors.append("self-test: a word that a minus excludes is doubled")
+    if {"Other/1.0:duplicate-alternative", "Word/0:duplicate-alternative", "Word/2:duplicate-alternative",
+            "Word/2:drop-alternative"} & set(identifiers):
+        errors.append("self-test: a word that a minus excludes is doubled, or dropped as an alternative")
     for mutant in found:
         changed = {name: serialize(expression) for name, expression, _, _, _ in productions(mutant["text"])}
         if changed.get(mutant["production"]) != mutant["after"]:
