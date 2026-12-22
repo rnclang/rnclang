@@ -52,6 +52,8 @@ python3 tools/grammar_exhaustive.py --self-test
 python3 tools/grammar_mutation.py --self-test
 python3 tools/grammar_conflicts.py --self-test
 python3 tools/grammar_conflicts.py
+python3 tools/grammar_study.py --self-test
+python3 tools/grammar_study.py
 python3 tools/check_cases.py
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
@@ -116,6 +118,19 @@ python3 tools/port.py --godexer ../godexer --check
   `--markdown` and `--json` write the report, which CI shows in the summary
   of its job. `--self-test` checks an ambiguous grammar, two unambiguous
   grammars with conflicts, and a grammar without one.
+- `grammar_study.py`: the fixtures of the grammar study
+  (`design/grammar-study.md`). Every fact of
+  `design/grammar-study/study.yaml` has its stated number of readings by
+  `spec/grammar.ebnf`; a fact that changes means that a conclusion of the
+  study has to be read again, and the fact is updated with the change.
+  While the grammar is the one that the study pinned, every candidate and
+  probe of the file applies to it, keeps the structure rules and gives its
+  witnesses their stated readings, and `report.md` is what the script
+  writes from `results.json`. After a change of the grammar the script
+  says that it skips the experiments. `--measure` repeats the
+  measurements at the pinned revision; the script documents its options.
+  `--self-test` checks the application of a change and the check of the
+  study file.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position. A list that a
   scenario of a run or evaluate case publishes without a written type has

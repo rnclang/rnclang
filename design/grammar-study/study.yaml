@@ -1,0 +1,1480 @@
+# The data of the grammar study (design/grammar-study.md).
+# tools/grammar_study.py reads this file and documents its keys.
+
+baselines:
+  master:
+    commit: b566a2a0b496a88601de9726062c8bb24078ed8d
+    sha256: ea59c473a2b71dfbe7532dd31774ebb11b34e644917a33e328a6ee4e1370eeb8
+  before:
+    commit: d0beee54f4acf00edbf3125ebf816c79354bbd9a
+    sha256: dee1abc0e83f7fd5e48a72be98b3bafa22a5379daf959d766c7152fb466c68bc
+
+# Sources with the number of readings that the grammar gives them.
+facts:
+  # Separators (issue 139).
+  - id: call-subtraction
+    root: Expr
+    source: f(a - b)
+    readings: 1
+  - id: call-index
+    root: Expr
+    source: f(a [i])
+    readings: 1
+  - id: call-of-call
+    root: Expr
+    source: f(a (b))
+    readings: 1
+  - id: call-named-needs-comma
+    root: Expr
+    source: 'f(a b: c)'
+    readings: 0
+  - id: line-properties-without-commas
+    source: |
+      deploy host: server release: tag
+    readings: 1
+  - id: line-properties-with-commas
+    source: |
+      deploy server, release: tag
+    readings: 1
+  - id: line-colon-after-head
+    source: |
+      exec "ls": readOnly: true
+    readings: 0
+  - id: line-two-commas
+    source: |
+      deploy host: server,, release: tag
+    readings: 0
+  - id: line-each-names-need-comma
+    source: |
+      deploy each: i item in items
+    readings: 0
+  - id: line-fields-need-comma
+    source: |
+      values: a: 1 b: 2
+    readings: 0
+  - id: record-needs-comma
+    root: Expr
+    source: '{a: 1 b: 2}'
+    readings: 0
+  # Colons and indentation (issue 141).
+  - id: typed-element
+    source: |
+      output:
+          - Server
+              host: "db"
+    readings: 1
+  - id: field-named-as-type
+    source: |
+      output:
+          - Server:
+              host: "db"
+    readings: 1
+  - id: typed-construction-without-colon
+    source: |
+      values:
+          web: Server
+              host: "web01"
+    readings: 1
+  - id: typed-construction-with-colon
+    source: |
+      values:
+          web: Server:
+              host: "web01"
+    readings: 0
+  - id: collect-without-colon
+    source: |
+      values:
+          hosts: collect
+              each: server in servers
+              item: server.host
+    readings: 1
+  - id: value-match-without-colon
+    source: |
+      values:
+          tool: match family
+              "debian": "apt-get"
+              else: "dnf"
+    readings: 1
+  - id: value-match-with-colon
+    source: |
+      values:
+          tool: match family:
+              "debian": "apt-get"
+              else: "dnf"
+    readings: 0
+  - id: step-match-with-colon
+    source: |
+      match family:
+          "debian": message "Debian"
+          else:
+              message "Other"
+    readings: 1
+  - id: step-match-without-colon
+    source: |
+      match family
+          "debian": message "Debian"
+    readings: 0
+  - id: case-line-is-an-invocation
+    source: |
+      match os:
+          "linux": deploy
+    readings: 1
+  - id: case-line-takes-no-block
+    source: |
+      match os:
+          "linux": deploy:
+              host: "web"
+    readings: 0
+  # Attachment and prefix properties (issue 124).
+  - id: directive-then-prefix
+    source: |
+      @build(os): "linux"
+      @[title]: "Build"
+      exec "make"
+    readings: 1
+  - id: prefix-then-directive
+    source: |
+      @[title]: "Build"
+      @build(os): "linux"
+      exec "make"
+    readings: 0
+  - id: prefix-before-match
+    source: |
+      @[when]: ready
+      match os:
+          "linux": deploy
+    readings: 0
+  - id: prefix-as
+    source: |
+      @[as]: job
+      exec "make"
+    readings: 0
+  - id: block-as-is-an-argument
+    source: |
+      exec "make":
+          as: job
+    readings: 1
+  - id: prefix-key-in-quotes
+    source: |
+      @[env."PATH"]: "/bin"
+      exec "make"
+    readings: 0
+  # Titles and the escape for an argument (issue 125).
+  - id: group-title-in-head
+    source: |
+      group "Deploy" as job:
+          steps:
+              exec "make"
+    readings: 1
+  - id: title-property
+    source: |
+      report "weekly", title: "Report"
+    readings: 1
+  - id: args-on-line
+    source: |
+      report "weekly", args.title: "Weekly"
+    readings: 1
+  - id: args-in-block
+    source: |
+      report "weekly":
+          args:
+              title: "Weekly"
+    readings: 1
+  - id: args-before-owner
+    source: |
+      @[args.title]: "Weekly"
+      report "weekly"
+    readings: 1
+  - id: args-in-defaults-block
+    source: |
+      defaults for report:
+          args:
+              title: "Weekly"
+    readings: 0
+  - id: args-in-defaults-line
+    source: |
+      defaults for report: args.title: "Weekly"
+    readings: 0
+  - id: value-named-as-property
+    source: |
+      values:
+          title: "Report"
+          when: true
+
+      message title, when: when
+    readings: 1
+  # Map keys (issue 126).
+  - id: computed-key
+    source: |
+      values:
+          labels: map[string]
+              key: "literal"
+              "$key": "computed"
+    readings: 1
+  - id: key-in-parentheses
+    source: |
+      values:
+          labels: map[string]
+              (key): "computed"
+    readings: 0
+  - id: quoted-key-with-punctuation
+    source: |
+      values:
+          ports:
+              "web.http: a, b": 80
+              'it''s: here': 81
+    readings: 1
+  - id: quoted-key-after-dash
+    source: |
+      output:
+          - "a: b": 1
+            other: 2
+    readings: 1
+  # The reference scanner misses rule 12 of section 33.14 for this key, and
+  # rejects the source. A compiler accepts it. See the study, section 7.
+  - id: nested-string-key-after-dash
+    source: |
+      output:
+          - "$(names["a"])": 1
+            other: 2
+    readings: 0
+  - id: qualified-head
+    source: |
+      target.exec "nginx -t"
+      web.apt.install "nginx"
+      sudo.exec "systemctl restart app"
+    readings: 1
+  - id: nested-string-with-punctuation
+    root: Expr
+    source: 'f("a: $(m["k, v"]), b", sep: ": ")'
+    readings: 1
+  # Build conditions (issue 129).
+  - id: build-expression
+    source: |
+      @build: build.os == "linux" and not (build.arch in ["arm64"])
+      exec "make"
+    readings: 1
+  - id: build-reads-no-name
+    source: |
+      @build: package == "demo"
+      exec "make"
+    readings: 0
+  - id: build-two-selectors
+    source: |
+      @build(os, arch): ["linux", "arm64"]
+      exec "make"
+    readings: 0
+  - id: unit-build-first
+    source: |
+      @unit.build(os): "linux"
+      import "./a.rcl"
+    readings: 1
+  - id: unit-build-after-import
+    source: |
+      import "./a.rcl"
+      @unit.build(os): "linux"
+    readings: 0
+  - id: unknown-directive
+    source: |
+      @deprecated: "Use install"
+      exec "make"
+    readings: 0
+  # Lint directives (issue 130).
+  - id: nolint-selector
+    source: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor path"
+      exec "make"
+    readings: 1
+  - id: nolint-before-match
+    source: |
+      @nolint(hardcoded-path): "Vendor path"
+      match os:
+          "linux": deploy
+    readings: 0
+  # Contextual words and scanner exceptions (question 4).
+  - id: bare-guard
+    source: |
+      deploy when ready
+    readings: 1
+  - id: when-call-is-the-argument
+    source: |
+      deploy when (x)
+    readings: 1
+  - id: when-index-is-the-argument
+    source: |
+      deploy when [0]
+    readings: 1
+  - id: when-minus-is-the-argument
+    source: |
+      deploy when - 1
+    readings: 1
+  - id: when-name-then-guard
+    source: |
+      deploy when when ready
+    readings: 1
+  - id: argument-named-in
+    source: |
+      deploy x in: y
+    readings: 1
+  - id: argument-named-as
+    source: |
+      deploy as: x
+    readings: 1
+  - id: call-argument-named-in
+    root: Expr
+    source: 'f(a, in: b)'
+    readings: 1
+  - id: hook-two-words
+    source: |
+      exec "make":
+          on failure:
+              message "Failed"
+          on: host
+    readings: 1
+  - id: generic-call
+    root: Expr
+    source: json.decode[map[string, list[User]?]](body)
+    readings: 1
+  - id: index-then-call
+    root: Expr
+    source: names[0](x)
+    readings: 0
+  - id: pipeline-continues
+    source: |
+      values:
+          items: listing.stdout
+              |> trim
+              |> lines
+    readings: 1
+  - id: block-literal-is-opaque
+    source: |
+      values:
+          query: |
+              select '{' from t where a = "$(" -- ] |> x: y
+    readings: 1
+  - id: dash-alone
+    source: |
+      output:
+          -
+              host: "db"
+          - host: "web"
+            port: 80
+    readings: 1
+
+candidates:
+  - id: value-forms
+    question: 1
+    title: Name each value form of a property once.
+    advice: adopt
+    search:
+      - roots: {File: 7, Expr: 4}
+      - {roots: {Prefix: 10}, as: File, after: [ID, NL, EOF]}
+    edits:
+      - old: |-
+          Each
+              = "each" ":" ID ("," ID)? "in" Expr NL
+        new: |-
+          Each
+              = "each" ":" Iteration NL
+
+          Iteration
+              = ID ("," ID)? "in" Expr
+      - old: |-
+          | "each" ":" ID ("," ID)? "in" Expr
+              | "notify" ":" (ID | "[" Names "]")
+        new: |-
+          | "each" ":" Iteration
+              | "notify" ":" Handlers
+      - old: |-
+          Notify
+              = "notify" ":" (ID | "[" Names "]") NL
+        new: |-
+          Notify
+              = "notify" ":" Handlers NL
+
+          Handlers
+              = ID
+              | "[" Names "]"
+      - old: '"@" "[" "notify" "]" ":" (ID | "[" Names "]") NL'
+        new: '"@" "[" "notify" "]" ":" Handlers NL'
+      - old: '"@" "[" "each" "]" ":" ID ("," ID)? "in" Expr NL'
+        new: '"@" "[" "each" "]" ":" Iteration NL'
+      - old: '"@" "[" "output" "]" ":" (Type "=")? Value'
+        new: '"@" "[" "output" "]" ":" TypedValue'
+      - old: |-
+          Output
+              = "output" ":" (Type "=")? Value
+              | "outputs" ":" Fields
+        new: |-
+          Output
+              = "output" ":" TypedValue
+              | "outputs" ":" Fields
+
+          TypedValue
+              = (Type "=")? Value
+      - old: |-
+          LintSelector
+              = "[" ID ("." ID)* "]"
+        new: |-
+          LintSelector
+              = "[" QName "]"
+    witnesses:
+      - source: |
+          exec "echo $name", each: j, other in others, notify: [restart, reload], when: j > 0
+        before: 1
+        after: 1
+      - source: |
+          @nolint(hardcoded-path)[env.PATH]: "Vendor path"
+          @[each]: i, name in names
+          @[notify]: [restart, reload]
+          @[output]: string = result.text
+          exec "echo $name", notify: restart
+        before: 1
+        after: 1
+        note: Every changed production, with the same reading
+
+  - id: static-string
+    question: 2
+    title: One production for a string literal that inserts no value.
+    advice: adopt
+    search:
+      - roots: {File: 7, Expr: 4}
+      - {roots: {Directive: 9}, as: File, after: [ID, NL, EOF]}
+    edits:
+      - old: '= Directive* "import" Path ("as" ID)? NL'
+        new: '= Directive* "import" StaticString ("as" ID)? NL'
+      - old: '= ID ":" ("text" | "bytes") Path NL'
+        new: '= ID ":" ("text" | "bytes") StaticString NL'
+      - old: |-
+          Path
+              = STR
+              | RAW
+        new: |-
+          StaticString
+              = STR
+              | RAW
+      - old: '= "source" ":" Path NL'
+        new: '= "source" ":" StaticString NL'
+      - old: '= "test" (STR | RAW) ":" NL IN'
+        new: '= "test" StaticString ":" NL IN'
+      - old: |-
+          = "-"? NUM
+              | STR
+              | RAW
+              | "true"
+        new: |-
+          = "-"? NUM
+              | StaticString
+              | "true"
+      - old: |-
+          BuildValues
+              = BuildString
+              | BuildList
+
+          BuildList
+              = "[" BuildString ("," BuildString)* ","? "]"
+
+          BuildString
+              = STR
+              | RAW
+        new: |-
+          BuildValues
+              = StaticString
+              | BuildList
+
+          BuildList
+              = "[" StaticString ("," StaticString)* ","? "]"
+      - old: |-
+          = "build" "." ID
+              | BuildString
+        new: |-
+          = "build" "." ID
+              | StaticString
+      - old: 'LintSelector? ":" (STR | RAW) NL'
+        new: 'LintSelector? ":" StaticString NL'
+    witnesses:
+      - source: |
+          @build(os): ["linux", 'darwin']
+          @nolint(hardcoded-path): 'Vendor path'
+          import "./a.rcl" as a
+
+          match os:
+              "linux", 'darwin': message "Unix"
+        before: 1
+        after: 1
+        note: Every changed production, with the same reading
+
+  - id: uniform-property
+    question: 1
+    title: One form `key ":" value` for every property, and the form of the value checked after the parse.
+    advice: reject
+    edits:
+      - old: '= ("on" "failure" | "always") ":" Suite'
+        new: '= ("on" "failure" | "always") ":" (Suite | Value)'
+      - old: |-
+          | (ArgKey | PartKey) ":" Value
+
+          (* Properties on the line
+        new: |-
+          | (ArgKey | PartKey) ":" (Value | Suite)
+
+          (* Properties on the line
+    witnesses:
+      - source: |
+          exec "make":
+              always:
+                  cleanup:
+                      force: true
+        before: 1
+        after: 2
+        note: The steps of a hook, or a block of fields with the key `cleanup`
+      - source: |
+          exec "make":
+              env:
+                  PATH:
+                      prefix: "/opt"
+        before: 1
+        after: 2
+        note: A block of fields, or an invocation of `PATH`
+      - source: |
+          exec "make":
+              env: i, name in names
+        before: 0
+        after: 0
+        note: The names of `each` are no value, so `each` keeps a form of its own
+
+  - id: one-part-list
+    question: 1
+    title: One list of parts for the block of an invocation and the block of a group, and the owner checked after the parse.
+    advice: reject
+    edits:
+      - old: |-
+          | "using" ":" Fields
+              | (ArgKey | PartKey) ":" Value
+        new: |-
+          | "using" ":" Fields
+              | "on" ":" Expr NL
+              | "steps" ":" Suite
+              | (ArgKey | PartKey) ":" Value
+    witnesses:
+      - source: |
+          deploy:
+              on: host
+        before: 1
+        after: 2
+        note: The argument `on`, or the session of a group
+      - source: |
+          deploy:
+              steps:
+                  build:
+                      fast: true
+        before: 1
+        after: 2
+        note: The argument `steps` with a block of fields, or the steps of a group
+
+  - id: defaults-as-fields
+    question: 1
+    title: The entries of `defaults` are a block of fields.
+    advice: reject
+    edits:
+      - old: |-
+          ":" Entries
+
+          Entries
+              = NL IN (EntryKey ":" Value)+ OUT
+              | EntryKey ":" Expr ("," EntryKey ":" Expr)* NL
+
+          EntryKey
+              = ("policy" | ArgKey) ("." ID)*
+        new: |-
+          ":" Fields
+    witnesses:
+      - source: |
+          defaults: policy.timeout: 30m
+        before: 1
+        after: 0
+        note: A block of fields on a line takes no dotted key (section 39.3)
+      - source: |
+          defaults for exec:
+              when: ready
+        before: 0
+        after: 1
+        note: A structural property that is no default is an error after the parse
+      - source: |
+          defaults for exec:
+              "workdir": "/opt"
+              env
+        before: 0
+        after: 1
+        note: A key in quotes and a field without a value are errors after the parse
+
+  - id: named-comma
+    question: 2
+    title: An optional comma before a named argument of a function call.
+    advice: reject
+    search:
+      - {roots: {Call: 8}, as: Expr}
+    edits:
+      - old: |-
+          Args
+              = Arg ("," Arg)* ","?
+
+          Arg
+              = (ID ":")? Expr
+        new: |-
+          Args
+              = Arg ("," Arg | Named)* ","?
+
+          Arg
+              = Named
+              | Expr
+
+          Named
+              = ID ":" Expr
+    witnesses:
+      - {root: Expr, source: 'f(a b: c)', before: 0, after: 1, note: 'The same tree as `f(a, b: c)`: a second spelling'}
+      - {root: Expr, source: 'f(a, b: c)', before: 1, after: 1}
+      - {root: Expr, source: 'f(a in: b)', before: 0, after: 1, note: 'Two arguments. One colon less, `f(a in b)`, is one argument'}
+      - {root: Expr, source: 'f(a in b)', before: 1, after: 1}
+      - {root: Expr, source: 'f(a - b)', before: 1, after: 1, note: Positional boundaries stay explicit}
+      - {root: Expr, source: 'f(a b)', before: 0, after: 0}
+      - {root: Expr, source: 'f(x: a y: b if c else d z: e)', before: 0, after: 1}
+
+  - id: any-comma
+    question: 2
+    title: An optional comma between all arguments of a function call.
+    advice: reject
+    edits:
+      - old: |-
+          Args
+              = Arg ("," Arg)* ","?
+        new: |-
+          Args
+              = Arg (","? Arg)* ","?
+    witnesses:
+      - {root: Expr, source: 'f(a - b)', before: 1, after: 2, note: A subtraction, or two arguments}
+      - {root: Expr, source: 'f(a [i])', before: 1, after: 2, note: 'An index, or two arguments'}
+      - {root: Expr, source: 'f(a (b))', before: 1, after: 2, note: 'A call, or two arguments'}
+
+  - id: key-comma
+    question: 2
+    title: An optional comma before every entry with a key and a colon.
+    advice: reject
+    search:
+      - {roots: {Call: 8, RecordLiteral: 8}, as: Expr}
+    edits:
+      - old: '| LineBinding ("," LineBinding)* NL'
+        new: '| LineBinding (","? LineBinding)* NL'
+      - old: '| LineField ("," LineField)* NL'
+        new: '| LineField (","? LineField)* NL'
+      - old: '| EntryKey ":" Expr ("," EntryKey ":" Expr)* NL'
+        new: '| EntryKey ":" Expr (","? EntryKey ":" Expr)* NL'
+      - old: '= "{" (RecordEntry ("," RecordEntry)* ","?)? "}"'
+        new: '= "{" (RecordEntry ("," RecordEntry | Key ":" Expr)* ","?)? "}"'
+      - old: |-
+          Args
+              = Arg ("," Arg)* ","?
+
+          Arg
+              = (ID ":")? Expr
+        new: |-
+          Args
+              = Arg ("," Arg | Named)* ","?
+
+          Arg
+              = Named
+              | Expr
+
+          Named
+              = ID ":" Expr
+    witnesses:
+      - source: |
+          values: a: 1 b: 2
+        before: 0
+        after: 1
+      - source: |
+          exec "make":
+              env: A: "1" "B": "2"
+        before: 0
+        after: 1
+      - {root: Expr, source: '{a: 1 b: 2}', before: 0, after: 1}
+      - {root: Expr, source: '{a b: 2}', before: 0, after: 1, note: 'A field without a value still needs its comma after it: `{a, b}`'}
+      - {root: Expr, source: '{a b}', before: 0, after: 0}
+      - {root: Expr, source: '{a: x and: y}', before: 0, after: 1, note: 'Two fields. `{a: x and y}` is one'}
+      - source: |
+          deploy each: i item in items
+        before: 0
+        after: 0
+        note: The names of `each` keep their comma
+
+  - id: colon-before-body
+    question: 2
+    title: A colon before every indented body of a value.
+    advice: reject
+    edits:
+      - old: '= Type NL IN (Forward | Field)+ OUT'
+        new: '= Type ":" NL IN (Forward | Field)+ OUT'
+      - old: '= "collect" NL IN CollectPart+ OUT'
+        new: '= "collect" ":" NL IN CollectPart+ OUT'
+      - old: '= "match" Expr NL IN Arm+ ElseArm? OUT'
+        new: '= "match" Expr ":" NL IN Arm+ ElseArm? OUT'
+    witnesses:
+      - source: |
+          output:
+              - Server
+                  host: "db"
+        before: 1
+        after: 0
+        note: The typed element of today
+      - source: |
+          output:
+              - Server:
+                  host: "db"
+        before: 1
+        after: 1
+        note: 'Still the field `Server`, by rule 12 of the scanner: the typed element has no spelling left'
+      - source: |
+          output:
+              - collect:
+                  each: server in servers
+                  item: server.host
+        before: 1
+        after: 1
+        note: 'A field `collect` today and after: `collect` in a list has no spelling left'
+      - source: |
+          values:
+              web: Server:
+                  host: "web01"
+        before: 0
+        after: 1
+
+  - id: one-match
+    question: 3
+    title: One production for the cases of a `match` step and of a `match` value.
+    advice: reject
+    edits:
+      - old: '= Patterns ":" (CaseBody | Header LineTail)'
+        new: '= Patterns ":" (CaseBody | Header LineTail | Value)'
+    witnesses:
+      - source: |
+          match os:
+              "linux": deploy
+        before: 1
+        after: 2
+        note: An invocation of `deploy`, or the value of the name `deploy`
+      - source: |
+          match os:
+              "linux":
+                  deploy:
+                      host: "web"
+        before: 1
+        after: 2
+        note: A step with a block, or a block of fields
+
+  - id: match-value-colon
+    question: 3
+    title: The `match` value takes the colon of the `match` step.
+    advice: reject
+    edits:
+      - old: '= "match" Expr NL IN Arm+ ElseArm? OUT'
+        new: '= "match" Expr ":" NL IN Arm+ ElseArm? OUT'
+    witnesses:
+      - source: |
+          values:
+              tool: match family
+                  "debian": "apt-get"
+                  else: "dnf"
+        before: 1
+        after: 0
+      - source: |
+          values:
+              tool: match family:
+                  "debian": "apt-get"
+                  else: "dnf"
+        before: 0
+        after: 1
+      - source: |
+          output:
+              - match family:
+                  "debian": "apt-get"
+                  else: "dnf"
+        before: 0
+        after: 1
+        note: No field starts with two words, so rule 12 of the scanner does not take the line
+
+  - id: case-invoke
+    question: 3
+    title: A case on a line holds any invocation, also one with a block.
+    advice: reject
+    edits:
+      - old: '= Patterns ":" (CaseBody | Header LineTail)'
+        new: '= Patterns ":" (CaseBody | Invoke)'
+    witnesses:
+      - source: |
+          match os:
+              "linux": deploy:
+                  host: "web"
+        before: 0
+        after: 1
+        note: A second spelling of the case below
+      - source: |
+          match os:
+              "linux":
+                  deploy:
+                      host: "web"
+        before: 1
+        after: 1
+
+  - id: no-barewhen
+    question: 4
+    title: The word `when` in the place of the token BAREWHEN.
+    advice: reject
+    edits:
+      - old: '(* scanner: NL IN OUT DASH BLOCK BAREWHEN EOF'
+        new: '(* scanner: NL IN OUT DASH BLOCK EOF'
+      - old: '| BAREWHEN Expr)?'
+        new: '| "when" Expr)?'
+    witnesses:
+      - source: |
+          deploy when (x)
+        before: 1
+        after: 2
+        note: The argument `when(x)`, or the guard `(x)`
+      - source: |
+          deploy when [0]
+        before: 1
+        after: 2
+      - source: |
+          deploy when - 1
+        before: 1
+        after: 2
+      - source: |
+          deploy when when (x)
+        before: 1
+        after: 2
+      - source: |
+          deploy when ready
+        before: 1
+        after: 1
+
+  - id: call-postfix
+    question: 4
+    title: A call as a postfix form, without the productions `Call` and `FName`.
+    advice: reject
+    edits:
+      - old: '= Atom ("." ID | "[" Expr "]")*'
+        new: '= Atom ("." ID | "[" Expr "]" | CallArgs)*'
+      - old: |-
+          = Literal
+              | Call
+              | VAR
+        new: |-
+          = Literal
+              | VAR
+      - old: |-
+          Call
+              = FName TypeArgs? CallArgs
+
+          FName
+              = VAR ("." ID)*
+
+          CallArgs
+        new: |-
+          CallArgs
+    witnesses:
+      - {root: Expr, source: 'json.decode[list[User]](body)', before: 1, after: 1, note: 'After: an index by the value `list[User]`, then a call'}
+      - {root: Expr, source: 'json.decode[map[string, int]](body)', before: 1, after: 0, note: Two type arguments are no index}
+      - {root: Expr, source: 'decode[User?](body)', before: 1, after: 0, note: A nullable type is no expression}
+      - {root: Expr, source: 'names[0](x)', before: 0, after: 1, note: A call of an element, which the language does not have}
+
+  - id: type-word
+    question: 4
+    title: '`TypeWord` lists only `collect`: the class `TID` excludes the other three words through `VarWord`.'
+    advice: adopt
+    search:
+      - roots: {File: 7, Expr: 4}
+    edits:
+      - old: |-
+          TypeWord
+              = "collect" | "missing" | "present" | "null"
+        new: |-
+          TypeWord
+              = "collect"
+    witnesses:
+      - source: |
+          values:
+              direct: proxy is null
+              known: proxy is present
+              unset: proxy is missing
+              typed: proxy is Server
+        before: 1
+        after: 1
+        note: The three predicates and a test of a type, with the same reading
+
+  - id: prefix-key
+    question: 4
+    title: The key of a prefix property is an `ArgKey`, without the class `PrefixKey`.
+    advice: adopt
+    search:
+      - {roots: {Prefix: 10}, as: File, after: [ID, NL, EOF]}
+    edits:
+      - old: '"@" "[" (PrefixKey ("." ID)*'
+        new: '"@" "[" (ArgKey ("." ID)*'
+      - old: |-
+          PrefixKey
+              = ID - (PropertyWord | "as")
+
+        new: ""
+    witnesses:
+      - source: |
+          @[as]: job
+          exec "make"
+        before: 0
+        after: 1
+        note: 'The argument `as`, as in the block and on the line. No operation has it, so the check reports it'
+      - source: |
+          exec "make":
+              as: job
+        before: 1
+        after: 1
+      - source: |
+          @[when]: ready
+          @[env.PATH]: "/bin"
+          exec "make"
+        before: 1
+        after: 1
+
+  - id: generic-directive
+    question: 5
+    title: One production for every directive, and its name, arguments, payload and owner checked after the parse.
+    advice: defer
+    edits:
+      - old: |-
+          = Directive* (Input | Secret)
+              | Build* (Params | Record | Resources | Template | TestDecl | Defaults | Handler)
+        new: |-
+          = Directive* (Input | Secret | Params | Record | Resources | Template | TestDecl | Defaults | Handler)
+      - old: '| Build* MatchStep'
+        new: '| Directive* MatchStep'
+      - old: |-
+          UnitDirective
+              = "@" "unit" "." "build" BuildCondition NL
+
+          Directive
+              = Build
+              | NoLint
+
+          Build
+              = "@" "build" BuildCondition NL
+        new: |-
+          UnitDirective
+              = "@" "unit" "." ID DirectiveTail
+
+          Directive
+              = "@" DirectiveName DirectiveTail
+
+          DirectiveTail
+              = ("(" Symbols ")")? LintSelector? ":" (BuildOr | BuildList) NL
+      - old: |-
+          BuildCondition
+              = Selector ":" BuildValues
+              | ":" BuildOr
+
+          Selector
+              = "(" ID ")"
+
+          BuildValues
+              = BuildString
+              | BuildList
+
+          BuildList
+        new: |-
+          BuildList
+      - old: |-
+          NoLint
+              = "@" "nolint" "(" Symbols ")" LintSelector? ":" (STR | RAW) NL
+
+          LintSelector
+        new: |-
+          LintSelector
+      - old: |-
+          PrefixKey
+              = ID - (PropertyWord | "as")
+        new: |-
+          PrefixKey
+              = ID - (PropertyWord | "as")
+
+          DirectiveName
+              = ID - UnitWord
+
+          UnitWord
+              = "unit"
+    witnesses:
+      - source: |
+          @deprecated: "Use install"
+          exec "make"
+        before: 0
+        after: 1
+        note: An unknown name is an error after the parse
+      - source: |
+          @build(os, arch): ["linux", "arm64"]
+          exec "make"
+        before: 0
+        after: 1
+        note: The arguments of a directive are checked after the parse
+      - source: |
+          @nolint(hardcoded-path): "Vendor path"
+          match os:
+              "linux": deploy
+        before: 0
+        after: 1
+        note: The owners of a directive are checked after the parse
+      - source: |
+          @build: package == "demo"
+          exec "make"
+        before: 0
+        after: 0
+        note: The payload stays static
+      - source: |
+          @unit.build(os): "linux"
+          @build(os): "linux"
+          import "./a.rcl"
+        before: 1
+        after: 1
+
+  - id: defaults-args
+    question: 5
+    title: An entry of `defaults` can be `args`, as a property of an invocation can.
+    advice: adopt
+    search:
+      - {roots: {Defaults: 9}, as: File, after: [EOF]}
+    edits:
+      - old: '= ("policy" | ArgKey) ("." ID)*'
+        new: '= ("policy" | "args" | ArgKey) ("." ID)*'
+    witnesses:
+      - source: |
+          defaults for report:
+              args:
+                  title: "Weekly"
+        before: 0
+        after: 1
+      - source: |
+          defaults for report: args.title: "Weekly", policy.timeout: 30s
+        before: 0
+        after: 1
+      - source: |
+          defaults for report:
+              title: "Weekly"
+        before: 0
+        after: 0
+        note: A structural property is still no entry
+
+# Later constructs, added to the grammar one at a time. They are examples
+# of the study, and no part of the language.
+probes:
+  - id: structural-workdir
+    title: A new structural property `workdir`, with the spelling of an argument that `exec` has.
+    edits:
+      - old: |-
+          | "output" | "outputs"
+
+
+          (* Lexical grammar *)
+        new: |-
+          | "output" | "outputs" | "workdir"
+
+
+          (* Lexical grammar *)
+      - old: '= ("concurrency" | "maxFailures") ":" Expr NL'
+        new: '= ("concurrency" | "maxFailures" | "workdir") ":" Expr NL'
+      - old: |-
+          | ArgKey | PartKey
+                ) ":" Expr
+        new: |-
+          | "workdir" | ArgKey | PartKey
+                ) ":" Expr
+      - old: '("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL'
+        new: '("when" | "title" | "concurrency" | "maxFailures" | "workdir") "]" ":" Expr NL'
+    before_edits:
+      - old: |-
+          | "output" | "outputs"
+
+
+          (* Lexical grammar *)
+        new: |-
+          | "output" | "outputs" | "workdir"
+
+
+          (* Lexical grammar *)
+      - old: '= ("concurrency" | "maxFailures") ":" Expr NL'
+        new: '= ("concurrency" | "maxFailures" | "workdir") ":" Expr NL'
+      - old: |-
+          | ArgKey | PartKey
+                ) ":" Expr
+        new: |-
+          | "workdir" | ArgKey | PartKey
+                ) ":" Expr
+    witnesses:
+      - source: |
+          exec "make":
+              workdir: "/opt"
+        before: 1
+        after: 1
+        note: 'One reading, but another one: the argument became the structural property'
+      - source: |
+          exec "make", args.workdir: "/opt"
+        before: 1
+        after: 1
+        note: The escape `args` still names the argument
+      - source: |
+          defaults for exec:
+              workdir: "/opt"
+        before: 1
+        after: 0
+        note: '`defaults` has no escape: the default of the argument has no spelling left'
+    before_witnesses:
+      - source: |
+          exec "make":
+              workdir: "/opt"
+        before: 1
+        after: 1
+      - source: |
+          defaults for exec:
+              workdir: "/opt"
+        before: 1
+        after: 0
+    with:
+      - value-forms
+      - static-string
+      - type-word
+      - candidate: prefix-key
+        edits:
+          - old: |-
+              | "output" | "outputs"
+
+
+              (* Lexical grammar *)
+            new: |-
+              | "output" | "outputs" | "workdir"
+
+
+              (* Lexical grammar *)
+          - old: '= ("concurrency" | "maxFailures") ":" Expr NL'
+            new: '= ("concurrency" | "maxFailures" | "workdir") ":" Expr NL'
+          - old: |-
+              | ArgKey | PartKey
+                    ) ":" Expr
+            new: |-
+              | "workdir" | ArgKey | PartKey
+                    ) ":" Expr
+          - old: '("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL'
+            new: '("when" | "title" | "concurrency" | "maxFailures" | "workdir") "]" ":" Expr NL'
+      - generic-directive
+      - candidate: defaults-args
+        witnesses:
+          - source: |
+              defaults for exec: args.workdir: "/opt"
+            after: 1
+            note: With the candidate, the default of the argument keeps a spelling
+
+  - id: header-modifier
+    title: A new modifier `unless` in the header of an invocation.
+    edits:
+      - old: '| BAREWHEN Expr)?'
+        new: '| BAREWHEN Expr | "unless" Expr)?'
+      - old: |-
+          HeaderGuard
+              = "when" Expr
+        new: |-
+          HeaderGuard
+              = ("when" | "unless") Expr
+    before_edits: same
+    witnesses:
+      - source: |
+          deploy server unless ready
+        before: 0
+        after: 1
+        note: After an argument the modifier is local
+      - source: |
+          deploy server, unless: ready
+        before: 1
+        after: 1
+        note: The argument `unless` keeps its reading
+      - source: |
+          deploy unless (x)
+        before: 1
+        after: 2
+        note: 'Directly after the head: the argument `unless(x)`, or the modifier. It needs the exception of BAREWHEN again, or a reserved word'
+    before_witnesses:
+      - source: |
+          deploy server unless ready
+        before: 0
+        after: 1
+      - source: |
+          deploy server: unless: ready
+        before: 1
+        after: 1
+      - source: |
+          deploy unless (x)
+        before: 1
+        after: 2
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+
+  - id: generic-head
+    title: Type arguments on the head of an invocation.
+    edits:
+      - old: |-
+          Head
+              = ROOT ("." ID)*
+        new: |-
+          Head
+              = ROOT ("." ID)* TypeArgs?
+    before_edits: same
+    witnesses:
+      - source: |
+          decode [Config]
+        before: 1
+        after: 2
+        note: 'A list as the argument, or type arguments: only a rule about the space, as rule 6, can decide'
+      - source: |
+          decode[Config] text
+        before: 0
+        after: 1
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+
+  - id: call-of-value
+    title: A call of a value, such as an element of a list.
+    edits:
+      - old: '= Atom ("." ID | "[" Expr "]")*'
+        new: '= Atom ("." ID | "[" Expr "]" | CallArgs)*'
+    before_edits: same
+    witnesses:
+      - {root: Expr, source: 'f[T](x)', before: 1, after: 2, note: 'A generic call, or an index and a call'}
+      - {root: Expr, source: 'handlers[0](x)', before: 0, after: 1}
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+
+  - id: word-operator
+    title: A new operator that is a word, `matches`, without a reserved word.
+    edits:
+      - old: |-
+          | "in"
+              | "not" "in"
+        new: |-
+          | "in"
+              | "not" "in"
+              | "matches"
+    before_edits: same
+    witnesses:
+      - {root: Expr, source: 'name matches pattern', before: 0, after: 1}
+      - {root: Expr, source: 'matches matches matches', before: 0, after: 1, note: The word stays a name}
+      - {root: Expr, source: 'f(a, matches: b)', before: 1, after: 1}
+      - source: |
+          deploy host: a matches: b
+        before: 1
+        after: 1
+        note: 'Two properties, as today. The token after `matches` decides'
+    before_witnesses:
+      - {root: Expr, source: 'name matches pattern', before: 0, after: 1}
+      - {root: Expr, source: 'f(a, matches: b)', before: 1, after: 1}
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+
+  - id: case-guard
+    title: A guard after the patterns of a case.
+    edits:
+      - old: |-
+          Arm
+              = Patterns ":" Value
+        new: |-
+          Arm
+              = Patterns ("when" Expr)? ":" Value
+      - old: '= Patterns ":" (CaseBody | Header LineTail)'
+        new: '= Patterns ("when" Expr)? ":" (CaseBody | Header LineTail)'
+    before_edits: same
+    witnesses:
+      - source: |
+          match os:
+              "linux" when ready: deploy when ready
+              else:
+                  message "Other"
+        before: 0
+        after: 1
+      - source: |
+          values:
+              tool: match family
+                  "debian" when modern: "apt"
+                  else: "dnf"
+        before: 0
+        after: 1
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+
+  - id: build-pair
+    title: Two selectors of a build condition.
+    edits:
+      - old: |-
+          Selector
+              = "(" ID ")"
+        new: |-
+          Selector
+              = "(" ID ("," ID)* ")"
+    witnesses:
+      - source: |
+          @build(os, arch): ["linux", "arm64"]
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - value-forms
+      - static-string
+      - type-word
+      - prefix-key
+      - defaults-args
+      - {candidate: generic-directive, edits: []}
+
+  - id: declaration-directive
+    title: A new directive of a declaration, `@deprecated`.
+    edits:
+      - old: |-
+          Directive
+              = Build
+              | NoLint
+        new: |-
+          Directive
+              = Build
+              | NoLint
+              | Deprecated
+
+          Deprecated
+              = "@" "deprecated" ":" (STR | RAW) NL
+    witnesses:
+      - source: |
+          @deprecated: "Use install"
+          param old: string
+        before: 0
+        after: 1
+    with:
+      - value-forms
+      - static-string
+      - type-word
+      - prefix-key
+      - defaults-args
+      - {candidate: generic-directive, edits: []}
+
+  - id: file-directive
+    title: A new directive of the file, `@unit.requires`.
+    edits:
+      - old: '= "@" "unit" "." "build" BuildCondition NL'
+        new: '= "@" "unit" "." ("build" BuildCondition | "requires" ":" (STR | RAW)) NL'
+    witnesses:
+      - source: |
+          @unit.requires: ">= 0.2"
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - value-forms
+      - static-string
+      - type-word
+      - prefix-key
+      - defaults-args
+      - {candidate: generic-directive, edits: []}
+
+  - id: quoted-selector
+    title: A richer static selector, with a part in quotes.
+    edits:
+      - old: |-
+          LintSelector
+              = "[" ID ("." ID)* "]"
+        new: |-
+          LintSelector
+              = "[" ID ("." (ID | STR | RAW))* "]"
+    witnesses:
+      - source: |
+          @nolint(hardcoded-path)[env."a.b"]: "Vendor path"
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - candidate: value-forms
+        edits:
+          - old: |-
+              LintSelector
+                  = "[" QName "]"
+            new: |-
+              LintSelector
+                  = "[" ID ("." (ID | STR | RAW))* "]"
+      - static-string
+      - type-word
+      - prefix-key
+      - defaults-args
+      - generic-directive
+
+  - id: hook-word
+    title: A new hook with one word, `rescue`, that is not reserved.
+    edits:
+      - old: '= ("on" "failure" | "always") ":" Suite'
+        new: '= ("on" "failure" | "always" | "rescue") ":" Suite'
+    before_edits: same
+    witnesses:
+      - source: |
+          exec "make":
+              rescue:
+                  cleanup:
+                      force: true
+        before: 1
+        after: 2
+        note: The argument `rescue` with a block of fields, or the steps of the hook
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+
+  - id: hook-on-event
+    title: A new hook with two words, `on success`.
+    edits:
+      - old: '= ("on" "failure" | "always") ":" Suite'
+        new: '= ("on" ("failure" | "success") | "always") ":" Suite'
+    before_edits: same
+    witnesses:
+      - source: |
+          exec "make":
+              on success:
+                  message "Done"
+              on: host
+        before: 0
+        after: 1
+        note: The second word decides, so the argument `on` keeps its reading and no word is reserved
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
+
+  - id: typed-literal
+    title: 'A typed record on one line, `Server {host: "db"}`.' 
+    edits:
+      - old: |-
+          | RecordLiteral
+
+          RecordLiteral
+        new: |-
+          | RecordLiteral
+              | Type RecordLiteral
+
+          RecordLiteral
+    before_edits: same
+    witnesses:
+      - {root: Expr, source: 'Server {host: "db"}', before: 0, after: 1}
+      - {root: Expr, source: 'list[Server] {host: "db"}', before: 0, after: 1}
+      - source: |
+          deploy Server {host: "db"}, release: tag
+        before: 0
+        after: 1
+      - source: |
+          deploy when {host: "db"}
+        before: 1
+        after: 2
+        note: 'The guard with a record, or the argument `when {...}`. BAREWHEN would have to look for a brace too'
+    before_witnesses:
+      - {root: Expr, source: 'Server {host: "db"}', before: 0, after: 1}
+      - source: |
+          deploy when {host: "db"}
+        before: 1
+        after: 2
+      - source: |
+          deploy Server {host: "db"}: release: tag
+        before: 0
+        after: 1
+    with: [value-forms, static-string, type-word, prefix-key, generic-directive, defaults-args]
