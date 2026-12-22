@@ -1,8 +1,9 @@
-# A program for macOS that a tool compiles from a scenario. It runs on the
-# machine where it is started.
+# macOS: what a program for macOS provides, and what a machine with macOS
+# provides to a session (README.md in this directory).
 
 profile: 1
 name: darwin
+kernel: Darwin
 
 contracts:
   core:
@@ -16,5 +17,7 @@ contracts:
     operations: [http.get, http.post, http.put, http.patch, http.delete, http.check,
                  net.download, net.upload]
 
-prelude: [facts, facts.user, package, service, service.restart, service.reload, user,
-          user.group, file.line, file.block]
+# package, service, service.restart, service.reload, user and user.group
+# work with the tools of Linux (operations.md, section 9), so a Mac does not
+# provide them.
+prelude: [facts, facts.user, file.line, file.block]

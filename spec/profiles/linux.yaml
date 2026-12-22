@@ -1,8 +1,9 @@
-# A program for Linux that a tool compiles from a scenario. It runs on the
-# machine where it is started.
+# Linux: what a program for Linux provides, and what a machine with Linux
+# provides to a session (README.md in this directory).
 
 profile: 1
 name: linux
+kernel: Linux
 
 contracts:
   core:

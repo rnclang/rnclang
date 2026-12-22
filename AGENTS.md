@@ -105,8 +105,10 @@ python3 tools/port.py --godexer ../godexer --check
   "Files").
 - `check_contracts.py`: every contract file and every profile validates
   against its JSON Schema, and names only arguments, interfaces, session
-  types and operations that exist. The example project of `project.md` and
-  the example record of `tool.md` validate against their schemas.
+  types and operations that exist. A session type names the profile of its
+  sessions with an argument that it has and profiles of `spec/profiles/`.
+  The example project of `project.md` and the example record of `tool.md`
+  validate against their schemas.
 - `port.py --check`: the files that were moved from the GDX specification are
   what the script writes. `spec/diagnostics.yaml` keeps only the codes that
   the documents name, so a document that names a code for the first time

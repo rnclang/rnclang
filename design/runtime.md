@@ -170,6 +170,7 @@ A machine runs processes and holds files. Every session type implements this, an
 | `write` | Makes a file have a content, owner, group and mode, replacing it in one step. Says whether it changed anything, and returns the warnings of section 6. Can only compare |
 | `remove`, `link` | Remove a path; make a symbolic link |
 | `name` | The name of the machine for events |
+| `kernel` | The name of the kernel of the machine, for a session type whose contract names its own profile. The engine compares it with the profile of the session at each opening (`sessions.md`, sections 1.3 and 4.2) |
 | `connect` | Opens a TCP connection from the machine to a host and a port. Gives a channel of bytes. Can be ended |
 | `settings` | Says, once for a session, which proxy the environment of the machine names and which certificates it trusts (section 6) |
 
@@ -242,6 +243,7 @@ How it is used:
 - One background thread runs a single-thread `tokio` runtime. It starts when the first SSH session opens. The engine stays blocking: a call sends a task to that thread and waits for its answer.
 - One connection for each session, one channel for each call. A server that refuses a channel because too many are open is asked again.
 - Login tries the key, then the agent, then the password, as `sessions.md` says. Nothing is asked on a terminal.
+- After the login, the session runs `uname -s` once through its channel, before any call of a scenario, and gives the output as `kernel`. The engine compares it with the name that the program holds for the profile of the session, and fails the opening with `RCL5307` if they differ. The checker puts that name into the plan with the session: the runtime has no table of profiles. `sudo` and `local` implement no `kernel`: a `sudo` session has the machine of its `via`, and a program runs on its build target.
 - A connection is opened with up to three tries, with waits of one and three seconds. Only a machine that cannot be reached leads to a further try: a failure before the login changed nothing, so the try is always safe. A refused key or login is never tried again. There is no setting for this; the record `reconnect` of GDX is gone. Each try has the limit `connectTimeout`, 30 seconds.
 - A failure to connect says which kind it is: the name does not resolve, the machine refuses, it does not answer, the login is refused, or the key of the machine is not the expected one. For a key that differs, the message shows both fingerprints and the line of the file of known hosts.
 - The key of the machine is always verified, against `hostKey` or against the file of known hosts. The runtime reads and writes that file itself, in the format of OpenSSH. Writes are done one after the other inside the program, and under a lock on the file between programs: with many hosts, first contacts add keys at the same moment.

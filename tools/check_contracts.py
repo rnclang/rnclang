@@ -12,8 +12,13 @@ relationships across the document.
   implements the interface, and "implements" names interfaces of the file
   or of the contract core, which every other contract can use;
 - the "receiver" of a command names an interface of the file or of core;
+- "profile" of a session type names an argument of the type: a session for
+  the form "session", and for the form "argument" a string with a default
+  and an enum whose values are names of profiles of spec/profiles
+  (contracts/README.md, section "The profile of a session type");
 - a profile names only contracts, session types and operations that exist,
-  among those of the specification and those of its own case;
+  among those of the specification and those of its own case; a profile of
+  "profiles" of a check case has the name of its key;
 - a signature of a function names each argument and type parameter once,
   only its last argument is variadic, and every code of its errors is in
   spec/diagnostics.yaml;
@@ -118,6 +123,37 @@ def contract_errors(contract, core=()):
         default = body.get("default")
         if default is not None and name not in sessions.get(default, {}).get("implements", []):
             errors.append(f"interface {name}: the default {default} is no session type that implements it")
+    return errors
+
+
+SESSION_TYPE = re.compile(r"^session\[[A-Za-z_][A-Za-z0-9_]*\]$")
+
+
+def session_profile_errors(contract, profiles):
+    """The errors of the key "profile" of the session types of a contract.
+    profiles holds the names of the profiles of the specification."""
+    errors = []
+    for name, body in contract.get("sessions", {}).items():
+        source = body.get("profile")
+        if not isinstance(source, dict):
+            continue
+        arguments = body.get("arguments", {})
+        (form, argument), = source.items()
+        declared = arguments.get(argument)
+        if declared is None:
+            errors.append(f"session {name}: profile names no argument {argument}")
+        elif form == "session":
+            if not SESSION_TYPE.fullmatch(str(declared.get("type"))):
+                errors.append(f"session {name}: the argument {argument} of profile is no session")
+        else:
+            values = declared.get("enum")
+            if declared.get("type") != "string" or not values or declared.get("default") not in values:
+                errors.append(f"session {name}: the argument {argument} of profile must be a string "
+                              "with an enum and a default among its values")
+                continue
+            for value in values:
+                if value not in profiles:
+                    errors.append(f"session {name}: {argument} names {value}, which is no profile of spec/profiles")
     return errors
 
 
@@ -303,10 +339,11 @@ def single(root, path, errors):
     return documents[0]
 
 
-def checked_contract(validator, contract, codes, core=()):
+def checked_contract(validator, contract, codes, core=(), profiles=()):
     """The errors of one contract document."""
     return (schema_errors(validator, contract)
-            or contract_errors(contract, core) + function_errors(contract, codes))
+            or contract_errors(contract, core) + session_profile_errors(contract, profiles)
+            + function_errors(contract, codes))
 
 
 def manifests(root, errors):
@@ -523,6 +560,16 @@ def main():
     errors = []
     count = 0
 
+    # The profiles of the specification, by name. A session type names one
+    # of them (contracts/README.md).
+    named = {}
+    for path in sorted((root / "spec/profiles").glob("*.yaml")):
+        profile = single(root, path, errors)
+        if isinstance(profile, dict):
+            named[profile.get("name")] = path.relative_to(root)
+            if profile.get("name") != path.stem:
+                errors.append(f"{path.relative_to(root)}: the name of the profile is not the name of its file")
+
     # A session type of any contract can implement an interface of core.
     documents = load(root / "spec/contracts/core.yaml")
     core = set(documents[0].get("interfaces", {})) if len(documents) == 1 and isinstance(documents[0], dict) else set()
@@ -533,7 +580,7 @@ def main():
         contract = single(root, path, errors)
         if contract is None:
             continue
-        found = checked_contract(contract_validator, contract, codes, core)
+        found = checked_contract(contract_validator, contract, codes, core, named)
         if not found:
             contracts[contract["name"]] = contract
         errors += [f"{relative}: {error}" for error in found]
@@ -542,13 +589,13 @@ def main():
     # those of its own case, which no other case sees.
     profiles = []
     for path in sorted((root / "spec/profiles").glob("*.yaml")):
-        profile = single(root, path, errors)
+        profile = single(root, path, [])
         if profile is not None:
             profiles.append((path.relative_to(root), profile, contracts))
     for path in sorted((root / "conformance/check").glob("*.yaml")):
         cases = single(root, path, errors)
         for case in (cases or {}).get("cases", []):
-            if "profile" not in case and "contracts" not in case:
+            if "profile" not in case and "profiles" not in case and "contracts" not in case:
                 continue
             label = f"{path.relative_to(root)} ({case.get('name')})"
             scope = dict(contracts)
@@ -558,12 +605,25 @@ def main():
                 local = []
             for number, contract in enumerate(local, 1):
                 count += 1
-                found = checked_contract(contract_validator, contract, codes, core)
+                found = checked_contract(contract_validator, contract, codes, core, named)
                 if not found:
                     scope[contract["name"]] = contract
                 errors += [f"{label}: contract {number}: {error}" for error in found]
             if "profile" in case:
                 profiles.append((label, case["profile"], scope))
+            # The profiles of a case by name (conformance/README.md). A name
+            # that the case does not give has the profile of the
+            # specification, so a session of the case can name it.
+            by_name = case.get("profiles", {})
+            if not isinstance(by_name, dict):
+                errors.append(f"{label}: profiles must be a mapping from names to profiles")
+                by_name = {}
+            for name, profile in by_name.items():
+                profiles.append((f"{label}, profile {name}", profile, scope))
+                if isinstance(profile, dict) and profile.get("name") != name:
+                    errors.append(f"{label}, profile {name}: the name of the profile is not its key")
+            if "os" in case and case["os"] not in set(by_name) | set(named):
+                errors.append(f"{label}: os names no profile of the case or of the specification")
     validators = project_validators(root)
     std_validator = validators["package.yaml"]
     for stage in ("check", "run"):

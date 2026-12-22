@@ -166,7 +166,7 @@ The first version of this design interpreted the plan in the process of `runcil`
 
 ### 3.1. What happens
 
-1. Load the project, parse and check, with the profile of the host target. An error ends here, with the exit status 3. This happens on every run and takes milliseconds.
+1. Load the project, parse and check, with the profile of the host target for the program and the profile of each session for its steps ([profiles/README.md](../spec/profiles/README.md)). An error ends here, with the exit status 3. This happens on every run and takes milliseconds.
 2. Write the IR of the scenario for the host target, in memory, and compute the cache key (section 3.2).
 3. If the cache holds the program for the key, go to step 5.
 4. Build: `llvm-as`, then `lld`, with the function that `runcil build` calls, in the link mode `objects` (section 4.3). Put the program into the cache.
@@ -307,7 +307,7 @@ runcil build [-o file] [--target os/arch] [--emit kind] [--link mode] [--lang na
 
 The steps:
 
-1. Load the project, parse, select the source for the target and check. Selection removes what `@build` and `@unit.build` exclude before names are resolved ([language.md](../spec/language.md), chapter 40), so neither the plan nor the program holds a condition. The profile of the target is an input of the check, so a scenario that uses something the target lacks fails here with `RCL2104`.
+1. Load the project, parse, select the source for the target and check. Selection removes what `@build` and `@unit.build` exclude before names are resolved ([language.md](../spec/language.md), chapter 40), so neither the plan nor the program holds a condition. The profile of the target is an input of the check, so a scenario that uses something the target lacks fails here with `RCL2104`. The target is the system of the program only: a session has a profile of its own, `linux` for `ssh` unless the session names another, and its steps are checked with that one ([sessions.md](../spec/sessions.md), section 1.3).
 2. `rcl-llvm` writes `scenario.ll`. It starts with the triple and the data layout of the target, which the pack gives, and with the declarations of the runtime functions, which the pack gives as `abi.ll`.
 3. `llvm-as` turns the text into bitcode.
 4. `lld` links `scenario.bc`, the runtime and the native parts of the pack. In the mode `merged` the runtime is `rt.bc`, and the link optimizes the two as one module. In the mode `objects` it is `rt.a`. Everything that the scenario does not reach is removed in both.

@@ -878,7 +878,7 @@ The calls of `host`, in this order:
 
 | Field | Value |
 |---|---|
-| `kernel` | The name of the kernel, for example `Linux` |
+| `kernel` | The name of the kernel, for example `Linux`. An `ssh` session compares the same name with its profile when it opens ([sessions.md](sessions.md), section 4.2) |
 | `hostname` | The name of the node |
 | `machine` | The type of the machine, for example `x86_64` |
 | `arch` | `amd64` for the type `x86_64`, `arm64` for `aarch64`; otherwise the type of the machine |
@@ -926,6 +926,8 @@ A `text` of the first call that is not a decimal number is the error `RCL4006`.
 # 9. State operations
 
 `package`, `service`, `service.restart`, `service.reload`, `user` and `user.group` make a machine have a state: packages are installed, a service runs, a user exists. They are operations of the prelude that are modules in `std/prelude` (language.md, section 13.16). Each works through calls of `host`, on the machine of its session.
+
+They work with the tools of Linux, so only the profile `linux` lists them (profiles/README.md). On a session with another profile, such as the target of the entry scenario in a program for macOS, the check reports `RCL2104` at the invocation ([sessions.md](sessions.md), section 1.3).
 
 ## 9.1. Rules for all of them
 

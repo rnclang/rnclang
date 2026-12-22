@@ -33,7 +33,7 @@ plan  ------------------------- the boundary -------------------------
 | Layer | Depends on a target | Holds |
 |---|---|---|
 | Lexer, parser, formatter | No | Text, tokens, the tree |
-| Checker | Only through the profile, which is data: what the target provides | Names, types, presence, sensitivity, short forms, constant folding |
+| Checker | Only through the profiles, which are data: what the system of the program and the system of each session provide | Names, types, presence, sensitivity, short forms, constant folding |
 | Plan | No | Section 3 |
 | Backend | Yes | The mapping of the plan to code and to calls of one runtime |
 | Runtime | Yes | The services of section 4, in one programming language |
@@ -146,7 +146,7 @@ A runtime that takes part in the conformance tests has one more session provider
 
 | The program sends | The harness answers |
 |---|---|
-| `open`, with the session type, its settings and the machine it works through | Success, or a failure with a code |
+| `open`, with the session type, its settings and the machine it works through | Success, with the kernel that an `ssh` machine reports, or a failure with a code |
 | `call`, with the machine, the operation of `host` and its arguments | The result fields, or a failure, and the duration on the clock of the case |
 | `close` | |
 | `sleep`, with a duration | The harness moves the clock of the case. It also answers with a cancellation when the case cancels at that time |
@@ -205,7 +205,7 @@ Each of these is a rule for the issues of phase 1. [plan.md](plan.md) repeats th
 | B5 | Every fact about an operation that the engine needs is in its contract file: `changed` after a success, safe to repeat, what a dry run does. The engine has no list of operation names | The contracts, the engine |
 | B6 | The checker removes every short form. A backend never sees one | `rcl-check` |
 | B7 | The composed operations are Runcil modules in `std/`. The runtime has none of them in Rust, unless a measured need arises | `std/`, the runtime |
-| B8 | The profile of a target is a data file. The checker has no target names in its code | `rcl-check` |
+| B8 | A profile is a data file. The checker has no name of a system in its code: it takes the profile of the program by the build target, and the profile of a session by the key `profile` of the contract of its type | `rcl-check` |
 | B9 | The built form of a scenario is tested through the protocol of section 4.1, not through a Rust interface | The harness, the runtime |
 | B10 | A document of the specification names no symbol of the Rust runtime. What a runtime provides is written in terms of the language | The specification |
 | B11 | The command line of a scenario, the sources of secrets and the exit statuses are specified in `tool.md` and tested by cases, so that a program in any language behaves the same | The specification, the runtime |

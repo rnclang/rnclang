@@ -77,8 +77,21 @@ A value outside `enum`, `minimum`, `maximum` or `minItems` is the error `RCL4005
 | `interfaces.<name>.commands` | The operations of the interface. They have the form of an operation without `receiver` |
 | `interfaces.<name>.default` | The session type of the target when nothing else sets it. It needs no arguments |
 | `sessions.<name>.implements` | The interfaces that the session type implements. It provides their operations |
+| `sessions.<name>.profile` | Required. Where a session of this type gets its profile. See below |
 | `sessions.<name>.arguments` | The arguments of a session of this type, with the keys of the arguments of an operation |
 | `sessions.<name>.capabilities` | What a session of this type can do. See below |
+
+### The profile of a session type
+
+Every session has a profile, which says what the system of its machine provides ([sessions.md](../sessions.md), section 1.3; [profiles/README.md](../profiles/README.md)). A session type says with `profile` where the profile of its sessions comes from. The key has one of three forms:
+
+| `profile` | A session of the type has | Of the prelude |
+|---|---|---|
+| `build` | The profile of the program: that of its build target. The session works on the machine of the program | `local` |
+| `{session: a}` | The profile of the session that its argument `a` holds. `a` is an argument of the session type whose type is a session. The session works through that session, on its machine. Without the argument it works through the target, and has its profile | `sudo`, with `via` |
+| `{argument: a}` | The profile that its argument `a` names. `a` is a `string` argument of the session type with a `default` and an `enum`, and each value of the `enum` is the `name` of a profile. A scenario gives it as a constant expression. The session reaches a machine of its own | `ssh`, with `os` |
+
+A session type of the third form supplies two things. Its contract names the profiles that it can reach, so that the check knows the profile of every session before the run. And each time it opens a session, it reports the name of the kernel of its machine, which the engine compares with the key `kernel` of the profile (sessions.md, section 4.2). A session type of a later part or of a package brings a machine of another kind in this way: it implements `host`, or an interface of its own, and names its profiles.
 
 ## Types
 

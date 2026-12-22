@@ -8,7 +8,9 @@ are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
 For a run case it also checks the status, the keys of the entries of
 "world" and "calls", and the form of "options", "events", "terminal" and
-"inventory". For a tool case it checks the form of "argv", "argsFile",
+"inventory", and the "kernel" of a scripted machine. A check case with
+"profiles" has a target and no "profile", and only such a case has "os". For
+a tool case it checks the form of "argv", "argsFile",
 "inventory", "args" and "status". The files of std/ of a check or run case have paths of a
 package below std/, and an error in one of them names it. In a run or evaluate
 case, a list that a scenario publishes as its output without a written type has
@@ -38,7 +40,9 @@ STAGES = {
         "error": {"code", "at"},
     },
     "check": {
-        "case": {"name", "source", "files", "std", "contracts", "profile", "target", "ok", "error"},
+        "case": {
+            "name", "source", "files", "std", "contracts", "profile", "profiles", "os", "target", "ok", "error",
+        },
         "error": {"code", "at", "file"},
     },
     "evaluate": {
@@ -83,7 +87,7 @@ DRY_RUN_CALL = {"state", "changed", "diff", "diffs", "failure", "at", "handler"}
 STATUS = {"success", "failed", "refused"}
 # The keys of the description of a scripted machine, and its session types
 # (spec/sessions.md, section 9).
-MACHINE = {"type", "settings", "via", "open", "boots"}
+MACHINE = {"type", "settings", "via", "open", "boots", "kernel"}
 MACHINE_TYPES = {"ssh", "sudo"}
 
 # The build targets of spec/language.md, section 40.3.
@@ -113,6 +117,27 @@ LEVELS = {"off", "advice", "error"}
 NEEDS = {"syntax", "check"}
 # The rules of spec/diagnostics.yaml, set by main.
 REGISTERED = set()
+
+
+def profiles_errors(case):
+    """Return the errors of the keys "profiles" and "os" of a check case
+    (conformance/README.md): a case with profiles by name has a target and
+    no single profile, and only such a case names the profile of the target
+    of its entry file."""
+    errors = []
+    if "profiles" in case:
+        if not isinstance(case["profiles"], dict):
+            errors.append("profiles must be a mapping from names to profiles")
+        if "target" not in case:
+            errors.append("a case with profiles has a target")
+        if "profile" in case:
+            errors.append("a case has profile or profiles, not both")
+    if "os" in case:
+        if not isinstance(case["os"], str):
+            errors.append("os must be the name of a profile")
+        if "profiles" not in case:
+            errors.append("a case with os has profiles")
+    return errors
 
 
 def in_source(text, at):
@@ -332,6 +357,10 @@ def machine_errors(machines, codes):
             if not isinstance(entry, dict) or entry.keys() - {"failure"} or (
                     "failure" in entry and (not isinstance(failure, dict) or failure.get("code") not in codes)):
                 errors.append(f"{where}, try {number}: an empty mapping, or a failure with a code, is expected")
+        # Only an ssh machine reports a kernel (spec/sessions.md, section 9).
+        if "kernel" in machine and (machine.get("type") != "ssh" or not isinstance(machine["kernel"], str)
+                                    or not machine["kernel"]):
+            errors.append(f"{where}: kernel is a text, and only an ssh machine has one")
         boots = machine.get("boots", [])
         if (not isinstance(boots, list) or not all(isinstance(b, str) and b for b in boots)
                 or len(set(boots)) != len(boots)):
@@ -599,6 +628,8 @@ def check_case(stage, case, codes):
         errors.extend(std_errors(case))
     if stage in ("check", "evaluate", "run", "lint"):
         errors.extend(target_errors(case))
+    if stage == "check":
+        errors.extend(profiles_errors(case))
     if stage == "lint":
         errors.extend(check_lint(case))
     error = case.get("error")

@@ -16,9 +16,9 @@ In the forms below, `tool` stands for the name of the command of a tool, `scenar
 
 ```text
 tool run [options of run] scenario.rcl [arguments of the scenario]
-tool check [--target=os/arch] path...
-tool test [--target=os/arch] [path...]
-tool doc [--format md|json|html] [--show-defaults] [-o path] [--target=os/arch] [project options] [path...]
+tool check [--target=os/arch] [--os=name] path...
+tool test [--target=os/arch] [--os=name] [path...]
+tool doc [--format md|json|html] [--show-defaults] [-o path] [--target=os/arch] [--os=name] [project options] [path...]
 tool fmt path...
 tool fmt --check path...
 tool fmt --diff path...
@@ -33,7 +33,7 @@ A tool can have more commands and more options. This document does not define th
 
 ### run
 
-`run` checks the scenario, builds it into a program for the machine that runs the tool, and executes the program with the arguments after the path. The build target is that machine (section "The build target"), and the check uses its profile ([profiles/README.md](profiles/README.md)). The program runs on that machine, and its exit status is the exit status of `run`.
+`run` checks the scenario, builds it into a program for the machine that runs the tool, and executes the program with the arguments after the path. The build target is that machine (section "The build target"). The check uses its profile for the program and the profile of each session for the steps on that session ([profiles/README.md](profiles/README.md)). The program runs on that machine, and its exit status is the exit status of `run`.
 
 - A scenario with an error of syntax or of the check is not built. The tool reports the errors and ends with the status 3.
 - Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
@@ -48,7 +48,7 @@ A program that a tool builds from a scenario accepts the arguments that `run` ac
 `check` checks each file that a path names, as the entry file of a scenario, with the files that it imports. A path is a file or a directory. A directory means every file with the extension `.rcl` below it. A path that does not exist is an error of the command line.
 
 - It reports the diagnostics of syntax and of the check on standard error, each with its code and its position as `file:line:column`. It writes nothing to standard output.
-- It uses a build target and its profile (section "The build target").
+- It uses a build target, its profile for the program, and the profile of each session for the steps on that session (section "The build target").
 - It reports errors only. Advice, the codes `RCL7xxx`, is for a linter.
 
 The exit status is 0 if no file has an error, and 3 if one has. With several files, the exit status is the greatest status that one of them gives.
@@ -159,7 +159,7 @@ The options belong to every command that loads a scenario: `run` and `check`.
 
 ## The build target
 
-A program is built for one build target: an operating system and an architecture ([language.md](language.md#403-the-build-target), section 40.3). The target selects the source through `@build` and `@unit.build`, and the check uses the profile of its operating system ([profiles/README.md](profiles/README.md)).
+A program is built for one build target: an operating system and an architecture ([language.md](language.md#403-the-build-target), section 40.3). The target selects the source through `@build` and `@unit.build`, and the program has the profile of its operating system ([profiles/README.md](profiles/README.md)).
 
 - `run` builds a program for the machine that runs the tool. Its target is the operating system and the architecture of that machine, and `run` has no option for another one.
 - `check`, `test` and `doc` take the same target, unless `--target=os/arch` names another, as in `--target=linux/arm64`. A value of another form, or with an operating system or an architecture that section 40.3 does not list, is an error of the command line.
@@ -169,6 +169,15 @@ A program is built for one build target: an operating system and an architecture
 The target is decided before the first file is read, and every stage of a command uses it. Selection happens before the check, as language.md, section 40.5, says. Apart from its syntax and its conditions, a removed owner plays no part in a diagnostic, a test, a document or a program: `doc` lists no parameter that the target removes, and `test` runs no test that it removes.
 
 A file that a directory selects and that the target excludes by `@unit.build` is left out, as if it were not there. A file that a path names directly and that the target excludes is the error `RCL2108`, as an excluded entry file of `run` is. A selection of `doc` whose files are all left out is empty.
+
+### The profile of a session
+
+The build target is the system of the program. It is not the system of the machines that the scenario works on: every session has a profile of its own, and the check uses it for the steps on that session ([sessions.md](sessions.md), section 1.3). A session of the type `local` has the profile of the program, an `ssh` session has `linux` unless its setting `os` names another profile, and a `sudo` session has the profile of the session that it works through.
+
+- The target of an entry file is a session of the type `local`. `run`, `check`, `test` and `doc` therefore check the steps of an entry file that have no session with the profile of the program.
+- A run over an inventory through the wrapper gives the entry scenario the session of a host as its target. `run` then checks those steps with the profile of the hosts: `linux`, or the one that `--os` of [inventory.md](inventory.md), section 6, names.
+- `check`, `test` and `doc` take `--os=name` to make the same check without a run: the target of each entry file then has the profile `name`, `linux` or `darwin`, in the place of the profile of the program. So `tool check --os=linux site.rcl` on a Mac checks `site.rcl` as a run over an inventory of Linux hosts does.
+- `--os` changes neither the build target nor the selection of source. `--target` changes the profile of the program and of its `local` sessions only: an `ssh` session keeps `linux`, or the profile that its setting `os` names. A value of `--os` that names no profile is an error of the command line.
 
 ## The command line of a scenario
 

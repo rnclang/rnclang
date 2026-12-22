@@ -243,7 +243,7 @@ The hooks follow section 5.1: `always` is gone through after a step that was lef
 - The secrets are obtained as for a run. The probes need them, for example to log in.
 - A session is opened when an operation that the dry run performs needs it, in full or in its form for a dry run. An operation that is left out does not open its session.
 - A session is closed as in a run.
-- `sudo` and `ssh` work as in a run. A probe through a `sudo` session runs as the other user.
+- `sudo` and `ssh` work as in a run. A probe through a `sudo` session runs as the other user. An `ssh` session that opens verifies the system of its machine ([sessions.md](sessions.md), section 4.2); a session that no operation of the dry run opens is not verified.
 - A session that cannot be opened fails the operation that needed it. Section 6 says what follows.
 
 ---

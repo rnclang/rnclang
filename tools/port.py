@@ -544,9 +544,19 @@ def edit_diagnostics(text, read):
         "  title: The entry scenario has a second parameter of the type Inventory\n"
         "  at: the name of the second parameter\n",
     )
+    # A session has the profile of the system of its machine (sessions.md,
+    # section 1.3).
+    text = replace(
+        text,
+        "    The engine or the compilation target does not provide an operation, a\n"
+        "    session type or a feature that the scenario uses\n",
+        "    The engine, the compilation target or the system of a session does not\n"
+        "    provide an operation, a session type or a feature that the scenario uses\n",
+    )
     # A machine that does not forward a connection (design/runtime.md,
     # section 4.4). A server has no key that is trusted: sftp is gone
-    # (network.md, section 4.1).
+    # (network.md, section 4.1). A machine of another system than the
+    # profile of its session (sessions.md, section 4.2).
     text = replace(text, "  title: The certificate or the key of a server is not trusted\n",
                    "  title: The certificate of a server is not trusted\n")
     text = replace(
@@ -559,6 +569,13 @@ def edit_diagnostics(text, read):
         "RCL5306:\n"
         "  name: ForwardingRefused\n"
         "  title: The machine does not allow a connection through its session\n"
+        "  at: the operation\n"
+        "\n"
+        "RCL5307:\n"
+        "  name: SystemMismatch\n"
+        "  title: >-\n"
+        "    The machine of a session has another operating system than the profile of\n"
+        "    the session\n"
         "  at: the operation\n",
     )
     # validate of file (design/spec-review.md, section 5.7).
@@ -1366,6 +1383,8 @@ STATE_INTRO = """\
 
 `package`, `service`, `service.restart`, `service.reload`, `user` and `user.group` make a machine have a state: packages are installed, a service runs, a user exists. They are operations of the prelude that are modules in `std/prelude` (gdx.md, section 13.16). Each works through calls of `host`, on the machine of its session.
 
+They work with the tools of Linux, so only the profile `linux` lists them (profiles/README.md). On a session with another profile, such as the target of the entry scenario in a program for macOS, the check reports `GDX2104` at the invocation ([sessions.md](sessions.md), section 1.3).
+
 """
 
 STATE_CALLS = """\
@@ -1862,6 +1881,11 @@ def edit_operations(text, read):
     text = replace(text, "another session type names its own.",
                    "another session type names its own. [sessions.md](sessions.md), section 5, says what "
                    "such a session type takes care of.")
+    # An ssh session compares the kernel with its profile (sessions.md,
+    # section 4.2).
+    states = replace(states, "| `kernel` | The name of the kernel, for example `Linux` |",
+                     "| `kernel` | The name of the kernel, for example `Linux`. An `ssh` session compares the "
+                     "same name with its profile when it opens ([sessions.md](sessions.md), section 4.2) |")
     return text.rstrip("\n") + "\n\n---\n\n" + states
 
 
@@ -1904,6 +1928,7 @@ These failures are never tried again:
 - `GDX5007`, a system that the operation does not support.
 - A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
 - `RCL5306`, a machine that does not allow a connection through its session ([network.md](network.md), section 3).
+- `RCL5307`, a machine with another system than the profile of its session ([sessions.md](sessions.md), section 4.2).
 - `GDX5502`, a server that is not trusted, and `GDX5506`, fetched content that does not have the digest of `sha256` ([network.md](network.md), section 9.2).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 
@@ -2522,7 +2547,7 @@ request has one answer.
 
 | Request | Fields | Answer |
 |---|---|---|
-| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; and for a try that fails, `failure` with `code`, and `message` if the case gives one |
+| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; for an `ssh` machine whose try succeeds, `kernel`, the name of the kernel that the machine reports; and for a try that fails, `failure` with `code`, and `message` if the case gives one |
 | `call` | `machine`, the name of the machine; `operation`; `args`, the arguments of the operation, a secret with its real value | `result`, `failure` and `duration` of the entry of `world` that answers the call, those that the entry has |
 | `close` | `machine` | An empty object |
 | `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
@@ -2533,6 +2558,10 @@ The harness answers a `call` with the entry of `world` that the rules of the
 run stage choose, and an `open` by the description of the machine
 (sessions.md, section 9). A call that no entry answers, and a session that
 fits no machine, fail the case. The harness then ends the program.
+
+The program compares `kernel` of an answer with the profile of the session
+(sessions.md, section 4.2). If they differ, the try failed with `RCL5307`:
+the session is not open, and the program sends no `close` for it.
 
 ### The clock
 
@@ -2745,7 +2774,9 @@ def edit_conformance_readme(text, read):
         "| `files` | Instead of `source`: the texts of several files by their names. The entry is `main.gdx` |\n",
         "| `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.gdx` |\n"
         "| `contracts` | Contract documents in addition to those of the specification |\n"
-        "| `profile` | A profile, for a case about `GDX2104`. Without it, the profile of the target |\n"
+        "| `profile` | A profile, for a case about `GDX2104`. It is the profile of the program and of every session. Without it and without `profiles`, each of them has a profile that provides everything ([profiles/README.md](../spec/profiles/README.md)) |\n"
+        "| `profiles` | Profiles by their names, for a case about the profile of a session ([sessions.md](../spec/sessions.md), section 1.3). The program has the profile with the name of `os` of `target`, and a session the profile that its setting `os` names. A name that the key does not give has the profile of the specification. A case with `profiles` has `target` and no `profile` |\n"
+        "| `os` | The profile of the target of the entry file, by its name, as `--os` of `check` gives it ([tool.md](../spec/tool.md), section \"The build target\"). Without it, the profile of the program. A case with `os` has `profiles` |\n"
         "| `target` | The build target: a mapping with `os` and `arch` ([language.md](../spec/language.md), section 40.3). A case that uses `@build` or `@unit.build` has one. A case without it has the same result for every target |\n"
         "| `std` | Files of standard packages for the case, by their paths below `std/`, such as `fixture/package.yaml`. They are files of `std/` ([language.md](../spec/language.md), section 13.16) and stand beside the packages of the specification, under a name that the specification does not use. An error in such a file has `file` with the path below the root, such as `std/fixture/check.gdx` |\n",
     )
@@ -3116,6 +3147,14 @@ def edit_dry_run(text, read):
                    "- Every step in the state planned or unknown: its position, its operation, its title, its "
                    "state, and its `changed`.")
 
+    # 8. A session that opens is verified (sessions.md, section 4.2).
+    text = replace(text, "- `sudo` and `ssh` work as in a run. A probe through a `sudo` session runs as the "
+                   "other user.",
+                   "- `sudo` and `ssh` work as in a run. A probe through a `sudo` session runs as the "
+                   "other user. An `ssh` session that opens verifies the system of its machine "
+                   "([sessions.md](sessions.md), section 4.2); a session that no operation of the dry run "
+                   "opens is not verified.")
+
     # 10. The calls of the operations that compare.
     text = replace(text, "Its keys are those of a run case (README.md), with these differences.",
                    "Its keys are those of a run case ([conformance/README.md](conformance/README.md)), with "
@@ -3187,10 +3226,37 @@ admin.exec "systemctl restart app"
 - `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `GDX2203`, at `ssh`.
 - A `sudo` with a password, with another user or through another session than the target needs a declaration.
 
+## 1.3. The profile of a session
+
+A profile says what a system provides (profiles/README.md). The program has the profile of its build target ([gdx.md](gdx.md), section 40.3). Every session has a profile too: that of the system of its machine. The two are independent, so a program for macOS can work on Linux machines.
+
+| Session | Its profile |
+|---|---|
+| A session of the type `local` | The profile of the program |
+| A session of the type `ssh` | The profile that its setting `os` names: `linux` without the setting |
+| A session of the type `sudo` | The profile of the session of `via`: of the target without the setting |
+| A required session | The profile of the session that the caller binds |
+| `target` | The profile of the session that it names |
+
+The contract of a session type says which of the first three rows holds for it, with the key `profile` ([contracts/README.md](contracts/README.md)). A session type of a later part or of a package says it in the same way, so a machine of another kind brings a profile of its own.
+
+- The check knows the profile of every session. A profile never depends on a value of the run: the setting `os` is a constant expression ([gdx.md](gdx.md), section 8.10), and its value is the name of a profile.
+- A step is checked with the profile of its target (section 1.1). An operation that this profile lacks is the error `GDX2104` (section 8). An operation that belongs to no interface, such as `message`, is performed by the program and is checked with the profile of the program.
+- A module is checked once for each set of profiles that its invocations give to its target and to its required sessions. An operation that one of these profiles lacks is the error `GDX2104` in the file of the module. So a module that invokes `package` is valid on a Linux machine, and an invocation on a session with `os: "darwin"` makes it an error.
+- In an entry file, the target is a session of the type `local`, and a required session, which nothing binds, has the profile of the target. A tool can give the target of an entry file another profile ([command-line.md](command-line.md), section "The build target"), as a run over an inventory does (inventory.md, section 5.5).
+- An `ssh` session that connects through another session keeps the profile of its own setting `os`: `via` of `ssh` is a way to reach the machine, and the machine is not that of `via` (section 4.2).
+- `@build` and `@unit.build` select source by the build target of the program, never by a session ([gdx.md](gdx.md), section 40.3).
+- The run verifies the profile of an `ssh` session each time it opens it (section 4.2).
+
 """
 
 SESSION_ENTRY = """\
 The entry scenario has no caller, so nothing binds a required session of it. A tool refuses such a scenario before the run, as an error of its arguments, and nothing runs ([command-line.md](command-line.md)). A scenario that works on the machine of its target needs no required session (section 1.1)."""
+
+SESSION_SYSTEM = """\
+**The system of the machine.** Each time `ssh` opens a connection, it reads the name of the kernel of the machine after the login, as `uname -s` prints it, and compares it with the key `kernel` of the profile of the session (profiles/README.md). `facts` gives the same name as `kernel` ([operations.md](operations.md), section 8.1). A profile without the key is not compared.
+
+A machine with another name, and a machine that gives none, does not have the system that the scenario was checked for. The try fails with `RCL5307`, and the engine closes the connection: the session is not open, and no operation of the scenario has run on the machine. The failure is not tried again (section 6.1). Its message names the machine, the kernel that it reported and the profile of the session, and says that the setting `os` names the profile."""
 
 SESSION_END = """\
 When the run is canceled or a deadline passes, the engine asks the machine to end the process and gives up the operation. It does not wait for the process, and it cannot know whether it ended. The outcome is `unknown` (operations.md, section 3.5).
@@ -3200,7 +3266,7 @@ When the run is canceled or a deadline passes, the engine asks the machine to en
 SESSION_TOOLS = """\
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; and `sleep` to end a process (section 5.1) |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); and `uname` to name its system when the session opens (section 4.2) |
 | `sudo` | The program `sudo`; `sh`; and the same tools as `ssh` |
 
 `setsid` is the one tool that a machine can lack. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1).
@@ -3220,7 +3286,7 @@ After a try with an unknown outcome, `changed` of the result is not `false`, wha
 
 ## 6.3. Opening again
 
-Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `GDX5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
+Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `GDX5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
 
 `sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session. A refusal, and a test that does not end in time, are `GDX5305`, and they are not tried again.
 
@@ -3247,8 +3313,11 @@ A description has:
 | `via` | The name of the machine that the session works through. A `sudo` without a declaration has the machine of its target, `local` in the entry scenario |
 | `open` | A list with one entry for each try to open the session, in the order of the tries of the case. An entry is `{}` for a success, or has `failure` with a `code`. Without the key, every try succeeds. With it, a try after the last entry fails the case |
 | `boots` | For an `ssh` machine: its boot ids, one for each start of its system, for `reboot`. The first is the id before the first reboot of the case. A `sudo` has the boot ids of the machine that it works through |
+| `kernel` | For an `ssh` machine: the name of the kernel that the machine reports when a session opens (section 4.2). Without the key, `Linux`. A `sudo` reads no system and has no such key |
 
 When the engine opens a session, the harness finds the machine with this type, these settings and this `via`. A session that fits no machine fails the case.
+
+A run case is checked with profiles that provide everything (profiles/README.md). An `ssh` session of the case has the `kernel` of the profile of the specification that its setting `os` names: `Linux` for `linux`, and `Darwin` for `darwin`. A try that the script lets succeed ends with the check of section 4.2. If the kernel of the machine is another one, the try fails with `RCL5307`: it is an entry `open` in `calls`, the session is not open, and no entry `close` follows for it.
 
 In `calls`:
 
@@ -3271,7 +3340,7 @@ def edit_sessions(text, read):
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     text = replace(text, "This document makes them exact: when a session is opened",
-                   "This document makes them exact: the target, when a session is opened")
+                   "This document makes them exact: the target, the profile of a session, when a session is opened")
 
     # 1. Sessions, the target and the names of the prelude.
     text = replace(text, "| `session name: T` | A required session. The caller provides it |\n",
@@ -3304,9 +3373,18 @@ def edit_sessions(text, read):
     # 4.1. local needs no declaration.
     text = replace(text, "Such a session is useful for one purpose: to bind it where a module requires a `host`.",
                    "A scenario needs no such declaration: `local` is a session without one (section 1.2). "
-                   "`local.exec` works on the machine that runs the engine whatever the target is.")
+                   "`local.exec` works on the machine that runs the engine whatever the target is.\n\n"
+                   "A `local` session has the profile of the program (section 1.3). Nothing is verified: "
+                   "the program runs on a machine of its build target.")
 
-    # 4.2. ssh: a secret is a string, and reconnect is gone.
+    # 4.2. ssh: a secret is a string, reconnect is gone, and the session
+    # names the profile of its machine (rnclang#208).
+    text = replace(text, "| `user` | `string` | Required | The user on the machine |\n",
+                   "| `user` | `string` | Required | The user on the machine |\n"
+                   "| `os` | `string` | `\"linux\"` | The profile of the machine: `\"linux\"` or `\"darwin\"`. "
+                   "A constant expression (section 1.3) |\n")
+    text = replace(text, "After three checks without an answer the connection counts as lost.",
+                   "After three checks without an answer the connection counts as lost.\n\n" + SESSION_SYSTEM)
     text = replace(text, "| `identity` | `secret[ssh.identity]` | None |", "| `identity` | `string` | None |")
     text = replace(text, "| `passphrase` | `secret[string]` | None |", "| `passphrase` | `string` | None |")
     text = replace(text, "| `password` | `secret[string]` | None | The password of the user |",
@@ -3336,7 +3414,9 @@ def edit_sessions(text, read):
                    "the session opens (section 6.3) |")
     text = replace(text, "- If `sudo` refuses, the operation fails with `GDX5305`.",
                    "- When the session opens, the engine tests `sudo` once (section 6.3).\n"
-                   "- If `sudo` refuses, the operation fails with `GDX5305`.")
+                   "- If `sudo` refuses, the operation fails with `GDX5305`.\n"
+                   "- The session has the profile of the session of `via` (section 1.3). `sudo` reads no "
+                   "system: its machine is that of `via`.")
 
     # 5. The end of a process, the files of Runcil and the tools of a machine.
     text = replace(text, between(text, "When the run is canceled or a deadline passes, the engine asks",
@@ -3350,6 +3430,11 @@ def edit_sessions(text, read):
                    SESSION_TOOLS)
     text = replace(text, "\n" + between(text, "`facts` is a composed operation.", "\n---\n\n# 6. Failures"),
                    "\n" + SESSION_MODULES)
+    text = replace(text, "with `GDX5103` for a missing program and `GDX5204` for a file operation that cannot be "
+                   "done.",
+                   "with `GDX5103` for a missing program and `GDX5204` for a file operation that cannot be "
+                   "done. A machine without `uname` does not name its system, and the session does not open "
+                   "(section 4.2).")
 
     # 6. Failures without categories and without recovery.
     text = replace(text, "| Code | Name | When | `outcome` | Category |\n|---|---|---|---|---|",
@@ -3358,13 +3443,16 @@ def edit_sessions(text, read):
     text = replace(text, "or the machine is not known | `notStarted` | None |", "or the machine is not known | `notStarted` |")
     text = replace(text, "or the key cannot be used | `notStarted` | None |", "or the key cannot be used | `notStarted` |")
     text = replace(text, "while the operation ran | `unknown` | `connection` |", "while the operation ran | `unknown` |")
-    text = replace(text, "as the other user | `notStarted` | None |", "as the other user | `notStarted` |")
+    text = replace(text, "as the other user | `notStarted` | None |",
+                   "as the other user | `notStarted` |\n"
+                   "| `RCL5307` | SystemMismatch | The machine has another system than the profile of the session "
+                   "(section 4.2) | `notStarted` |")
     text = replace(text, "A failure without a category is never tried again. A wrong key or a wrong password does not "
                    "get better by repeating.",
                    "Whether the operation is tried again follows [execution.md](execution.md), section 3.2. "
                    "`GDX5301` has the outcome `notStarted`, so the operation is tried again if tries are left. "
                    "`GDX5302`, `GDX5303` and `GDX5305` are never tried again: a wrong key or a wrong password "
-                   "does not get better by repeating.")
+                   "does not get better by repeating. Neither is `RCL5307`: the machine keeps its system.")
     text = replace(text, between(text, "The engine cannot say whether an operation with the outcome `unknown` did "
                                  "its work.", "---\n\n# 7. Many machines"),
                    SESSION_LOST + "\n")
@@ -3383,7 +3471,22 @@ def edit_sessions(text, read):
                    "- The module declares no session. It works on its target, so it runs unchanged on `local`, "
                    "through `sudo` and over `ssh`.")
 
-    # 8. Diagnostics of the target and of the names of the prelude.
+    # 8. Diagnostics of the target, of the names of the prelude and of the
+    # profile of a session.
+    text = replace(text, "| The type of a session is not in the profile | `GDX2104` | The type |\n",
+                   "| The type of a session is not in the profile of the program; for a type that works "
+                   "through another session, such as `sudo`, in the profile of that session "
+                   "(profiles/README.md) | `GDX2104` | The type. Without a declaration, the name of the type "
+                   "where it stands for the session |\n"
+                   "| The setting `os` is not a constant expression | `GDX2208` | The first name or call "
+                   "that is not constant |\n"
+                   "| The setting `os` names no profile | `GDX4005` | The value |\n")
+    text = replace(text, "| An operation that the type of the session does not have | `GDX2004` | The first part "
+                   "of the head after the session |\n",
+                   "| An operation that the type of the session does not have | `GDX2004` | The first part "
+                   "of the head after the session |\n"
+                   "| An operation that the profile of its target lacks (section 1.3) | `GDX2104` | The first "
+                   "part of the head after the session; without a session, the first word of the head |\n")
     text = replace(text, "| A session used outside the scope that declares it | `GDX2009` | The name |\n",
                    "| A session used outside the scope that declares it | `GDX2009` | The name |\n"
                    "| A value, a session or an alias with the name `local`, `sudo`, `ssh` or `target` | "
@@ -3418,6 +3521,13 @@ def edit_ssh_contract(text, read):
         text = replace(text, f"      {name}:\n        type: secret[{'ssh.identity' if name == 'identity' else 'string'}]\n",
                        f"      {name}:\n        type: string\n        sensitive: accept\n")
     text = replace(text, "\n      reconnect:\n        type: ssh.Reconnect\n        default: {}\n", "")
+    # A session names the profile of its machine (sessions.md, section 1.3).
+    text = replace(text, "sessions:\n  ssh:\n    implements: [host]\n",
+                   "sessions:\n  ssh:\n    implements: [host]\n    profile: {argument: os}\n")
+    text = replace(text, "      user:\n        type: string\n        required: true\n",
+                   "      user:\n        type: string\n        required: true\n\n"
+                   "      os:                     # the profile of the machine; a constant\n"
+                   "        type: string\n        default: linux\n        enum: [linux, darwin]\n")
     return text
 
 
