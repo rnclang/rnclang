@@ -39,7 +39,8 @@ from pathlib import Path
 
 from check_yaml import load
 from ebnf_check import (Parser as EBNFParser, find_nullable_analysis,
-                        nullable_repetitions, tokenize as ebnf_tokens)
+                        nullable_repetitions, tokenize as ebnf_tokens,
+                        zero_width_cycles)
 
 
 # ---------------------------------------------------------------------------
@@ -169,10 +170,11 @@ class Grammar:
                              for error in nullable_repetitions(name, expression,
                                                                self.source_nullable,
                                                                source_expressions)]
-        if negative_cycles or repetition_errors:
+        cycle_errors = zero_width_cycles(source_expressions, self.source_nullable)
+        if negative_cycles or repetition_errors or cycle_errors:
             raise ValueError("unsafe EBNF before expansion: " + "; ".join(
                 [f"nullable exclusion cycle in {name}" for name in sorted(negative_cycles)]
-                + repetition_errors))
+                + repetition_errors + cycle_errors))
         self.rules = []
         self.by_lhs = {}
         self.literals = set()
@@ -983,6 +985,18 @@ def check_nullable_preflight():
     return ["nullable preflight accepted a repetition with an empty operand"]
 
 
+def check_recursion_preflight():
+    """Keep zero-width recursion out of the expanded chart grammar."""
+    source = 'File = A\nExpr = "x"\nA = B | "x"\nB = A\n'
+    try:
+        Grammar(source)
+    except ValueError as error:
+        if "recursion can consume no input" in str(error):
+            return []
+        return [f"recursion preflight reported the wrong error: {error}"]
+    return ["recursion preflight accepted a zero-width cycle"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--verbose", action="store_true",
@@ -990,7 +1004,7 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     args = parser.parse_args()
     root = Path(args.root).resolve()
-    preflight_errors = check_nullable_preflight()
+    preflight_errors = check_nullable_preflight() + check_recursion_preflight()
     for error in preflight_errors:
         print(error)
     grammar_text = (root / "spec" / "grammar.ebnf").read_text(encoding="utf-8")
