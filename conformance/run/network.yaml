@@ -291,6 +291,22 @@ cases:
       - machine: local
         operation: http.post
         args: {url: "http://localhost:8080/jobs"}
+  - name: a server that is not trusted is not tried again
+    source: |
+      http.get "https://self-signed.example.com/" as r:
+          policy:
+              attempts: 3
+    world:
+      - machine: local
+        operation: http.get
+        args: {url: "https://self-signed.example.com/"}
+        failure: {code: RCL5502}
+    status: failed
+    error: {code: RCL5502, at: "1:1"}
+    calls:
+      - machine: local
+        operation: http.get
+        args: {url: "https://self-signed.example.com/"}
   - name: ca gives the certificates that the machine trusts for the request
     source: |
       param pem: string
@@ -567,6 +583,25 @@ cases:
         result: {changed: false}
     status: success
     output: false
+    calls:
+      - machine: local
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz"}
+  - name: a digest that does not match is not tried again
+    source: |
+      net.download "https://releases.example.com/app.tar.gz":
+          to: "/opt/app/app.tar.gz"
+          sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+
+          policy:
+              attempts: 3
+    world:
+      - machine: local
+        operation: net.download
+        args: {url: "https://releases.example.com/app.tar.gz"}
+        failure: {code: RCL5506}
+    status: failed
+    error: {code: RCL5506, at: "1:1"}
     calls:
       - machine: local
         operation: net.download

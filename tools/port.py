@@ -1899,6 +1899,7 @@ These failures are never tried again:
 - `GDX5007`, a system that the operation does not support.
 - A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
 - `RCL5306`, a machine that does not allow a connection through its session ([network.md](network.md), section 3).
+- `GDX5502`, a server that is not trusted, and `GDX5506`, fetched content that does not have the digest of `sha256` ([network.md](network.md), section 9.2).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
@@ -3533,12 +3534,6 @@ MAP_KEYS_DOCUMENTS = [
 NO_INCLUDE = "include starts no invocation (language.md, section 3.3)"
 LEFT_OUT_CASES = {
     "run/http.yaml": {
-        "a server that is not trusted is not tried again":
-            "the outcome of a try decides whether it is made again (execution.md, section 3.2), so a server "
-            "that is not trusted (notStarted) is tried again; run/network-tries.yaml has the case",
-        "a digest that does not match is not tried again":
-            "the outcome of a try decides whether it is made again (execution.md, section 3.2), so a digest "
-            "that does not match (completed) is tried again; run/network-tries.yaml has the case",
         "download over sftp with a login that is refused":
             "net.download speaks http and https only (network.md, section 4.1), and RCL5504 is not part of Runcil",
         "upload to ftp has no status":
@@ -4047,7 +4042,7 @@ A runtime that provides the network operations has:
 - The store of a machine is the first of these files that exists there: the file that the variable `SSL_CERT_FILE` of the machine names, `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` and `/etc/ssl/cert.pem`. It is read as PEM text, up to 4 MiB. A certificate that cannot be read is passed over.
 - An authority that a machine keeps elsewhere, such as in the keychain of macOS, is given with `ca` or with `SSL_CERT_FILE`.
 - With `ca`, a server is trusted only if its certificate leads to one of the certificates of `ca`.
-- A certificate is always verified, and it must name the host of the URL. Nothing turns this off. A server that is not trusted fails the operation with `GDX5502`.
+- A certificate is always verified, and it must name the host of the URL. Nothing turns this off. A server that is not trusted fails the operation with `GDX5502`, and the operation is not tried again (section 9.2).
 - The roots that a runtime carries belong to its version. A newer set of roots comes with a newer runtime.
 
 ## 3.2. Proxies
@@ -4093,7 +4088,7 @@ The policies of execution.md, section 3, work as for every operation. The outcom
 
 - A try that failed with the outcome `notStarted` or `completed` is made again while tries are left: a server that cannot be reached, or a status that is not accepted.
 - A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
-- `RCL5306` is never tried again: the machine will not allow the connection at the next try either.
+- `RCL5306`, `GDX5502` and `GDX5506` are never tried again, whatever their outcome ([execution.md](execution.md), section 3.2). The machine will not allow the connection at the next try either, the certificate of the server stays the same, and the server gives the same content.
 - The default deadline of a network operation is 10 minutes, and 30 minutes for `net.download` and `net.upload`: the key `timeout` of their contracts. The policy `timeout` replaces it. When the deadline passes, the operation is ended and fails with `GDX5003` (execution.md, section 3.5).
 - `connectTimeout` limits each connection to a server or to a proxy (section 3).
 - A cancellation ends the operation as it ends a process (operations.md, section 3.5).
@@ -4203,6 +4198,10 @@ def edit_network(text, read):
     text = replace(text, "6. The permissions and the owner follow the rules of `writefile`.",
                    "6. The mode and the owner follow the rules of `writefile`. The file belongs to the user of the "
                    "session.")
+    text = replace(text, "4. With `sha256`: if the fetched content has another digest, the operation fails with "
+                   "`GDX5506`.",
+                   "4. With `sha256`: if the fetched content has another digest, the operation fails with "
+                   "`GDX5506`, and it is not tried again (section 9.2).")
     text = replace(text, "- For `http` and `https` a status outside 200 to 299, after the redirections, is `GDX5503`.",
                    "- A status outside 200 to 299, after the redirections, is `GDX5503`.")
 
