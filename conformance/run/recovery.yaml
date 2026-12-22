@@ -207,6 +207,37 @@ cases:
       - machine: local
         operation: file
         args: {path: "/etc/app.conf", content: "b", backup: "/etc/app.conf.bak"}
+  - name: lost connection before the backup leaves the file unchanged
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.file "/etc/app.conf" as conf:
+          content: "b"
+          backup: "/etc/app.conf.bak"
+          policy:
+              allowFail: true
+
+      output: conf.changed
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
+    world:
+      - machine: web01
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        failure: {code: RCL5304}
+    status: success
+    output: false
+    calls:
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/app.conf", content: "b", backup: "/etc/app.conf.bak"}
   - name: rollback of a configuration when the restart fails
     source: |
       file "/etc/app.conf" as conf:

@@ -442,12 +442,45 @@ interfaces:
           application: true
           reconciliation: true
 
+      # Restarts the system and waits until it is back (operations.md,
+      # section 5.3). Its outcome is unknown at the deadline, and it is not
+      # safe to repeat then.
+      reboot:
+        timeout: 15m
+        changed: true
+
 sessions:
   # The machine that runs the scenario.
   local:
     implements: [host]
 
     capabilities:
+      concurrentOperations: true
+
+  # Another user on the machine of another session (sessions.md, section
+  # 4.3).
+  sudo:
+    implements: [host]
+
+    arguments:
+      via:                    # without it, the target
+        type: session[host]
+
+      user:
+        type: string
+        default: root
+
+      password:               # without it, sudo must not ask
+        type: string
+        sensitive: accept
+
+      connectTimeout:         # limits the test of sudo
+        type: duration
+        default: {$duration: 30s}
+        minimum: {$duration: 1ns}
+
+    capabilities:
+      reconnect: true
       concurrentOperations: true
 
 commands:

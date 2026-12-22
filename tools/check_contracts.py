@@ -9,7 +9,8 @@ relationships across the document.
 - a form of exec has exec on its interface and conditional planning has a
   boolean readOnly argument;
 - "default" of an interface names a session type of the file that
-  implements the interface, and "implements" names interfaces of the file;
+  implements the interface, and "implements" names interfaces of the file
+  or of the contract core, which every other contract can use;
 - the "receiver" of a command names an interface of the file;
 - a profile names only contracts, session types and operations that exist,
   among those of the specification and those of its own case;
@@ -62,7 +63,9 @@ def operations(contract):
     return out
 
 
-def contract_errors(contract):
+def contract_errors(contract, core=()):
+    """The errors of the relationships inside one contract. core holds the
+    names of the interfaces of the contract core."""
     errors = []
     commands = list(contract.get("commands", {}).items())
     for name, command in commands:
@@ -94,8 +97,8 @@ def contract_errors(contract):
     sessions = contract.get("sessions", {})
     for name, body in sessions.items():
         for interface in body.get("implements", []):
-            if interface not in interfaces:
-                errors.append(f"session {name}: no interface {interface} in this file")
+            if interface not in interfaces and interface not in core:
+                errors.append(f"session {name}: no interface {interface} in this file or in core")
     for name, body in interfaces.items():
         default = body.get("default")
         if default is not None and name not in sessions.get(default, {}).get("implements", []):
@@ -285,10 +288,10 @@ def single(root, path, errors):
     return documents[0]
 
 
-def checked_contract(validator, contract, codes):
+def checked_contract(validator, contract, codes, core=()):
     """The errors of one contract document."""
     return (schema_errors(validator, contract)
-            or contract_errors(contract) + function_errors(contract, codes))
+            or contract_errors(contract, core) + function_errors(contract, codes))
 
 
 def manifests(root, errors):
@@ -353,6 +356,9 @@ def main():
     errors = []
     count = 0
 
+    # A session type of any contract can implement an interface of core.
+    documents = load(root / "spec/contracts/core.yaml")
+    core = set(documents[0].get("interfaces", {})) if len(documents) == 1 and isinstance(documents[0], dict) else set()
     contracts = {}
     for path in sorted((root / "spec/contracts").glob("*.yaml")):
         count += 1
@@ -360,7 +366,7 @@ def main():
         contract = single(root, path, errors)
         if contract is None:
             continue
-        found = checked_contract(contract_validator, contract, codes)
+        found = checked_contract(contract_validator, contract, codes, core)
         if not found:
             contracts[contract["name"]] = contract
         errors += [f"{relative}: {error}" for error in found]
@@ -385,7 +391,7 @@ def main():
                 local = []
             for number, contract in enumerate(local, 1):
                 count += 1
-                found = checked_contract(contract_validator, contract, codes)
+                found = checked_contract(contract_validator, contract, codes, core)
                 if not found:
                     scope[contract["name"]] = contract
                 errors += [f"{label}: contract {number}: {error}" for error in found]

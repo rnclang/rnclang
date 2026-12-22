@@ -1,0 +1,194 @@
+# reboot (operations.md, section 5.3; sessions.md, section 9). The first try
+# to reach the machine comes five seconds after the start of the reboot,
+# and then every five seconds.
+cases:
+  - name: the machine comes back with a new boot id
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.reboot as restart
+
+      output: restart.changed
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, boots: ["boot-1", "boot-2"]}
+    world:
+      - machine: web01
+        operation: reboot
+        args: {}
+    status: success
+    output: true
+    calls:
+      - open: web01
+      - machine: web01
+        operation: reboot
+        args: {}
+      - open: web01
+      - close: web01
+  - name: a session through the target is opened again after the reboot
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+          admin: sudo via: remote
+
+      admin.exec ["true"]
+      remote.reboot
+      admin.exec ["uptime"]
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, boots: ["boot-1", "boot-2"]}
+      web01-root: {type: "sudo", via: "web01", settings: {user: "root"}}
+    world:
+      - machine: web01-root
+        operation: exec
+        args: {cmd: ["true"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: web01
+        operation: reboot
+        args: {}
+      - machine: web01-root
+        operation: exec
+        args: {cmd: ["uptime"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - open: web01
+      - open: web01-root
+      - machine: web01-root
+        operation: exec
+        args: {cmd: ["true"]}
+      - machine: web01
+        operation: reboot
+        args: {}
+      - open: web01
+      - open: web01-root
+      - machine: web01-root
+        operation: exec
+        args: {cmd: ["uptime"]}
+      - close: web01-root
+      - close: web01
+  - name: reboot through sudo of the machine that the sudo works through
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+          admin: sudo via: remote
+
+      admin.reboot
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, boots: ["boot-1", "boot-2"]}
+      web01-root: {type: "sudo", via: "web01", settings: {user: "root"}}
+    world:
+      - machine: web01-root
+        operation: reboot
+        args: {}
+    status: success
+    calls:
+      - open: web01
+      - open: web01-root
+      - machine: web01-root
+        operation: reboot
+        args: {}
+      - open: web01
+      - open: web01-root
+      - close: web01-root
+      - close: web01
+  - name: the machine comes back with its old boot id
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.reboot:
+          policy:
+              timeout: 12s
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, boots: ["boot-1"]}
+    world:
+      - machine: web01
+        operation: reboot
+        args: {}
+    status: failed
+    error: {code: RCL5003, at: "8:1"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: reboot
+        args: {}
+      - open: web01
+      - close: web01
+  - name: the machine does not come back
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.reboot:
+          policy:
+              timeout: 12s
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01:
+        type: "ssh"
+        settings: {host: "web01", user: "deploy"}
+        boots: ["boot-1", "boot-2"]
+        open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]
+    world:
+      - machine: web01
+        operation: reboot
+        args: {}
+    status: failed
+    error: {code: RCL5003, at: "8:1"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: reboot
+        args: {}
+      - open: web01
+      - open: web01
+  - name: reboot of the machine of the program
+    source: |
+      reboot
+    world: []
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - machine: local
+        operation: reboot
+        args: {}
+  - name: reboot through sudo on the machine of the program
+    source: |
+      sudo.reboot
+    world: []
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: reboot
+        args: {}

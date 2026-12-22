@@ -124,8 +124,7 @@
     "stage": "grammar"
   },
   "errors.yaml:session without a type": {
-    "stage": "grammar",
-    "deferred": "Needs sessions, a later part (chapter 25). This grammar has no sessions block."
+    "stage": "grammar"
   },
   "errors.yaml:case without steps": {
     "stage": "grammar"
@@ -161,6 +160,16 @@
   "execution.yaml:output and outputs": {
     "stage": "postparse",
     "check": "owner_properties"
+  },
+  "sessions.yaml:on given twice": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "sessions.yaml:on before a group": {
+    "stage": "grammar"
+  },
+  "sessions.yaml:a required session with settings": {
+    "stage": "grammar"
   },
   "execution.yaml:hook given twice": {
     "stage": "postparse",

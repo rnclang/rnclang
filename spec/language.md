@@ -6,15 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 24; 27; 28.8; 33; 39; 40; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 24; 25; 26; 27; 28.8; 33; 39; 40; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
 A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: packages, sessions, streams, and operations such as `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: packages, streams, and operations such as `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -2269,9 +2269,9 @@ An author can pass a sensitive value directly through `env` or `stdin`, which ne
 
 ## 12.12. The target
 
-An operation without a session works on the target. The target of the entry scenario is the machine that runs the program. In this part no operation names a session, so every operation works on that machine.
+Every execution has a target: a session whose type implements the interface `host`. An operation of `host`, such as `exec`, that is written without a session works on the target. `message` belongs to no interface and needs no session.
 
-In this part the target is a session of the type `local`, the default of the interface `host` ([contracts/core.yaml](contracts/core.yaml)). An operation of `host`, such as `exec`, works on it. `message` belongs to no interface and needs no session.
+The target of the entry scenario is the machine that runs the program, a session of the type `local`, the default of the interface `host` ([contracts/core.yaml](contracts/core.yaml)). A session before the head of an invocation and `on` of a group choose another target, and a module invocation passes the target of its caller on (section 25.10).
 
 The check takes the profile of the target as an input ([profiles/README.md](profiles/README.md)): the profile of the operating system of the build target (section 40.3). An invocation of an operation that the profile does not provide, or of an operation of `host` when the profile does not provide the session type `local`, is the error `RCL2104`, at the first word of the head. A step that the build target removes is not checked (section 40.5).
 
@@ -2339,10 +2339,10 @@ An invocation whose head is the alias of an import runs the scenario of that mod
 
 The invocation is valid when:
 
-1. The head is the alias of an imported module. A head that names no operation and no module is `RCL2004` (section 12.9).
+1. The head is the alias of an imported module, alone or after a session that becomes the target of the module (section 25.10). A head that names no operation and no module is `RCL2004` (section 12.9).
 2. The module has a scenario. Otherwise the invocation is `RCL2103`, at the head (section 13.9).
 3. Every required parameter of the module is bound: by the primary argument, by its name, by `forward` or by its default. Otherwise the invocation is `RCL2203`, at the head.
-4. Every session that the module requires is bound (chapter 25).
+4. Every session that the module requires is bound in `using` (section 25.1). The target of the module needs no binding.
 
 The parameters of the module are the arguments of the invocation. Sections 6.6, 7 and 12.9 bind and check them as the arguments of an operation.
 
@@ -2484,9 +2484,10 @@ The parser reads the head of an invocation before it knows what the head names. 
 | `exec` | An operation (section 12.1) |
 | `retention` | The scenario of an imported module (section 13.3) |
 | `remote.exec` | An operation that works through a session (chapter 25) |
+| `sudo.webserver` | The scenario of an imported module, with the session as its target (section 25.10) |
 | `apt.repository` | An operation or a module that an imported package provides |
 
-If the first name is a session, the rest of the head names an operation of the type of the session, of an interface that the type implements, or a command whose receiver is that type or interface (section 25.8).
+If the first name is a session, the rest of the head names an operation of the type of the session, of an interface that the type implements, a command whose receiver is that type or interface (section 25.8), or an imported module (section 25.10). `target`, `local` and `sudo` are sessions without a declaration (sections 25.10 and 25.12).
 
 One name of a file has one of these meanings. An alias belongs to the value name space (section 28.8): an alias and a parameter, a value or a session with the same name are the error `RCL2006`, at the second declaration. An alias with the name of an operation, or with the first part of one, such as `sh` or `fs`, is `RCL2006`, at the alias, or at the path of an import without `as`. A word of `RootWord` is never the first name of a head (section 33.12).
 
@@ -2877,8 +2878,8 @@ group "Install the application":
 - A group has exactly one title, which says what the group does: an expression after `group` in its head (S1, section 39.2), a prefix property `@[title]` (section 39.12), or a property `title` in its block. A group without a title is the error `RCL1202`, at the word `group`. A second title is the error `RCL1201`, at the second, also when both have the same value. The title in the head counts as the first.
 - The title follows the rules of section 12.8. It is evaluated after the guard and before the policies, once for every iteration that runs. It can use the names of `each`. It cannot use the names that the `values` blocks of the group bind, because they are evaluated after it (`RCL2009`).
 - `steps` holds the steps. A group has exactly one `steps` block.
-- A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, handlers, `on failure`, `always`, and `output` or `outputs`.
-- The properties of a group that are not sections can stand before it as prefix properties: `@[when]: not installed` (section 39.12). `steps`, `values`, `defaults` and handlers stay in the block.
+- A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, `sessions`, `on`, handlers, `on failure`, `always`, and `output` or `outputs`. `sessions` declares the sessions of the group, and `on` names the target of its steps (sections 25.2 and 25.11).
+- The properties of a group that are not sections can stand before it as prefix properties: `@[when]: not installed` (section 39.12). `steps`, `values`, `defaults`, `sessions`, `on` and handlers stay in the block.
 - A group is a scope. The names that its steps bind are private to it.
 
 Groups can be nested. An inner group is a step of the outer one.
@@ -4122,6 +4123,221 @@ The text that stands for a redacted value in a message is not defined. In events
 
 ---
 
+# 25. Sessions and the target
+
+A session is a way to work on a machine. [sessions.md](sessions.md) defines sessions exactly: the target, when a session is opened and closed, the session types of the prelude, the operations of `host` on another machine, and lost connections. Chapter 26 sums up what happens when a connection is lost.
+
+## 25.1. Required sessions
+
+```rcl
+primary param path: string
+
+session backup: host
+
+backup.exec ["tar", "-czf", "/srv/backup/app.tar.gz", path]
+```
+
+A module works on its target and needs no declaration for that (section 25.10). A required session is for a second machine, and for a session type that is not a host. It is a declaration at the top of a file: `session`, its name, a colon and its type, a session type or an interface. [sessions.md](sessions.md), section 8, lists the errors.
+
+The caller binds a required session in `using`, with the name of a session:
+
+```rcl
+import "./archive.rcl"
+
+sessions:
+    storage: ssh
+        host: "backup01"
+        user: "backup"
+        agent: true
+
+archive "/var/lib/app":
+    using:
+        backup: storage
+```
+
+A required session that the caller does not bind is the error `RCL2206`, at the head of the invocation. Nothing binds a required session of the entry scenario, so a tool refuses to run such a scenario (sessions.md, section 3).
+
+## 25.2. Managed sessions
+
+```rcl
+param server: string
+
+secret deployKey: string
+
+sessions:
+    remote: ssh
+        host: server
+        user: "deploy"
+        identity: deployKey
+    root: sudo via: remote
+
+root.exec "systemctl restart app"
+```
+
+A `sessions` block declares the sessions that its scope owns. It stands among the declarations at the top of a file, or in a group. A scope can have several. Each entry has the name of the session, a colon, the session type, and the settings of the session: in a block below the type, or on the line of the type, separated by commas, as the properties of an invocation stand on the line of its head (section 39.3). A session type whose settings all have defaults needs none: `here: local`.
+
+The settings are the arguments of the contract of the session type. They are bound and checked like the arguments of an operation (section 12.9), and evaluated when the run enters the scope. A setting can name a session that is declared before it, and `target`.
+
+The scope opens a session when an operation first needs it, and closes it when the scope ends. A session that no operation uses is never opened.
+
+## 25.3. Shared sessions
+
+Every invocation that receives a session through `using`, or that has it as its target, uses the same session. The module borrows it: it cannot close it, and it learns neither its settings nor its credentials. Passing a session gives access to its operations.
+
+## 25.4. Resources and forwarding
+
+Resources pass through `using`, and a session also through the target of an invocation. `forward` passes data only (chapter 18). It never passes a secret or a session.
+
+## 25.5. Ownership
+
+| A session | Opened and closed by |
+|---|---|
+| Managed | The scope that declares it |
+| Without a declaration (section 25.12) | The sequence of steps that uses it |
+| Borrowed | Its owner |
+
+A session cannot outlive its owner. It is not data: a value, a field, an element, an output or an argument of a function cannot hold it (`RCL2402`).
+
+## 25.6. Lifetime
+
+A managed session is closed after the steps, the handlers, the output and the hooks of its scope, also after a failure and after a cancellation. A group with `each` has its own sessions for every iteration.
+
+## 25.7. Concurrent use
+
+Steps that run at the same time can use one session at the same time if its type has the capability `concurrentOperations` ([operations.md](operations.md), section 2.1). Otherwise the engine lets them wait for each other, whatever `concurrency` says.
+
+## 25.8. Session interfaces
+
+A session interface names operations with fixed contracts. Several session types can implement it. The interface `host` is a machine that runs processes and holds files ([contracts/core.yaml](contracts/core.yaml)).
+
+| Session type | The machine is | Contract |
+|---|---|---|
+| `local` | The machine that runs the program | [contracts/core.yaml](contracts/core.yaml) |
+| `sudo` | The machine of another session, as another user | [contracts/core.yaml](contracts/core.yaml) |
+| `ssh` | A machine that is reached over SSH | [contracts/ssh.yaml](contracts/ssh.yaml) |
+
+These are the session types of the prelude. A scenario uses them without an import.
+
+- A session of the type `S` is accepted where `session[I]` is required if `S` implements the interface `I`. A session of the type `I` is not accepted where `S` is required.
+- Through a name of the type `session[I]`, only the operations of `I` and the commands whose receiver is `I` are available.
+- An operation of an interface has one contract. A session type cannot change its arguments or its result.
+
+## 25.9. Sessions that use another session
+
+```rcl
+param server: string
+
+secret deployKey: string
+
+sessions:
+    remote: ssh
+        host: server
+        user: "deploy"
+        identity: deployKey
+
+    admin: sudo
+        via: remote
+
+remote.exec "id -un"
+admin.exec "systemctl restart nginx.service"
+```
+
+A setting of a session can be a session, such as `via`. The new session then works through it. An operation chooses its privileges by the session that it works on, and a module gets the privileges of the target that its caller gives it. A setting can name only a session that is declared before it, so no cycle can form (`RCL2009`).
+
+## 25.10. The target
+
+Every execution has a target: a session whose type implements `host`. An operation of `host`, or a command whose receiver is `host`, that is written without a session works on the target.
+
+```rcl
+import "./webserver.rcl"
+
+param domain: string
+
+exec "nginx -t"
+sudo.webserver domain: domain
+```
+
+The first step runs `nginx -t` on the machine of the program. The second runs the module `webserver` through `sudo`, and every operation without a session in that module works through `sudo`.
+
+| Execution | Its target |
+|---|---|
+| The entry scenario | The machine that runs the program, a session of the type `local`, unless a tool binds another one |
+| A step of a group with `on` | The session that `on` names (section 25.11) |
+| An invocation whose head starts with a session | That session, for an operation and for a module |
+| A module invocation without a session | The target of its caller |
+| A hook or a handler | The target of the scope that declares it |
+| Every other step | The target of the scope that holds it |
+
+- `target` is a predeclared name of the type `session[host]` (section 28.8). It stands where a session stands: `via: target`, or a binding in `using`. It names the target of the scope where it stands. In the properties of an invocation, that is the target of the scope that holds the invocation, also when a session stands before the head. In a `sessions` block and in `on` of a group, it is the target of the scope around the group.
+- `exec "uname"` and `target.exec "uname"` are the same operation.
+- One module file runs on the machine of the program, through `sudo` and over `ssh`, as its caller decides. It needs no `session` declaration and no `using` for that.
+- `local.exec` works on the machine of the program, whatever the target is.
+
+## 25.11. on
+
+```rcl
+group "Restart the web server":
+    sessions:
+        root: sudo
+
+    on: root
+
+    steps:
+        exec "nginx -t"
+        exec "systemctl restart nginx"
+```
+
+- `on` names the target of the steps of the group, of its hooks and of its handlers. Its value is the name of a session: a managed session of the group or of a scope around it, a required session, `target`, `local` or `sudo`. Another value is the error `RCL2301`, at the value. So is a session whose type does not implement `host`.
+- A group has at most one `on` (section 33.15). It stands in the block of the group, not before it.
+- In the `sessions` block of the group, and in `on` itself, the target is still that of the scope around the group. So `root` above works through the target of that scope.
+- A group without `on` has the target of the scope that holds it.
+
+## 25.12. Sessions without a declaration
+
+The name of a session type of the prelude whose settings all have defaults stands for a session of that type with those defaults. `local` has no settings. The settings of `sudo` all have defaults: `via` is the target, and `user` is `root`.
+
+- The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
+- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use and closed when the sequence ends, before the sessions that the scope declares.
+- `ssh` has settings without a default, so its name alone is no session: `ssh.exec "uname"` is the error `RCL2203`, at `ssh`.
+- A `sudo` with a password, with another user or through another session than the target needs a declaration.
+- A scenario cannot declare a value, a session or an alias with the name `local`, `sudo`, `ssh` or `target`: each is the error `RCL2006`, at the name, and `RCL2007` in an inner scope (section 28.8).
+
+Section 39.15 gives the canonical form.
+
+---
+
+# 26. Lost connections
+
+## 26.1. Opening a connection
+
+`ssh` opens a connection with up to three tries, one second and then three seconds apart. Only a machine that cannot be reached, `RCL5301`, leads to a further try: a failure before the login changed nothing. A key or a login that the machine refuses is not tried again. `connectTimeout` limits each try, and for `sudo` the test of `sudo` when its session opens. Operations that wait for the same session share one opening.
+
+The tries to open a connection are separate from the tries of an operation (section 21.3). [sessions.md](sessions.md), section 6, defines the failures and their codes.
+
+## 26.2. Session states
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Opening: an operation needs the session
+    Opening --> Ready
+    Opening --> Idle: the tries failed
+    Ready --> Lost: the connection ended
+    Lost --> Opening: an operation needs the session
+    Ready --> Closed: the scope ended
+    Idle --> [*]: the scope ended
+    Lost --> [*]: the scope ended
+    Closed --> [*]
+```
+
+A session that was never opened, or whose connection was lost and not opened again, is not closed.
+
+## 26.3. Operations after a lost connection
+
+An operation that runs when the connection is lost fails with `RCL5304` and the outcome `unknown`: the engine cannot tell how far it got. It is tried again only if tries are left and it is safe to repeat ([execution.md](execution.md), section 3.2): its contract has the capability `reconciliation`, it has `readOnly: true`, it is a `probe`, or it has `creates` or `removes`. Before the next try the session is opened again. An unknown outcome is never reported as a success.
+
+---
+
 # 27. Handlers and failures
 
 ## 27.1. Handlers
@@ -4280,8 +4496,8 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, secrets, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, and the predeclared `args`, `params`, `resources`, `result` and `run` | In expressions. An alias stands as the head of an invocation and as the first part of a qualified name (sections 13.10 and 13.13) |
-| Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream` | Where the grammar has `Type` |
+| Values | Parameters, secrets, sessions, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, the predeclared `args`, `params`, `resources`, `result`, `run` and `target`, and the session types of the prelude `local`, `sudo` and `ssh` | In expressions. An alias stands as the head of an invocation and as the first part of a qualified name (sections 13.10 and 13.13). A session stands where section 25.10 says |
+| Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream`, the session types `local`, `sudo` and `ssh`, and the interface `host` | Where the grammar has `Type` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
 | Operations | The operations of the contracts | As the head of an invocation |
 | Templates | Declared templates | As the first argument of `render`, and after `template:` in a test |
@@ -4295,7 +4511,7 @@ Within one name space:
 - A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect`, a list comprehension, a section of a template, a repeated step, a group, a case of a `match` step, a hook and a handler are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
 - Two scopes that do not contain each other, such as two cases of a `match`, can declare the same name.
 
-The predeclared names and the built-in types belong to the scope of the scenario. `param args: string` and `type list:` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
+The predeclared names and the built-in types belong to the scope of the scenario. `param args: string`, `type list:` and `values: sudo: 1` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
 
 A type parameter belongs to the scope of its type declaration. `type Page[string]:` is `RCL2007`, and so is `type Page[Server]:` if a type `Server` is declared. `type Page[T, T]:` is `RCL2006`.
 
@@ -4398,7 +4614,7 @@ The syntax stage checks these constraints after the grammar.
 | Invocation, group, case | `output` and `outputs` exclude each other, also as prefix properties and dotted keys | `RCL1203`, at the second |
 | Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
 | Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
-| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Condition of `@build` and `@unit.build` | A string literal has no insertion of a value (section 40.4) | `RCL1204`, at the opening quote |
@@ -4433,7 +4649,7 @@ A key of a block of fields can be a string literal with insertions. The check de
 4. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
 5. A short form must pay for itself on the real tasks. A form that saves two characters, or that serves a rare case, is not part of the language.
 
-The short forms of this part are S1, S2, S3 and S6 to S13. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
+The short forms of this part are S1 to S13. S4 and S5 come after section 39.13, because their numbers came later.
 
 ## 39.2. S1: The title of a group in its head
 
@@ -4720,6 +4936,33 @@ Formatter: [format.md](format.md), section 9.12.
 
 [format.md](format.md) defines the canonical text that the formatter prints, with the rules of the short forms.
 
+## 39.14. S4: The target without a prefix
+
+```rcl
+# Canonical
+target.exec "nginx -t"
+
+# Short
+exec "nginx -t"
+```
+
+An operation of `host`, or a command whose receiver is `host`, that is written without a session works on the target (section 25.10). The two forms are one operation. The plan names the machine of the target, not the word.
+
+## 39.15. S5: `local` and `sudo` without a declaration
+
+```rcl
+# Canonical
+sessions:
+    admin: sudo via: target
+
+admin.exec "systemctl restart app"
+
+# Short
+sudo.exec "systemctl restart app"
+```
+
+The name of a session type of the prelude whose settings all have defaults stands for a session of that type with those defaults (section 25.12). The canonical form is a session that the sequence of steps owns: it has a name that no other name of the scope has, it is opened at its first use, and it is closed when the sequence ends, before the sessions that the scope declares.
+
 ---
 
 # 40. Directives
@@ -4769,15 +5012,15 @@ install package
 
 ## 40.3. The build target
 
-A program is built for one build target: an operating system and an architecture. `@build` and `@unit.build` select the source of the program by its target.
+A program is built for one build target: an operating system and an architecture. `@build` and `@unit.build` select the source of the program by its build target.
 
 | Field | Values |
 |---|---|
 | `os` | `"linux"`, `"darwin"` |
 | `arch` | `"amd64"`, `"arm64"` |
 
-- The target is the system that the program runs on, not a machine that a step reaches. A program that is built on macOS for Linux selects the source for Linux. A session, a remote host, an environment variable, an argument and a parameter do not change the target. A condition that depends on the run is a guard (section 14.1).
-- The tool decides the target before it reads the source ([tool.md](tool.md), section "The build target"). Every stage of one program uses the same target: the check, advice, documentation, tests, the plan and the program.
+- The build target is the system that the program runs on, not the target of a step (section 25.10). A program that is built on macOS for Linux selects the source for Linux. A session, a remote host, an environment variable, an argument and a parameter do not change the build target. A condition that depends on the run is a guard (section 14.1).
+- The tool decides the build target before it reads the source ([tool.md](tool.md), section "The build target"). Every stage of one program uses the same build target: the check, advice, documentation, tests, the plan and the program.
 
 ## 40.4. Conditions
 

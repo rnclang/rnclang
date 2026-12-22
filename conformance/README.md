@@ -87,7 +87,7 @@ A run case replaces the machines with a script.
 | `options` | Options of the program for the run, a list of strings, such as `--run-handlers` (tool.md) |
 | `events` | Events that the run must report, in their order. See below |
 | `terminal` | The lines that a person types on the terminal of the program, in their order. Without it, the program has no terminal (operations.md, section 5.1) |
-| `machines`, `sessions` | The scripted machines of the case by name, and the machines of the required sessions of the entry scenario (sessions.md, section 9) |
+| `machines` | The scripted machines of the case by name (sessions.md, section 9) |
 | `dryRun` | `true` for a dry run. dry-run.md, section 10, gives the keys that such a case adds to the entries of `calls` |
 | `earlier`, `unknown` | For a resumed run: the earlier run that the case continues, and the decision for steps with an unknown outcome (resume.md, section 12) |
 
@@ -213,6 +213,12 @@ requests to `W`. With the variable, the program works on no real machine:
 
 - Every operation of `host`, every network operation and every read of a
   stream through `fs.open` is a request `call`.
+- Every try to open a session other than `local` is a request `open`, and
+  every closing of such a session a request `close`.
+- Every read of the boot id of a machine, for `reboot`, is a request `call`
+  with the operation `bootId` and no `args`. The harness answers it from
+  `boots` of the machine with `result`, whose `output` is the boot id
+  (sessions.md, section 9). It needs no entry of `world`.
 - Every time that passes in the run is a request `sleep`.
 - The value of every secret comes from a request `secret`.
 - Every line that a prompt reads is a request `terminal`.
@@ -229,7 +235,7 @@ request has one answer.
 
 | Request | Fields | Answer |
 |---|---|---|
-| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; or `failure` with `code`, and `message` if the case gives one |
+| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; and for a try that fails, `failure` with `code`, and `message` if the case gives one |
 | `call` | `machine`, the name of the machine; `operation`; `args`, the arguments of the operation, a secret with its real value | `result`, `failure` and `duration` of the entry of `world` that answers the call, those that the entry has |
 | `close` | `machine` | An empty object |
 | `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
@@ -296,8 +302,10 @@ their order:
 - A `waiting` event is an entry `wait` with the duration of its `wait`.
 - The events of a group give no entry.
 
-The entries `open` and `close` of a session other than `local` come with the
-part on sessions.
+- An `opening` event is an entry `open` with its `machine`, and a `closed`
+  event is an entry `close` with its `machine`. A program writes the
+  `opening` event of a try after the answer to its request `open`, so that
+  the event names the machine of the answer.
 
 ### Example
 

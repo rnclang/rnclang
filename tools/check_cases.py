@@ -38,7 +38,7 @@ STAGES = {
     "run": {
         "case": {
             "name", "source", "files", "std", "args", "world", "status", "output", "error",
-            "calls", "cancelAt", "machines", "sessions", "dryRun", "earlier", "unknown",
+            "calls", "cancelAt", "machines", "dryRun", "earlier", "unknown",
             "secrets", "options", "events", "target", "terminal",
         },
         "error": {"code", "at", "file", "frames", "message"},
@@ -71,6 +71,10 @@ CALL = {"machine", "operation", "module", "args", "title", "file"}
 # handler that stands in the place of an operation (dry-run.md, section 10).
 DRY_RUN_CALL = {"state", "changed", "diff", "diffs", "failure", "at", "handler"}
 STATUS = {"success", "failed", "refused"}
+# The keys of the description of a scripted machine, and its session types
+# (spec/sessions.md, section 9).
+MACHINE = {"type", "settings", "via", "open", "boots"}
+MACHINE_TYPES = {"ssh", "sudo"}
 
 # The build targets of spec/language.md, section 40.3.
 TARGET = {"os": {"linux", "darwin"}, "arch": {"amd64", "arm64"}}
@@ -191,6 +195,7 @@ def check_run(case, codes):
         failure = entry.get("failure")
         if failure is not None and (not isinstance(failure, dict) or failure.get("code") not in codes):
             errors.append(f"world entry {number}: the failure has no code of spec/diagnostics.yaml")
+    errors += machine_errors(case.get("machines", {}), codes)
     calls = case.get("calls", [])
     if not isinstance(calls, list):
         errors.append("calls must be a list")
@@ -208,6 +213,41 @@ def check_run(case, codes):
     return errors
 
 
+def machine_errors(machines, codes):
+    """Return the errors of the scripted machines of a run case."""
+    if not isinstance(machines, dict):
+        return ["machines must be a mapping"]
+    errors = []
+    for name, machine in machines.items():
+        where = f"machine {name}"
+        if name == "local" or not isinstance(machine, dict):
+            errors.append(f"{where}: a mapping that describes a machine other than local is expected")
+            continue
+        for key in sorted(machine.keys() - MACHINE):
+            errors.append(f"{where}: unknown key {key}")
+        if machine.get("type") not in MACHINE_TYPES:
+            errors.append(f"{where}: type must be one of {sorted(MACHINE_TYPES)}")
+        if not isinstance(machine.get("settings", {}), dict):
+            errors.append(f"{where}: settings must be a mapping")
+        via = machine.get("via")
+        if via is not None and via != "local" and via not in machines:
+            errors.append(f"{where}: via names no machine of the case")
+        tries = machine.get("open", [])
+        if not isinstance(tries, list):
+            errors.append(f"{where}: open must be a list")
+            tries = []
+        for number, entry in enumerate(tries, 1):
+            failure = entry.get("failure") if isinstance(entry, dict) else None
+            if not isinstance(entry, dict) or entry.keys() - {"failure"} or (
+                    "failure" in entry and (not isinstance(failure, dict) or failure.get("code") not in codes)):
+                errors.append(f"{where}, try {number}: an empty mapping, or a failure with a code, is expected")
+        boots = machine.get("boots", [])
+        if (not isinstance(boots, list) or not all(isinstance(b, str) and b for b in boots)
+                or len(set(boots)) != len(boots)):
+            errors.append(f"{where}: boots must be a list of different texts")
+    return errors
+
+
 def call_errors(calls, label, dry_run=False):
     """Return the errors of a sequence of calls, and of the sequences inside
     each entry "interleaved". A dry run allows the keys of DRY_RUN_CALL."""
@@ -219,6 +259,9 @@ def call_errors(calls, label, dry_run=False):
             errors.append(f"{where}: a mapping is expected")
         elif set(entry) == {"wait"}:
             continue
+        elif set(entry) in ({"open"}, {"close"}):
+            if not isinstance(next(iter(entry.values())), str):
+                errors.append(f"{where}: open and close name a machine")
         elif set(entry) == {"interleaved"}:
             sequences = entry["interleaved"]
             if not isinstance(sequences, list) or not all(isinstance(s, list) for s in sequences):

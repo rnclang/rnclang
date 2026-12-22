@@ -79,11 +79,11 @@ cases:
   - name: a group title cannot read the values of the group
     source: |
       group as job:
-          title: target
+          title: dest
           values:
-              target: "/opt/app"
+              dest: "/opt/app"
           steps:
-              exec ["install", target]
+              exec ["install", dest]
     error: {code: RCL2009, at: "2:12"}
 
   # Arguments in args

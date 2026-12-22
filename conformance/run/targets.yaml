@@ -1,0 +1,252 @@
+# The target of a step, on, and sudo without a declaration (language.md,
+# sections 25.10 to 25.12; sessions.md, sections 1 and 9).
+cases:
+  - name: one module on local, through sudo and over ssh
+    files:
+      main.rcl: |
+        import "./restart.rcl"
+
+        secret key: string
+
+        sessions:
+            remote: ssh
+                host: "web01"
+                user: "deploy"
+                identity: key
+
+        restart "app.service"
+        sudo.restart "app.service"
+        remote.restart "app.service"
+      restart.rcl: |
+        primary param unit: string
+
+        exec ["systemctl", "restart", unit]
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}
+      local-root: {type: "sudo", via: "local", settings: {user: "root"}}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - module: restart.rcl
+        args: {unit: "app.service"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app.service"]}
+        file: restart.rcl
+      - module: restart.rcl
+        args: {unit: "app.service"}
+      - open: local-root
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app.service"]}
+        file: restart.rcl
+      - module: restart.rcl
+        args: {unit: "app.service"}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "app.service"]}
+        file: restart.rcl
+      - close: local-root
+      - close: web01
+  - name: sudo is one session for a sequence of steps
+    source: |
+      sudo.exec ["id", "-u"]
+      exec ["id", "-u"]
+      sudo.exec ["id", "-g"]
+    machines:
+      local-root: {type: "sudo", via: "local", settings: {user: "root"}}
+    world:
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "1000\n", stderr: ""}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-g"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+    status: success
+    calls:
+      - open: local-root
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-g"]}
+      - close: local-root
+  - name: steps, hooks and handlers of a group work on its target
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      group "Configure the application":
+          on: remote
+
+          handler reload:
+              exec ["systemctl", "reload", "app"]
+
+          steps:
+              exec ["app-config"]:
+                  notify: reload
+                  policy:
+                      changedWhen: true
+
+              local.exec ["date"]:
+                  always:
+                      exec ["logger", "done"]
+
+      exec ["uptime"]
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["app-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["logger", "done"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["systemctl", "reload", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["uptime"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["app-config"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date"]}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["logger", "done"]}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["systemctl", "reload", "app"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["uptime"]}
+      - close: web01
+  - name: sudo in a group works through the target of the group
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      group "As root on the server":
+          on: remote
+          steps:
+              sudo.exec ["id", "-u"]
+
+      exec ["id", "-u"]
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}
+      web01-root: {type: "sudo", via: "web01", settings: {user: "root"}}
+    world:
+      - machine: web01-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "1000\n", stderr: ""}
+    status: success
+    calls:
+      - open: web01
+      - open: web01-root
+      - machine: web01-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - close: web01-root
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - close: web01
+  - name: the target in the sessions of a group is the target around the group
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      group "Administration":
+          sessions:
+              admin: sudo via: target, user: "app"
+
+          on: remote
+
+          steps:
+              admin.exec ["id", "-un"]
+              exec ["id", "-un"]
+    secrets: {key: "PRIVATE KEY"}
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}
+      local-app: {type: "sudo", via: "local", settings: {user: "app"}}
+    world:
+      - machine: local-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "app\n", stderr: ""}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "deploy\n", stderr: ""}
+    status: success
+    calls:
+      - open: local-app
+      - machine: local-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+      - close: local-app
+      - close: web01

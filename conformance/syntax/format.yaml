@@ -1,6 +1,6 @@
 # Sources and their canonical text (spec/format.md). Each rule of format.md
 # has at least one case. The heads of operations are not checked in this
-# stage, and some cases use constructs of later parts, such as the target prefix.
+# stage, and some cases use constructs of later parts, such as `package`.
 cases:
   # 1. Principles: a formatted text is not changed by formatting.
   - name: canonical text stays as it is

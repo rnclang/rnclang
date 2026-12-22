@@ -112,7 +112,7 @@ These failures are never tried again:
 - `RCL5003` when the deadline of the execution passed (section 3.5).
 - `RCL5004`, a cancellation (section 8).
 - `RCL5007`, a system that the operation does not support.
-- A machine whose key is not the expected one, and a login or a change of the user that the machine refuses (sessions.md).
+- A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.

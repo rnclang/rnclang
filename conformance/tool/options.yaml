@@ -361,3 +361,14 @@ cases:
         tag: [a, b]
     argv: ["--args-file=args.yaml", "--tag=c"]
     args: {tag: [c]}
+  # Nothing binds a session that the entry scenario requires (sessions.md,
+  # section 3).
+  - name: a required session of the entry scenario
+    source: |
+      param name: string
+
+      session web: host
+
+      web.exec ["true"]
+    argv: ["--name", "web"]
+    status: 2

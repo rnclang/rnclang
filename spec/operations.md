@@ -4,9 +4,9 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe` and `random.string` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `file.line` and `file.block` are operations of the prelude that are modules in `std/prelude` ([language.md](language.md), section 13.16).
+It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe`, `random.string` and `reboot` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `file.line` and `file.block` are operations of the prelude that are modules in `std/prelude` ([language.md](language.md), section 13.16).
 
-The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own.
+The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own. [sessions.md](sessions.md), section 5, says what such a session type takes care of.
 
 The codes are defined in [diagnostics.yaml](diagnostics.yaml).
 
@@ -98,7 +98,7 @@ The set of capabilities is closed. A capability left out of a contract is `false
 
 [execution.md](execution.md), section 3.2, decides whether another try is allowed. A `probe`, a process with `readOnly: true` and an operation with `creates` or `removes` are safe to repeat also after an unknown outcome. A failed `fail`, a cancellation and an expired deadline never lead to a new try.
 
-The contract key `changed` gives the result after success, before policies. It is `false` for no change, null for a change the operation cannot determine, or `computed` when the operation determines it for each invocation. A process with `readOnly: true` always gives `false`, including a `probe`.
+The contract key `changed` gives the result after success, before policies. It is `false` for no change, `true` for an operation whose every success changes the machine, such as `reboot`, null for a change the operation cannot determine, or `computed` when the operation determines it for each invocation. A process with `readOnly: true` always gives `false`, including a `probe`.
 
 ---
 
@@ -661,7 +661,7 @@ A line is a line of `file.line`. A marker line equals the marker with `{mark}` r
 
 ---
 
-# 5. message, sleep, fail, prompt and random.string
+# 5. message, sleep, fail, prompt, random.string and reboot
 
 | Operation | What it does | Result |
 |---|---|---|
@@ -762,6 +762,26 @@ Every failure comes before the link. After a failure the path is as it was, and 
 
 A dry run reads a file that exists, and its output is the value. For a path where nothing is, it writes nothing: the step is planned, and the output is unknown.
 
+## 5.3. reboot
+
+`reboot` restarts the system of the target and waits until the system is back. It has no arguments.
+
+```rcl
+sudo.reboot
+```
+
+1. If the target is the machine that runs the engine, `local` or a session that works through it, the operation fails with `RCL5006` before it starts. It opens no session.
+2. It reads the boot id of the target: a value that the system makes new at every start. On Linux it is the content of `/proc/sys/kernel/random/boot_id`. On macOS it is the time of the start of the system, `kern.boottime`.
+3. It starts the reboot. The loss of the connection that follows is expected and is no failure.
+4. Five seconds later, and then every five seconds, it tries to reach the system. If the session of the target is not open, it makes one try to open it, with the sessions that it works through. If the session is open, it reads the boot id.
+5. When the boot id differs from the one of step 2, the operation succeeds, and `changed` is `true`. A session that works through the session of the target and was open is opened again before the operation ends.
+
+- A try to open that fails with `RCL5301` leads to the next try. Another failure of the opening ends the operation with that failure.
+- The same boot id means that the system has not restarted yet, and the tries go on.
+- The default deadline is 15 minutes, the key `timeout` of its contract. At the deadline the operation fails with `RCL5003` and the outcome `unknown`, also when the system came back with its old boot id.
+- The result has only the common fields.
+- `reboot` is not safe to repeat after the outcome `unknown`: its contract has no capability `reconciliation` ([execution.md](execution.md), section 3.2).
+- A dry run leaves it out. It reads no boot id, starts nothing and opens no session.
 
 ---
 

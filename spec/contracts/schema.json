@@ -190,7 +190,7 @@
       "properties": {
         "receiver": {"$ref": "#/$defs/name"},
         "formOf": {"const": "exec"},
-        "changed": {"enum": [false, null, "computed"]},
+        "changed": {"enum": [false, true, null, "computed"]},
         "primary": {"$ref": "#/$defs/name"},
         "arguments": {"$ref": "#/$defs/arguments"},
         "result": {

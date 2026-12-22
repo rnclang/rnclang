@@ -6,9 +6,11 @@ name: linux
 
 contracts:
   core:
-    sessions: [local]
+    sessions: [local, sudo]
     operations: [message, sleep, fail, prompt, prompt.secret, exec, sh, probe,
                  fs.read, file, fs.stat, fs.list, fs.bytes, directory, link,
-                 random.string]
+                 random.string, reboot]
+  ssh:
+    sessions: [ssh]
 
 prelude: [file.line, file.block]

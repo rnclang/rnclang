@@ -75,9 +75,9 @@ cases:
       exec "brew install demo"
   - name: a name of the scenario in a condition
     source: |
-      param target: string = "linux"
+      param wanted: string = "linux"
 
-      @build: build.os == target
+      @build: build.os == wanted
       exec "make"
     error: {code: RCL1101, at: "3:21"}
   - name: a name after a selector

@@ -31,10 +31,10 @@ cases:
       @[outputs]: host: server
       group "Install" as install:
           values:
-              target: "/opt/" + server
+              dest: "/opt/" + server
 
           steps:
-              exec ["install", target]
+              exec ["install", dest]
 
       output: [entry.host for entry in install.items]
     ok: true
