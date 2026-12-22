@@ -79,5 +79,5 @@ cases:
     error: {code: RCL1101, at: "3:1"}
   - name: hook on the line of the head
     source: |
-      exec "a": always: message "b"
+      exec "a", always: message "b"
     error: {code: RCL1101, at: "1:11"}
