@@ -1,0 +1,146 @@
+# The target, on, and the sessions local and sudo without a declaration
+# (language.md, sections 25.10 to 25.12; sessions.md, sections 1 and 8).
+cases:
+  # Names of the prelude
+  - name: a value named sudo
+    source: |
+      values:
+          sudo: 1
+    error: {code: RCL2006, at: "2:5"}
+  - name: a parameter named target
+    source: |
+      param target: string
+    error: {code: RCL2006, at: "1:7"}
+  - name: a required session named local
+    source: |
+      session local: host
+    error: {code: RCL2006, at: "1:9"}
+  - name: a managed session named target
+    source: |
+      sessions:
+          target: sudo
+    error: {code: RCL2006, at: "2:5"}
+  - name: an alias named ssh
+    files:
+      main.rcl: |
+        import "./lib.rcl" as ssh
+
+        ssh
+      lib.rcl: |
+        exec "true"
+    error: {code: RCL2006, at: "1:23"}
+  - name: a value named target in a group
+    source: |
+      group "Install":
+          values:
+              target: "/opt/app"
+          steps:
+              exec ["install", target]
+    error: {code: RCL2007, at: "3:9"}
+  - name: ssh is no session without settings
+    source: |
+      ssh.exec "uname"
+    error: {code: RCL2203, at: "1:1"}
+  - name: the target is no data
+    source: |
+      values:
+          machine: target
+    error: {code: RCL2402, at: "2:14"}
+
+  # The target of a module
+  - name: a module on the target, through sudo, on local and on a declared session
+    files:
+      main.rcl: |
+        import "./restart.rcl"
+
+        session web: host
+
+        restart "app.service"
+        sudo.restart "app.service"
+        local.restart "app.service"
+        web.restart "app.service"
+      restart.rcl: |
+        primary param unit: string
+
+        exec ["systemctl", "restart", unit]
+    ok: true
+  - name: the target and sudo in using and in via
+    files:
+      main.rcl: |
+        import "./backup.rcl"
+
+        sessions:
+            admin: sudo via: target, user: "app"
+
+        backup:
+            using:
+                store: target
+
+        backup:
+            using:
+                store: sudo
+
+        admin.backup:
+            using:
+                store: local
+      backup.rcl: |
+        session store: host
+
+        exec ["tar", "-czf", "/tmp/app.tar.gz", "/srv/app"]
+        store.exec ["mv", "/tmp/app.tar.gz", "/srv/backup/"]
+    ok: true
+  - name: a session before the head of a module that the session type does not have
+    files:
+      main.rcl: |
+        import "./restart.rcl"
+
+        session web: host
+
+        web.restarts "app.service"
+      restart.rcl: |
+        primary param unit: string
+
+        exec ["systemctl", "restart", unit]
+    error: {code: RCL2004, at: "5:5"}
+
+  # on
+  - name: a group on a session of its own
+    source: |
+      group "Restart the web server":
+          sessions:
+              root: sudo
+
+          on: root
+
+          steps:
+              exec "nginx -t"
+              exec "systemctl restart nginx"
+    ok: true
+  - name: a group on sudo and on the target
+    source: |
+      group "As root":
+          on: sudo
+          steps:
+              exec ["id", "-u"]
+
+      group "On the target":
+          on: target
+          steps:
+              exec ["id", "-u"]
+    ok: true
+  - name: on with a value that is no session
+    source: |
+      param web: string
+
+      group "Restart":
+          on: web
+          steps:
+              exec "systemctl restart app"
+    error: {code: RCL2301, at: "4:9"}
+  - name: on with ssh, which needs settings
+    source: |
+      group "Restart":
+          on: ssh
+          steps:
+              exec "systemctl restart app"
+    error: {code: RCL2203, at: "2:9"}

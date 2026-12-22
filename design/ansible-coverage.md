@@ -234,7 +234,7 @@ A rolling update:
 import "./update.rcl"
 
 param inventory: Inventory
-secret deployKey: ssh.identity
+secret deployKey: string
 
 values:
     web: collect

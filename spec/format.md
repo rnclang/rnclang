@@ -20,7 +20,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - A line has no spaces at its end. The text of a block literal is the exception (section 7).
 - The file ends with one line feed. A file without code and without comments is empty.
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
-- One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test, `defaults` and a handler.
+- One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test, `defaults`, a handler, and a session, which is `session` or `sessions`.
 - One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A step whose prefix property has a block below its line is written as a block too.
 - The directives and the prefix properties of an owner are part of it ([language.md](language.md), section 3.6). An empty line that this section puts before a declaration or a step stands before the first of them. No empty line stands between them, or between the last of them and the owner.
 - Section 5 separates documentation blocks that a change in indentation would join to another block or to code.
@@ -153,9 +153,13 @@ Keep the colon, or its absence, after the first name on a list dash. `- Server` 
 
 Keep a written dotted key, including every part of a path such as `config.server.port`. When several keys share a prefix, keep each path in its original position. They still form a single block for checking and evaluation ([language.md](language.md), section 39.4). Never turn an explicit nested block or an entry on the line of its key into a dotted key. The grammar still excludes dotted keys in `values` and in a compact block of fields.
 
-## 9.5. S4: The prefix `target.`
+## 9.5. S4 and S5: The target and sessions without a declaration
 
 Keep a written `target.` on an invocation head. Leave it out where the source omits it.
+
+A session before the head, such as `sudo.` or `local.`, is part of the head and stays as written. So does the name of a session after `on`, in `using` and in `via`: the formatter never adds or removes a declaration of a session (S5, [language.md](language.md), section 39.15).
+
+The settings of an entry of `sessions` follow section 9.3: they stay on the line of the type or in a block, as written.
 
 ## 9.6. S6, S7 and S9
 

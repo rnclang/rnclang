@@ -243,7 +243,7 @@ The option can be given once. A file that is empty gives no arguments.
 
 An option or a positional argument wins over the file for the same parameter. It replaces the value as a whole: a list or a map from the command line is not merged with the one in the file.
 
-After that, the parameters are bound (language.md, chapter 6): a parameter that got no argument takes its default, and a required parameter without an argument is an error. All errors of the arguments are reported together, and nothing runs.
+After that, the parameters are bound (language.md, chapter 6): a parameter that got no argument takes its default, and a required parameter without an argument is an error. A session that the entry scenario requires is an error too, because nothing binds it ([sessions.md](sessions.md), section 3). All errors of the arguments are reported together, and nothing runs.
 
 ### Help
 

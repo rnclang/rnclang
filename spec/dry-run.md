@@ -52,6 +52,7 @@ For the operations of the prelude this gives:
 | `directory`, `link` | Compare with one call of `fs.stat`, and change nothing ([operations.md](operations.md), sections 4.7 and 4.8) |
 | `random.string` | Without `path`, makes no value: the output is unknown. With `path`, reads a file that exists, and writes no file that does not ([operations.md](operations.md), section 5.2) |
 | `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
+| `reboot` | Left out. It reads no boot id and opens no session ([operations.md](operations.md), section 5.3) |
 | An operation that is a module (language.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 
 A group, a module invocation and a `match` step are entered as in a run. Their steps follow these rules, each on its own.

@@ -314,7 +314,6 @@ cases:
       attempts-without-delay: {}
     advice: []
 
-  # Needs sessions, a later part (chapter 25).
   - name: an operation of local in a group with on
     source: |
       session web: host
@@ -328,7 +327,6 @@ cases:
       local-in-group: {}
     advice:
       - {rule: local-in-group, at: "7:9"}
-  # Needs sessions, a later part (chapter 25).
   - name: an operation of local outside a group with on
     source: |
       session web: host

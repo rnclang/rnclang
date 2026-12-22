@@ -93,6 +93,9 @@ RENAMES = [
     (r"\breadfile\b", "fs.read"),
     (r"\bhttp\.download\b", "net.download"),
     (r"\bhttp\.upload\b", "net.upload"),
+    # A secret is a string or bytes (secrets.md, section 1), and the setting
+    # identity of ssh takes a string (contracts/ssh.yaml).
+    (r"\bssh\.identity\b", "string"),
 ]
 
 # Nothing of these names may be left in a moved file.
@@ -694,7 +697,7 @@ The set of capabilities is closed. A capability left out of a contract is `false
 
 [execution.md](execution.md), section 3.2, decides whether another try is allowed. A `probe`, a process with `readOnly: true` and an operation with `creates` or `removes` are safe to repeat also after an unknown outcome. A failed `fail`, a cancellation and an expired deadline never lead to a new try.
 
-The contract key `changed` gives the result after success, before policies. It is `false` for no change, null for a change the operation cannot determine, or `computed` when the operation determines it for each invocation. A process with `readOnly: true` always gives `false`, including a `probe`.
+The contract key `changed` gives the result after success, before policies. It is `false` for no change, `true` for an operation whose every success changes the machine, such as `reboot`, null for a change the operation cannot determine, or `computed` when the operation determines it for each invocation. A process with `readOnly: true` always gives `false`, including a `probe`.
 
 ---
 
@@ -1215,6 +1218,31 @@ Every failure comes before the link. After a failure the path is as it was, and 
 A dry run reads a file that exists, and its output is the value. For a path where nothing is, it writes nothing: the step is planned, and the output is unknown.
 """
 
+# reboot (design/spec-review.md, section 5.7).
+REBOOT = """\
+## 5.3. reboot
+
+`reboot` restarts the system of the target and waits until the system is back. It has no arguments.
+
+```gdx
+sudo.reboot
+```
+
+1. If the target is the machine that runs the engine, `local` or a session that works through it, the operation fails with `GDX5006` before it starts. It opens no session.
+2. It reads the boot id of the target: a value that the system makes new at every start. On Linux it is the content of `/proc/sys/kernel/random/boot_id`. On macOS it is the time of the start of the system, `kern.boottime`.
+3. It starts the reboot. The loss of the connection that follows is expected and is no failure.
+4. Five seconds later, and then every five seconds, it tries to reach the system. If the session of the target is not open, it makes one try to open it, with the sessions that it works through. If the session is open, it reads the boot id.
+5. When the boot id differs from the one of step 2, the operation succeeds, and `changed` is `true`. A session that works through the session of the target and was open is opened again before the operation ends.
+
+- A try to open that fails with `GDX5301` leads to the next try. Another failure of the opening ends the operation with that failure.
+- The same boot id means that the system has not restarted yet, and the tries go on.
+- The default deadline is 15 minutes, the key `timeout` of its contract. At the deadline the operation fails with `GDX5003` and the outcome `unknown`, also when the system came back with its old boot id.
+- The result has only the common fields.
+- `reboot` is not safe to repeat after the outcome `unknown`: its contract has no capability `reconciliation` ([execution.md](execution.md), section 3.2).
+- A dry run leaves it out. It reads no boot id, starts nothing and opens no session.
+
+"""
+
 
 def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
@@ -1343,6 +1371,14 @@ def edit_operations(text, read):
     text = replace(text, "| `GDX5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |\n",
                    "| `GDX5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |\n"
                    "| `GDX5206` | ValidationFailed | The command of `validate` failed, and the target is as it was (section 4.2) | `completed` |\n")
+    # reboot, and the operations of host on another machine (sessions.md).
+    text = replace(text, "`probe` and `random.string` of the interface", "`probe`, `random.string` and `reboot` of the interface")
+    text = replace(text, "# 5. message, sleep, fail, prompt and random.string\n",
+                   "# 5. message, sleep, fail, prompt, random.string and reboot\n")
+    text = replace(text, "\n\n---\n\n# 6. The end of a run\n", "\n" + REBOOT + "---\n\n# 6. The end of a run\n")
+    text = replace(text, "another session type names its own.",
+                   "another session type names its own. [sessions.md](sessions.md), section 5, says what "
+                   "such a session type takes care of.")
     return text
 
 
@@ -1383,7 +1419,7 @@ These failures are never tried again:
 - `GDX5003` when the deadline of the execution passed (section 3.5).
 - `GDX5004`, a cancellation (section 8).
 - `GDX5007`, a system that the operation does not support.
-- A machine whose key is not the expected one, and a login or a change of the user that the machine refuses (sessions.md).
+- A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
@@ -1620,6 +1656,16 @@ def edit_events(text, read):
                    "module, `error` also has `frames`: the module invocations that led to the failure, from "
                    "the innermost to the one in the entry file, each as `file:line:column`.")
     text = text[:text.index("## 6. Example\n")] + EVENTS_EXAMPLE
+
+    # 4. Every try to open a session reports its machine (sessions.md,
+    # section 6.3), so that a test can tell the machines apart.
+    text = replace(text, "| `opening` | `session`, and `at` of the step that needs it |",
+                   "| `opening` | `session`, `machine`, and `at` of the step that needs it |")
+    text = replace(text, "## 5. Handlers that did not run\n",
+                   "A session reports `opening` for every try to open it ([sessions.md](sessions.md), section "
+                   "6.3). `machine` is the machine that the session reaches, as for an operation of `host`. "
+                   "`local` is never opened or closed and has neither event.\n\n"
+                   "## 5. Handlers that did not run\n")
     return text
 
 
@@ -1728,27 +1774,11 @@ def note_cases(text, notes):
     return text
 
 
-# The cases that need a construct of a later part of gdx.md (language.md,
-# section 1, scope). The sections are those of gdx.md, which language.md keeps.
-LATER_SESSIONS = "Needs sessions, a later part (chapter 25)."
-LATER_SYNTAX = {
-    "accepted.yaml": {
-        "session without settings": LATER_SESSIONS,
-    },
-    "errors.yaml": {
-        "session without a type": LATER_SESSIONS,
-    },
-}
-
-SYNTAX_HEADER = (
-    "# The heads of operations are not checked in this stage. A comment before a\n"
-    "# case names the construct of a later part that the case needs.\n"
-)
+SYNTAX_HEADER = "# The heads of operations are not checked in this stage.\n"
 
 
 def edit_syntax_accepted(text, read):
     text = drop_cases(text, DROPPED_SYNTAX["accepted.yaml"])
-    text = note_cases(text, LATER_SYNTAX["accepted.yaml"])
     text = replace(text, "# Sources that an implementation must accept.\n",
                    "# Sources that an implementation must accept.\n" + SYNTAX_HEADER)
     # A value named match is RCL1205 (language.md, section 33.15). The case
@@ -1770,7 +1800,6 @@ def edit_syntax_accepted(text, read):
 
 def edit_syntax_errors(text, read):
     text = drop_cases(text, DROPPED_SYNTAX["errors.yaml"])
-    text = note_cases(text, LATER_SYNTAX["errors.yaml"])
     text = replace(
         text, "cases:\n  # Text\n\n",
         "# Sources that an implementation must reject, with the code and the position\n"
@@ -1959,6 +1988,12 @@ requests to `W`. With the variable, the program works on no real machine:
 
 - Every operation of `host`, every network operation and every read of a
   stream through `fs.open` is a request `call`.
+- Every try to open a session other than `local` is a request `open`, and
+  every closing of such a session a request `close`.
+- Every read of the boot id of a machine, for `reboot`, is a request `call`
+  with the operation `bootId` and no `args`. The harness answers it from
+  `boots` of the machine with `result`, whose `output` is the boot id
+  (sessions.md, section 9). It needs no entry of `world`.
 - Every time that passes in the run is a request `sleep`.
 - The value of every secret comes from a request `secret`.
 - Every line that a prompt reads is a request `terminal`.
@@ -1975,7 +2010,7 @@ request has one answer.
 
 | Request | Fields | Answer |
 |---|---|---|
-| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; or `failure` with `code`, and `message` if the case gives one |
+| `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; and for a try that fails, `failure` with `code`, and `message` if the case gives one |
 | `call` | `machine`, the name of the machine; `operation`; `args`, the arguments of the operation, a secret with its real value | `result`, `failure` and `duration` of the entry of `world` that answers the call, those that the entry has |
 | `close` | `machine` | An empty object |
 | `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
@@ -2042,8 +2077,10 @@ their order:
 - A `waiting` event is an entry `wait` with the duration of its `wait`.
 - The events of a group give no entry.
 
-The entries `open` and `close` of a session other than `local` come with the
-part on sessions.
+- An `opening` event is an entry `open` with its `machine`, and a `closed`
+  event is an entry `close` with its `machine`. A program writes the
+  `opening` event of a try after the answer to its request `open`, so that
+  the event names the machine of the answer.
 
 ### Example
 
@@ -2218,6 +2255,11 @@ def edit_conformance_readme(text, read):
                   "and `frames` (language.md, section 13.16).")
     run = replace(run, "In `calls` and in `output`, a value that is not public is `{$redacted: true}`.",
                   "In `calls`, a value that is not public is `{$redacted: true}`.")
+    # Nothing binds a required session of the entry scenario (sessions.md,
+    # section 3).
+    run = replace(run, "| `machines`, `sessions` | The scripted machines of the case by name, and the machines "
+                  "of the required sessions of the entry scenario (sessions.md, section 9) |",
+                  "| `machines` | The scripted machines of the case by name (sessions.md, section 9) |")
     run = replace(run, "| `name`, `source`, `files`, `args` | As above |",
                   "| `name`, `source`, `files`, `std`, `args`, `target` | As above |")
     run = replace(run, "A command line is the list of its words.",
@@ -2426,6 +2468,7 @@ For the operations of the prelude this gives:
 | `directory`, `link` | Compare with one call of `fs.stat`, and change nothing ([operations.md](operations.md), sections 4.7 and 4.8) |
 | `random.string` | Without `path`, makes no value: the output is unknown. With `path`, reads a file that exists, and writes no file that does not ([operations.md](operations.md), section 5.2) |
 | `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
+| `reboot` | Left out. It reads no boot id and opens no session ([operations.md](operations.md), section 5.3) |
 | An operation that is a module (gdx.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 """
 
@@ -2537,6 +2580,291 @@ def edit_dry_run(text, read):
                    "- A format of the report for programs. Programs read the events, which carry everything "
                    "that the report shows.\n")
     text = replace(text, "- A setting that does not trust `readOnly: true` (gdx.md, section 12.7).\n", "")
+    return text
+
+
+# Sessions (design/spec-review.md, sections 5.2 and 5.7; design/sugar.md,
+# S4 and S5): every execution has a target, local and sudo need no
+# declaration, ssh opens a connection with three tries, and a lost
+# connection is tried again by the rule of execution.md.
+SESSION_NAMES = """\
+An operation of `host` that is written without a session works on the target (section 1.1).
+
+`local`, `sudo` and `ssh` are the session types of the prelude ([gdx.md](gdx.md), section 25.8). A scenario uses them without an import. A scenario cannot declare a value, a session or an alias with the name of one of them, or with the name `target`: each is the error `GDX2006`, at the name, and `GDX2007` in an inner scope ([gdx.md](gdx.md), section 28.8).
+
+## 1.1. The target
+
+Every execution has a target: a session whose type implements the interface `host`.
+
+| Execution | Its target |
+|---|---|
+| The entry scenario | The machine that runs the engine, a session of the type `local`, unless a tool binds another one |
+| A step of a group with `on` | The session that `on` names ([gdx.md](gdx.md), section 25.11) |
+| An invocation whose head starts with a session | That session |
+| A module invocation without a session | The target of its caller |
+| A hook or a handler | The target of the scope that declares it |
+| Every other step | The target of the scope that holds it |
+
+- An operation of `host`, or a command whose receiver is `host`, that is written without a session works on the target. `exec "uname"` and `target.exec "uname"` are the same operation.
+- A session before the head of an invocation sets the target of that invocation, for an operation and for a module: `root.package "nginx"` and `root.webserver domain: name`. Inside the module, an operation without a session works on that session.
+- A module needs no declaration to work on its target. One module file runs on the machine of the program, through `sudo` and over `ssh`, as its caller decides.
+- `target` is a predeclared name of the type `session[host]`. It stands where a session stands: `via: target`, or a binding in `using`. It names the target of the scope where it stands. In the properties of an invocation, that is the target of the scope that holds the invocation, also when a session stands before the head. In a `sessions` block and in `on` of a group, it is the target of the scope around the group, so that a session of the group can work through it.
+- `local.exec` works on the machine that runs the engine, whatever the target is.
+
+## 1.2. Sessions without a declaration
+
+The name of a session type of the prelude whose settings all have defaults stands for a session of that type with those defaults. `local` has no settings. The settings of `sudo` all have defaults: `via` is the target, and `user` is `root`.
+
+```gdx
+sudo.exec "systemctl restart app"
+```
+
+is the short form of
+
+```gdx
+sessions:
+    admin: sudo
+        via: target
+
+admin.exec "systemctl restart app"
+```
+
+- The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
+- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends. It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them.
+- `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `GDX2203`, at `ssh`.
+- A `sudo` with a password, with another user or through another session than the target needs a declaration.
+
+"""
+
+SESSION_ENTRY = """\
+The entry scenario has no caller, so nothing binds a required session of it. A tool refuses such a scenario before the run, as an error of its arguments, and nothing runs ([command-line.md](command-line.md)). A scenario that works on the machine of its target needs no required session (section 1.1)."""
+
+SESSION_END = """\
+When the run is canceled or a deadline passes, the engine asks the machine to end the process and gives up the operation. It does not wait for the process, and it cannot know whether it ended. The outcome is `unknown` (operations.md, section 3.5).
+
+`ssh` and `sudo` send `TERM`, and `KILL` five seconds later. The signals go to the process group of the shell of the call if that shell leads a group: the machine has `setsid`, or its SSH server starts the command in a group of its own. What the process started then ends with it, unless it left the group. Otherwise the signals reach only the process: what it started can go on, and the message of the failure says so."""
+
+SESSION_TOOLS = """\
+| Session type | The machine has |
+|---|---|
+| `ssh` | An SSH server that lets the user run a command; a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; and `sleep` to end a process (section 5.1) |
+| `sudo` | The program `sudo`; `sh`; and the same tools as `ssh` |
+
+`setsid` is the one tool that a machine can lack. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1).
+
+No interpreter, no agent and nothing that a scenario would have to install first."""
+
+SESSION_MODULES = """\
+An operation that is a module ([gdx.md](gdx.md), section 13.16) works through the operations that it invokes. It needs what they need, and the programs that its processes run.
+
+`reboot` ([operations.md](operations.md), section 5.3) needs `systemctl`, or `shutdown` on a machine without `systemctl`. It reads the boot id from the file `/proc/sys/kernel/random/boot_id` on Linux, and with `sysctl` on macOS.
+"""
+
+SESSION_LOST = """\
+The engine cannot say whether an operation with the outcome `unknown` did its work. Whether it is tried again follows [execution.md](execution.md), section 3.2: only if tries are left and the operation is safe to repeat. Of the operations of `host`, `fs.read`, `fs.bytes`, `fs.stat`, `fs.list`, `file`, `directory` and `link` are safe to repeat, and so are a process with `readOnly: true`, a `probe`, and a process with `creates` or `removes`. Before the next try, the session is opened again (section 6.3).
+
+After a try with an unknown outcome, `changed` of the result is not `false`, whatever the later tries report (execution.md, section 3.2).
+
+## 6.3. Opening again
+
+Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `GDX5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
+
+`sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session. A refusal, and a test that does not end in time, are `GDX5305`, and they are not tried again.
+
+Operations that wait for the same session share one opening. They do not each open a connection.
+
+A session is opened again after a loss because its type has the capability `reconnect` ([operations.md](operations.md), section 2.1). `ssh` and `sudo` have it. `local` loses no connection.
+
+These tries are separate from the tries of an operation. With `attempts: 2` in the policy of an operation, the machine is contacted up to six times before the operation fails.
+"""
+
+SESSION_CASES = """\
+A run case scripts machines by name.
+
+| Key | Meaning |
+|---|---|
+| `machines` | A map from the name of a scripted machine to its description. `local` always exists and is not listed |
+
+A description has:
+
+| Key | Meaning |
+|---|---|
+| `type` | The session type: `ssh` or `sudo` |
+| `settings` | Settings that the session must have, in the notation of portability.md, section 16. A setting that is not listed is not compared. A secret stands with its real value |
+| `via` | The name of the machine that the session works through. A `sudo` without a declaration has the machine of its target, `local` in the entry scenario |
+| `open` | A list with one entry for each try to open the session, in the order of the tries of the case. An entry is `{}` for a success, or has `failure` with a `code`. Without the key, every try succeeds. With it, a try after the last entry fails the case |
+| `boots` | For an `ssh` machine: its boot ids, one for each start of its system, for `reboot`. The first is the id before the first reboot of the case. A `sudo` has the boot ids of the machine that it works through |
+
+When the engine opens a session, the harness finds the machine with this type, these settings and this `via`. A session that fits no machine fails the case.
+
+In `calls`:
+
+- Every try to open a session is an entry with the single key `open` and the name of the machine. Closing is an entry with the single key `close`.
+- An operation on a machine has `machine` with its name, as before.
+- A wait between two tries to open is a `wait` entry.
+
+In `world`, an entry with `failure` and the code `GDX5304` also closes the connection of its machine. The next operation there must open the session again.
+
+`reboot` is an entry of `world` with its machine and no `result`. A read of the boot id is no entry: the harness answers it from `boots`, with the id of the current start of the system. After the entry of `reboot`, every connection to that system is closed: of the machine, of the machine that a `sudo` among them works through, and of every `sudo` that works through one of them. The first try after it that opens a session there starts the next boot id of `boots`, or keeps the last one if no other follows. So a machine whose `boots` has one id comes back with its old boot id.
+
+A `reboot` that fails before it starts opens no session. Its entry in `calls` has no `machine` when its session is not open, as for `sudo.reboot` in the entry scenario.
+"""
+
+
+def edit_sessions(text, read):
+    """Sessions with the target, the short forms S4 and S5, the tries of ssh
+    and the end of a process on another machine (design/spec-review.md,
+    sections 5.2 and 5.7; design/runtime.md, section 4.3)."""
+    text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
+                   "It belongs to [gdx.md](gdx.md), language version 1.")
+    text = replace(text, "This document makes them exact: when a session is opened",
+                   "This document makes them exact: the target, when a session is opened")
+
+    # 1. Sessions, the target and the names of the prelude.
+    text = replace(text, "| `session name: T` | A required session. The caller provides it |\n",
+                   "| `session name: T` | A required session. The caller provides it |\n"
+                   "| `local`, `sudo` | A session without a declaration (section 1.2) |\n"
+                   "| `target` | The target of the scope (section 1.1) |\n")
+    text = replace(text, "A session is not data. Its name stands in three places only:\n\n"
+                   "- As the first name of an invocation head: `remote.exec [\"uname\"]`.\n",
+                   "A session is not data. Its name stands in four places only:\n\n"
+                   "- As the first name of an invocation head: `remote.exec [\"uname\"]`, `remote.deploy`.\n"
+                   "- As the value of `on` of a group: `on: remote`.\n")
+    text = replace(text, between(text, "An operation of `host` that is written without a session works on the machine",
+                                 "---\n\n# 2. Managed sessions"),
+                   SESSION_NAMES)
+    text = replace(text, "and sessions that are declared before it. A session can therefore",
+                   "sessions that are declared before it, and `target`, which is the target of the scope "
+                   "around the block (section 1.1). A session can therefore")
+
+    # 3. A required session is for a second machine. target is predeclared.
+    text = replace(text, "A module says which sessions it needs.\n\n```gdx\nsession target: host\n```",
+                   "A module works on its target and needs no declaration for that. A required session is "
+                   "for a second machine, and for a session type that is not a host.\n\n"
+                   "```gdx\nsession backup: host\n```")
+    text = replace(text, "```gdx\nrestart \"nginx.service\":\n    using:\n        target: remote\n```",
+                   "```gdx\narchive \"/var/lib/app\":\n    using:\n        backup: storage\n```")
+    text = replace(text, between(text, "A required session of the entry scenario is bound by the program",
+                                 "\n\n---\n\n# 4. The session types"),
+                   SESSION_ENTRY)
+
+    # 4.1. local needs no declaration.
+    text = replace(text, "Such a session is useful for one purpose: to bind it where a module requires a `host`.",
+                   "A scenario needs no such declaration: `local` is a session without one (section 1.2). "
+                   "`local.exec` works on the machine that runs the engine whatever the target is.")
+
+    # 4.2. ssh: a secret is a string, and reconnect is gone.
+    text = replace(text, "| `identity` | `secret[ssh.identity]` | None |", "| `identity` | `string` | None |")
+    text = replace(text, "| `passphrase` | `secret[string]` | None |", "| `passphrase` | `string` | None |")
+    text = replace(text, "| `password` | `secret[string]` | None | The password of the user |",
+                   "| `password` | `string` | None | The password of the user |")
+    text = replace(text, "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit for reaching the machine "
+                   "and logging in |",
+                   "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each try to reach the "
+                   "machine and log in (section 6.3) |")
+    text = replace(text, "| `reconnect` | A record | One try | How often and how patiently a connection is opened: "
+                   "see section 6.3 |\n", "")
+    text = replace(text, "**Logging in.** At least one of",
+                   "`identity`, `passphrase` and `password` accept a sensitive value and keep it protected "
+                   "([secrets.md](secrets.md)).\n\n**Logging in.** At least one of")
+    text = replace(text, "With `via`, the connection starts from the machine of that session instead of the "
+                   "machine of the engine. Everything else is the same.",
+                   "With `via`, the connection starts from the machine of that session instead of the "
+                   "machine of the engine. Everything else is the same. Without `via`, it starts from the "
+                   "machine of the engine, also when the target is another machine.")
+
+    # 4.3. sudo works through the target by default, and its test has a limit.
+    text = replace(text, "| `via` | `session[host]` | Required | The session to work through |",
+                   "| `via` | `session[host]` | The target | The session to work through |")
+    text = replace(text, "| `password` | `secret[string]` | None | The password that `sudo` asks for |",
+                   "| `password` | `string` | None | The password that `sudo` asks for. It accepts a sensitive "
+                   "value |\n"
+                   "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of the test of `sudo` when "
+                   "the session opens (section 6.3) |")
+    text = replace(text, "- If `sudo` refuses, the operation fails with `GDX5305`.",
+                   "- When the session opens, the engine tests `sudo` once (section 6.3).\n"
+                   "- If `sudo` refuses, the operation fails with `GDX5305`.")
+
+    # 5. The end of a process, the files of Runcil and the tools of a machine.
+    text = replace(text, between(text, "When the run is canceled or a deadline passes, the engine asks",
+                                 "\n\n> One way to meet these rules"),
+                   SESSION_END)
+    text = replace(text, "`readfile`, `writefile`, `fs.stat` and `fs.list` follow operations.md, section 4, "
+                   "with these additions:",
+                   "The operations on files follow operations.md, section 4, with these additions:")
+    text = replace(text, between(text, "| Session type | The machine has |\n|---|---|\n| `ssh` |",
+                                 "\n\nThe operation `sh` needs the shell"),
+                   SESSION_TOOLS)
+    text = replace(text, "\n" + between(text, "`facts` is a composed operation.", "\n---\n\n# 6. Failures"),
+                   "\n" + SESSION_MODULES)
+
+    # 6. Failures without categories and without recovery.
+    text = replace(text, "| Code | Name | When | `outcome` | Category |\n|---|---|---|---|---|",
+                   "| Code | Name | When | `outcome` |\n|---|---|---|---|")
+    text = replace(text, "within `connectTimeout` | `notStarted` | `connection` |", "within `connectTimeout` | `notStarted` |")
+    text = replace(text, "or the machine is not known | `notStarted` | None |", "or the machine is not known | `notStarted` |")
+    text = replace(text, "or the key cannot be used | `notStarted` | None |", "or the key cannot be used | `notStarted` |")
+    text = replace(text, "while the operation ran | `unknown` | `connection` |", "while the operation ran | `unknown` |")
+    text = replace(text, "as the other user | `notStarted` | None |", "as the other user | `notStarted` |")
+    text = replace(text, "A failure without a category is never tried again. A wrong key or a wrong password does not "
+                   "get better by repeating.",
+                   "Whether the operation is tried again follows [execution.md](execution.md), section 3.2. "
+                   "`GDX5301` has the outcome `notStarted`, so the operation is tried again if tries are left. "
+                   "`GDX5302`, `GDX5303` and `GDX5305` are never tried again: a wrong key or a wrong password "
+                   "does not get better by repeating.")
+    text = replace(text, between(text, "The engine cannot say whether an operation with the outcome `unknown` did "
+                                 "its work.", "---\n\n# 7. Many machines"),
+                   SESSION_LOST + "\n")
+
+    # 7. The module works on its target.
+    text = replace(text, "                admin: sudo\n                    via: remote\n\n"
+                   "            steps:\n                deploy as done:\n                    using:\n"
+                   "                        target: admin\n\n                    policy:\n"
+                   "                        allowFail: true\n",
+                   "                admin: sudo\n                    via: remote\n\n"
+                   "            on: admin\n\n"
+                   "            steps:\n                deploy as done:\n                    policy:\n"
+                   "                        allowFail: true\n")
+    text = replace(text, "- The module declares `session target: host`. It runs unchanged with `local`, `ssh` or "
+                   "`sudo`.",
+                   "- The module declares no session. It works on its target, so it runs unchanged on `local`, "
+                   "through `sudo` and over `ssh`.")
+
+    # 8. Diagnostics of the target and of the names of the prelude.
+    text = replace(text, "| A session used outside the scope that declares it | `GDX2009` | The name |\n",
+                   "| A session used outside the scope that declares it | `GDX2009` | The name |\n"
+                   "| A value, a session or an alias with the name `local`, `sudo`, `ssh` or `target` | "
+                   "`GDX2006`; `GDX2007` in an inner scope | The name |\n"
+                   "| `ssh`, or another session type with a setting without a default, used as a session | "
+                   "`GDX2203` | The name |\n"
+                   "| `on` with a value that is no session, or a session whose type does not implement `host` | "
+                   "`GDX2301` | The value |\n")
+
+    # 9. The keys of a run case, without the binding of required sessions of
+    # the entry scenario, and with reboot.
+    text = replace(text, between(text, "A run case scripts machines by name.", "The script stands for the session type."),
+                   SESSION_CASES + "\n")
+    return text
+
+
+def edit_ssh_contract(text, read):
+    """The session type ssh of the prelude, in the format of contract 1. A
+    secret is a string or bytes (secrets.md, section 1), and reconnect is
+    gone (design/spec-review.md, section 5.7)."""
+    text = replace(text, between(text, "# Contract of the extension godexer/ssh", "name: ssh\nlanguage: 2\n"),
+                   "# Contract of the session type ssh of the prelude.\n"
+                   "#\n"
+                   "# README.md in this directory defines the keys, and schema.json their form.\n"
+                   "# sessions.md defines what the session type does.\n"
+                   "#\n"
+                   "# The session type implements the interface \"host\" of core.yaml. It declares\n"
+                   "# no operations of its own.\n\n")
+    text = replace(text, "name: ssh\nlanguage: 2\n", "contract: 1\nname: ssh\n")
+    text = replace(text, "\n" + between(text, "types:\n", "sessions:\n"), "\n")
+    for name in ("identity", "passphrase", "password"):
+        text = replace(text, f"      {name}:\n        type: secret[{'ssh.identity' if name == 'identity' else 'string'}]\n",
+                       f"      {name}:\n        type: string\n        sensitive: accept\n")
+    text = replace(text, "\n      reconnect:\n        type: ssh.Reconnect\n        default: {}\n", "")
     return text
 
 
@@ -2716,12 +3044,22 @@ LEFT_OUT_CASES = {
         "number in a command line": "run/slice1.yaml covers it in \"number and expression in a command line\"",
         "characters between quotes reach the program": "run/slice1.yaml has the same case",
         "first word that is empty when the operation starts": "run/slice1.yaml has the same case",
-        "script through sudo over ssh":
-            "the entries open and close of calls come with sessions.md, which a later part ports",
     },
-    "run/recovery.yaml": {
-        "lost connection before the backup leaves the file unchanged":
-            "a lost connection needs a session other than local; the part on sessions ports it",
+    "check/sessions.yaml": {
+        "result of an operation is public":
+            "the output of a process that got a secret in stdin is not public (secrets.md, section 3); "
+            "check/secrets.yaml has \"output of a process with a secret in stdin\"",
+        "secret of a module that is not bound":
+            "check/secrets.yaml has the same case as \"a secret of a module that is not bound\"",
+        "unknown field of the result in sensitive":
+            "check/secrets.yaml has the same case as \"sensitive names a field that the result does not have\"",
+        "sensitive that is not constant":
+            "check/secrets.yaml has the same case as \"sensitive that is not a constant\"",
+    },
+    "run/sessions.yaml": {
+        "sensitive output":
+            "the output of the entry scenario is a public sink (secrets.md, section 4); check/secrets.yaml "
+            "has \"a sensitive output of the entry scenario\"",
     },
     "run/dry-run.yaml": {
         "state operations make their probes only":
@@ -2800,12 +3138,7 @@ LEFT_OUT_CASES = {
     },
 }
 
-LATER_CASES = {
-    "run/dry-run.yaml": {
-        "operation that is left out does not open its session": LATER_SESSIONS,
-    },
-    "check/processes.yaml": {"script on a session": LATER_SESSIONS},
-}
+LATER_CASES = {}
 
 LATER_HEADER = (
     "# A comment before a case names the construct of a later part that the\n"
@@ -2815,6 +3148,67 @@ LATER_HEADER = (
 # The cases that change by hand, by file: (old, new, count). Each needs a
 # reason, which the comment before it gives.
 CASE_EDITS = {
+    "check/sessions.yaml": [
+        # A step has a title, not a description (language.md, section 12.8).
+        ("  - name: secret in a description\n", "  - name: secret in a title\n", 1),
+        ("          description: \"Using $token\"\n    error: {code: GDX2401, at: \"4:18\"}\n",
+         "          title: \"Using $token\"\n    error: {code: GDX2401, at: \"4:12\"}\n", 1),
+        # reboot is an operation of host (operations.md, section 5.3).
+        ("      remote.reboot \"now\"\n", "      remote.shutdown \"now\"\n", 1),
+        # target is a predeclared name (sessions.md, section 1.1), so a
+        # required session has another name.
+        ("                target: here\n      lib.gdx: |\n        session target: ssh\n\n"
+         "        target.exec [\"deploy\"]\n    error: {code: GDX2301, at: \"8:17\"}\n",
+         "                web: here\n      lib.gdx: |\n        session web: ssh\n\n"
+         "        web.exec [\"deploy\"]\n    error: {code: GDX2301, at: \"8:14\"}\n", 1),
+        ("                target: here\n\n        lib:\n            using:\n                target: admin\n"
+         "      lib.gdx: |\n        session target: host\n\n        target.exec [\"deploy\"]\n",
+         "                web: here\n\n        lib:\n            using:\n                web: admin\n"
+         "      lib.gdx: |\n        session web: host\n\n        web.exec [\"deploy\"]\n", 1),
+        ("        session target: host\n\n        target.exec [\"deploy\"]\n    error: {code: GDX2206",
+         "        session web: host\n\n        web.exec [\"deploy\"]\n    error: {code: GDX2206", 1),
+    ],
+    "run/sessions.yaml": [
+        # ssh opens a connection with three tries, one and three seconds
+        # apart, and has no setting reconnect (sessions.md, section 6.3).
+        ("  - name: machine that answers at the second try\n",
+         "  - name: machine that answers after the tries of the session\n", 1),
+        ("open: [{failure: {code: \"GDX5301\"}}, {}]}}\n",
+         "open: [{failure: {code: \"GDX5301\"}}, {failure: {code: \"GDX5301\"}}, {failure: {code: \"GDX5301\"}}, {}]}}\n", 1),
+        ("      - open: web01\n      - wait: {\"$duration\": \"5s\"}\n      - open: web01\n",
+         "      - open: web01\n      - wait: {\"$duration\": \"1s\"}\n      - open: web01\n"
+         "      - wait: {\"$duration\": \"3s\"}\n      - open: web01\n"
+         "      - wait: {\"$duration\": \"5s\"}\n      - open: web01\n", 1),
+        ("  - name: tries of the session to open a connection\n",
+         "  - name: three tries of the session to open a connection\n", 1),
+        ("              identity: key\n\n              reconnect:\n                  attempts: 3\n"
+         "                  delay: 2s\n", "              identity: key\n", 1),
+        ("      - open: web01\n      - wait: {\"$duration\": \"2s\"}\n      - open: web01\n"
+         "      - wait: {\"$duration\": \"2s\"}\n      - open: web01\n",
+         "      - open: web01\n      - wait: {\"$duration\": \"1s\"}\n      - open: web01\n"
+         "      - wait: {\"$duration\": \"3s\"}\n      - open: web01\n", 1),
+        # recovery is not part of Runcil: readOnly and the capability
+        # reconciliation make an operation safe to repeat (execution.md,
+        # section 3.2).
+        ("  - name: lost connection and recovery by retry\n",
+         "  - name: lost connection and a process with readOnly\n", 1),
+        ("              attempts: 2\n              recovery: \"retry\"\n", "              attempts: 2\n", 1),
+        ("  - name: lost connection and reconcile\n",
+         "  - name: lost connection and an operation with reconciliation\n", 1),
+        ("              attempts: 2\n              recovery: \"reconcile\"\n", "              attempts: 2\n", 1),
+        # A module works on its target, which a session before its head sets
+        # (sessions.md, section 1.1).
+        ("                deploy as done:\n                    using:\n                        target: remote\n\n"
+         "                    policy:\n",
+         "                remote.deploy as done:\n                    policy:\n", 1),
+        ("        session target: host\n\n        target.exec [\"deploy\"]\n", "        exec [\"deploy\"]\n", 1),
+        ("b: {type: \"ssh\", settings: {host: \"b\"}, open: [{failure: {code: \"GDX5301\"}}]}}\n",
+         "b: {type: \"ssh\", settings: {host: \"b\"}, open: [{failure: {code: \"GDX5301\"}}, "
+         "{failure: {code: \"GDX5301\"}}, {failure: {code: \"GDX5301\"}}]}}\n", 1),
+        ("      - module: deploy.gdx\n        args: {}\n      - open: b\n",
+         "      - module: deploy.gdx\n        args: {}\n      - open: b\n      - wait: {\"$duration\": \"1s\"}\n"
+         "      - open: b\n      - wait: {\"$duration\": \"3s\"}\n      - open: b\n", 1),
+    ],
     "run/dry-run.yaml": [
         # The argument permissions of file is mode (design/spec-review.md,
         # section 5.2). The field of FileInfo keeps its name.
@@ -2848,6 +3242,42 @@ CASE_EDITS = {
         ("content: \"a\", permissions: 384}", "content: \"a\", mode: 384}", 1),
         ("content: \"a\", permissions: 420}", "content: \"a\", mode: 420}", 1),
         ("content: \"port=8080\\n\", permissions: 420}", "content: \"port=8080\\n\", mode: 420}", 1),
+        # A lost connection needs a session other than local.
+        ("  - name: lost connection before the backup leaves the file unchanged\n"
+         "    source: |\n"
+         "      writefile \"/etc/app.conf\" as conf:\n",
+         "  - name: lost connection before the backup leaves the file unchanged\n"
+         "    source: |\n"
+         "      secret key: ssh.identity\n\n"
+         "      sessions:\n"
+         "          remote: ssh\n"
+         "              host: \"web01\"\n"
+         "              user: \"deploy\"\n"
+         "              identity: key\n\n"
+         "      remote.writefile \"/etc/app.conf\" as conf:\n", 1),
+        ("      output: conf.changed\n"
+         "    world:\n"
+         "      - machine: local\n"
+         "        operation: fs.stat\n"
+         "        args: {path: \"/etc/app.conf\"}\n"
+         "        failure: {code: GDX5304}\n"
+         "    status: success\n"
+         "    output: false\n"
+         "    calls:\n"
+         "      - machine: local\n",
+         "      output: conf.changed\n"
+         "    secrets: {key: \"PRIVATE KEY\"}\n"
+         "    machines: {web01: {type: \"ssh\", settings: {host: \"web01\", user: \"deploy\"}}}\n"
+         "    world:\n"
+         "      - machine: web01\n"
+         "        operation: fs.stat\n"
+         "        args: {path: \"/etc/app.conf\"}\n"
+         "        failure: {code: GDX5304}\n"
+         "    status: success\n"
+         "    output: false\n"
+         "    calls:\n"
+         "      - open: web01\n"
+         "      - machine: web01\n", 1),
     ],
     "check/execution.yaml": [
         # retryOn is no policy (execution.md, section 3.1), so it is RCL2202
@@ -2947,6 +3377,10 @@ MOVES = [
     ("spec/conformance/check/handlers.yaml", "conformance/check/handlers.yaml", edit_cases("check/handlers.yaml")),
     ("spec/conformance/run/modules.yaml", "conformance/run/modules.yaml", edit_cases("run/modules.yaml")),
     ("spec/conformance/check/modules.yaml", "conformance/check/modules.yaml", edit_cases("check/modules.yaml")),
+    ("spec/sessions.md", "spec/sessions.md", edit_sessions),
+    ("spec/contracts/ssh.yaml", "spec/contracts/ssh.yaml", edit_ssh_contract),
+    ("spec/conformance/check/sessions.yaml", "conformance/check/sessions.yaml", edit_cases("check/sessions.yaml")),
+    ("spec/conformance/run/sessions.yaml", "conformance/run/sessions.yaml", edit_cases("run/sessions.yaml")),
 ]
 
 # The files that this script writes. A link to one of them is kept.

@@ -2,8 +2,7 @@
 
 # Sources that an implementation must reject, with the code and the position
 # of the first error.
-# The heads of operations are not checked in this stage. A comment before a
-# case names the construct of a later part that the case needs.
+# The heads of operations are not checked in this stage.
 cases:
   # Indentation
   - name: pipeline stage that is not indented
@@ -221,7 +220,6 @@ cases:
           steps:
               a
     error: {code: RCL1101, at: "2:5"}
-  # Needs sessions, a later part (chapter 25).
   - name: session without a type
     source: |
       sessions:

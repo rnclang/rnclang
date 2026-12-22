@@ -1426,6 +1426,9 @@ def directive_payloads(grammar, source):
 ONCE = {"when", "title", "each", "concurrency", "maxFailures", "policy", "notify",
         "onfailure", "always", "output", "outputs", "steps", "args", "sensitive",
         "using"}
+# The properties that a group has at most once, and that are arguments
+# of an invocation.
+GROUP_ONCE = {"on"}
 
 
 def owner_properties(grammar, source):
@@ -1472,7 +1475,7 @@ def owner_properties(grammar, source):
             token = tokens[index]
             at = f"{token.line}:{token.column}"
             first_part = key.split(".")[0]
-            if key in ONCE:
+            if key in ONCE or (key in GROUP_ONCE and group is not None):
                 if key in seen:
                     errors.append(("RCL1201", at))
                 seen[key] = at
@@ -1507,7 +1510,7 @@ def owner_properties(grammar, source):
             return
         if entries is not None:
             if name in ("Prefix", "GroupPrefix", "Part", "LinePart", "GroupPart"):
-                if name != "GroupPart" or tokens[first].text not in ("values", "defaults", "handler"):
+                if name != "GroupPart" or tokens[first].text not in ("values", "defaults", "handler", "sessions"):
                     key, index = entry_key(first, last)
                     entries.append((key, index, False))
                     descend(name, first, last, None)

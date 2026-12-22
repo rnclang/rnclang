@@ -388,3 +388,41 @@ cases:
         args:
           cmd: ["sh", "-e", "-c", "systemctl is-active \"${rcl_1}\""]
           env: {"$map": {rcl_1: "b.service"}}
+  - name: script through sudo over ssh
+    source: |
+      secret key: string
+
+      param unit: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      sessions:
+          admin: sudo
+              via: remote
+
+      admin.sh "systemctl restart $unit"
+    args: {unit: "nginx.service"}
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}, "web01-root": {type: "sudo", via: "web01", settings: {user: "root"}}}
+    world:
+      - machine: web01-root
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "systemctl restart \"${rcl_1}\""]
+          env: {"$map": {rcl_1: "nginx.service"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - open: web01
+      - open: web01-root
+      - machine: web01-root
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "systemctl restart \"${rcl_1}\""]
+          env: {"$map": {rcl_1: "nginx.service"}}
+      - close: web01-root
+      - close: web01

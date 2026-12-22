@@ -517,6 +517,13 @@ RCL5001:
   title: The operation "fail" ran
   at: the operation
 
+RCL5002:
+  name: NoPrivateDelivery
+  title: >-
+    The session cannot pass a sensitive value to the operation without
+    exposing it
+  at: the operation
+
 RCL5003:
   name: Timeout
   title: The operation did not end before its deadline
@@ -607,6 +614,33 @@ RCL5206:
   title: >-
     The command of "validate" did not accept a new file, or could not be
     run; the file did not take the place of the target
+  at: the operation
+
+RCL5301:
+  name: HostUnreachable
+  title: >-
+    A machine cannot be reached: its name cannot be resolved, it refuses the
+    connection, or it does not answer in time
+  at: the operation
+
+RCL5302:
+  name: HostKeyRejected
+  title: The key of a machine is not the expected one, or the machine is not known
+  at: the operation
+
+RCL5303:
+  name: AuthenticationFailed
+  title: A machine does not accept the user with the given key, agent or password
+  at: the operation
+
+RCL5304:
+  name: ConnectionLost
+  title: The connection to a machine ended while the operation ran
+  at: the operation
+
+RCL5305:
+  name: ElevationFailed
+  title: The machine refused to run the operation as another user
   at: the operation
 
 # resume.md defines when this failure occurs.

@@ -23,6 +23,8 @@ Import
 Decl
     = Directive* (Input | Secret)
     | Build* (Params | Record | Resources | Template | TestDecl | Defaults | Handler)
+    | Session
+    | Sessions
 
 Item
     = Values
@@ -51,6 +53,18 @@ Params
 
 Secret
     = "secret" ID ":" Type NL
+
+(* Sessions: language.md, chapter 25. The settings of a session stand on
+   the line of its type or in a block below it. *)
+
+Session
+    = "session" ID ":" Type NL
+
+Sessions
+    = "sessions" ":" NL IN SessionEntry+ OUT
+
+SessionEntry
+    = ID ":" Type (Fields | NL)
 
 ParamEntry
     = "embed" Type NL
@@ -325,6 +339,8 @@ GroupPart
     | Handler
     | Hook
     | Output
+    | Sessions
+    | "on" ":" Expr NL
     | "steps" ":" Suite
 
 

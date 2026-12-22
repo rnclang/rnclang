@@ -72,8 +72,10 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 
 | Event | Fields |
 |---|---|
-| `opening` | `session`, and `at` of the step that needs it |
+| `opening` | `session`, `machine`, and `at` of the step that needs it |
 | `closed` | `session`, `machine`, and `error` with `message` if it could not be closed |
+
+A session reports `opening` for every try to open it ([sessions.md](sessions.md), section 6.3). `machine` is the machine that the session reaches, as for an operation of `host`. `local` is never opened or closed and has neither event.
 
 ## 5. Handlers that did not run
 

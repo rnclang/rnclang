@@ -6,6 +6,7 @@ A scenario is checked against contracts, never against code. A contract file des
 |---|---|
 | [core.yaml](core.yaml) | The core operations. [operations.md](../operations.md) defines what they do |
 | [functions.yaml](functions.yaml) | The standard functions. [values.md](../values.md) defines their results |
+| [ssh.yaml](ssh.yaml) | The session type `ssh`. [sessions.md](../sessions.md) defines what it does |
 | [schema.json](schema.json) | The form of a contract file, as a JSON Schema |
 
 The contract decides where it and a table of the text differ.
@@ -32,7 +33,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `receiver` | The interface whose session the operation needs. A command of an interface has none: it belongs to the interface |
 | `primary` | The argument that the primary argument of an invocation binds ([language.md](../language.md), section 12.4) |
 | `formOf` | `exec` for another form of the same process operation on the same interface. The engine translates its arguments and result by [operations.md](../operations.md), sections 3.7 and 3.8 |
-| `changed` | Required. The value after success before policies. `false` means no change, `null` means the operation cannot tell, and `computed` means it determines the value for each call. A read-only process always has `false` |
+| `changed` | Required. The value after success before policies. `false` means no change, `true` means that every success changes the machine, `null` means the operation cannot tell, and `computed` means it determines the value for each call. A read-only process always has `false` |
 | `arguments` | The arguments, by name |
 | `result` | The fields of the result that the operation adds to the common fields of operations.md, section 1, in their order |
 | `capabilities` | What the operation can do besides its work. See below |
@@ -94,7 +95,7 @@ The set of capabilities is closed.
 | `concurrentOperations` | Session type | `true`, `false` | A session can perform several operations at the same time |
 | `reconnect` | Session type | `true`, `false` | A session can connect again after it lost its machine |
 
-[execution.md](../execution.md), section 3.2, says when `reconciliation` lets the engine try an operation again. The documents of dry runs and of sessions define the effect of the others. They are later parts of the specification.
+[execution.md](../execution.md), section 3.2, says when `reconciliation` lets the engine try an operation again. [dry-run.md](../dry-run.md) defines the effect of `planning`, `application` and `diff`, and [sessions.md](../sessions.md) that of `concurrentOperations` and `reconnect`.
 
 ## Functions
 

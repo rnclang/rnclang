@@ -1,0 +1,63 @@
+# Sessions and the target (language.md, chapter 25, sections 15.1 and 33.15;
+# format.md, sections 2 and 9.5).
+cases:
+  - name: settings on the line of the type and in a block
+    source: |
+      sessions:
+          remote: ssh
+              host:"web01"
+              user: "deploy"
+          admin: sudo via:remote,user: "app"
+          here: local
+    formatted: |
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+          admin: sudo via: remote, user: "app"
+          here: local
+  - name: a required session and a sessions block are declarations of one kind
+    source: |
+      param release: string
+      session backup: host
+      sessions:
+          admin: sudo
+    formatted: |
+      param release: string
+
+      session backup: host
+      sessions:
+          admin: sudo
+  - name: a group with sessions and on
+    source: |
+      group "Restart":
+          sessions:
+              root: sudo
+          on: root
+          steps:
+              exec "systemctl restart app"
+  - name: sessions before the heads of invocations
+    source: |
+      sudo.exec "id -u"
+      local.webserver domain: "example.com"
+      target.exec "uptime"
+  - name: on given twice
+    source: |
+      group "Restart":
+          on: a
+          on: b
+          steps:
+              exec "x"
+    error: {code: RCL1201, at: "3:5"}
+  - name: on before a group
+    source: |
+      @[on]: root
+      group "Restart":
+          steps:
+              exec "x"
+    error: {code: RCL1101, at: "2:1"}
+  - name: a required session with settings
+    source: |
+      session web: ssh
+          host: "web01"
+    error: {code: RCL1002, at: "2:5"}
