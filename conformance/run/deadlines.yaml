@@ -1,7 +1,7 @@
-# The position of a deadline that passes while nothing runs, and a second
-# stop during a cleanup (execution.md, sections 3.5 and 8). A call that ends
-# at the moment of a deadline keeps its result (conformance/README.md,
-# section "The clock").
+# The position of a deadline that passes while nothing runs, a second stop
+# during a cleanup, and a cancellation after a failure (execution.md,
+# sections 3.5 and 8). A call that ends at the moment of a deadline keeps
+# its result (conformance/README.md, section "The clock").
 cases:
   - name: group whose deadline passes between two steps
     source: |
@@ -118,3 +118,69 @@ cases:
         args: {text: "in time"}
       - operation: sleep
         args: {duration: {"$duration": "10s"}}
+
+  # The iteration for a fails at 1s, and its hook runs. No iteration starts
+  # for c, because maxFailures is 1, and the run waits for the iteration for
+  # b. The cancellation at 3s ends b with RCL5004, but the failure of a comes
+  # first in the order of the collection, so the run keeps its error.
+  - name: cancellation after a failed iteration keeps the error of the failure
+    source: |
+      exec ["ping", s]:
+          each: s in ["a", "b", "c"]
+          concurrency: 2
+
+          always:
+              message s
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["ping", "a"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+        duration: {"$duration": "1s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["ping", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "9s"}
+    cancelAt: {"$duration": "3s"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - interleaved:
+          - - {machine: "local", operation: "exec", args: {cmd: ["ping", "a"]}}
+            - {operation: "message", args: {text: "a"}}
+          - - {machine: "local", operation: "exec", args: {cmd: ["ping", "b"]}}
+            - {operation: "message", args: {text: "b"}}
+
+  # The step a of the batch fails at 1s, so the batch is the last one, and
+  # the group waits for the sleep. The cancellation at 3s ends the sleep with
+  # RCL5004, but a comes first in the order of the source. The hook of the
+  # group runs as the cleanup, and the run keeps the error of a.
+  - name: cancellation after a failed step of a batch keeps the error of the failure
+    source: |
+      group "Both":
+          concurrency: 2
+
+          steps:
+              exec ["a"]
+              sleep 10s
+
+          always:
+              message "cleanup"
+
+      message "never"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["a"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+        duration: {"$duration": "1s"}
+    cancelAt: {"$duration": "3s"}
+    status: failed
+    error: {code: RCL5101, at: "5:9"}
+    calls:
+      - interleaved:
+          - - {machine: "local", operation: "exec", args: {cmd: ["a"]}}
+          - - {operation: "sleep", args: {duration: {"$duration": "10s"}}}
+      - operation: message
+        args: {text: "cleanup"}
