@@ -1,0 +1,131 @@
+# Programs that the build target selects (language.md, sections 40.3 to
+# 40.5; events.md): a removed step has no call and no event, and a step
+# whose guard is false has a skipped result.
+cases:
+  - name: the module for Linux installs the package
+    target: {os: linux, arch: amd64}
+    files:
+      main.rcl: |
+        @unit.build(os): ["linux", "darwin"]
+
+        @build(os): "linux"
+        import "./linux/install.rcl" as install
+
+        @build(os): "darwin"
+        import "./darwin/install.rcl" as install
+
+        param package: string = "demo"
+
+        values:
+            @build(os): "linux"
+            configDir: "/etc/demo"
+            @build(os): "darwin"
+            configDir: "/Library/Application Support/demo"
+
+        message configDir
+        @[title]: "Installing $package"
+        install package
+      linux/install.rcl: |
+        primary param package: string
+
+        exec ["apt-get", "install", "-y", package]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "-y", "demo"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: message
+        args: {text: "/etc/demo"}
+      - module: linux/install.rcl
+        args: {package: "demo"}
+        title: "Installing demo"
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "-y", "demo"]}
+        file: linux/install.rcl
+  - name: the module for Darwin installs the package
+    target: {os: darwin, arch: arm64}
+    files:
+      main.rcl: |
+        @unit.build(os): ["linux", "darwin"]
+
+        @build(os): "linux"
+        import "./linux/install.rcl" as install
+
+        @build(os): "darwin"
+        import "./darwin/install.rcl" as install
+
+        param package: string = "demo"
+
+        values:
+            @build(os): "linux"
+            configDir: "/etc/demo"
+            @build(os): "darwin"
+            configDir: "/Library/Application Support/demo"
+
+        message configDir
+        @[title]: "Installing $package"
+        install package
+      darwin/install.rcl: |
+        primary param package: string
+
+        exec ["brew", "install", package]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["brew", "install", "demo"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: message
+        args: {text: "/Library/Application Support/demo"}
+      - module: darwin/install.rcl
+        args: {package: "demo"}
+        title: "Installing demo"
+      - machine: local
+        operation: exec
+        args: {cmd: ["brew", "install", "demo"]}
+        file: darwin/install.rcl
+  - name: a removed step has no event, a false guard skips its step
+    target: {os: darwin, arch: amd64}
+    source: |
+      @build(os): "linux"
+      exec "systemctl daemon-reload" as reload
+
+      exec "launchctl list" as agents when false
+
+      message "done"
+
+      output: agents.status
+    world: []
+    status: success
+    output: skipped
+    calls:
+      - operation: message
+        args: {text: "done"}
+    events:
+      - {event: finished, operation: exec, result: {status: skipped}}
+      - {event: started, operation: message}
+      - {event: finished, operation: message}
+  - name: a group and its step on Linux for arm64
+    target: {os: linux, arch: arm64}
+    source: |
+      @build(os): "linux"
+      group "Linux":
+          steps:
+              @build(arch): "arm64"
+              exec "install-arm64"
+              @build(arch): "amd64"
+              exec "install-amd64"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["install-arm64"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["install-arm64"]}

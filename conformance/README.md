@@ -50,7 +50,8 @@ its own choice.
 | `source` | Text of a `.rcl` file. It has no syntax errors |
 | `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.rcl` |
 | `contracts` | Contract documents in addition to those of the specification |
-| `profile` | A profile, for a case about `RCL2104` |
+| `profile` | A profile, for a case about `RCL2104`. Without it, the profile of the target |
+| `target` | The build target: a mapping with `os` and `arch` (language.md, section 40.3). A case that uses `@build` or `@unit.build` has one. A case without it has the same result for every target |
 | `ok` | `true` if the source must be accepted |
 | `error` | As above, and `file` if the error is not in `main.rcl`. Its position depends on no order of work: see [language.md](../spec/language.md), section 29.7 |
 
@@ -61,6 +62,7 @@ its own choice.
 | `name` | Unique within the file |
 | `source` | Text of a `.rcl` file that the check accepts |
 | `args` | The supplied arguments by name, in the notation of [values.md](../spec/values.md), section 16 |
+| `target` | As for the check stage |
 | `output` | The output in the same notation. `{$missing: true}` if the scenario declares none |
 | `error` | The error that ends the evaluation, with its code and position |
 
@@ -73,7 +75,7 @@ A run case replaces the machines with a script.
 
 | Field | Meaning |
 |---|---|
-| `name`, `source`, `files`, `args` | As above |
+| `name`, `source`, `files`, `args`, `target` | As above |
 | `world` | The script: a list of entries, each for one operation on a machine |
 | `status` | The expected status of the run: `success` or `failed`; `refused` for a resumed run whose record cannot be used |
 | `output` | The expected output of the scenario, in the notation of values.md, section 16 |
@@ -179,10 +181,14 @@ The harness builds the program from the case file, starts it, and stands for
 the machines of the case through the world protocol. Everything that passes
 between the two is text, so a program of any language can take part.
 
+The program is built for the `target` of the case, or for the machine of the
+harness if the case has none, and it runs on a machine of that target.
+
 ### Starting a case
 
-A program can hold all cases of a file, numbered from 0 in the order of the
-file. The harness starts it once for each case:
+A program can hold all cases of a file that have one target. The cases are
+numbered from 0 in the order of the file. The harness starts the program once
+for each case:
 
 - The arguments of the command line are `--events json` and then the
   `options` of the case.

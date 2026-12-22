@@ -322,17 +322,56 @@ GroupPart
    Symbol touch: section 33.14, rule 15. *)
 
 UnitDirective
-    = "@" "unit" "." "build" Selector? ":" Expr NL
+    = "@" "unit" "." "build" BuildCondition NL
 
 Directive
     = Build
     | NoLint
 
 Build
-    = "@" "build" Selector? ":" Expr NL
+    = "@" "build" BuildCondition NL
+
+(* The condition of a build target is static: language.md, section 40.4.
+   It reads no name of the scenario. "build" is the target there, also in
+   a file that declares the name build. *)
+
+BuildCondition
+    = Selector ":" BuildValues
+    | ":" BuildOr
 
 Selector
     = "(" ID ")"
+
+BuildValues
+    = BuildString
+    | BuildList
+
+BuildList
+    = "[" BuildString ("," BuildString)* ","? "]"
+
+BuildString
+    = STR
+    | RAW
+
+BuildOr
+    = BuildAnd ("or" BuildAnd)*
+
+BuildAnd
+    = BuildNot ("and" BuildNot)*
+
+BuildNot
+    = "not" BuildNot
+    | BuildTest
+
+BuildTest
+    = BuildAtom (("==" | "!=") BuildAtom | ("in" | "not" "in") BuildList)?
+
+BuildAtom
+    = "build" "." ID
+    | BuildString
+    | "true"
+    | "false"
+    | "(" BuildOr ")"
 
 NoLint
     = "@" "nolint" "(" Symbols ")" ":" (STR | RAW) NL

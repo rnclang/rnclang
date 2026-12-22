@@ -727,5 +727,49 @@
   "modules.yaml:a second forward in a module invocation": {
     "stage": "postparse",
     "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "build.yaml:a name of the scenario in a condition": {
+    "stage": "grammar"
+  },
+  "build.yaml:a name after a selector": {
+    "stage": "grammar"
+  },
+  "build.yaml:an empty list after a selector": {
+    "stage": "grammar"
+  },
+  "build.yaml:an empty list after in": {
+    "stage": "grammar"
+  },
+  "build.yaml:a call in a condition": {
+    "stage": "grammar"
+  },
+  "build.yaml:an index in a condition": {
+    "stage": "grammar"
+  },
+  "build.yaml:an ordering operator in a condition": {
+    "stage": "grammar"
+  },
+  "build.yaml:a string on the right of in": {
+    "stage": "grammar"
+  },
+  "build.yaml:two comparisons in a row": {
+    "stage": "grammar"
+  },
+  "build.yaml:the target without a field": {
+    "stage": "grammar"
+  },
+  "build.yaml:a conditional expression in a condition": {
+    "stage": "grammar"
+  },
+  "build.yaml:an error in a branch that no target selects": {
+    "stage": "grammar"
+  },
+  "build.yaml:an insertion after a selector": {
+    "stage": "postparse",
+    "deferred": "Static pattern and path validation is not modeled yet."
+  },
+  "build.yaml:an insertion in a comparison": {
+    "stage": "postparse",
+    "deferred": "Static pattern and path validation is not modeled yet."
   }
 }

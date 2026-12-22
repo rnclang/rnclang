@@ -59,6 +59,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 
 - The text of `message` is the argument `text` of its event `started`.
 - A step whose guard is false has only the event `finished`, with the status `skipped`.
+- A step that the build target removes has no event (language.md, section 40.5).
 - A step that runs more than once has a `started` for every try, and one `finished`.
 - The fields of a dry run (dry-run.md, section 9.1): `state` is `"planned"` or `"unknown"`. `diff` has `before` (null for a new file) and `after`. `failure` has the `code`, `message` and `at` of a failure that the dry run let pass. `handler` names a handler in the state `unknown`.
 - A process of `exec`, `sh` or `probe` reports its output in `output` events only when the tool is asked for it, with `--verbose` ([tool.md](tool.md)). Without the option, a run has no `output` event.

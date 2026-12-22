@@ -1,0 +1,147 @@
+# Conditions of a build target (language.md, sections 33.15, 40.4 and
+# 40.5): the static form of a condition, and that the syntax of a branch
+# that no target selects is still checked.
+cases:
+  - name: every operator of a condition
+    source: |
+      @unit.build: true or not false
+
+      @build: not (build.os == "linux") and build.arch != "arm64"
+      exec "a"
+
+      @build: build.os in ["linux", "darwin"] or build.arch not in ["amd64"]
+      exec "b"
+
+      @build: "linux" == build.os and true
+      exec "c"
+  - name: the operators of a condition are formatted
+    source: |
+      @build:not(build.os=="linux")and build.arch!="arm64"
+      exec "a"
+
+      @build: build.os in ["linux","darwin"] or build.arch not in [ "amd64" ]
+      exec "b"
+
+      @build: "linux" == build.os and true
+      exec "c"
+    formatted: |
+      @build: not (build.os == "linux") and build.arch != "arm64"
+      exec "a"
+
+      @build: build.os in ["linux", "darwin"] or build.arch not in ["amd64"]
+      exec "b"
+
+      @build: "linux" == build.os and true
+      exec "c"
+  - name: raw string literals in a condition
+    source: |
+      @build(os): 'linux'
+      exec "make"
+
+      @build: build.arch == 'arm64'
+      exec "make"
+  - name: a list of a selector on several lines
+    source: |
+      @build(os): [
+          "linux",
+          "darwin",
+      ]
+      exec "make"
+    formatted: |
+      @build(os): [
+          "linux",
+          "darwin",
+      ]
+      exec "make"
+  - name: a list of a selector on one line loses its last comma
+    source: |
+      @build(arch): ["amd64", "arm64",]
+      exec "make"
+    formatted: |
+      @build(arch): ["amd64", "arm64"]
+      exec "make"
+  - name: the name build outside a condition
+    source: |
+      exec "make" as build
+
+      @build(os): "linux"
+      message build.stdout
+  - name: a branch for another target is formatted
+    source: |
+      @build(os):"darwin"
+      exec  "brew install demo"
+    formatted: |
+      @build(os): "darwin"
+      exec "brew install demo"
+  - name: a name of the scenario in a condition
+    source: |
+      param target: string = "linux"
+
+      @build: build.os == target
+      exec "make"
+    error: {code: RCL1101, at: "3:21"}
+  - name: a name after a selector
+    source: |
+      @build(os): targetOS
+      exec "make"
+    error: {code: RCL1101, at: "1:13"}
+  - name: an empty list after a selector
+    source: |
+      @build(os): []
+      exec "make"
+    error: {code: RCL1101, at: "1:14"}
+  - name: an empty list after in
+    source: |
+      @build: build.os in []
+      exec "make"
+    error: {code: RCL1101, at: "1:22"}
+  - name: a call in a condition
+    source: |
+      @build: contains(build.os, "lin")
+      exec "make"
+    error: {code: RCL1101, at: "1:9"}
+  - name: an index in a condition
+    source: |
+      @build: build.os[0] == "l"
+      exec "make"
+    error: {code: RCL1101, at: "1:17"}
+  - name: an ordering operator in a condition
+    source: |
+      @build: build.os < "m"
+      exec "make"
+    error: {code: RCL1101, at: "1:18"}
+  - name: a string on the right of in
+    source: |
+      @build: build.os in "linux"
+      exec "make"
+    error: {code: RCL1101, at: "1:21"}
+  - name: two comparisons in a row
+    source: |
+      @build: build.os == "linux" == true
+      exec "make"
+    error: {code: RCL1101, at: "1:29"}
+  - name: the target without a field
+    source: |
+      @build: build == "linux"
+      exec "make"
+    error: {code: RCL1101, at: "1:15"}
+  - name: a conditional expression in a condition
+    source: |
+      @build: true if build.os == "linux" else false
+      exec "make"
+    error: {code: RCL1101, at: "1:14"}
+  - name: an insertion after a selector
+    source: |
+      @build(os): "$targetOS"
+      exec "make"
+    error: {code: RCL1204, at: "1:13"}
+  - name: an insertion in a comparison
+    source: |
+      @build: build.os == "$os"
+      exec "make"
+    error: {code: RCL1204, at: "1:21"}
+  - name: an error in a branch that no target selects
+    source: |
+      @build(os): "darwin"
+      exec "make" as 5
+    error: {code: RCL1101, at: "2:16"}

@@ -16,9 +16,9 @@ In the forms below, `tool` stands for the name of the command of a tool, `scenar
 
 ```text
 tool run [options of run] scenario.rcl [arguments of the scenario]
-tool check path...
-tool test [path...]
-tool doc [--format md|json|html] [--show-defaults] [-o path] [project options] [path...]
+tool check [--target=os/arch] path...
+tool test [--target=os/arch] [path...]
+tool doc [--format md|json|html] [--show-defaults] [-o path] [--target=os/arch] [project options] [path...]
 tool fmt path...
 tool fmt --check path...
 tool fmt --diff path...
@@ -32,7 +32,7 @@ A tool can have more commands and more options. This document does not define th
 
 ### run
 
-`run` checks the scenario, builds it into a program for the machine that runs the tool, and executes the program with the arguments after the path. The check uses the profile of that machine ([profiles/README.md](profiles/README.md)). The program runs on that machine, and its exit status is the exit status of `run`.
+`run` checks the scenario, builds it into a program for the machine that runs the tool, and executes the program with the arguments after the path. The build target is that machine (section "The build target"), and the check uses its profile ([profiles/README.md](profiles/README.md)). The program runs on that machine, and its exit status is the exit status of `run`.
 
 - A scenario with an error of syntax or of the check is not built. The tool reports the errors and ends with the status 3.
 - Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
@@ -46,7 +46,7 @@ A program that a tool builds from a scenario accepts the arguments that `run` ac
 `check` checks each file that a path names, as the entry file of a scenario, with the files that it imports. A path is a file or a directory. A directory means every file with the extension `.rcl` below it. A path that does not exist is an error of the command line.
 
 - It reports the diagnostics of syntax and of the check on standard error, each with its code and its position as `file:line:column`. It writes nothing to standard output.
-- It uses the profile of the machine that runs the tool, as `run` does.
+- It uses a build target and its profile (section "The build target").
 - It reports errors only. Advice, the codes `RCL7xxx`, is for a linter.
 
 The exit status is 0 if no file has an error, and 3 if one has. With several files, the exit status is the greatest status that one of them gives.
@@ -140,6 +140,19 @@ A project has limits for the size of one file and for the size of all its files 
 A size is digits with an optional unit: `B`, `KiB` (1024 bytes), `MiB`, `GiB` or `TiB`, as in `512MiB`, `2GiB` or `1000000`. The units are binary and case-sensitive, and there is no space before the unit. A size is greater than zero. Any other value is an error of the command line: the exit status is 2, and nothing is checked.
 
 The options belong to every command that loads a scenario: `run` and `check`.
+
+## The build target
+
+A program is built for one build target: an operating system and an architecture ([language.md](language.md#403-the-build-target), section 40.3). The target selects the source through `@build` and `@unit.build`, and the check uses the profile of its operating system ([profiles/README.md](profiles/README.md)).
+
+- `run` builds a program for the machine that runs the tool. Its target is the operating system and the architecture of that machine, and `run` has no option for another one.
+- `check`, `test` and `doc` take the same target, unless `--target=os/arch` names another, as in `--target=linux/arm64`. A value of another form, or with an operating system or an architecture that section 40.3 does not list, is an error of the command line.
+- On a machine that section 40.3 does not list, `check`, `test` and `doc` need `--target`, and `run` is an error of the command line.
+- `fmt` needs no target. It formats every branch.
+
+The target is decided before the first file is read, and every stage of a command uses it. Selection happens before the check, as language.md, section 40.5, says. Apart from its syntax and its conditions, a removed owner plays no part in a diagnostic, a test, a document or a program: `doc` lists no parameter that the target removes, and `test` runs no test that it removes.
+
+A file that a directory selects and that the target excludes by `@unit.build` is left out, as if it were not there. A file that a path names directly and that the target excludes is the error `RCL2108`, as an excluded entry file of `run` is. A selection of `doc` whose files are all left out is empty.
 
 ## The command line of a scenario
 

@@ -1,0 +1,340 @@
+# Selection by the build target (language.md, sections 40.3 to 40.5):
+# what a target keeps, what it removes, and the errors of a condition.
+# Every case names its target; a removed import need not name a file of
+# the case.
+cases:
+  - name: Linux loads only the module for Linux
+    target: {os: linux, arch: amd64}
+    files:
+      main.rcl: |
+        @unit.build(os): ["linux", "darwin"]
+
+        @build(os): "linux"
+        import "./linux/install.rcl" as install
+
+        @build(os): "darwin"
+        import "./darwin/install.rcl" as install
+
+        param package: string = "demo"
+
+        values:
+            @build(os): "linux"
+            configDir: "/etc/demo"
+            @build(os): "darwin"
+            configDir: "/Library/Application Support/demo"
+
+        message configDir
+        @[title]: "Installing $package"
+        install package
+      linux/install.rcl: |
+        primary param package: string
+
+        exec ["apt-get", "install", "-y", package]
+    ok: true
+  - name: Darwin loads only the module for Darwin
+    target: {os: darwin, arch: arm64}
+    files:
+      main.rcl: |
+        @unit.build(os): ["linux", "darwin"]
+
+        @build(os): "linux"
+        import "./linux/install.rcl" as install
+
+        @build(os): "darwin"
+        import "./darwin/install.rcl" as install
+
+        param package: string = "demo"
+
+        values:
+            @build(os): "linux"
+            configDir: "/etc/demo"
+            @build(os): "darwin"
+            configDir: "/Library/Application Support/demo"
+
+        message configDir
+        @[title]: "Installing $package"
+        install package
+      darwin/install.rcl: |
+        primary param package: string
+
+        exec ["brew", "install", package]
+    ok: true
+  - name: a program built on any machine for Linux on arm64
+    target: {os: linux, arch: arm64}
+    source: |
+      @build(os): "darwin"
+      exec "sw_vers" as version
+
+      @build(arch): "arm64"
+      exec.read "uname -m" as machine
+
+      output: machine.stdout
+    ok: true
+  - name: a reference to a name that the target removes
+    target: {os: darwin, arch: amd64}
+    source: |
+      @build(os): "linux"
+      exec.read "uname" as info
+
+      output: info.status
+    error: {code: RCL2001, at: "4:9"}
+  - name: the same reference for the target that keeps the name
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(os): "linux"
+      exec.read "uname" as info
+
+      output: info.status
+    ok: true
+  - name: a parameter that the target removes
+    target: {os: linux, arch: arm64}
+    source: |
+      @build(os): "darwin"
+      param brewPrefix: string = "/opt/homebrew"
+
+      message brewPrefix
+    error: {code: RCL2001, at: "4:9"}
+  - name: the conditions of a group and of its step together
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(os): "linux"
+      group "Linux":
+          steps:
+              @build(arch): "arm64"
+              exec.read "uname -m" as machine
+              message machine.stdout
+    error: {code: RCL2001, at: "6:17"}
+  - name: a group that the target removes holds the names of its steps
+    target: {os: darwin, arch: arm64}
+    source: |
+      @build(os): "linux"
+      group "Linux":
+          steps:
+              @build(arch): "arm64"
+              exec.read "uname -m" as machine
+              message machine.stdout
+    ok: true
+  - name: two bindings of one name for disjoint targets
+    target: {os: darwin, arch: amd64}
+    source: |
+      values:
+          @build(os): "linux"
+          configDir: "/etc/demo"
+          @build(os): "darwin"
+          configDir: "/Library/Application Support/demo"
+
+      output: configDir
+    ok: true
+  - name: two bindings of one name that one target keeps
+    target: {os: linux, arch: amd64}
+    source: |
+      values:
+          @build(os): "linux"
+          configDir: "/etc/demo"
+          @build(arch): "amd64"
+          configDir: "/opt/demo"
+
+      output: configDir
+    error: {code: RCL2006, at: "5:5"}
+  - name: two imports with one alias that one target keeps
+    target: {os: linux, arch: amd64}
+    files:
+      main.rcl: |
+        @build(os): ["linux", "darwin"]
+        import "./a.rcl" as install
+
+        @build(arch): "amd64"
+        import "./b.rcl" as install
+      a.rcl: |
+        message "a"
+      b.rcl: |
+        message "b"
+    error: {code: RCL2006, at: "5:21"}
+  - name: the same imports for a target that keeps one
+    target: {os: linux, arch: arm64}
+    files:
+      main.rcl: |
+        @build(os): ["linux", "darwin"]
+        import "./a.rcl" as install
+
+        @build(arch): "amd64"
+        import "./b.rcl" as install
+      a.rcl: |
+        message "a"
+    ok: true
+  - name: a cycle of imports that the target removes
+    target: {os: linux, arch: amd64}
+    files:
+      main.rcl: |
+        import "./a.rcl" as a
+
+        message "main"
+      a.rcl: |
+        @build(os): "darwin"
+        import "./main.rcl" as main
+
+        message "a"
+    ok: true
+  - name: the same cycle for the target that keeps it
+    target: {os: darwin, arch: arm64}
+    files:
+      main.rcl: |
+        import "./a.rcl" as a
+
+        message "main"
+      a.rcl: |
+        @build(os): "darwin"
+        import "./main.rcl" as main
+
+        message "a"
+    error: {code: RCL2008, at: "2:8", file: a.rcl}
+  - name: an operation that the profile lacks in a removed step
+    target: {os: linux, arch: amd64}
+    source: |
+      message "start"
+
+      @build(os): "darwin"
+      exec "true"
+    profile:
+      profile: 1
+      name: no-processes
+      contracts:
+        core:
+          sessions: [local]
+          operations: [message]
+    ok: true
+  - name: the same operation in a step that the target keeps
+    target: {os: darwin, arch: amd64}
+    source: |
+      message "start"
+
+      @build(os): "darwin"
+      exec "true"
+    profile:
+      profile: 1
+      name: no-processes
+      contracts:
+        core:
+          sessions: [local]
+          operations: [message]
+    error: {code: RCL2104, at: "4:1"}
+  - name: an excluded entry file
+    target: {os: linux, arch: amd64}
+    source: |
+      @unit.build(os): "darwin"
+
+      message "macOS only"
+    error: {code: RCL2108, at: "1:1"}
+  - name: the second directive of the file excludes it
+    target: {os: linux, arch: amd64}
+    source: |
+      @unit.build(os): ["linux", "darwin"]
+      @unit.build(arch): "arm64"
+
+      message "arm64 only"
+    error: {code: RCL2108, at: "2:1"}
+  - name: an excluded entry file loads no import
+    target: {os: darwin, arch: arm64}
+    source: |
+      @unit.build(os): "linux"
+
+      import "./lib.rcl" as lib
+
+      message "Linux only"
+    error: {code: RCL2108, at: "1:1"}
+  - name: an import of an excluded file
+    target: {os: linux, arch: arm64}
+    files:
+      main.rcl: |
+        import "./mac.rcl" as mac
+
+        message "start"
+      mac.rcl: |
+        @unit.build(os): "darwin"
+
+        message "macOS only"
+    error: {code: RCL2108, at: "1:8"}
+  - name: a group whose steps the target removes
+    target: {os: linux, arch: amd64}
+    source: |
+      group "macOS":
+          steps:
+              @build(os): "darwin"
+              exec "softwareupdate --list"
+    error: {code: RCL1202, at: "2:5"}
+  - name: a values block whose bindings the target removes
+    target: {os: darwin, arch: arm64}
+    source: |
+      values:
+          @build(os): "linux"
+          configDir: "/etc/demo"
+
+      message "start"
+    error: {code: RCL1202, at: "1:1"}
+  - name: an unknown selector
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(cpu): "x86"
+      exec "make"
+    error: {code: RCL2002, at: "1:8"}
+  - name: an unknown field of the target
+    target: {os: linux, arch: amd64}
+    source: |
+      @build: build.cpu == "x86"
+      exec "make"
+    error: {code: RCL2002, at: "1:15"}
+  - name: a string as a condition
+    target: {os: linux, arch: amd64}
+    source: |
+      @build: "linux"
+      exec "make"
+    error: {code: RCL2301, at: "1:9"}
+  - name: a field of the target as a condition
+    target: {os: linux, arch: amd64}
+    source: |
+      @build: build.os
+      exec "make"
+    error: {code: RCL2301, at: "1:9"}
+  - name: an operating system that is not a target
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(os): "windows"
+      exec "make"
+    error: {code: RCL2308, at: "1:13"}
+  - name: the case of an operating system matters
+    target: {os: darwin, arch: arm64}
+    source: |
+      @build(os): ["linux", "Darwin"]
+      exec "make"
+    error: {code: RCL2308, at: "1:23"}
+  - name: an architecture that is not a target
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(arch): "x86_64"
+      exec "make"
+    error: {code: RCL2308, at: "1:15"}
+  - name: an architecture that is not a target in a comparison
+    target: {os: linux, arch: arm64}
+    source: |
+      @build: build.arch == "aarch64"
+      exec "make"
+    error: {code: RCL2308, at: "1:23"}
+  - name: a condition inside a removed group is checked
+    target: {os: linux, arch: amd64}
+    source: |
+      @build(os): "darwin"
+      group "macOS":
+          steps:
+              @build(os): "macos"
+              message "never"
+    error: {code: RCL2308, at: "4:21"}
+  - name: the name build is a result outside a condition
+    target: {os: linux, arch: amd64}
+    source: |
+      exec "make" as build
+
+      @build: build.os == "linux"
+      message "Linux"
+
+      output: build.exitCode
+    ok: true

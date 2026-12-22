@@ -26,18 +26,18 @@ STAGES = {
         "error": {"code", "at"},
     },
     "check": {
-        "case": {"name", "source", "files", "contracts", "profile", "ok", "error"},
+        "case": {"name", "source", "files", "contracts", "profile", "target", "ok", "error"},
         "error": {"code", "at", "file"},
     },
     "evaluate": {
-        "case": {"name", "source", "files", "args", "output", "error"},
+        "case": {"name", "source", "files", "args", "target", "output", "error"},
         "error": {"code", "at", "file"},
     },
     "run": {
         "case": {
             "name", "source", "files", "args", "world", "status", "output", "error",
             "calls", "cancelAt", "machines", "sessions", "dryRun", "earlier", "unknown",
-            "secrets", "options", "events",
+            "secrets", "options", "events", "target",
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
@@ -60,6 +60,25 @@ POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
 CALL = {"machine", "operation", "module", "args", "title", "file"}
 STATUS = {"success", "failed", "refused"}
+
+# The build targets of spec/language.md, section 40.3.
+TARGET = {"os": {"linux", "darwin"}, "arch": {"amd64", "arm64"}}
+DIRECTIVE = re.compile(r"^[ \t]*@(unit\.)?build\b", re.MULTILINE)
+
+
+def target_errors(case):
+    """Return the errors of the build target of a case. A case whose source
+    selects by the target must name one."""
+    texts = [case.get("source")] + list((case.get("files") or {}).values())
+    selects = any(isinstance(text, str) and DIRECTIVE.search(text) for text in texts)
+    if "target" not in case:
+        return ["a case that uses @build or @unit.build has a target"] if selects else []
+    target = case["target"]
+    if not isinstance(target, dict) or set(target) != set(TARGET):
+        return ["target must be a mapping with os and arch"]
+    return [f"target.{key} must be one of {sorted(values)}"
+            for key, values in TARGET.items() if target[key] not in values]
+
 
 # The exit statuses of a tool case that runs nothing: help and version, and
 # a command line that is not valid (spec/tool.md, section "Exit status").
@@ -300,6 +319,8 @@ def check_case(stage, case, codes):
         errors.append("ok must be true")
     if stage == "run":
         errors.extend(check_run(case, codes))
+    if stage in ("check", "evaluate", "run"):
+        errors.extend(target_errors(case))
     error = case.get("error")
     if error is not None:
         if not isinstance(error, dict):
