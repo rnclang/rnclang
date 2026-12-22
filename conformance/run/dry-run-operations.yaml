@@ -1,6 +1,7 @@
 # Dry runs of the operations that Runcil adds to GDX (dry-run.md, section 2):
 # probe and exec.read are performed and sh is left out, directory and link
-# compare with one call of fs.stat, and a prompt asks its question.
+# compare with one call of fs.stat, a prompt asks its question, and file.line
+# reports the diff of the file that it compares.
 cases:
   - name: probe and exec.read are performed and sh is left out
     source: |
@@ -92,3 +93,30 @@ cases:
         state: planned
         changed: true
         diff: {before: "port=8080\n", after: "port=9090\n"}
+
+  - name: file.line reports the diff of its file
+    source: |
+      file.line "/etc/ssh/sshd_config":
+          pattern: '^#?PermitRootLogin'
+          line: "PermitRootLogin no"
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: "Port 22\n#PermitRootLogin yes\n"}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: {name: "sshd_config", path: "/etc/ssh/sshd_config", kind: "file", size: 29, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/ssh/sshd_config"}
+        result: {output: "Port 22\n#PermitRootLogin yes\n"}
+    status: success
+    calls:
+      - operation: file.line
+        args: {path: "/etc/ssh/sshd_config", line: "PermitRootLogin no", pattern: "^#?PermitRootLogin"}
+        state: planned
+        changed: true
+        diffs: [{path: "/etc/ssh/sshd_config", before: "Port 22\n#PermitRootLogin yes\n", after: "Port 22\nPermitRootLogin no\n"}]

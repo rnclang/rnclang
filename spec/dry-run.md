@@ -51,6 +51,7 @@ For the operations of the prelude this gives:
 | `file` | Compares, and writes nothing ([operations.md](operations.md), section 4.5) |
 | `directory`, `link` | Compare with one call of `fs.stat`, and change nothing ([operations.md](operations.md), sections 4.7 and 4.8) |
 | `random.string` | Without `path`, makes no value: the output is unknown. With `path`, reads a file that exists, and writes no file that does not ([operations.md](operations.md), section 5.2) |
+| `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
 | An operation that is a module (language.md, section 13.16) | Its module is gone through. Its steps follow these rules, and the operation is planned if one of its steps is |
 
 A group, a module invocation and a `match` step are entered as in a run. Their steps follow these rules, each on its own.
@@ -248,6 +249,7 @@ A dry run reports the events of a run ([events.md](events.md)), with these addit
 |---|---|
 | `state` | `"planned"` or `"unknown"`. A step in another state has no such field |
 | `diff` | For `file`: the old and the new content (operations.md, section 4.5) |
+| `diffs` | For an operation that is a module: the diffs of the `file` operations inside it that have one, in their order, each with `path` in addition. Absent if none has one |
 | `failure` | For an operation that failed after left-out work (section 6): the failure, as an `Error` |
 
 - An unknown value in the arguments or in the result has the form `{"$unknown": true}` (values.md, section 16). A value that is not public is redacted, whether it is known or not.
@@ -267,7 +269,7 @@ A dry run ends like a run, with a status and an error (operations.md, section 6)
 A tool that shows a dry run to a person reports at least:
 
 - Every step in the state planned or unknown: its position, its operation, its title, its state, and its `changed`.
-- The diff of every `file` that has one.
+- The diff of every `file` that has one, also inside an operation that is a module.
 - Every failure that section 6 let pass, with its code.
 - The handlers that would run, as their steps, and the handlers that may run.
 - A last line that says how many operations are planned and how many steps are unknown.
@@ -293,6 +295,7 @@ An entry of `calls` can have these keys in addition.
 | `state` | `planned` or `unknown`. An entry of an operation without it expects that the operation was performed. The state of a module invocation that was entered is not compared |
 | `changed` | `changed` of the result: `true`, `false`, `null` or `{$unknown: true}`. Not compared if absent |
 | `diff` | For `file`: `before` and `after`. It is always compared: an entry of a `file` without it expects that the engine reports no diff |
+| `diffs` | For an operation that is a module: its list of diffs, each with `path`, `before` and `after`. It is always compared: an entry of such an operation without it expects that the engine reports no diff |
 | `failure` | `code` of the failure that section 6 let pass |
 | `at` | The position of a step in the state unknown, as `line:column`. Such an entry has `operation` or `module` if the step is an operation or a module invocation, and no `args` |
 | `handler` | In the place of `operation`: the name of a handler in the state unknown |

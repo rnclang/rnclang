@@ -69,7 +69,7 @@ WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
 CALL = {"machine", "operation", "module", "args", "title", "file"}
 # The keys that an entry of "calls" has in addition in a dry run, and the
 # handler that stands in the place of an operation (dry-run.md, section 10).
-DRY_RUN_CALL = {"state", "changed", "diff", "failure", "at", "handler"}
+DRY_RUN_CALL = {"state", "changed", "diff", "diffs", "failure", "at", "handler"}
 STATUS = {"success", "failed", "refused"}
 
 # The build targets of spec/language.md, section 40.3.

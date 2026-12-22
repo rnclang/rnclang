@@ -121,7 +121,7 @@ values:
 | `file` with `state: absent` | Prelude | MVP | `file "/tmp/x", state: "absent"`; `directory "/opt/old", state: "absent"` | |
 | `file` with `state: link` | Prelude | MVP | `link "/usr/local/bin/app", to: "/opt/app/bin/app"` | |
 | `file` to set owner and mode only | Prelude | MVP | `file "/etc/app.key", owner: "app", mode: 0o600` | |
-| `lineinfile` | Prelude | MVP | `file.line "/etc/ssh/sshd_config", match: '^#?PermitRootLogin', line: "PermitRootLogin no"` | About 9% of the real commands are `echo >>` and `sed -i`. Two rules that `lineinfile` lacks: `line` must match `match`, so a second run cannot append it again; and a pattern that matches several lines is a failure, not a choice of one |
+| `lineinfile` | Prelude | MVP | `file.line "/etc/ssh/sshd_config", pattern: '^#?PermitRootLogin', line: "PermitRootLogin no"` | About 9% of the real commands are `echo >>` and `sed -i`. Two rules that `lineinfile` lacks: `pattern` must find `line`, so a second run cannot append it again; and a pattern that matches several lines is a failure, not a choice of one |
 | `validate` of `copy` and `template` | Prelude | MVP | `file "/etc/sudoers.d/app", content: text, validate: "visudo -cf"` | The command gets the path of the new file as its last argument. If it fails, the old file stays |
 | `blockinfile` | Prelude | MVP | `file.block "/etc/hosts", content: entries` | |
 | `stat` | Prelude | MVP | `fs.stat "/etc/app.conf" as info`, then `info.output != null` | |
