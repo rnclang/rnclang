@@ -2612,7 +2612,7 @@ exec "useradd --system app":
     when: account.exitCode == 1
 ```
 
-A guard can also stand at the end of the invocation header, before the colon if there is one.
+A guard can also stand at the end of the invocation header: before the colon of a block, or before the first property on the line.
 
 ```rcl
 message "Ready" when enabled
@@ -2623,9 +2623,9 @@ exec "make install" as install when build.succeeded:
 
 - The header form `when condition` means the property `when: condition`. Both require a Boolean (`RCL2301` at a condition of the wrong type). A second guard in any form, also a prefix property `@[when]` (section 39.12), is `RCL1201` at the second `when`. A prefix property stands before the header, so with `@[when]` the header guard is the second.
 - Every invocation admits the header form, including a qualified operation, a user operation and a single invocation on a case line. It has the same scope as the property. A guard can use the variable of `each` even though the header comes first in the text. Its true branch narrows the arguments in either form (section 8.7).
-- The primary argument and the condition are each a complete expression. For example, in `message a if p else b when q if r else s`, the argument is `a if p else b` and the guard is `q if r else s`. The guard ends before the colon or at the end of the logical line. A second header guard starts a new binding, never part of the first condition.
+- The primary argument and the condition are each a complete expression. For example, in `message a if p else b when q if r else s`, the argument is `a if p else b` and the guard is `q if r else s`. The guard ends before the colon of a block, before the first property on the line, with or without a comma before it (section 39.3), or at the end of the logical line. In `deploy when enabled host: server` the guard is `enabled`, and `host` is an argument. A second header guard starts a new binding, never part of the first condition.
 - `when` remains a name in an expression. In `message when`, `message when[0]` and `message when - 1` it starts the primary argument. In `message when when enabled` it is first the argument and then the start of the guard.
-- With no primary argument or alias, `exec when enabled: cmd: ["check"]` starts the guard immediately after the head. Here the guard must have an unambiguous start (section 33.13). Use the property form if its first token could continue a primary argument named `when`.
+- With no primary argument or alias, `exec when enabled, cmd: ["check"]` starts the guard immediately after the head. Here the guard must have an unambiguous start (section 33.13). Use the property form if its first token could continue a primary argument named `when`.
 
 The guard `when` is evaluated first, before the title, the policies and the arguments. If it is false:
 
