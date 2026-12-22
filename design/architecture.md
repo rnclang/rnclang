@@ -463,7 +463,7 @@ The first tables were written for slice 1, in `docs/abi.md` of the runtime: `rcl
 | An operation is a data symbol. Generated code takes its address and never reads it | What the symbol holds is the business of the runtime |
 | An argument of a step is named by its contract name, not by an index | An index would bind the generator to the order of one runtime |
 | A table holds no text that the runtime has to parse as source. The type of a parameter is a pointer to a type description: its kind and the descriptions of its parts. The text of the type is a second field, for the help text only. From milestone 2 | A type can be a name that the scenario declares, such as a record. The runtime has no declarations, and a parser of types in it would be a second reader of the language |
-| The optional parts of a step are a list of properties, each with a key, a position, and a function, a sequence or both: guard, title, output, the policies, `each`, the steps of a group, the hooks, the cases of a `match` step, `notify` (section 5.8). `abi.json` gives the keys. From milestone 3 | A row with one word for every optional part grows with every milestone, and most steps have one or two parts |
+| The optional parts of a step are a list of properties, each with a key, a position, and a function, a sequence, both, or a session: guard, title, output, the policies, `each`, the steps of a group, the hooks, the cases of a `match` step, `notify`, and the sessions of `on`, of a head and of `using` (section 5.8). `abi.json` gives the keys. From milestone 3 | A row with one word for every optional part grows with every milestone, and most steps have one or two parts |
 | The runtime can turn the tables into structures of its own when the program starts. It does this once for each sequence, by its address, and it evaluates nothing while it does | A module that is invoked in ten places is one table |
 | The first element of the arguments reaches the usage line as it is | Section 3.3: `runcil run` passes `runcil run <path>` there |
 
@@ -498,7 +498,7 @@ Rejected:
 
 ### 5.8. Sequences inside a step
 
-A group, a hook, a case of a `match` step, a handler and a module hold sequences of steps. [runtime.md](runtime.md), section 13, is the design: the declarations of the tables, what the generator writes for each construct, and the options that were rejected. For the interface it decides this:
+A group, a hook, a case of a `match` step, a handler and a module hold sequences of steps. [runtime.md](runtime.md), section 13, is the design: the declarations of the tables, what the generator writes for each construct, and the options that were rejected. Its sections 13.14 to 13.24 add sessions and the target. For the interface it decides this:
 
 | Part | Decision |
 |---|---|
@@ -508,10 +508,15 @@ A group, a hook, a case of a `match` step, a handler and a module hold sequences
 | A module | A table, `rcl_module`. A step of the kind `invocation` names it in the place of an operation |
 | Parameters | The rows of `rcl_param` stand in the order of the declarations, and a row names the parameters that its default reads. The engine evaluates a default after those of them that are not bound |
 | Frames | One for each run of a sequence, with the names that the sequence binds. One of three slots for each execution of a step, with the names of `each` and with `result`. Every expression of a step receives the frame of the step |
-| `abi.json` | The new tables, kinds and keys. `results`, the layouts of the results that belong to no operation. `step_frame`, the slots of the frame of a step |
+| A session | A row of `rcl_session` in the table of the sequence that holds it: a managed session, a required one, and one without a declaration. A step names a session by the address of its row, in a property: `on` of a group, the session before a head, a binding of `using` |
+| The settings of a session | A row of the step table, of the kind `session`, where the declaration stands among the `values` of its scope |
+| The target | A field of the control that the engine passes down, not a part of a table. `on` and the session before the head of a module invocation set it |
+| A session type | A data symbol, `rcl_session_…`, as an operation is. The row of a session holds the name of the kernel that its profile expects |
+| `once: session` | One word of `rcl_module` |
+| `abi.json` | The new tables, kinds and keys. `results`, the layouts of the results that belong to no operation. `step_frame`, the slots of the frame of a step. `session_kinds`, and `sessions`, the session types with their settings |
 | Functions | None is added |
 
-- The rule for frames changes what a function of a step receives, so a generator for the interface before it does not fit. Every other change adds a table, a kind, a key or an optional field.
+- The rule for frames changes what a function of a step receives, so a generator for the interface before it does not fit. Every other change adds a table, a kind, a key or an optional field. Sessions change nothing for a generator that builds its tables by the names of `abi.json`.
 - The number of the interface stays 1, by the rule of section 5.6.
 - None of this reaches the plan. A slot and a frame are details of this backend ([backends.md](backends.md)).
 

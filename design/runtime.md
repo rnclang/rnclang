@@ -21,6 +21,7 @@ Facts that were measured are marked **Measured**.
 | 9 | Every run writes a record of what it did to a default place, line by line while it goes on. Nothing continues from a record: a run that failed is run again |
 | 10 | Nothing waits forever for a machine. Every operation has a deadline by default, except `sleep`, which ends by itself, and the two prompts, which wait for a person. A connection is opened with three tries of 30 seconds each, and a process on another machine is ended when its deadline passes |
 | 11 | Every sequence of steps is one kind of table, and one function of the engine runs it: the steps of a scenario, a group, a hook, a case, a handler and a module. A frame is written by one thread (section 13) |
+| 12 | Every session is a row of one kind of table, whatever its type. One function of the engine opens it, verifies its system and closes it, and a session type implements one try to open (section 13.14) |
 
 ## 2. The repository
 
@@ -40,7 +41,7 @@ Modules. The first four are the crate `rcl-value`; the others are `rcl-rt`.
 | `ops` | Operators: arithmetic, comparison, equality, order, presence, `in`, `is` | `value` |
 | `func` | The standard functions, one submodule for each group: text, regular expressions, collections, maps, conversion, JSON, YAML, versions, quoting, encoding | `value` |
 | `text` | Templates at run time: fragments, sections, margins | `value` |
-| `engine` | Sequences, one execution of a step, policies, repetition, groups, selection, handlers, hooks, deadlines, cancellation, modes | `value`, `event`, `host` |
+| `engine` | Sequences, one execution of a step, policies, repetition, groups, selection, handlers, hooks, sessions and targets, deadlines, cancellation, modes | `value`, `event`, `host` |
 | `host` | The interface of a machine, and its types: requests, results, failures, channels | `value` |
 | `host::local` | The machine of the program | `host` |
 | `host::posix` | A machine behind a channel that runs `sh`: the scripts, the framing, the parsing of answers | `host` |
@@ -181,6 +182,7 @@ A machine runs processes and holds files. Every session type implements this, an
 | `kernel` | The name of the kernel of the machine, for a session type whose contract names its own profile. The engine compares it with the profile of the session at each opening (`sessions.md`, sections 1.3 and 4.2) |
 | `connect` | Opens a TCP connection from the machine to a host and a port. Gives a channel of bytes. Can be ended |
 | `settings` | Says, once for a session, which proxy the environment of the machine names and which certificates it trusts (section 6) |
+| `bootId`, `reboot` | For the operation `reboot` (`operations.md`, section 5.3): reads the value that the system makes new at every start, and starts the restart of the system without waiting for it |
 
 The operations `file`, `fs.*`, `directory` and the others are written against this interface once. `spec/operations.md` defines their results for every machine.
 
@@ -204,6 +206,8 @@ Written against the operating system: `std::process`, `std::fs`, and `libc` for 
 ### 4.3. `posix`: a machine behind a shell
 
 `ssh` and `sudo` reach a machine through a channel that starts a command and connects its input and outputs. Everything else is shared.
+
+The code has two names for this (rnclang/runtime#142). A `Transport` is the way to start commands on a machine, which is what this section calls the channel of a machine. A `Channel` is one command that runs: its input, its two outputs, and its end or the loss of the connection. `sudo` is a transport over another transport (section 4.5), and section 13.19 says how a session type provides one.
 
 - Each call is one start of `sh`. Its command line is a fixed bootstrap. The script for the call, the environment and the input follow on standard input.
 - No value is ever part of a command line. This is the rule of `sessions.md`, and the bootstrap is how it is met.
@@ -261,7 +265,7 @@ How it is used:
 - One connection for each session, one channel for each call. A server that refuses a channel because too many are open is asked again.
 - Login tries the key, then the agent, then the password, as `sessions.md` says. Nothing is asked on a terminal.
 - After the login, the session runs `uname -s` once through its channel, before any call of a scenario, and gives the output as `kernel`. The engine compares it with the name that the program holds for the profile of the session, and fails the opening with `RCL5307` if they differ. The checker puts that name into the plan with the session: the runtime has no table of profiles. `sudo` and `local` implement no `kernel`: a `sudo` session has the machine of its `via`, and a program runs on its build target.
-- A connection is opened with up to three tries, with waits of one and three seconds. Only a machine that cannot be reached leads to a further try: a failure before the login changed nothing, so the try is always safe. A refused key or login is never tried again. There is no setting for this; the record `reconnect` of GDX is gone. Each try has the limit `connectTimeout`, 30 seconds.
+- A connection is opened with up to three tries, with waits of one and three seconds. Only a machine that cannot be reached leads to a further try: a failure before the login changed nothing, so the try is always safe. A refused key or login is never tried again. There is no setting for this; the record `reconnect` of GDX is gone. Each try has the limit `connectTimeout`, 30 seconds. The engine makes the tries, for every session type, and `ssh` implements one try (section 13.18).
 - A failure to connect says which kind it is: the name does not resolve, the machine refuses, it does not answer, the login is refused, or the key of the machine is not the expected one. For a key that differs, the message shows both fingerprints and the line of the file of known hosts.
 - The key of the machine is always verified, against `hostKey` or against the file of known hosts. The runtime reads and writes that file itself, in the format of OpenSSH. Writes are done one after the other inside the program, and under a lock on the file between programs: with many hosts, first contacts add keys at the same moment.
 - `via` opens the connection through a channel of the other session.
@@ -278,14 +282,19 @@ Rejected:
 
 ### 4.5. `sudo`, and `sudo` over `ssh`
 
-`sudo` wraps the channel of another machine: it starts `sudo` there and lets `sudo` start `sh`.
+`sudo` wraps the transport of another machine (section 4.3): it starts `sudo` there and lets `sudo` start `sh`. rnclang/runtime#143 built it, and this section follows what it found.
 
-- Without a password: `sudo -n`. With one: `sudo -S` with an empty prompt, and the password as the first line of the input.
-- The password is tested once, when the session opens.
-- If `sudo` refuses, the call fails with `RCL5305`.
-- `sudo` over `ssh` is this wrapper around an SSH channel. `sudo` over `local` is the same wrapper around a local process. There is no code for the combination.
+- Without a password the command is `sudo -k -n -u user`. With one it is `sudo -k -S -p '' -u user`: `sudo` reads the password from its standard input and prints no prompt. The password is the first line of the input and never an argument.
+- `-k` makes `sudo` ignore the credentials that it cached for the user, and it leaves the cache as it was. Without it, whether `sudo` asks depends on an earlier `sudo` on the machine. A wrong or a missing password would pass while the cache is fresh and fail later in the run. With it, such a password fails on every call, also on the first. The first design had no `-k`.
+- A password that holds a line break, or that starts with `rclmark-`, cannot be the first line of the input: `sudo` would read a part of it, or a later reader would take it for the mark of a call (section 4.3). The session refuses such a password with `RCL5305` when it opens, before anything starts on the machine.
+- With a password, a call sends the password line and the line with its mark, and holds the rest of its input back until the shell of the call has reported on its standard output. Only then has `sudo` accepted the password. A `sudo` that refuses it and asks again reads the mark and then the end of the input. It never reads a line of the script, whose values can be secret. The wait has the limit `connectTimeout`.
+- `sudo` is tested once, when the session opens, with a password and without one. The test starts the shell of a call through `sudo`. Its whole input is the password line, or nothing. If `sudo` accepts, the shell reads the end of the input where it waits for its mark, and ends with the exit code 125 of the bootstrap. Every other end, and a test that does not end within `connectTimeout`, is `RCL5305`. A refused password fails at once, without the wait. If the connection below is lost during the test, the failure is `RCL5304`. A cancellation ends the test with `RCL5004`. The deadline of the operation that waits ends it too, and the engine gives the opening the code of that stop (section 13.20).
+- If `sudo` refuses a call, the call fails with `RCL5305`, and the message holds what `sudo` wrote to its standard error.
+- The password stays in a buffer that is wiped when the session ends (section 8).
+- `sudo` over `ssh` is this wrapper around an SSH channel. `sudo` over `local` is the same wrapper around a local process. `sudo` over `sudo` is the wrapper twice: each layer puts its password line before the mark and passes the lines up to the mark. There is no code for a combination.
 - A `sudo` that needs a terminal is not supported. `sessions.md` requires the opposite of the machine.
 - `connect` is that of the machine below. The network of a machine is the same for all its users.
+- `sudo` reads no system: its machine is that of the session below, so it gives no `kernel` (section 13.18).
 
 ### 4.6. Not built now: one run on a machine at a time
 
@@ -551,6 +560,8 @@ A group, a hook, a case of a `match` step, a handler and a module each hold a se
 
 It is the design for three issues of the engine, rnclang/runtime#18, #19 and #20, and for the generator, rnclang/runcil#28. Section 13.13 has a checklist for each.
 
+Sections 13.14 to 13.24 add sessions to the same tables: where a session is declared, how a step names one, what the target of an execution is, who opens and closes a session, and what a session type provides. They are the design for rnclang/runtime#33, #134 and #62 and for rnclang/runcil#38 and #343.
+
 ### 13.1. Decisions
 
 | # | Decision |
@@ -581,6 +592,8 @@ struct rcl_seq {
     const struct rcl_handler *handlers;  /* optional: in the order of the declarations */
     uintptr_t handler_count;             /* optional */
     rcl_thunk *output;                   /* optional: called with the frame of the sequence */
+    const struct rcl_session *sessions;  /* optional: the sessions of the sequence (section 13.15) */
+    uintptr_t session_count;             /* optional */
 };
 
 /* New. A handler of a sequence. */
@@ -602,6 +615,7 @@ struct rcl_module {
     const struct rcl_seq *seq;           /* the steps, the handlers and the output of its scenario */
     uintptr_t operation;                 /* optional: 1 for an operation that is a module */
     rcl_thunk *timeout;                  /* optional: gives the default deadline of such an operation */
+    uintptr_t once;                      /* optional: 1 for `once: session` (section 13.18) */
 };
 
 /* Changed: `thunk` is optional now, and `seq` is new. */
@@ -610,11 +624,12 @@ struct rcl_prop {
     uintptr_t pos;
     rcl_thunk *thunk;                    /* optional */
     const struct rcl_seq *seq;           /* optional */
+    const struct rcl_session *session;   /* optional: a session (section 13.15) */
 };
 
 /* Changed: `module` is new. */
 struct rcl_step {
-    uintptr_t kind;                      /* value, invocation, group or match */
+    uintptr_t kind;                      /* value, invocation, group, match or session */
     const void *op;                      /* optional: the address of rcl_op_... */
     uintptr_t pos;
     uintptr_t slot;
@@ -658,6 +673,8 @@ struct rcl_program {
     rcl_thunk *output;                   /* optional */
     const struct rcl_handler *handlers;  /* optional */
     uintptr_t handler_count;             /* optional */
+    const struct rcl_session *sessions;  /* optional: the sessions of the entry scenario (section 13.15) */
+    uintptr_t session_count;             /* optional */
 };
 ```
 
@@ -669,14 +686,15 @@ struct rcl_program {
 - The generator writes one `rcl_seq` for each sequence of the source and one for each module. A module that is invoked in ten places is one table.
 - It writes one `rcl_module` for each pair of a module and a name: the head of the invocation, such as `retention`, or the name of an operation of a manifest, such as `package`. Two aliases of one module are two `rcl_module` tables with the same `params` and `seq`.
 - The address of an `rcl_seq` is the name of its sequence: the engine loads a sequence once by it, and `notify` names a handler by it. The generator therefore writes these tables as constants with a significant address, without `unnamed_addr`, so that the optimizer never merges two of them, and the arguments of a pack do not ask the linker to fold equal data.
+- `sessions` and `session_count` of `rcl_seq` and `rcl_program`, `session` of `rcl_prop` and `once` of `rcl_module` came with sessions. Section 13.15 declares `rcl_session` and adds a kind of step and three keys.
 
 **The kinds of a step.** `group` and `match` are new. `abi.json` gives the numbers.
 
 | Kind | `op`, `module` | `slot` | `args` | `expr` | Properties |
 |---|---|---|---|---|---|
 | `value` | | The slot of the value | | The expression | |
-| `invocation` | Exactly one of the two | The slot of the name after `as` plus 1, or 0 | By the name of the contract, or of the parameter | | `when`, `title`, `output`, the policies, `each`, `concurrency`, `maxFailures`, `on failure`, `always`, `notify` |
-| `group` | | The same | | | `when`, `title`, `policy.timeout`, `policy.allowFail`, `each`, `concurrency`, `maxFailures`, `steps`, `on failure`, `always` |
+| `invocation` | Exactly one of the two | The slot of the name after `as` plus 1, or 0 | By the name of the contract, or of the parameter | | `when`, `title`, `output`, the policies, `each`, `concurrency`, `maxFailures`, `on failure`, `always`, `notify`, `target`, `using` |
+| `group` | | The same | | | `when`, `title`, `policy.timeout`, `policy.allowFail`, `each`, `concurrency`, `maxFailures`, `steps`, `on failure`, `always`, `on` |
 | `match` | | The same | | | `subject`, `case`, `else` |
 
 **The properties.** The keys of rnclang/runtime#128 keep their meaning. These are new:
@@ -693,7 +711,7 @@ struct rcl_program {
 | `notify` | | The table of the handler | One row for each handler that the step names |
 
 - `pos` of a row is the position of its value. For a sequence it is the first word of the block, for `case` the pattern, and for `notify` the name of the handler.
-- A key stands once in a list, except `case` and `notify`.
+- A key stands once in a list, except `case`, `notify` and `using`.
 - The loader refuses a table that the generator does not write: a key that the kind of the step does not have, a group without `steps`, an invocation with both or neither of `op` and `module`, a `notify` that names no handler of a sequence around the step, two handlers with one table. It evaluates nothing, as before.
 
 **`abi.json`.** The generator reads all of this from the pack and holds none of it ([architecture.md](architecture.md), section 5.6):
@@ -731,7 +749,7 @@ Which frame a function receives:
 
 | Function | Receives |
 |---|---|
-| The default of a parameter, an entry of `values`, the output of a sequence (`output` of `rcl_seq` and of `rcl_program`) | The frame of the sequence |
+| The default of a parameter, an entry of `values`, a setting of a session (section 13.15), the output of a sequence (`output` of `rcl_seq` and of `rcl_program`) | The frame of the sequence |
 | An argument and a property, also the pattern of a case | The frame of the step |
 
 - `rcl_frame_get` and `rcl_frame_arg` do not change. A variable is a depth and a slot, and the depth counts frames outward from the frame that the function received ([architecture.md](architecture.md), section 5.3).
@@ -943,9 +961,9 @@ A run of a sequence returns what the result of its owner needs: the aggregate of
 - Every worker has a context of its own. The `ctx` of a function holds the error of one evaluation.
 - A function of the module keeps its state in the slots of its own stack ([architecture.md](architecture.md), section 5.5), so one function can run on several threads.
 
-**The steps of a group at the same time** ([execution.md](../spec/execution.md), section 6.1). A batch is the rows of the sequence between two `value` rows, or between such a row and an end of the table. The workers each perform one step of the batch. When the batch has ended, the thread of the group writes the results to their slots, in the order of the source, and evaluates the `value` rows that follow. No step of a batch reads the result of another, so nothing is lost by the wait. A group without `each` evaluates `concurrency` and `maxFailures` with the frame of its step, after its policies.
+**The steps of a group at the same time** ([execution.md](../spec/execution.md), section 6.1). A batch is the rows of the sequence between two `value` rows, or between such a row and an end of the table. A row of the kind `session` bounds a batch as a `value` row does. The workers each perform one step of the batch. When the batch has ended, the thread of the group writes the results to their slots, in the order of the source, and evaluates the `value` rows that follow. No step of a batch reads the result of another, so nothing is lost by the wait. A group without `each` evaluates `concurrency` and `maxFailures` with the frame of its step, after its policies.
 
-What threads share: the frames around them, which do not change; the list of notified handlers and the event sink, each behind a lock; the cancellation; the clock; and the machines. A machine orders its own calls where it must: the world protocol takes one request at a time. The scripted clock of rnclang/runtime#23 moves when nothing in the run can go on, so the clock is told when a worker starts and ends and when a thread waits for workers.
+What threads share: the frames around them, which do not change; the list of notified handlers and the event sink, each behind a lock; the cancellation; the clock; the machines; and the sessions, each behind a lock of its own (section 13.18). A machine orders its own calls where it must: the world protocol takes one request at a time. The scripted clock of rnclang/runtime#23 moves when nothing in the run can go on, so the clock is told when a worker starts and ends and when a thread waits for workers.
 
 ### 13.8. Deadlines and cancellation
 
@@ -957,6 +975,7 @@ The function that runs a sequence takes a value, the control, and gives a copy t
 | `quiet` | The sequence is inside an operation that is a module | Set by such an invocation |
 | `deadlines` | The deadlines of the groups and module invocations around, as a chain | A group or an invocation with `policy.timeout` adds its own for its sequence |
 | `cleanup` | The moment until which a cleanup may run, or none | Set when hooks start after a stop |
+| `target` | The session that an operation without a session works on (section 13.17) | Set by `on` of a group for its steps, its handlers and its hooks, and by the session before the head of a module invocation for the sequence of the module |
 
 The run has one more object, the cancellation: a state (running, canceled at a moment, aborted) and the list of what can be ended, which is processes, channels and waits (section 7). The signal thread and the scripted clock change the state.
 
@@ -1035,12 +1054,17 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 
 | Part | Where it fits |
 |---|---|
-| Sessions, `on`, `using`, and the target of a module (rnclang/runtime#33) | New keys in the property list, and a field of the control |
-| `once: session` of an operation that is a module (rnclang/runtime#33) | An optional field of `rcl_module` |
-| The marks for redaction (rnclang/runtime#26) | The tables, as section 8 says |
+| The marks for redaction (rnclang/runtime#26) | The tables, as section 8 says. A setting of a session is an `rcl_arg` row, so the mark of an argument covers it |
+| The secrets that `using` binds (rnclang/runtime#26) | Rows next to the session rows of `using` (section 13.15) |
 | A dry run (rnclang/runtime#28) | The mode (section 3.2). The prediction of handlers reads the lists of section 13.5 |
+| The list of hosts at the end of a run over an inventory (`inventory.md`, section 7; rnclang/runcil#39) | The results of the two groups of the wrapper (section 13.16) |
+| A lock on the target (section 4.6; rnclang/runtime#63) | One more channel of a connection (section 13.19) |
+
+Sessions, `on`, `using`, the target of a module and `once: session` stood in this table. Sections 13.14 to 13.24 design them.
 
 ### 13.13. Checklists
+
+Section 13.24 has the checklists for sessions.
 
 **rnclang/runtime#18: hooks, groups, selection, handlers, modules**
 
@@ -1080,3 +1104,534 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 - Lower `forward` and the markers of parameters into the functions of arguments. Write `timeout` of the manifest into the table of an operation that is a module.
 - Read the fields of a result by the index that `abi.json` gives: `result` of the operation, `results.sequence` or `results.repeated`.
 - Pin the pack of rnclang/runtime#20, and add the example with a module, a repeated group and a handler.
+
+### 13.14. Sessions: decisions
+
+`sessions.md` says what a session is, and chapters 25 and 26 of `language.md` introduce the target, `on` and `using`. Until now the engine had one machine for every step, that of the program. Sections 13.14 to 13.24 put sessions into the tables of section 13.2 and say what the engine does with them.
+
+| # | Decision |
+|---|---|
+| 1 | A session is a row of `rcl_session` in the table of the sequence that holds it: a managed session, a required session, and a session without a declaration. A run of the sequence has one session for each row |
+| 2 | A step names a session by the address of its row, in the new field `session` of `rcl_prop`. The loader resolves the address, as it does for `notify`. Nothing names a session by a number or by text |
+| 3 | The settings of a managed session are bound by a row of the step table, of the new kind `session`. It stands where the declaration stands among the `values` of its scope |
+| 4 | Every execution has a target, and the target is a field of the control. `on` of a group and the session before the head of a module invocation change it. Nothing else does |
+| 5 | A session type is reached by a symbol, `rcl_session_…`, as an operation is. `local`, `sudo`, `ssh` and every later type are rows of the same table and go through the same function of the engine |
+| 6 | The engine owns the life of a session: the tries to open it, the operations that wait for one opening, the check of its system, a lost connection, the closing and the events. A session type owns one try to open, and the connection that the try gives |
+| 7 | The kernel that a session expects is text in its row. The engine compares it at one place, after every try that gave a connection |
+| 8 | `once: session` is one word of `rcl_module`. The result that is kept belongs to the connection of the session |
+| 9 | The interface gets no new function, and its number stays 1. Every change adds a table, a kind, a key or an optional field |
+
+### 13.15. The session tables
+
+Section 13.2 has the complete declarations of `rcl_seq`, `rcl_prop`, `rcl_module` and `rcl_program`. This is the new table:
+
+```c
+/* New. A session of a sequence. */
+struct rcl_session {
+    uintptr_t kind;                      /* managed, required or undeclared */
+    const uint8_t *name;                 /* the field `session` of events */
+    uintptr_t name_len;
+    const void *type;                    /* optional: the address of rcl_session_... */
+    const struct rcl_session *via;       /* optional: the session that a setting names */
+    const uint8_t *profile;              /* optional: the name of the profile of the session */
+    uintptr_t profile_len;               /* optional */
+    const uint8_t *kernel;               /* optional: the kernel of that profile */
+    uintptr_t kernel_len;                /* optional */
+};
+```
+
+| Table | New field | Holds |
+|---|---|---|
+| `rcl_seq`, `rcl_program` | `sessions`, `session_count` | The rows of the sessions of the sequence. Optional |
+| `rcl_prop` | `session` | The address of a row. Optional |
+| `rcl_module` | `once` | 1 for `once: session`. Optional |
+
+**The kinds of a session.** `abi.json` gives the numbers, under `session_kinds`.
+
+| Kind | In the source | `type` | Stands in the table of |
+|---|---|---|---|
+| `managed` | An entry of a `sessions` block | The symbol of its type | A scenario, or the `steps` of a group |
+| `required` | `session name: T` | None. The type is a matter of the check | A module |
+| `undeclared` | The name of a session type that stands for a session, such as `sudo` in `sudo.exec` (`sessions.md`, section 1.2) | The symbol of that type | A scenario, the `steps` of a group, a hook or a handler |
+
+- `name` is the name of the declaration. An undeclared session has the name of its type, which is what the scenario writes.
+- `type` is the address of a data symbol of the runtime, such as `rcl_session_ssh`. Generated code takes the address and never reads the symbol, as for an operation ([architecture.md](architecture.md), section 5.6). A program without an `ssh` session holds no code of `ssh`.
+- `via` is the row of the session that a setting of the type holds: `via` of `sudo` and of `ssh`. A type has at most one such setting. It names a row that stands before its own in the same table, or a row of a sequence around. A null `via` means that the setting is not given. The type then says what the session works through: `sudo` works through the target (section 13.17), and `ssh` through nothing. `via: target` is a null `via` too, because of the types of the prelude only `sudo` accepts `target` there. No type has to tell the two apart; one that has to would need a word more in the row.
+- `profile` and `kernel` are written for a type whose contract names its profile with `{argument: a}`, which is `ssh` (`contracts/README.md`): the name of the profile that the constant setting names, and the key `kernel` of that profile. A profile without the key leaves `kernel` null. Every other row leaves both null: `local` is the machine of the program, and `sudo` has the system of the session below.
+- Both are constants of the declaration. So a module is one table also when it is checked for several sets of profiles (`sessions.md`, section 1.3): no row of a module holds the profile of its target or of a required session.
+
+**The order of the rows.** The engine closes the sessions of a table in the reverse order of its rows (section 13.18).
+
+1. The managed and the required sessions come first, in the order of their declarations.
+2. The undeclared sessions follow, in the order of their first use in the source.
+3. An undeclared session that a setting of a managed session names, as in `via: sudo`, stands before that session. `via` then names an earlier row, as it must (section 13.23).
+
+An undeclared session belongs to the sequence that its use stands in. A case of a `match` step has no rows: a use in a case belongs to the sequence around the `match` step. A use in `on` of a group, or in a setting of a session of a group, belongs to the sequence that holds the group.
+
+**The kind `session` of a step.** `abi.json` gives its number.
+
+| Kind | `op`, `module` | `slot` | `args` | `expr` | Properties |
+|---|---|---|---|---|---|
+| `session` | | The index of a managed row in `sessions` of the same sequence | The settings that the declaration gives, by the name of the contract | | |
+
+- The generator writes one such row for each managed session, also for one without settings. `pos` is the name of the session in its declaration.
+- The rows stand in the order of the declarations, among the `value` rows as the source orders them: at the top of a scenario before every other row, and in a group together with the `values` of the group, before its steps (`sessions.md`, section 2.1).
+- A setting is an `rcl_arg` row, also the constant `os`. The setting whose value is a session is not: it is `via` of the session row.
+- The function of a setting receives the frame of the sequence, as the function of an entry of `values` does (section 13.3). A row of this kind has no frame of a step.
+- A required and an undeclared session have no such row. `using` binds the first, and the second has no settings.
+
+**The keys.** Each of the three has a `session`, and neither a function nor a sequence.
+
+| Key | In | `session` | Rule |
+|---|---|---|---|
+| `on` | A group | The target of the group | The steps, the handlers and the hooks of the group work on it. It can name a managed row of the `steps` of the group itself |
+| `target` | An invocation | The session before the head | An operation works on it. A module has it as the target of its sequence |
+| `using` | A module invocation | The session that the caller binds | One row for each required row of the module, in the order of those rows |
+
+- `pos` of a row is the name of the session: the value of `on`, the first name of the head, the value of the binding.
+- A null `session` names the target of the scope that holds the step (`language.md`, section 25.10). Only `using` needs it. For `on: target` and `target.exec` the generator writes no row, because they change nothing.
+- `on` and `target` stand once at most.
+- `using` binds secrets too (`secrets.md`, section 6). A secret is data, and its binding belongs to rnclang/runtime#26 (section 13.12).
+
+**The loader** resolves every address of a session row once: `session` of a property, and `via` of a row. It looks for the row in the tables of the sequences around the place, from the innermost outward, and stops at the sequence of the module, because a module sees no session of its caller. `on` also sees the table of the `steps` of its own group. The result is a number of sequences outward and an index. The loader refuses a table that the generator does not write:
+
+- a row whose kind does not fit its table, and a required row in `rcl_program`: a tool refuses an entry scenario with a required session before it builds (`sessions.md`, section 3);
+- a managed or an undeclared row without `type`, and a required row with one;
+- a `via` on a type without such a setting, and a `via` that names its own row or a later row of its table;
+- a managed row without a step of the kind `session` or with two, such steps in another order than their rows, one after a row that is neither a `value` nor a `session`, and a setting that the type does not have;
+- an address that is no row of a table around the place;
+- `on` outside a group, `target` or `using` outside an invocation, `using` on an operation, and a number of `using` rows that is not the number of required rows of the module;
+- `once` in a module table that is no operation or that has parameters.
+
+**`abi.json`.**
+
+| Key | New content |
+|---|---|
+| `tables` | `rcl_session`, and the new fields of the other tables |
+| `kinds` | `session` |
+| `properties` | `on`, `target`, `using` |
+| `session_kinds` | New. `managed`, `required`, `undeclared` |
+| `sessions` | New. Every session type of the pack: its symbol; its name, formed as the name of an operation is, from the contract and the type, such as `ssh/ssh` and `core/sudo`; the names of its settings; and the name of the setting that holds a session, if it has one |
+
+`abi.ll` declares the symbols. The generator compares the session types and the settings of the plan with `sessions`, as it compares operations ([architecture.md](architecture.md), section 5.6).
+
+### 13.16. What the generator writes for sessions
+
+The rows are shown as text, as in section 13.4. `ses.main[0]` is the address of the first row of the table `ses.main`. The generator writes these tables without `unnamed_addr`, as it writes an `rcl_seq`: an address names a session.
+
+**Managed sessions, and a session before a head.**
+
+```rcl
+sessions:
+    web: ssh
+        host: "web01"
+        user: "deploy"
+        agent: true
+    root: sudo via: web
+
+root.exec "systemctl restart app"
+```
+
+```text
+ses.main     rcl_session  { managed, "web", type rcl_session_ssh, profile "linux", kernel "Linux" }
+                          { managed, "root", type rcl_session_sudo, via ses.main[0] }
+the program  rcl_program  sessions ses.main, 2
+                          steps { session, slot 0, args { host } { user } { agent } }
+                                { session, slot 1 }
+                                { invocation, op rcl_op_exec, args { cmd }
+                                  props { target, ses.main[1] } }
+```
+
+**A group with its own session, and `on`.**
+
+```rcl
+group "Restart the web server":
+    sessions:
+        root: sudo
+
+    on: root
+
+    steps:
+        exec "nginx -t"
+        exec "systemctl restart nginx"
+```
+
+```text
+ses.steps  rcl_session  { managed, "root", type rcl_session_sudo }
+seq.steps  rcl_seq      sessions ses.steps, 1
+                        steps { session, slot 0 }
+                              { invocation, op rcl_op_exec, args { cmd } }
+                              { invocation, op rcl_op_exec, args { cmd } }
+the step   rcl_step     kind group
+                        props { title } { on, ses.steps[0] } { steps, seq.steps }
+```
+
+`root` has no `via`, so it works through the target around the group. The two steps have no `target` row: they work on the target of their control, which `on` set. A hook of this group would work on `root` too, and `root` is closed after it.
+
+**A module on a session, and a session without a declaration.**
+
+```rcl
+import "./webserver.rcl"
+
+param domain: string
+
+exec "nginx -t"
+sudo.webserver domain: domain
+```
+
+```text
+ses.main     rcl_session  { undeclared, "sudo", type rcl_session_sudo }
+the program  rcl_program  sessions ses.main, 1
+                          steps { invocation, op rcl_op_exec, args { cmd } }
+                                { invocation, module mod.webserver, args { "domain" }
+                                  props { target, ses.main[0] } }
+```
+
+The table of `webserver.rcl` holds nothing about its target. A step there without a session has no `target` row, and it works on `sudo` in this invocation and on another session in the next.
+
+**A required session, and `using`.** The module `archive.rcl`, and its caller:
+
+```rcl
+primary param path: string
+
+session backup: host
+
+backup.exec ["tar", "-czf", "/srv/backup/app.tar.gz", path]
+```
+
+```rcl
+import "./archive.rcl"
+
+sessions:
+    storage: ssh
+        host: "backup01"
+        user: "backup"
+        agent: true
+
+archive "/var/lib/app":
+    using:
+        backup: storage
+```
+
+```text
+ses.archive  rcl_session  { required, "backup" }
+seq.archive  rcl_seq      sessions ses.archive, 1
+                          steps { invocation, op rcl_op_exec, args { cmd }
+                                  props { target, ses.archive[0] } }
+mod.archive  rcl_module   name "archive", params { "path" }, seq seq.archive
+ses.main     rcl_session  { managed, "storage", type rcl_session_ssh, profile "linux", kernel "Linux" }
+the program  rcl_program  sessions ses.main, 1
+                          steps { session, slot 0, args { host } { user } { agent } }
+                                { invocation, module mod.archive, args { "path" }
+                                  props { using, ses.main[0] } }
+```
+
+**`once: session`.** The manifest of the prelude marks `facts` (`language.md`, section 13.16):
+
+```text
+mod.facts  rcl_module  name "facts", seq seq.facts, operation 1, once 1
+```
+
+**The sessions of the inventory wrapper.** The wrapper is a scenario that `runcil run` writes (`inventory.md`, section 5.2), and the generator treats it like every scenario. Each of its two groups has the sessions of one host, for every iteration. With `--become`, the first group is:
+
+```text
+ses.check  rcl_session  { managed, "remote", type rcl_session_ssh, profile "linux", kernel "Linux" }
+                        { managed, "root", type rcl_session_sudo, via ses.check[0] }
+seq.check  rcl_seq      sessions ses.check, 2
+                        steps { value, hostEntries } { value, hostArgs }
+                              { session, slot 0, args { host } { port } { user } { agent } { verify } }
+                              { session, slot 1, args { user } }
+                              { invocation, op rcl_op_fs_stat, args { path } }
+the group  rcl_step     kind group
+                        props { title } { each } { concurrency } { policy.allowFail }
+                              { on, ses.check[1] } { steps, seq.check }
+```
+
+- `fs.stat "/"` is the first operation that needs `root`, so it opens `remote` and then `root`, and the engine verifies the system of the host there (section 13.18). The iteration ends, and both are closed. This is the whole check of `inventory.md`: the tables hold nothing for it.
+- With `--os darwin` the row of `remote` has `profile "darwin"` and `kernel "Darwin"`, and its step has one more argument, `os`.
+- The second group has the same two rows in a table of its own. Its step is the invocation of the entry scenario as a module. It has no `target` row: the module works on the target of the group.
+- The options that add `identity` and the passwords add arguments to the two `session` steps.
+
+### 13.17. The target
+
+The control has the field `target`: a session. An operation that needs a session and has no `target` row works on it.
+
+| Execution (`sessions.md`, section 1.1) | The engine |
+|---|---|
+| The entry scenario | `rcl_run` makes a session of the type `local` and puts it into the first control. No table names it |
+| A group with `on` | Runs the steps of the group, with their handlers, and the hooks of the group under a control with the session of `on` |
+| An operation with a `target` row | Performs its tries on that session. Its control does not change, so its hooks work on the target of the scope that holds the step |
+| A module invocation | Runs the sequence of the module under a control with the session of its `target` row, or with the target of its own control |
+| A hook, a handler, a case, and every other step | Use the control that they get |
+
+- A copy of a control keeps the target, as it keeps the deadlines (section 13.8). So a module that is invoked on a session passes it on to every module that it invokes without one.
+- Each run of a sequence has the sessions of its table (section 13.18). A resolved address is a number of sequences outward and an index, so the engine finds the session of a row from the run that holds the step, as it finds a handler.
+- A module has no frame around it. It gets sessions from two places only: the target of its control, and the rows that `using` bound.
+
+A null session stands for a target. Which one depends on the place:
+
+| A null session in | Is |
+|---|---|
+| `using` | The target of the control of the step |
+| `via` of a managed row of a scenario | The target of the run of the sequence |
+| `via` of a managed row of the `steps` of a group | The target of the step of the group: the target around the group, also when `on` names another one (`language.md`, section 25.11) |
+| `via` of an undeclared row | The target of the steps of its sequence. In a group with `on`, that is the session of `on` |
+
+The rows of `via` hold for a type that works through the target without the setting, which is `sudo`. The engine takes that target when it makes the session, not when it opens it.
+
+### 13.18. The life of a session
+
+The states are those of `language.md`, section 26.2: idle, opening, ready, lost and closed.
+
+**Made.** When a run of a sequence starts, the engine makes one session for each row of its table, in the state idle. A session of the type `local` is ready at once and stays so. A required row gets no new session. It gets the session that the `using` row of the invocation names: the same one that the caller uses, not a copy. For the `steps` of a group the sessions are made when the guard of the group was found true, before its title and its policies, so that the hooks of the group have their target whatever fails later.
+
+**Bound.** A step of the kind `session` binds the settings of its row. The engine evaluates `args` in their order with the frame of the sequence, checks each value against the limits of the contract of the type (`RCL4005` at the value), and gives the values to the session. The loader has matched each name with a setting. The engine adds the defaults of the contract, which the constant of the type holds (section 13.19), so a session has every setting that has a value before anything asks to open it. An undeclared session has the defaults alone. A failure ends the run of the sequence, and its owner fails as `sessions.md`, section 2.1, says: the run, or the group as with a failure of its binding. Section 13.23 has the case of a module. Nothing of a session is evaluated at a later time.
+
+A setting that accepts a sensitive value, such as `identity` and `password`, is evaluated under the flag of section 8. The session type keeps such a value in a buffer that is wiped when the session ends, as `sudo` keeps its password (section 4.5). No event shows a setting.
+
+**Needed.** An operation needs its session before each try, after its arguments are bound (`sessions.md`, section 2.2). Its session is that of its `target` row, or the target of its control. The engine then makes the session ready:
+
+1. First the session that it works through, by these same steps. A failure there is the failure of this opening.
+2. A session that is ready stays as it is, if its connection has not ended, and if the session below still has the connection that this one was opened through.
+3. Otherwise the engine opens it, with up to three tries. A try is one call of `open` of the session type (section 13.19), with the bound settings, the connection of the session below, and the limits of the try of the operation. After each try the engine reports `opening`. Only `RCL5301` leads to a further try, after a wait of one second and then of three, each of them a `waiting` event with `session`. This is the rule of `sessions.md`, section 6.3, for `ssh`. A try of `sudo` never fails with `RCL5301`, so `sudo` has one try.
+4. After a try that gave a connection, the engine verifies the system of the machine (below). Then the session is ready.
+5. A failure leaves the session idle. The try of the operation fails with it, at the position of the operation, with the outcome `notStarted`. The operation is tried again by the rule of section 3.2, with one addition from `execution.md`, section 3.2: `RCL5302`, `RCL5303`, `RCL5305` and `RCL5307` are never tried again, whatever the outcome. A new try starts with step 1.
+
+- An operation that the mode leaves out in a dry run does not need its session.
+- An operation can say in its code that it does not need its session ready. `fs.stream` is the one that says so: it never opens its session.
+- An operation can refuse its session before the engine opens it. `reboot` refuses the machine of the program (below). The try then fails without an opening.
+- An operation can ask for one more session inside its try: the session of a stream that it reads is made ready by the same steps when the read begins (`network.md`, section 10.4). Its `opening` events follow the `started` of the try.
+- A managed session whose settings were not bound cannot be opened (section 13.23).
+- The `started` event of a try follows the opening of its session, so it names the machine. A try whose opening failed has no `started`. A try without an opening has one, and it names a machine only if the session is ready: `fs.stream`, and a `reboot` that is refused.
+
+**Verifying the system.** One place in the engine does it, for every type and for every opening: the first one, one after a lost connection, and one after `reboot`.
+
+| After a try that gave a connection | The engine |
+|---|---|
+| The row has no `kernel`, or the machine of the connection gives none (`kernel` of section 4.1) | Compares nothing. The session is ready |
+| Both have one, and the two names are equal | The session is ready |
+| Both have one, and the two names differ | Gives the connection up: the type ends it, no `closed` event reports it, and the scripted host gets no request `close`, because the session was never open. The opening fails with `RCL5307`, and no further try follows. The message has the name of the machine, the kernel that it reported, and `profile` of the row |
+
+- A machine that does not name its system, and a read that does not end in time, are failures of the try: `RCL5307` and `RCL5301`. The session type reports them, because the read is a part of its try and of its `connectTimeout` (`sessions.md`, section 4.2).
+- `sudo` and `local` give no `kernel`, and their rows have none. Nothing is read, and nothing is compared.
+- The scripted host gives the `kernel` of the answer to `open` (`conformance/README.md`), and the same code compares it.
+
+**One opening for all.** Operations on several threads can need one session. The first of them opens it, and the others wait for that opening (`sessions.md`, section 6.3).
+
+- A session has a lock for its state. A wait for an opening observes the limits of its own operation (section 13.20).
+- When the opening succeeded, all of them go on. When it failed, each of them fails with its failure.
+- When a stop of the first operation ended the opening, the `RCL5003` or `RCL5004` belongs to that operation alone. One of the others then opens the session.
+- A session whose type has the capability `concurrentOperations` performs their calls at the same time. Without it, the engine lets one try at a time use the session (`sessions.md`, section 2.3).
+
+**Lost.** A connection is lost when it says so, or when a call of its machine failed with `RCL5304`. A session that works through a lost session is lost too: its connection was made of the other one.
+
+- Nothing happens at that moment. The calls that run on the session fail with `RCL5304` and the outcome `unknown`. The next operation that needs the session opens it again, by step 3, if its type has the capability `reconnect`. `ssh` and `sudo` have it, and `local` loses no connection, so `sessions.md` has no rule yet for a type without it.
+- A lost session is not closed, and no `closed` event reports it.
+
+**Closed.** The engine closes the sessions of a run of a sequence in the reverse order of the rows. `via` names an earlier row or an outer one, so a session is closed before the session that it works through.
+
+| Sessions | Are closed |
+|---|---|
+| Of a scenario, managed and undeclared | When the steps, the handlers and the output of the sequence have run, all in the reverse order of the rows |
+| Undeclared, of the `steps` of a group, of a hook and of a handler | At the same moment of their sequence. For the `steps` of a group that is before its hooks, which are sequences of their own |
+| Managed, of the `steps` of a group | After the hooks of the group (`sessions.md`, section 2.4) |
+| Required | Never by the module. Their owner closes them |
+
+- A session that is ready is closed with `close` of its connection, and the engine reports `closed`, with the message of a failure to close. Such a failure changes nothing else.
+- A session that is idle or lost is not closed and reports nothing.
+- The same holds after a failure and after a cancellation. The runs end in the same order then, and the hooks of a cleanup have run before the sessions of their scope are closed.
+
+**What a connection keeps.** The results of the operations with `once: session` live as long as one connection, and a session that is opened again starts without them (`language.md`, section 13.16).
+
+An invocation of a module whose table has `once` takes these steps in its try. Its session is found as for an operation: that of its `target` row, or the target of its control.
+
+1. If its session is ready and the connection holds a result for the sequence of the module, the try gives that result: the output and `changed`. No step of the module runs.
+2. Otherwise the sequence runs, as for every module. If it succeeds and the session is ready then, the connection keeps the output and `changed`, by the address of the `rcl_seq` of the module. A failure keeps nothing.
+3. Two such invocations on one session run one after the other, so the second takes the result of the first.
+
+The guard, the title, the policies, the events and the hooks of such an invocation are those of every execution (section 13.6). It is a step like the others, with a shorter try.
+
+**`reboot`** (rnclang/runtime#62) is the one operation that works on a session and not only on a machine. The machine has two calls for it, `bootId` and `reboot` (section 4.1), and the operation takes five things from the engine:
+
+| `operations.md`, section 5.3 | The engine gives the operation |
+|---|---|
+| The machine of the program is refused before anything opens | Its session before the opening, and whether that session is the machine of the program: a session of the type `local`, or one that works through such a session. A refusal is `RCL5006` |
+| The boot id is read, and the reboot starts | Nothing new. The engine makes the session ready before the try, as for every operation, and `started` names the machine |
+| The loss of the connection is expected | A way to mark the session as lost. The sessions on the same system are lost with it: the session below a `sudo`, and every session that works through one of them |
+| One try to reach the system, every five seconds | An opening with a single try and without the waits of step 3, for the session and for those that it works through |
+| The sessions that worked through it and were open are opened again | The sessions that were ready through its connection when the reboot started. A session records which sessions were opened through its connection |
+
+### 13.19. Session types and connections
+
+This is what a session type provides: in the runtime now, and in an extension later ([extensions.md](extensions.md), section 4.3). A machine of a new kind, or a new way to reach a machine, comes in through these three parts and changes nothing in the engine.
+
+| Part | Is | Holds |
+|---|---|---|
+| The contract | Data of the specification or of a package (`contracts/README.md`) | The settings, the interfaces that the type implements, the capabilities `concurrentOperations` and `reconnect`, and `profile`: where a session of the type gets its profile |
+| The symbol `rcl_session_…` | A constant of the runtime | The facts of the contract that the engine needs, generated from the contract file as for an operation (section 3.3), and the call `open` |
+| The connection | What `open` gives | The machine, and what a session needs that works through this one |
+
+`open` is one try to reach the machine. It takes the bound settings, the connection of the session that the type works through, if it has one, and the limits of the try: the deadline and the cancellation that the operation observes (section 13.20). It gives the name of the machine for events, and with it a connection or a failure with a code of `sessions.md`, section 6.1. The limit `connectTimeout` is a setting, so `open` keeps it itself.
+
+| Call of a connection | Gives or does |
+|---|---|
+| `machine` | The machine of section 4.1. The operations work on it |
+| `transport` | For a machine behind a shell, its transport (section 4.3): how a session that works through this one starts a command there. `sudo` takes it. A machine of another kind has none |
+| `lost` | Whether the connection has ended. It makes no call to the machine |
+| `close` | Ends the connection. It does not wait for the machine |
+
+The types of the prelude:
+
+| Type | `open` | The connection |
+|---|---|---|
+| `local` | None. Its sessions are the machine of the program: they are always ready, report no event and are never closed | The machine `local`, and a transport that starts a local process |
+| `sudo` | Makes a `sudo` transport over the transport of the connection below, and tests it once (section 4.5) | `posix` over that transport |
+| `ssh` | Connects, through `connect` of the machine below if `via` names a session, logs in, and reads `uname -s` (section 4.4) | `posix` over a transport that opens a channel for each command. Its machine gives `kernel` |
+
+A later type takes one of two ways:
+
+- **A machine with a POSIX shell that is reached in a new way**, such as a container, a serial line or another SSH client. The type implements the two traits of section 4.3 (rnclang/runtime#142). A `Transport` starts a fixed command and copies an input to it. A `Channel` reports what the command writes, how it ends, or that the connection was lost. `posix` over the transport is the machine: the scripts, the framing, the ending of a process and the file calls come with it, and so does the read of the kernel.
+- **A machine of another kind.** The type implements the machine interface of section 4.1 itself.
+
+The profile of a session is a matter of the check (`sessions.md`, section 1.3). At run time a type does what the form of `profile` in its contract asks for:
+
+| `profile` | The type at run time |
+|---|---|
+| `build` | Nothing. The session is on the machine of the program |
+| `{session: a}` | Works through the connection of the session of `a`, which `open` receives. It reads no system |
+| `{argument: a}` | Reads the name of the kernel in every try and gives it as `kernel` of its machine. The generator has written the name that the profile expects into the row, and the engine compares the two (section 13.18) |
+
+**The provider.** The engine does not call `open` itself. It asks the provider of the run, one of its parameters (section 2), with the type, the settings and the connection below.
+
+- The provider of a program calls `open` of the type. For a session of the type `local` it gives the machine of the program.
+- The scripted host of the conformance protocol (rnclang/runtime#23) is another provider. It sends the request `open` with the name of the type, the settings and the name of the machine below, and makes a connection from the answer. The calls of that connection are requests `call`, and its `close` is the request `close`. For a session of the type `local` it gives a connection whose calls are requests with the machine `local`, without `open` and `close`.
+- A unit test of the engine has a third, with machines that the test scripts.
+
+### 13.20. Stops and events of a session
+
+A session needs no control of its own (section 13.8).
+
+- An opening belongs to the try of the operation that needs the session. Its tries, the waits between them and the wait for an opening of another thread observe the limits of that try: the earliest of its deadline and the deadlines of its control, and the cancellation of the run. So the tries to open count toward the deadline of the operation (`sessions.md`, section 6.3).
+- A stop ends the try to open, or the wait. `open` of a type takes the limits and ends when they pass. The engine then looks at its control first: under a control that is stopped, the opening fails with `RCL5003` or `RCL5004`, by rule 3 of section 13.8, whatever code the try reported. The session stays idle.
+- No opening starts under a control that is stopped, because no try of an operation starts there (rule 1).
+- A call on a session that is ready is ended through its machine, as before (sections 4.3 and 5). The session stays ready.
+- The steps of a cleanup use sessions like every step, and can open one, under the cleanup control.
+- Sessions are closed when their runs end, so after the hooks of a cleanup. `close` does not wait for the machine. It needs no deadline, and a second request to cancel does not skip it.
+- A lost connection is no stop. It fails the calls that run on the session, and the policies of their steps decide what follows.
+
+The events are those of [events.md](../spec/events.md), section 4. This design adds no field.
+
+| Field | Comes from |
+|---|---|
+| `session` of `opening`, `closed` and `waiting` | `name` of the row that made the session. A session that a module borrows keeps the name that its owner gave it. The target of the entry scenario has no row, and its name is `local` |
+| `machine` of `opening` | The name that the try gave, also for a try that failed |
+| `machine` of `closed`, of the events of a step and of `handler` | `name` of the machine of the connection. An event of a step whose session is not ready has none: `fs.stream`, and a `reboot` that is refused (`sessions.md`, section 9) |
+| `at` of `opening`, and of a `waiting` between two tries to open | `pos` of the step whose try opens the session. Inside an operation that is a module, it is the invocation of that operation |
+| `session` in the marker `$stream` | `name` of the row (`network.md`, section 10.5) |
+
+- `opening`, `closed` and the `waiting` between two tries to open are reported under a quiet control too. They are events of a session, not of a step inside the operation.
+- A session of the type `local` reports neither.
+- `opening` is reported after its try, so that it names the machine that the try reached (`conformance/README.md`).
+- For a session that works through another one, the events of the session below come first.
+
+### 13.21. What sessions change in interface 1
+
+| Change | Effect on a generator for the interface before |
+|---|---|
+| `rcl_seq` and `rcl_program` have `sessions` and `session_count`, `rcl_prop` has `session`, and `rcl_module` has `once` | None. All of them are optional, and a generator leaves an optional field that it does not know zero ([architecture.md](architecture.md), section 5.6) |
+| The table `rcl_session`, the kind `session`, the keys `on`, `target` and `using`, and `session_kinds` and `sessions` in `abi.json` | None |
+| An operation works on the target of its control | None. A program without session rows has one target, the machine of the program, as before |
+
+- Nothing breaks for a generator that builds its tables by the names of `abi.json`. The four tables grow by one or two words, so a module that spells its tables out by hand has to follow: the test modules of the runtime.
+- `runcil` refuses a step on another session than `local` today (rnclang/runcil#335). rnclang/runcil#38 removes the refusal when it pins the pack of rnclang/runtime#33.
+- The number of the interface stays 1 ([architecture.md](architecture.md), section 5.6).
+- The layouts land with rnclang/runtime#33. rnclang/runtime#134 and #62 change no table.
+
+### 13.22. Rejected for sessions
+
+| Option | Reason |
+|---|---|
+| One table of all sessions in `rcl_program`, and a session named by its index, as rnclang/rnclang#264 first sketched it | A declaration has a session for every run of its scope: each iteration of a group, each invocation of a module. A flat table says nothing about that, so the engine would need a second structure for the scopes. And an index is arithmetic in the generator that only a run can test; the loader checks an address (section 13.11) |
+| A session named by a depth and an index, as a variable is | Two numbers that fit no field: the reason of section 13.11 for `notify` |
+| A session named by its text | A comparison of text at run time, and a second resolution of names next to that of the checker |
+| The settings in slots of the frame | No expression reads a setting. A secret would stay in the frame as long as the scope, and the setting that is a session is no value. The session keeps its settings, the protected ones in wiped buffers (section 8) |
+| The settings in the row of the session, evaluated when the run of the sequence starts | A setting of a session of a group can read a value of the group that stands before it, and of two failures the first in the source must count. A row of the step table has that order already |
+| A field of `rcl_step` for the target | Most steps have none: the reason of section 13.11 for the body and the hooks |
+| One key for `on` and for the session before a head | They differ. `on` holds for the hooks and the handlers of the group, and the session before a head does not hold for the hooks of its step |
+| A `target` row in every step of a module | A module is one table for all its callers, and each caller gives it another session. The control carries what differs between two runs of one table, as it carries the deadlines |
+| The target in a slot of the frame | A hook, a handler and a module would each need a rule for where it stands. And a module has no frame around it |
+| A second address in `rcl_prop`, for the required session that a `using` row binds | One more word in every property of every program, for one key. The order of the rows says the same, and the loader compares the counts |
+| The declared sessions of a group in the frame of its step | That frame has three slots, the same for every step (section 13.3). And the settings read values of the `steps` of the group, so their rows stand there in any case |
+| A session type as a number or a name in the row | A table from names to types would keep every type in every program (section 2). A symbol keeps `ssh` out of a program without an `ssh` session |
+| A kind of row, or a path of its own in the engine, for each session type | The owner decided on one abstraction for every execution context (rnclang/rnclang#208). `local` is a type without `open`, `sudo` is a type that works through another connection, and a later transport is one more symbol |
+| The tries to open inside each session type | The events, the waits, the scripted clock, the stops and the wait of other operations would be written once for each type. A type implements one try |
+| The check of the kernel inside `ssh` | Every later type would repeat it, and a type would need the expected name. The engine has the row and compares at one place |
+| A table of profiles in the runtime | Section 4.4 rejected it. The row holds the one name that the run needs |
+| A connection that connects again by itself | The engine has to know of a loss: the operation that ran has the outcome `unknown`, the results that the connection kept are void, and the sessions that worked through it are lost too |
+| Sessions closed when their last user has ended | `sessions.md` closes them when their scope ends, in the reverse order of the declarations, and the events show the order |
+| `once: session` as a property of the invocation | It is a fact of the operation, the same for every invocation: one word of the module table |
+| The results of `once` in a table of the run, by the name of the session | A name has a session for every run of its scope, and a result is void when its connection is. The connection is what the result describes |
+
+### 13.23. Questions for the specification
+
+The tables do not depend on these points, but the engine needs an answer to each. rnclang/rnclang#269 asks them. Until `sessions.md` answers, rnclang/runtime#33 takes the last column.
+
+| Point | What the documents say | What this design takes |
+|---|---|---|
+| An operation needs a session whose settings were not bound. It happens in a hook of a group whose `on` names a session of the group, after a setting or a policy of the group failed | `sessions.md`, section 2.1, fails the group as a failure of its binding, and the hooks run after such a failure. Section 6.1 has no code for the operation of the hook | The operation fails before it starts, with `RCL5006` and the outcome `notStarted`, and its message names the session. It never works on another machine in the place of its target |
+| A setting of a session at the top of a module fails | Section 2.1 names the run and the group | The invocation fails as with a failure of its binding, as a group does, and as it does for a default of a parameter |
+| An undeclared session in a setting or in `on`: `via: sudo`, `on: sudo` | Section 1.2 lets the name stand there, and closes an undeclared session before every declared one. Section 2.4 closes a session before the one that it works through. Neither says which sequence owns the session of a name in the `sessions` block or in `on` of a group | The row stands before the first session that names it (section 13.15). In a group, the name is the session of the sequence that holds the group, as `target` there is the target around the group |
+| `machine` of the events of an `ssh` and of a `sudo` session in a real run | `events.md` has "the machine that the session reaches". Only the scripted host names machines | The session type names its machine (section 13.19). The proposal: `ssh` gives its setting `host`, and `sudo` gives its user, `@` and the machine below, such as `root@web01` |
+| `session` of the events of an undeclared session | Nothing. For the marker `$stream`, `network.md`, section 10.5, has "the name of the session in the scenario" | The name of the type, `sudo` or `local`, which is what the scenario writes |
+| The outcome of a try whose opening a deadline or a cancellation ended | `sessions.md`, section 6.1, gives every failure of an opening `notStarted`. `execution.md`, section 3.5, gives `unknown` when a try was running | `notStarted`: nothing of the operation started on the machine. The test of `sudo` reports it so (rnclang/runtime#143) |
+
+### 13.24. Checklists for sessions
+
+**rnclang/runtime#33: sessions in the engine**
+
+- Add `rcl_session`; `sessions` and `session_count` in `rcl_seq` and `rcl_program`; `session` in `rcl_prop`; `once` in `rcl_module`; the kind `session`; the keys `on`, `target` and `using`; `session_kinds` and `sessions` in `abi.json`. Update `docs/abi.md`, the generated contract, `abi-test` and the modules that are written by hand.
+- Export `rcl_session_local` and `rcl_session_sudo`, each with a constant that the build generates from its contract. `rcl_session_ssh` comes with rnclang/runtime#32.
+- Load the session rows with their sequences. Resolve every address of a row. Refuse the tables that section 13.15 lists.
+- Add `target` to the control. Set it from `on` for the steps, the handlers and the hooks of a group, and from a `target` row for the sequence of a module. Perform an operation on the session of its `target` row, or on the target.
+- Make the sessions of a run of a sequence, bind their settings at the rows of the kind `session` with the frame of the sequence, add the defaults of the contract, and bind the required rows from `using`.
+- Make a session ready before a try that needs it: the session below first, up to three tries, the `opening` and `waiting` events, one opening for the operations that wait, and the outcome `notStarted`. Call `open` through the provider of the run.
+- Never try an operation again after `RCL5302`, `RCL5303` or `RCL5305`.
+- Give an operation the machine of the connection. Honor `concurrentOperations` and `reconnect`. Let an operation say that it does not need its session ready, as `fs.stream` does, and let it ask for the session of a stream inside its try (rnclang/runtime#36).
+- Mark a session as lost, with those that work through it, and open it again when it is needed.
+- Close in the reverse order of the rows at the moments of section 13.18, and report `closed`.
+- Keep the results of `once` with the connection.
+- Test each of these with tables that a test builds by hand and a provider of the test. Pass the run cases `sessions.yaml` and `targets.yaml` and the cases of `recovery.yaml` that need a session, with the scripted host of rnclang/runtime#23.
+
+**rnclang/runtime#134: the system of a machine**
+
+- Add `kernel` to the machine interface. `posix` reads `uname -s` with a script. `ssh` reads it in its try, within `connectTimeout`, and keeps the name. `sudo` and `local` give none.
+- Fail the try with `RCL5307` for a machine that gives no name, and with `RCL5301` for a read that does not end in time or that loses the connection.
+- Compare the name with `kernel` of the row in the function that opens a session, after every try that gave a connection. On a difference, give the connection up without a `closed` event, fail with `RCL5307` and the message of section 13.18, and make no further try. Never try the operation again after `RCL5307`.
+- Give the scripted connection the `kernel` of the answer to `open`, and send no `close` after a difference.
+- Pass `conformance/run/profiles.yaml`. Test against a real server that a session with `os: "darwin"` to a Linux machine fails with `RCL5307` before any process of a scenario runs.
+
+**rnclang/runtime#62: `reboot`**
+
+- Add `bootId` and `reboot` to the machine interface. `posix` has a script for each, and the scripted host sends them as the calls `bootId` and `reboot` (`conformance/README.md`).
+- Let an operation refuse its session before the engine opens it, and give `reboot` its session. Refuse a session that is the machine of the program with `RCL5006`.
+- Read the boot id, start the reboot, and mark the sessions of that system as lost.
+- Every five seconds, make one try to open the session with those that it works through, or read the boot id if the session is ready. Go on after `RCL5301`, and end with every other failure.
+- When the boot id differs, open again the sessions that were ready through the connection, and succeed.
+- Change no table.
+
+**rnclang/runcil#38: sessions and targets in the checker and the backend**
+
+- Put into the plan what the rows need: the sessions of each scenario and of each group in the order of their declarations (rnclang/runcil#350), the undeclared sessions of each sequence, the session of each `on`, of each head and of each binding of `using`, and `once` of an operation of a manifest.
+- Read `rcl_session`, the new fields, the kind, the keys, `session_kinds` and `sessions` from `abi.json`. A session type or a setting that the pack does not know is an error of the build.
+- Write one table of `rcl_session` rows for each sequence that has sessions, in the order of section 13.15 and without `unnamed_addr`.
+- Write one row of the kind `session` for each managed session, among the `value` rows as the source orders them. The function of a setting reads its names from the frame of the sequence, at depth 0.
+- Write the `on`, `target` and `using` rows with the address of the row. Write none for `on: target` and for the prefix `target`.
+- Write `once` into the table of an operation that is a module.
+- Remove the refusal of a step on another session than `local`, and pin the pack of rnclang/runtime#33.
+- Pass the run cases of sessions as built programs.
+
+**rnclang/runcil#343: the expected kernel**
+
+- Take the profile of each session and its `kernel` from the plan (rnclang/runcil#350).
+- Write `profile` and `kernel` into the row of a session whose type has `profile: {argument: a}`. Leave both null in every other row, also for a required session.
+- Test that the program of an `ssh` session with `os: "darwin"` holds `Darwin`, and that a module that is invoked on sessions of two profiles is one table.
