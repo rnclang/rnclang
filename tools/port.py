@@ -331,6 +331,12 @@ Empty bytes give the empty text, and the empty text gives empty bytes.
 
 
 def edit_diagnostics(text, read):
+    # A value constructor can require indentation without a final colon.
+    text = replace(
+        text,
+        "    unexpected indentation; or the end of the line that should open a block\n",
+        "    unexpected indentation; or the end of a logical line that requires a block\n",
+    )
     # A default can now supply a parameter type (language.md, section 6.1).
     text = replace(
         text,

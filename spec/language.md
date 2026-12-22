@@ -37,11 +37,15 @@ exec "make install":
 ```
 
 - Indentation is made of spaces. A tab in the indentation is the error `RCL1002`, at the tab.
-- A block is indented further than the line that opens it. Only a line that ends with a colon opens a block.
+- A block is indented further than the logical line that opens it. The grammar decides whether that line admits or requires a block: look for `NL IN` after the construct in [grammar.ebnf](grammar.ebnf). A colon opens declaration, invocation and field blocks. A typed construction continues after its type, `collect` and a value `match` continue after their head, and a typed output can continue after `=`. These lines need no final colon. A list dash can introduce a value block; its first field may stand on the dash line (section 11.3).
 - A line that is indented further than the line before it, where no block can start, is the error `RCL1002`, at its first character.
 - A line that is indented less returns to the indentation of an enclosing block. A line that returns to no such indentation is the error `RCL1002`, at its first character.
-- A block has at least one line. A line that opens a block and is not followed by a line that is indented further is the error `RCL1002`, at the position after its colon.
+- A required block has at least one line. If the required `IN` is missing, report `RCL1002` at the end of the opening logical line, after its last token and before any comment. This is the position after a final colon when the line ends in one.
 - Empty lines and lines that hold only a comment do not open, continue or close a block.
+
+A line inside parentheses, brackets or braces is a continuation, not a new block (section 3.5). A more deeply indented `|>` joins the expression on the preceding logical line (section 9.1). The text of a block literal follows its own margin rule (section 10.7); its indentation does not create source blocks.
+
+Read the complete head before deciding whether an invocation has a body. Its primary argument, `as` binding and header `when` stay on that head; a final colon introduces its property block (section 12.5). A named value after a colon or a default after `=` can be an expression that ends on the line. Their separators do not by themselves promise an indented body.
 
 The canonical text uses four spaces for each level ([format.md](format.md)).
 
@@ -3621,7 +3625,7 @@ Outside these places the words are ordinary identifiers: `when` is a valid name 
 
 The position of a token is the position of its first character. The position of a `BLOCK` is its marker. `NL` stands at the end of its line: the position after the last character of the line that is neither a space nor part of a comment. `OUT` stands at the first character of the line that is indented less, or at `EOF`. `EOF` stands at column 1 of the line after the last one.
 
-`RCL1101` stands at the first token that cannot continue the source. Two cases are `RCL1002` instead, because the indentation is wrong rather than a token: an `IN` that the grammar does not accept (section 3.2: at the first character of its line), and a missing `IN` where the grammar requires one (at the position after the colon that opens the block).
+`RCL1101` stands at the first token that cannot continue the source. Two cases are `RCL1002` instead, because the indentation is wrong rather than a token: an `IN` that the grammar does not accept (section 3.2: at the first character of its line), and a missing `IN` where the grammar requires one (at the `NL` position after the last token of the opening logical line). The latter position does not require a colon: a value `match` requires `IN` after its subject. A `collect` or typed construction uses `NL IN` when it is parsed as such; a bare name without a body can instead be an expression. When the grammar rejects a separator before indentation, report `RCL1101` at the first token that cannot continue the source, such as the colon after a value `match` subject.
 
 An error of the scanner, such as `RCL1003`, stands where the scanner cannot make the next token. If the tokens before that place already cannot continue the source, the error at that earlier token comes first. Otherwise the error of the scanner does: `a:` followed by a line that is indented with a tab is `RCL1002` at the tab, not a block without lines.
 
@@ -3642,6 +3646,8 @@ The scanner:
 11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). A `BLOCK` is never continued. Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
 12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
 13. Rejects a character that starts no token, such as `@`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
+
+The scanner emits `IN` for a deeper indentation between logical lines and the matching `OUT` on dedent. The grammar decides whether the `IN` is legal at that point. Rule 12 creates the field-block reading of a list element without requiring the first field to start on a later physical line. Rules 5, 10 and 11 keep bracket continuations, block-literal text and continued pipelines out of this indentation comparison.
 
 A comment on its own line belongs to the innermost block that it is indented for.
 
@@ -3727,6 +3733,8 @@ exec "systemctl daemon-reload": when: changed, workdir: "/"
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
+
+In `values: greeting: "Hello"` and `env: "A": "1", "B": "2"`, the colon before each value separates a key from that value. These compact logical lines do not open an indented continuation. Section 3.2 uses the grammar's `NL IN` to decide whether a later line can be deeper.
 
 Canonical form: one property on each line, in the order of the source.
 
@@ -4082,3 +4090,24 @@ message "$key = $value": each: key, value in labels, when: key != "internal"
 ```
 
 On the line of the head, a comma separates the properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property. A property always has a colon after its key, and the names of `each` never have one.
+
+## A.15. A typed list element against a field after a dash
+
+```rcl
+type Server:
+    host: string
+
+output:
+    - Server
+        host: "db"
+```
+
+The `Server` after the dash is a type, and its following block constructs a value of that type. Adding a colon changes the parse:
+
+```rcl
+output:
+    - Server:
+        host: "db"
+```
+
+Here `Server` is a field name whose value is a block with the field `host`. The scanner's list-dash rule (section 33.14, rule 12) makes the first field available on the dash line. The formatter keeps the colon decision ([format.md](format.md), section 9.3).
