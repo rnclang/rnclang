@@ -564,7 +564,7 @@ Why: an argument with the name of a structural word is written through `args`. I
 
 ### 4.18. word-lists
 
-A word that `VarWord` excludes stands in no second list. **Adopt.**
+A word that `VarWord` excludes stands in no second list. **Adopt.** Adopted with #243.
 
 ```diff
  RootWord

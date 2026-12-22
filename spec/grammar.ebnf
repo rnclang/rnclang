@@ -691,12 +691,12 @@ VarWord
 RootWord
     = "import" | "primary" | "param" | "params" | "secret" | "session"
     | "type" | "values" | "resources" | "sessions" | "defaults"
-    | "handler" | "template" | "test" | "group" | "embed" | "match"
+    | "handler" | "template" | "test" | "group" | "embed"
     | "output" | "outputs" | "include" | "slot" | "fill" | "trait"
     | "use"
 
 TypeWord
-    = "collect" | "missing" | "present" | "null"
+    = "collect"
 
 PropertyWord
     = "each" | "concurrency" | "maxFailures" | "when" | "title"

@@ -127,9 +127,6 @@ EQUIVALENT = {
     **dict.fromkeys(["UnitDirective/1:required-to-opt", "Build/1:required-to-opt", "NoLint/1:required-to-opt"],
                     'the scanner rejects "@" before a character that is no letter or "[" (rule 13), and the '
                     'token after the word is ".", "(" or ":"'),
-    "RootWord/16:drop-word": '"match" is also a word of VarWord, which ROOT excludes as well',
-    **dict.fromkeys(["TypeWord/1:drop-word", "TypeWord/2:drop-word", "TypeWord/3:drop-word"],
-                    '"missing", "present" and "null" are also words of VarWord, which TID excludes as well'),
 }
 # Mutants that the checks must detect, one or more of every family. A
 # change of the grammar that changes the shape of one of these productions
