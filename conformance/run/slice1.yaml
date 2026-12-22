@@ -68,7 +68,7 @@ cases:
       exec ["test", "-e", "/etc/app.conf"] as check:
           okCodes: [0, 1]
 
-      message "missing": when: check.exitCode == 1
+      message "missing", when: check.exitCode == 1
 
       output: check.succeeded
     world:
@@ -168,7 +168,7 @@ cases:
     source: |
       param install: bool
 
-      exec ["install"] as done: when: install
+      exec ["install"] as done, when: install
 
       output: done.succeeded
     args: {install: true}

@@ -20,7 +20,7 @@ cases:
     error: {code: RCL2204, at: "2:5"}
   - name: the assertion cannot be contradicted
     source: |
-      exec.read "pwd": readOnly: false
+      exec.read "pwd", readOnly: false
     error: {code: RCL2204, at: "1:18"}
   - name: a read-only exec has no probe field
     source: |

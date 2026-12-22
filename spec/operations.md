@@ -231,7 +231,7 @@ In a dry run (section 2.1) a command line and `sh` count as the `exec` that they
 ```rcl
 probe "id -u app" as account
 
-message "The account exists": when: account.ok
+message "The account exists", when: account.ok
 ```
 
 The result has the fields of `exec`, then `ok` of type `bool`. An exit code of 0 gives `ok: true`. Any other exit code gives `ok: false`. In either case the status is `success` and `changed` is `false`. A process that exits with a code has an `ok` field even if a policy later fails the step.

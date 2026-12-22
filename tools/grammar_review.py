@@ -1181,6 +1181,13 @@ def invocation_spacing(chart):
                             and argument.column == head.column + len(head.text)):
                         errors.append(f"{argument.line}:{argument.column}: source rule 33.14(6): "
                                       "an invocation argument needs a space after the head")
+            if name == "LinePart" and first > 0 and tokens[first - 1].text != ",":
+                previous = tokens[first - 1]
+                part = tokens[first]
+                if (previous.line == part.line
+                        and part.column == previous.column + len(previous.text)):
+                    errors.append(f"{part.line}:{part.column}: source rule 33.14(14): "
+                                  "an inline property needs a space without a comma")
             for symbol, start, end in reading:
                 if isinstance(symbol, str):
                     walk(symbol, start, end)
@@ -1335,6 +1342,62 @@ def check_invocation_spacing(grammar, root):
     return errors
 
 
+def check_optional_comma_fixtures(grammar, root):
+    """Keep the parsed words and canonical separator placement in fixtures."""
+    path = root / "conformance" / "syntax" / "optional-inline-commas.yaml"
+    errors = []
+
+    def structure(source):
+        tokens, _ = scan(source)
+        chart = Chart(grammar, tokens, "File")
+        if not chart.accepted or chart.count("File", 0, len(tokens)) != 1:
+            return None
+        spans = []
+
+        def walk(name, first, last):
+            if name in ("Invoke", "Header", "Head", "LinePart"):
+                spans.append((name, first, last))
+            for rule in chart.grammar.by_lhs[name]:
+                if not chart.count_seq(rule, 0, first, last):
+                    continue
+                for symbol, start, end in chart.readings(rule, 0, first, last, limit=1)[0]:
+                    if isinstance(symbol, str):
+                        walk(symbol, start, end)
+                return
+
+        walk("File", 0, len(tokens))
+        parts = [first for name, first, _ in spans if name == "LinePart"]
+        skip = {first - 1 for first in parts if first and tokens[first - 1].text == ","}
+        normalized = [(token.kind, token.text) for index, token in enumerate(tokens)
+                      if index not in skip]
+        return tokens, spans, parts, normalized
+
+    for case in load(path)[0]["cases"]:
+        if "formatted" not in case:
+            continue
+        original = structure(case["source"])
+        canonical = structure(case["formatted"])
+        if original is None or canonical is None:
+            errors.append(f"optional commas {case['name']}: source or formatted text has no unique parse")
+            continue
+        if original[3] != canonical[3]:
+            errors.append(f"optional commas {case['name']}: formatting changes parsed tokens")
+        tokens, spans, parts, _ = canonical
+        headers = [span for span in spans if span[0] == "Header"]
+        if len(headers) != 1:
+            errors.append(f"optional commas {case['name']}: expected one invocation header")
+            continue
+        head_end = next(last for name, _, last in spans if name == "Head")
+        header_end = next(last for name, _, last in spans if name == "Header")
+        for index, first in enumerate(parts):
+            comma = first > 0 and tokens[first - 1].text == ","
+            expected = index > 0 or head_end != header_end
+            if comma != expected:
+                errors.append(f"optional commas {case['name']}: noncanonical separator "
+                              f"at {tokens[first].line}:{tokens[first].column}")
+    return errors
+
+
 def check_nullable_preflight():
     """Keep nullable repetitions out of the expanded chart grammar."""
     source = 'File = A\nExpr = "x"\nA = ("x"?)*\n'
@@ -1396,6 +1459,10 @@ def main():
     for error in spacing_errors:
         print(error)
 
+    comma_errors = check_optional_comma_fixtures(grammar, root)
+    for error in comma_errors:
+        print(error)
+
     negative_errors, negative_counts, negative_deferred = check_negative_syntax(grammar, root)
     for error in negative_errors:
         print(error)
@@ -1406,7 +1473,7 @@ def main():
     reviewed = 0
     unparsed = 0
     errors = (len(preflight_errors) + len(command_line_errors) + len(root_errors)
-              + len(spacing_errors)
+              + len(spacing_errors) + len(comma_errors)
               + len(negative_errors) + len(guard_errors))
     source_counts = {}
     for label, kind, text, required in [*case_sources(root), *fenced_sources(root)]:

@@ -3,7 +3,7 @@ cases:
     source: |
       param note: string?
       message note when note has value
-      message note: when: note has value
+      message note, when: note has value
     ok: true
   - name: the guard can reference the iteration variable
     source: |

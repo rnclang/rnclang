@@ -253,8 +253,7 @@ Tail
     | ":" NL IN Part+ OUT
 
 LineTail
-    = NL
-    | ":" LinePart ("," LinePart)* NL
+    = (","? LinePart)* NL
 
 Part
     = Guard

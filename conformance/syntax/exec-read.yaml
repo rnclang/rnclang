@@ -2,12 +2,12 @@ cases:
   - name: keep a read-only head and the long form
     source: |
       exec.read  "git rev-parse HEAD" as rev
-      exec ["git","rev-parse","HEAD"] as second: readOnly:true
+      exec ["git","rev-parse","HEAD"] as second, readOnly:true
     formatted: |
       exec.read "git rev-parse HEAD" as rev
-      exec ["git", "rev-parse", "HEAD"] as second: readOnly: true
+      exec ["git", "rev-parse", "HEAD"] as second, readOnly: true
   - name: keep the explicit target and read-only head
     source: |
-      target.exec.read ["git","status"] as s: when:true
+      target.exec.read ["git","status"] as s, when:true
     formatted: |
-      target.exec.read ["git", "status"] as s: when: true
+      target.exec.read ["git", "status"] as s, when: true

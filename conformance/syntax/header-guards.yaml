@@ -2,15 +2,15 @@ cases:
   - name: keep a guard on the header or in the properties
     source: |
       message  "ready"  when  enabled
-      message "ready":when:enabled
+      message "ready",when:enabled
     formatted: |
       message "ready" when enabled
-      message "ready": when: enabled
+      message "ready", when: enabled
   - name: alias before a guard and compact properties after it
     source: |
-      target.exec.read ["git","status"] as s  when ready: workdir:"app"
+      target.exec.read ["git","status"] as s  when ready, workdir:"app"
     formatted: |
-      target.exec.read ["git", "status"] as s when ready: workdir: "app"
+      target.exec.read ["git", "status"] as s when ready, workdir: "app"
   - name: a block with its own comment keeps the header guard
     source: |
       exec "install" as step when build.succeeded: # run on success
@@ -53,11 +53,11 @@ cases:
       message when when (a and b)
   - name: no primary argument before the guard
     source: |
-      exec when enabled: cmd:["check"]
-      exec as x when (a and b): cmd:["check"]
+      exec when enabled, cmd:["check"]
+      exec as x when (a and b), cmd:["check"]
     formatted: |
-      exec when enabled: cmd: ["check"]
-      exec as x when (a and b): cmd: ["check"]
+      exec when enabled, cmd: ["check"]
+      exec as x when (a and b), cmd: ["check"]
   - name: duplicate guard in a property block
     source: |
       message "a" when enabled:
@@ -65,7 +65,7 @@ cases:
     error: {code: RCL1201, at: "2:5"}
   - name: duplicate guard on one line
     source: |
-      message "a" when true: when: false
+      message "a" when true, when: false
     error: {code: RCL1201, at: "1:24"}
   - name: duplicate guard on the header
     source: |

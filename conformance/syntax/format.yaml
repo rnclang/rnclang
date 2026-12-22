@@ -17,7 +17,7 @@ cases:
       values: greeting: "Hello, $name", ports: [port, 443]
 
       "Restarting the web server"
-      exec "systemctl restart nginx": when: name != "", workdir: "/"
+      exec "systemctl restart nginx", when: name != "", workdir: "/"
 
       exec ["sh", "-c", "echo $$HOME"] as shell:
           env: "HOME": "/root", "LANG": "C"
@@ -42,7 +42,7 @@ cases:
       values: greeting: "Hello, $name", ports: [port, 443]
 
       "Restarting the web server"
-      exec "systemctl restart nginx": when: name != "", workdir: "/"
+      exec "systemctl restart nginx", when: name != "", workdir: "/"
 
       exec ["sh", "-c", "echo $$HOME"] as shell:
           env: "HOME": "/root", "LANG": "C"
@@ -171,11 +171,11 @@ cases:
     source: |
       message "a"
       message "b"
-      exec "c": when: x
+      exec "c", when: x
     formatted: |
       message "a"
       message "b"
-      exec "c": when: x
+      exec "c", when: x
 
   # 3. Indentation
   - name: four spaces for each level
@@ -543,7 +543,7 @@ cases:
           readOnly: true
   - name: four properties stay a block
     source: |
-      exec "make": when: ready, workdir: "/src", readOnly: true, okCodes: [0]
+      exec "make", when: ready, workdir: "/src", readOnly: true, okCodes: [0]
     formatted: |
       exec "make":
           when: ready
@@ -559,7 +559,7 @@ cases:
           output: int = parse[int](result.text)
   - name: line longer than 100 columns stays a block
     source: |
-      exec "/usr/local/bin/installer --prefix /opt/app" as install: when: ready, workdir: "/var/lib/releases"
+      exec "/usr/local/bin/installer --prefix /opt/app" as install, when: ready, workdir: "/var/lib/releases"
     formatted: |
       exec "/usr/local/bin/installer --prefix /opt/app" as install:
           when: ready
@@ -732,18 +732,18 @@ cases:
           workdir: "/opt/app"
   - name: dotted keys keep their shared prefix
     source: |
-      deploy "a": config.host: "web01", config.port: 22
+      deploy "a", config.host: "web01", config.port: 22
     formatted: |
-      deploy "a": config.host: "web01", config.port: 22
+      deploy "a", config.host: "web01", config.port: 22
 
   # 9.5. S4: the prefix target
   - name: an explicit target stays in the head
     source: |
       target.exec "uptime"
-      target.package "nginx": state: "present"
+      target.package "nginx", state: "present"
     formatted: |
       target.exec "uptime"
-      target.package "nginx": state: "present"
+      target.package "nginx", state: "present"
 
   # 9.6. S6, S7 and S9
   - name: defaults and the forms of S7 and S9 stay as written
@@ -806,7 +806,7 @@ cases:
           "debian":
               exec "apt-get update"
           "redhat", "fedora":
-              exec "dnf makecache": when: refresh
+              exec "dnf makecache", when: refresh
           else:
               message "Other"
     formatted: |
@@ -814,7 +814,7 @@ cases:
           "debian":
               exec "apt-get update"
           "redhat", "fedora":
-              exec "dnf makecache": when: refresh
+              exec "dnf makecache", when: refresh
           else:
               message "Other"
   - name: case with a comment keeps its block

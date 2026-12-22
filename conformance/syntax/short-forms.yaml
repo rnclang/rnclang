@@ -31,7 +31,7 @@ cases:
   # S2: properties on the line
   - name: dotted key on the line of the head
     source: |
-      deploy "app": config.port: 22, workdir: "/opt"
+      deploy "app", config.port: 22, workdir: "/opt"
   - name: dotted key in a block of fields on a line
     source: |
       deploy "app":
@@ -88,9 +88,9 @@ cases:
               name: "/opt/app"
   - name: dotted key into a map is printed as it is written
     source: |
-      exec "make install": env.name: "/opt/app"
+      exec "make install", env.name: "/opt/app"
     formatted: |
-      exec "make install": env.name: "/opt/app"
+      exec "make install", env.name: "/opt/app"
   - name: dotted key in a block of a map is printed as it is written
     source: |
       values:
@@ -252,7 +252,7 @@ cases:
     source: |
       match family:
           "debian": message "Debian"
-          "redhat", "fedora": exec "dnf makecache": when: refresh
+          "redhat", "fedora": exec "dnf makecache", when: refresh
           else:
               message "Other"
   - name: a multiline case keeps a single invocation below it
