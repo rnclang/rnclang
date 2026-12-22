@@ -77,7 +77,11 @@ python3 tools/port.py --godexer ../godexer --check
   gaps appear in CI. It reports deferred postparse checks and positions
   separately. `--verbose` lists the sources that need not parse and do not.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
-  a unique name, and errors with a known code and a position.
+  a unique name, and errors with a known code and a position. A list that a
+  scenario of a run or evaluate case publishes without a written type has
+  elements with a common type (`spec/language.md`, section 4.11).
+  `case_outputs.py` types the elements; an element that it cannot type needs
+  a written type too, such as `output: list[any] = [...]`.
 - `check_contracts.py`: every contract file and every profile validates
   against its JSON Schema, and names only arguments, interfaces, session
   types and operations that exist. The example project of `project.md` and

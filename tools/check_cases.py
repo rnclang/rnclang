@@ -10,7 +10,9 @@ For a run case it also checks the status, the keys of the entries of
 "world" and "calls", and the form of "options", "events", "terminal" and
 "inventory". For a tool case it checks the form of "argv", "argsFile",
 "inventory", "args" and "status". The files of std/ of a check or run case have paths of a
-package below std/, and an error in one of them names it.
+package below std/, and an error in one of them names it. In a run or evaluate
+case, a list that a scenario publishes as its output without a written type has
+elements with a common type (case_outputs.py).
 
 Usage: check_cases.py [root]
 """
@@ -19,6 +21,7 @@ import re
 import sys
 from pathlib import Path
 
+from case_outputs import load_contracts, output_list_errors
 from check_yaml import load
 
 # The keys of a case and of its error, by stage; conformance/README.md.
@@ -457,6 +460,21 @@ def std_errors(case):
     return errors
 
 
+# The result fields of the operations and the record types of the contracts,
+# for the output lists of run and evaluate cases; main() loads them.
+CONTRACTS = ({}, {})
+
+
+def output_errors(case):
+    """Return the errors of the output lists of the sources of a case."""
+    sources = [("source", case.get("source"))]
+    for table in ("files", "std"):
+        if isinstance(case.get(table), dict):
+            sources += [(name, text) for name, text in case[table].items() if name.endswith(".rcl")]
+    return [f"{name}: {error}" for name, text in sources if isinstance(text, str)
+            for error in output_list_errors(text, *CONTRACTS)]
+
+
 def check_case(stage, case, codes):
     """Return the errors of one case."""
     errors = []
@@ -487,6 +505,8 @@ def check_case(stage, case, codes):
         errors.append("ok must be true")
     if stage == "run":
         errors.extend(check_run(case, codes))
+    if stage in ("evaluate", "run"):
+        errors.extend(output_errors(case))
     if stage in ("check", "run"):
         errors.extend(std_errors(case))
     if stage in ("check", "evaluate", "run", "lint"):
@@ -535,6 +555,8 @@ def main():
     codes = set(registry)
     REGISTERED.update(entry["rule"] for entry in registry.values()
                       if isinstance(entry, dict) and "rule" in entry)
+    global CONTRACTS
+    CONTRACTS = load_contracts(root)
     count = 0
     errors = []
     for directory in sorted(p for p in (root / "conformance").iterdir() if p.is_dir()):

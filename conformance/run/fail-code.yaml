@@ -34,7 +34,7 @@ cases:
       fixture.name "-rf" as checked:
           policy.allowFail: true
 
-      output: [checked.error.code, checked.error.name, checked.error.message, checked.outcome, checked.changed]
+      output: list[any] = [checked.error.code, checked.error.name, checked.error.message, checked.outcome, checked.changed]
     std:
       fixture/package.yaml: |
         package: std/fixture
