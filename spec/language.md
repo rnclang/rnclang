@@ -5306,7 +5306,7 @@ values:
     old: "a"
 ```
 
-Without a restriction, `values` could be the head of an invocation, and `old` one of its arguments. `ROOT` excludes the words of `RootWord`, so the first word of the head of an invocation is never `values`, `param`, `type`, `template`, `defaults`, `output`, `match` or another word that starts a declaration, a block or a step. The list also holds the words of later parts and the reserved words of section 3.3.
+Without a restriction, `values` could be the head of an invocation, and `old` one of its arguments. `ROOT` excludes the words of `RootWord` and `VarWord`, so the first word of the head of an invocation is never `values`, `param`, `type`, `template`, `defaults`, `output`, `match` or another word that starts a declaration, a block or a step. `match` is a word of `VarWord`. The list also holds the words of later parts and the reserved words of section 3.3.
 
 ## A.2. Literals and operators against names
 
@@ -5336,7 +5336,7 @@ values:
     direct: proxy is null
 ```
 
-Without a restriction, `null` after `is` could be the name of a type. `TID` excludes `null`, `missing` and `present`, so `proxy is null`, `proxy is missing` and `proxy is present` are the predicates of section 5.4, and `x is T` with another word is a test of a type (section 8.8).
+Without a restriction, `null` after `is` could be the name of a type. `TID` excludes the words of `VarWord`, among them `null`, `missing` and `present`, so `proxy is null`, `proxy is missing` and `proxy is present` are the predicates of section 5.4, and `x is T` with another word is a test of a type (section 8.8).
 
 ## A.5. A structural property against an argument
 
