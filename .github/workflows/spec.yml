@@ -101,7 +101,9 @@ jobs:
           python-version: '3.15'
 
       - name: Check spec/grammar.ebnf
-        run: python3 tools/ebnf_check.py
+        run: |
+          python3 tools/ebnf_check.py --self-test
+          python3 tools/ebnf_check.py
 
   grammar-review:
     name: No source has two parses
