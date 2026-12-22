@@ -1,6 +1,6 @@
 # Typed construction with `new`
 
-This document answers [rnclang/rnclang#262](https://github.com/rnclang/rnclang/issues/262): how a scenario builds a value of a named type. It measures the proposed forms against the grammar before the specification takes them, in the way of [the grammar study](grammar-study.md). It changes no rule of the language. Section 8 lists what the change of the specification needs.
+This document answers [rnclang/rnclang#262](https://github.com/rnclang/rnclang/issues/262): how a scenario builds a value of a named type. It measures the proposed forms against the grammar, in the way of [the grammar study](grammar-study.md). The measurements were made before the specification took the form, at the revision of section 2.1. #262 adopted the candidate `new-reserved`, and section 8 lists what that change needed.
 
 The data is in [new-construction/study.yaml](new-construction/study.yaml), the measurements in [new-construction/results.json](new-construction/results.json) and [new-construction/report.md](new-construction/report.md), and `tools/grammar_study.py --study design/new-construction` repeats them.
 
@@ -53,7 +53,7 @@ python3 tools/grammar_study.py --study design/new-construction --measure --exhau
 python3 tools/grammar_study.py --study design/new-construction --measure --only "candidate new-reserved"
 ```
 
-`--measure --write` stores new results and writes the report. The measurements count the sources of the baseline, so `--measure` needs its tree: check out the commit above, and take `tools/grammar_study.py` and `design/new-construction` from the commit that added this document. After the specification takes the change, `spec/grammar.ebnf` is no longer the pinned grammar, and the script checks only the facts.
+`--measure --write` stores new results and writes the report. The measurements count the sources of the baseline, so `--measure` needs its tree: check out the commit above, and take `tools/grammar_study.py` and `design/new-construction` from the commit that added this document. Since #262 `spec/grammar.ebnf` is no longer the pinned grammar, so the script checks only the facts, which have the readings of the grammar after the change.
 
 The stored results were measured with the functions `measure` and `exhaustive` of the script, one change in each process, and joined. The script has no random part, so a run of the commands above gives the same numbers. The run with `--exhaustive --only "candidate new-atom"` was repeated through the script, and it agrees with the stored results.
 
@@ -171,7 +171,7 @@ The difference of `new-reserved` to master:
 
 ### 4.1. new-reserved
 
-The four forms, and `new` is a word of `VarWord`. **Adopt.**
+The four forms, and `new` is a word of `VarWord`. **Adopt.** Adopted with #262.
 
 | | Productions | Lowered rules | Predictive conflicts | LR(1) groups | Confirmed ambiguities |
 |---|---|---|---|---|---|
@@ -310,7 +310,7 @@ A reading of every string of every case file and of every `.rcl` and Markdown fi
 
 The name `new` is declared in four places: `std/prelude/file-block.rcl` and `std/prelude/file-line.rcl` each have a value `new`, and one case of `conformance/run/files.yaml` and of `conformance/run/dry-run.yaml` binds a result `as new`. `replace(text, old, new)` of `spec/contracts/functions.yaml` keeps its parameter: a named argument is a key.
 
-## 8. What the change of the specification needs
+## 8. What the change of the specification needed
 
 - `spec/grammar.ebnf` changes as section 3 shows.
 - `spec/language.md`: section 4.4 with the four forms; section 3.2 without the type among the lines that continue without a colon; section 3.3 and appendix A.3 for the word; sections 11.2 and 11.3 for braces and for a typed element; section 33.12 without `TypeWord`; appendix A.15 for `- new Server:` against `- Server:`.

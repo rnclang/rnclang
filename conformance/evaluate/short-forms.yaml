@@ -63,9 +63,9 @@ cases:
           server: Server
 
       values:
-          short: Settings
+          short: new Settings:
               server.port.number: 22
-          canonical: Settings
+          canonical: new Settings:
               server:
                   port:
                       number: 22

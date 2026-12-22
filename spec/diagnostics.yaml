@@ -18,6 +18,10 @@
 # a record block, because only the expected type says whether the block
 # is a map (language.md, section 11.2).
 #
+# A block below a type without the word new is RCL1002, at the first
+# character of the block (language.md, section 4.4). A message can say
+# there that a typed construction starts with new.
+#
 # "at" says which position a diagnostic has. A position is the line and the
 # column of the first character of the thing that "at" names (values.md,
 # section 17).
@@ -346,7 +350,8 @@ RCL2301:
     for a block of fields in a place of another type, its first key; for a
     template with a text whose declared result is not a string, the type
     after "returns"; for a marker of a parameter of another type, the
-    marker
+    marker; for a typed construction of a type that is no record and no
+    map, and of a map type with braces or without fields, the type
 
 RCL2302:
   name: IncompatiblePipelineStage

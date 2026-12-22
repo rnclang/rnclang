@@ -63,8 +63,8 @@ values:
     replaced: collect
         each: i, l in old
         item: line if (i + 1) in hits else l
-    new: kept if state == "absent" else (concat(old, [line]) if len(hits) == 0 else (replaced if pattern != null else old))
-    content: text if new == old else join([l + "\n" for l in new], "")
+    next: kept if state == "absent" else (concat(old, [line]) if len(hits) == 0 else (replaced if pattern != null else old))
+    content: text if next == old else join([l + "\n" for l in next], "")
 
 file path:
     when: exists or state == "present"

@@ -56,13 +56,14 @@ facts:
     root: Expr
     source: '{a: 1 b: 2}'
     readings: 0
-  # Colons and indentation (issue 141).
+  # Colons and indentation (issue 141). Since issue 262 a typed construction
+  # starts with the word new, so the two forms without it have no reading.
   - id: typed-element
     source: |
       output:
           - Server
               host: "db"
-    readings: 1
+    readings: 0
   - id: field-named-as-type
     source: |
       output:
@@ -74,7 +75,7 @@ facts:
       values:
           web: Server
               host: "web01"
-    readings: 1
+    readings: 0
   - id: typed-construction-with-colon
     source: |
       values:
@@ -207,14 +208,14 @@ facts:
   - id: computed-key
     source: |
       values:
-          labels: map[string]
+          labels: new map[string]:
               key: "literal"
               "$key": "computed"
     readings: 1
   - id: key-in-parentheses
     source: |
       values:
-          labels: map[string]
+          labels: new map[string]:
               (key): "computed"
     readings: 0
   - id: quoted-key-with-punctuation

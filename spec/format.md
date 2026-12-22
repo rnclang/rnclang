@@ -43,6 +43,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - Keep the marker of a parameter where the author wrote it ([language.md](language.md), section 6.7). One space separates it from the word before it and from the name: `primary param single names: list[string]`. The formatter never adds, removes or moves a marker.
 - Keep the spelling of a map read. Both `labels.region` and `labels["region"]` keep their form.
 - No space stands before the `?` of a nullable type or of an optional field: `a?: string?`.
+- One space follows `new`, and one space stands between the type of a construction and its opening brace: `new Server {host: "a"}`. No space stands before the colon of `new Server:`.
 - Inside a string literal nothing changes, also not in an insertion.
 
 # 5. Comments
@@ -126,7 +127,9 @@ exec "git status":
 
 - Keep a compact `values` or nested field block on the line of its head if it has one to three entries, each can stand on the line and the line is at most 100 columns long. Otherwise use one entry per line.
 - Keep a block that starts on the next line, including a block with one entry. Apply the rule independently inside it. In particular, keep the quoted or bare spelling of keys wherever they occur.
-- Only use a compact form where the grammar permits it. A compact block of fields cannot contain another one. The rules for an argument also apply to a field block in a session or a `collect` item. Keep the field block of a record construction or an output separate from its head.
+- Only use a compact form where the grammar permits it. A compact block of fields cannot contain another one. The rules for an argument also apply to a field block in a session or a `collect` item. Keep the field block of an output separate from its head.
+- Keep the form of a typed construction ([language.md](language.md), section 4.4): its fields in a block, on the line of `new T:`, or between braces. The fields on the line follow the first rule of this list: one to three fields, each of which can stand on the line, and a line of at most 100 columns. Otherwise print `new T:` and one field on each line of a block, indented by four spaces more than the line of `new`. Never turn a block or a line into braces, or braces into a block or a line: braces are a part of an expression (section 6).
+- Write `new T {}` as `new T`. Braces that hold only a comment stay, by the rule of section 6.
 
 Keep braces around a record literal. Write `{name, port: servicePort}` with no space just inside either brace. Preserve shorthand in braces, including `{name}`, and in a block with several fields. Keep explicit values explicit.
 
@@ -148,7 +151,7 @@ A trailing comment stays on that line. A scalar such as `output: name` stays a s
 
 When a record in a list block starts with a shorthand field and has other fields, keep the dash on its own line. Indent all the fields by four spaces from the dash. Putting the first name after the dash would turn it into a scalar.
 
-Keep the colon, or its absence, after the first name on a list dash. `- Server` followed by an indented `host: "db"` is a typed element; `- Server:` followed by the same field is a record element with a field named `Server` ([language.md](language.md), section 3.2 and appendix A). Formatting either form must keep its distinct syntax tree.
+Keep a typed element of a list block as written: `- new Server:` with its fields on the line of the `-`, or in a block that is indented by four spaces more than the `-`. `- Server:` followed by an indented `host: "db"` is a record element with a field named `Server` ([language.md](language.md), appendix A.15), and it stays one.
 
 ## 9.4. S3: Dotted keys
 

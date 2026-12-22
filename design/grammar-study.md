@@ -87,6 +87,8 @@ python3 tools/grammar_study.py --measure
 
 The grammar of master is no longer the pinned grammar since #241, so on master `grammar_study.py` checks only the facts. A candidate that master adopts leaves `study.yaml`, and so do the runs of the probes on it. `results.json` and `report.md` stay the record of the measurement, and the commands above repeat it with the files of the study commit.
 
+Since #262 a typed construction starts with the word `new` and has a colon before its fields ([new-construction.md](new-construction.md)). Three statements of this study describe the grammar before that change. Rule 2 of section 3.2 then names two places, after `collect` and after the subject of a `match` value. The witness of section 4.9 for a typed element no longer holds, because the word marks the construction and the scanner needs no name of a type. The list `TypeWord` of section 6 is gone: `TID` excludes the words of `VarWord` only. The facts `typed-element` and `typed-construction-without-colon` have no reading since.
+
 The script has no random part: the corpus, the search and the order of the mutants are fixed, so there is no seed.
 
 ### 2.4. Bounds

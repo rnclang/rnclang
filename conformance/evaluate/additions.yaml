@@ -18,13 +18,13 @@ cases:
           clear?: int?
       param config: Config
       values:
-          first: Server
+          first: new Server:
               port: config.absent
               forward config.base
-          second: Server
+          second: new Server:
               forward config.base
               port: config.clear
-          third: Server
+          third: new Server:
               forward config.base
       output: [first, second, third]
     output: [{port: 80}, {port: null}, {port: 443}]
@@ -62,9 +62,9 @@ cases:
           port: int = 22
 
       values:
-          a: Server
+          a: new Server:
               name: "web01"
-          b: Server
+          b: new Server:
               name: "web02"
               port: 80
 

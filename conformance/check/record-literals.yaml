@@ -13,7 +13,7 @@ cases:
       type Host:
           name: string
       param name = "web"
-      output: Host
+      output: new Host:
           name
     ok: true
   - name: a record literal is an expression in a comprehension

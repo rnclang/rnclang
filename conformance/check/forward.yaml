@@ -6,9 +6,9 @@ cases:
           port: int
       param source: Source
       values:
-          server: map[int]
+          server: new map[int]:
               forward source
-    error: {code: RCL2301, at: "5:13"}
+    error: {code: RCL2301, at: "5:17"}
   - name: an optional record must be present before forwarding
     source: |
       type Source:
@@ -17,7 +17,7 @@ cases:
           server?: Source
       param config: Input
       values:
-          server: Source
+          server: new Source:
               forward config.server
     error: {code: RCL2303, at: "8:17"}
   - name: only checks the source first when neither record has the field
@@ -28,6 +28,6 @@ cases:
           a: int
       param s: Source
       values:
-          t: Target
+          t: new Target:
               forward s only [a, x]
     error: {code: RCL2205, at: "8:28"}

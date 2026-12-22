@@ -62,7 +62,7 @@ cases:
   - name: file compares and reports the two texts
     dryRun: true
     source: |
-      file "/etc/app/new.conf" as new:
+      file "/etc/app/new.conf" as created:
           content: "a\n"
 
       file "/etc/app/same.conf" as same:
@@ -72,7 +72,7 @@ cases:
       file "/etc/app/old.conf" as old:
           content: "c\n"
 
-      output: [new.changed, same.changed, old.changed]
+      output: [created.changed, same.changed, old.changed]
     world:
       - machine: local
         operation: fs.stat
