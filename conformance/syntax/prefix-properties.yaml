@@ -305,13 +305,6 @@ cases:
       @[as]: build
       exec "make"
     error: {code: RCL1101, at: "1:3"}
-  - name: a description before a group
-    source: |
-      @[description]: "Installing"
-      group "Install":
-          steps:
-              exec "make install"
-    error: {code: RCL1101, at: "2:1"}
   - name: an argument before a group
     source: |
       @[workdir]: "/src"

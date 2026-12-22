@@ -58,7 +58,7 @@ POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 
 # The keys of the entries of "world" and "calls" of a run case.
 WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
-CALL = {"machine", "operation", "module", "args", "description", "file"}
+CALL = {"machine", "operation", "module", "args", "title", "file"}
 STATUS = {"success", "failed", "refused"}
 
 # The exit statuses of a tool case that runs nothing: help and version, and

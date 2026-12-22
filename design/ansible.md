@@ -50,7 +50,7 @@ It reads playbooks, roles and inventories as YAML and writes `.rcl` files, forma
 |---|---|
 | A play, a task list | A scenario file with steps in the same order |
 | A role | A directory of modules: `defaults` are parameters with defaults, `vars` are `values`, templates and files are resources |
-| `name` | The caption of the step |
+| `name` | The title of the step |
 | A task with a module of section 2 | The operation of the table, with a fixed mapping of its options |
 | A task with another module, or with an option that the operation does not have | Reported |
 | `tags` | A `bool` parameter for each tag |

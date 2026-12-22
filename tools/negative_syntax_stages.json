@@ -57,7 +57,7 @@
   },
   "errors.yaml:group without steps": {
     "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
+    "check": "owner_properties"
   },
   "errors.yaml:collect without an item": {
     "stage": "postparse",
@@ -251,14 +251,6 @@
   "record-literals.yaml:a brace cannot close a list": {
     "stage": "scanner"
   },
-  "short-forms.yaml:caption before a match step": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "short-forms.yaml:caption at the end of a case": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
   "short-forms.yaml:dotted key in a block of fields on a line": {
     "stage": "grammar"
   },
@@ -427,20 +419,7 @@
   "slice1.yaml:key of values in quotes in a block": {
     "stage": "grammar"
   },
-  "slice1.yaml:two strings as a caption": {
-    "stage": "grammar"
-  },
-  "slice1.yaml:expression as a caption": {
-    "stage": "grammar"
-  },
-  "slice1.yaml:block literal as a description": {
-    "stage": "grammar"
-  },
   "slice1.yaml:property given twice": {
-    "stage": "postparse",
-    "check": "owner_properties"
-  },
-  "slice1.yaml:description given twice": {
     "stage": "postparse",
     "check": "owner_properties"
   },
@@ -472,42 +451,6 @@
   "slice1.yaml:reserved word as the name of a value": {
     "stage": "postparse",
     "deferred": "Reserved-name validation is not modeled yet."
-  },
-  "slice1.yaml:caption before values": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "slice1.yaml:caption at the end": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "slice1.yaml:caption separated by an empty line": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "slice1.yaml:caption separated by an empty line after a comment": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "slice1.yaml:caption and a comment before values": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "slice1.yaml:caption before a caption": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "slice1.yaml:caption before the output": {
-    "stage": "postparse",
-    "deferred": "Attachment and required-content check is not modeled yet."
-  },
-  "slice1.yaml:caption and description": {
-    "stage": "postparse",
-    "deferred": "Exclusive-form and field-contract check is not modeled yet."
-  },
-  "slice1.yaml:caption and description on the line": {
-    "stage": "postparse",
-    "deferred": "Exclusive-form and field-contract check is not modeled yet."
   },
   "slice1.yaml:block of fields on the line of the head": {
     "stage": "grammar"
@@ -637,9 +580,6 @@
   "prefix-properties.yaml:the name of the result is no property": {
     "stage": "grammar"
   },
-  "prefix-properties.yaml:a description before a group": {
-    "stage": "grammar"
-  },
   "prefix-properties.yaml:an argument before a group": {
     "stage": "grammar"
   },
@@ -723,5 +663,56 @@
   },
   "prefix-properties.yaml:a dotted output before a group": {
     "stage": "grammar"
+  },
+  "short-forms.yaml:a group without a title": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "short-forms.yaml:a group without a title or an alias": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "short-forms.yaml:a title in the head and in the block": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "short-forms.yaml:a title in the head and before the group": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "short-forms.yaml:a title before the group and in the block": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "short-forms.yaml:a group without steps and a title in the head": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "short-forms.yaml:a group without steps and a title in the block": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "short-forms.yaml:a title in the head of an invocation": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:string in the place of a step": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:string at the end of the steps": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:expression in the place of a step": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:block literal as a title": {
+    "stage": "grammar"
+  },
+  "slice1.yaml:title given twice": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "slice1.yaml:title before the step and on the line": {
+    "stage": "postparse",
+    "check": "owner_properties"
   }
 }

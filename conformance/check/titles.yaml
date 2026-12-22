@@ -1,0 +1,153 @@
+# Titles of operations, module invocations and groups (language.md,
+# sections 12.8, 15.1 and 39.2), and arguments given in args (section 12.9).
+cases:
+  - name: titles in every place
+    source: |
+      param app: string
+      param servers: list[string]
+
+      exec "make", title: "Building $app"
+
+      @[title]: 'Costs $5'
+      exec "make install"
+
+      @[each]: server in servers
+      @[title]: "Deploying " + upper(server)
+      exec ["deploy", server]
+
+      group "Deploying $app" as first:
+          steps:
+              exec "make"
+
+      @[title]: "Deploying $app"
+      group as second:
+          steps:
+              exec "make"
+
+      group as third:
+          title: "Deploying $app"
+          steps:
+              exec "make"
+    ok: true
+  - name: a string variable as the title of a group
+    source: |
+      param heading: string
+
+      group heading:
+          steps:
+              exec "make"
+    ok: true
+  - name: title, desc and description are ordinary names outside a property
+    source: |
+      param description: string = "A web server"
+
+      values:
+          title: "Release notes"
+          desc: description
+          labels:
+              title: title
+              description: desc
+
+      message description, title: title
+    ok: true
+  - name: a title that is not a string
+    source: |
+      exec "make", title: 1
+    error: {code: RCL2301, at: "1:21"}
+  - name: a title behind a false guard is still checked
+    source: |
+      exec "make" when false, title: 1
+    error: {code: RCL2301, at: "1:32"}
+  - name: a group title that is not a string
+    source: |
+      param count: int
+
+      group count:
+          steps:
+              exec "make"
+    error: {code: RCL2301, at: "3:7"}
+  - name: a title cannot read the result of its operation
+    source: |
+      exec "make", title: result.text
+    error: {code: RCL2009, at: "1:21"}
+  - name: a title that can be missing
+    source: |
+      param name: string = "web"
+
+      exec "make", title: args.name
+    error: {code: RCL2303, at: "3:21"}
+  - name: a group title cannot read the values of the group
+    source: |
+      group as job:
+          title: target
+          values:
+              target: "/opt/app"
+          steps:
+              exec ["install", target]
+    error: {code: RCL2009, at: "2:12"}
+
+  # Arguments in args
+  - name: arguments in args
+    source: |
+      exec:
+          title: "Building"
+          args:
+              cmd: ["make"]
+              workdir: "/src"
+    ok: true
+  - name: a title and an argument named title
+    files:
+      main.rcl: |
+        import "./publish.rcl"
+
+        publish:
+            title: "Publishing the document"
+            args:
+                title: "Annual report"
+
+        @[title]: "Publishing the document"
+        @[args.title]: "Annual report"
+        publish
+
+        publish, title: "Publishing the document", args.title: "Annual report"
+      publish.rcl: |
+        param title: string
+
+        message "Publishing $title"
+    ok: true
+  - name: an argument in args and in the block
+    source: |
+      exec "make":
+          workdir: "/src"
+          args:
+              workdir: "/opt"
+    error: {code: RCL2204, at: "4:9"}
+  - name: the primary argument and args
+    source: |
+      exec "make":
+          args:
+              cmd: ["make", "install"]
+    error: {code: RCL2204, at: "3:9"}
+  - name: an argument before the step and in args
+    source: |
+      @[args.workdir]: "/opt"
+      exec "make", workdir: "/src"
+    error: {code: RCL2204, at: "2:14"}
+  - name: an unknown argument in args
+    source: |
+      exec "make":
+          args:
+              directory: "/src"
+    error: {code: RCL2202, at: "3:9"}
+  - name: a title given to an argument of the module only through args
+    files:
+      main.rcl: |
+        import "./publish.rcl"
+
+        publish:
+            title: "Publishing the document"
+      publish.rcl: |
+        param title: string
+
+        message "Publishing $title"
+    error: {code: RCL2203, at: "3:1"}

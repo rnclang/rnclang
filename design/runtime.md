@@ -87,7 +87,7 @@ The engine publishes results into frames and reports events to a sink. It return
 `spec/execution.md`, section 2, lists the steps of one execution. The engine has them once, in that order:
 
 1. Guard.
-2. Description.
+2. Title.
 3. Policies.
 4. Arguments, and limits of the contract.
 5. Tries, with waits, the deadline and `failedWhen`.
@@ -135,7 +135,7 @@ Decision, by the owner: every run writes a record, without an option. It is an a
 | The file | One file of JSON lines for each run, named by its start time and its id. Only the owner can enter the directory and read a file |
 | When | A line is appended when it is known, with one write, while the run goes on. The file is made durable once, at the end |
 | The first line | The id; the program, with the digests of its sources; the arguments, as events show them; the user and the machine; the start time |
-| A line for a step | Each step that changed something or failed: position, description, operation, machine, status, and the code of a failure |
+| A line for a step | Each step that changed something or failed: position, title, operation, machine, status, and the code of a failure |
 | A line for a handler | Each handler that was notified and did not run, with its machine |
 | A line for a host | In a run over an inventory: the outcome of each host |
 | The last line | The status, the exit status, the end time, and the count of steps by status. A run that was killed has no last line |
@@ -434,13 +434,13 @@ A run reports events to a sink. There are two.
 
 **Text, for a person**, on standard error. This is the default.
 
-- One line for each step that has a description, when it ends: its status (`ok`, `changed`, `skipped`, `failed`), the description, and the duration if it is above one second.
-- A step whose guard is false prints no line. The description is evaluated after the guard, as `language.md` says, and it can need values that exist only when the guard is true. The last line counts the step as skipped. With `--verbose` it prints `skipped`, the name of the operation and the position.
-- A group prints its name, and its steps are indented under it.
+- One line for each step that has a title, when it ends: its status (`ok`, `changed`, `skipped`, `failed`), the title, and the duration if it is above one second.
+- A step whose guard is false prints no line. The title is evaluated after the guard, as `language.md` says, and it can need values that exist only when the guard is true. The last line counts the step as skipped. With `--verbose` it prints `skipped`, the name of the operation and the position.
+- A group prints its title, and its steps are indented under it.
 - On a terminal, the step that is running is shown with its elapsed time, and the line is rewritten when it ends. Without a terminal, only finished lines are written.
 - A step with `each` shows a counter: 3 of 12.
 - The text of `message` is printed as it is.
-- A failure prints the code, the position, the machine, the description, and for a process the command as a list with redacted parts, the exit code and the end of both outputs, unless the result is sensitive.
+- A failure prints the code, the position, the machine, the title, and for a process the command as a list with redacted parts, the exit code and the end of both outputs, unless the result is sensitive.
 - Without a terminal, a step that runs for more than a minute prints one line each minute: the machine, the step, the time so far. A log then shows a step that hangs.
 - After a failure, the handlers that were notified and did not run are listed as pending, each with its machine (`execution.md`). A second run does not notify them again; `--run-handlers` performs every handler.
 - A run over the hosts of an inventory ends with the hosts by outcome: changed, unchanged, failed, not reached, not started. For the hosts that failed or did not start it prints the value for `--limit`.

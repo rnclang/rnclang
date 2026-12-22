@@ -45,7 +45,7 @@ cases:
     source: |
       message "before"
 
-      "Stopping the service"
+      @[title]: "Stopping the service"
       exec "systemctl stop app"
 
       message "after"
@@ -62,7 +62,7 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["systemctl", "stop", "app"]}
-        description: "Stopping the service"
+        title: "Stopping the service"
   - name: exit code that okCodes accepts
     source: |
       exec ["test", "-e", "/etc/app.conf"] as check:
@@ -183,11 +183,11 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["install"]}
-  - name: caption with an insertion
+  - name: title with an insertion
     source: |
       param unit: string
 
-      "Restarting $unit"
+      @[title]: "Restarting $unit"
       exec "systemctl restart $unit"
     args: {unit: "nginx"}
     world:
@@ -200,7 +200,7 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["systemctl", "restart", "nginx"]}
-        description: "Restarting nginx"
+        title: "Restarting nginx"
 
   # Results
   - name: text of a process
@@ -254,7 +254,7 @@ cases:
   - name: output of an operation
     source: |
       exec "nproc" as cpus:
-          description: "Counting processors"
+          title: "Counting processors"
           output: result.text
 
       output: cpus.output
@@ -269,7 +269,7 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["nproc"]}
-        description: "Counting processors"
+        title: "Counting processors"
   - name: result of a success
     source: |
       exec ["a"] as x

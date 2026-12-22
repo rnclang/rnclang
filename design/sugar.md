@@ -29,29 +29,30 @@ Measured on the shape of the real tasks ([spec-review.md](spec-review.md), secti
 
 Each part gives the need, the two forms, the rule and what the formatter prints. The examples are typical steps of the real tasks, written with invented names.
 
-### S1. A caption is the description
+### S1. The title of a group in its head
 
-Need: every step has a description.
+Need: every group says what it does, and most steps do too.
 
 ```rcl
 # Canonical
-service.restart "nginx":
-    description: "Restarting the web server"
+group as restart:
+    title: "Restarting the web server"
+    steps:
+        service.restart "nginx"
 
 # Short
-"Restarting the web server"
-service.restart "nginx"
+group "Restarting the web server" as restart:
+    steps:
+        service.restart "nginx"
 ```
 
-- A line that holds one string literal, in a sequence of steps, is the description of the step on the next line. The literal has double or single quotes and is one line long. It can have insertions: `"Restarting $unit"`.
-- The step is an operation or a module invocation. A caption before a group, a `match` step or a `values` block is an error (`RCL1202`). So is a caption at the end of a sequence, and a caption that an empty line separates from its step.
-- Comment lines can stand between a caption and its step. They do not separate the two. A comment changes the meaning of a text nowhere else, so it does not here.
-- A step with a caption and a `description` has both: `RCL1203`.
-- Canonical form: the property `description`, as the first property of the step.
+- A step has an optional `title`, and a group exactly one. The title of a group can stand in its head, before the group as `@[title]` (S13), or in its block. The head keeps the look of the group name of earlier drafts.
+- An invocation has no title in its head, because its head holds the primary argument. Its title stands in its block, on its line, or before it as `@[title]`.
+- Canonical form: the property `title`, as the first property of the group.
 
-Formatter: keeps a caption on its own line and a description in its place among the properties.
+Formatter: keeps the title where the author wrote it.
 
-Rejected: a description after the step on the same line (the line grows too long); a comment as the description (a comment has no insertions and is not data).
+Rejected: a caption line before a step, which earlier drafts had. It was a second syntax for one property, it could not stand before a group, a `match` step or a `values` block, and it needed rules of its own for comments and empty lines. `@[title]` before a step does the same work with the rules of every prefix. The property was called `description` before; `title` names what a person sees in the progress of a run, and leaves `description` free for arguments and data.
 
 ### S2. Properties on the line of the step
 
@@ -353,8 +354,8 @@ target.exec "rpm --install /tmp/agent.rpm":
 # Runcil
 probe "rpm --query --quiet agent" as installed
 
-"Installing the agent"
-exec "rpm --install /tmp/agent.rpm": when: not installed.ok
+@[title]: "Installing the agent"
+exec "rpm --install /tmp/agent.rpm" when not installed.ok
 ```
 
 ## 5. One scenario in both forms
@@ -433,18 +434,18 @@ defaults for file, directory:
 handler restart:
     service.restart "app"
 
-"Installing packages"
+@[title]: "Installing packages"
 package packages:
     refresh: true
     policy: attempts: 3, delay: 5s
 
-"Creating the user app"
+@[title]: "Creating the user app"
 user "app": system: true, shell: "/usr/sbin/nologin"
 
-"Creating /etc/app"
+@[title]: "Creating /etc/app"
 directory "/etc/app": mode: 0o750
 
-"Writing the configuration"
+@[title]: "Writing the configuration"
 file "/etc/app/app.conf":
     mode: 0o640
     notify: restart
@@ -452,10 +453,10 @@ file "/etc/app/app.conf":
         domain = $domain
         workers = 4
 
-"Including the configuration"
+@[title]: "Including the configuration"
 file.line "/etc/main.conf": line: "include /etc/app/*.conf"
 
-"Enabling and starting the service"
+@[title]: "Enabling and starting the service"
 service "app": state: "started", enabled: true
 ```
 
@@ -467,7 +468,7 @@ Measured on these two texts and on a third one, which uses the short forms S1 to
 | Runcil syntax, GDX operations | 29 | 994 |
 | Runcil | 26 | 713 |
 
-The short forms alone save 28% of the lines. With the operations of section 4 the scenario has 35% fewer lines and 45% fewer characters, and it has no shell and no probe.
+The measures were taken when a caption line gave the title of a step. `@[title]: ` adds ten characters to each title and no line. The short forms alone save 28% of the lines. With the operations of section 4 the scenario has 35% fewer lines and 45% fewer characters, and it has no shell and no probe.
 
 The measurement is one example. It is not a measurement of the 2,400 steps.
 
@@ -489,7 +490,7 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 
 | | Grammar | Checker | Formatter | Linter |
 |---|---|---|---|---|
-| S1 | A caption before a step | Sets `description` | Chooses the caption for a one-line literal | Advice for a step that changes a machine and has no description |
+| S1 | A title after `group` | Sets `title` of the group | Keeps the title where it is | Advice for a step that changes a machine and has no title |
 | S2 | Properties and fields on a line | None: the tree is the same | Chooses by the number of parts and the length of the line | |
 | S3 | Dotted keys | Builds the nested block | Chooses for a block with one entry | |
 | S4 | A session before a module invocation; `on` in a group | Gives every execution its target | Removes `target.` | Advice for `local.` in a group that has `on` |

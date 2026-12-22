@@ -253,7 +253,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 | The help and the version | Standard output |
 | The reference from `doc` | Standard output, unless `-o` names a file |
 | The text of `message` | Standard error |
-| Progress: the steps with a description and their status, the handlers that did not run, and a summary at the end | Standard error |
+| Progress: the steps with a title and their status, the handlers that did not run, and a summary at the end | Standard error |
 | The error of a run that failed, and every error of the command line, of the arguments and of the check | Standard error |
 | The output of processes | Nowhere, unless `--verbose` is given |
 

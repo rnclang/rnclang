@@ -1276,15 +1276,16 @@ def prefix_attachment(grammar, source):
 
 # The structural properties that an owner has at most once (language.md,
 # sections 12.5, 15.1 and 33.15), with the key of a hook as its words.
-ONCE = {"when", "description", "each", "concurrency", "maxFailures", "policy", "notify",
-        "onfailure", "always", "output", "outputs", "steps"}
+ONCE = {"when", "title", "each", "concurrency", "maxFailures", "policy", "notify",
+        "onfailure", "always", "output", "outputs", "steps", "args"}
 
 
 def owner_properties(grammar, source):
-    """Repeated, exclusive and separated properties of one owner: its prefix
-    properties, its header guard, and the properties of its line or block
-    (language.md, sections 33.15 and 39.12). The header guard counts as a
-    when, and separates no dotted keys."""
+    """Repeated, exclusive, separated and missing properties of one owner:
+    its prefix properties, its header guard, and the properties of its line
+    or block (language.md, sections 15.1, 33.15 and 39.12). The header guard
+    counts as a when, and the title in the head of a group as the first
+    title; neither separates dotted keys. A group needs a title and steps."""
     chart = unique_chart(grammar, source)
     if chart is None:
         return []
@@ -1315,7 +1316,11 @@ def owner_properties(grammar, source):
         plain = set()
         dotted = set()
         previous = None
+        group = None
         for key, index, header in entries:
+            if key == "group":
+                group = (index, header)
+                continue
             token = tokens[index]
             at = f"{token.line}:{token.column}"
             first_part = key.split(".")[0]
@@ -1338,6 +1343,13 @@ def owner_properties(grammar, source):
                     errors.append(("RCL1201", at))
                 plain.add(key)
             previous = first_part
+        if group is not None:
+            word, head = group
+            if "title" not in seen:
+                errors.append(("RCL1202", f"{tokens[word].line}:{tokens[word].column}"))
+            if "steps" not in seen:
+                token = tokens[head if head is not None else word]
+                errors.append(("RCL1202", f"{token.line}:{token.column}"))
 
     def walk(name, first, last, entries):
         if name in ("Step", "Case"):
@@ -1354,6 +1366,11 @@ def owner_properties(grammar, source):
                     return
             if name == "HeaderGuard":
                 entries.append(("when", first, True))
+            if name == "Group":
+                head = first + 1 if tokens[first + 1].text not in ("as", ":") else None
+                entries.append(("group", first, head))
+                if head is not None:
+                    entries.insert(0, ("title", head, True))
         descend(name, first, last, entries)
 
     def descend(name, first, last, entries):

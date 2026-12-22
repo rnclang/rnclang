@@ -341,7 +341,7 @@ Later targets, each a pack and a profile: `linux/riscv64`, a position-independen
 |---|---|
 | Text, positions, names, types of records | Constants |
 | Static resources | Constants. The runtime reads them in place. The plan names a resource by its digest; the generator takes the bytes from the resource store ([backends.md](backends.md), section 3.3) |
-| Each expression: a guard, an argument, a description, a policy, an output, a default, a value | One function. It calls runtime functions and branches for `and`, `or`, `??` and `if … else` |
+| Each expression: a guard, an argument, a title, a policy, an output, a default, a value | One function. It calls runtime functions and branches for `and`, `or`, `??` and `if … else` |
 | Each step | A row of a table: the operation, its position, and pointers to the functions of its expressions |
 | Each sequence: the steps of a scenario, a group, a case, a hook, a handler, a module | A table of steps |
 | The command line of the scenario | A table of parameters and secrets |
@@ -463,7 +463,7 @@ The first tables were written for slice 1, in `docs/abi.md` of the runtime: `rcl
 | An operation is a data symbol. Generated code takes its address and never reads it | What the symbol holds is the business of the runtime |
 | An argument of a step is named by its contract name, not by an index | An index would bind the generator to the order of one runtime |
 | A table holds no text that the runtime has to parse as source. The type of a parameter is a pointer to a type description: its kind and the descriptions of its parts. The text of the type is a second field, for the help text only. From milestone 2 | A type can be a name that the scenario declares, such as a record. The runtime has no declarations, and a parser of types in it would be a second reader of the language |
-| The optional parts of a step are a list of properties, each with a key, a position and a function: guard, description, output, the policies, `each`. `abi.json` gives the keys. From milestone 3 | A row with one word for every optional part grows with every milestone, and most steps have one or two parts |
+| The optional parts of a step are a list of properties, each with a key, a position and a function: guard, title, output, the policies, `each`. `abi.json` gives the keys. From milestone 3 | A row with one word for every optional part grows with every milestone, and most steps have one or two parts |
 | The runtime can turn the tables into structures of its own when the program starts. It does this once for each sequence, by its address, and it evaluates nothing while it does | A module that is invoked in ten places is one table |
 | The first element of the arguments reaches the usage line as it is | Section 3.3: `runcil run` passes `runcil run <path>` there |
 
@@ -741,7 +741,7 @@ The first rules:
 
 | Code | Advice | Needs |
 |---|---|---|
-| `RCL7001` | A step that can change a machine has no description | Check |
+| `RCL7001` | A step that can change a machine has no title | Check |
 | `RCL7002` | `exec` runs `sh -c` or `bash -c`: use `sh` | Tree |
 | `RCL7003` | A script of `sh` uses nothing of a shell: use `exec` | Tree |
 | `RCL7004` | A process does what an operation does: `systemctl`, a package manager, `mkdir`, `chown`, `chmod`, `ln`, `rm`, `useradd`, `usermod`, `curl -o`, `sed -i`, `echo … >>` | Tree |
@@ -819,7 +819,7 @@ Both are done by the engine, and the engine is in the program.
 
 | Feature | Decision | When |
 |---|---|---|
-| Progress for a person, on standard error | Carried over. Every step shows its description and its status | Milestone 1 |
+| Progress for a person, on standard error | Carried over. Every step shows its title and its status | Milestone 1 |
 | The event stream, `--events json` | Carried over, with the event `output` | Milestone 3 |
 | Dry runs, `--dry-run`, `--exit-code` | Carried over. They are a mode of the engine, so every program has them | Milestone 5 |
 | The history of runs | Carried over as a record of every run, written to a default place (section 10.3) | Milestone 10 |
