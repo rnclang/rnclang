@@ -1,0 +1,101 @@
+# Module invocations, aliases and forward (language.md, chapters 13 and 18).
+cases:
+  - name: an invocation of a module without a scenario
+    files:
+      main.rcl: |
+        import "./types.rcl" as types
+
+        types
+      types.rcl: |
+        type Server:
+            name: string
+    error: {code: RCL2103, at: "3:1"}
+  - name: forward args leaves the defaults to the module
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param release: string
+        param keep: int = 5
+
+        deploy:
+            forward args
+            host: "web01"
+      deploy.rcl: |
+        param host: string
+        param release: string
+        param keep: int = 3
+
+        message "$host $release $keep"
+    ok: true
+  - name: a forwarded argument that can be missing for a required parameter
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        param name: string = "x"
+
+        lib:
+            forward args
+      lib.rcl: |
+        param name: string
+
+        message name
+    error: {code: RCL2303, at: "6:13"}
+  - name: a name in only that the module does not declare
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        param name: string
+        param extra: int = 1
+
+        lib:
+            forward params only [name, extra]
+      lib.rcl: |
+        param name: string
+
+        message name
+    error: {code: RCL2202, at: "7:32"}
+  - name: an alias with the name of an operation
+    files:
+      main.rcl: |
+        import "./lib.rcl" as exec
+
+        exec "a"
+      lib.rcl: |
+        primary param name: string
+
+        message name
+    error: {code: RCL2006, at: "1:23"}
+  - name: an alias and a parameter with one name
+    files:
+      main.rcl: |
+        import "./lib.rcl" as a
+
+        param a: int
+
+        message "x"
+      lib.rcl: |
+        message "lib"
+    error: {code: RCL2006, at: "3:7"}
+  - name: the alias of a module as a value
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        message lib
+      lib.rcl: |
+        message "lib"
+    error: {code: RCL2009, at: "3:9"}
+  - name: a policy that a module invocation cannot have
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib:
+            policy:
+                attempts: 3
+      lib.rcl: |
+        message "lib"
+    error: {code: RCL2105, at: "5:9"}

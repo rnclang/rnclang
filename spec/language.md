@@ -6,15 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.2 and 13.7; 14 to 17; 18.5 and 18.7; 21; 22; 23; 27; 28.8; 33; 39; 40; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 27; 28.8; 33; 39; 40; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
 A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: module invocations, packages, forwarding arguments to a module, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: packages, sessions, secrets, streams, and operations such as `file`, `fs.stat`, `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -64,7 +64,9 @@ values:
 
 Some words have a meaning of their own in some places of the grammar. Section 33.12 lists them. A name that a scenario declares, as a parameter, a value or the result of an operation, is not one of the words that an expression root excludes (section 33.12). Such a name is the error `RCL1205`, at the word.
 
-The words `include`, `slot`, `fill`, `trait` and `use` are reserved for later use. They cannot start a statement, and they cannot be the name of a declaration (`RCL1205`).
+The words `include`, `slot`, `fill`, `trait` and `use` are reserved for later use and have no meaning. A statement that starts with one of them, such as `include deploy:`, is the error `RCL1205`, at the word, and not `RCL1101`. A declaration with such a name is `RCL1205` too.
+
+`embed` takes the fields of a record type into a `type` declaration and into a `params` block (sections 4.5 and 6.2). At the start of a statement it is reserved in the same way: `embed "./deploy.rcl":` is the error `RCL1205`, at the word. A module is invoked by its alias (section 13.3).
 
 ## 3.4. Comments
 
@@ -1836,7 +1838,7 @@ exec "make install" as build:
     workdir: "/opt/app"
 ```
 
-An invocation is a head, an optional primary argument, an optional name after `as`, an optional guard (section 14.1) and optional properties. The head names an operation. The contract of the operation decides which arguments it takes and which of them are required.
+An invocation is a head, an optional primary argument, an optional name after `as`, an optional guard (section 14.1) and optional properties. The head names an operation, or the scenario of an imported module (section 13.3). The contract of the operation, or the parameters of the module, decide which arguments it takes and which of them are required.
 
 The primary argument is separated from the head by at least one space.
 
@@ -1952,12 +1954,12 @@ A group has a title too, and it must have one (section 15.1).
 
 ## 12.9. Binding and checking an invocation
 
-The checker expands `exec.read` (section 39.11) before it applies defaults. An invocation is bound to the contract of its operation. Every argument is checked on its own, so one invocation can have several diagnostics.
+The checker expands `exec.read` (section 39.11) before it applies defaults. An invocation is bound to the contract of its operation, and a module invocation to the parameters of the module in the same way. Every argument is checked on its own, so one invocation can have several diagnostics.
 
 | Situation | Code | Position |
 |---|---|---|
-| The head names no operation | `RCL2004` | See below |
-| The invocation has a primary argument, and the operation has no primary parameter | `RCL2201` | The primary argument |
+| The head names no operation and no module | `RCL2004` | See below |
+| The invocation has a primary argument, and the operation or the module has no primary parameter | `RCL2201` | The primary argument |
 | A name is no argument of the operation | `RCL2202` | The name |
 | A required argument is not bound | `RCL2203` | The first name of the head |
 | An argument is bound twice: by two properties, by a property and in `args`, or by the primary argument and by its name | `RCL2204` | The second binding |
@@ -2267,9 +2269,15 @@ The check takes the profile of the target as an input ([profiles/README.md](prof
 
 # 13. Scenarios
 
+## 13.1. Modules
+
+Every source file is a module. A module can hold record types (chapter 4), templates and their tests (chapter 22), static resources (chapter 23), handlers (chapter 27), and a scenario: its parameters, its steps and its output.
+
+A module with at least one step or an output has a scenario, and another module can invoke it (section 13.3). A module without steps and without an output holds declarations only. It can be imported, and it cannot be invoked (section 13.9).
+
 ## 13.2. Imports
 
-An `import` makes the declarations of another file available under a module alias. It runs no part of the imported scenario.
+An `import` makes the declarations of another file available under a module alias. It runs no part of the imported scenario. `import` is the only statement that brings the names of another file in.
 
 ```rcl
 import "./lib/greeting.rcl" as greetings
@@ -2277,7 +2285,14 @@ import "./lib/greeting.rcl" as greetings
 output: render(greetings.hello, name: "Ada")
 ```
 
-A path that starts with `./` or `../` names a local file. Any other import names a package. A later part defines package resolution. A source file always has the syntax of this language, whatever its name.
+The place of an alias decides what it means:
+
+| Place | Example | Meaning |
+|---|---|---|
+| The first part of a qualified name | `retention.Args`, `greetings.hello` | A declaration of the module (section 13.13) |
+| The head of an invocation | `retention "/opt/releases"` | The scenario of the module (section 13.3) |
+
+A path that starts with `./` or `../` names a module file of the project. Every other path names a package. A later part defines packages. A source file always has the syntax of this language, whatever its name.
 
 The alias is local to the importing file. Without `as` it follows section 39.7. Two imports cannot declare the same alias (`RCL2006`, at the second alias, or at the second path for an implicit alias). Several aliases can name one module.
 
@@ -2297,9 +2312,74 @@ The same rules apply to local imports, resources (chapter 23) and external templ
 
 The project of an entry file contains that file and the files reachable from it through imports, resources and template sources. A file outside that set plays no part in the check.
 
-A cycle of imports is `RCL2008` at the path of every import in the cycle. Check syntax across the project before checking names and types. If any file has a syntax error, report no diagnostics of the check.
+A cycle of imports is `RCL2008` at the path of every import in the cycle. So a module never invokes itself, also not through other modules. Check syntax across the project before checking names and types. If any file has a syntax error, report no diagnostics of the check.
 
 Check the tests in each module. Only the files selected by the [test command](tool.md#test) contribute tests to the run. A module imported by a selected file can itself be selected.
+
+## 13.3. Direct invocation
+
+```rcl
+import "./retention.rcl" as retention
+
+retention "/opt/releases":
+    keep: 5
+```
+
+An invocation whose head is the alias of an import runs the scenario of that module. This is the only form of a module invocation: `include` and `embed` do not start one (section 3.3).
+
+The invocation is valid when:
+
+1. The head is the alias of an imported module. A head that names no operation and no module is `RCL2004` (section 12.9).
+2. The module has a scenario. Otherwise the invocation is `RCL2103`, at the head (section 13.9).
+3. Every required parameter of the module is bound: by the primary argument, by its name, by `forward` or by its default. Otherwise the invocation is `RCL2203`, at the head.
+4. Every session that the module requires is bound (chapter 25).
+
+The parameters of the module are the arguments of the invocation. Sections 6.6, 7 and 12.9 bind and check them as the arguments of an operation.
+
+## 13.4. The primary argument
+
+The value after the head binds the primary parameter of the module (section 7.2). These two invocations are one invocation:
+
+```rcl
+import "./retention.rcl" as retention
+
+retention "/opt/releases" as cleanup:
+    keep: 5
+```
+
+```rcl
+import "./retention.rcl" as retention
+
+retention as cleanup:
+    dir: "/opt/releases"
+    keep: 5
+```
+
+They have the same arguments, defaults, sessions, scope, failures, output, events and handlers.
+
+## 13.5. A module without a primary parameter
+
+```rcl
+import "./migrate.rcl" as migrate
+
+param release: string
+
+migrate:
+    database: "application"
+    version: release
+```
+
+A module without a primary parameter takes its arguments by their names. A primary argument is the error `RCL2201`, at the argument.
+
+## 13.6. An invocation without arguments
+
+```rcl
+import "./health-check.rcl" as healthCheck
+
+healthCheck
+```
+
+An invocation can leave out all arguments if every parameter of the module has a default and the module requires no session. A required parameter that nothing binds is `RCL2203`, at the head.
 
 ## 13.7. The output of a scenario
 
@@ -2314,6 +2394,205 @@ output: git.stdout
 The output is a value of any data type (section 4.8). An optional type stands before it: `output: string = git.stdout`. The value must be present (`RCL2303`).
 
 A tool prints the output when the run succeeds ([tool.md](tool.md)). A scenario without an output has none.
+
+The result of a module invocation holds the output of the module in its field `output` (section 13.14). The results of the steps inside the module stay private: the caller cannot read them.
+
+`version.rcl`:
+
+```rcl
+exec.read "git rev-parse HEAD" as git
+
+output: git.text
+```
+
+`main.rcl`:
+
+```rcl
+import "./version.rcl" as version
+
+version as current
+
+message "Revision: $(current.output)"
+```
+
+## 13.8. Named output records
+
+`outputs` gives a scenario an output that is a record (section 16.6). Its type is the type `Output` of the module (section 6.5).
+
+`inspect.rcl`:
+
+```rcl
+primary param directory: string
+
+exec.read ["ls", directory] as listing
+
+outputs:
+    files: split(listing.text, "\n")
+    count: len(split(listing.text, "\n"))
+```
+
+`main.rcl`:
+
+```rcl
+import "./inspect.rcl" as inspect
+
+inspect "/opt/releases" as snapshot
+
+message "Found $(snapshot.output.count) files"
+```
+
+`snapshot.count` is the same read (section 39.8).
+
+## 13.9. Modules with declarations only
+
+`types.rcl`:
+
+```rcl
+type Server:
+    name: string
+    port: int = 22
+```
+
+`main.rcl`:
+
+```rcl
+import "./types.rcl" as types
+
+param server: types.Server
+
+message server.name
+```
+
+`types.rcl` has no steps and no output, so it has no scenario. It can be imported for its types, its templates and its resources. An invocation of it, such as `types` alone on a line, is the error `RCL2103`, at the head.
+
+## 13.10. Name resolution
+
+The parser reads the head of an invocation before it knows what the head names. The check resolves the head by its first name:
+
+| Head | Names |
+|---|---|
+| `exec` | An operation (section 12.1) |
+| `retention` | The scenario of an imported module (section 13.3) |
+| `remote.exec` | An operation that works through a session (chapter 25) |
+| `apt.repository` | An operation or a module that an imported package provides |
+
+If the first name is a session, the rest of the head names an operation of the type of the session, of an interface that the type implements, or a command whose receiver is that type or interface (section 25.8).
+
+One name of a file has one of these meanings. An alias belongs to the value name space (section 28.8): an alias and a parameter, a value or a session with the same name are the error `RCL2006`, at the second declaration. An alias with the name of an operation, or with the first part of one, such as `sh` or `fs`, is `RCL2006`, at the alias, or at the path of an import without `as`. A word of `RootWord` is never the first name of a head (section 33.12).
+
+Resolution never depends on the order of the declarations, on the number of arguments or on their types.
+
+## 13.11. Invocations and function calls
+
+An invocation and a function call have different syntax. A module is invoked as a step, and a function is called in an expression:
+
+```rcl
+import "./retention.rcl" as retention
+
+param directory: string
+
+retention directory
+
+message trim(directory)
+```
+
+- The head of an invocation is separated from its primary argument by at least one space (section 33.14, rule 6). `retention(directory)` as a step is the error `RCL1101`, at the parenthesis. `retention (directory)` is an invocation whose primary argument stands in parentheses.
+- A module cannot be invoked in an expression. `retention(directory)` in an expression is a call of a function with that name: `RCL2003`, at the name (section 8.6).
+
+## 13.12. Policies of a module invocation
+
+```rcl
+import "./retention.rcl" as retention
+
+param directory: string
+
+retention directory:
+    policy:
+        timeout: 5m
+        allowFail: true
+```
+
+A module invocation can have the policies `timeout` and `allowFail` ([execution.md](execution.md), section 3.1). They hold for the invocation as a whole: `timeout` gives all steps of the module one deadline, and `allowFail` lets the caller go on after a failure inside the module. They do not change the policies of the steps inside. Another policy is the error `RCL2105`, at the name of the policy.
+
+The engine never runs a module again. Only the operations inside it have tries.
+
+## 13.13. What a module exports
+
+Through its alias, an importing file can use these parts of a module.
+
+| Export | Written as | Used |
+|---|---|---|
+| A declared type | `x.Server`, `x.Page[int]` | Where a type stands |
+| A generated type | `x.Args`, `x.Params`, `x.Output` | Where a type stands |
+| A template | `render(x.greeting, name: "Ada")` | As the first argument of `render`, and in the `template` field of a test |
+| The scenario | `x "/opt/releases"` | As an invocation |
+
+Nothing else is exported: no parameter, value, result, resource, handler, session or secret, and no alias that the module declares. `a.b.Server` does not reach a module `b` that `a` imports. It is the error `RCL2005`, at `b`.
+
+Every declaration of these kinds at the top of a file is exported. There are no private declarations.
+
+A module can be imported for its declarations alone. An import runs nothing, and an alias that is never used is not an error.
+
+Inside a module, its generated types `Args` and `Params` have these names. A module cannot declare a type with the name `Args`, `Params` or `Output` (`RCL2006`).
+
+- `Args` and `Params` can be used inside their module like other types. A use that makes a type contain itself, such as `param a: Args`, is the cycle of section 4.5: `RCL2008`, at the name of the first declaration in the source that is part of the cycle.
+- `Output` cannot be used inside its own module, because its type is known only after the last step. The name there is the error `RCL2009`. Other modules write `x.Output`.
+- `Output` exists only if the module declares an output. Without one, `x.Output` is the error `RCL2005`.
+
+The alias of a module is not a value. An alias where a value is needed, as in `message retention`, is the error `RCL2009`, at the alias.
+
+The fields of `Args` and `Params` have the order in which the parameters are declared. A parameter with a default is an optional field of `Args`.
+
+## 13.14. The result of a module invocation
+
+The result of a module invocation is a record with the common fields of [operations.md](operations.md), section 1.1, and no others.
+
+| Field | Value |
+|---|---|
+| `status` | `"success"` if every step of the module succeeded or was skipped, and its output could be evaluated. `"skipped"` if the guard of the invocation was false. `"failed"` otherwise |
+| `outcome` | `"completed"` after a success. After a failure: `"notStarted"` if no operation in the module has another outcome than `"notStarted"`, `"unknown"` if the operation that failed has this outcome, `"completed"` otherwise |
+| `changed` | The aggregate of section 16.3 over all operations that ran in the module, also in the modules that it invokes |
+| `attempts` | 1 if the module was entered, 0 otherwise |
+| `error` | The error of the step that failed, unchanged; null otherwise |
+| `output` | The output of the module. The field exists only if the module declares an output, or the invocation does |
+
+A module whose only step is an `exec` of a program that is not found therefore has the outcome `"notStarted"`: nothing happened on any machine. A module that fails before its first operation, or whose arguments cannot be bound, has it too.
+
+A module is entered when the guard of the invocation is true and its arguments are bound. The steps of an invocation happen in this order:
+
+1. The guard, the title and the policies are evaluated, in the scope of the caller.
+2. The arguments are evaluated in the order of the source, then the source of `forward`, in the scope of the caller.
+3. The defaults of the parameters that are not bound are evaluated in the scope of the module: in the order of their declaration, each after the parameters that it reads.
+4. The steps of the module run. The first failure ends the module.
+5. The output of the module is evaluated, in the scope of the module.
+6. `output` or `outputs` of the invocation is evaluated, in the scope of the caller.
+
+| What fails | Result | Position of the error |
+|---|---|---|
+| The guard, the title, a policy or an argument | `failed`, `notStarted`, 0 attempts | The expression, in the file of the caller |
+| A default | `failed`, `notStarted`, 0 attempts | The expression of the default, in the file of the module |
+| A step of the module | `failed`, with the outcome of the table above | The place of that failure, in the file of the module |
+| The output of the module, or of the invocation | `failed`, `completed` | The expression, in the file where it stands |
+
+A failure inside a module is a failure of the invocation. Without a policy that says otherwise, it ends the run of the caller too. `fail` in a module fails the invocation with `RCL5001` and its text.
+
+The error of a run names the file and the position where the failure happened. It also lists the invocations that led there, from the innermost to the entry file ([events.md](events.md), section 6). The position of an invocation is its first word.
+
+## 13.15. Properties of a module invocation
+
+| Property | Meaning on a module invocation |
+|---|---|
+| `when` | Evaluated first. If it is false, the invocation is skipped: nothing of the module is evaluated, also no default |
+| `title` | Says what the invocation does as a whole (section 12.8). The steps inside the module have their own titles |
+| `as` | Binds the result of section 13.14 in the scope of the caller |
+| `each`, `concurrency`, `maxFailures` | Invoke the module once for every element (chapter 14) |
+| `policy` | `timeout` and `allowFail` (section 13.12) |
+| `notify` | Notifies handlers of the caller (section 27.1) |
+| `on failure`, `always` | The hooks of the invocation (chapter 27) |
+| `output`, `outputs` | Evaluated after the module succeeded. `result` is the result of the invocation, and `result.output` is the output of the module. They replace the output of the result |
+| Arguments, `args`, `forward` | Bound by the rules of sections 12.9 and 18.7 |
+
+A module invocation is a frame of its own in the events of a run. It has a start and an end, and the frames of its steps lie inside it.
 
 ---
 
@@ -3051,9 +3330,88 @@ A document in JSON or YAML is decoded, not matched (section 17.4).
 
 # 18. Forwarding
 
+## 18.1. An isolated invocation
+
+```rcl
+import "./deploy.rcl" as deploy
+
+param release: string
+
+deploy:
+    host: "web01"
+    release: release
+```
+
+A module gets the arguments that its invocation binds, and nothing else. It does not see the parameters, values and results of its caller.
+
+## 18.2. Forwarding the parameters
+
+```rcl
+import "./deploy.rcl" as deploy
+
+param release: string
+param environment: string = "production"
+
+deploy:
+    forward params
+    host: "web01"
+```
+
+`forward params` gives each parameter of the module the parameter of the caller with the same name, after the defaults of the caller. A parameter of the caller that the module does not declare is left out.
+
+## 18.3. Forwarding the arguments
+
+```rcl
+import "./deploy.rcl" as deploy
+
+param release: string
+param environment: string = "production"
+
+deploy:
+    forward args
+    host: "web01"
+```
+
+`forward args` gives only the arguments that the caller got. A parameter that the caller left out is not forwarded, so the module applies its own default.
+
+## 18.4. Selective forwarding
+
+```rcl
+import "./deploy.rcl" as deploy
+
+param release: string
+param environment: string
+param timeout: duration = 2m
+param server: string
+
+deploy:
+    forward params only [
+        release,
+        environment,
+        timeout,
+    ]
+    host: server
+```
+
+`only` forwards just the named fields. `except` leaves the named fields out:
+
+```rcl
+import "./deploy.rcl" as deploy
+
+param release: string
+param timeout: duration = 2m
+param server: string
+
+deploy:
+    forward params except [timeout]
+    host: server
+```
+
+Section 18.7 checks the names of both lists.
+
 ## 18.5. Forwarding a record
 
-In a typed construction, `forward` takes fields from another record. The source is a name or a sequence of names separated by dots. The receiver is the declared record type of the construction (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
+`forward` takes fields from another record: in a typed construction for the fields of its type, and in a module invocation for the parameters of the module. The source is a name or a sequence of names separated by dots. In a typed construction the receiver is the declared record type of the construction (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
 
 ```rcl
 type Input:
@@ -3079,6 +3437,20 @@ output: [web, admin]
 
 With only `host` and `owner` in the input, `web.port` is 80. The explicit binding gives `admin.port` the value 443 for any input.
 
+In a module invocation the source is often a field of a record:
+
+```rcl
+import "./database.rcl" as database
+
+type Settings:
+    database: database.Params
+
+param configuration: Settings
+
+database:
+    forward configuration.database
+```
+
 The source must be a present record of a known type. Another type, including `any`, is the error `RCL2205` at the source. A record that can be missing or null gives `RCL2303` or `RCL2304` there (section 4.10).
 
 - Without a filter, select fields with the same name in both records. Ignore other fields.
@@ -3087,16 +3459,95 @@ The source must be a present record of a known type. Another type, including `an
 
 Check the names of either filter in order. For each name, check the source first. A name missing from the source gives `RCL2205`, even when the receiver also lacks it. For `only`, a name present in the source but missing from the receiver gives `RCL2202`. Both errors point at the name in the filter.
 
+## 18.6. A context as one argument
+
+```rcl
+import "./audit.rcl" as audit
+
+param release: string
+param environment: string
+
+audit:
+    deployment: params
+    event: "started"
+```
+
+`audit.rcl` declares:
+
+```rcl
+type Deployment:
+    release: string
+    environment: string
+
+param deployment: Deployment
+param event: string
+```
+
+`params` is a record of the type `Params` of the caller (section 6.5). As the value of one argument, it is assigned to the type of the parameter by its structure (section 4.10).
+
 ## 18.7. Binding precedence
 
-The order of the directive and the explicit fields has no effect on selection. A second `forward` is the error `RCL1201`, at the second directive.
+The order of the directive and the explicit fields or arguments has no effect on selection. A second `forward` is the error `RCL1201`, at the second directive.
 
-For each field of the receiver:
+The source of a `forward` has one of these types.
 
-1. Use the explicit binding if there is one, even if its value is missing.
-2. Otherwise, use the selected field of the source. Forward the whole value. Do not combine the fields of nested records. The forwarded type must fit the receiving field (section 4.10). Report an incompatible type at the source of `forward`.
+| Source | Type |
+|---|---|
+| `args` | The type `Args` of the forwarding scenario. A parameter with a default is an optional field, so it can be missing |
+| `params` | The type `Params` of the forwarding scenario. Every field is present |
+| A result field such as `x.output`, or another name | Its record type |
+
+For each field of the receiver, or each parameter of the module:
+
+1. Use the explicit binding if there is one, even if its value is missing. In an invocation, the primary argument binds the primary parameter.
+2. Otherwise, use the selected field of the source. Forward the whole value. Do not combine the fields of nested records. The forwarded type must fit the receiving field or parameter (section 4.10). Report an incompatible type at the source of `forward`.
 3. If there is no binding or the selected value is missing, apply the receiving default. An explicit null is a value and blocks the default.
-4. Without a default, an optional field can stay missing. For a required field, no binding gives `RCL2203` at the type. A binding that can be missing gives `RCL2303` at the explicit value or at the source of `forward`.
+4. Without a default, an optional field can stay missing. For a required field, no binding gives `RCL2203` at the type, and for a required parameter at the head of the invocation. A binding that can be missing gives `RCL2303` at the explicit value or at the source of `forward`.
+
+Types are compared by their structure (section 4.10), also between modules. A field is forwarded to a parameter when its type is assignable to the type of the parameter, wherever the two types are declared.
+
+## 18.8. Example
+
+The caller:
+
+```rcl
+param release: string
+param timeout: duration = 2m
+```
+
+The module `deploy`:
+
+```rcl
+primary param release: string
+param timeout: duration = 30s
+```
+
+When the caller gets only `release`:
+
+| Invocation in the caller | `timeout` in the module |
+|---|---|
+| `deploy release` | `30s` |
+| `deploy` with `forward args` | `30s` |
+| `deploy` with `forward params` | `2m` |
+| `deploy` with `forward params` and `timeout: 5m` | `5m` |
+| `deploy release` with `timeout: args.timeout` | `30s` |
+
+In the last row `args.timeout` is missing, so the explicit binding is missing, and the module applies its default.
+
+## 18.9. Embedding the parameters of a module
+
+```rcl
+import "./database.rcl" as database
+
+params:
+    embed database.Params
+    application: string
+
+database:
+    forward args
+```
+
+A parameter block that embeds the type `Params` of a module declares the parameters of that module, with their types, their defaults and their documentation (section 6.2). `forward args` then gives the module what the caller got, and the module applies its own defaults. A value of the type `database.Params`, in contrast, is a record whose defaults were applied already.
 
 ---
 
@@ -3604,7 +4055,7 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, and the predeclared `args`, `params`, `resources` and `result` | In expressions |
+| Values | Parameters, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, and the predeclared `args`, `params`, `resources` and `result` | In expressions. An alias stands as the head of an invocation and as the first part of a qualified name (sections 13.10 and 13.13) |
 | Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream` | Where the grammar has `Type` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
 | Operations | The operations of the contracts | As the head of an invocation |
@@ -3729,7 +4180,7 @@ The syntax stage checks these constraints after the grammar.
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
 | Field of a record type | `?` and a default exclude each other | `RCL1203`, at the name of the field |
 | Call | Positional arguments come before named arguments | `RCL1203`, at the first positional argument after a named one |
-| Typed construction | At most one `forward` | `RCL1201`, at the second |
+| Typed construction, invocation | At most one `forward` | `RCL1201`, at the second |
 | `collect` | Exactly one `each` and one `item`; at most one `when` and one `key` | `RCL1202`, at the word `collect`, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Template | Exactly one body: `text`, `data` or `source` | `RCL1202`, at the name of the template, if it has none; `RCL1203`, at the name of the template, if it has more |
 | Section | Exactly one `text`; at most one `each`, `when` and `separator` | `RCL1202`, at the name of the section, if `text` is missing; `RCL1201`, at the second, for a part that occurs twice |
