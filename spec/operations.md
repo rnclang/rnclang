@@ -4,7 +4,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, the operations `exec`, `sh` and `probe` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
+It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe` and `random.string` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts.
 
 The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own.
 
@@ -127,7 +127,7 @@ No program found is the failure `RCL5102`. A program that was found and cannot b
 
 ## 3.2. Environment, working directory and input
 
-- The process gets the environment of the engine, with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`).
+- The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` ([secrets.md](secrets.md), section 8), and with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`).
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
 - The standard input of the process is the string `stdin`, encoded as UTF-8, and then the end of the input. For `bytes`, the process receives the bytes as they are. Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
 - A process that ends without reading all of its input is not a failure for that reason.
@@ -452,7 +452,7 @@ There is no diff in these cases:
 - The file is removed: `state: "absent"`.
 - The old content is not text.
 - The new content is not text: `bytes` that are not valid UTF-8.
-- The value of `content` is not public, or the operation has `sensitive: true`. The event then says only that the file changes (secrets.md, section 7).
+- The value of `content` is not public, or the operation has `sensitive: true`. The event then says only that the file changes ([secrets.md](secrets.md), section 7).
 
 An engine cannot know whether the old content of a file is a secret. An author who knows it marks the operation with `sensitive: true`.
 
@@ -566,7 +566,7 @@ In a dry run `link` makes one call of `host`, `fs.stat` of the path, and changes
 
 ---
 
-# 5. message, sleep and fail
+# 5. message, sleep, fail, prompt and random.string
 
 | Operation | What it does | Result |
 |---|---|---|
@@ -575,6 +575,86 @@ In a dry run `link` makes one call of `host`, `fs.stat` of the path, and changes
 | `fail` | Fails | `failed`, `completed`, `RCL5001`. The message of the error is the text. `changed` is `false` |
 
 None of them has an output. A `sleep` has no default deadline (`timeout: none`). Its step can give it a deadline. In a dry run `message` reports its text, `fail` fails and `sleep` succeeds without waiting.
+
+## 5.1. prompt and prompt.secret
+
+`prompt` asks a person a question on the terminal of the program and gives the answer as its output, a `string`. `prompt.secret` does the same for a value that must not be shown: what is typed is not shown, and the output is sensitive ([secrets.md](secrets.md), section 3).
+
+```rcl
+prompt "Name of the new site" as site, default: "www"
+
+prompt.secret "Password of the administrator" as password, confirm: true
+```
+
+| Argument | Operation | Type | Without it | Meaning |
+|---|---|---|---|---|
+| `text` | Both | `string` | Required. The primary argument | The question |
+| `default` | Both | `string` | No default | The answer to an empty line, and the output when the program has no terminal |
+| `allowEmpty` | `prompt` | `bool` | `false` | `true`: an empty line is an answer, the empty string |
+| `confirm` | `prompt.secret` | `bool` | `false` | `true`: the question is asked twice, and the two answers must be equal |
+
+1. The terminal is the controlling terminal of the program, from which `sudo` and `ssh` read a password. The standard input and output of the program play no part. A program without one, such as a run from CI or from a service, has no terminal.
+2. The operation writes `text` to the terminal and reads one line. The answer is the line without its line end: a line feed, or a carriage return and a line feed. Bytes that are not valid UTF-8 are replaced by U+FFFD by the rule of [values.md](values.md), section 2.6.
+3. An empty line gives `default` if it is given. Otherwise `prompt` with `allowEmpty: true` gives the empty string, and in every other case the question is asked again.
+4. With `confirm: true`, `prompt.secret` asks a second time. If the second answer differs from the first, it says so and asks both again.
+5. Without a terminal, the output is `default`, and nothing is asked. Without a terminal and without `default`, the operation fails with `RCL5009` before it starts.
+6. When steps run at the same time, their questions do not mix: the engine asks one after the other.
+7. `changed` is `false`. A dry run performs both operations: it asks the question.
+8. A prompt waits for a person, so it has no default deadline (`timeout: none`). Its step can give it one with the policy `timeout` ([execution.md](execution.md), section 3.5). A deadline that passes ends the wait with `RCL5003`, and a cancellation with `RCL5004`.
+
+`default` of `prompt.secret` accepts a sensitive value. `text`, and `default` of `prompt`, are public.
+
+| The program | Result |
+|---|---|
+| Has a terminal, and the person answers | `success`. The output is the answer |
+| Has no terminal, and `default` is given | `success`. The output is `default` |
+| Has no terminal, and `default` is not given | `failed`, `notStarted`, `RCL5009` |
+
+## 5.2. random.string
+
+`random.string` makes a string of random characters, such as a password. Its output is sensitive (secrets.md, section 3). It is an operation and not a function, because its result differs from run to run, and a function is pure.
+
+```rcl
+random.string 24 as token
+
+random.string 32 as dbPassword, path: "/etc/app/db.password"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `length` | `int` | Required. The primary argument | The number of characters, from 1 to 4096 (`RCL4005`) |
+| `alphabet` | `string` | The letters `A` to `Z` and `a` to `z`, and the digits `0` to `9` | The characters to choose from |
+| `path` | `string` | The value is not kept | A file on the target that keeps the value from run to run |
+| `owner`, `group`, `mode` | As for `file` | Rule 3 below | The owner, the group and the mode of a new file at `path` |
+
+- Each character is chosen on its own, with the same chance for every character of `alphabet`, from a source of randomness that is fit for keys, such as that of the operating system. A character is a Unicode scalar value.
+- `alphabet` holds at least one character, and no character twice (`RCL4005`).
+- Without `path` the operation uses no machine, and `changed` is `false`. A dry run makes no value: the output is unknown.
+- `owner`, `group` or `mode` without `path` is the error `RCL4005`, at the operation, before it starts.
+
+**With path.** A value that must be the same in every run is kept in a file on the target:
+
+1. If the path names a file, its content without one line feed at its end is the value, and `changed` is `false`. `length` and `alphabet` are not used. The file is not changed: its owner, group and mode stay as they are.
+2. If nothing has the path, the operation makes a value and writes it with one line feed after it. `changed` is `true`.
+3. A new file belongs to the user of the session, has the group that `file` gives a new file, and has the mode `0o600`. `owner`, `group` and `mode` change that by the rules of `file` (section 4.2).
+4. The file is written whole. The value goes into a new file in the directory of the path, which only the user of the session can read and write. That file gets its owner, its group and its mode, is flushed to permanent storage, and is then linked to the path as a hard link. The system makes the link only if nothing has the path. Then the new file is removed under its own name.
+5. So no run leaves an empty or a partial file, and two runs agree on one value: if the link fails because another run made the file first, the operation reads the value of that file as rule 1 says.
+6. The file is created in one step and never replaced.
+
+| The path | Result |
+|---|---|
+| Not given | `success`, `changed: false` |
+| Names a file with a value | `success`, `changed: false` |
+| Names nothing | `success`, `changed: true` |
+| Names a file that is empty, or that holds only a line feed | `RCL5204`. The message names the path |
+| Is in a directory that does not exist | `RCL5201` |
+| Names a directory or another kind of entry | `RCL5203` |
+| Names a file whose content is not valid UTF-8 | `RCL5205` |
+
+Every failure comes before the link. After a failure the path is as it was, and no new file is left.
+
+A dry run reads a file that exists, and its output is the value. For a path where nothing is, it writes nothing: the step is planned, and the output is unknown.
+
 
 ---
 
@@ -612,6 +692,7 @@ An operation whose own work succeeded still fails if its `output` cannot be eval
 | `RCL5005` | ConditionFailed | `failedWhen` was true after the operation did its work (execution.md, section 3.3) | `completed` |
 | `RCL5006` | OperationFailed | The machine failed in a way that has no code of its own | `unknown`, unless the machine knows that nothing started |
 | `RCL5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |
+| `RCL5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |
 | `RCL5101` | UnacceptedExitCode | A process ended with a code that is not in `okCodes` | `completed` |
 | `RCL5102` | ProgramNotFound | No program has the name or the path of `cmd` | `notStarted` |
 | `RCL5103` | StartFailed | The program or its working directory cannot be used | `notStarted` |
@@ -619,7 +700,7 @@ An operation whose own work succeeded still fails if its `output` cannot be eval
 | `RCL5201` | FileNotFound | The path, or a directory on the way to it, does not exist | `completed` |
 | `RCL5202` | PermissionDenied | The system does not allow the operation on this path | `completed` |
 | `RCL5203` | WrongFileKind | The path names a directory where a file is needed, a file where a directory is needed, or another kind of entry | `completed` |
-| `RCL5204` | FileError | Any other failure of the file system | `completed` |
+| `RCL5204` | FileError | Any other failure of the file system, and a file of `random.string` without a value (section 5.2) | `completed` |
 | `RCL5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |
 | `RCL5206` | ValidationFailed | The command of `validate` failed, and the target is as it was (section 4.2) | `completed` |
 

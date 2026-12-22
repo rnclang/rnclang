@@ -7,5 +7,6 @@ name: darwin
 contracts:
   core:
     sessions: [local]
-    operations: [message, sleep, fail, exec, sh, probe, fs.read, file, fs.stat, fs.list, fs.bytes,
-                 directory, link]
+    operations: [message, sleep, fail, prompt, prompt.secret, exec, sh, probe,
+                 fs.read, file, fs.stat, fs.list, fs.bytes, directory, link,
+                 random.string]

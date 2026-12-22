@@ -512,6 +512,20 @@ def edit_diagnostics(text, read):
         "    run; the file did not take the place of the target\n"
         "  at: the operation\n",
     )
+    # A prompt without a terminal (design/spec-review.md, section 5.4).
+    text = replace(
+        text,
+        "    memory\n"
+        "  at: the operation\n",
+        "    memory\n"
+        "  at: the operation\n"
+        "\n"
+        "GDX5009:\n"
+        "  name: NoTerminal\n"
+        "  title: >-\n"
+        "    A prompt found no terminal to ask on, and has no default\n"
+        "  at: the operation\n",
+    )
     text += (
         "\n"
         "# ---------------------------------------------------------------------------\n"
@@ -877,6 +891,90 @@ def files(text):
     return FILES_INTRO + read + write + stat + listing + dry + FS_BYTES + DIRECTORY + LINK_OPERATION
 
 
+# The operations for a person and for random values (design/spec-review.md,
+# sections 5.4 and 5.7).
+PROMPTS = """\
+## 5.1. prompt and prompt.secret
+
+`prompt` asks a person a question on the terminal of the program and gives the answer as its output, a `string`. `prompt.secret` does the same for a value that must not be shown: what is typed is not shown, and the output is sensitive ([secrets.md](secrets.md), section 3).
+
+```gdx
+prompt "Name of the new site" as site, default: "www"
+
+prompt.secret "Password of the administrator" as password, confirm: true
+```
+
+| Argument | Operation | Type | Without it | Meaning |
+|---|---|---|---|---|
+| `text` | Both | `string` | Required. The primary argument | The question |
+| `default` | Both | `string` | No default | The answer to an empty line, and the output when the program has no terminal |
+| `allowEmpty` | `prompt` | `bool` | `false` | `true`: an empty line is an answer, the empty string |
+| `confirm` | `prompt.secret` | `bool` | `false` | `true`: the question is asked twice, and the two answers must be equal |
+
+1. The terminal is the controlling terminal of the program, from which `sudo` and `ssh` read a password. The standard input and output of the program play no part. A program without one, such as a run from CI or from a service, has no terminal.
+2. The operation writes `text` to the terminal and reads one line. The answer is the line without its line end: a line feed, or a carriage return and a line feed. Bytes that are not valid UTF-8 are replaced by U+FFFD by the rule of [portability.md](portability.md), section 2.6.
+3. An empty line gives `default` if it is given. Otherwise `prompt` with `allowEmpty: true` gives the empty string, and in every other case the question is asked again.
+4. With `confirm: true`, `prompt.secret` asks a second time. If the second answer differs from the first, it says so and asks both again.
+5. Without a terminal, the output is `default`, and nothing is asked. Without a terminal and without `default`, the operation fails with `GDX5009` before it starts.
+6. When steps run at the same time, their questions do not mix: the engine asks one after the other.
+7. `changed` is `false`. A dry run performs both operations: it asks the question.
+8. A prompt waits for a person, so it has no default deadline (`timeout: none`). Its step can give it one with the policy `timeout` ([execution.md](execution.md), section 3.5). A deadline that passes ends the wait with `GDX5003`, and a cancellation with `GDX5004`.
+
+`default` of `prompt.secret` accepts a sensitive value. `text`, and `default` of `prompt`, are public.
+
+| The program | Result |
+|---|---|
+| Has a terminal, and the person answers | `success`. The output is the answer |
+| Has no terminal, and `default` is given | `success`. The output is `default` |
+| Has no terminal, and `default` is not given | `failed`, `notStarted`, `GDX5009` |
+
+## 5.2. random.string
+
+`random.string` makes a string of random characters, such as a password. Its output is sensitive (secrets.md, section 3). It is an operation and not a function, because its result differs from run to run, and a function is pure.
+
+```gdx
+random.string 24 as token
+
+random.string 32 as dbPassword, path: "/etc/app/db.password"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `length` | `int` | Required. The primary argument | The number of characters, from 1 to 4096 (`GDX4005`) |
+| `alphabet` | `string` | The letters `A` to `Z` and `a` to `z`, and the digits `0` to `9` | The characters to choose from |
+| `path` | `string` | The value is not kept | A file on the target that keeps the value from run to run |
+| `owner`, `group`, `mode` | As for `file` | Rule 3 below | The owner, the group and the mode of a new file at `path` |
+
+- Each character is chosen on its own, with the same chance for every character of `alphabet`, from a source of randomness that is fit for keys, such as that of the operating system. A character is a Unicode scalar value.
+- `alphabet` holds at least one character, and no character twice (`GDX4005`).
+- Without `path` the operation uses no machine, and `changed` is `false`. A dry run makes no value: the output is unknown.
+- `owner`, `group` or `mode` without `path` is the error `GDX4005`, at the operation, before it starts.
+
+**With path.** A value that must be the same in every run is kept in a file on the target:
+
+1. If the path names a file, its content without one line feed at its end is the value, and `changed` is `false`. `length` and `alphabet` are not used. The file is not changed: its owner, group and mode stay as they are.
+2. If nothing has the path, the operation makes a value and writes it with one line feed after it. `changed` is `true`.
+3. A new file belongs to the user of the session, has the group that `file` gives a new file, and has the mode `0o600`. `owner`, `group` and `mode` change that by the rules of `file` (section 4.2).
+4. The file is written whole. The value goes into a new file in the directory of the path, which only the user of the session can read and write. That file gets its owner, its group and its mode, is flushed to permanent storage, and is then linked to the path as a hard link. The system makes the link only if nothing has the path. Then the new file is removed under its own name.
+5. So no run leaves an empty or a partial file, and two runs agree on one value: if the link fails because another run made the file first, the operation reads the value of that file as rule 1 says.
+6. The file is created in one step and never replaced.
+
+| The path | Result |
+|---|---|
+| Not given | `success`, `changed: false` |
+| Names a file with a value | `success`, `changed: false` |
+| Names nothing | `success`, `changed: true` |
+| Names a file that is empty, or that holds only a line feed | `GDX5204`. The message names the path |
+| Is in a directory that does not exist | `GDX5201` |
+| Names a directory or another kind of entry | `GDX5203` |
+| Names a file whose content is not valid UTF-8 | `GDX5205` |
+
+Every failure comes before the link. After a failure the path is as it was, and no new file is left.
+
+A dry run reads a file that exists, and its output is the value. For a path where nothing is, it writes nothing: the step is planned, and the output is unknown.
+"""
+
+
 def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
@@ -889,8 +987,9 @@ def edit_operations(text, read):
     intro = between(text, "It defines what the primitive operations do", "\n\nThe rules for `host`")
     text = replace(text, intro,
                    "It defines what the operations do, what their results hold and how they fail. "
-                   "This part covers `message`, `sleep`, `fail`, the operations "
-                   "`exec`, `sh` and `probe` of the interface `host`, and its operations "
+                   "This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, "
+                   "the operations `exec`, `sh`, `probe` and `random.string` of the interface "
+                   "`host`, and its operations "
                    "on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, "
                    "`directory` and `link`. "
                    "[contracts/core.yaml](contracts/core.yaml) holds their contracts.")
@@ -924,6 +1023,10 @@ def edit_operations(text, read):
                    "fails with `GDX5101` unless the author accepts it. Only `probe` accepts "
                    "every exit code by default and supplies the field `ok` (section 3.8).")
     text = replace(text, "is `stdin`, encoded as UTF-8", "is the string `stdin`, encoded as UTF-8")
+    text = replace(text, "The process gets the environment of the engine, with the entries of `env` added.",
+                   "The process gets the environment of the engine without the variables "
+                   "`RUNCIL_SECRET_…` ([secrets.md](secrets.md), section 8), and with the "
+                   "entries of `env` added.")
     text = replace(text, "as events (README.md)", "as `output` events, when the tool is asked for them "
                    "([events.md](events.md), section 3)")
     text = replace(text, "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr` |",
@@ -976,12 +1079,19 @@ def edit_operations(text, read):
     text = replace(text, "None of them has an output.",
                    "None of them has an output. A `sleep` has no default deadline "
                    "(`timeout: none`). Its step can give it a deadline. In a dry run "
-                   "`message` reports its text, `fail` fails and `sleep` succeeds without waiting.")
+                   "`message` reports its text, `fail` fails and `sleep` succeeds without waiting.\n\n"
+                   + PROMPTS)
+    text = replace(text, "# 5. message, sleep and fail\n",
+                   "# 5. message, sleep, fail, prompt and random.string\n")
 
     # 7. State operations come in a later part.
     text = text[:text.index("\n---\n\n# 8. facts")] + "\n"
     text = replace(text, between(text, "| `GDX5007` |", "\n") + "\n",
-                   "| `GDX5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |\n")
+                   "| `GDX5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |\n"
+                   "| `GDX5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |\n")
+    text = replace(text, "| `GDX5204` | FileError | Any other failure of the file system | `completed` |",
+                   "| `GDX5204` | FileError | Any other failure of the file system, and a file of "
+                   "`random.string` without a value (section 5.2) | `completed` |")
     text = replace(text, "| `GDX5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |\n",
                    "| `GDX5205` | NotText | The content of a file, or a file name, is not valid UTF-8 | `completed` |\n"
                    "| `GDX5206` | ValidationFailed | The command of `validate` failed, and the target is as it was (section 4.2) | `completed` |\n")
@@ -1366,19 +1476,13 @@ def note_cases(text, notes):
 
 # The cases that need a construct of a later part of gdx.md (language.md,
 # section 1, scope). The sections are those of gdx.md, which language.md keeps.
-LATER_SENSITIVE = "Needs sensitive, a later part (section 24.3)."
 LATER_SESSIONS = "Needs sessions, a later part (chapter 25)."
 LATER_SYNTAX = {
     "accepted.yaml": {
         "session without settings": LATER_SESSIONS,
-        "sensitive results": LATER_SENSITIVE,
     },
     "errors.yaml": {
         "session without a type": LATER_SESSIONS,
-        "sensitive given twice": LATER_SENSITIVE,
-        "sensitive with a block": LATER_SENSITIVE,
-        "sensitive with a text block": LATER_SENSITIVE,
-        "sensitive on a group": LATER_SENSITIVE,
     },
 }
 
@@ -1399,7 +1503,7 @@ def edit_syntax_accepted(text, read):
                    "      values:\n          a:\n              match: 1\n          b: x.match\n")
     # Include, embedding and slots are not part of Runcil (design/spec-review.md,
     # section 5.3). The cases keep their other invocations.
-    text = cut(text, "\n      include \"./b.gdx\":\n", "  # " + LATER_SENSITIVE + "\n  - name: sensitive results\n")
+    text = cut(text, "\n      include \"./b.gdx\":\n", "  - name: sensitive results\n")
     text = cut(text, "\n      include \"c.gdx\":\n", "  - name: sensitive as an ordinary argument\n")
     # A step has a title, not a description (language.md, section 12.8).
     text = replace(text, "  - name: description of an operation\n    source: |\n      a:\n"
@@ -1598,10 +1702,11 @@ requests to `W`. With the variable, the program works on no real machine:
   stream through `fs.open` is a request `call`.
 - Every time that passes in the run is a request `sleep`.
 - The value of every secret comes from a request `secret`.
+- Every line that a prompt reads is a request `terminal`.
 
-`message`, `sleep` and `fail` are performed by the program itself, as in
-every run. `local` is the machine of the program. It needs no `open` and no
-`close`.
+`message`, `sleep`, `fail`, and `random.string` without `path`, are performed
+by the program itself, as in every run. `local` is the machine of the
+program. It needs no `open` and no `close`.
 
 A message is one JSON object on one line, in UTF-8, followed by a line feed.
 Values are in the notation of values.md, section 16. A request has the key
@@ -1616,6 +1721,7 @@ request has one answer.
 | `close` | `machine` | An empty object |
 | `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
 | `secret` | `name` | `value`, the value from `secrets` of the case, or `{"$missing": true}` if the case gives none |
+| `terminal` | `secret`, `true` for `prompt.secret` | `line`, the next line of `terminal` of the case; or `none` with the value `true` if the case has no `terminal`. A request after the last line fails the case |
 
 The harness answers a `call` with the entry of `world` that the rules of the
 run stage choose, and an `open` by the description of the machine
@@ -1829,10 +1935,24 @@ def edit_conformance_readme(text, read):
     run = rebase(run, "spec/README.md", "spec/conformance/README.md")
     # The operations on files of operations.md, section 4.
     run = replace(run, "`exec`, `readfile`, `writefile`, `fs.stat` or `fs.list`;",
-                  "`exec`, `readfile`, `fs.bytes`, `writefile`, `directory`, `link`, `fs.stat` or `fs.list`;")
+                  "`exec`, `readfile`, `fs.bytes`, `writefile`, `directory`, `link`, `fs.stat`, "
+                  "`fs.list`, or `random.string` with `path`;")
     run = replace(run, "`output` for `readfile`, `fs.stat` and `fs.list`; `changed` for `writefile`;",
                   "`output` for `readfile`, `fs.bytes`, `fs.stat` and `fs.list`; `changed` for "
-                  "`writefile`, `directory` and `link`;")
+                  "`writefile`, `directory` and `link`; `output` and `changed` for `random.string`;")
+    # The prompts and random.string without path are performed by the engine
+    # (operations.md, section 5). The output of the entry scenario is a
+    # public sink (secrets.md, section 4).
+    run = replace(run, "- `message`, `sleep` and `fail` are performed by the engine and have no entry in "
+                  "`world`. `sleep` does not wait in a test.",
+                  "- `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, and `random.string` without "
+                  "`path`, are performed by the engine and have no entry in `world`. `sleep` does not "
+                  "wait in a test. A prompt reads the next line of `terminal`. A case that gives too "
+                  "few lines fails.")
+    run = replace(run, "- `calls` lists every operation that started, also `message`, `sleep` and `fail`.",
+                  "- `calls` lists every operation that started, also those that the engine performs.")
+    run = replace(run, "In `calls` and in `output`, a value that is not public is `{$redacted: true}`.",
+                  "In `calls`, a value that is not public is `{$redacted: true}`.")
     run = replace(run, "| `name`, `source`, `files`, `args` | As above |",
                   "| `name`, `source`, `files`, `args`, `target` | As above |")
     run = replace(run, "A command line is the list of its words.",
@@ -1849,7 +1969,9 @@ def edit_conformance_readme(text, read):
                   "| `cancelAt` | The time on the clock of the case at which the run is canceled |\n"
                   "| `options` | Options of the program for the run, a list of strings, such as "
                   "`--run-handlers` (command-line.md) |\n"
-                  "| `events` | Events that the run must report, in their order. See below |\n")
+                  "| `events` | Events that the run must report, in their order. See below |\n"
+                  "| `terminal` | The lines that a person types on the terminal of the program, in "
+                  "their order. Without it, the program has no terminal (operations.md, section 5.1) |\n")
     run = replace(run, "The steps of a hook are entries like all others.\n",
                   "The steps of a hook are entries like all others.\n\n"
                   "An entry of `events` is an event of the run, as `--events json` writes it "
@@ -1876,6 +1998,11 @@ def edit_conformance_readme(text, read):
                    "as `http.get`, as an operation of `host` is.\n")
     text = replace(text, "It is a stream as the README of the specification says for every\nstream:",
                    "It is a stream as the rules above say for every\nstream:")
+    text = replace(text, "has `changed` as `true`, `false`, or null if only the content of the URL can\ntell.\n",
+                   "has `changed` as `true`, `false`, or null if only the content of the URL can\ntell. "
+                   "`random.string` with `path` has `dryRun: true` among its `args` too.\nIts `result` "
+                   "has `output` and `changed: false` for a file that exists, and\nonly `changed: true` "
+                   "for a path where nothing is (operations.md, section 5.2).\n")
     # "read" is not part of Runcil (design/spec-review.md, section 5.2).
     text = cut(text, "`read` has no machine.", "The engine under test judges")
 
@@ -1902,6 +2029,114 @@ def edit_conformance_readme(text, read):
     # A step has a title, not a description (language.md, section 12.8).
     text = replace(text, "`machine` for an operation of `host`, and `description` if the case compares it.",
                    "`machine` for an operation of `host`, and `title` if the case compares it.")
+    return text
+
+
+def edit_secrets(text, read):
+    """Sensitive values in the words of Runcil: no providers and no program
+    that embeds the engine, the file descriptor as a source, and the output
+    of a process that got a secret (design/spec-review.md, section 5.7)."""
+    text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
+                   "It belongs to [gdx.md](gdx.md), language version 1.")
+
+    # 1. The types of language.md, section 4.9. A tool and a built program
+    # get secrets in the same way.
+    text = replace(text, "- `T` is `string`, `bytes`, or a scalar type of an extension, such as "
+                   "`ssh.identity`. Another type",
+                   "- `T` is `string` or `bytes`. Another type")
+    text = replace(text,
+                   "| The entry scenario, run by a command-line tool | A provider (section 7) |\n"
+                   "| The entry scenario, run by a program | The program |\n",
+                   "| The entry scenario | The sources of section 8 |\n")
+
+    # 2. The record run is public (language.md, section 6.4).
+    text = replace(text, "| The name of a parameter; `args`, `params`; a static resource | Public |",
+                   "| The name of a parameter; `args`, `params`, `run`; a static resource | Public |")
+
+    # 3. The output of a process that got a value that is not public.
+    text = replace(text, "if the contract gives it the level of an argument whose value is not public "
+                   "(gdx.md, section 30.12), or if",
+                   "if the contract gives it the level of an argument whose value is not public "
+                   "([contracts/README.md](contracts/README.md)), or if")
+    text = replace(text, "| `output` | Sensitive if `output` or `outputs` of the invocation",
+                   "| `stdout`, `stderr` and `text` of `exec`, `sh` and `probe` | As every result field "
+                   "of the contract. They are also sensitive if the process got a value that is not "
+                   "public: in `env`, in `stdin`, or in its command or its script through `expose`. "
+                   "`sensitive: false` makes them public again |\n"
+                   "| `output` | Sensitive if `output` or `outputs` of the invocation")
+    text = replace(text, "and the fields that it names if it is a list. `false` covers nothing.",
+                   "and the fields that it names if it is a list. `false` covers nothing. On a "
+                   "process it says that the output holds no secret: `stdout`, `stderr` and `text` "
+                   "are then public, even if the process got a value that is not public. A field "
+                   "that the contract marks stays sensitive.")
+    text = replace(text, "The author marks the results that carry a secret. A program that prints a "
+                   "secret that it received makes its output sensitive in fact, and only the author "
+                   "knows that.",
+                   "A program that got a secret can print it, so its output is sensitive by default. "
+                   "A program can also print a secret that it did not get from the scenario, for "
+                   "example one that it read from a file. Only the author knows that, and marks "
+                   "such results.\n\n"
+                   "A failure of a process whose output is not public still reports its code, its "
+                   "position, its machine and its exit code. Its message quotes no output.")
+
+    # 4. The class of an argument is in the contract; a step has a title; a
+    # tool and a program print the output of the entry scenario.
+    text = replace(text, "| The class that the contract gives it with `sensitive` (gdx.md, section 30.12). "
+                   "Without one: public |",
+                   "| The class that the contract gives it with `sensitive` "
+                   "([contracts/README.md](contracts/README.md)). Without one: public |")
+    text = replace(text, "| `description`; the name of a group; every policy; `concurrency`; `maxFailures` | Public |",
+                   "| `title`; every policy; `concurrency`; `maxFailures` | Public |")
+    text = replace(text, "| `output` and `outputs` of the entry scenario, if a command-line tool runs it | Public |",
+                   "| `output` and `outputs` of the entry scenario, which a tool and a program print | Public |")
+
+    # 7. No resumed run; the record of runs and the output of the scenario.
+    text = replace(text, "| The record of a run (command-line.md, \"History\") | A value that is not public is "
+                   "redacted, in the arguments and in the results. A resumed run does not get such a "
+                   "value back (resume.md, section 7.2) |",
+                   "| The record of a run | A value that is not public is redacted, in the arguments "
+                   "and in the results |")
+    text = replace(text, "| The output of the scenario | A sensitive output is given to a program as it is. "
+                   "A command-line tool does not accept one (section 4) |",
+                   "| The output of the scenario | It is never sensitive (section 4) |")
+
+    # 8. The options of a tool and of a program, the file descriptor, and no
+    # variable of a secret in a process.
+    text = replace(text, "# 8. Where a command-line tool gets secrets",
+                   "# 8. Where a tool gets secrets")
+    text = replace(text, "For every secret of the entry scenario, a tool uses the first source that applies.",
+                   "For every secret of the entry scenario, `runcil run` and a built program use the "
+                   "first source that applies.")
+    text = replace(text, "1. An option of the command line: `--secret-env name=VARIABLE` or "
+                   "`--secret-file name=path`.",
+                   "1. An option of the command line: `--secret-env name=VARIABLE`, "
+                   "`--secret-file name=path` or `--secret-fd name=N`.")
+    text = replace(text, "2. The entry for the name under `secrets` in `godexer.yaml`, the manifest of the project.",
+                   "2. The entry for the name under `secrets` in `godexer.yaml`, the manifest of the "
+                   "project. A built program has no project and skips this source.")
+    text = replace(text, "| `command` | The standard output of the program,",
+                   "| `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` "
+                   "until the end. A descriptor that is not open is an error |\n"
+                   "| `command` | The standard output of the program,")
+    text = replace(text, "- For the type `string` and for a scalar type of an extension, the value must be "
+                   "valid UTF-8. From a file and from a command,",
+                   "- For the type `string`, the value must be valid UTF-8. From a file, a file "
+                   "descriptor and a command,")
+    text = replace(text, "- For the type `bytes`, a file and a command give their bytes unchanged.",
+                   "- For the type `bytes`, a file, a file descriptor and a command give their bytes "
+                   "unchanged.")
+    text = replace(text, "- An empty value is a value.\n",
+                   "- An empty value is a value.\n"
+                   "- The variables `GDX_SECRET_…` are not passed on to the processes of the "
+                   "scenario ([operations.md](operations.md), section 3.2).\n")
+
+    # 10. A harness gives the secrets in the place of the sources.
+    text = replace(text, "A harness passes them to the engine as a program would |",
+                   "A harness passes them to the engine in the place of the sources of section 8 |")
+    text = replace(text, "| `output` | `{$redacted: true}` for a sensitive output |\n", "")
+    # Redaction of messages is section 7.
+    text = replace(text, "The message of an `error` never contains a sensitive value (section 5)",
+                   "The message of an `error` never contains a sensitive value (section 7)")
     return text
 
 
@@ -2166,22 +2401,8 @@ LEFT_OUT_CASES = {
     },
 }
 
-LATER_SECRETS = "Needs secrets, a later part (chapter 24)."
 LATER_CASES = {
-    "run/processes.yaml": {
-        "secret in a command line is redacted as a word": LATER_SECRETS,
-        "environment and variables of a script": LATER_SECRETS,
-        "marked secret in a script": LATER_SECRETS,
-    },
-    "check/processes.yaml": {
-        "secret in a command line with expose": LATER_SECRETS,
-        "secret in a command line": LATER_SECRETS,
-        "marked and sensitive insertions in one word": LATER_SECRETS,
-        "script in a block": LATER_SECRETS,
-        "secret in a script with expose, in env and in stdin": LATER_SECRETS,
-        "script on a session": LATER_SESSIONS,
-        "secret in a script": LATER_SECRETS,
-    },
+    "check/processes.yaml": {"script on a session": LATER_SESSIONS},
 }
 
 LATER_HEADER = (
@@ -2193,6 +2414,9 @@ LATER_HEADER = (
 # reason, which the comment before it gives.
 CASE_EDITS = {
     "run/execution.yaml": [
+        # run is a predeclared record (language.md, section 6.4).
+        ("              exec [\"install\"] as run\n", "              exec [\"install\"] as done\n", 1),
+        ("                  version: trim(run.stdout)\n", "                  version: trim(done.stdout)\n", 1),
         # The policies backoff, maxDelay, retryOn and recovery are gone
         # (execution.md, section 3.1). The first case keeps its point
         # without retryOn: an output that cannot be evaluated is never tried
@@ -2227,6 +2451,10 @@ CASE_EDITS = {
          "              timeout: null\n    error: {code: GDX2304, at: \"3:18\"}\n", 1),
     ],
     "run/modules.yaml": [
+        # run is a predeclared record (language.md, section 6.4).
+        ("        param run: bool\n", "        param enabled: bool\n", 1),
+        ("            when: run\n", "            when: enabled\n", 1),
+        ("    args: {run: false}\n", "    args: {enabled: false}\n", 1),
         # title replaced the structural property description (language.md,
         # section 12.8).
         ("            description: \"Cleaning\"\n", "            title: \"Cleaning\"\n", 1),
@@ -2281,6 +2509,7 @@ MOVES = [
     ("spec/execution.md", "spec/execution.md", edit_execution),
     ("spec/contracts/functions.yaml", "spec/contracts/functions.yaml", edit_functions),
     ("spec/events.md", "spec/events.md", edit_events),
+    ("spec/secrets.md", "spec/secrets.md", edit_secrets),
     ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
      edit_evaluate(outputs=11, edits=MAP_KEYS_COLLECTIONS)),
     ("spec/conformance/evaluate/documents.yaml", "conformance/evaluate/documents.yaml",

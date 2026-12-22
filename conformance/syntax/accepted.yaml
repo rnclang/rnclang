@@ -101,7 +101,6 @@ cases:
     source: |
       a:
           title: "x $y"
-  # Needs sensitive, a later part (section 24.3).
   - name: sensitive results
     source: |
       exec ["a"] as x:

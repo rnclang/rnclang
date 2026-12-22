@@ -6,15 +6,15 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 27; 28.8; 33; 39; 40; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 24; 27; 28.8; 33; 39; 40; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
 A construct of a later part is not in the grammar of this part, and an implementation of this part rejects it: with `RCL1101` where the grammar of this part does not have it, and with `RCL2104` where this text says so. The conformance cases of this part assert only results that stay true when later parts are added. A case that needs a later part says so in a comment of its file.
 
-Some rules of this part name constructs of later parts, because they hold for them too: packages, sessions, secrets, streams, and operations such as `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
+Some rules of this part name constructs of later parts, because they hold for them too: packages, sessions, streams, and operations such as `package` and `http.check`. A section number in such a rule points to the later part, and an example that uses such a construct shows a scenario of the whole language.
 
 ---
 
@@ -665,14 +665,17 @@ Resolve written types first. Infer the other types in dependency order. A read o
 
 ## 6.4. Arguments and parameters
 
-Every scenario has two predeclared records.
+Every scenario has three predeclared records.
 
 | Name | Holds |
 |---|---|
 | `args` | The arguments that the caller gave, before defaults. A field of a parameter with a default can be missing |
 | `params` | The values of all parameters, after defaults |
+| `run` | `started`, the `datetime` at which the run began, and `id`, a `string` that identifies the run. A module sees the values of the run that invokes it |
 
-Both are immutable. Given these parameters:
+All three are immutable. `run` is the same everywhere in one run, and the record of the run holds both values.
+
+Given these parameters:
 
 ```rcl
 param application: string
@@ -1892,12 +1895,14 @@ The block of an invocation holds arguments and structural properties. A structur
 | `on failure`, `always` | The hooks (section 27.3) |
 | `output`, `outputs` | The published output of the operation (sections 16.5 and 16.6) |
 | `args` | Arguments by their names, also an argument whose name is a structural property (section 12.9) |
+| `sensitive` | The fields of the result that are sensitive (section 24.3) |
+| `using` | The secrets of a module invocation (section 24.4) |
 
-A later part adds `sensitive` and `using`. These words and the words of the table are never names of arguments in the block, on the line, before the invocation or in `defaults` (section 33.12). An argument with such a name is given in `args`.
+The words of the table are never names of arguments in the block, on the line, before the invocation or in `defaults` (section 33.12). An argument with such a name is given in `args`.
 
 Each structural property occurs at most once: in the block, on the line and before the owner together. A second one is the error `RCL1201`, at the second. `output` and `outputs` exclude each other (section 16.6).
 
-`when`, `title`, `each`, `concurrency`, `maxFailures`, `notify` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
+`when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
 
 Every structural property and every argument can also stand before the invocation as a prefix property, with the value that it takes in the block: `@[when]: ready` or `@[policy.timeout]: 30s` (section 39.12).
 
@@ -2248,7 +2253,7 @@ The checker fixes the text of the outer script. A command in that script can sti
 
 An insertion of a script is an exposing sink (section 24.4): a sensitive value needs `expose`. The value reaches the shell privately, as a variable. But a script usually passes an inserted value on as an argument of a program, and there other users of the machine can see it.
 
-An author can pass a sensitive value directly through `env` or `stdin`. The rules of section 24 belong to a later part.
+An author can pass a sensitive value directly through `env` or `stdin`, which needs no mark (section 24.4).
 
 ### Diagnostics of a script
 
@@ -3829,7 +3834,7 @@ A template is closed: its result depends on its arguments and on static resource
 |---|---|
 | A parameter, a value or a section of the template | Visible |
 | `resources` | The resources of the file that declares the template |
-| A parameter, a value, a result, a secret or a session of the scenario; `args`, `params`, `result` | The error `RCL2009`, at the name |
+| A parameter, a value, a result, a secret or a session of the scenario; `args`, `params`, `result`, `run` | The error `RCL2009`, at the name |
 | A type, a function, a template; the alias of an import before one of them | As everywhere in the file |
 
 So a template can give a parameter the name that a parameter of the scenario has.
@@ -3900,6 +3905,174 @@ file "/usr/local/bin/start":
 - A resource is not a constant expression, so nothing that depends on its content is evaluated by the check (section 8.10).
 
 A program that a tool builds from a scenario can contain its resources. A tool never puts the value of a secret into a program as a resource.
+
+---
+
+# 24. Secrets
+
+## 24.1. Declarations
+
+```rcl
+secret registryToken: string
+secret deployKey: bytes
+```
+
+A secret is a value that the scenario needs and that must not become visible. The scenario never holds the value. A tool or a program gets it before the run starts, and a module gets it from its caller.
+
+[secrets.md](secrets.md) defines sensitive values exactly: the type of a secret, the level of every expression, the class of every sink, the position of `RCL2401`, redaction, and the sources from which a tool gets the value of a secret.
+
+## 24.2. Sensitivity propagation
+
+```rcl
+secret registryToken: string
+
+exec "registry-cli push":
+    env:
+        REGISTRY_AUTH: "Bearer $registryToken"
+```
+
+The value of `REGISTRY_AUTH` stays sensitive, because it is computed from a secret.
+
+```rcl
+message "Token: $registryToken"
+```
+
+This operation is the error `RCL2401`, because `message` shows its text.
+
+Sensitivity propagates through expressions, pipeline stages, collections, templates and outputs.
+
+It does not propagate through an operation. The result of an operation is public unless its contract or the property `sensitive` says otherwise. One default differs: the output of a process that got a value that is not public is sensitive (secrets.md, section 3).
+
+## 24.3. Sensitive results
+
+```rcl
+exec "generate-token" as generated:
+    sensitive: ["stdout", "text"]
+
+    output: result.text
+```
+
+The output stays sensitive, because it reads a sensitive field.
+
+An entire operation may be marked sensitive.
+
+```rcl
+exec "generate-credentials" as credentials:
+    sensitive: true
+
+    output: json.decode[DatabaseCredentials](result.stdout)
+```
+
+`sensitive` is a structural property of an invocation of an operation or of a module (section 12.5). It is not an argument of the operation.
+
+- The value is `true`, `false`, or a list of strings that name fields of the result. It must be a constant (`RCL2208`). A value of another type is the error `RCL2301`.
+- `true` marks every field of the result, including `output`.
+- `false` marks nothing. On a process it says that the output holds no secret, so `stdout`, `stderr` and `text` are public even if the process got a secret.
+- A name in the list that is not a field of the result is the error `RCL2002`, at the name.
+- A marked field is sensitive wherever it is read, also through `result`.
+
+```rcl
+secret token: string
+
+exec "registry-cli whoami" as account:
+    env:
+        REGISTRY_TOKEN: token
+    sensitive: false
+
+message "Logged in as $(account.text)"
+```
+
+Without `sensitive: false`, the `message` would be the error `RCL2401`: the process got the token, so its output is sensitive.
+
+An argument of an operation that is named `sensitive` is given in `args` (section 12.9).
+
+## 24.4. Protected sinks
+
+```rcl
+secret registryToken: string
+
+exec "registry-cli login --username deploy --password-stdin":
+    stdin: registryToken
+```
+
+A contract says which arguments accept a sensitive value. The arguments of a process and the text of `message` reject one by default.
+
+Every place that receives a value is a sink of one of three classes.
+
+| Class | A sensitive value is | Examples |
+|---|---|---|
+| Protected | Accepted. The engine uses the value and never shows it | `stdin`, the values of `env`, the `content` of a file, a secret of a module |
+| Exposing | Accepted only when the author marked it with `expose` | The arguments of a process, the insertions of a script |
+| Public | Rejected | `message`, `title`, a path, a parameter of a module |
+
+The contract of an operation gives the class of each argument ([contracts/README.md](contracts/README.md)). An argument without a class is public. A sensitive value in the wrong sink is the error `RCL2401`.
+
+### Secrets in process arguments
+
+Some programs accept a password only as an argument. Other users of the same machine can then read it in the process list. The author accepts this explicitly:
+
+```rcl
+secret registryToken: string
+
+exec "registry-cli login --username deploy --password $(expose(registryToken))":
+    title: "Logging in to the registry"
+```
+
+`expose(value)` returns its argument. It adds a mark for the checker and changes nothing else:
+
+- The value stays sensitive. The engine redacts it in every output, and a public sink rejects it.
+- An exposing sink accepts a sensitive value only if it has the mark.
+- A value that is computed from marked values and public values has the mark: `expose("--password=$registryToken")` and `"--password=$(expose(registryToken))"` are both accepted.
+- A value that is computed from any sensitive value without the mark does not have it.
+- The mark does not pass through `using`, a parameter or an output. A module that receives a secret calls `expose` itself.
+
+Where a program can read the secret from its standard input, from the environment or from a file, that way is safer and needs no mark.
+
+A word of a command line is an argument of a process, and the same rules hold for it (section 12.10). An insertion of a script is an exposing sink too (section 12.11): the value reaches the shell privately, but the script usually passes it on to a program as an argument.
+
+### Environment variables and files
+
+The values of `env` are a protected sink. The names of the variables are public.
+
+A session type passes a sensitive value of `env` privately. It never puts the value into a process argument or into the text of a command line, also not on a remote machine. If it cannot do so, the operation fails before it starts.
+
+The `content` of a file is a protected sink:
+
+- The engine does not show sensitive content in a diff, a plan or an event. It reports only that the content changes.
+- A new file is readable by the user of the session only, until it has its owner, its group and its mode ([operations.md](operations.md), section 4.2).
+- If the content is sensitive and no `mode` is given, a new file gets the mode `0o600`.
+
+### Module boundaries
+
+A parameter of a module is a public sink. A sensitive value reaches a module through a `secret` declaration of the module and `using`:
+
+```rcl
+login:
+    using:
+        token: "Bearer $registryToken"
+```
+
+The output of a module can be sensitive. The caller then holds a sensitive value without a mark.
+
+## 24.5. Lifecycle
+
+All secrets of the entry scenario are obtained before the first step (secrets.md, section 8). If one cannot be obtained, nothing runs. A secret of a module is bound by its caller (`RCL2206`).
+
+A secret that cannot be obtained never becomes a missing value.
+
+## 24.6. Redaction
+
+Sensitive values stay protected in events, errors, the output of processes, the record of runs, dry runs, diffs of files and reports.
+
+A value that is not public is never written in public form.
+
+A sensitive value is redacted as a whole. No part of it is shown, also not the public text around an inserted secret. Each element of a list is redacted on its own, so the other arguments of a process stay readable:
+
+```text
+registry-cli login --username deploy --password [redacted]
+```
+
+The text that stands for a redacted value in a message is not defined. In events and plans a redacted value has a form of its own ([values.md](values.md), section 16).
 
 ---
 
@@ -4061,7 +4234,7 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, and the predeclared `args`, `params`, `resources` and `result` | In expressions. An alias stands as the head of an invocation and as the first part of a qualified name (sections 13.10 and 13.13) |
+| Values | Parameters, secrets, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, and the predeclared `args`, `params`, `resources`, `result` and `run` | In expressions. An alias stands as the head of an invocation and as the first part of a qualified name (sections 13.10 and 13.13) |
 | Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream` | Where the grammar has `Type` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
 | Operations | The operations of the contracts | As the head of an invocation |
@@ -4254,7 +4427,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 ```
 
 - After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
-- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive`. The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive`, `output` without a type, or a dotted key (section 39.4). The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
 - `forward` is written only in a block (section 18.5), so it has one form. On the line, `forward` is the name of an argument and needs a colon: in `deploy, forward params` the error is `RCL1101`, at `params`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
@@ -4286,7 +4459,7 @@ package "nginx", policy.allowFail: true
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 - A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, both segments are literal keys (section 11.2). In the same way `env.PATH: "/bin"` uses the literal key `PATH` without reading a program variable. A dotted key is never a member access. Write `"$(server.name)": v` to compute a key from a field read.
 - A quoted key containing a dot has no dotted form: `"web.http": 80` is one key. The short form for a read (section 11.4) does not change how a key is built.
-- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy`, `outputs` or `args`, and `using` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
+- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy`, `outputs`, `args` or `using`. After another structural property, such as `when`, the dot is the error `RCL1101`.
 - A prefix property can be a dotted key too: `@[policy.timeout]: 30s`. The prefix properties of an owner come before the properties of its line or block, and the rules above hold for all of them together (S13).
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
 
