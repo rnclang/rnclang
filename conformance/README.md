@@ -63,7 +63,9 @@ its own choice.
 `grammar/corpus.json` holds short inputs derived from spec/grammar.ebnf, with
 the results of the reference review (language.md, appendix A): every rule in
 its shortest context, every rule in each place of another rule, and every word
-and spelling of a token. It belongs to the `syntax` stage and is no case file.
+and spelling of a token. Negative inputs leave out one symbol of a rule, or put
+a word that an identifier class excludes in place of the identifier, so their
+text need not be valid. It belongs to the `syntax` stage and is no case file.
 `tools/grammar_corpus.py --write` writes it, and the checks of this repository
 fail when it is not what the grammar gives.
 

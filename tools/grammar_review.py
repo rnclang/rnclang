@@ -1059,11 +1059,38 @@ def check_command_line(grammar_text):
     return errors
 
 
+# The characters that the classes of the scanner leave out (language.md,
+# section 33.13).
+EXCLUDED_CHARACTERS = {"NonNewline": "\r\n", "StringCharacter": '"\\$\r\n', "RawCharacter": "'\r\n"}
+
+
+def expression_ends(source, at, token_grammar):
+    """The ends of an expression of an insertion that starts at at: every
+    end before which the text scans as one line and is an Expr, with the
+    number of its parses, at most two."""
+    ends = {}
+    for end in range(at + 1, len(source) + 1):
+        try:
+            inner = Scanner("", [])
+            inner.scan_line(source[at:end], 0, 1, 1, 0, 0)
+        except ScanError:
+            continue
+        if inner.insertions or inner.brackets:
+            continue
+        chart = Chart(token_grammar, inner.tokens, "Expr")
+        if chart.accepted:
+            ends[end] = min(2, chart.count("Expr", 0, len(inner.tokens)))
+    return ends
+
+
 def character_root_readings(definitions, root, source, token_grammar):
     """Return up to two derivations of a character-layer grammar root.
 
-    Insertions are parsed as one unit whose expression is checked by the
-    token-layer chart. Other input remains characters, including range ends.
+    The expression of an insertion is one unit that the token-layer chart
+    checks. An ID is the longest identifier, as the scanner makes it. In a
+    command line, an insertion is one item and not its characters
+    (section 12.10), so a TextCharacter is never the "$" that starts one.
+    Other input remains characters, including range ends.
     """
     memo = {}
     active = set()
@@ -1095,36 +1122,26 @@ def character_root_readings(definitions, root, source, token_grammar):
                 add(result, at + 1, f"{first!r}…{last!r}")
         elif kind == "name":
             name = node.value
-            if name in ("NonNewline", "StringCharacter", "RawCharacter"):
-                if at < len(source) and source[at] not in "\r\n":
+            if name in EXCLUDED_CHARACTERS:
+                if at < len(source) and source[at] not in EXCLUDED_CHARACTERS[name]:
                     add(result, at + 1, name)
-            elif name in ("Insertion", "FragmentInsertion"):
-                if name == "Insertion" and source.startswith("$$", at):
-                    add(result, at + 2, "escaped dollar")
-                elif name == "Insertion" and source.startswith("$", at):
-                    found = IDENT.match(source, at + 1)
-                    if found:
-                        add(result, found.end(), "named insertion")
-                close = ")" if name == "Insertion" else "]"
-                if source.startswith("$(" if name == "Insertion" else "$[", at):
-                    try:
-                        end = closing(source, at + 2, close)
-                        expr = source[at + 2:end]
-                        inner = Scanner("", [])
-                        inner.scan_line(expr, 0, 1, 1, 0, 0)
-                        tokens, nested = inner.tokens, inner.insertions
-                        chart = Chart(token_grammar, tokens, "Expr")
-                        if not nested and chart.accepted:
-                            for _ in range(min(2, chart.count("Expr", 0, len(tokens)))):
-                                add(result, end + 1, f"{name} Expr")
-                    except ScanError:
-                        pass
             elif name == "Expr":
-                raise ValueError("Expr must be checked inside an insertion unit")
+                for end, count in expression_ends(source, at, token_grammar).items():
+                    for _ in range(count):
+                        add(result, end, "Expr")
+            elif name == "TextCharacter" and source.startswith("$", at) and (
+                    IDENT.match(source, at + 1) or source.startswith("(", at + 1)):
+                pass
             else:
+                found = {}
                 for end, readings in evaluate(definitions[name], at).items():
                     for reading in readings:
-                        add(result, end, f"{name}({reading})")
+                        add(found, end, f"{name}({reading})")
+                if name == "ID" and found:
+                    found = {max(found): found[max(found)]}
+                for end, readings in found.items():
+                    for reading in readings:
+                        add(result, end, reading)
         elif kind == "alt":
             for child in node.children:
                 for end, readings in evaluate(child, at).items():
@@ -1215,6 +1232,12 @@ def check_grammar_roots(grammar_text, grammar, root):
                 if len(readings) != expected:
                     errors.append(f"grammar root {name}: {source!r} has {len(readings)} readings, "
                                   f"expected {expected}: {readings}")
+        # The words of a command line: a blank separates them (section 12.10).
+        for source, expected in entry.get("words", {}).items():
+            readings = character_root_readings(definitions, name, source, grammar)
+            words = len(re.findall(r"\bWord\(", readings[0])) if len(readings) == 1 else None
+            if words != expected:
+                errors.append(f"grammar root {name}: {source!r} has {words} words, expected {expected}: {readings}")
     # Verify every declared range at both inclusive boundaries and just
     # outside them. A recognition-only parser could hide two derivations.
     def ranges(node):

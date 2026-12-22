@@ -79,15 +79,18 @@ python3 tools/port.py --godexer ../godexer --check
   source-space rule, the code of a rejection by the grammar, and implemented
   postparse diagnostics. A position that the review cannot compute carries a
   deferred reason. The marked grammar roots are exercised at their input
-  layers with `tools/grammar_root_cases.json`; root and insertion counts and
+  layers with `tools/grammar_root_cases.json`, which also gives the number
+  of words of some command lines; root and insertion counts and
   gaps appear in CI. It reports deferred postparse checks and positions
   separately. `--verbose` lists the sources that need not parse and do not.
 - `grammar_corpus.py`: derives short inputs from `spec/grammar.ebnf`,
   for the roots `File` and `Expr`: every lowered rule in its shortest
   context, every rule inside each place of every rule, and every word and
-  spelling of a token. It renders each input as text, scans it again, and
-  reviews it with the rules of `grammar_review.py`. It fails on an input
-  with two readings or one that the review rejects, and shows the reduced
+  spelling of a token. The negative inputs leave out one symbol of a rule
+  or put an excluded word in place of an identifier. It renders each input
+  as text, scans it again, and reviews it with the rules of
+  `grammar_review.py`. It fails on a derived input with two readings or
+  one that the review rejects, and shows the reduced
   input, both readings and a command that replays it. Text that is no
   valid source for a reason outside the grammar, such as an empty indented
   block, is generator output and does not fail. The order, the limits and

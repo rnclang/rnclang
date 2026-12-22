@@ -135,6 +135,13 @@ cases:
       group "Upgrade":
           steps:
               exec "app-upgrade"
+  - name: keys with two dots in a prefix and in defaults
+    source: |
+      defaults for exec:
+          options.cache.size: 10
+
+      @[options.cache.size]: 10
+      exec "make"
   - name: a map of arguments as a block and on the line
     source: |
       @[env]:
