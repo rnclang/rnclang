@@ -8,13 +8,21 @@ parses every production and fails if
 - a name is used but is neither a production nor a token that the scanner
   makes (the comment "(* scanner: ... *)");
 - a production cannot be reached from the roots (the comment
-  "(* roots: ... *)").
+  "(* roots: ... *)");
+- a reachable production cannot derive finite input.
 
-Usage: ebnf_check.py [grammar]
+The productivity check handles exact finite exclusions, exclusions from an
+infinite language proved by repetition, and exclusions from the broad scanner
+character classes by at most 4096 strings in total. Other exclusions,
+including recursion-derived infinite languages, fail explicitly.
+For example, `A = "x" A` reports `A -> A` because it has no finite base.
+
+Usage: ebnf_check.py [grammar] | --self-test
 """
 
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 TOKEN = re.compile(
@@ -35,6 +43,14 @@ MARKED = re.compile(r"^\(\*\s*(scanner|roots):(.*?)\*\)$", re.DOTALL)
 
 class GrammarError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class Expr:
+    kind: str
+    children: tuple = ()
+    value: str = ""
+    line: int = 0
 
 
 def tokenize(text):
@@ -77,60 +93,247 @@ class Parser:
         return token
 
     def productions(self):
-        """Yield (name, line, used names) for every production."""
+        """Yield (name, line, used names, expression) for every production."""
         while self.peek()[0] != "end":
             _, name, line = self.take("name")
             self.take("op", "=")
             used = set()
-            self.alternatives(used)
-            yield name, line, used
+            expression = self.alternatives(used)
+            yield name, line, used, expression
 
     def starts_production(self):
         return self.peek()[0] == "name" and self.peek(1) == ("op", "=", self.peek(1)[2])
 
     def alternatives(self, used):
-        self.sequence(used)
+        alternatives = [self.sequence(used)]
         while self.peek()[:2] == ("op", "|"):
             self.at += 1
-            self.sequence(used)
+            alternatives.append(self.sequence(used))
+        return alternatives[0] if len(alternatives) == 1 else Expr("alt", tuple(alternatives))
 
     def sequence(self, used):
-        count = 0
+        terms = []
         while True:
             kind, value, _ = self.peek()
             if kind == "end" or (kind == "op" and value in "|)") or self.starts_production():
                 break
-            self.term(used)
-            count += 1
-        if count == 0:
+            terms.append(self.term(used))
+        if not terms:
             raise GrammarError(f"line {self.peek()[2]}: an empty alternative")
+        return terms[0] if len(terms) == 1 else Expr("seq", tuple(terms))
 
     def term(self, used):
-        self.factor(used)
+        node = self.factor(used)
         while self.peek()[:2] in (("op", "?"), ("op", "*"), ("op", "+")):
+            kind = {"?": "opt", "*": "star", "+": "plus"}[self.peek()[1]]
+            node = Expr(kind, (node,), line=self.peek()[2])
             self.at += 1
         if self.peek()[:2] == ("op", "-"):
+            line = self.peek()[2]
             self.at += 1
-            self.factor(used)
+            node = Expr("minus", (node, self.factor(used)), line=line)
+        return node
 
     def factor(self, used):
         kind, value, line = self.peek()
         if kind == "name":
             used.add(value)
             self.at += 1
+            return Expr("name", value=value, line=line)
         elif kind == "string":
             self.at += 1
             if self.peek()[0] == "range":
                 self.at += 1
-                self.take("string")
+                end = self.take("string")[1]
+                if len(value[1:-1]) != 1 or len(end[1:-1]) != 1 or value[1:-1] > end[1:-1]:
+                    raise GrammarError(f"line {line}: a character range needs ordered single-character ends")
+                return Expr("range", value=value[1:-1] + "\0" + end[1:-1], line=line)
+            return Expr("literal", value=value[1:-1], line=line)
         elif kind == "code":
             self.at += 1
+            if int(value[2:], 16) > 0x10FFFF:
+                raise GrammarError(f"line {line}: a code point exceeds Unicode")
+            return Expr("code", value=value, line=line)
         elif (kind, value) == ("op", "("):
             self.at += 1
-            self.alternatives(used)
+            node = self.alternatives(used)
             self.take("op", ")")
+            return node
         else:
             raise GrammarError(f"line {line}: unexpected {value!r}")
+
+
+def finite_strings(node, definitions, scanner, seen=frozenset()):
+    """Return an exact small finite language, or None when it is unknown."""
+    if node.kind == "literal":
+        return {node.value}
+    if node.kind == "code":
+        return {chr(int(node.value[2:], 16))}
+    if node.kind == "range":
+        first, last = node.value.split("\0")
+        if ord(last) - ord(first) + 1 > 4096:
+            return None
+        return {chr(code) for code in range(ord(first), ord(last) + 1)}
+    if node.kind == "name":
+        if node.value in scanner or node.value in seen or node.value not in definitions:
+            return None
+        return finite_strings(definitions[node.value], definitions, scanner, seen | {node.value})
+    if node.kind == "opt":
+        values = finite_strings(node.children[0], definitions, scanner, seen)
+        return None if values is None else values | {""}
+    if node.kind in ("star", "plus"):
+        values = finite_strings(node.children[0], definitions, scanner, seen)
+        if values is None or values - {""}:
+            return None
+        return {""} if node.kind == "star" else values
+    if node.kind == "alt":
+        out = set()
+        for child in node.children:
+            values = finite_strings(child, definitions, scanner, seen)
+            if values is None:
+                return None
+            out |= values
+            if len(out) > 4096:
+                return None
+        return out
+    if node.kind == "seq":
+        out = {""}
+        for child in node.children:
+            values = finite_strings(child, definitions, scanner, seen)
+            if values is None or len(out) * len(values) > 4096:
+                return None
+            out = {left + right for left in out for right in values}
+        return out
+    if node.kind == "minus":
+        left = finite_strings(node.children[0], definitions, scanner, seen)
+        right = finite_strings(node.children[1], definitions, scanner, seen)
+        return None if left is None or right is None else left - right
+    raise GrammarError(f"line {node.line}: unsupported expression {node.kind}")
+
+
+def broad_exclusions(node, definitions, scanner, seen=frozenset()):
+    """Return removed strings from one broad scanner character branch."""
+    if node.kind == "name":
+        if node.value in scanner & {"NonNewline", "StringCharacter", "RawCharacter"}:
+            return set()
+        if node.value in seen or node.value not in definitions:
+            return None
+        return broad_exclusions(definitions[node.value], definitions, scanner,
+                                seen | {node.value})
+    if node.kind == "alt":
+        branches = [broad_exclusions(child, definitions, scanner, seen)
+                    for child in node.children]
+        return min((branch for branch in branches if branch is not None),
+                   key=len, default=None)
+    if node.kind == "minus":
+        removed = broad_exclusions(node.children[0], definitions, scanner, seen)
+        right = finite_strings(node.children[1], definitions, scanner, seen)
+        if removed is None or right is None or len(removed | right) > 4096:
+            return None
+        return removed | right
+    return None
+
+
+def properties(node, productive, nonempty, infinite, definitions, scanner,
+               assume_unknown=False):
+    """Prove finite, nonempty, and infinite derivations from current facts."""
+    kind = node.kind
+    if kind == "name":
+        return (node.value in scanner or node.value in productive,
+                node.value in scanner or node.value in nonempty,
+                node.value in infinite)
+    if kind == "range":
+        return True, True, False
+    if kind in ("literal", "code"):
+        values = finite_strings(node, definitions, scanner)
+        return bool(values), any(values), False
+    children = [properties(child, productive, nonempty, infinite, definitions, scanner,
+                           assume_unknown)
+                for child in node.children]
+    if kind == "alt":
+        return tuple(any(child[index] for child in children) for index in range(3))
+    if kind == "seq":
+        possible = all(child[0] for child in children)
+        return (possible,
+                possible and any(child[1] for child in children),
+                possible and any(child[2] for child in children))
+    if kind == "opt":
+        return True, children[0][1], children[0][2]
+    if kind == "star":
+        return True, children[0][1], children[0][1] or children[0][2]
+    if kind == "plus":
+        return children[0][0], children[0][1], children[0][1] or children[0][2]
+    if kind == "minus":
+        left = finite_strings(node.children[0], definitions, scanner)
+        right = finite_strings(node.children[1], definitions, scanner)
+        if left is not None and right is not None:
+            remaining = left - right
+            return bool(remaining), any(remaining), False
+        if children[0][2] and right is not None:
+            return True, True, True
+        removed = broad_exclusions(node.children[0], definitions, scanner)
+        if right is not None and removed is not None and len(removed | right) <= 4096:
+            return True, True, False
+        if assume_unknown and children[0][0]:
+            return True, True, False
+        return False, False, False
+    raise GrammarError(f"line {node.line}: unsupported expression {kind}")
+
+
+def blocking_names(node, possible, nonempty, infinite, definitions, scanner):
+    """Find named references that prevent a finite derivation."""
+    if node.kind == "name":
+        return {node.value} if node.value not in possible else set()
+    if node.kind in ("opt", "star"):
+        return set()
+    if node.kind == "minus":
+        children = node.children[:1]
+    else:
+        children = node.children
+    return set().union(*(blocking_names(child, possible, nonempty, infinite,
+                                        definitions, scanner)
+                         for child in children
+                         if not properties(child, possible, nonempty, infinite,
+                                           definitions, scanner, assume_unknown=True)[0]))
+
+
+def unproductive_chain(name, expressions, possible, nonempty, infinite, scanner):
+    """Follow one blocking reference to a dead end or repeated rule."""
+    path = [name]
+    while True:
+        current = path[-1]
+        if current not in expressions:
+            return " -> ".join(path)
+        following = sorted(blocking_names(expressions[current], possible, nonempty,
+                                          infinite, expressions, scanner))
+        if not following:
+            return " -> ".join(path)
+        path.append(following[0])
+        if path[-1] in path[:-1]:
+            return " -> ".join(path)
+
+
+def unsupported_exclusions(node, definitions, scanner, productive, nonempty, infinite):
+    """Find exclusions whose remaining language cannot be proved here."""
+    errors = []
+    if node.kind == "minus":
+        left, right = node.children
+        left_finite = finite_strings(left, definitions, scanner)
+        right_finite = finite_strings(right, definitions, scanner)
+        removed = broad_exclusions(left, definitions, scanner)
+        if right_finite is None or (left_finite is None
+                                    and not properties(left, productive, nonempty, infinite,
+                                                       definitions, scanner)[2]
+                                    and not (removed is not None
+                                             and len(removed | right_finite) <= 4096)):
+            errors.append(f"line {node.line}: unsupported exclusion; "
+                          "the left side must be finite, repetition-derived infinite, "
+                          "or a broad character class, "
+                          "and the right side must be finite")
+    for child in node.children:
+        errors.extend(unsupported_exclusions(child, definitions, scanner,
+                                             productive, nonempty, infinite))
+    return errors
 
 
 def check(text):
@@ -148,13 +351,13 @@ def check(text):
     roots = marked.get("roots", [])
 
     defined = {}
-    for name, line, used in productions:
+    for name, line, used, _ in productions:
         if name in defined:
             errors.append(f"line {line}: {name} is defined twice")
         if name in scanner:
             errors.append(f"line {line}: {name} is a token of the scanner and a production")
         defined[name] = used
-    for name, line, used in productions:
+    for name, line, used, _ in productions:
         for missing in sorted(used - defined.keys() - scanner):
             errors.append(f"line {line}: {name} uses {missing}, which is not defined")
     for root in roots:
@@ -169,16 +372,98 @@ def check(text):
             continue
         reached.add(name)
         todo.extend(used for used in defined[name] if used in defined)
-    for name, line, _ in productions:
+    for name, line, _, _ in productions:
         if name not in reached:
             errors.append(f"line {line}: {name} is not used")
     unused_tokens = scanner - set().union(*defined.values())
     for name in sorted(unused_tokens):
         errors.append(f"the scanner token {name} is not used")
+
+    expressions = {name: expression for name, _, _, expression in productions}
+    productive = set(scanner)
+    nonempty = set(scanner)
+    infinite = set()
+    changed = True
+    while changed:
+        before = (len(productive), len(nonempty), len(infinite))
+        for name, _, _, expression in productions:
+            facts = properties(expression, productive, nonempty, infinite, expressions, scanner)
+            for value, found in zip(facts, (productive, nonempty, infinite)):
+                if value:
+                    found.add(name)
+        changed = before != (len(productive), len(nonempty), len(infinite))
+    possible = set(scanner)
+    possible_nonempty = set(scanner)
+    possible_infinite = set()
+    changed = True
+    while changed:
+        before = (len(possible), len(possible_nonempty), len(possible_infinite))
+        for name, _, _, expression in productions:
+            facts = properties(expression, possible, possible_nonempty, possible_infinite,
+                               expressions, scanner, assume_unknown=True)
+            for value, found in zip(facts, (possible, possible_nonempty, possible_infinite)):
+                if value:
+                    found.add(name)
+        changed = before != (len(possible), len(possible_nonempty), len(possible_infinite))
+    for name, line, _, expression in productions:
+        if name in reached and name not in possible:
+            chain = unproductive_chain(name, expressions, possible,
+                                       possible_nonempty, possible_infinite, scanner)
+            errors.append(f"line {line}: {name} cannot derive finite input ({chain})")
+        if name in reached:
+            errors.extend(unsupported_exclusions(expression, expressions, scanner,
+                                                 productive, nonempty, infinite))
     return errors
 
 
+def self_test():
+    def errors(source):
+        return check("(* scanner: *)\n(* roots: A *)\n" + source)
+
+    cases = (
+        ('A = "x" A\n', ("A cannot derive finite input (A -> A)",)),
+        ("A = B\nB = A\n", ("A cannot derive finite input (A -> B -> A)",
+                              "B cannot derive finite input (B -> A -> B)")),
+        ('A = B\nB = C\nC = "x"\n', ()),
+        ('A = "x" A | ""\n', ()),
+        ('A = B?\nB = "x" B\n', ("B cannot derive finite input (B -> B)",)),
+        ('A = "a"…"z" - "b"\n', ()),
+        ('A = "x" - "x"\n', ("A cannot derive finite input (A)",)),
+        ('A = B - B\nB = "x" B | "x"\n', ("unsupported exclusion",)),
+        ('A = ("x" - "x")* - "x"\n', ()),
+        ('A = ("x" - "x")+\n', ("A cannot derive finite input (A)",)),
+        ('A = B - "x"\nB = "x" B | "x"\n', ("unsupported exclusion",)),
+        ('A = B? C\nB = "x" B\nC = "y" C\n',
+         ("A cannot derive finite input (A -> C -> C)",
+          "B cannot derive finite input (B -> B)",
+          "C cannot derive finite input (C -> C)")),
+    )
+    for source, expected in cases:
+        found = errors(source)
+        if len(found) != len(expected) or any(
+                expected_part not in error for expected_part, error in zip(expected, found)):
+            raise AssertionError(f"expected {expected!r}, got {found}: {source}")
+    broad = check('(* scanner: NonNewline *)\n(* roots: A *)\nA = NonNewline - "x"\n')
+    if broad:
+        raise AssertionError(f"expected productive broad character exclusion, got {broad}")
+    broad_cases = (
+        ('A = (NonNewline - "n") - "x"\n', ()),
+        ('A = NonNewline - B\nB = "x" B | "x"\n', ("unsupported exclusion",)),
+        ('A = (NonNewline - "a"…"𐀀")?\n', ("unsupported exclusion",)),
+    )
+    for source, expected in broad_cases:
+        found = check("(* scanner: NonNewline *)\n(* roots: A *)\n" + source)
+        if len(found) != len(expected) or any(
+                expected_part not in error for expected_part, error in zip(expected, found)):
+            raise AssertionError(f"expected {expected!r}, got {found}: {source}")
+    print(f"{len(cases) + len(broad_cases) + 1} productivity fixtures passed",
+          file=sys.stderr)
+
+
 def main():
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
+        self_test()
+        return 0
     path = Path(sys.argv[1] if len(sys.argv) > 1 else "spec/grammar.ebnf")
     errors = check(path.read_text(encoding="utf-8"))
     for error in errors:

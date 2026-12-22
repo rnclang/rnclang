@@ -44,6 +44,7 @@ python3 tools/check_yaml.py
 python3 tools/check_words.py
 python3 tools/check_diagnostics.py
 python3 tools/ebnf_check.py
+python3 tools/ebnf_check.py --self-test
 python3 tools/grammar_review.py
 python3 tools/check_cases.py
 python3 tools/check_contracts.py
@@ -59,8 +60,9 @@ python3 tools/port.py --godexer ../godexer --check
   title and a position, in a range that the file names. Every code that a
   Markdown file of `spec/`, `std/` or `conformance/` names is in the file,
   and every code of the file is named by such a document.
-- `ebnf_check.py`: every name that `spec/grammar.ebnf` uses is defined, and
-  every production is used.
+- `ebnf_check.py`: every name that `spec/grammar.ebnf` uses is defined, every
+  production is used, and every reachable production can derive finite input.
+  `--self-test` exercises recursion, nullable bases, and exclusions.
 - `grammar_review.py`: no source of a case and no fenced `rcl` block has two
   parses by `spec/grammar.ebnf`, and every case source of this part has one
   (`spec/language.md`, appendix A). `--verbose` lists the sources that need
