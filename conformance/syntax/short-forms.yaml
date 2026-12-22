@@ -124,7 +124,7 @@ cases:
     source: |
       deploy "app":
           config: server.port: 22
-    error: {code: RCL1101, at: "2:19"}
+    error: {code: RCL1101, at: "2:24"}
   - name: block literal on the line of the head
     source: |
       message text: |

@@ -24,10 +24,16 @@ The sources are:
   conformance/.
 
 Every rejected syntax case is classified in tools/negative_syntax_stages.json.
-The review verifies scanner, grammar, and source-space rejection; scanner
-and source-space positions; and the first diagnostic of implemented postparse
-checks. A postparse check that is not implemented carries a deferred reason.
-The count of deferred checks is reported separately.
+The review verifies scanner, grammar, and source-space rejection; the
+position of every such rejection, and for the grammar also the code
+RCL1101 or RCL1002 that language.md, section 33.14, gives it; and the first
+diagnostic of implemented postparse checks. A postparse check that is not
+implemented, and a rejection by the grammar whose position the review
+cannot compute, carry a deferred reason. A deferred position that the
+review computes after all is an error, so that the reason is removed. The
+counts of deferred checks and positions are reported separately. A guard
+changes the position of one case of each stage, and the code of one case
+of the grammar, and requires the review to report it.
 
 A case source that does not parse is an error too, because the case says
 that the source is valid. A case that a comment of its file marks as
@@ -327,6 +333,15 @@ class ScanError(Exception):
     pass
 
 
+class Insertion(list):
+    """The tokens of an insertion, and the position (line, column) of its
+    closing bracket, where an expression that ends too early fails."""
+
+    def __init__(self, tokens, end):
+        super().__init__(tokens)
+        self.end = end
+
+
 PUNCTUATION = ["==", "!=", "<=", ">=", "??", "|>", ":", ",", ".", "(", ")", "[", "]", "{", "}",
                "=", "?", "-", "+", "*", "/", "%", "<", ">"]
 DURATION = re.compile(r"(?:\d+(?:\.\d+)?(?:ns|us|ms|s|m|h))+")
@@ -589,7 +604,7 @@ class Scanner:
         inner = Scanner("", self.insertions)
         # The depth 1 keeps the scanner from reading a block marker.
         inner.scan_line(text[:end], start, row, 1, 0, 0)
-        self.insertions.append(inner.tokens)
+        self.insertions.append(Insertion(inner.tokens, (row, end + 1)))
         return end + 1
 
     def block(self, number, margin, with_insertions):
@@ -745,6 +760,11 @@ class Chart:
                         add(i, (r3, d3 + 1, o3))
         self.accepted = n in self.ends.get((self.start, 0), ())
         self.furthest = max((i for i in range(n + 1) if sets[i]), default=0)
+        self.expected = set()
+        for r, d, _ in sets[self.furthest]:
+            rhs = g.rules[r][1]
+            if d < len(rhs) and not isinstance(rhs[d], str):
+                self.expected.add(rhs[d])
 
     def count(self, name, i, j):
         key = (name, i, j)
@@ -934,6 +954,42 @@ def fenced_sources(root):
 
 # ---------------------------------------------------------------------------
 
+def rejection(chart, part, start):
+    """The message of a part that does not parse, with the position of its
+    diagnostic (language.md, section 33.14): RCL1101 at the first token that
+    cannot continue the source; RCL1002 at an IN that the grammar does not
+    accept, or at the NL before a place where only an IN can continue."""
+    if chart.furthest >= len(part):
+        # Only an insertion ends without EOF: it fails at its bracket.
+        if hasattr(part, "end"):
+            line, column = part.end
+        else:
+            line, column = part[-1].line, part[-1].column + len(part[-1].text)
+        return f"{line}:{column}: no parse as {start}, at the end"
+    at = part[chart.furthest]
+    if at.kind == "IN":
+        return f"{at.line}:{at.column}: no parse as {start}, an IN where no block can start"
+    if (chart.expected == {("kind", "IN")} and chart.furthest > 0
+            and part[chart.furthest - 1].kind == "NL"):
+        nl = part[chart.furthest - 1]
+        return f"{nl.line}:{nl.column}: no parse as {start}, a required IN is missing"
+    return f"{at.line}:{at.column}: no parse as {start}, at {at.text or at.kind}"
+
+
+REJECTION = re.compile(r"^(\d+:\d+): no parse as \w+, (.*)$")
+
+
+def grammar_diagnostic(message):
+    """The code and the position of a rejection by the grammar, or None if
+    the message has no position."""
+    found = REJECTION.match(message)
+    if not found:
+        return None
+    rest = found.group(2)
+    code = "RCL1002" if rest.startswith(("an IN where", "a required IN")) else "RCL1101"
+    return code, found.group(1)
+
+
 def review(grammar, text, kind, stats=None):
     """Return (parses, messages) for a source: the number of parses up to
     two, counted for the file and every insertion; 0 if any part has none."""
@@ -953,10 +1009,9 @@ def review(grammar, text, kind, stats=None):
     for start, part in parts:
         chart = Chart(grammar, part, start)
         if not chart.accepted:
-            if not part:
+            if not part and not hasattr(part, "end"):
                 return 0, [f"an empty {start}"]
-            at = part[min(chart.furthest, len(part) - 1)]
-            return 0, [f"{at.line}:{at.column}: no parse as {start}, at {at.text or at.kind}"]
+            return 0, [rejection(chart, part, start)]
         if chart.count(start, 0, len(part)) >= 2:
             worst = 2
             messages += describe(chart, chart.locate(start, 0, len(part)))
@@ -1410,15 +1465,39 @@ def negative_stage(parses, messages):
     return "unknown"
 
 
-def check_negative_syntax(grammar, root, review_source=review):
-    """Check every rejected syntax fixture or name its deferred stage."""
-    manifest_path = root / "tools" / "negative_syntax_stages.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+# The codes that section 33.14 of language.md gives a rejection by the
+# grammar. A case with another code, such as RCL1205 for a reserved word,
+# names a rule of its own; the review compares only its position.
+GRAMMAR_CODES = {"RCL1101", "RCL1002"}
+
+
+def negative_manifest(root):
+    path = root / "tools" / "negative_syntax_stages.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def negative_cases(root):
+    """The syntax cases with an error, by "file:name"."""
     cases = {}
     for path in sorted((root / "conformance" / "syntax").glob("*.yaml")):
         for case in load(path)[0]["cases"]:
             if "error" in case:
                 cases[f"{path.name}:{case['name']}"] = case
+    return cases
+
+
+def deferred_reason(entry):
+    reason = entry.get("deferred")
+    return isinstance(reason, str) and reason.strip() != ""
+
+
+def check_negative_syntax(grammar, root, review_source=review, cases=None):
+    """Check every rejected syntax fixture or name its deferred stage.
+    Return the errors, the count of each stage, the number of deferred
+    postparse checks, and the number of deferred positions."""
+    manifest = negative_manifest(root)
+    if cases is None:
+        cases = negative_cases(root)
     errors = []
     for missing in sorted(cases.keys() - manifest.keys()):
         errors.append(f"negative syntax {missing}: no stage classification")
@@ -1426,6 +1505,7 @@ def check_negative_syntax(grammar, root, review_source=review):
         errors.append(f"negative syntax {stale}: stale stage classification")
     counts = {stage: 0 for stage in ("scanner", "grammar", "source-space", "postparse")}
     deferred = 0
+    deferred_positions = 0
     for label in sorted(cases.keys() & manifest.keys()):
         case, entry = cases[label], manifest[label]
         expected = entry.get("stage")
@@ -1452,6 +1532,25 @@ def check_negative_syntax(grammar, root, review_source=review):
             elif position.group(1) != case["error"]["at"]:
                 errors.append(f"negative syntax {label}: expected {case['error']['at']}, "
                               f"got {position.group(1)}: {messages[0]}")
+        elif expected == "grammar":
+            if entry.get("check"):
+                errors.append(f"negative syntax {label}: rejection has unused postparse metadata")
+                continue
+            diagnostic = grammar_diagnostic(messages[0])
+            wanted = (case["error"]["code"], case["error"]["at"])
+            matched = diagnostic is not None and (
+                diagnostic == wanted
+                or (wanted[0] not in GRAMMAR_CODES and diagnostic[1] == wanted[1]))
+            if deferred_reason(entry):
+                if matched:
+                    errors.append(f"negative syntax {label}: the review now computes {diagnostic}; "
+                                  f"remove the deferred reason")
+                else:
+                    deferred_positions += 1
+            elif entry.get("deferred") is not None:
+                errors.append(f"negative syntax {label}: an empty deferred reason")
+            elif not matched:
+                errors.append(f"negative syntax {label}: expected {wanted}, got {diagnostic}: {messages[0]}")
         elif expected == "postparse":
             if entry.get("check") in POSTPARSE_CHECKS:
                 diagnostics = POSTPARSE_CHECKS[entry["check"]](grammar, case["source"])
@@ -1464,7 +1563,7 @@ def check_negative_syntax(grammar, root, review_source=review):
                 errors.append(f"negative syntax {label}: accepted without a check or deferred reason")
         elif entry.get("check") or entry.get("deferred"):
             errors.append(f"negative syntax {label}: rejection has unused postparse metadata")
-    return errors, counts, deferred
+    return errors, counts, deferred, deferred_positions
 
 
 def check_invocation_spacing(grammar, root):
@@ -1580,11 +1679,36 @@ def check_negative_guard(grammar, root):
     def accepts_everything(_grammar, _source, _kind):
         return 1, []
 
-    errors, _, _ = check_negative_syntax(grammar, root, accepts_everything)
+    errors, _, _, _ = check_negative_syntax(grammar, root, accepts_everything)
     witness = "slice1.yaml:argument without a space"
     if any(witness in error and "got postparse" in error for error in errors):
         return []
     return ["negative syntax guard did not reject an accepted invalid source"]
+
+
+def check_position_guard(grammar, root):
+    """A case with a wrong position must fail the negative gate for every
+    stage whose position the review computes, and a case with the wrong
+    code must fail it for the grammar."""
+    manifest = negative_manifest(root)
+    cases = negative_cases(root)
+    errors = []
+    for stage, field in (("scanner", "at"), ("source-space", "at"), ("grammar", "at"), ("grammar", "code")):
+        label = next(name for name in sorted(cases)
+                     if manifest.get(name, {}).get("stage") == stage
+                     and "deferred" not in manifest[name]
+                     and (stage != "grammar" or cases[name]["error"]["code"] in GRAMMAR_CODES))
+        if field == "at":
+            wrong = "999:1"
+        else:
+            wrong = sorted(GRAMMAR_CODES - {cases[label]["error"]["code"]})[0]
+        case = dict(cases[label], error=dict(cases[label]["error"], **{field: wrong}))
+        found, _, _, _ = check_negative_syntax(grammar, root, cases={label: case})
+        if not any(error.startswith(f"negative syntax {label}: expected") and wrong in error
+                   for error in found):
+            errors.append(f"negative syntax position guard: the {field} {wrong} of {label} "
+                          f"was not reported")
+    return errors
 
 
 def main():
@@ -1616,10 +1740,11 @@ def main():
     for error in comma_errors:
         print(error)
 
-    negative_errors, negative_counts, negative_deferred = check_negative_syntax(grammar, root)
+    negative_errors, negative_counts, negative_deferred, positions_deferred = (
+        check_negative_syntax(grammar, root))
     for error in negative_errors:
         print(error)
-    guard_errors = check_negative_guard(grammar, root)
+    guard_errors = check_negative_guard(grammar, root) + check_position_guard(grammar, root)
     for error in guard_errors:
         print(error)
 
@@ -1648,7 +1773,8 @@ def main():
           f"{errors} errors", file=sys.stderr)
     print(f"{sum(negative_counts.values())} rejected syntax cases classified: "
           + ", ".join(f"{stage} {count}" for stage, count in negative_counts.items())
-          + f"; {negative_deferred} postparse checks deferred", file=sys.stderr)
+          + f"; {negative_deferred} postparse checks deferred, "
+          + f"{positions_deferred} positions of the grammar deferred", file=sys.stderr)
     if "File" in root_counts:
         root_counts["File"]["valid"] = source_counts.get("File", 0)
         root_counts["File"]["invalid"] = sum(negative_counts.values())

@@ -24,7 +24,8 @@
     "stage": "grammar"
   },
   "errors.yaml:shallow text of a block literal": {
-    "stage": "grammar"
+    "stage": "grammar",
+    "deferred": "The reference scanner does not report RCL1006 for a first line of text that is indented less than the margin and further than the key (section 10.7), so the grammar rejects its IN."
   },
   "errors.yaml:chained comparison": {
     "stage": "grammar"
@@ -123,7 +124,8 @@
     "stage": "grammar"
   },
   "errors.yaml:session without a type": {
-    "stage": "grammar"
+    "stage": "grammar",
+    "deferred": "Needs sessions, a later part (chapter 25). This grammar has no sessions block."
   },
   "errors.yaml:case without steps": {
     "stage": "grammar"
@@ -144,13 +146,16 @@
     "deferred": "Reserved-name validation is not modeled yet."
   },
   "errors.yaml:sensitive given twice": {
-    "stage": "grammar"
+    "stage": "grammar",
+    "deferred": "Needs sensitive, a later part (section 24.3). This grammar rejects the source at the first sensitive."
   },
   "errors.yaml:sensitive with a block": {
-    "stage": "grammar"
+    "stage": "grammar",
+    "deferred": "Needs sensitive, a later part (section 24.3). This grammar rejects the source at sensitive."
   },
   "errors.yaml:sensitive with a text block": {
-    "stage": "grammar"
+    "stage": "grammar",
+    "deferred": "Needs sensitive, a later part (section 24.3). This grammar rejects the source at sensitive."
   },
   "errors.yaml:sensitive on a group": {
     "stage": "grammar"
@@ -186,7 +191,8 @@
     "check": "owner_properties"
   },
   "header-guards.yaml:duplicate guard on the header": {
-    "stage": "grammar"
+    "stage": "grammar",
+    "deferred": "RCL1201 stands at the second when (section 14.1). The grammar reads that when as a property and rejects the source at the condition after it."
   },
   "header-guards.yaml:a condition cannot be omitted after a primary argument": {
     "stage": "grammar"
