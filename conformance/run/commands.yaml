@@ -170,10 +170,10 @@ cases:
   - name: text of a value in a script
     source: |
       param pause: duration
-      param verbose: bool
+      param loud: bool
 
-      sh "sleep $pause; echo $verbose"
-    args: {pause: {"$duration": "1m30s"}, verbose: true}
+      sh "sleep $pause; echo $loud"
+    args: {pause: {"$duration": "1m30s"}, loud: true}
     world:
       - machine: local
         operation: exec

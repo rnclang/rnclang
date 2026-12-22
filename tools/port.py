@@ -3917,6 +3917,12 @@ LATER_HEADER = (
 # reason, which the comment before it gives.
 CASE_EDITS = {
     "run/http.yaml": [
+        # --version is an option of a program (tool.md, section "Options of a
+        # program"), so no parameter of the entry scenario has its name.
+        ("      param version: string\n", "      param release: string\n", 1),
+        ("app-$version.tar.gz\" as artifact:", "app-$release.tar.gz\" as artifact:", 1),
+        ("to: \"/opt/app/app-$version.tar.gz\"", "to: \"/opt/app/app-$release.tar.gz\"", 1),
+        ("args: {version: \"1.2.0\", ", "args: {release: \"1.2.0\", ", 1),
         # RCL5008 has the outcome completed, so it is tried again while tries
         # are left (execution.md, section 3.2).
         ("    world:\n      - machine: local\n        operation: http.get\n"
@@ -4132,6 +4138,10 @@ CASE_EDITS = {
         ("  - name: policies that are null\n", "  - name: timeout that is null\n", 1),
         ("              timeout: null\n              maxDelay: null\n    ok: true\n",
          "              timeout: null\n    error: {code: GDX2304, at: \"3:18\"}\n", 1),
+        # --limit is an option of a program (tool.md, section "Options of a
+        # program"), so no parameter of the entry scenario has its name.
+        ("      param limit: duration\n", "      param wait: duration\n", 1),
+        ("timeout: limit if patient", "timeout: wait if patient", 1),
     ],
     "run/modules.yaml": [
         # run is a predeclared record (language.md, section 6.4).
@@ -4148,6 +4158,13 @@ CASE_EDITS = {
         ("  - name: include of a path\n", "  - name: invocation of a module through a short import\n", 1),
         ("        include \"./lib/x.gdx\" as x:\n            n: 2\n\n        output: x.output\n",
          "        import \"./lib/x.gdx\"\n\n        x as doubled:\n            n: 2\n\n        output: doubled.output\n", 1),
+    ],
+    "run/processes.yaml": [
+        # --verbose is an option of a program (tool.md, section "Options of a
+        # program"), so no parameter of the entry scenario has its name.
+        ("      param verbose: bool\n", "      param loud: bool\n", 1),
+        ("echo $verbose\"", "echo $loud\"", 1),
+        ("\"1m30s\"}, verbose: true}", "\"1m30s\"}, loud: true}", 1),
     ],
     "check/processes.yaml": [
         # target is a predeclared name for the current target

@@ -544,16 +544,16 @@ cases:
   # net.download (network.md, section 7)
   - name: download with a digest
     source: |
-      param version: string
+      param release: string
       param digest: string
 
-      net.download "https://releases.example.com/app-$version.tar.gz" as artifact:
-          to: "/opt/app/app-$version.tar.gz"
+      net.download "https://releases.example.com/app-$release.tar.gz" as artifact:
+          to: "/opt/app/app-$release.tar.gz"
           sha256: digest
           mode: 0o640
 
       output: artifact.changed
-    args: {version: "1.2.0", digest: "66FA3700056B3EA50A0EB669BA2AC557B1F8ED83697780C599E1D9E6E0E4F448"}
+    args: {release: "1.2.0", digest: "66FA3700056B3EA50A0EB669BA2AC557B1F8ED83697780C599E1D9E6E0E4F448"}
     world:
       - machine: local
         operation: net.download
