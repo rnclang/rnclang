@@ -264,3 +264,45 @@ cases:
         args: {text: "rolling back"}
       - operation: message
         args: {text: "cleaning up"}
+  - name: rescue that lets the run go on
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        deploy as rollout:
+            policy:
+                allowFail: true
+
+            on failure:
+                message "rolling back"
+
+        message "deploy: $(rollout.status)"
+      deploy.rcl: |
+        exec ["deploy-phase-1"]
+
+        exec ["deploy-phase-2"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy-phase-1"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy-phase-2"]}
+        result: {exitCode: 3, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - module: deploy.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy-phase-1"]}
+        file: deploy.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy-phase-2"]}
+        file: deploy.rcl
+      - operation: message
+        args: {text: "rolling back"}
+      - operation: message
+        args: {text: "deploy: failed"}

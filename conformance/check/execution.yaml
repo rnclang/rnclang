@@ -194,6 +194,45 @@ cases:
 
       message x.stdout
     ok: true
+  - name: policies of a module invocation
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib as made:
+            policy:
+                timeout: 5m
+                allowFail: true
+
+        message made.output if made.succeeded else "none"
+      lib.rcl: |
+        output: "x"
+    ok: true
+  - name: output of a module that can fail
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib as made:
+            policy:
+                allowFail: true
+
+        message made.output
+      lib.rcl: |
+        output: "x"
+    error: {code: RCL2303, at: "7:9"}
+  - name: result of a repeated module invocation
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib as made:
+            each: n in [1, 2]
+
+        message made.items[0] + join(made.items, ",")
+      lib.rcl: |
+        output: "x"
+    ok: true
   - name: optional field of an iteration
     source: |
       exec ["a"] as x:

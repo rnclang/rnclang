@@ -1666,22 +1666,14 @@ MAP_KEYS_DOCUMENTS = [
      "                  \"a\": \"1\"\n", 4),
 ]
 
-# The run and check cases of execution, processes, handlers, recovery and
-# skip. The cases that are left out, by file, with the reason. The pull
-# request that ports them lists the same.
-MODULE = "a module invocation needs the language text on modules, which a later part ports"
+# The run and check cases of execution, processes, handlers, recovery, skip
+# and modules. The cases that are left out, by file, with the reason. The
+# pull requests that port them list the same.
 DRY_RUN = "a dry run needs dry-run.md and its keys of a case, which a later part ports"
 FILE_CODES = "the codes of file operations come with operations.md, section 4, which a later part ports"
+NO_INCLUDE = "include starts no invocation (language.md, section 3.3)"
 LEFT_OUT_CASES = {
     "run/execution.yaml": {
-        "module for every host, with tolerated failures": MODULE,
-        "steps of every kind at the same time": MODULE,
-        "deadline of a module": MODULE,
-        "tolerated deadline of a module": MODULE,
-        "time for the hooks after the deadline of a module": MODULE,
-        "hooks of a module invocation": MODULE,
-        "changes of a hook count for the module": MODULE,
-        "cancel with nested hooks": MODULE,
         "tries with growing waits":
             "backoff and maxDelay are not part of Runcil; the wait is always delay "
             "(execution.md, section 3.2), and \"constant wait\" covers it",
@@ -1703,26 +1695,20 @@ LEFT_OUT_CASES = {
         "script through sudo over ssh":
             "the entries open and close of calls come with sessions.md, which a later part ports",
     },
-    "run/handlers.yaml": {
-        "handler of a module runs before the next step of the caller": MODULE,
-    },
     "run/recovery.yaml": {
         "dry run writes no backup": DRY_RUN,
         "failed backup leaves the file alone": FILE_CODES,
         "backup is never written through a link": FILE_CODES,
         "lost connection before the backup leaves the file unchanged":
             "a lost connection needs a session other than local; the part on sessions ports it",
-        "rescue that lets the run go on": MODULE,
     },
     "run/skip.yaml": {
         "dry run makes the check and skips the process": DRY_RUN,
         "dry run makes the check and plans the process": DRY_RUN,
     },
     "check/execution.yaml": {
-        "policy that a module invocation cannot have": MODULE,
-        "policies of a module invocation": MODULE,
-        "output of a module that can fail": MODULE,
-        "result of a repeated module invocation": MODULE,
+        "policy that a module invocation cannot have":
+            "check/module-invocations.yaml has the same case as \"a policy that a module invocation cannot have\"",
         "reconcile with the capability": "recovery is not part of Runcil; check/policies.yaml has \"recovery is no policy\"",
         "reconcile without the capability": "recovery is not part of Runcil; check/policies.yaml has \"recovery is no policy\"",
         "unknown backoff": "backoff is not part of Runcil; check/policies.yaml has \"backoff is no policy\"",
@@ -1751,10 +1737,47 @@ LEFT_OUT_CASES = {
         "empty first word": SAME_IN_SLICE1,
         "computed string is no command line": SAME_IN_SLICE1,
         "string in parentheses is no command line": SAME_IN_SLICE1,
-        "alias with the name of the operation sh": MODULE,
     },
-    "check/handlers.yaml": {
-        "handler of a module is not visible to the caller": MODULE,
+    "check/modules.yaml": {
+        "module that does not exist": "check/imports.yaml has the same case as \"a missing local module\"",
+        "path that is not relative":
+            "a path without ./ or ../ names a package (language.md, section 13.2), which a later part defines",
+        "path that leaves the root": "check/imports.yaml has the same case as \"an import above the root\"",
+        "cycle of imports": "check/imports.yaml has the same case as \"a cycle through another module\"",
+        "module that includes itself":
+            NO_INCLUDE + "; in the direct form it is the case \"normalized module imports itself\" of check/imports.yaml",
+        "module without a scenario":
+            "check/module-invocations.yaml has the same case as \"an invocation of a module without a scenario\"",
+        "forwarded field that can be missing":
+            "check/module-invocations.yaml has the same case as "
+            "\"a forwarded argument that can be missing for a required parameter\"",
+        "name in only that the module does not declare":
+            "check/module-invocations.yaml has the same case as \"a name in only that the module does not declare\"",
+        "parameter with the name of a structural property":
+            "description is no structural property (language.md, section 12.8); check/titles.yaml has the "
+            "same case with title as \"a title given to an argument of the module only through args\"",
+        "parameter with the name of a structural property through args":
+            "description is no structural property (language.md, section 12.8); check/titles.yaml has the "
+            "same case with title as \"a title and an argument named title\"",
+        "alias of a module as a value":
+            "check/module-invocations.yaml has the same case as \"the alias of a module as a value\"",
+        "empty part in a path": "check/imports.yaml has the same case as \"an empty path component\"",
+        "one file under two names of its path": "check/imports.yaml has the same case as \"two aliases of one module\"",
+        "alias with the name of an operation":
+            "check/module-invocations.yaml has the same case as \"an alias with the name of an operation\"",
+        "alias and parameter with one name":
+            "check/module-invocations.yaml has the same case as \"an alias and a parameter with one name\"",
+        "operation of a module":
+            "language.md, section 12.9, does not yet place RCL2004 in a head that starts with the alias "
+            "of a module; issue #167 decides it",
+        "include of a name that is no module":
+            NO_INCLUDE + "; without include the step is a valid message, and syntax/modules.yaml has "
+            "include as RCL1205",
+        "include of a path that does not exist":
+            NO_INCLUDE + "; in the direct form it is the case \"a missing local module\" of check/imports.yaml",
+        "include of a module without a scenario":
+            NO_INCLUDE + "; in the direct form it is the case \"an invocation of a module without a scenario\" "
+            "of check/module-invocations.yaml",
     },
 }
 
@@ -1786,6 +1809,7 @@ LATER_CASES = {
         "secret in a script": LATER_SECRETS,
     },
     "check/handlers.yaml": {"handler and notify": LATER_FILE},
+    "run/modules.yaml": {"changed of a module": LATER_FILE},
 }
 
 LATER_HEADER = (
@@ -1836,6 +1860,18 @@ CASE_EDITS = {
         ("  - name: policies that are null\n", "  - name: timeout that is null\n", 1),
         ("              timeout: null\n              maxDelay: null\n    ok: true\n",
          "              timeout: null\n    error: {code: GDX2304, at: \"3:18\"}\n", 1),
+    ],
+    "run/modules.yaml": [
+        # title replaced the structural property description (language.md,
+        # section 12.8).
+        ("            description: \"Cleaning\"\n", "            title: \"Cleaning\"\n", 1),
+        ("        description: \"Cleaning\"\n", "        title: \"Cleaning\"\n", 1),
+        # include starts no invocation (language.md, section 3.3). The direct
+        # form keeps the point: a module in a directory, invoked through the
+        # alias of a short import (section 39.7).
+        ("  - name: include of a path\n", "  - name: invocation of a module through a short import\n", 1),
+        ("        include \"./lib/x.gdx\" as x:\n            n: 2\n\n        output: x.output\n",
+         "        import \"./lib/x.gdx\"\n\n        x as doubled:\n            n: 2\n\n        output: doubled.output\n", 1),
     ],
     "check/processes.yaml": [
         # target is a predeclared name for the current target
@@ -1900,6 +1936,8 @@ MOVES = [
     ("spec/conformance/check/execution.yaml", "conformance/check/execution.yaml", edit_cases("check/execution.yaml")),
     ("spec/conformance/check/processes.yaml", "conformance/check/commands.yaml", edit_cases("check/processes.yaml")),
     ("spec/conformance/check/handlers.yaml", "conformance/check/handlers.yaml", edit_cases("check/handlers.yaml")),
+    ("spec/conformance/run/modules.yaml", "conformance/run/modules.yaml", edit_cases("run/modules.yaml")),
+    ("spec/conformance/check/modules.yaml", "conformance/check/modules.yaml", edit_cases("check/modules.yaml")),
 ]
 
 # The files that this script writes. A link to one of them is kept.
