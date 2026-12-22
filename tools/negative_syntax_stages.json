@@ -836,5 +836,32 @@
   "nolint.yaml:a reason of an escaped space": {
     "stage": "postparse",
     "check": "directive_payloads"
+  },
+  "markers.yaml:two markers": {
+    "stage": "grammar"
+  },
+  "markers.yaml:a marker twice": {
+    "stage": "grammar"
+  },
+  "markers.yaml:two markers in a block": {
+    "stage": "grammar"
+  },
+  "markers.yaml:a marker before primary in a block": {
+    "stage": "grammar"
+  },
+  "markers.yaml:a marker after the name": {
+    "stage": "grammar"
+  },
+  "markers.yaml:a marker before the type": {
+    "stage": "grammar"
+  },
+  "markers.yaml:a word that is no marker": {
+    "stage": "grammar"
+  },
+  "markers.yaml:a marker on a parameter of a template": {
+    "stage": "grammar"
+  },
+  "markers.yaml:a marker on a secret": {
+    "stage": "grammar"
   }
 }

@@ -1,0 +1,114 @@
+# The markers single, command and utf8 of a parameter (language.md, section
+# 6.7, and appendix A.19).
+cases:
+  - name: a marker before the name of a parameter
+    source: |
+      primary  param   single names:list[string]
+      param command   validate: list[string]=[]
+      param utf8 key:bytes?=null
+    formatted: |
+      primary param single names: list[string]
+      param command validate: list[string] = []
+      param utf8 key: bytes? = null
+  - name: a marker in a params block
+    source: |
+      params:
+        primary   single names:list[string]
+        command validate: list[string] = []
+        ## The key of the vendor.
+        @nolint(camel-case): "The name of the vendor"
+        utf8   signing_key: bytes
+    formatted: |
+      params:
+          primary single names: list[string]
+          command validate: list[string] = []
+          ## The key of the vendor.
+          @nolint(camel-case): "The name of the vendor"
+          utf8 signing_key: bytes
+  - name: a marker with a type that the default gives
+    source: |
+      param single names=["nginx"]
+    formatted: |
+      param single names = ["nginx"]
+  - name: a marker after documentation and a directive
+    source: |
+      ## The names of the packages.
+      @build(os): "linux"
+      primary param single names: list[string]
+    formatted: |
+      ## The names of the packages.
+      @build(os): "linux"
+      primary param single names: list[string]
+  - name: the words of a marker as names of parameters
+    source: |
+      param single: bool
+      param command = "make"
+
+      params:
+          primary utf8: string
+          names: list[string]
+    formatted: |
+      param single: bool
+      param command = "make"
+
+      params:
+          primary utf8: string
+          names: list[string]
+  - name: a parameter with the name of its marker
+    source: |
+      param single single: list[string]
+
+      params:
+          command command: list[string] = []
+          primary utf8 utf8: bytes
+    formatted: |
+      param single single: list[string]
+
+      params:
+          command command: list[string] = []
+          primary utf8 utf8: bytes
+  - name: a word of a marker as the name of a parameter of a template
+    source: |
+      template greeting:
+          param single: bool
+          text: "Hello"
+  - name: two markers
+    source: |
+      param single command validate: list[string]
+    error: {code: RCL1101, at: "1:22"}
+  - name: a marker twice
+    source: |
+      param single single names: list[string]
+    error: {code: RCL1101, at: "1:21"}
+  - name: two markers in a block
+    source: |
+      params:
+          single command validate: list[string]
+    error: {code: RCL1101, at: "2:20"}
+  - name: a marker before primary in a block
+    source: |
+      params:
+          single primary names: list[string]
+    error: {code: RCL1101, at: "2:20"}
+  - name: a marker after the name
+    source: |
+      param names single: list[string]
+    error: {code: RCL1101, at: "1:13"}
+  - name: a marker before the type
+    source: |
+      param names: single list[string]
+    error: {code: RCL1101, at: "1:21"}
+  - name: a word that is no marker
+    source: |
+      param optional names: list[string]
+    error: {code: RCL1101, at: "1:16"}
+  - name: a marker on a parameter of a template
+    source: |
+      template greeting:
+          param single names: list[string]
+          text: "Hello"
+    error: {code: RCL1101, at: "2:18"}
+  - name: a marker on a secret
+    source: |
+      secret utf8 key: string
+    error: {code: RCL1101, at: "1:13"}

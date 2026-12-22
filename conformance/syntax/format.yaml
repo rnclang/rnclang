@@ -274,6 +274,13 @@ cases:
 
       defaults for exec, sh:
           workdir: "/srv"
+  - name: the marker of a parameter
+    source: |
+      primary   param   single   names : list[string]
+      param  command   validate:list[string]=[]
+    formatted: |
+      primary param single names: list[string]
+      param command validate: list[string] = []
   - name: text of a string does not change
     source: |
       message "a  $( x  +  1 )  b" + 'c  d'

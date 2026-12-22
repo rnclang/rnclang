@@ -19,7 +19,7 @@ param create: bool = false
 param owner: string = ""
 param group: string = ""
 param mode: int = 0
-param validate: list[string] = []
+param command validate: list[string] = []
 
 fail "file.line: the state $state is neither present nor absent":
     code: "RCL4005"

@@ -324,15 +324,17 @@ RCL2211:
 RCL2301:
   name: TypeMismatch
   title: >-
-    An expression does not have the type that its place requires, or parts
-    that must agree have no common type
+    An expression does not have the type that its place requires, parts that
+    must agree have no common type, or a parameter does not have the type
+    that its marker needs
   at: >-
     the expression; with an expected type, the innermost part that does not
     fit; without one, the first part that has no common type with the parts
     before it; for a call that fits no signature, the name of the function;
     for a block of fields in a place of another type, its first key; for a
     template with a text whose declared result is not a string, the type
-    after "returns"
+    after "returns"; for a marker of a parameter of another type, the
+    marker
 
 RCL2302:
   name: IncompatiblePipelineStage

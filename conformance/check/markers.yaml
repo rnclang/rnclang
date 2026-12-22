@@ -1,0 +1,317 @@
+# The markers single, command and utf8 of a parameter (language.md, section
+# 6.7). A marker gives a parameter of a module what the key single, literal
+# or utf8 gives an argument of a contract (sections 12.9, 12.10 and 39.6).
+cases:
+  # What an invocation can write for a marked parameter.
+  - name: one item, text and a command line for marked parameters
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site "nginx":
+            config: "listen 80;\n"
+            validate: "nginx -t -c"
+      site.rcl: &site |
+        primary param single packages: list[string]
+        param utf8 config: bytes
+        param command validate: list[string] = []
+
+        exec "apt-get install --yes $packages"
+
+        file "/etc/nginx/nginx.conf":
+            content: config
+            validate: args.validate
+    ok: true
+  - name: values of the types of marked parameters
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        param packages: list[string]
+        param config: bytes
+
+        site packages:
+            config: config
+            validate: ["nginx", "-t", "-c"]
+      site.rcl: *site
+    ok: true
+  - name: a marker holds on the line, in args and before the invocation
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        param name: string
+
+        site name, config: "listen 80;\n", validate: "nginx -t -c"
+
+        site:
+            args:
+                packages: name
+                config: "listen 80;\n"
+                validate: "nginx -t -c"
+
+        @[validate]: "nginx -t -c"
+        @[config]: "listen 80;\n"
+        site name
+      site.rcl: *site
+    ok: true
+  - name: an operation of a package takes the forms, also from defaults
+    source: |
+      import "std/fixture"
+
+      defaults for fixture.site:
+          validate: "nginx -t -c"
+
+      fixture.site "nginx", config: "listen 80;\n"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          site:
+            module: ./site.rcl
+      fixture/site.rcl: *site
+    ok: true
+
+  # single (section 39.6)
+  - name: a value of another type for a parameter with single
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site 80, config: "listen 80;\n"
+      site.rcl: *site
+    error: {code: RCL2301, at: "3:6"}
+  - name: an element of another type for a parameter with single
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site [80], config: "listen 80;\n"
+      site.rcl: *site
+    error: {code: RCL2301, at: "3:7"}
+  - name: a value that can be null for a parameter with single
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        param name: string? = null
+
+        site name, config: "listen 80;\n"
+      site.rcl: *site
+    error: {code: RCL2304, at: "5:6"}
+
+  # command (section 12.10)
+  - name: a string that is no literal for a parameter with command
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        param check: string
+
+        site "nginx", config: "listen 80;\n", validate: check
+      site.rcl: *site
+    error: {code: RCL2301, at: "5:49"}
+  - name: a character of a shell in the command line of a parameter
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site "nginx", config: "listen 80;\n", validate: "nginx -t | tee log"
+      site.rcl: *site
+    error: {code: RCL2502, at: "3:59"}
+  - name: a command line without a word is the empty list of a parameter
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site "nginx", config: "listen 80;\n", validate: ""
+      site.rcl: *site
+    ok: true
+
+  # utf8 (section 12.9)
+  - name: a value of another type for a parameter with utf8
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site "nginx", config: 80
+      site.rcl: *site
+    error: {code: RCL2301, at: "3:23"}
+  - name: a string that can be null for a parameter with utf8
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        param text: string? = null
+
+        site "nginx", config: text
+      site.rcl: *site
+    error: {code: RCL2304, at: "5:23"}
+
+  # Where a marker does not hold.
+  - name: forward gives a marked parameter a field by its type
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        param packages: string
+        param config: bytes
+
+        site:
+            forward params
+      site.rcl: *site
+    error: {code: RCL2301, at: "7:13"}
+  - name: embed takes no marker over
+    files:
+      main.rcl: |
+        import "./wrap.rcl" as wrap
+
+        wrap:
+            packages: "nginx"
+            config: base64.decode("bGlzdGVuIDgwOwo=")
+      wrap.rcl: |
+        import "./site.rcl" as site
+
+        params:
+            embed site.Params
+
+        site:
+            forward args
+      site.rcl: *site
+    error: {code: RCL2301, at: "4:15"}
+  - name: the default of a marked parameter has the type of the parameter
+    source: |
+      param command validate: list[string] = "visudo -cf"
+
+      message "$(len(validate))"
+    error: {code: RCL2301, at: "1:40"}
+  - name: a typed construction of Args takes no form of a marker
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        values:
+            input: site.Args
+                packages: "nginx"
+                config: base64.decode("bGlzdGVuIDgwOwo=")
+
+        site:
+            forward input
+      site.rcl: *site
+    error: {code: RCL2301, at: "5:19"}
+
+  # The type that a marker needs.
+  - name: markers on parameters of the nullable types
+    source: |
+      param single names: list[string]? = null
+      param command check: list[string]? = null
+      param utf8 key: bytes? = null
+
+      message "ready"
+    ok: true
+  - name: null for a marked parameter of a nullable type
+    files:
+      main.rcl: |
+        import "./keyring.rcl" as keyring
+
+        keyring "vendor", data: null
+        keyring "vendor", data: "text"
+      keyring.rcl: |
+        primary param name: string
+        param utf8 data: bytes? = null
+
+        message name
+    ok: true
+  - name: a marker with a type that the default gives
+    source: |
+      param single names = ["nginx"]
+
+      message "$(len(names))"
+    ok: true
+  - name: single on a parameter that is no list
+    source: |
+      param single name: string
+
+      message name
+    error: {code: RCL2301, at: "1:7"}
+  - name: single on a parameter whose default gives another type
+    source: |
+      param single name = "nginx"
+
+      message name
+    error: {code: RCL2301, at: "1:7"}
+  - name: command on a list of another element type
+    source: |
+      param command ports: list[int]
+
+      message "$(len(ports))"
+    error: {code: RCL2301, at: "1:7"}
+  - name: command on a string
+    source: |
+      param command check: string
+
+      message check
+    error: {code: RCL2301, at: "1:7"}
+  - name: utf8 on a string
+    source: |
+      param utf8 text: string
+
+      message text
+    error: {code: RCL2301, at: "1:7"}
+  - name: utf8 on a list of bytes in a block
+    source: |
+      params:
+          primary utf8 keys: list[bytes]
+
+      message "$(len(keys))"
+    error: {code: RCL2301, at: "2:13"}
+
+  # A marker stands after the word param (appendix A.19).
+  - name: a word of a marker before param is the head of an invocation
+    source: |
+      single param names: list[string]
+    error: {code: RCL2004, at: "1:1"}
+
+  # The operations of the specification that have marked parameters.
+  - name: validate of file.line as a command line and as a list
+    source: |
+      file.line "/etc/sudoers.d/app":
+          line: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app"
+          validate: "visudo -cf"
+
+      file.block "/etc/ssh/sshd_config":
+          content: "PasswordAuthentication no\n"
+          validate: ["sshd", "-t", "-f"]
+    ok: true
+  - name: validate of file.line as a string that is no literal
+    source: |
+      param check: string
+
+      file.line "/etc/sudoers.d/app":
+          line: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app"
+          validate: check
+    error: {code: RCL2301, at: "5:15"}
+  - name: the key of apt.key as text and as bytes
+    source: |
+      import "std/apt" as apt
+
+      fs.bytes "/srv/keys/vendor.gpg" as vendorKey
+
+      apt.key "docker":
+          key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n"
+
+      apt.key "vendor":
+          key: vendorKey.output
+
+      apt.repository "https://packages.example.com/apt":
+          suite: "stable"
+          key: vendorKey.output
+    ok: true
+  - name: a key of apt.key that is neither text nor bytes
+    source: |
+      import "std/apt" as apt
+
+      apt.key "docker":
+          key: 42
+    error: {code: RCL2301, at: "4:10"}

@@ -76,7 +76,7 @@ The exit status is 0 if no file has an error, and 3 if one has. With several fil
 
 List each selected file once. Include its description, its parameters and their options as in [help](#help), its direct imports and the type of its output if present. A file with parameters, scenario items or an output has a usage line. A library of declarations alone has none. List each template declared by a selected file and each template it refers to through a direct import. Use references in the scenario and its declarations, including local template bodies. Exclude references found only in tests. Deduplicate templates by defining file and name. An import alone does not publish the other declarations of that file.
 
-Use the comments of [language.md](language.md#34-comments), section 3.4. Include checked signatures even without a comment. A parameter with no default is required, even if its type admits null. A template parameter has no command-line option. Show types in source notation. Describe an anonymous record by its fields in order. Never expose an internal type name.
+Use the comments of [language.md](language.md#34-comments), section 3.4. Include checked signatures even without a comment. A parameter with no default is required, even if its type admits null. Show the marker of a parameter of a scenario ([language.md](language.md), section 6.7): it says which forms an invocation of the module can write. A template parameter has no command-line option. Show types in source notation. Describe an anonymous record by its fields in order. Never expose an internal type name.
 
 Show that a default exists and hide its source. With `--show-defaults` the author permits publication of single-line scalar literals on parameters of the selected scenarios. Show their source spelling, including any string delimiters. Keep expressions, interpolated strings, template defaults and sensitive values hidden. Omit local values, bodies, tests, resource contents, environment data and physical paths. Authors should review their prose and any literal values before publication.
 
@@ -93,7 +93,7 @@ The JSON object has `version` equal to 1 and two arrays, `entries` and `template
 | Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional `output` |
 | Import | `alias`, resolved `path`, array `refs` of template IDs |
 | Template | `id`, `path`, `name`, optional `doc`, array `params` and `output` |
-| Parameter | `id`, `name`, `type`, boolean `required`, optional `doc`. Scenario parameters also have the option string `option` and boolean `positional`. A parameter with a default has either `defaultRedacted` equal to true or a `defaultSource` string |
+| Parameter | `id`, `name`, `type`, boolean `required`, optional `doc`. Scenario parameters also have the option string `option` and boolean `positional`, and a parameter with a marker has the string `marker`: `single`, `command` or `utf8`. A parameter with a default has either `defaultRedacted` equal to true or a `defaultSource` string |
 | Output | The checked `type` as a string |
 
 The form of usage text and the layout of a page are the choice of the tool.
@@ -235,6 +235,8 @@ The text of a value is read with the rules of `parse[T]` ([values.md](values.md)
 | Every other type | Not on the command line. It goes through the argument file |
 
 An empty list, an empty map, null, a record, a nested list and a value of the type `any` are given through the argument file.
+
+A marker of a parameter ([language.md](language.md), section 6.7) changes nothing on the command line and in the argument file. Both read a value by the type of the parameter: a parameter with `single` or `command` takes its option once for every element, and a parameter with `utf8` takes its bytes through the argument file. The help does not show a marker.
 
 An option that is given twice is an error, except for a list or a map. A key that the option of a map gives twice is an error, also with the same value: `--label env=prod --label env=test`. The error names the option and the key, and the status is 2.
 

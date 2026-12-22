@@ -1,6 +1,11 @@
 # The standard packages std/apt and std/yum (std.md, sections 1 and 2). Each
 # operation is one entry in calls. world answers the calls of file that its
 # module makes.
+#
+# The parameter key of std/apt has the marker utf8 (language.md, section
+# 6.7), so file gets a key as bytes, also a key that the source writes as
+# text. The bytes that start with LS0tLS1CRUdJTiBQR1Ag are the armored key
+# of the sources, and mQINBFit is a binary key.
 cases:
   # 1.1. apt.repository
   - name: apt.repository writes a new key and a new source file
@@ -18,7 +23,7 @@ cases:
     world:
       - machine: local
         operation: file
-        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        args: {path: "/etc/apt/keyrings/docker.asc", content: {"$bytes": "LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCm1RSU5CRml0Ci0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K"}, mode: 420}
         result: {changed: true}
       - machine: local
         operation: file
@@ -45,7 +50,7 @@ cases:
     world:
       - machine: local
         operation: file
-        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        args: {path: "/etc/apt/keyrings/docker.asc", content: {"$bytes": "LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCm1RSU5CRml0Ci0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K"}, mode: 420}
         result: {changed: false}
       - machine: local
         operation: file
@@ -72,7 +77,7 @@ cases:
     world:
       - machine: local
         operation: file
-        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        args: {path: "/etc/apt/keyrings/docker.asc", content: {"$bytes": "LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCm1RSU5CRml0Ci0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K"}, mode: 420}
         result: {changed: false}
       - machine: local
         operation: file
@@ -177,7 +182,7 @@ cases:
     world:
       - machine: local
         operation: file
-        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        args: {path: "/etc/apt/keyrings/docker.asc", content: {"$bytes": "LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCm1RSU5CRml0Ci0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K"}, mode: 420}
         result: {changed: true}
     status: success
     output: true
@@ -196,7 +201,7 @@ cases:
     world:
       - machine: local
         operation: file
-        args: {path: "/etc/apt/keyrings/docker.asc", content: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBFit\n-----END PGP PUBLIC KEY BLOCK-----\n", mode: 420}
+        args: {path: "/etc/apt/keyrings/docker.asc", content: {"$bytes": "LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCm1RSU5CRml0Ci0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K"}, mode: 420}
         result: {changed: false}
     status: success
     output: false
@@ -217,18 +222,61 @@ cases:
       - operation: apt.key
         args: {name: "../docker"}
 
-  - name: apt.key with a key that is neither text nor bytes fails
+  - name: apt.key writes an armored key that was read as bytes to a file that ends in .asc
     source: |
       import "std/apt" as apt
 
-      apt.key "docker":
-          key: 42
-    world: []
-    status: failed
-    error: {code: RCL4005, at: "3:1"}
+      fs.bytes "/srv/keys/docker.asc" as dockerKey
+
+      apt.key "docker" as docker:
+          key: dockerKey.output
+
+      output: docker.changed
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/srv/keys/docker.asc"}
+        result: {output: {"$bytes": "LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCm1RSU5CRml0Ci0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K"}}
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/docker.asc", content: {"$bytes": "LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCm1RSU5CRml0Ci0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K"}, mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
     calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/srv/keys/docker.asc"}
       - operation: apt.key
-        args: {name: "docker", key: 42}
+        args: {name: "docker"}
+
+  - name: apt.key writes a binary key to a file that ends in .gpg
+    source: |
+      import "std/apt" as apt
+
+      fs.bytes "/srv/keys/vendor.gpg" as vendorKey
+
+      apt.key "vendor" as vendor:
+          key: vendorKey.output
+
+      output: vendor.changed
+    world:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/srv/keys/vendor.gpg"}
+        result: {output: {"$bytes": "mQINBFit"}}
+      - machine: local
+        operation: file
+        args: {path: "/etc/apt/keyrings/vendor.gpg", content: {"$bytes": "mQINBFit"}, mode: 420}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: fs.bytes
+        args: {path: "/srv/keys/vendor.gpg"}
+      - operation: apt.key
+        args: {name: "vendor"}
 
   # 2.1. yum.repository
   - name: yum.repository writes a new file

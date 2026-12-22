@@ -20,7 +20,7 @@ param create: bool = false
 param owner: string = ""
 param group: string = ""
 param mode: int = 0
-param validate: list[string] = []
+param command validate: list[string] = []
 
 values:
     begin: replace(marker, "{mark}", "BEGIN")

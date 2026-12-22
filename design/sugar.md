@@ -225,7 +225,7 @@ package ["nginx"]
 package "nginx"
 ```
 
-- A contract can mark an argument of the type `list[T]` with `single: true`. Such an argument accepts an expression of the type `T`. It means the list with that one element.
+- A contract can mark an argument of the type `list[T]` with `single: true`. A module marks a parameter with the word `single` before its name, as in `primary param single names: list[string]` (see "The marker of a parameter" below). Such an argument accepts an expression of the type `T`. It means the list with that one element.
 - The rule holds for the marked argument only. It is no conversion of the language: a `string` is not assignable to a `list[string]` anywhere else.
 - Marked in the prelude: `names` of `package`, `groups` of `user`.
 
@@ -320,6 +320,39 @@ exec "make install" when enabled
 ```
 
 A one-line step keeps its line when it needs a policy or an argument that does not fit there. The key between the brackets is a key of the owner's block, so the prefix adds no property and no meaning: the checker reads the prefixes as the first properties of the block ([language.md](../spec/language.md), section 39.12). The `@` also introduces directives such as `@build` and `@nolint` (chapter 40), which are not properties. The brackets keep the two apart.
+
+### The marker of a parameter
+
+Need: the composed operations are modules, and a module has no contract file. Without a contract, `package "nginx"` (S7), `validate: "visudo -cf"` of `file.line` and a text key of `apt.key` have nothing that allows them.
+
+```rcl
+primary param single names: list[string]
+param command validate: list[string] = []
+param utf8 key: bytes
+
+params:
+    primary single names: list[string]
+    command validate: list[string] = []
+    utf8 key: bytes
+```
+
+- A marker is one of the words `single`, `command` and `utf8` before the name of a parameter. It gives the parameter what the contract key `single: true`, `literal: command` or `utf8: true` gives an argument ([language.md](../spec/language.md), section 6.7).
+- It is a property of the invocation, as `primary` is: it changes what a caller can write, and not the type of the parameter, `Args` or `Params`.
+- `primary` in a `params` block already works this way: it is a word before the name, and the token after it tells it from a name. The marker adds no token and no reserved word, and `param single: bool` still declares a parameter `single`.
+- Each marker needs its type, so a parameter has at most one, and the grammar says so.
+- It holds for every module, not only for the operations of a package. A key in the manifest of a package would reach only those.
+
+Formatter: keeps the marker, with one space on each side.
+
+Rejected spellings:
+
+| Form | Reason |
+|---|---|
+| A directive: `@single`, or `@accept(single)`, before the parameter | A directive controls tooling or the selection of source, and it is no property of its owner (chapter 40). A marker changes which invocations the check accepts and what the module gets, and `doc` shows it. The form `@name: payload` would also need a payload that is always `true`. This is the kind of directive that the design of `@build` and `@nolint` left out |
+| A prefix property: `@[single]: true` | A prefix property is the short form of a property in the block of its owner (S13). A parameter has no block, so the form would bring a block for parameters with it, and a second line for each parameter |
+| A word before `param`, where `primary` stands: `single param names: list[string]` | The line is also an invocation of `single` with the primary argument `param` and the property `names`. Three new reserved words would have to decide, and `command` is a likely name of a module |
+| A word in the type: `names: single list[string]` | It reads as a type, and it is none: a field, a value and an output cannot have it, and `Args` does not change. A parameter whose default gives the type would have no place for it |
+| A word after the type: `names: list[string] single` | The same, and `primary` gives the place before the name |
 
 ## 4. Shorter through operations, not through syntax
 
@@ -497,7 +530,7 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 | S4 | A session before a module invocation; `on` in a group | Gives every execution its target | Removes `target.` | Advice for `local.` in a group that has `on` |
 | S5 | None | Declares the session | | |
 | S6 | `defaults` | Copies the entries | | Advice when three steps in a row repeat the same arguments |
-| S7 | None | Wraps the value; reads `single` of the contract | | Advice for a list with one element |
+| S7 | A marker before the name of a parameter | Wraps the value; reads `single` of the contract, or the marker of the parameter | Keeps the marker | Advice for a list with one element |
 | S8 | `as` is optional | Derives the alias | Leaves out a default alias | |
 | S9 | None | Rewrites the field read | | Advice for `.output.` that can go |
 | S10 | An invocation after the patterns | None | Chooses by the length of the line | |
@@ -505,4 +538,4 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 | S12 | None | Supplies `readOnly: true` on `exec` before defaults | Keeps either spelling | |
 | S13 | `@[key]: value` before an owner | Reads the prefixes as the first properties | Keeps either spelling | |
 
-The grammar changes are S1, S2, S3, S8, S10 and S13, and the property `on`. They are all additions to the grammar of GDX at places that are errors there, so they cannot change the meaning of a text that both grammars accept. The ambiguity review of the new grammar ([spec-review.md](spec-review.md), C18) covers them.
+The grammar changes are S1, S2, S3, S8, S10 and S13, the property `on` and the marker of a parameter. They are all additions to the grammar of GDX at places that are errors there, so they cannot change the meaning of a text that both grammars accept. The ambiguity review of the new grammar ([spec-review.md](spec-review.md), C18) covers them.
