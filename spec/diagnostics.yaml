@@ -105,7 +105,7 @@ RCL1202:
     directive or a prefix property that its owner does not follow directly,
     its "@"; for a limit without "each", the value of the limit; for a block
     that the build target leaves empty, the first token of the line that
-    opens it
+    opens it; for a blank reason of @nolint, the string
 
 RCL1203:
   name: ConflictingParts
@@ -116,7 +116,9 @@ RCL1204:
   name: NotStatic
   title: >-
     A string that must be known before execution contains an interpolation:
-    a path, a key that names a field, the name of a test or a pattern of a match
+    a path, a key that names a field, the name of a test, a pattern of a
+    match, a string of a condition of a build target or the reason of a lint
+    directive
   at: the string
 
 RCL1205:
@@ -194,6 +196,15 @@ RCL2009:
     default of a parameter of that template, it is the alias of a module
     where a value is needed, or it is the type "Output" inside its own module
   at: the name
+
+RCL2010:
+  name: InvalidSuppression
+  title: >-
+    A directive @nolint names a lint rule that is not registered, or the rule
+    unused-nolint, or selects a property that its owner does not have
+  at: >-
+    the symbol of the rule; for a selector, the first part of the path that
+    the owner does not have
 
 # ---------------------------------------------------------------------------
 # Checking: modules, extensions and targets
@@ -653,4 +664,11 @@ RCL6105:
 #
 # A linter reports advice with a code of the range RCL7xxx. Advice is not
 # an error: a source with advice is accepted, and a tool need not report
-# it. No code of this range is defined yet.
+# it. An advice code has the key rule, the name of its lint rule, which
+# @nolint names (language.md, section 40.6).
+
+RCL7016:
+  name: UnusedSuppression
+  title: An entry of @nolint matches no advice of its rule about its owner
+  at: the symbol of the rule in the directive
+  rule: unused-nolint

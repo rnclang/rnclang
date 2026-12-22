@@ -53,6 +53,10 @@ STAGES = {
         "case": {"name", "source", "argv", "argsFile", "args", "status"},
         "error": set(),
     },
+    "lint": {
+        "case": {"name", "source", "files", "target", "rules", "advice", "error"},
+        "error": {"code", "at", "file"},
+    },
 }
 POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 
@@ -81,6 +85,56 @@ def target_errors(case):
         return ["target must be a mapping with os and arch"]
     return [f"target.{key} must be one of {sorted(values)}"
             for key, values in TARGET.items() if target[key] not in values]
+
+
+# The rules of a lint case (conformance/README.md, cases of the lint stage).
+RULE = re.compile(r"^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$")
+RULE_KEYS = {"reports", "level", "needs"}
+LEVELS = {"off", "advice", "error"}
+NEEDS = {"syntax", "check"}
+# The rules of spec/diagnostics.yaml, set by main.
+REGISTERED = set()
+
+
+def check_lint(case):
+    """Return the errors of the rules and the advice of a lint case."""
+    errors = []
+    rules = case.get("rules", {})
+    if not isinstance(rules, dict):
+        return ["rules must be a mapping"]
+    for name, rule in rules.items():
+        if not isinstance(name, str) or not RULE.match(name) or name == "all":
+            errors.append(f"rules: {name!r} is not a name of a lint rule")
+        elif name in REGISTERED:
+            errors.append(f"rules: {name} is a rule of spec/diagnostics.yaml")
+        if not isinstance(rule, dict) or not isinstance(rule.get("reports"), list):
+            errors.append(f"rules.{name}: a mapping with a list reports is expected")
+            continue
+        for key in sorted(rule.keys() - RULE_KEYS):
+            errors.append(f"rules.{name}: unknown key {key}")
+        for at in rule["reports"]:
+            if not isinstance(at, str) or not POSITION.match(at):
+                errors.append(f"rules.{name}: the position {at!r} is not line:column")
+        if rule.get("level", "advice") not in LEVELS:
+            errors.append(f"rules.{name}: level must be one of {sorted(LEVELS)}")
+        if rule.get("needs", "syntax") not in NEEDS:
+            errors.append(f"rules.{name}: needs must be one of {sorted(NEEDS)}")
+    advice = case.get("advice", [])
+    if not isinstance(advice, list):
+        return errors + ["advice must be a list"]
+    previous = (0, 0)
+    for number, entry in enumerate(advice, 1):
+        if (not isinstance(entry, dict) or set(entry) != {"rule", "at"}
+                or not isinstance(entry["at"], str) or not POSITION.match(entry["at"])):
+            errors.append(f"advice {number}: a mapping with rule and at as line:column is expected")
+            continue
+        if entry["rule"] not in rules and entry["rule"] not in REGISTERED:
+            errors.append(f"advice {number}: the rule {entry['rule']} is neither a rule of the case nor registered")
+        position = tuple(int(n) for n in entry["at"].split(":"))
+        if position < previous:
+            errors.append(f"advice {number}: not in the order of positions")
+        previous = position
+    return errors
 
 
 # The exit statuses of a tool case that runs nothing: help and version, and
@@ -323,8 +377,10 @@ def check_case(stage, case, codes):
         errors.append("ok must be true")
     if stage == "run":
         errors.extend(check_run(case, codes))
-    if stage in ("check", "evaluate", "run"):
+    if stage in ("check", "evaluate", "run", "lint"):
         errors.extend(target_errors(case))
+    if stage == "lint":
+        errors.extend(check_lint(case))
     error = case.get("error")
     if error is not None:
         if not isinstance(error, dict):
@@ -363,7 +419,10 @@ def check_file(path, stage, codes):
 
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-    codes = set(load(root / "spec" / "diagnostics.yaml")[0])
+    registry = load(root / "spec" / "diagnostics.yaml")[0]
+    codes = set(registry)
+    REGISTERED.update(entry["rule"] for entry in registry.values()
+                      if isinstance(entry, dict) and "rule" in entry)
     count = 0
     errors = []
     for directory in sorted(p for p in (root / "conformance").iterdir() if p.is_dir()):

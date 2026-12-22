@@ -772,10 +772,55 @@
   },
   "build.yaml:an insertion after a selector": {
     "stage": "postparse",
-    "deferred": "Static pattern and path validation is not modeled yet."
+    "check": "directive_payloads"
   },
   "build.yaml:an insertion in a comparison": {
     "stage": "postparse",
-    "deferred": "Static pattern and path validation is not modeled yet."
+    "check": "directive_payloads"
+  },
+  "nolint.yaml:a rule twice in one directive": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "nolint.yaml:a rule and its selector twice before one owner": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "nolint.yaml:a blank reason": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "nolint.yaml:an empty raw reason": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "nolint.yaml:a reason of escaped white space": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "nolint.yaml:an insertion in a reason": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "nolint.yaml:a call as a reason": {
+    "stage": "grammar"
+  },
+  "nolint.yaml:a star as a rule": {
+    "stage": "grammar"
+  },
+  "nolint.yaml:a pattern as a rule": {
+    "stage": "grammar"
+  },
+  "nolint.yaml:a computed key in a selector": {
+    "stage": "grammar"
+  },
+  "nolint.yaml:a selector in quotes": {
+    "stage": "grammar"
+  },
+  "nolint.yaml:an empty selector": {
+    "stage": "grammar"
+  },
+  "nolint.yaml:a selector before the rules": {
+    "stage": "grammar"
   }
 }

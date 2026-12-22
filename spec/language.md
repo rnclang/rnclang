@@ -4179,6 +4179,8 @@ The syntax stage checks these constraints after the grammar.
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Condition of `@build` and `@unit.build` | A string literal has no insertion of a value (section 40.4) | `RCL1204`, at the opening quote |
+| Directive `@nolint` | No two entries of one owner have the same rule and the same selector (section 40.6) | `RCL1201`, at the second symbol |
+| Reason of `@nolint` | The string is not blank and has no insertion of a value (section 40.6) | `RCL1202`, at the string, if it is blank; `RCL1204`, at the opening quote |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
 | Field of a record type | `?` and a default exclude each other | `RCL1203`, at the name of the field |
@@ -4498,7 +4500,7 @@ Formatter: [format.md](format.md), section 9.12.
 
 # 40. Directives
 
-A directive controls tooling or the selection of source. It is not a property of its owner: it reaches neither the plan nor the events nor a result, and no expression reads it.
+A directive controls tooling or the selection of source. It is not a property of its owner: it reaches neither the plan nor the events nor a result nor the help of a program, and no expression reads it.
 
 ```rcl
 @unit.build(os): ["linux", "darwin"]
@@ -4524,6 +4526,7 @@ install package
 
 - A directive is `@`, its name, an optional list of arguments in parentheses, a colon and a payload, on a line of its own. The name touches the `@` (section 33.14, rule 13).
 - The arguments are static symbols, separated by commas, with an optional comma after the last. A symbol is an identifier, or identifiers joined by single hyphens with no space: `os`, `exec-prefer-native` (section 33.14, rule 15). An argument is never a string or an expression.
+- After its arguments, `@nolint` can have a selector: the path of a property in square brackets, `[env.PATH]` (section 40.6).
 - The directive decides its arguments, its payload and its owners (section 40.2), and the grammar lists them. An unknown name, an argument list of another form and a payload of another form are the error `RCL1101`, at the first token that does not fit. `@requires`, `@cfg`, `@when`, `@desc` and `@unit.nolint` are not directives of the language.
 - A directive whose name starts with `unit.` holds for the whole file and has no owner. It stands at the start of the file, before the first import and the first declaration. After them it is the error `RCL1101`, at `unit`. Every other directive stands before its owner (section 3.6).
 - Several directives can stand before one owner. Their order has no effect, and the formatter keeps it. The examples put `@build` before `@nolint`.
@@ -4534,10 +4537,10 @@ install package
 |---|---|---|---|
 | `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a record type, `resources`, a template, a test, `defaults` and a handler; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
 | `@unit.build` | As for `@build` | As for `@build` | The whole file |
-| `@nolint` | One or more symbols: the names of lint rules | A string literal: the reason | An import; a parameter, also of a `params` block; a binding of a `values` block; an invocation; a group |
+| `@nolint` | One or more symbols: the names of lint rules; then an optional selector | A string literal: the reason | An import; a parameter, also of a `params` block; a binding of a `values` block; an invocation; a group |
 
 - `@build` keeps its owner only in a program for a build target that its condition selects, and `@unit.build` does the same for the whole file (sections 40.3 to 40.5).
-- `@nolint` keeps the named lint rules from reporting advice about its owner. The string says why.
+- `@nolint` keeps the named lint rules from reporting advice about its owner, and the string says why (section 40.6).
 - A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`.
 
 ## 40.3. The build target
@@ -4621,6 +4624,58 @@ So:
 
 A file can be empty after selection, as a file without steps can: it does nothing, or it is a library of declarations.
 
+## 40.6. Lint directives
+
+```rcl
+@build(os): "linux"
+@nolint(hardcoded-path)[env.PATH]: "Vendor tool uses an absolute search path"
+@[title]: "Run the vendor tool"
+@[env.PATH]: "/opt/vendor/bin"
+@[env.HOME]: "/home/service"
+exec "vendor-tool"
+```
+
+A linter reports advice, the codes `RCL7xxx` of [diagnostics.yaml](diagnostics.yaml). Each piece of advice comes from one lint rule and is about one owner: about the owner as a whole, or about one of its properties. `@nolint` keeps the advice of the rules that it names from being reported, and its reason says why. The rule names of the examples in this chapter stand for registered rules.
+
+A lint rule has a name and a code, and diagnostics.yaml registers both: an advice code has the key `rule` with the name of its rule. A name is a symbol whose identifiers hold only lowercase letters and digits, such as `exec-prefer-native`, and it is unique. `all` is no name, and neither is a code: `@nolint(RCL7016)` names no rule. A rule needs either the syntax or the check, and a rule that needs the check runs only when the check passes. A tool can give a rule a level: `off`, `advice`, the default, or `error`. A level changes how advice is reported, and not what a directive matches.
+
+Each symbol of a directive is an entry of its owner, with the selector of the directive if it has one. `@nolint(a, b)[env.PATH]: "Reason"` gives two entries, `a` and `b`, both for `env.PATH`. Several directives can stand before one owner, each with its own reason.
+
+The check validates every directive of a kept owner before any rule runs:
+
+| Problem | Code | Position |
+|---|---|---|
+| A symbol names no registered rule, or names `unused-nolint` | `RCL2010` | The symbol |
+| The selector names a property that the owner does not have | `RCL2010` | The first part of the path that the owner does not have |
+| Two entries of one owner have the same rule and the same selector, also in two directives | `RCL1201` | The second symbol |
+| The reason is empty, or holds only spaces, tabs and line breaks | `RCL1202` | The string |
+| The reason has an insertion | `RCL1204` | The opening quote |
+
+The last three are errors of the syntax (section 33.15). `@nolint()`, `*`, a pattern, a name in quotes, a reason that is not a string literal and a symbol with spaces around a hyphen do not match the grammar (`RCL1101`). A directive with an error suppresses nothing, also for its symbols that name a rule. The errors of directives are errors: `check` reports them, and no level of a rule hides them or turns them into advice.
+
+An entry matches advice of its rule about its owner:
+
+- An entry without a selector matches the advice about its owner as a whole and about each of its properties.
+- An entry with a selector matches only the advice about that one property. `[env.PATH]` matches neither advice about `env.HOME`, nor about the owner as a whole.
+- If an entry with a selector and an entry without one both match a piece of advice, the entry with the selector matches it.
+- An entry never matches advice about another owner: a sibling, a step of a group, a step of a hook, the body of a handler, a step of a module that an invocation enters, or a declaration of a file that an import loads. Each takes directives of its own.
+- An import, a parameter and a binding have no properties. Advice about them is about them as a whole, and a selector on them is the error `RCL2010`, at its first part.
+
+Advice that an entry matches is not reported, at every level of its rule.
+
+The path of a property is its key in the canonical text (chapter 39), with the parts of a dotted key joined by `.`. The layout and the place of a property do not change its path:
+
+- `@[policy.timeout]: 30s`, `policy.timeout: 30s` on the line or in the block, and `timeout: 30s` in a block `policy:` all have the path `policy.timeout`.
+- A short form gives its property the path of its expanded form. The primary argument has the name of the parameter that it binds: `cmd` for `exec`. The guard in the header is `when` (section 14.1), `exec.read` gives `readOnly` (S12), the title in the head of a group is `title` (S1), and `@[args.title]` is `args.title` (section 12.9).
+- A selector names a property that the source of the owner gives, also through a short form.
+- A path is static. It is written in the directive and never computed, and the nearest line plays no part. Moving the properties of an owner does not change which advice an entry matches.
+
+After the rules have run, an entry that matched no advice is reported as the advice `RCL7016` of the rule `unused-nolint`, at its symbol. It is reported only if its rule ran on its owner: the level of the rule is not `off`, the rule does not need a check that failed, and the owner is kept for the build target. The directives of a removed owner are removed with it (section 40.5). An entry of a directive with an error is not reported again.
+
+A comment never suppresses advice. `#@no-lint rule`, `#@no-lint-next-line rule`, a pair of comments around a block and `# lint: allow RCL7016` are ordinary comments (section 3.4), and a comment that starts with `##` stays documentation. No directive suppresses advice for a line, a range of lines or a file.
+
+The reason is for the readers of the source. It is in neither the help of a program, the progress, the events nor the plan.
+
 ---
 
 # Appendix A. Review of the grammar for ambiguity
@@ -4633,7 +4688,7 @@ The same check rejects `*` or `+` when its operand can derive empty input, inclu
 
 It also rejects recursion that can return to a named production without consuming input. In `A = B | "x"` and `B = A`, the path `A -> B -> A` is invalid even though `A` can derive `"x"`. A recursive branch such as `A = A "x" | "y"` is valid because the surrounding `"x"` consumes input. The diagnostic names one cycle, the source line of each reference, and which surrounding terms can derive empty input. Nullable repetitions keep their own diagnostic instead of a duplicate recursion error.
 
-The grammar is checked with a chart parser that keeps every parse, `tools/grammar_review.py` in the repository of this specification. It makes the tokens of sections 33.13 and 33.14 and parses the sources of the syntax cases without an error, their canonical texts, the scenario and template files of the check cases, the fenced `rcl` blocks of the documents, and the expression of every insertion in them. No source has two parses, and every valid case source of this part has one. Every syntax case with an error has a rejection stage recorded in `tools/negative_syntax_stages.json`. The review checks rejection by the scanner, grammar, or source-space rule and the position of every such rejection; for the grammar it also checks the code `RCL1101` or `RCL1002` of section 33.14. A position that the reference cannot compute is listed with a reason, and the review fails a case with a wrong position. It checks the code and position of implemented postparse diagnostics, while reporting checks deferred for later implementation with a reason for each. The marked roots `File`, `CommandLine`, `TemplateFile`, `BlockMarker`, `Comment`, `Space` and `Newline` are also exercised using `tools/grammar_root_cases.json`. `File` consumes scanner tokens; the other roots consume characters. Template insertions are one unit and their expressions use the token chart. The command-line regression keeps the previous ambiguous rule as a witness, and the character evaluator tests range endpoints and a deliberately ambiguous grammar. CI reports case counts and gaps for each root. The review also checks the source positions of invocation heads and primary arguments after a unique grammar reading; it exercises the negative case `argument without a space` as well as paired accepted sources. This source rule is reported separately from a missing or ambiguous grammar reading. A fenced block can be a part of a file or use a construct of a later part, so it can have no parse. The review does not replace the scanner's validation of token characters or the production formatter.
+The grammar is checked with a chart parser that keeps every parse, `tools/grammar_review.py` in the repository of this specification. It makes the tokens of sections 33.13 and 33.14 and parses the sources of the syntax cases without an error, their canonical texts, the scenario and template files of the check, test, doc and lint cases, the fenced `rcl` blocks of the documents, and the expression of every insertion in them. No source has two parses, and every valid case source of this part has one. Every syntax case with an error has a rejection stage recorded in `tools/negative_syntax_stages.json`. The review checks rejection by the scanner, grammar, or source-space rule and the position of every such rejection; for the grammar it also checks the code `RCL1101` or `RCL1002` of section 33.14. A position that the reference cannot compute is listed with a reason, and the review fails a case with a wrong position. It checks the code and position of implemented postparse diagnostics, while reporting checks deferred for later implementation with a reason for each. The marked roots `File`, `CommandLine`, `TemplateFile`, `BlockMarker`, `Comment`, `Space` and `Newline` are also exercised using `tools/grammar_root_cases.json`. `File` consumes scanner tokens; the other roots consume characters. Template insertions are one unit and their expressions use the token chart. The command-line regression keeps the previous ambiguous rule as a witness, and the character evaluator tests range endpoints and a deliberately ambiguous grammar. CI reports case counts and gaps for each root. The review also checks the source positions of invocation heads and primary arguments after a unique grammar reading; it exercises the negative case `argument without a space` as well as paired accepted sources. This source rule is reported separately from a missing or ambiguous grammar reading. A fenced block can be a part of a file or use a construct of a later part, so it can have no parse. The review does not replace the scanner's validation of token characters or the production formatter.
 
 In each place below, the same tokens could be read in two ways without a restriction, and the restriction decides. For the classes of section 33.12 the tool shows that the restriction is needed: without the words of `RootWord` in `ROOT`, of `VarWord` in `VAR`, of `TypeWord` in `TID`, or of `PropertyWord` in `ArgKey`, case sources have two parses.
 

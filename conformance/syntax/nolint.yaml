@@ -1,0 +1,144 @@
+# Lint directives (language.md, sections 33.15 and 40.6): the selector, the
+# reason, and the entries of one owner. The rule names are examples; the
+# syntax does not resolve them.
+cases:
+  - name: a selector after the rules
+    source: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor tool uses an absolute search path"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+    formatted: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor tool uses an absolute search path"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+  - name: spaces of a selector are removed
+    source: |
+      @nolint(hardcoded-path) [ env . PATH ] : "Vendor search path"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+    formatted: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor search path"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+  - name: rules on several lines with a selector
+    source: |
+      @nolint(
+          long-timeout,
+          slow-step,
+      )[policy.timeout]: "Upstream compatibility requirement"
+      exec "make install":
+          policy.timeout: 5h
+    formatted: |
+      @nolint(
+          long-timeout,
+          slow-step,
+      )[policy.timeout]: "Upstream compatibility requirement"
+      exec "make install":
+          policy.timeout: 5h
+  - name: reasons with a comma, a colon, a dollar and a hash
+    source: |
+      @nolint(rule-a): "Legacy, see: ticket #12"
+      @nolint(rule-b): 'Costs $5 per run'
+      @nolint(rule-c): "Costs 5 $$ per run"
+      exec "make install"
+    formatted: |
+      @nolint(rule-a): "Legacy, see: ticket #12"
+      @nolint(rule-b): 'Costs $5 per run'
+      @nolint(rule-c): "Costs 5 $$ per run"
+      exec "make install"
+  - name: one rule with two selectors
+    source: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor search path"
+      @nolint(hardcoded-path)[env.HOME]: "Service home"
+      @[env.PATH]: "/opt/vendor/bin"
+      @[env.HOME]: "/home/service"
+      exec "vendor-tool"
+  - name: one rule with and without a selector
+    source: |
+      @nolint(hardcoded-path): "Vendor tool"
+      @nolint(hardcoded-path)[env.PATH]: "Vendor search path"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+  - name: one rule before two owners
+    source: |
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make install"
+      @nolint(exec-prefer-native): "Legacy installation procedure"
+      exec "make clean"
+  - name: comments that look like suppressions are comments
+    source: |
+      #@no-lint exec-prefer-native -- The fixture runs a stub.
+      exec "make install"
+      #@no-lint-next-line exec-prefer-native -- Stub.
+      exec "make clean"
+      # lint: allow RCL7016
+      exec "make test"
+  - name: a rule twice in one directive
+    source: |
+      @nolint(rule-a, rule-a): "Reason"
+      exec "make"
+    error: {code: RCL1201, at: "1:17"}
+  - name: a rule and its selector twice before one owner
+    source: |
+      @nolint(hardcoded-path)[env.PATH]: "Vendor search path"
+      @nolint(other-rule, hardcoded-path)[env.PATH]: "Again"
+      @[env.PATH]: "/opt/vendor/bin"
+      exec "vendor-tool"
+    error: {code: RCL1201, at: "2:21"}
+  - name: a blank reason
+    source: |
+      @nolint(rule-a): "   "
+      exec "make"
+    error: {code: RCL1202, at: "1:18"}
+  - name: an empty raw reason
+    source: |
+      @nolint(rule-a): ''
+      exec "make"
+    error: {code: RCL1202, at: "1:18"}
+  - name: a reason of escaped white space
+    source: |
+      @nolint(rule-a): "\t\n"
+      exec "make"
+    error: {code: RCL1202, at: "1:18"}
+  - name: an insertion in a reason
+    source: |
+      param reason: string = "Legacy"
+
+      @nolint(rule-a): "$reason"
+      exec "make"
+    error: {code: RCL1204, at: "3:18"}
+  - name: a call as a reason
+    source: |
+      @nolint(rule-a): concat("Leg", "acy")
+      exec "make"
+    error: {code: RCL1101, at: "1:18"}
+  - name: a star as a rule
+    source: |
+      @nolint(*): "Reason"
+      exec "make"
+    error: {code: RCL1101, at: "1:9"}
+  - name: a pattern as a rule
+    source: |
+      @nolint(exec-*): "Reason"
+      exec "make"
+    error: {code: RCL1101, at: "1:14"}
+  - name: a computed key in a selector
+    source: |
+      @nolint(rule-a)[env["PATH"]]: "Reason"
+      exec "make"
+    error: {code: RCL1101, at: "1:20"}
+  - name: a selector in quotes
+    source: |
+      @nolint(rule-a)["env.PATH"]: "Reason"
+      exec "make"
+    error: {code: RCL1101, at: "1:17"}
+  - name: an empty selector
+    source: |
+      @nolint(rule-a)[]: "Reason"
+      exec "make"
+    error: {code: RCL1101, at: "1:17"}
+  - name: a selector before the rules
+    source: |
+      @nolint[env.PATH](rule-a): "Reason"
+      exec "make"
+    error: {code: RCL1101, at: "1:8"}

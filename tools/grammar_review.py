@@ -19,7 +19,8 @@ its own.
 The sources are:
 
 - the sources and canonical texts of the syntax cases without an error;
-- the sources and the .rcl and .rclt files of the check, test and doc cases;
+- the sources and the .rcl and .rclt files of the check, test, doc and lint
+  cases;
 - the fenced rcl blocks of the Markdown files of spec/, std/ and
   conformance/.
 
@@ -906,7 +907,7 @@ def case_sources(root):
     kind is "file" for a scenario and "template" for a template file.
     required is false for a case of a later part, which this grammar need
     not accept."""
-    for stage in ("syntax", "check", "test", "doc"):
+    for stage in ("syntax", "check", "test", "doc", "lint"):
         for path in sorted((root / "conformance" / stage).glob("*.yaml")):
             later = later_cases(path.read_text(encoding="utf-8"))
             for case in load(path)[0]["cases"]:
@@ -1329,6 +1330,78 @@ def prefix_attachment(grammar, source):
     return errors
 
 
+def has_insertion(text):
+    """Whether the text of a string token in double quotes has an insertion:
+    a "$" that is neither escaped nor doubled (language.md, section 10.4)."""
+    at = 1
+    while at < len(text) - 1:
+        if text[at] == "\\":
+            at += 2
+        elif text.startswith("$$", at):
+            at += 2
+        elif text[at] == "$":
+            return True
+        else:
+            at += 1
+    return False
+
+
+def is_blank(token):
+    """Whether a string literal holds only spaces, tabs and line breaks."""
+    body = token.text[1:-1]
+    if token.kind == "STR":
+        for escape in ("\\n", "\\r", "\\t"):
+            body = body.replace(escape, " ")
+    return not body.strip(" \t\r\n")
+
+
+def directive_payloads(grammar, source):
+    """The static payloads of directives: language.md, sections 33.15, 40.4
+    and 40.6. A string of a condition and a reason have no insertion, a
+    reason is not blank, and no two entries of @nolint before one owner
+    have the same rule and the same selector."""
+    chart = unique_chart(grammar, source)
+    if chart is None:
+        return []
+    tokens = chart.tokens
+    errors = []
+    for _, first, last in tree_nodes(chart, {"BuildCondition"}):
+        for token in tokens[first:last]:
+            if token.kind == "STR" and has_insertion(token.text):
+                errors.append(("RCL1204", f"{token.line}:{token.column}"))
+    seen = set()
+    previous_end = None
+    for _, first, last in tree_nodes(chart, {"Directive"}):
+        if first != previous_end:
+            seen = set()
+        previous_end = last
+        if tokens[first + 1].text != "nolint":
+            continue
+        close = next(index for index in range(first, last) if tokens[index].text == ")")
+        selector = ""
+        if tokens[close + 1].text == "[":
+            end = next(index for index in range(close, last) if tokens[index].text == "]")
+            selector = "".join(token.text for token in tokens[close + 2:end])
+        symbol, start = "", None
+        for index in range(first + 3, close + 1):
+            text = tokens[index].text
+            if text in (",", ")"):
+                if symbol:
+                    if (symbol, selector) in seen:
+                        errors.append(("RCL1201", f"{tokens[start].line}:{tokens[start].column}"))
+                    seen.add((symbol, selector))
+                symbol, start = "", None
+            elif tokens[index].kind != "NL":
+                start = index if start is None else start
+                symbol += text
+        reason = next(token for token in reversed(tokens[first:last]) if token.kind in ("STR", "RAW"))
+        if reason.kind == "STR" and has_insertion(reason.text):
+            errors.append(("RCL1204", f"{reason.line}:{reason.column}"))
+        elif is_blank(reason):
+            errors.append(("RCL1202", f"{reason.line}:{reason.column}"))
+    return sorted(errors, key=lambda error: tuple(int(n) for n in error[1].split(":")))
+
+
 # The structural properties that an owner has at most once (language.md,
 # sections 12.5, 15.1 and 33.15), with the key of a hook as its words.
 ONCE = {"when", "title", "each", "concurrency", "maxFailures", "policy", "notify",
@@ -1446,6 +1519,7 @@ def owner_properties(grammar, source):
 POSTPARSE_CHECKS = {
     "owner_properties": owner_properties,
     "prefix_attachment": prefix_attachment,
+    "directive_payloads": directive_payloads,
 }
 
 

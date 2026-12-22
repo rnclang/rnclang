@@ -19,6 +19,7 @@ stages runs only their directories.
 | `tool` | The command line of a scenario | The arguments that it binds, or the exit status |
 | `test` | The tests of selected files | The exit status and the tests that failed |
 | `doc` | The reference for the selected files | The public document or an error |
+| `lint` | Lint directives, against rules of the case | The advice that is reported, or an error |
 
 ## Files
 
@@ -430,6 +431,38 @@ On failure standard output must be empty. Compare objects without regard
 to property order. Compare arrays in order. Additional properties count
 as differences so that a case can check that a value stays private.
 
+## Cases of the `lint` stage
+
+A case runs a linter on the entry file of the case. Its rules stand for
+registered lint rules: each finds advice at the positions that the case
+gives. So a case tests the lint directives of language.md, section 40.6,
+and no rule of a later part.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `source`, `files`, `target` | As for the check stage |
+| `rules` | The rules of the case by name. A rule has `reports`, the positions where it finds something, each `line:column` in `main.rcl`; `level`, `off`, `advice` or `error`, by default `advice`; and `needs`, `syntax` or `check`, by default `syntax` |
+| `advice` | The advice that the linter reports, in the order of positions: `rule` and `at` |
+| `error` | The first error of the syntax or of the check, as in a check case |
+
+The rules of a case are registered next to the rules of
+diagnostics.yaml, and their names differ from
+theirs. The advice of a rule is about the construct that starts at its
+position:
+
+- At the first token of an owner, after its directives and prefix
+  properties: the owner as a whole.
+- At the first token of the value of a property: that property. The
+  primary argument, the guard in the header and the title in the head of a
+  group have their value there too.
+- At the word `read` of `exec.read`: the property `readOnly` that it gives.
+
+A rule with the level `off` reports nothing, and a rule that needs the
+check reports nothing when the check fails. `advice` lists the advice of
+every level. The rule `unused-nolint` runs in every case with its default
+level.
+
 ## Which stages an implementation must pass
 
 | Implementation | Stages |
@@ -438,6 +471,7 @@ as differences so that a case can check that a value stays private.
 | Checker | Syntax, Check |
 | Built-in test command | Test |
 | Built-in doc command | Doc |
+| Linter | Syntax, Check, Lint |
 | Engine that reads source | All |
 | Engine that reads plans | Evaluate, Run, Tool, with plans from a conforming checker |
 | Compilation target | Evaluate, Run, Tool: each case is compiled, and the program is run as section "Built programs" says |

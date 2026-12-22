@@ -3,7 +3,10 @@
 
 Every code is RCL and four digits, in a range that the header of the file
 names, in ascending order. Every code has the keys name, title and at, each
-a text that is not empty, and no other key. No two codes have one name.
+a text that is not empty, and no other key. No two codes have one name. An
+advice code, RCL7xxx, also has the key rule: the name of its lint rule, a
+symbol of lowercase identifiers, unique and not "all" (spec/language.md,
+section 40.6).
 
 The documents are the Markdown files of spec/, std/ and conformance/. Every
 code that a document names is in spec/diagnostics.yaml, and every code of
@@ -24,6 +27,7 @@ USE = re.compile(r"\bRCL\d{4}\b")
 DOCUMENTS = ["spec", "std", "conformance"]
 NAME = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 KEYS = {"name", "title", "at"}
+RULE = re.compile(r"^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$")
 
 
 def check(path):
@@ -33,6 +37,7 @@ def check(path):
         return [f"{path}: one mapping is expected"]
     codes = docs[0]
     names = {}
+    rules = {}
     previous = ""
     for code, entry in codes.items():
         if not isinstance(code, str) or not CODE.match(code):
@@ -44,10 +49,19 @@ def check(path):
         if not isinstance(entry, dict):
             errors.append(f"{code}: a mapping is expected")
             continue
-        for key in sorted(KEYS - entry.keys()):
+        keys = KEYS | {"rule"} if code.startswith("RCL7") else KEYS
+        for key in sorted(keys - entry.keys()):
             errors.append(f"{code}: the key {key} is missing")
-        for key in sorted(entry.keys() - KEYS):
+        for key in sorted(entry.keys() - keys):
             errors.append(f"{code}: unknown key {key}")
+        rule = entry.get("rule")
+        if "rule" in keys and "rule" in entry:
+            if not isinstance(rule, str) or not RULE.match(rule) or rule == "all":
+                errors.append(f"{code}: the rule {rule!r} is not a name of a lint rule")
+            elif rule in rules:
+                errors.append(f"{code}: the rule {rule} is also the rule of {rules[rule]}")
+            else:
+                rules[rule] = code
         for key in sorted(KEYS & entry.keys()):
             if not isinstance(entry[key], str) or not entry[key].strip():
                 errors.append(f"{code}: {key} must be a text")
