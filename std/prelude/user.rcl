@@ -1,0 +1,93 @@
+## Makes a user account exist with the given properties, or not exist
+## (operations.md, section 9.6).
+
+## The name of the user.
+primary param name: string
+
+## The user ID.
+param uid: int? = null
+
+## The primary group, a name or a group ID.
+param group: string? = null
+
+## The supplementary groups, by name.
+param single groups: list[string]? = null
+
+## true: the user gets the groups in addition to those it has. false: exactly these.
+param append: bool = false
+
+## The login shell.
+param shell: string? = null
+
+## The home directory.
+param home: string? = null
+
+## true: a new user is a system account.
+param system: bool = false
+
+## "present": the user exists. "absent": it does not.
+param state: string = "present"
+
+values:
+    words: concat([name, group ?? "x"], groups ?? [])
+    problems: [p for p in [
+        "a name is empty, starts with -, or holds a colon, a comma or white space" if len([w for w in words when not regex.matches(w, '^[^-:,\s][^:,\s]*$')]) > 0 else null,
+        "the state $state is neither present nor absent" if state not in ["present", "absent"] else null,
+        "the shell or the home holds a line feed or :" if regex.matches((shell ?? "") + (home ?? ""), '[:\n]') else null,
+    ] when p != null]
+
+fail "user: $(join(problems, '; '))":
+    code: "RCL4005"
+    when: len(problems) > 0
+
+facts as machine
+
+fail "user: useradd is a program of Linux, and the kernel is $(machine.output.kernel)":
+    code: "RCL5007"
+    when: machine.output.kernel != "Linux"
+
+exec.read ["getent", "passwd", name] as account:
+    okCodes: [0, 2]
+
+values:
+    exists: account.exitCode == 0
+    entry: split(account.text, ":")
+
+fail "user: getent passwd gave no entry of seven fields for $name":
+    code: "RCL5006"
+    when: exists and len(entry) != 7
+
+# The groups, to find the group ID of group and the groups of the user.
+exec.read ["getent", "group"] as table:
+    when: exists and state == "present" and (group != null or groups != null)
+
+values:
+    rows: [split(r, ":") for r in lines(table.text ?? "") when len(split(r, ":")) == 4]
+    gids: [r[2] for r in rows when r[0] == (group ?? "") or r[2] == (group ?? "")]
+    current: [r[0] for r in rows when name in split(r[3], ",")]
+    wanted: groups ?? []
+    added: [g for g in wanted when g not in current]
+    groupsDiffer: groups != null and (len(added) > 0 or (not append and len([g for g in current when g not in wanted]) > 0))
+    options: [
+        ["--uid", "$(uid ?? 0)"] if uid != null and (not exists or entry[2] != "$(uid ?? 0)") else null,
+        ["--gid", group ?? ""] if group != null and (not exists or entry[3] not in gids) else null,
+        ["--append"] if exists and append and groupsDiffer else null,
+        ["--groups", join(wanted, ",")] if groups != null and (not exists or groupsDiffer) else null,
+        ["--shell", shell ?? ""] if shell != null and (not exists or entry[6] != shell) else null,
+        ["--home-dir" if not exists else "--home", home ?? ""] if home != null and (not exists or entry[5] != home) else null,
+        ["--system"] if system and not exists else null,
+        ["--create-home"] if not system and not exists else null,
+    ]
+    flags: flatten([o for o in options when o != null])
+
+exec concat(["useradd"], flags, [name]):
+    when: state == "present" and not exists
+    policy.changedWhen: true
+
+exec concat(["usermod"], flags, [name]):
+    when: state == "present" and exists and len(flags) > 0
+    policy.changedWhen: true
+
+exec ["userdel", name]:
+    when: state == "absent" and exists
+    policy.changedWhen: true

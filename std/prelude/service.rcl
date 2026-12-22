@@ -1,0 +1,65 @@
+## Starts or stops a service, and says whether it starts when the machine
+## starts (operations.md, section 9.4).
+
+## The name of the service, as its manager knows it.
+primary param name: string
+
+## "started" or "stopped". Without it, the service is left as it is.
+param state: string? = null
+
+## Whether the service starts when the machine starts. Without it, the setting stays.
+param enabled: bool? = null
+
+## The tool: systemd or openrc. Without it, the system decides.
+param manager: string? = null
+
+values:
+    problems: [p for p in [
+        "the name $name is empty, starts with - or holds /" if name == "" or startsWith(name, "-") or contains(name, "/") else null,
+        "neither state nor enabled is given" if state == null and enabled == null else null,
+        "the state is neither started nor stopped" if state != null and state not in ["started", "stopped"] else null,
+        "the manager is neither systemd nor openrc" if manager != null and manager not in ["systemd", "openrc"] else null,
+    ] when p != null]
+
+fail "service: $(join(problems, '; '))":
+    code: "RCL4005"
+    when: len(problems) > 0
+
+facts as machine:
+    when: manager == null
+
+values:
+    family: machine.output.os.family if machine.succeeded else ""
+    tool: manager ?? ("openrc" if family == "alpine" else ("systemd" if family in ["debian", "redhat", "suse"] else ""))
+
+fail "service: no service manager is known for the system $family":
+    code: "RCL5007"
+    when: tool == ""
+
+probe ["systemctl", "is-enabled", "--quiet", name] as unitEnabled:
+    when: enabled != null and tool == "systemd"
+
+fs.stat "/etc/runlevels/default/$name" as runlevel:
+    when: enabled != null and tool == "openrc"
+
+values:
+    toggle: enabled != null and enabled != ((unitEnabled.ok ?? false) or runlevel.output has value)
+    toggleWord: "enable" if enabled == true else "disable"
+
+exec (["systemctl", toggleWord, name] if tool == "systemd" else ["rc-update", "add" if enabled == true else "del", name, "default"]):
+    when: toggle
+    policy.changedWhen: true
+
+probe (["systemctl", "is-active", "--quiet", name] if tool == "systemd" else ["rc-service", name, "status"]) as active:
+    when: state != null
+
+values:
+    action: "start" if state == "started" else "stop"
+    act: state != null and (state == "started") != (active.ok ?? false)
+
+exec (["systemctl", action, name] if tool == "systemd" else ["rc-service", name, action]):
+    when: act
+    policy.changedWhen: true
+
+outputs:
+    actions: [a for a in [toggleWord if toggle else null, action if act else null] when a != null]

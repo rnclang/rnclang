@@ -23,9 +23,10 @@ packages.
 | `<name>/*.rcl` | The modules of that package |
 
 `prelude/package.yaml` lists `file.line` and `file.block`
-([operations.md](../spec/operations.md), sections 4.9 and 4.10). The
-operations that later parts of the specification add as modules are listed
-there too.
+([operations.md](../spec/operations.md), sections 4.9 and 4.10), `facts` and
+`facts.user` (section 8), and the state operations `package`, `service`,
+`service.restart`, `service.reload`, `user` and `user.group` (section 9). It
+marks `facts` with `once: session` and gives `package` the deadline `30m`.
 
 ## The keys of a manifest
 

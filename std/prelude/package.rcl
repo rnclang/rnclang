@@ -1,0 +1,120 @@
+## Installs, upgrades or removes packages with the package manager of the
+## system (operations.md, section 9.3).
+
+## The names of the packages, as the package manager knows them.
+primary param single names: list[string]
+
+## "present": installed. "latest": in the newest version. "absent": not installed.
+param state: string = "present"
+
+## The version of the one package of names, as the package manager writes it.
+param version: string? = null
+
+## true: refresh the index of the package manager before a change.
+param refresh: bool = false
+
+## The tool: apt, dnf, yum, zypper or apk. Without it, the system decides.
+param manager: string? = null
+
+values:
+    wanted: unique(names)
+    problems: [p for p in [
+        "at least one name is needed" if len(wanted) == 0 else null,
+        "a name is empty or starts with -" if len([n for n in wanted when n == "" or startsWith(n, "-")]) > 0 else null,
+        "the state $state is not present, latest or absent" if state not in ["present", "latest", "absent"] else null,
+        "version needs exactly one name and the state present" if version != null and (len(wanted) != 1 or state != "present") else null,
+        "the manager is not apt, dnf, yum, zypper or apk" if manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk"] else null,
+    ] when p != null]
+
+fail "package: $(join(problems, '; '))":
+    code: "RCL4005"
+    when: len(problems) > 0
+
+facts as machine:
+    when: manager == null
+
+values:
+    family: machine.output.os.family if machine.succeeded else ""
+    major: (machine.output.os.major ?? 8) if machine.succeeded else 8
+    chosen: match family
+        "debian": "apt"
+        "redhat": "dnf" if major >= 8 else "yum"
+        "suse": "zypper"
+        "alpine": "apk"
+        else: ""
+    tool: manager ?? chosen
+    joiner: "=" if tool in ["apt", "apk"] else "-"
+    query: match tool
+        "apt": ["dpkg-query", "--show", '--showformat=${db:Status-Status} ${Version}\n']
+        "apk": ["apk", "info", "--installed"]
+        else: ["rpm", "--query", "--quiet"] if version != null else ["rpm", "--query", "--quiet", "--whatprovides"]
+    line: '(?m)^installed ' + (regex.escape(version ?? "") + '$' if version != null else '')
+
+fail "package: no package manager is known for the system $family":
+    code: "RCL5007"
+    when: tool == ""
+
+exec.read concat(query, [n if tool == "apt" or version == null else "$n$joiner$(version ?? '')"]) as probes:
+    each: n in wanted
+    okCodes: [0, 1]
+
+    outputs:
+        name: n
+        installed: result.exitCode == 0 and (tool != "apt" or regex.matches(result.stdout, line))
+
+values:
+    toInstall: [p.name for p in probes.items when not p.installed and state != "absent"]
+    toUpgrade: [p.name for p in probes.items when p.installed and state == "latest"]
+    toRemove: [p.name for p in probes.items when p.installed and state == "absent"]
+    specs: [n if version == null else "$n$joiner$(version ?? '')" for n in toInstall]
+    lock: ["-o", "DPkg::Lock::Timeout=300"]
+    keep: ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+    allow: [o for o in ["--allow-downgrades" if tool == "apt" else "--oldpackage"] when version != null and tool in ["apt", "zypper"]]
+    commands: match tool
+        "apt":
+            refresh: concat(["apt-get", "update"], lock)
+            install: concat(["apt-get", "install", "--yes"], lock, keep)
+            upgrade: concat(["apt-get", "install", "--only-upgrade", "--yes"], lock, keep)
+            remove: concat(["apt-get", "remove", "--yes"], lock)
+        "dnf", "yum":
+            refresh: [tool, "makecache"]
+            install: [tool, "install", "--assumeyes"]
+            upgrade: [tool, "upgrade", "--assumeyes"]
+            remove: [tool, "remove", "--assumeyes"]
+        "zypper":
+            refresh: ["zypper", "--non-interactive", "refresh"]
+            install: ["zypper", "--non-interactive", "install"]
+            upgrade: ["zypper", "--non-interactive", "update"]
+            remove: ["zypper", "--non-interactive", "remove"]
+        else:
+            refresh: ["apk", "update"]
+            install: ["apk", "add"]
+            upgrade: ["apk", "upgrade"]
+            remove: ["apk", "del"]
+    # The calls of apt-get get this environment, and no other call gets one.
+    envs: map[map[string]]
+        apt:
+            DEBIAN_FRONTEND: "noninteractive"
+
+exec commands.refresh:
+    when: refresh and len(toInstall) + len(toUpgrade) > 0
+    env: envs[tool]
+    policy.changedWhen: false
+
+exec concat(commands.install, allow, specs):
+    when: len(toInstall) > 0
+    env: envs[tool]
+    policy.changedWhen: true
+
+exec concat(commands.upgrade, toUpgrade):
+    when: len(toUpgrade) > 0
+    env: envs[tool]
+
+exec concat(commands.remove, toRemove):
+    when: len(toRemove) > 0
+    env: envs[tool]
+    policy.changedWhen: true
+
+outputs:
+    installed: toInstall
+    removed: toRemove

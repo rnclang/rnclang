@@ -1,0 +1,47 @@
+## Makes a group exist, or not exist (operations.md, section 9.7).
+
+## The name of the group.
+primary param name: string
+
+## The group ID of a new group.
+param gid: int? = null
+
+## true: a new group is a system group.
+param system: bool = false
+
+## "present": the group exists. "absent": it does not.
+param state: string = "present"
+
+fail "user.group: the name $name is empty, starts with -, or holds a colon, a comma or white space":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[^-:,\s][^:,\s]*$')
+
+fail "user.group: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+facts as machine
+
+fail "user.group: groupadd is a program of Linux, and the kernel is $(machine.output.kernel)":
+    code: "RCL5007"
+    when: machine.output.kernel != "Linux"
+
+exec.read ["getent", "group", name] as entry:
+    okCodes: [0, 2]
+
+values:
+    exists: entry.exitCode == 0
+    current: at(split(entry.text, ":"), 2) ?? ""
+    options: [["--gid", "$(gid ?? 0)"] if gid != null else null, ["--system"] if system else null]
+
+fail "user.group: the group $name has the group ID $current, not $(gid ?? 0)":
+    code: "RCL5006"
+    when: state == "present" and exists and gid != null and current != "$(gid ?? 0)"
+
+exec concat(["groupadd"], flatten([o for o in options when o != null]), [name]):
+    when: state == "present" and not exists
+    policy.changedWhen: true
+
+exec ["groupdel", name]:
+    when: state == "absent" and exists
+    policy.changedWhen: true

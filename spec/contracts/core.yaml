@@ -38,6 +38,40 @@ types:
       permissions:
         type: int
 
+  # The system of a machine, from /etc/os-release (operations.md, section
+  # 8.1).
+  OsRelease:
+    fields:
+      id:
+        type: string        # ID, for example "ubuntu"
+      like:
+        type: list[string]  # ID_LIKE, split at white space
+      version:
+        type: string        # VERSION_ID, for example "24.04"; "" without it
+      codename:
+        type: string        # VERSION_CODENAME
+        optional: true
+      family:
+        type: string        # debian, redhat, suse, alpine, or else the id
+      major:
+        type: int           # the digits at the start of the version
+        optional: true
+
+  # What the operation facts gives (operations.md, section 8.1). facts is a
+  # module of std/prelude, and this type is its output.
+  HostFacts:
+    fields:
+      os:
+        type: OsRelease
+      kernel:
+        type: string        # the name of the kernel, for example "Linux"
+      hostname:
+        type: string        # the name of the node
+      machine:
+        type: string        # the type of the machine, for example "x86_64"
+      arch:
+        type: string        # amd64, arm64, or else the type of the machine
+
   # A host of an inventory (inventory.md, section 1).
   Host:
     fields:

@@ -1,0 +1,31 @@
+## Makes a running service read its configuration again, and starts a service
+## that does not run (operations.md, section 9.5).
+
+## The name of the service, as its manager knows it.
+primary param name: string
+
+## The tool: systemd or openrc. Without it, the system decides.
+param manager: string? = null
+
+fail "service.reload: the name $name is empty, starts with - or holds /, or the manager is neither systemd nor openrc":
+    code: "RCL4005"
+    when: name == "" or startsWith(name, "-") or contains(name, "/") or (manager != null and manager not in ["systemd", "openrc"])
+
+facts as machine:
+    when: manager == null
+
+values:
+    family: machine.output.os.family if machine.succeeded else ""
+    tool: manager ?? ("openrc" if family == "alpine" else ("systemd" if family in ["debian", "redhat", "suse"] else ""))
+
+fail "service.reload: no service manager is known for the system $family":
+    code: "RCL5007"
+    when: tool == ""
+
+probe (["systemctl", "is-active", "--quiet", name] if tool == "systemd" else ["rc-service", name, "status"]) as active
+
+values:
+    action: "reload" if active.ok ?? false else "start"
+
+exec (["systemctl", action, name] if tool == "systemd" else ["rc-service", name, action]):
+    policy.changedWhen: true

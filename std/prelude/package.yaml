@@ -7,6 +7,24 @@ language: 1
 description: The operations of the prelude that are written in Runcil.
 
 operations:
+  facts:
+    module: ./facts.rcl
+    once: session
+  facts.user:
+    module: ./facts-user.rcl
+  package:
+    module: ./package.rcl
+    timeout: 30m
+  service:
+    module: ./service.rcl
+  service.restart:
+    module: ./service-restart.rcl
+  service.reload:
+    module: ./service-reload.rcl
+  user:
+    module: ./user.rcl
+  user.group:
+    module: ./user-group.rcl
   file.line:
     module: ./file-line.rcl
   file.block:

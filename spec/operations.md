@@ -4,7 +4,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe`, `random.string` and `reboot` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `file.line` and `file.block` are operations of the prelude that are modules in `std/prelude` ([language.md](language.md), section 13.16).
+It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe`, `random.string` and `reboot` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `facts`, `facts.user`, `package`, `service`, `service.restart`, `service.reload`, `user`, `user.group`, `file.line` and `file.block` are operations of the prelude that are modules in `std/prelude` ([language.md](language.md), section 13.16).
 
 The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own. [sessions.md](sessions.md), section 5, says what such a session type takes care of.
 
@@ -820,6 +820,7 @@ An operation whose own work succeeded still fails if its `output` cannot be eval
 | `RCL5004` | Canceled | The run was canceled while the operation ran | `unknown` |
 | `RCL5005` | ConditionFailed | `failedWhen` was true after the operation did its work (execution.md, section 3.3) | `completed` |
 | `RCL5006` | OperationFailed | The machine failed in a way that has no code of its own | `unknown`, unless the machine knows that nothing started |
+| `RCL5007` | UnsupportedSystem | A state operation has no tool for the operating system of the machine (section 9.2) | `completed` |
 | `RCL5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |
 | `RCL5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |
 | `RCL5101` | UnacceptedExitCode | A process ended with a code that is not in `okCodes` | `completed` |
@@ -851,3 +852,407 @@ values:
 
 A timeout and a cancellation leave the outcome unknown, because the engine cannot say how far the operation got.
 
+---
+
+# 8. facts and facts.user
+
+`facts` describes the machine of its session, and `facts.user` the user of its session. They are operations of the prelude that are modules, `std/prelude/facts.rcl` and `std/prelude/facts-user.rcl` ([language.md](language.md), section 13.16). Neither has arguments. Each of their calls of `host` only reads, so `changed` is `false`, and a dry run performs them. A call that fails fails the operation with its code, at the invocation.
+
+## 8.1. facts
+
+`facts` describes the machine of its session. Its output has the type `HostFacts` ([contracts/core.yaml](contracts/core.yaml)).
+
+```rcl
+facts as machine
+
+fail "$(machine.os.id) $(machine.os.version) is not supported":
+    when: machine.os.family not in ["debian", "redhat"]
+```
+
+The result is the same for a whole session, so the manifest of the prelude marks `facts` with `once: session` (language.md, section 13.16). The first invocation on a session makes the calls of `host`, and every later invocation on that session gets its result. The operations of section 9 invoke `facts`, so a run that installs packages and starts services reads the system of a machine once.
+
+The calls of `host`, in this order:
+
+1. `exec.read ["uname", "-s", "-n", "-r", "-m"]`. The output is four fields separated by white space: the name of the kernel, the name of the node, the release of the kernel and the type of the machine.
+2. `fs.stat "/etc/os-release"`.
+3. `fs.read "/etc/os-release"`, if the second call found something. A file that does not exist is no failure.
+
+| Field | Value |
+|---|---|
+| `kernel` | The name of the kernel, for example `Linux` |
+| `hostname` | The name of the node |
+| `machine` | The type of the machine, for example `x86_64` |
+| `arch` | `amd64` for the type `x86_64`, `arm64` for `aarch64`; otherwise the type of the machine |
+| `os.id` | `ID` of the file; `linux` if the file has no `ID`. Without the file, the name of the kernel in lower case |
+| `os.like` | `ID_LIKE` of the file, split at white space; an empty list without it |
+| `os.version` | `VERSION_ID` of the file, or `""`. Without the file, the release of the kernel |
+| `os.codename` | `VERSION_CODENAME` of the file; missing without it |
+| `os.family` | The family of the first identifier of the system that the table of section 9.2 has; `os.id` without one |
+| `os.major` | The number that the decimal digits at the start of `os.version` form; missing if `os.version` does not start with a digit |
+
+The values of the file follow os-release(5): a line is `KEY=value`, a line that starts with `#` is a comment, and quotes around a value are removed. Inside double quotes a backslash before `"`, `\`, `$` or `` ` `` escapes it. If a key stands on several lines, the last one counts, as when a shell reads the file.
+
+| Failure | Code |
+|---|---|
+| `uname` fails, or ends with a code other than 0 | That of the failure of `exec`; `RCL5101` for the code |
+| The output of `uname` does not have four fields | `RCL5006` |
+| `fs.stat` or `fs.read` fails | That of the failure. A link to nothing at the path is `RCL5201` |
+
+## 8.2. facts.user
+
+`facts.user` describes the user of its session: the user as whom the calls of `host` run.
+
+```rcl
+facts.user as me
+
+message "The steps run as root", when: me.uid == 0
+```
+
+| Field | Type | Value |
+|---|---|---|
+| `name` | `string` | The name of the user |
+| `uid` | `int` | The user ID |
+| `home` | `string` | The variable `HOME` of a process of the session, the home directory of the user; `""` if it is not set |
+
+The calls of `host`, in this order:
+
+1. `exec.read ["id", "-u"]`. Its `text` is `uid`.
+2. `exec.read ["id", "-un"]`. Its `text` is `name`.
+3. `sh 'printf "%s" "$HOME"'` with `readOnly: true`, the `exec` of `["sh", "-e", "-c", "printf \"%s\" \"$HOME\""]` (section 3.7). Its standard output is `home`.
+
+A `text` of the first call that is not a decimal number is the error `RCL4006`.
+
+---
+
+# 9. State operations
+
+`package`, `service`, `service.restart`, `service.reload`, `user` and `user.group` make a machine have a state: packages are installed, a service runs, a user exists. They are operations of the prelude that are modules in `std/prelude` (language.md, section 13.16). Each works through calls of `host`, on the machine of its session.
+
+## 9.1. Rules for all of them
+
+**Calls.** The section of an operation lists its calls of `host`, with their arguments and their order. The operation makes these calls and no others. Its module makes them, and an implementation can replace the module with its own code if the calls and the result stay the same.
+
+- An `exec` call has the `cmd` that the section gives, and an `env` only where the section gives one. It has no `stdin` and no `workdir`.
+- A call is a probe if it only reads: `fs.read`, `fs.stat`, and an `exec` with `readOnly: true`, as `exec.read` and `probe` give it. The calls of `facts` are probes too. Every other call is a change.
+- The operation is one operation in the events of a run. Its calls are not operations of their own: they have no events, and the `calls` of a conformance case do not list them.
+
+**Probe, compare, change.** The operation looks at the machine first and changes only what differs. On a machine that already has the wanted state it makes its probes and nothing else.
+
+Performed again on a machine that nothing else has changed, a state operation therefore changes nothing and reports `changed: false`. `service.restart`, `service.reload` and `package` with `state: "latest"` are the exceptions: they act every time.
+
+**changed.** A change that succeeded gives `changed: true`, with two exceptions: the refresh of `package` does not count, and an upgrade of `package` gives null (section 9.3). `changed` is the aggregate over the calls (language.md, section 16.3), which gives this table.
+
+| The operation | `changed` |
+|---|---|
+| Made no change | `false` |
+| Made at least one change that counts, and no call failed | `true` |
+| Made an upgrade of `package` and no other change that counts, and no call failed | Null |
+| Failed after a change that succeeded | `true` |
+| Failed in a change that started, and no change succeeded before | Null |
+| Failed in another way | `false` |
+
+**Failures.**
+
+- A call that fails fails the operation with the failure of the call. Its position is the invocation. No further call is made, and the result has no output.
+- An `exec` call that ends with an exit code that the section does not accept is the failure `RCL5101`. A change accepts the code 0 only.
+- The outcome follows the rule for a module (language.md, section 13.14) over the calls: `notStarted` if no call has another outcome, `unknown` if the call that failed has it, `completed` otherwise.
+
+**Arguments.** The checker binds the arguments by the types of the parameters of the module (language.md, section 13.16). The operation tests their values when it runs, before its first call of `host`, and fails with `RCL4005` where its section says so. A name of a package, a service, a user or a group is not empty and does not start with `-`: a tool would read such a name as an option.
+
+**Policies.** The policies hold for the operation as a whole, and a new try starts with the first call. A deadline or a cancellation ends the call that is running (section 3.5). An operation that is a module has no contract and so no capability `reconciliation`: a try with the outcome `unknown` is not made again ([execution.md](execution.md), section 3.2).
+
+**Privileges.** The calls run as the user of the session. An operation that changes the system needs a session with the rights for that, for example a `sudo` session.
+
+**In a dry run** ([dry-run.md](dry-run.md)) the operation goes through its module. It makes its probes and leaves out its changes. No probe of these operations depends on a change of the same operation.
+
+| Field | Value |
+|---|---|
+| `status` | `"success"`, with one try |
+| `changed` | `true` if a change was left out; null if only an upgrade of `package` was; `false` otherwise |
+| `output` | What a run does: the value that a run publishes after it made the changes that were left out |
+
+The operation is planned if a change was left out, and performed otherwise (dry-run.md, section 4). A probe that fails is a failure of the operation; dry-run.md, section 6, says when it fails the dry run.
+
+## 9.2. The system of a machine
+
+`package` and `service` choose their tool by the system of the machine, unless the argument `manager` names the tool. Without `manager`, they invoke `facts` first (section 8.1) and take the family from its `os.family`. With `manager`, they do not invoke `facts`, and the tool is used whatever the system is.
+
+The identifiers of the system are `os.id` and then the elements of `os.like`, in their order. The first identifier that the table has gives the family.
+
+| Identifier | Family |
+|---|---|
+| `debian`, `ubuntu` | `debian` |
+| `rhel`, `centos`, `fedora` | `redhat` |
+| `suse`, `opensuse` | `suse` |
+| `alpine` | `alpine` |
+
+| Family | Tool for packages | Tool for services |
+|---|---|---|
+| `debian` | `apt` | `systemd` |
+| `redhat` | `yum` if the major version is below 8, `dnf` otherwise | `systemd` |
+| `suse` | `zypper` | `systemd` |
+| `alpine` | `apk` | `openrc` |
+
+The major version is `os.major`. A system without it gives `dnf`.
+
+| Situation | Failure |
+|---|---|
+| The family is not in the table, also on a machine without `/etc/os-release` | `RCL5007` |
+| `facts` fails | That failure |
+
+`user` and `user.group` work with the programs of the shadow suite, such as `useradd`, which Linux has. They always invoke `facts` first, and fail with `RCL5007` if its `kernel` is not `Linux`. On Alpine Linux the package `shadow` provides these programs; without it, `useradd` is not found (`RCL5102`).
+
+`facts` reads the system once for each session (section 8.1), so two operations on one machine read it once.
+
+## 9.3. package
+
+`package` installs, upgrades or removes packages with the package manager of the system.
+
+```rcl
+package ["nginx", "curl"], refresh: true
+
+package "nginx", version: "1.26.0-1~noble"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `names` | `list[string]` | Required. The primary argument | The names of the packages; at least one. The parameter has the marker `single`, so one name can stand alone (language.md, section 6.7) |
+| `state` | `string` | `"present"` | `"present"`: the packages are installed. `"latest"`: they are installed in the newest version that the package manager knows. `"absent"`: they are not installed |
+| `version` | `string?` | Any version | The version of the one package of `names`, as the package manager writes it. Only with one name and `state: "present"` |
+| `refresh` | `bool` | `false` | Refresh the index of the package manager before an installation or an upgrade |
+| `manager` | `string?` | Chosen by section 9.2 | `"apt"`, `"dnf"`, `"yum"`, `"zypper"` or `"apk"` |
+
+The operation fails with `RCL4005` if a name breaks the rule of section 9.1, or if a value is not one that this table allows. The manifest of the prelude gives it the default deadline of 30 minutes, `timeout: 30m` (language.md, section 13.16): a package manager can take long.
+
+The output is a record.
+
+| Field | Type | Value |
+|---|---|---|
+| `installed` | `list[string]` | The names that the operation installed, in the order of `names` |
+| `removed` | `list[string]` | The names that the operation removed, in the order of `names` |
+
+A name is the name of a package as the package manager knows it, without a version. A name that stands twice in `names` counts once, at its first place.
+
+The calls, in this order:
+
+1. `facts`, if `manager` is not given (section 9.2).
+2. One probe for each name, in the order of `names`.
+3. With `refresh: true`, the refresh, if one of the next two steps has a call.
+4. For `"present"` and `"latest"`: the names that are not installed are installed with one call.
+5. For `"latest"`: the names that were installed are upgraded with one call.
+6. For `"absent"`: the names that are installed are removed with one call. `refresh` plays no part.
+
+A probe is an `exec` call with `readOnly: true` that accepts the exit codes 0 and 1.
+
+| Tool | `cmd` of the probe | The package is installed if |
+|---|---|---|
+| `apt` | `dpkg-query` `--show` `--showformat=${db:Status-Status} ${Version}\n` *name* | The exit code is 0, and a line of the standard output is `installed`, a space and the version; with `version`, that version |
+| `dnf`, `yum`, `zypper` | `rpm` `--query` `--quiet` `--whatprovides` *name*; with `version`, `rpm` `--query` `--quiet` *name*`-`*version* | The exit code is 0 |
+| `apk` | `apk` `info` `--installed` *name*; with `version`, *name*`=`*version* in the place of *name* | The exit code is 0 |
+
+In the format of `dpkg-query`, `\n` stands for two characters, a backslash and the letter `n`. It is not a line feed.
+
+| Tool | Refresh | Install | Upgrade | Remove |
+|---|---|---|---|---|
+| `apt` | `apt-get` `update` `-o` `DPkg::Lock::Timeout=300` | `apt-get` `install` `--yes` `-o` `DPkg::Lock::Timeout=300` `-o` `Dpkg::Options::=--force-confdef` `-o` `Dpkg::Options::=--force-confold` *names* | `apt-get` `install` `--only-upgrade` `--yes`, then the options of the installation and *names* | `apt-get` `remove` `--yes` `-o` `DPkg::Lock::Timeout=300` *names* |
+| `dnf`, `yum` | *tool* `makecache` | *tool* `install` `--assumeyes` *names* | *tool* `upgrade` `--assumeyes` *names* | *tool* `remove` `--assumeyes` *names* |
+| `zypper` | `zypper` `--non-interactive` `refresh` | `zypper` `--non-interactive` `install` *names* | `zypper` `--non-interactive` `update` *names* | `zypper` `--non-interactive` `remove` *names* |
+| `apk` | `apk` `update` | `apk` `add` *names* | `apk` `upgrade` *names* | `apk` `del` *names* |
+
+- Every word of a cell is one element of `cmd`. *names* stands for the names that the call is for, in the order of `names`, each as one element. *tool* is `dnf` or `yum`.
+- With `version`, the name in the installation is *name*`=`*version* for `apt` and `apk`, and *name*`-`*version* for the others. Before it, the installation of `apt` has the option `--allow-downgrades`, and that of `zypper` the option `--oldpackage`, so that a version lower than the installed one is installed too, as in a rollback.
+- Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`: it waits up to 300 seconds for the lock of the package manager, which a timer of the system can hold, and does not fail at once. No call has an option that overrides a held package: such a package stays as it is, and a change that needs another version of it fails.
+- The calls of `apt-get` have the `env` entry `DEBIAN_FRONTEND` with the value `noninteractive`. No other call has an `env`.
+- With these options `apt-get` keeps a configuration file that exists on the machine when a package brings its own.
+- The refresh call is a change, but it does not count for `changed` (section 9.1). An installation and a removal give `true`. An upgrade gives null: the operation does not ask the package manager whether it has a newer version. So an upgrade alone notifies no handler (language.md, section 27.1).
+
+The operation trusts the exit code of the package manager. It does not probe again after a change.
+
+| The packages | Result |
+|---|---|
+| Have the state, with `"present"` or `"absent"` | `success`, `changed: false`, without a change |
+| Some are not installed, with `"present"` or `"latest"` | `success`, `changed: true`. `installed` names them |
+| Are all installed, with `"latest"` | `success`, `changed: null`, after the upgrade |
+| Some are installed, with `"absent"` | `success`, `changed: true`. `removed` names them |
+| A value is not valid | `RCL4005` |
+| The system has no tool | `RCL5007` |
+| A change ends with another code than 0 | `RCL5101`, `changed: null` |
+
+## 9.4. service
+
+`service` starts or stops a service, and says whether the service starts when the machine starts.
+
+```rcl
+service "nginx", state: "started", enabled: true
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the service, as its manager knows it |
+| `state` | `string?` | The service is left as it is | `"started"` or `"stopped"` |
+| `enabled` | `bool?` | The setting is left as it is | Whether the service starts when the machine starts |
+| `manager` | `string?` | Chosen by section 9.2 | `"systemd"` or `"openrc"` |
+
+The operation fails with `RCL4005` if neither `state` nor `enabled` is given, if the name breaks the rule of section 9.1 or contains a `/`, or if a value is not one that this table allows.
+
+The output is a record.
+
+| Field | Type | Value |
+|---|---|---|
+| `actions` | `list[string]` | What the operation did, in its order: `"enable"`, `"disable"`, `"start"`, `"stop"` |
+
+The calls, in this order:
+
+1. `facts`, if `manager` is not given (section 9.2).
+2. If `enabled` is given: the probe "enabled". If its answer differs from `enabled`: the change `enable` or `disable`.
+3. If `state` is given: the probe "active". For `"started"`, if the service is not active: `start`. For `"stopped"`, if the service is active: `stop`.
+
+| | `systemd` | `openrc` |
+|---|---|---|
+| Probe "active" | `systemctl` `is-active` `--quiet` *name* | `rc-service` *name* `status` |
+| Probe "enabled" | `systemctl` `is-enabled` `--quiet` *name* | `fs.stat` of the path `/etc/runlevels/default/` followed by *name* |
+| `enable` | `systemctl` `enable` *name* | `rc-update` `add` *name* `default` |
+| `disable` | `systemctl` `disable` *name* | `rc-update` `del` *name* `default` |
+| `start`, `stop`, `restart`, `reload` | `systemctl` *action* *name* | `rc-service` *name* *action* |
+
+- A probe that is an `exec` call is a `probe` (section 3.8): it accepts every exit code. The answer is yes if the code is 0, and no otherwise. A service that the machine does not know is therefore neither active nor enabled, and the change that follows fails in a run.
+- The probe of `openrc` for "enabled" answers yes if the output of `fs.stat` is not null.
+- `systemd` counts a unit as enabled if `is-enabled` ends with 0. That includes a unit that cannot be enabled or disabled, such as a static one.
+
+A change gives `changed: true`.
+
+| The service | Result |
+|---|---|
+| Has the state and the setting | `success`, `changed: false`, and `actions` is empty |
+| Differs in its state or in its setting | `success`, `changed: true` |
+| A value is not valid | `RCL4005` |
+| The system has no tool | `RCL5007` |
+| A change ends with another code than 0, as for a service that the machine does not know | `RCL5101` |
+
+## 9.5. service.restart and service.reload
+
+`service.restart` restarts a service. `service.reload` makes a service that runs read its configuration again, and starts a service that does not run. Both are actions, not states: they act every time, so a handler is their usual place.
+
+```rcl
+handler reloadNginx:
+    service.reload "nginx"
+
+file "/etc/nginx/conf.d/app.conf":
+    content: "server { listen 8080; }\n"
+    notify: reloadNginx
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the service, as for `service` |
+| `manager` | `string?` | Chosen by section 9.2 | As for `service` |
+
+The rules of `service` for the name and for `manager` hold (`RCL4005`). Neither operation has an output.
+
+The calls, in this order:
+
+1. `facts`, if `manager` is not given (section 9.2).
+2. For `service.restart`: `restart`, without a probe. For `service.reload`: the probe "active", then `reload` if the service is active, and `start` otherwise.
+
+The commands are those of the table of section 9.4. `changed` is `true` whenever the operation succeeds. A change that ends with another code than 0 is `RCL5101`.
+
+## 9.6. user
+
+`user` makes a user account exist with the given properties, or not exist.
+
+```rcl
+user "app", system: true, shell: "/usr/sbin/nologin", groups: "docker"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the user |
+| `uid` | `int?` | The system chooses the ID of a new user, and an existing user keeps its own | The user ID |
+| `group` | `string?` | As for `uid` | The primary group: a name, or a group ID in decimal digits |
+| `groups` | `list[string]?` | A new user gets none, and an existing user keeps its own | The supplementary groups, by name. The parameter has the marker `single` (language.md, section 6.7) |
+| `append` | `bool` | `false` | `true`: the user gets `groups` in addition to the groups that it has. `false`: the user has exactly `groups` |
+| `shell` | `string?` | As for `uid` | The login shell |
+| `home` | `string?` | As for `uid` | The home directory. A change does not move the files of the old one |
+| `system` | `bool` | `false` | `true`: a new user is a system account, and gets no home directory. It changes nothing for an existing user |
+| `state` | `string` | `"present"` | `"present"`: the user exists. `"absent"`: it does not |
+
+The operation fails with `RCL4005` if `name`, `group` or an element of `groups` is empty, starts with `-`, or holds a colon, a comma or white space; if `shell` or `home` holds a colon or a line feed; or if `state` is not one of its two values. It has no output.
+
+The calls, in this order:
+
+1. `facts` (section 9.2).
+2. The probe `getent` `passwd` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The user exists if the code is 0. Its entry is the `text` of the call: seven fields separated by `:`, the name, the password, the user ID, the group ID, a comment, the home directory and the shell. An entry of another form is `RCL5006`.
+3. If the user exists, `state` is `"present"`, and `group` or `groups` is given: the probe `getent` `group`, which lists every group, one on each line. A line has four fields separated by `:`: the name, the password, the group ID and the members, separated by `,`.
+4. For `"present"`, if the user does not exist: `useradd`, the options of the table for which the second column holds, and *name*.
+5. For `"present"`, if the user exists and an option differs by the third column: `usermod`, the options that differ, and *name*.
+6. For `"absent"`, if the user exists: `userdel` *name*. It removes neither the home directory nor the other files of the user.
+
+| Option | `useradd` | `usermod` |
+|---|---|---|
+| `--uid` *uid* | `uid` is given | The user ID of the entry is not *uid* |
+| `--gid` *group* | `group` is given | No line of step 3 with the name or the group ID `group` has the group ID of the entry |
+| `--append` | Never | `append` is true and `--groups` differs |
+| `--groups` and the elements of `groups`, separated by `,` | `groups` is given | With `append`, a group of `groups` does not list the user among its members. Without it, the groups that list the user are not exactly those of `groups` |
+| `--shell` *shell* | `shell` is given | The shell of the entry is not *shell* |
+| `--home-dir` *home* for `useradd`, `--home` *home* for `usermod` | `home` is given | The home directory of the entry is not *home* |
+| `--system` | `system` is true | Never |
+| `--create-home` | `system` is false | Never |
+
+- The options stand in the order of the table. An option and its value are two elements of `cmd`.
+- A group does not list a user whose primary group it is, so `groups` names the supplementary groups only.
+- A group of `--gid` or of `--groups` that does not exist makes `useradd` or `usermod` fail: `RCL5101`.
+
+| The user | Result |
+|---|---|
+| Exists and differs in nothing; or does not exist, with `"absent"` | `success`, `changed: false` |
+| Does not exist, with `"present"` | `success`, `changed: true` |
+| Exists and differs; or exists, with `"absent"` | `success`, `changed: true` |
+| A value is not valid | `RCL4005` |
+| The kernel is not Linux | `RCL5007` |
+| A change ends with another code than 0 | `RCL5101` |
+
+## 9.7. user.group
+
+`user.group` makes a group of users exist, or not exist. Its name is not `group`, which is the word for a group of steps.
+
+```rcl
+user.group "app", gid: 990
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the group |
+| `gid` | `int?` | The system chooses the ID of a new group | The group ID |
+| `system` | `bool` | `false` | `true`: a new group is a system group |
+| `state` | `string` | `"present"` | `"present"`: the group exists. `"absent"`: it does not |
+
+The operation fails with `RCL4005` if the name breaks the rule of `user` for a name, or if `state` is not one of its two values. It has no output.
+
+The calls, in this order:
+
+1. `facts` (section 9.2).
+2. The probe `getent` `group` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The group exists if the code is 0. Its group ID is the third field of the `text`, separated by `:`.
+3. For `"present"`, if the group does not exist: `groupadd`, then `--gid` *gid* if `gid` is given, then `--system` if `system` is true, then *name*.
+4. For `"absent"`, if the group exists: `groupdel` *name*.
+
+A group that exists with another group ID than `gid` fails the operation with `RCL5006`, and nothing changes. The files of the members would keep the old group ID, so the operation does not change it.
+
+| The group | Result |
+|---|---|
+| Exists with the group ID, or without `gid`; or does not exist, with `"absent"` | `success`, `changed: false` |
+| Does not exist, with `"present"` | `success`, `changed: true` |
+| Exists, with `"absent"` | `success`, `changed: true` |
+| Exists with another group ID | `RCL5006` |
+| A value is not valid | `RCL4005` |
+| The kernel is not Linux | `RCL5007` |
+
+## 9.8. Left out
+
+- Repositories and their keys. The standard packages `std/apt` and `std/yum` add them (std.md).
+- A hold of a package, the removal of the configuration files of a package, and a version lower than the installed one with `yum`, which does not install it.
+- Asking the package manager whether it has a newer version, so that `"latest"` could tell whether it changed something.
+- Other package managers and service managers.
+- Masked units, units of a user, and unit files. The standard package `std/systemd` keeps unit files and reloads the service manager.
+- A password of a user, the removal of its home directory, and a change of the group ID of a group.
+- Scheduled jobs.
+- A check after a change that the machine has the wanted state.
