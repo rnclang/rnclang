@@ -1,0 +1,182 @@
+# Titles (language.md, sections 12.8, 15.1 and 39.2; execution.md,
+# sections 2 and 6): when a title is evaluated, what a failure does, and
+# where the run reports it.
+cases:
+  - name: the three forms of a title make the same call
+    source: |
+      @[title]: "Greeting"
+      message "hello"
+
+      message "hello", title: "Greeting"
+
+      message "hello":
+          title: "Greeting"
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "hello"}
+        title: "Greeting"
+      - operation: message
+        args: {text: "hello"}
+        title: "Greeting"
+      - operation: message
+        args: {text: "hello"}
+        title: "Greeting"
+  - name: a false guard skips the evaluation of the title
+    source: |
+      param raw: string = "x"
+
+      @[title]: "Building $(parse[int](raw))"
+      exec "make" as build when false
+
+      output: build.status
+    world: []
+    status: success
+    output: skipped
+    calls: []
+  - name: every iteration that runs evaluates its title
+    source: |
+      param ports: list[string] = ["80", "x", "443"]
+
+      @[each]: port in ports
+      @[title]: "Opening port $(parse[int](port))"
+      exec ["open-port", port] as opened when port != "x"
+
+      output: [entry.status for entry in opened.iterations]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["open-port", "80"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["open-port", "443"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: [success, skipped, success]
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["open-port", "80"]}
+        title: "Opening port 80"
+      - machine: local
+        operation: exec
+        args: {cmd: ["open-port", "443"]}
+        title: "Opening port 443"
+  - name: another try keeps the title
+    source: |
+      param app: string = "web"
+
+      exec "check-ready":
+          title: "Waiting for $app"
+          policy.attempts: 2
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-ready"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-ready"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-ready"]}
+        title: "Waiting for web"
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-ready"]}
+        title: "Waiting for web"
+    events:
+      - {event: started, operation: exec, title: "Waiting for web", attempt: 1}
+      - {event: started, operation: exec, title: "Waiting for web", attempt: 2}
+      - {event: finished, operation: exec, title: "Waiting for web", result: {status: success, attempts: 2}}
+  - name: a title that cannot be evaluated fails the step before it starts
+    source: |
+      param raw: string = "x"
+
+      exec "make":
+          title: "Building $(parse[int](raw))"
+          on failure:
+              message "failed"
+          always:
+              message "done"
+
+      message "after"
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "4:21"}
+    calls:
+      - operation: message
+        args: {text: "failed"}
+      - operation: message
+        args: {text: "done"}
+  - name: a group with its title before it and an alias
+    source: |
+      param app: string = "web"
+
+      @[title]: "Deploying $app"
+      group as job:
+          steps:
+              exec "make install"
+
+      output: job.status
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"]}
+    events:
+      - {event: started, operation: group, group: true, title: "Deploying web"}
+      - {event: started, operation: exec}
+      - {event: finished, operation: exec}
+      - {event: finished, operation: group, group: true, title: "Deploying web"}
+  - name: the title of a group is evaluated for every iteration
+    source: |
+      param ports: list[string] = ["80", "x"]
+
+      group "Opening port $(parse[int](port))":
+          each: port in ports
+          steps:
+              exec ["open-port", port]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["open-port", "80"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL4006, at: "3:23"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["open-port", "80"]}
+  - name: a title and an argument named title of a module
+    files:
+      main.rcl: |
+        import "./publish.rcl"
+
+        @[title]: "Publishing the document"
+        @[args.title]: "Annual report"
+        publish
+      publish.rcl: |
+        param title: string
+
+        message "Publishing $title"
+    world: []
+    status: success
+    calls:
+      - module: publish.rcl
+        args: {title: "Annual report"}
+        title: "Publishing the document"
+      - operation: message
+        args: {text: "Publishing Annual report"}
+        file: publish.rcl

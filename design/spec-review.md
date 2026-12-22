@@ -20,7 +20,7 @@ The measure is a set of real tasks: about 2,400 steps that install, upgrade and 
 
 - The most common commands control services, install packages, set up repositories and keys, create directories with owners and modes, change users, and write configuration files.
 - About a quarter of the commands go through a shell, most of them for a redirection, a pipe or `&&`.
-- Every step has a description for the person who watches.
+- Every step has a description for the person who watches. Runcil calls it the title.
 - About 16% of the steps have a condition. There is no "else", so authors write pairs of opposite conditions.
 - About 13% of the commands tolerate failure, and about 7% are retried. The usual retry is three tries, five seconds apart, around a package manager.
 - About 6% of the commands capture their output into a variable. The parsing is done with `grep`, `awk` and `sed` in the shell.
@@ -214,7 +214,7 @@ exec "make install":
 - Rejected: any expression without parentheses. `a.b: v` would have two meanings, the formatter would need types to tell them apart, and a key such as `a if c else b: v` would be hard to read.
 - Rejected: a defined winner for two equal keys. A map that loses an entry without a word is the kind of result that the rules of section 5.7 are there to prevent.
 
-**Short forms.** [sugar.md](sugar.md) defines them: a caption line as the description, properties on the line of the step, dotted keys, `defaults`, one item where a list is expected, the fields of an output read through the result, and cases on one line.
+**Short forms.** [sugar.md](sugar.md) defines them: the title of a group in its head, properties on the line of the step, dotted keys, `defaults`, one item where a list is expected, the fields of an output read through the result, and cases on one line.
 
 **The command line of a scenario.** The option of a parameter is its name in lower case with hyphens: `configDir` is `--config-dir`. GDX uses the name as it is declared, `--configDir`, so that no option of the tool can hide a parameter. In Runcil the end user of an installer types these options, and they should look like every other command. Two parameters that give the same option are an error of the check. So is a parameter whose option is an option of the tool. `tool.md` lists those.
 
@@ -336,7 +336,7 @@ The rule that keeps scenarios valid: a new name at the top level arrives only wi
 |---|---|
 | Slice 1 has no unary minus, so a negative integer cannot be written | It stays out of slice 1. It arrives in milestone 2 with the rest of arithmetic. A negative literal needs constant folding or a function of the runtime, and both come then |
 | A `values` block with one entry: a block, or one line | One line. The formatter prints a `values` block on one line when it has one to three entries ([sugar.md](sugar.md), S2) |
-| A comment line between a caption and its step | Allowed. It does not separate them; an empty line does ([sugar.md](sugar.md), S1) |
+| A comment line between a caption and its step | Allowed at first. Captions were later replaced by `title`, and a comment line between a prefix such as `@[title]` and its step is an error (language.md, section 3.6) |
 | `output` on the line of a step | Allowed without a type. With a type it is written in a block ([sugar.md](sugar.md), S2) |
 | `RCL2102 ExtensionNotAvailable` still describes the `extension` declaration of GDX | Redefined, with its number: `RCL2102 PackageNotAvailable`, "A package is not available", at the path of the `import`. It is reported for a package that the project does not name, that was not fetched, or whose files do not have the digest of the lock file. `RCL2101` stays the code for a file |
 | Keys of `env`: identifiers only, or also strings in quotes | The later literal-key decision in section 5.2 supersedes the earlier expression-key choice: a bare name is literal, and an interpolated string computes a key |

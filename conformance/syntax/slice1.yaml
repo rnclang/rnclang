@@ -14,8 +14,8 @@ cases:
           service: "$unit.service"
           label: 'unit $unit'
 
-      "Reloading $service"
       exec ["systemctl", "reload", service] as reload:
+          title: "Reloading $service"
           when: quiet == false
           workdir: "/"
 
@@ -66,7 +66,7 @@ cases:
     source: |
       values:
           when: 1
-          description: 2
+          title: 2
   - name: head with several parts
     source: |
       fs.read "/etc/hostname" as host
@@ -82,27 +82,22 @@ cases:
   - name: invocation without a primary argument
     source: |
       exec cmd: ["true"], when: true
-  - name: caption in single quotes before a block
+  - name: title in single quotes before a block
     source: |
-      'Installing $name'
+      @[title]: 'Installing $name'
       exec "make install":
           workdir: "/src"
-  - name: caption after a comment
+  - name: title before a step after a comment
     source: |
-      # why
-      "Reloading"
-      exec "reload"
-  - name: comment between a caption and its invocation
-    source: |
-      "Reloading"
       # The unit file changed.
       # So did its timer.
+      @[title]: "Reloading"
       exec "reload":
           when: changed
   - name: output on the line of the head
     source: |
       exec "nproc" as cpus, output: result.text
-      exec "hostname" as host, when: ready, output: result.stdout, description: "Naming"
+      exec "hostname" as host, when: ready, output: result.stdout, title: "Naming"
   - name: values with one entry on the line
     source: |
       values: revision: "abc"
@@ -329,22 +324,27 @@ cases:
           a: 1
           'b.c': 2
     error: {code: RCL1101, at: "3:5"}
-  - name: two strings as a caption
+  - name: string in the place of a step
     source: |
-      "x" "y"
+      "x"
       a
-    error: {code: RCL1101, at: "1:5"}
-  - name: expression as a caption
+    error: {code: RCL1101, at: "1:1"}
+  - name: string at the end of the steps
+    source: |
+      a
+      "x"
+    error: {code: RCL1101, at: "2:1"}
+  - name: expression in the place of a step
     source: |
       "x" + y
       a
-    error: {code: RCL1101, at: "1:5"}
-  - name: block literal as a description
+    error: {code: RCL1101, at: "1:1"}
+  - name: block literal as a title
     source: |
       exec "a":
-          description: |
+          title: |
               Restarting
-    error: {code: RCL1101, at: "2:18"}
+    error: {code: RCL1101, at: "2:12"}
 
   # Constraints
   - name: property given twice
@@ -353,12 +353,17 @@ cases:
           when: b
           when: c
     error: {code: RCL1201, at: "3:5"}
-  - name: description given twice
+  - name: title given twice
     source: |
       a:
-          description: "x"
-          description: "y"
+          title: "x"
+          title: "y"
     error: {code: RCL1201, at: "3:5"}
+  - name: title before the step and on the line
+    source: |
+      @[title]: "x"
+      a title: "y"
+    error: {code: RCL1201, at: "2:3"}
   - name: property given twice on the line
     source: |
       a when: b, when: c
@@ -399,151 +404,97 @@ cases:
           not: 1
     error: {code: RCL1205, at: "2:5"}
 
-  # Captions
-  - name: caption before values
-    source: |
-      "x"
-      values:
-          a: 1
-    error: {code: RCL1202, at: "1:1"}
-  - name: caption at the end
-    source: |
-      a
-      "x"
-    error: {code: RCL1202, at: "2:1"}
-  - name: caption separated by an empty line
-    source: |
-      "x"
-
-      a
-    error: {code: RCL1202, at: "1:1"}
-  - name: caption separated by an empty line after a comment
-    source: |
-      "x"
-      # y
-
-      a
-    error: {code: RCL1202, at: "1:1"}
-  - name: caption and a comment before values
-    source: |
-      "x"
-      # y
-      values: a: 1
-    error: {code: RCL1202, at: "1:1"}
-  - name: caption before a caption
-    source: |
-      "x"
-      'y'
-      a
-    error: {code: RCL1202, at: "1:1"}
-  - name: caption before the output
-    source: |
-      "x"
-      output: 1
-    error: {code: RCL1202, at: "1:1"}
-  - name: caption and description
-    source: |
-      "x"
-      a:
-          description: "y"
-    error: {code: RCL1203, at: "3:5"}
-  - name: caption and description on the line
-    source: |
-      'x'
-      a description: "y"
-    error: {code: RCL1203, at: "2:3"}
-
-  # Canonical text: captions (S1)
-  - name: a literal description stays in place
+  # Canonical text: titles
+  - name: a literal title stays in place
     source: |
       exec "a":
-          description: "Run a"
+          title: "Run a"
     formatted: |
       exec "a":
-          description: "Run a"
-  - name: description and properties in a block
+          title: "Run a"
+  - name: title and properties in a block
     source: |
       exec "make" as build:
-          description: "Building"
+          title: "Building"
           when: ready
           workdir: "/src"
     formatted: |
       exec "make" as build:
-          description: "Building"
+          title: "Building"
           when: ready
           workdir: "/src"
-  - name: description after another property
+  - name: title after another property
     source: |
       exec "a":
           when: ready
-          description: 'Run $a'
+          title: 'Run $a'
     formatted: |
       exec "a":
           when: ready
-          description: 'Run $a'
-  - name: description that is not a literal stays a property
+          title: 'Run $a'
+  - name: title that is not a literal
     source: |
       exec "a":
-          description: "Run " + name
+          title: "Run " + name
     formatted: |
       exec "a":
-          description: "Run " + name
-  - name: description of a step with an output
+          title: "Run " + name
+  - name: title of a step with an output
     source: |
       exec "nproc" as cpus:
-          description: "Counting"
+          title: "Counting"
           when: ready
           output: result.stdout
     formatted: |
       exec "nproc" as cpus:
-          description: "Counting"
+          title: "Counting"
           when: ready
           output: result.stdout
   - name: steps keep their empty lines
     source: |
       exec "a":
-          description: "A"
+          title: "A"
 
       exec "b":
-          description: "B"
+          title: "B"
     formatted: |
       exec "a":
-          description: "A"
+          title: "A"
 
       exec "b":
-          description: "B"
-  - name: description with Windows line endings
-    source: "exec \"a\":\r\n    description: \"A\"\r\n"
-    formatted: "exec \"a\":\n    description: \"A\"\n"
-  - name: comment above a step with a description
+          title: "B"
+  - name: title with Windows line endings
+    source: "exec \"a\":\r\n    title: \"A\"\r\n"
+    formatted: "exec \"a\":\n    title: \"A\"\n"
+  - name: comment above a step with a title
     source: |
       # Reload
       exec "reload":
-          description: "Reloading"
+          title: "Reloading"
     formatted: |
       # Reload
       exec "reload":
-          description: "Reloading"
-  - name: comment between a caption and its invocation stays
+          title: "Reloading"
+  - name: comment above a title before the step stays
     source: |
-      "Reloading"
       # The unit file changed.
+      @[title]: "Reloading"
       exec "reload":
           when: changed
     formatted: |
-      "Reloading"
       # The unit file changed.
+      @[title]: "Reloading"
       exec "reload":
           when: changed
 
   # Canonical text: properties on the line (S2)
   - name: block that fits on a line
     source: |
-      "Reloading"
+      @[title]: "Reloading"
       exec "reload":
           when: changed
     formatted: |
-      "Reloading"
+      @[title]: "Reloading"
       exec "reload":
           when: changed
   - name: four properties make a block

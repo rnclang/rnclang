@@ -262,7 +262,7 @@ group "Rolling update":
             steps:
                 update: version: "2.4.1"
 
-        "Checking the first host of the batch"
+        @[title]: "Checking the first host of the batch"
         local.http.check "https://$(batch[0].name)/health":
             policy: attempts: 30, delay: 2s
 ```

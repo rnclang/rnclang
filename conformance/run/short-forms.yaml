@@ -3,14 +3,21 @@
 # same calls. The case of S7 needs the operation package, and the case of
 # S10 the match step; both come with a later part.
 cases:
-  # S1: a caption is the description
-  - name: caption and description
+  # S1: the title of a group in its head
+  - name: title in the head and in the block of a group
     source: |
-      "Restarting the web server"
-      exec "systemctl restart nginx"
+      param app: string = "web"
 
-      exec "systemctl restart nginx":
-          description: "Restarting the web server"
+      group "Deploying $app" as first:
+          steps:
+              exec "systemctl restart nginx"
+
+      group as second:
+          title: "Deploying $app"
+          steps:
+              exec "systemctl restart nginx"
+
+      output: [first.status, second.status]
     world:
       - machine: local
         operation: exec
@@ -21,15 +28,23 @@ cases:
         args: {cmd: ["systemctl", "restart", "nginx"]}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
+    output: [success, success]
     calls:
       - machine: local
         operation: exec
         args: {cmd: ["systemctl", "restart", "nginx"]}
-        description: "Restarting the web server"
       - machine: local
         operation: exec
         args: {cmd: ["systemctl", "restart", "nginx"]}
-        description: "Restarting the web server"
+    events:
+      - {event: started, operation: group, title: "Deploying web"}
+      - {event: started, operation: exec}
+      - {event: finished, operation: exec}
+      - {event: finished, operation: group, title: "Deploying web"}
+      - {event: started, operation: group, title: "Deploying web"}
+      - {event: started, operation: exec}
+      - {event: finished, operation: exec}
+      - {event: finished, operation: group, title: "Deploying web"}
 
   # S3: dotted keys
   - name: dotted key and nested block

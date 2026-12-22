@@ -16,7 +16,7 @@ cases:
 
       values: greeting: "Hello, $name", ports: [port, 443]
 
-      "Restarting the web server"
+      @[title]: "Restarting the web server"
       exec "systemctl restart nginx", when: name != "", workdir: "/"
 
       exec ["sh", "-c", "echo $$HOME"] as shell:
@@ -41,7 +41,7 @@ cases:
 
       values: greeting: "Hello, $name", ports: [port, 443]
 
-      "Restarting the web server"
+      @[title]: "Restarting the web server"
       exec "systemctl restart nginx", when: name != "", workdir: "/"
 
       exec ["sh", "-c", "echo $$HOME"] as shell:
@@ -511,23 +511,52 @@ cases:
       exec args
           |> reverse
 
-  # 9.1. S1: caption
-  - name: a literal description stays a property
+  # 9.1. S1: the title of a group
+  - name: the title of a group stays where it is
+    source: |
+      group "Restart":
+          steps:
+              exec "systemctl restart nginx"
+
+      @[title]: "Restart"
+      group as restart:
+          steps:
+              exec "systemctl restart nginx"
+
+      group:
+          title: "Restart"
+          steps:
+              exec "systemctl restart nginx"
+    formatted: |
+      group "Restart":
+          steps:
+              exec "systemctl restart nginx"
+
+      @[title]: "Restart"
+      group as restart:
+          steps:
+              exec "systemctl restart nginx"
+
+      group:
+          title: "Restart"
+          steps:
+              exec "systemctl restart nginx"
+  - name: a literal title stays a property
     source: |
       exec "systemctl restart nginx":
-          description: "Restarting nginx"
+          title: "Restarting nginx"
           when: changed
     formatted: |
       exec "systemctl restart nginx":
-          description: "Restarting nginx"
+          title: "Restarting nginx"
           when: changed
-  - name: description that is an expression stays a property
+  - name: a title that is an expression stays a property
     source: |
       exec "a":
-          description: "Restarting " + unit
+          title: "Restarting " + unit
     formatted: |
       exec "a":
-          description: "Restarting " + unit
+          title: "Restarting " + unit
 
   # 9.2. S2: properties on the line of the head
   - name: three properties in a block stay in a block

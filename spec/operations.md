@@ -55,7 +55,7 @@ A scenario tells failures apart by `code` or by `name`, never by the message.
 | Situation | `status` | `outcome` | `attempts` | `error` | Optional fields | `output` |
 |---|---|---|---|---|---|---|
 | The guard is false | `skipped` | `notStarted` | 0 | null | Missing | Missing |
-| The guard, the description or an argument cannot be evaluated, or an argument is outside its limits | `failed` | `notStarted` | 0 | The error | Missing | Missing |
+| The guard, the title or an argument cannot be evaluated, or an argument is outside its limits | `failed` | `notStarted` | 0 | The error | Missing | Missing |
 | The operation succeeded | `success` | `completed` | 1 | null | Present | Present |
 | The operation failed | `failed` | See section 7 | 1 | The failure | As the operation says | Missing |
 | The operation succeeded, and `output` or `outputs` cannot be evaluated | `failed` | `completed` | 1 | The evaluation error | Present | Missing |
@@ -266,7 +266,7 @@ The error of a run has a code, a position and a message.
 
 | What failed | Code | Position |
 |---|---|---|
-| The guard, the description, an argument, `output` or `outputs` of an operation; an entry of `values`; the `output` of the scenario | The code of the evaluation error | The position that diagnostics.yaml gives for that code, inside the expression |
+| The guard, the title, an argument, `output` or `outputs` of an operation; an entry of `values`; the `output` of the scenario | The code of the evaluation error | The position that diagnostics.yaml gives for that code, inside the expression |
 | An argument outside its limits | `RCL4005` | The value of the argument |
 | The operation itself | The code of section 7 | The operation: the first name of its head |
 

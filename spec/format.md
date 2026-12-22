@@ -21,7 +21,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - The file ends with one line feed. A file without code and without comments is empty.
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
 - One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test, `defaults` and a handler.
-- One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A step whose prefix property has a block below its line is written as a block too. A caption is part of its step.
+- One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A step whose prefix property has a block below its line is written as a block too.
 - The directives and the prefix properties of an owner are part of it ([language.md](language.md), section 3.6). An empty line that this section puts before a declaration or a step stands before the first of them. No empty line stands between them, or between the last of them and the owner.
 - Section 5 separates documentation blocks that a change in indentation would join to another block or to code.
 - Everywhere else an empty line stays where the source has one, and the formatter adds none.
@@ -96,15 +96,15 @@ Keep the choice of a short form or a long form made in the source ([language.md]
 
 A compact form has its entries on the line of its head. A part can stand on that line if it has no internal comment and its value is an expression on one line after formatting. A block, a block literal, a list on several lines (section 6) and a pipeline on several lines (section 8) need a block. Measure the final line from column 1 ([values.md](values.md), section 17), including indentation, spaces and any trailing comment. Exactly 100 columns fit. When the line expands, keep a trailing comment on its last entry and every comment line with the entry it belongs to.
 
-## 9.1. S1: Caption
+## 9.1. S1: The title of a group
 
-Keep a caption on its own line before the invocation, with the indentation of the head. Keep a `description` property in place, even when it is a string literal. A comment line between a caption and its invocation stays where it is.
+Keep the title of a group where the author wrote it: in the head, as `@[title]` before the group, or as `title` in its block ([language.md](language.md), section 39.2). Never move it between these places, also not when it is a string literal. One space stands between `group` and the title in the head, and between the title and `as`. With no title in the head, one space stands between `group` and `as`, and none between `group` and the colon.
 
 ## 9.2. S2: Properties on the line of the head
 
 Keep an invocation on one line when its properties are on the line of the head in the source and all of these conditions hold.
 
-- It has at most three properties. Count each written dotted key separately. A `description` property and an untyped `output` count. A caption, a header guard and the prefix properties do not.
+- It has at most three properties. Count each written dotted key separately. A `title` property and an untyped `output` count. A header guard and the prefix properties do not.
 - Each property can stand on that line. A typed `output` needs a block.
 - The line is at most 100 columns long.
 

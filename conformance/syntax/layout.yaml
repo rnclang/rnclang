@@ -77,15 +77,15 @@ cases:
           config.host: server    # Keep here.
           # The service port.
           config.port: 22
-  - name: caption and description are independent choices
+  - name: title before the step and on the line are independent choices
     source: |
-      "Ready"
+      @[title]: "Ready"
       message "ready"
-      message "ok", description: "OK"
+      message "ok", title: "OK"
     formatted: |
-      "Ready"
+      @[title]: "Ready"
       message "ready"
-      message "ok", description: "OK"
+      message "ok", title: "OK"
   - name: both forms of a case keep their layout
     source: |
       match n:

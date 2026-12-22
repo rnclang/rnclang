@@ -5,7 +5,7 @@ cases:
   - name: output of a process with verbose
     source: |
       exec "make install":
-          description: "Installing the application"
+          title: "Installing the application"
     options: ["--verbose"]
     world:
       - machine: local
@@ -18,7 +18,7 @@ cases:
         operation: exec
         args: {cmd: ["make", "install"]}
     events:
-      - {event: started, operation: exec, description: "Installing the application", attempt: 1, machine: local}
+      - {event: started, operation: exec, title: "Installing the application", attempt: 1, machine: local}
       - {event: output, operation: exec, attempt: 1, machine: local, stream: stdout, text: "install -m 0755 app /usr/local/bin\n"}
       - {event: output, operation: exec, attempt: 1, machine: local, stream: stderr, text: "warning: old cache\n"}
       - {event: finished, operation: exec, result: {status: success, stdout: "install -m 0755 app /usr/local/bin\n", stderr: "warning: old cache\n"}}

@@ -30,7 +30,7 @@ Section 6 of operations.md says what this means for a whole run.
 An operation or a module invocation without `each` is executed once. With `each` it is executed once for every element (section 5). An execution has these steps.
 
 1. The guard is evaluated. If it is false, the execution is skipped and nothing else happens.
-2. The description is evaluated.
+2. The title is evaluated.
 3. The policies are evaluated, in the order of the source, except `changedWhen` and `failedWhen`.
 4. The arguments are evaluated and bound (language.md, sections 12.9 and 13.14).
 5. The operation is tried, once or several times (section 3.2). After every try that did its work, `failedWhen` is evaluated.
@@ -39,21 +39,21 @@ An operation or a module invocation without `each` is executed once. With `each`
 8. The steps of `always` run.
 9. The result is published under the name after `as`.
 
-Steps 2 to 4 are evaluated once. A retry uses the same description, policies and arguments.
+Steps 2 to 4 are evaluated once. A retry uses the same title, policies and arguments.
 
 An execution can fail in three ways. They are treated differently.
 
 | Failure | What it is | Tolerated by `allowFail` | Retried | Hooks run |
 |---|---|---|---|---|
 | Of the guard | The guard cannot be evaluated | No | No | No |
-| Of the binding | The description, a policy or an argument cannot be evaluated, or a value is outside its limits (`RCL4005`) | No | No | Yes |
+| Of the binding | The title, a policy or an argument cannot be evaluated, or a value is outside its limits (`RCL4005`) | No | No | Yes |
 | Of the operation | A try failed, or `failedWhen`, `changedWhen`, `output` or `outputs` cannot be evaluated | Yes | By section 3.2 | Yes |
 
 The first two are errors in the scenario. The third is the operation doing what operations sometimes do.
 
 For a module invocation, a failure inside the module is a failure of the operation. A failure of its own arguments or defaults is a failure of the binding.
 
-For a group, a failure of its name, of a policy, or of `concurrency` or `maxFailures` is a failure of the binding. A failure of a `values` block, of a step, of a handler or of the output of the group is a failure of the operation (section 6).
+For a group, a failure of its title, of a policy, or of `concurrency` or `maxFailures` is a failure of the binding. A failure of a `values` block, of a step, of a handler or of the output of the group is a failure of the operation (section 6).
 
 ---
 
@@ -256,7 +256,7 @@ A hook step that fails in an iteration whose execution succeeded, or failed and 
 
 A group runs a sequence as one step.
 
-1. The guard is evaluated. If it is false, the group is skipped. Then the name of the group and its policies are evaluated, and for a group without `each` also `concurrency` and `maxFailures`.
+1. The guard is evaluated. If it is false, the group is skipped. Then the title of the group and its policies are evaluated, and for a group without `each` also `concurrency` and `maxFailures`.
 2. The `values` blocks of the group are evaluated, in their order.
 3. The steps run, and then the handlers that they notified (language.md, section 27.2).
 4. `output` or `outputs` of the group is evaluated. It can read every name of the group.

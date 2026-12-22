@@ -346,16 +346,15 @@ def edit_diagnostics(text, read):
         "    default or the name of a function with an unknown type argument.\n"
         "    For a cycle of inferred types, the first parameter name in the cycle\n",
     )
-    # A caption (language.md, section 39.2) has no name and no word, and
-    # neither has a prefix line without its owner (section 3.6).
+    # A prefix line without its owner has no name and no word (language.md,
+    # section 3.6).
     text = replace(
         text,
         '    the name of the construct, or its first word if it has no name; for a limit\n'
         '    without "each", the value of the limit\n',
         '    the name of the construct, or its first word if it has no name; for a\n'
-        '    caption, its opening quote; for a directive or a prefix property that\n'
-        '    its owner does not follow directly, its "@"; for a limit without\n'
-        '    "each", the value of the limit\n',
+        '    directive or a prefix property that its owner does not follow directly,\n'
+        '    its "@"; for a limit without "each", the value of the limit\n',
     )
     text = replace(
         text,
@@ -512,6 +511,11 @@ def edit_operations(text, read):
     """The core operations on processes and the end of a run."""
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
+    # A step has a title, not a description (language.md, section 12.8).
+    text = replace(text, "| The guard, the description or an argument cannot be evaluated,",
+                   "| The guard, the title or an argument cannot be evaluated,")
+    text = replace(text, "| The guard, the description, an argument, `output` or `outputs` of an operation;",
+                   "| The guard, the title, an argument, `output` or `outputs` of an operation;")
     intro = between(text, "It defines what the primitive operations do", "\n\nThe rules for `host`")
     text = replace(text, intro,
                    "It defines what the operations do, what their results hold and how they fail. "
@@ -684,10 +688,17 @@ def edit_execution(text, read):
     text = replace(text, "[resume.md](resume.md) says what is different in a run that continues an "
                    "earlier run from its record.\n", "")
 
+    # 2. A step has a title, not a description (language.md, section 12.8).
+    text = replace(text, "2. The description is evaluated.\n", "2. The title is evaluated.\n")
+    text = replace(text, "A retry uses the same description, policies and arguments.",
+                   "A retry uses the same title, policies and arguments.")
+    text = replace(text, "| Of the binding | The description, a policy or an argument cannot be evaluated,",
+                   "| Of the binding | The title, a policy or an argument cannot be evaluated,")
+
     # 2. A failure of a group.
     text = replace(text, "A failure of its own arguments or defaults is a failure of the binding.\n",
                    "A failure of its own arguments or defaults is a failure of the binding.\n\n"
-                   "For a group, a failure of its name, of a policy, or of `concurrency` or "
+                   "For a group, a failure of its title, of a policy, or of `concurrency` or "
                    "`maxFailures` is a failure of the binding. A failure of a `values` block, of "
                    "a step, of a handler or of the output of the group is a failure of the "
                    "operation (section 6).\n")
@@ -737,7 +748,7 @@ def edit_execution(text, read):
     # 6. Groups with policies.
     text = replace(text, "Then the name of the group is evaluated, and for a group without `each` "
                    "`concurrency` and `maxFailures`.",
-                   "Then the name of the group and its policies are evaluated, and for a group "
+                   "Then the title of the group and its policies are evaluated, and for a group "
                    "without `each` also `concurrency` and `maxFailures`.")
     text = replace(text, between(text, "A group has no policy.", "Groups can be nested."),
                    GROUP_POLICIES + "\n")
@@ -791,17 +802,17 @@ The scenario `site.gdx`:
 group "Prepare the server":
     steps:
         exec ["make", "install"]:
-            description: "Installing the application"
+            title: "Installing the application"
 ```
 
 A run with `--events json` and `--verbose` reports these events:
 
 ```json
-{"version":1,"event":"started","time":"2026-12-19T11:28:58.304532Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"description":"Prepare the server","attempt":1}
-{"version":1,"event":"started","time":"2026-12-19T11:28:58.304769Z","at":"site.gdx:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","args":{"cmd":["make","install"],"okCodes":[0],"readOnly":false}}
-{"version":1,"event":"output","time":"2026-12-19T11:28:58.309458Z","at":"site.gdx:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","stream":"stdout","text":"install -m 0755 app /usr/local/bin\\n"}
-{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311137Z","at":"site.gdx:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null,"stdout":"install -m 0755 app /usr/local/bin\\n","stderr":"","exitCode":0,"text":"install -m 0755 app /usr/local/bin"}}
-{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311170Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"description":"Prepare the server","attempt":1,"result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null}}
+{"version":1,"event":"started","time":"2026-12-19T11:28:58.304532Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"title":"Prepare the server","attempt":1}
+{"version":1,"event":"started","time":"2026-12-19T11:28:58.304769Z","at":"site.gdx:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","args":{"cmd":["make","install"],"okCodes":[0],"readOnly":false}}
+{"version":1,"event":"output","time":"2026-12-19T11:28:58.309458Z","at":"site.gdx:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","stream":"stdout","text":"install -m 0755 app /usr/local/bin\\n"}
+{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311137Z","at":"site.gdx:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null,"stdout":"install -m 0755 app /usr/local/bin\\n","stderr":"","exitCode":0,"text":"install -m 0755 app /usr/local/bin"}}
+{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311170Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"title":"Prepare the server","attempt":1,"result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null}}
 {"version":1,"event":"end","time":"2026-12-19T11:28:58.311202Z","status":"success","duration":"7ms"}
 ```
 """
@@ -836,9 +847,12 @@ def edit_events(text, read):
                    "`\"started\"`, `\"waiting\"`, `\"output\"`, `\"finished\"`, `\"opening\"`, `\"closed\"`, "
                    "`\"handler\"` or `\"end\"`")
 
-    # 3. A group has a name and no description (gdx.md, section 15.1).
+    # 3. A step has a title, and a group always has one (language.md,
+    # sections 12.8 and 15.1).
     text = replace(text, "| `description` | The description of the step, if it has one |",
-                   "| `description` | The description of the step, if it has one. For a group, its name |")
+                   "| `title` | The title of the step, if it has one. A group always has one |")
+    text = replace(text, "- The start of an operation carries its description (gdx.md, section 12.8)",
+                   "- The start of an operation carries its title (gdx.md, section 12.8)")
     text = replace(
         text,
         "| `finished` |",
@@ -969,15 +983,12 @@ def note_cases(text, notes):
 
 # The cases that need a construct of a later part of gdx.md (language.md,
 # section 1, scope). The sections are those of gdx.md, which language.md keeps.
-LATER_ARGS = "Needs args, a later part (section 13.15)."
 LATER_SENSITIVE = "Needs sensitive, a later part (section 24.3)."
 LATER_SESSIONS = "Needs sessions, a later part (chapter 25)."
 LATER_SYNTAX = {
     "accepted.yaml": {
-        "structural words as arguments": LATER_ARGS,
         "session without settings": LATER_SESSIONS,
         "sensitive results": LATER_SENSITIVE,
-        "sensitive as an ordinary argument": LATER_ARGS,
     },
     "errors.yaml": {
         "session without a type": LATER_SESSIONS,
@@ -1006,7 +1017,12 @@ def edit_syntax_accepted(text, read):
     # Include, embedding and slots are not part of Runcil (design/spec-review.md,
     # section 5.3). The cases keep their other invocations.
     text = cut(text, "\n      include \"./b.gdx\":\n", "  # " + LATER_SENSITIVE + "\n  - name: sensitive results\n")
-    text = cut(text, "\n      include \"c.gdx\":\n", "  # " + LATER_ARGS + "\n  - name: sensitive as an ordinary argument\n")
+    text = cut(text, "\n      include \"c.gdx\":\n", "  - name: sensitive as an ordinary argument\n")
+    # A step has a title, not a description (language.md, section 12.8).
+    text = replace(text, "  - name: description of an operation\n    source: |\n      a:\n"
+                   "          description: \"x $y\"\n",
+                   "  - name: title of an operation\n    source: |\n      a:\n"
+                   "          title: \"x $y\"\n")
     text = cut(text, "      slot s:\n", "      a:\n          args:\n")
     return text
 
@@ -1033,6 +1049,9 @@ def edit_syntax_errors(text, read):
 
 def edit_syntax_format(text, read):
     text = drop_cases(text, DROPPED_SYNTAX["format.yaml"])
+    # A step has a title, not a description (language.md, section 12.8).
+    text = replace(text, "            description :  \"c\"\n", "            title :  \"c\"\n")
+    text = replace(text, "                  description: \"c\"\n", "                  title: \"c\"\n")
     text = replace(text, "# Sources and their canonical text.\n",
                    "# Sources and their canonical text. format.yaml has a case for each rule\n"
                    "# of format.md.\n")
@@ -1230,8 +1249,8 @@ The harness builds the list that it compares with `calls` from the events, in
 their order:
 
 - A `started` event of an operation is an entry with its `operation`,
-  `args`, `machine` and `description`. A `started` event of a module
-  invocation is an entry with `module` and `args`. An event whose `at` names
+  `args`, `machine` and `title`. A `started` event of a module invocation is
+  an entry with `module`, `args` and `title`. An event whose `at` names
   another file than `main.rcl` gives the entry `file`.
 - A `waiting` event is an entry `wait` with the duration of its `wait`.
 - The events of a group give no entry.
@@ -1438,6 +1457,9 @@ def edit_conformance_readme(text, read):
                      "| Compilation target | Evaluate, Run, Tool: each case is compiled, and the program is run "
                      "as section \"Built programs\" says")
     text = text.rstrip("\n") + "\n\n" + stages.rstrip("\n") + "\n"
+    # A step has a title, not a description (language.md, section 12.8).
+    text = replace(text, "`machine` for an operation of `host`, and `description` if the case compares it.",
+                   "`machine` for an operation of `host`, and `title` if the case compares it.")
     return text
 
 

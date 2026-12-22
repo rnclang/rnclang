@@ -97,7 +97,7 @@ An entry of `world`:
 | `failure` | The failure that the machine reports: `code`, and optionally `message`. It can stand next to `result`, for a process that was ended by a signal, and for `fs.open`, whose read then fails after the content |
 | `duration` | How long the operation takes on the clock of the case. Without it, no time |
 
-An entry of `calls` has `operation` and `args` with the same meaning, `machine` for an operation of `host`, and `description` if the case compares it.
+An entry of `calls` has `operation` and `args` with the same meaning, `machine` for an operation of `host`, and `title` if the case compares it.
 
 A module invocation that is entered has an entry of its own in `calls`. In the place of `operation` it has `module`, with the name of the file of the module. Its `args` are the parameters of the module after binding and defaults; as always, a parameter that is not listed is not compared. The entries of the steps of the module follow it. An entry of a step that stands in another file than the entry file has `file`, with the name of that file.
 
@@ -277,8 +277,8 @@ The harness builds the list that it compares with `calls` from the events, in
 their order:
 
 - A `started` event of an operation is an entry with its `operation`,
-  `args`, `machine` and `description`. A `started` event of a module
-  invocation is an entry with `module` and `args`. An event whose `at` names
+  `args`, `machine` and `title`. A `started` event of a module invocation is
+  an entry with `module`, `args` and `title`. An event whose `at` names
   another file than `main.rcl` gives the entry `file`.
 - A `waiting` event is an entry `wait` with the duration of its `wait`.
 - The events of a group give no entry.

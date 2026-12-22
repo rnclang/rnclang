@@ -378,7 +378,7 @@ A place for data does not accept a resource type. A parameter, a value, a field,
 
 ## 4.11. Expected types and common types
 
-Many places know the type that they need: the default of a parameter with a written type, the default of a field, an argument of a contract, an `output` with a type, the guard and the description of an operation, an operand of `and`, `or` and `not`, and a typed construction. This type is the expected type of the expression that stands there.
+Many places know the type that they need: the default of a parameter with a written type, the default of a field, an argument of a contract, an `output` with a type, the guard and the title of an operation and of a group, an operand of `and`, `or` and `not`, and a typed construction. This type is the expected type of the expression that stands there.
 
 The expected type passes down into an expression.
 
@@ -551,7 +551,7 @@ A possibly missing expression is accepted in these places only:
 - As the value of a `values` entry, or of an entry of `outputs`. The field of the output record is then optional.
 - As the value of the type `any` that a field read or an index is applied to.
 
-Every other place requires a present value: for example a required field or argument without a default, an operand of another operator, an insertion, an element of a list, the guard, the description, and `output: x`. A possibly missing value there is the error `RCL2303`, at the expression. An operation that succeeded therefore always has its output.
+Every other place requires a present value: for example a required field or argument without a default, an operand of another operator, an insertion, an element of a list, the guard, the title, and `output: x`. A possibly missing value there is the error `RCL2303`, at the expression. An operation that succeeded therefore always has its output.
 
 In the same way an expression of a nullable type `T?` is accepted where `T?` or `any` is expected, as an operand of `??`, `==`, `!=`, `is` and `has value`, and nowhere else. Every other use is the error `RCL2304`, at the expression. A field of a result whose contract makes it nullable, such as `exitCode` of a process, is such an expression.
 
@@ -1137,7 +1137,7 @@ The result of a test holds in these places.
 | `a` of `a and b` | `b`, as true |
 | `a` of `a or b` | `b`, as false |
 | `c` of `x if c else y` | `x` as true, `y` as false |
-| `when` of an operation or a group | The whole operation or group, as true: its description, arguments, policies, outputs, hooks and steps |
+| `when` of an operation or a group | The whole operation or group, as true: its title, arguments, policies, outputs, hooks and steps |
 | `when` of `collect` and of a section | `key`, `item` and `text`, as true |
 | `when` of a list comprehension | The projection, as true |
 
@@ -1882,19 +1882,20 @@ The block of an invocation holds arguments and structural properties. A structur
 | Property | Meaning |
 |---|---|
 | `when` | The guard: the operation runs only if it is true (section 14.1) |
-| `description` | What the operation does, in words (section 12.8) |
+| `title` | What the operation does, in words (section 12.8) |
 | `each` | Runs the operation once for every element of a collection (section 14.2) |
 | `concurrency`, `maxFailures` | How many iterations run at the same time, and after how many failures no further one starts (sections 15.4 and 15.5) |
 | `policy` | The policies (chapter 21) |
 | `notify` | The handlers that a change notifies (section 27.1) |
 | `on failure`, `always` | The hooks (section 27.3) |
 | `output`, `outputs` | The published output of the operation (sections 16.5 and 16.6) |
+| `args` | Arguments by their names, also an argument whose name is a structural property (section 12.9) |
 
-A later part adds `sensitive`, `using` and `args`. These words are never names of arguments in the block (section 33.12).
+A later part adds `sensitive` and `using`. These words and the words of the table are never names of arguments in the block, on the line, before the invocation or in `defaults` (section 33.12). An argument with such a name is given in `args`.
 
 Each structural property occurs at most once: in the block, on the line and before the owner together. A second one is the error `RCL1201`, at the second. `output` and `outputs` exclude each other (section 16.6).
 
-`when`, `description`, `each`, `concurrency`, `maxFailures`, `notify` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
+`when`, `title`, `each`, `concurrency`, `maxFailures`, `notify` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
 
 Every structural property and every argument can also stand before the invocation as a prefix property, with the value that it takes in the block: `@[when]: ready` or `@[policy.timeout]: 30s` (section 39.12).
 
@@ -1913,28 +1914,41 @@ exec ["deploy", "--all"]:
         "LOG_LEVEL": "info"
 ```
 
-## 12.8. Descriptions
+## 12.8. Titles
 
 An operation can say what it does, for the person who watches the run.
 
 ```rcl
+param name: string
+
 exec ["apt-get", "install", "--yes", name]:
-    description: "Installing $name"
+    title: "Installing $name"
 ```
 
-The short form with a caption says the same (section 39.2):
+The title can also stand on the line of the head and before the invocation (sections 39.3 and 39.12):
 
 ```rcl
-"Installing $name"
-exec ["apt-get", "install", "--yes", name]
+param name: string
+param enabled: bool
+
+exec ["apt-get", "install", "--yes", name], title: "Installing $name"
+
+@[title]: "Installing $name"
+exec ["apt-get", "install", "--yes", name] when enabled
 ```
 
-- The value is an expression of the type `string`.
-- It can use what the arguments of the operation can use. It cannot use `result` (`RCL2009`).
-- It is evaluated once, after the guard was found true and before the arguments. If the guard is false, it is not evaluated.
-- If its evaluation fails, the operation fails and does not start.
+- The value is an expression of the type `string`. Another type is the error `RCL2301`, at the value. The check applies also when the guard is false.
+- It can use what the arguments of the operation can use, also the names of `each`. It cannot use the `result` of the operation (`RCL2009`). A result of an earlier step follows the usual rules: a value that can be missing is `RCL2303` (section 5.7).
+- It is evaluated once for every execution: after the guard was found true, and before the policies and the arguments. If the guard is false, it is not evaluated. Another try uses the same title.
+- If its evaluation fails, the execution fails with that error, and the operation does not start: it has no try, and its hooks run ([execution.md](execution.md), section 2). Nothing stands in the place of a title that could not be evaluated.
+- A title in single quotes is literal: `'Costs $5'` holds a dollar sign.
+- A title creates no scope, and it binds no name.
 
-The engine reports the description in the events of the operation. How a tool shows an operation without a description is not defined by the language.
+The engine reports the title in the events of the operation ([events.md](events.md)). How a tool shows an operation without a title is not defined by the language.
+
+`description` is no structural property. It is an ordinary name of an argument, a parameter or a field. A documentation comment (section 3.4) is not a title either.
+
+A group has a title too, and it must have one (section 15.1).
 
 ## 12.9. Binding and checking an invocation
 
@@ -1946,12 +1960,25 @@ The checker expands `exec.read` (section 39.11) before it applies defaults. An i
 | The invocation has a primary argument, and the operation has no primary parameter | `RCL2201` | The primary argument |
 | A name is no argument of the operation | `RCL2202` | The name |
 | A required argument is not bound | `RCL2203` | The first name of the head |
-| An argument is bound twice: by two properties, or by the primary argument and by its name | `RCL2204` | The second binding |
+| An argument is bound twice: by two properties, by a property and in `args`, or by the primary argument and by its name | `RCL2204` | The second binding |
 | A value does not fit the type of its argument | `RCL2301` | The value, or its innermost part that does not fit |
 | A value can be missing | `RCL2303` | The value |
 | A constant value is outside the limits of the contract | `RCL4005` | The value |
 
 The rows do not exclude each other. An invocation with a primary argument that its operation cannot take, and with a required argument that is not bound, has both `RCL2201` and `RCL2203`. The second stands at the head and is therefore the first.
+
+`args` holds arguments in the same way as the block itself, by their names. Inside `args`, the name of a structural property is the name of an argument:
+
+```rcl
+import "./publish.rcl"
+
+publish:
+    title: "Publishing the document"
+    args:
+        title: "Annual report"
+```
+
+The first `title` is the title of the step. The second is the argument `title` of the module. `args.title: "Annual report"` and `@[args.title]: "Annual report"` give the same argument (sections 39.4 and 39.12). An argument that `args` and another property both bind, or that the primary argument and `args` both bind, is bound twice: `RCL2204`, at the second binding. `args` is a property of an invocation, and the predeclared name `args` in an expression keeps its meaning (section 6.4).
 
 A contract can limit an argument with `enum`, `minimum`, `maximum` and `minItems`. The checker tests a constant value against them. A computed value is tested when the operation is about to start. The operation then fails with the same code at the same position, and does not start.
 
@@ -2317,10 +2344,10 @@ exec "make install" as install when build.succeeded:
 - `when` remains a name in an expression. In `message when`, `message when[0]` and `message when - 1` it starts the primary argument. In `message when when enabled` it is first the argument and then the start of the guard.
 - With no primary argument or alias, `exec when enabled: cmd: ["check"]` starts the guard immediately after the head. Here the guard must have an unambiguous start (section 33.13). Use the property form if its first token could continue a primary argument named `when`.
 
-The guard `when` is evaluated first, before the description, the policies and the arguments. If it is false:
+The guard `when` is evaluated first, before the title, the policies and the arguments. If it is false:
 
 - The operation does not run, and it is not tried.
-- Its description, policies and arguments are not evaluated.
+- Its title, policies and arguments are not evaluated.
 - A name after `as` gets a skipped result ([operations.md](operations.md), section 1.3).
 - The operation notifies no handler, and its hooks do not run.
 
@@ -2485,7 +2512,7 @@ param family: string
 
 exec "setenforce 0":
     when: family == "redhat"
-    description: "Switching SELinux to permissive mode"
+    title: "Switching SELinux to permissive mode"
 ```
 
 [execution.md](execution.md), section 7, defines the run of a `match` step.
@@ -2511,7 +2538,8 @@ group "Install the application":
         exec "systemctl start app"
 ```
 
-- The name of a group is a string. It can have insertions, and it says what the group does: a group has no `description`.
+- A group has exactly one title, which says what the group does: an expression after `group` in its head (S1, section 39.2), a prefix property `@[title]` (section 39.12), or a property `title` in its block. A group without a title is the error `RCL1202`, at the word `group`. A second title is the error `RCL1201`, at the second, also when both have the same value. The title in the head counts as the first.
+- The title follows the rules of section 12.8. It is evaluated after the guard and before the policies, once for every iteration that runs. It can use the names of `each`. It cannot use the names that the `values` blocks of the group bind, because they are evaluated after it (`RCL2009`).
 - `steps` holds the steps. A group has exactly one `steps` block.
 - A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, handlers, `on failure`, `always`, and `output` or `outputs`.
 - The properties of a group that are not sections can stand before it as prefix properties: `@[when]: not installed` (section 39.12). `steps`, `values`, `defaults` and handlers stay in the block.
@@ -3076,7 +3104,7 @@ For each field of the receiver:
 
 ```rcl
 exec "make test" as tests:
-    description: "Running the tests"
+    title: "Running the tests"
 
     policy:
         timeout: 5m
@@ -3090,7 +3118,7 @@ exec "make test" as tests:
 
 There are six policies: `timeout`, `attempts`, `delay`, `allowFail`, `changedWhen` and `failedWhen`. [execution.md](execution.md), section 3.1, defines them in one table: their types, their values without the policy, their limits, and which steps can have them. An operation can have all six. A group and a module invocation can have `timeout` and `allowFail`.
 
-`attempts` counts the first try. The description of an operation is not a policy. It is a property of the operation (section 12.8).
+`attempts` counts the first try. The title of an operation is not a policy. It is a property of the operation (section 12.8).
 
 `defaults` gives policies to the operations of a scope: `defaults: policy.timeout: 30m` (section 39.5).
 
@@ -3522,7 +3550,7 @@ A backup is made only when a file that exists changes. The hook therefore puts t
 flowchart TD
     Start["Evaluate the guard"] --> Applicable{"True?"}
     Applicable -->|No| Skip["Publish a skipped result"]
-    Applicable -->|Yes| Bind["Evaluate the description, the policies and the arguments"]
+    Applicable -->|Yes| Bind["Evaluate the title, the policies and the arguments"]
     Bind --> Execute["Try the operation"]
     Execute --> Result{"Outcome"}
     Result -->|Failed| Again{"Try again?"}
@@ -3690,13 +3718,12 @@ The syntax stage checks these constraints after the grammar.
 
 | Construct | Constraint | Code and position |
 |---|---|---|
-| Invocation | `when`, `description`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `on failure`, `always`, `output` and `outputs` at most once each, before the owner, in the header, on the line and in the block together, in the order of section 39.12 | `RCL1201`, at the second |
+| Invocation | `when`, `title`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `on failure`, `always`, `output`, `outputs` and `args` at most once each, before the owner, in the header, on the line and in the block together, in the order of section 39.12 | `RCL1201`, at the second |
 | Invocation, group, case | `output` and `outputs` exclude each other, also as prefix properties and dotted keys | `RCL1203`, at the second |
 | Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
-| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the name of the group, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
+| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
-| Caption | The next line of the source that is not a comment line holds an invocation, not a `match` step | `RCL1202`, at the opening quote of the caption |
-| Caption | The invocation has no `description` | `RCL1203`, at the word `description` |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
@@ -3729,24 +3756,28 @@ A key of a block of fields can be a string literal with insertions. The check de
 
 The short forms of this part are S1, S2, S3 and S6 to S13. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
 
-## 39.2. S1: A caption is the description
+## 39.2. S1: The title of a group in its head
 
 ```rcl
+param app: string
+
 # Canonical
-exec "systemctl restart nginx":
-    description: "Restarting the web server"
+group as job:
+    title: "Deploying $app"
+    steps:
+        exec "make install"
 
 # Short
-"Restarting the web server"
-exec "systemctl restart nginx"
+group "Deploying $app" as job:
+    steps:
+        exec "make install"
 ```
 
-- A caption is a line that holds one string literal, in double or in single quotes, in the place of a step. It can have insertions: `"Restarting $unit"`.
-- The caption is the description of the invocation on the next line of the source that is not a comment line. Comment lines between a caption and its invocation do not separate the two. An empty line does.
-- The invocation is an operation or a module invocation. A caption without such an invocation is the error `RCL1202`, at its opening quote: a caption before a `values` block, a `match` step or a group, before the output of the scenario, before another caption, at the end of a sequence of steps such as the end of the file, and a caption that an empty line separates from its invocation.
-- An invocation with a caption and a `description` is the error `RCL1203`, at the word `description`.
+- The expression after `group` and before `as` or the colon is the title of the group. It is any expression: a string literal, also in single quotes, a name such as `group heading:`, or a call. `as` never starts it, so `group as job:` has no title in its head (appendix A.6).
+- A group has exactly one title (section 15.1): in its head, as `@[title]` before it, or as `title` in its block. With the title in its head, another title is the error `RCL1201`, at the word `title` of the other.
+- An invocation has no title in its head. Its head holds the primary argument.
 
-Canonical form: the property `description` with the literal as its value, as the first property of the invocation.
+Canonical form: the property `title` with the expression as its value, as the first property of the group, also before the properties that stood before the group (section 39.12).
 
 Formatter: [format.md](format.md), section 9.1.
 
@@ -3763,7 +3794,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 ```
 
 - After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
-- A property on the line is an argument, `when`, `description`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive` and `forward`. The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (section 39.4). A later part adds `sensitive` and `forward`. The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
@@ -3794,7 +3825,7 @@ package "nginx", policy.allowFail: true
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 - A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, both segments are literal keys (section 11.2). In the same way `env.PATH: "/bin"` uses the literal key `PATH` without reading a program variable. A dotted key is never a member access. Write `"$(server.name)": v` to compute a key from a field read.
 - A quoted key containing a dot has no dotted form: `"web.http": 80` is one key. The short form for a read (section 11.4) does not change how a key is built.
-- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy` or `outputs`, and `using` or `args` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
+- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy`, `outputs` or `args`, and `using` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
 - A prefix property can be a dotted key too: `@[policy.timeout]: 30s`. The prefix properties of an owner come before the properties of its line or block, and the rules above hold for all of them together (S13).
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
 
@@ -3924,7 +3955,7 @@ match family:
 ```
 
 - A case of a `match` step whose body is one invocation can stand on the line of its patterns. The invocation can have properties on its line (section 39.3), and nothing below it: a line indented further after it is the error `RCL1002`.
-- The case holds an invocation only. A `values` block, a `match` step, a group or a caption on the line of the patterns is the error `RCL1101`, at its first token. `else` keeps its block.
+- The case holds an invocation only. A `values` block, a `match` step or a group on the line of the patterns is the error `RCL1101`, at its first token. `else` keeps its block.
 - A directive or a prefix property on the line of the patterns is the error `RCL1101`, at its `@`. A case whose invocation has one is written as a block (S13).
 
 Canonical form: the case with the invocation as the only step of its block.
@@ -3989,7 +4020,7 @@ exec "make install" as installation when enabled
 
 - A prefix property is `@[`, a key, `]`, a colon and a value, on a line of its own before its owner (section 3.6). The key is a key of the block of the owner: a structural property, an argument, a dotted key (S3), or `on failure`. Every part of the key is an identifier. The value has the form that the same key takes in the block: an expression, a block of fields on the line or below it, a block literal, the names of `each`, the handlers of `notify`, a typed `output`, or the steps of a hook.
 - The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, a dot after a structural property whose value is no block of fields such as `@[when.ready]`, and `@[as]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header.
-- An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
+- An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `title`, `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
 - A case on one line (S10) has no room for a prefix. To give its invocation a prefix property, write the case as a block.
 
 The properties of an owner form one sequence: its prefix properties in the order of the source, then the properties on its line or in its block in the order of the source. The header guard counts as a `when` between the two parts. The `readOnly` that `exec.read` supplies (S12) is not in the sequence. The rules about repeated properties hold for the whole sequence:
@@ -3999,7 +4030,7 @@ The properties of an owner form one sequence: its prefix properties in the order
 - Dotted keys with the same first part stand next to each other (S3). The header guard does not separate them: `@[policy.timeout]: 30s` before `exec "make" when ready, policy.attempts: 3` is valid. `@[policy.timeout]`, then a property `workdir`, then `policy.attempts` is `RCL1201`, at the second `policy`. `@[policy]` with a block and `@[policy.delay]` are `RCL1201`, at the second `policy`.
 - The primary argument comes before every property. `@[cmd]` on an invocation with a primary argument binds `cmd` twice: `RCL2204`, at `cmd` (section 12.9). A key that a block repeats, such as `@[policy.timeout]` twice, is `RCL2204` at the second `timeout`. A written `readOnly` on `exec.read`, also `@[readOnly]`, is `RCL2204` at that property (S12).
 
-A prefix property is a property of its owner, with the contract, the scope, the defaults, the checks and the evaluation of that property. It is evaluated where the canonical form puts it: the guard first (section 14.1), then the description, the policies and the arguments, each in the order of the sequence. The names of `each` are visible in it (section 14.2), and `result` only where the property can read it (section 16.7). `@[env.A]: a` before `exec "x", workdir: w` evaluates `a` before `w`.
+A prefix property is a property of its owner, with the contract, the scope, the defaults, the checks and the evaluation of that property. It is evaluated where the canonical form puts it: the guard first (section 14.1), then the title, the policies and the arguments, each in the order of the sequence. The names of `each` are visible in it (section 14.2), and `result` only where the property can read it (section 16.7). `@[env.A]: a` before `exec "x", workdir: w` evaluates `a` before `w`.
 
 Canonical form: the owner with a block. The prefix properties become its first properties, in their order. The `readOnly` of `exec.read` and the header guard follow them, and then the properties of the line or of the block. Dotted keys with the same first part form one block where the first of them stands (S3). The primary argument and the name after `as` stay in the header. Each value keeps its syntax tree and its position, and the move inserts and evaluates nothing.
 
@@ -4115,21 +4146,27 @@ Without a restriction, `null` after `is` could be the name of a type. `TID` excl
 ```rcl
 exec "make install":
     when: ready
-    description: "Installing"
+    title: "Installing"
 ```
 
-Without a restriction, `when` and `description` could be arguments of the operation. `ArgKey` excludes the words of `PropertyWord`, so in the block of an invocation, on its line and in `defaults`, such a word is the structural property of section 12.5, also when the contract of the operation has an argument with the same name (section 33.15).
+Without a restriction, `when` and `title` could be arguments of the operation. `ArgKey` excludes the words of `PropertyWord`, so in the block of an invocation, on its line and in `defaults`, such a word is the structural property of section 12.5, also when the contract of the operation has an argument with the same name (section 33.15). Such an argument is given in `args`, whose keys are the names of arguments (section 12.9).
 
-## A.6. A caption against a key in quotes
+## A.6. The title of a group against its alias
 
 ```rcl
-"Configuring the build"
-exec "make install":
-    env:
-        "PREFIX": "/opt/app"
+param heading: string
+
+group heading as job:
+    steps:
+        exec "make install"
+
+group as checks:
+    title: "Checking"
+    steps:
+        exec "make check"
 ```
 
-A caption is a string literal that ends its line, and it stands in a block of steps. A key in quotes is a string literal before a colon, and it stands in a block of fields. A pattern of a `match` is a string literal before a colon too, and it stands in the block of the `match`. No block holds both steps and fields, and the block of a `match` holds no steps, so the block decides, and the colon confirms it. A key of a `values` block is an identifier: a key in quotes there is `RCL1101` (section 8.1).
+The head of a group holds an optional expression, then an optional alias. `as` is a word of `VarWord`, so it never starts an expression: in `group as checks:` it starts the alias, and the group has no title in its head. In `group heading as job:` the expression `heading` ends before `as`, because no expression continues with `as`.
 
 ## A.7. Fields on a line against an expression
 

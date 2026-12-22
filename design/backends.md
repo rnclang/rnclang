@@ -52,7 +52,7 @@ In detail:
 - **Types.** Every record type once, with its fields in order. Other types are written in the type grammar of the language.
 - **Scenarios.** The entry and every module once: parameters with their defaults, required sessions and secrets, the sequence of steps, handlers, the output.
 - **Variables.** Every parameter, value, result and iteration name is one variable with an identifier, a type, a presence, a level of sensitivity and the scope that owns it. A reference is the identifier, never a name.
-- **Steps.** A value block, an operation, a module invocation, a group, a selection. An operation names its contract, such as `core/exec`. It has its expressions by role: guard, description, each argument, each policy, the conditions, the output. It says which sinks are protected and which result fields are sensitive.
+- **Steps.** A value block, an operation, a module invocation, a group, a selection. An operation names its contract, such as `core/exec`. It has its expressions by role: guard, title, each argument, each policy, the conditions, the output. It says which sinks are protected and which result fields are sensitive.
 - **Expressions.** A tree in which every node has its type and its position. Every call names one signature of one function. Conversions that the checker inserted are nodes.
 - **Order.** The order of evaluation is the order of the nodes. Nothing is left to a rule that a reader of the plan would have to know.
 - **Canonical form only.** No short form, no pipeline, no command line, no `sh`: the plan has the calls, the list of words and the `exec`.

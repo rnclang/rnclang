@@ -25,8 +25,7 @@ Decl
     | Build* (Params | Record | Resources | Template | TestDecl | Defaults | Handler)
 
 Item
-    = Caption
-    | Values
+    = Values
     | Step
 
 Step
@@ -35,9 +34,6 @@ Step
 
 Suite
     = NL IN Item+ OUT
-
-Caption
-    = (STR | RAW) NL
 
 
 (* Parameters and types: language.md, chapters 4, 6 and 7 *)
@@ -250,19 +246,20 @@ LineTail
 
 Part
     = Guard
-    | Describe
+    | Title
     | Each
     | Limit
     | Policy
     | Notify
     | Hook
     | Output
+    | "args" ":" Fields
     | (ArgKey | PartKey) ":" Value
 
 (* Properties on the line of the head: language.md, section 39.3. *)
 
 LinePart
-    = ( "when" | "description" | "output" | "concurrency" | "maxFailures"
+    = ( "when" | "title" | "output" | "concurrency" | "maxFailures"
         | ArgKey | PartKey
       ) ":" Expr
     | "each" ":" ID ("," ID)? "in" Expr
@@ -272,7 +269,7 @@ LinePart
    or a structural property whose value is a block of fields. *)
 
 PartKey
-    = ("policy" | "outputs" | ArgKey) ("." ID)+
+    = ("policy" | "outputs" | "args" | ArgKey) ("." ID)+
 
 
 (* Repetition, policies, handlers and hooks: language.md, sections 14.2,
@@ -298,10 +295,11 @@ Handler
    section 33.15 says. *)
 
 Group
-    = "group" (STR | RAW) Alias? ":" NL IN GroupPart+ OUT
+    = "group" Expr? Alias? ":" NL IN GroupPart+ OUT
 
 GroupPart
-    = Each
+    = Title
+    | Each
     | Limit
     | Guard
     | Policy
@@ -349,12 +347,12 @@ Symbol
 
 Prefix
     = GroupPrefix
-    | "@" "[" "description" "]" ":" Expr NL
+    | "@" "[" "args" "]" ":" Fields
     | "@" "[" "notify" "]" ":" (ID | "[" Names "]") NL
-    | "@" "[" (PrefixKey ("." ID)* | "outputs" ("." ID)+) "]" ":" Value
+    | "@" "[" (PrefixKey ("." ID)* | ("outputs" | "args") ("." ID)+) "]" ":" Value
 
 GroupPrefix
-    = "@" "[" ("when" | "concurrency" | "maxFailures") "]" ":" Expr NL
+    = "@" "[" ("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL
     | "@" "[" "each" "]" ":" ID ("," ID)? "in" Expr NL
     | "@" "[" ("policy" | "outputs") "]" ":" Fields
     | "@" "[" "policy" ("." ID)+ "]" ":" Value
@@ -394,8 +392,8 @@ CaseBody
 Guard
     = "when" ":" Expr NL
 
-Describe
-    = "description" ":" Expr NL
+Title
+    = "title" ":" Expr NL
 
 Output
     = "output" ":" (Type "=")? Value
@@ -603,7 +601,7 @@ TypeWord
     = "collect" | "missing" | "present" | "null"
 
 PropertyWord
-    = "each" | "concurrency" | "maxFailures" | "when" | "description"
+    = "each" | "concurrency" | "maxFailures" | "when" | "title"
     | "sensitive" | "using" | "always" | "policy" | "notify" | "args"
     | "output" | "outputs"
 

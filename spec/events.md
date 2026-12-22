@@ -8,7 +8,7 @@ A run reports events. These requirements hold for every report of events:
 
 - An event belongs to a logical frame and names its position in the source.
 - An iteration of a repeated step is a frame of its own. It carries its index in the order of the collection, starting at 0, and its key if the collection is a map.
-- The start of an operation carries its description (language.md, section 12.8) and its arguments, with sensitive values redacted.
+- The start of an operation carries its title (language.md, section 12.8) and its arguments, with sensitive values redacted.
 - The end of an operation carries its common result fields.
 - While a process runs, its output can be reported in pieces, each with the operation and the stream that it belongs to. The size of a piece is not defined, and a piece does not split a character. The result of the operation holds the complete text in any case. A result field that is not public is reported in no piece.
 - The events of one frame are in order. Events of frames that run concurrently can interleave; a test compares them frame by frame.
@@ -45,7 +45,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 | `module` | The file that a module invocation runs. Absent otherwise |
 | `group` | `true` for a group. Absent otherwise |
 | `depth` | The number of groups, module invocations and hooks around the step. `0` for a step of the entry scenario |
-| `description` | The description of the step, if it has one. For a group, its name |
+| `title` | The title of the step, if it has one. A group always has one |
 | `index`, `key` | For an iteration: its place in the collection, from 0, and its key if the collection is a map |
 | `attempt` | The number of the try, from 1 |
 | `machine` | The machine of an operation of `host` |
@@ -90,16 +90,16 @@ The scenario `site.rcl`:
 group "Prepare the server":
     steps:
         exec ["make", "install"]:
-            description: "Installing the application"
+            title: "Installing the application"
 ```
 
 A run with `--events json` and `--verbose` reports these events:
 
 ```json
-{"version":1,"event":"started","time":"2026-12-19T11:28:58.304532Z","at":"site.rcl:1:1","depth":0,"operation":"group","group":true,"description":"Prepare the server","attempt":1}
-{"version":1,"event":"started","time":"2026-12-19T11:28:58.304769Z","at":"site.rcl:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","args":{"cmd":["make","install"],"okCodes":[0],"readOnly":false}}
-{"version":1,"event":"output","time":"2026-12-19T11:28:58.309458Z","at":"site.rcl:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","stream":"stdout","text":"install -m 0755 app /usr/local/bin\n"}
-{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311137Z","at":"site.rcl:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null,"stdout":"install -m 0755 app /usr/local/bin\n","stderr":"","exitCode":0,"text":"install -m 0755 app /usr/local/bin"}}
-{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311170Z","at":"site.rcl:1:1","depth":0,"operation":"group","group":true,"description":"Prepare the server","attempt":1,"result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null}}
+{"version":1,"event":"started","time":"2026-12-19T11:28:58.304532Z","at":"site.rcl:1:1","depth":0,"operation":"group","group":true,"title":"Prepare the server","attempt":1}
+{"version":1,"event":"started","time":"2026-12-19T11:28:58.304769Z","at":"site.rcl:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","args":{"cmd":["make","install"],"okCodes":[0],"readOnly":false}}
+{"version":1,"event":"output","time":"2026-12-19T11:28:58.309458Z","at":"site.rcl:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","stream":"stdout","text":"install -m 0755 app /usr/local/bin\n"}
+{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311137Z","at":"site.rcl:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null,"stdout":"install -m 0755 app /usr/local/bin\n","stderr":"","exitCode":0,"text":"install -m 0755 app /usr/local/bin"}}
+{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311170Z","at":"site.rcl:1:1","depth":0,"operation":"group","group":true,"title":"Prepare the server","attempt":1,"result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null}}
 {"version":1,"event":"end","time":"2026-12-19T11:28:58.311202Z","status":"success","duration":"7ms"}
 ```
