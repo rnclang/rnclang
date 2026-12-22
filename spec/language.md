@@ -3525,7 +3525,7 @@ The first step that fails ends the run, unless `allowFail` tolerates its failure
 
 ## 27.7. Handlers that did not run
 
-A handler that was notified and did not run, because a step of its scope failed or the run was canceled, is pending. When its scope ends, the run reports it in an event `handler` with these fields (events.md):
+A handler that was notified and did not run, because a step of its scope failed or the run was canceled, is pending. When its scope ends, the run reports it in an event `handler` with these fields ([events.md](events.md), section 5):
 
 | Field | Value |
 |---|---|

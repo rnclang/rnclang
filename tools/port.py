@@ -546,7 +546,8 @@ def edit_operations(text, read):
                    "fails with `GDX5101` unless the author accepts it. Only `probe` accepts "
                    "every exit code by default and supplies the field `ok` (section 3.8).")
     text = replace(text, "is `stdin`, encoded as UTF-8", "is the string `stdin`, encoded as UTF-8")
-    text = replace(text, "as events (README.md)", "as events (events.md)")
+    text = replace(text, "as events (README.md)", "as `output` events, when the tool is asked for them "
+                   "([events.md](events.md), section 3)")
     text = replace(text, "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr` |",
                    "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr`, `text` |")
     text = replace(text, "the author's `readOnly: true` makes it `false`.\n",
@@ -761,6 +762,96 @@ def edit_execution(text, read):
                    "in a group, are errors of syntax (gdx.md, section 33).",
                    "`concurrency` and `maxFailures` on an operation without `each` are errors of "
                    "syntax (gdx.md, section 33.15).")
+    return text
+
+
+OUTPUT_RULES = """\
+- A process of `exec`, `sh` or `probe` reports its output in `output` events only when the tool is asked for it, with `--verbose` ([command-line.md](command-line.md)). Without the option, a run has no `output` event.
+- The `output` events of a try come after its `started`, and before the `waiting`, `started` or `finished` event that follows the try.
+- `text` is a piece of the output, decoded as [operations.md](operations.md), section 3.3, says.
+- The pieces of one stream of one try, in their order, join to the result field `stdout` or `stderr` of that try. The result in `finished` holds the complete text in any case.
+- A stream whose result field is not public has no `output` event (secrets.md).
+"""
+
+HANDLER_EVENT = """\
+## 5. Handlers that did not run
+
+A handler that was notified and did not run is pending ([gdx.md](gdx.md), section 27.7). When its scope ends, the run reports it in an event `handler`. Its `at` is the position of the name of the handler in its declaration. Its other fields are `name`, the name of the handler; `state`, with the value `"pending"`; and `machine`, the machine of the target of the scope of the handler.
+
+"""
+
+EVENTS_EXAMPLE = """\
+## 7. Example
+
+The scenario `site.gdx`:
+
+```gdx
+group "Prepare the server":
+    steps:
+        exec ["make", "install"]:
+            description: "Installing the application"
+```
+
+A run with `--events json` and `--verbose` reports these events:
+
+```json
+{"version":1,"event":"started","time":"2026-12-19T11:28:58.304532Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"description":"Prepare the server","attempt":1}
+{"version":1,"event":"started","time":"2026-12-19T11:28:58.304769Z","at":"site.gdx:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","args":{"cmd":["make","install"],"okCodes":[0],"readOnly":false}}
+{"version":1,"event":"output","time":"2026-12-19T11:28:58.309458Z","at":"site.gdx:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","stream":"stdout","text":"install -m 0755 app /usr/local/bin\\n"}
+{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311137Z","at":"site.gdx:3:9","depth":1,"operation":"exec","description":"Installing the application","attempt":1,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null,"stdout":"install -m 0755 app /usr/local/bin\\n","stderr":"","exitCode":0,"text":"install -m 0755 app /usr/local/bin"}}
+{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311170Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"description":"Prepare the server","attempt":1,"result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null}}
+{"version":1,"event":"end","time":"2026-12-19T11:28:58.311202Z","status":"success","duration":"7ms"}
+```
+"""
+
+
+def edit_events(text, read):
+    """The event output (design/spec-review.md, finding C4), the event
+    handler (language.md, section 27.7), and no resumed run. The README of
+    Runcil has no section on events, so its requirements move here."""
+    readme = read("spec/README.md")
+    requirements = between(readme, "A run reports events.", "\n## Extensions in a separate process")
+    requirements = replace(
+        requirements,
+        "A run reports events. [events.md](events.md) gives them a format: JSON, one object for "
+        "each event. These requirements hold for every report of events:",
+        "A run reports events. These requirements hold for every report of events:")
+    requirements = replace(requirements, "An operation that is marked as sensitive reports no pieces.",
+                           "A result field that is not public is reported in no piece.")
+    requirements = cut(requirements, "- In a resumed run,", "\n")
+    requirements = requirements.rstrip("\n") + "\n"
+    requirements = rebase(requirements, "spec/README.md", "spec/events.md")
+
+    text = replace(
+        text,
+        "It belongs to [gdx.md](gdx.md), Version 2, Draft 3. [README.md](README.md), section "
+        "\"Events\", lists the requirements that every report of events meets; this document "
+        "gives them a format.\n",
+        "It belongs to [gdx.md](gdx.md), language version 1. A tool writes the stream with "
+        "`--events json` ([command-line.md](command-line.md)).\n\n" + requirements + "\n"
+        "This document gives them a format: JSON, one object for each event.\n")
+    text = replace(text, "`\"started\"`, `\"waiting\"`, `\"finished\"`, `\"opening\"`, `\"closed\"` or `\"end\"`",
+                   "`\"started\"`, `\"waiting\"`, `\"output\"`, `\"finished\"`, `\"opening\"`, `\"closed\"`, "
+                   "`\"handler\"` or `\"end\"`")
+
+    # 3. A group has a name and no description (gdx.md, section 15.1).
+    text = replace(text, "| `description` | The description of the step, if it has one |",
+                   "| `description` | The description of the step, if it has one. For a group, its name |")
+    text = replace(
+        text,
+        "| `finished` |",
+        "| `output` | A process of the try wrote to its standard output or standard error, and the tool "
+        "was asked for the output. See below | `stream`: `\"stdout\"` or `\"stderr\"`; `text`: a piece "
+        "of the output |\n| `finished` |")
+    text = replace(text, " In a dry run also `state`, `diff`, `failure` and `handler`. In a resumed run "
+                   "`taken` is `true` for a step whose result comes from the earlier run |",
+                   " In a dry run also `state`, `diff`, `failure` and `handler` |")
+    text = replace(text, "- Version 1 has no pieces of the output of a process. The result holds the "
+                   "complete text.\n", OUTPUT_RULES)
+
+    # 5. Pending handlers; 6. the end; 7. an example with the event output.
+    text = replace(text, "## 5. The end\n", HANDLER_EVENT + "## 6. The end\n")
+    text = text[:text.index("## 6. Example\n")] + EVENTS_EXAMPLE
     return text
 
 
@@ -1103,9 +1194,15 @@ def edit_conformance_readme(text, read):
     run = replace(run, "The steps of a hook are entries like all others.\n",
                   "The steps of a hook are entries like all others.\n\n"
                   "An entry of `events` is an event of the run, as `--events json` writes it "
-                  "(events.md), with `event` and the fields that the case compares. Only the "
+                  "([events.md](../events.md)), with `event` and the fields that the case compares. Only the "
                   "events of the kinds that `events` names are compared: the run reports exactly "
-                  "these, in this order. A field that an entry does not have is not compared.\n")
+                  "these, in this order. A field that an entry does not have is not compared.\n\n"
+                  "The size of a piece of output is not defined (events.md, section 3), so `output` "
+                  "events are compared after their pieces are joined. The pieces of one stream of one "
+                  "try count as one event, at the place of the first piece, whose `text` holds their "
+                  "texts in their order. If a try has pieces of both streams, the event of `stdout` "
+                  "comes first. A run case that compares `output` events has `--verbose` in "
+                  "`options`.\n")
     text = replace(
         text,
         "A script stands for the machines that a scenario works on. [The overview of\n"
@@ -1308,6 +1405,7 @@ MOVES = [
     ("spec/operations.md", "spec/operations.md", edit_operations),
     ("spec/execution.md", "spec/execution.md", edit_execution),
     ("spec/contracts/functions.yaml", "spec/contracts/functions.yaml", edit_functions),
+    ("spec/events.md", "spec/events.md", edit_events),
     ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
      edit_evaluate(outputs=11, edits=MAP_KEYS_COLLECTIONS)),
     ("spec/conformance/evaluate/documents.yaml", "conformance/evaluate/documents.yaml",
