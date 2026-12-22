@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/history/start.schema.json",
+  "title": "The first line of the record of a run",
+  "description": "Written when the run starts. tool.md, section \"The record of a run\", defines the fields. A reader ignores a field that it does not know.",
+  "type": "object",
+  "required": [
+    "record",
+    "version",
+    "id",
+    "started",
+    "program",
+    "args",
+    "user",
+    "machine"
+  ],
+  "properties": {
+    "record": {
+      "const": "start"
+    },
+    "version": {
+      "description": "The version of the format of the record.",
+      "const": 1
+    },
+    "id": {
+      "description": "The id of the run, run.id.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "started": {
+      "description": "The start time of the run, run.started.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "program": {
+      "type": "object",
+      "required": [
+        "entry",
+        "files"
+      ],
+      "properties": {
+        "entry": {
+          "description": "The path of the entry file, relative to the root of the project.",
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "description": "The SHA-256 of every file of the project that the program was built from, by its path.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "args": {
+      "description": "The values that the command line and the argument file gave, by the names of the parameters, in the notation of values.md, section 16.",
+      "type": "object"
+    },
+    "user": {
+      "description": "The name of the user that runs the program, or its id.",
+      "type": "string",
+      "minLength": 1
+    },
+    "machine": {
+      "description": "The host name of the machine that runs the program.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

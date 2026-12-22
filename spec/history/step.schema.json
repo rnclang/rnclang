@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/history/step.schema.json",
+  "title": "A line of the record for a step that failed or changed something",
+  "description": "Written when such a step ends. tool.md, section \"The record of a run\", defines the fields; most of them are those of a step in events.md, section 3.",
+  "type": "object",
+  "required": [
+    "record",
+    "time",
+    "at",
+    "depth",
+    "operation",
+    "status",
+    "changed"
+  ],
+  "properties": {
+    "record": {
+      "const": "step"
+    },
+    "time": {
+      "description": "A time in RFC 3339 with the fraction of the second, in UTC.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "at": {
+      "description": "A position as file:line:column.",
+      "type": "string",
+      "pattern": "^.+:[1-9][0-9]*:[1-9][0-9]*$"
+    },
+    "depth": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "operation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "group": {
+      "const": true
+    },
+    "title": {
+      "type": "string"
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "key": {
+      "type": "string"
+    },
+    "machine": {
+      "description": "The machine, as in events.",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "success",
+        "failed"
+      ]
+    },
+    "changed": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "description": "A code of spec/diagnostics.yaml.",
+          "type": "string",
+          "pattern": "^RCL[0-9]{4}$"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "error"
+          ]
+        },
+        "properties": {
+          "changed": {
+            "not": {
+              "const": false
+            }
+          }
+        }
+      }
+    }
+  ]
+}

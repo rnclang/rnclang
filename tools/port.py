@@ -303,6 +303,10 @@ def edit_values(text, read):
     )
     text = replace(text, "---\n\n# 16. Typed values in data files\n",
                    ENCODINGS + "\n---\n\n# 16. Typed values in data files\n")
+    # The record of a run holds no results, so it has no value that it does
+    # not keep (tool.md, section "The record of a run").
+    text = replace(text, "| A sensitive value; in the record of a run, also a value that the record does "
+                   "not hold (command-line.md, \"History\") |", "| A sensitive value |")
     return text
 
 
@@ -2477,8 +2481,9 @@ def edit_secrets(text, read):
     text = replace(text, "| The record of a run (command-line.md, \"History\") | A value that is not public is "
                    "redacted, in the arguments and in the results. A resumed run does not get such a "
                    "value back (resume.md, section 7.2) |",
-                   "| The record of a run | A value that is not public is redacted, in the arguments "
-                   "and in the results |")
+                   "| The record of a run ([tool.md](tool.md), section \"The record of a run\") | A value "
+                   "that is not public is redacted, in the arguments and in the messages of failures. "
+                   "The record holds no result |")
     text = replace(text, "| The output of the scenario | A sensitive output is given to a program as it is. "
                    "A command-line tool does not accept one (section 4) |",
                    "| The output of the scenario | It is never sensitive (section 4) |")

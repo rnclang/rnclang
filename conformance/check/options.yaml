@@ -45,6 +45,10 @@ cases:
     source: |
       param no_history: bool = false
     error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option history
+    source: |
+      param history: string = "records"
+    error: {code: RCL2210, at: "1:7"}
   - name: parameter with the option limit
     source: |
       param limit: int = 10

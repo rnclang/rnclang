@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/history/host.schema.json",
+  "title": "A line of the record for a host of an inventory",
+  "description": "Written in a run over an inventory when the outcome of a host is known. tool.md, section \"The record of a run\", and inventory.md, section 7.1, define the fields.",
+  "type": "object",
+  "required": [
+    "record",
+    "time",
+    "name",
+    "outcome"
+  ],
+  "properties": {
+    "record": {
+      "const": "host"
+    },
+    "time": {
+      "description": "A time in RFC 3339 with the fraction of the second, in UTC.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome": {
+      "enum": [
+        "changed",
+        "unchanged",
+        "failed",
+        "notReached",
+        "notStarted"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "description": "A code of spec/diagnostics.yaml.",
+          "type": "string",
+          "pattern": "^RCL[0-9]{4}$"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "failed",
+              "notReached"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "error"
+          ]
+        }
+      }
+    }
+  ]
+}
