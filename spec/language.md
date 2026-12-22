@@ -6,9 +6,9 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, and the short forms of chapter 39. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, parameters and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [execution.md](execution.md) defines how the steps run.
 
-It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.2 and 13.7; 14 to 17; 18.5 and 18.7; 21; 22; 23; 27; 28.8; 33; 39; and appendix A.
+It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13.2 and 13.7; 14 to 17; 18.5 and 18.7; 21; 22; 23; 27; 28.8; 33; 39; 40; and appendix A.
 
 The numbers of chapters and sections follow the GDX specification that Runcil comes from, so that a reference stays valid while the text grows. A number that is missing belongs to a later part. The numbers 19, 20, 32 and 34 to 38 stay free. New chapters start at 39.
 
@@ -76,7 +76,7 @@ A comment starts with `#` outside a string, and ends at the end of the line.
 exec "make install"    # needs root
 ```
 
-A whole line that starts with `##` after indentation is a documentation comment. Consecutive such lines at the same indentation form one block. The block belongs to the declaration on the very next line at the same indentation. A group header takes its own block. Each member, including a field or a template parameter, takes only its own block. A parameter introduced by an embed keeps the block of its field.
+A whole line that starts with `##` after indentation is a documentation comment. Consecutive such lines at the same indentation form one block. The block belongs to the declaration on the very next line at the same indentation. A group header takes its own block. When directives or prefix properties stand before a declaration or a group (section 3.6), the block stands before the first of them and belongs to their owner. Each member, including a field or a template parameter, takes only its own block. A parameter introduced by an embed keeps the block of its field.
 
 A blank line, an ordinary comment or a change of indentation breaks the attachment. Ignore unattached blocks and comments after code. For each line remove the indentation, the first two hashes, at most one following space and any trailing whitespace. Keep the rest, including any third hash. The same text survives removal of trailing spaces by the formatter. Join the lines with LF. A bare `##` inside the block gives an empty line. A description with only whitespace is absent. Program help and source documentation use this same text.
 
@@ -100,6 +100,29 @@ exec [
 ```
 
 There is no continuation with a backslash.
+
+## 3.6. Directives and prefix properties
+
+A line that starts with `@` is a prefix of the construct after it, its owner. A directive, such as `@build(os): "linux"`, controls tooling or the selection of source (chapter 40). A prefix property, such as `@[policy.timeout]: 30s`, gives a property of its owner (section 39.12).
+
+```rcl
+param enabled: bool
+
+@build(os): "linux"
+@nolint(exec-prefer-native): "Legacy installation procedure"
+@[policy.timeout]: 30s
+@[policy.attempts]: 3
+@[env.LANG]: "C"
+exec "make install" as installation when enabled
+```
+
+- An owner has, in this order: its documentation where it takes one (section 3.4), zero or more directives, zero or more prefix properties, and then the owner itself. A directive after a prefix property is the error `RCL1101`, at the name of the directive, also between two prefix properties.
+- Each prefix starts a logical line of its own, at the indentation of its owner. Its value can continue inside parentheses, square brackets and braces, and a property whose value is a block has that block below its line, indented further. Both belong to the prefix.
+- The next prefix or the owner starts on the line after the last line of the prefix: the line of its key, or the last line of its value or of its block. An empty line or a line that holds only a comment between them is the error `RCL1202`, at the `@` of the prefix before it. A comment at the end of a line of a prefix stays with that line.
+- A prefix needs its owner directly after it. A prefix at the end of a block or of the file, a prefix before a construct that does not take it, and a prefix on the line of another construct do not match the grammar: `RCL1101` at the first token that cannot continue the source, or `RCL1002` for a line that is indented further than the prefix (section 33.13). Nothing attaches a prefix to a later construct.
+- Chapter 40 says which owners each directive takes, and section 39.12 which owners take prefix properties.
+
+A directive of the whole file, such as `@unit.build(os): ["linux", "darwin"]`, has no owner. It stands at the start of the file, before the first import and the first declaration (section 40.1). Comments and empty lines can stand around it.
 
 ---
 
@@ -1869,9 +1892,11 @@ The block of an invocation holds arguments and structural properties. A structur
 
 A later part adds `sensitive`, `using` and `args`. These words are never names of arguments in the block (section 33.12).
 
-Each structural property occurs at most once. A second one is the error `RCL1201`, at the second. `output` and `outputs` exclude each other (section 16.6).
+Each structural property occurs at most once: in the block, on the line and before the owner together. A second one is the error `RCL1201`, at the second. `output` and `outputs` exclude each other (section 16.6).
 
 `when`, `description`, `each`, `concurrency`, `maxFailures`, `notify` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
+
+Every structural property and every argument can also stand before the invocation as a prefix property, with the value that it takes in the block: `@[when]: ready` or `@[policy.timeout]: 30s` (section 39.12).
 
 The guard is evaluated first. If it is false, the operation is skipped: it does not run, and its other properties are not evaluated.
 
@@ -2286,7 +2311,7 @@ exec "make install" as install when build.succeeded:
     workdir: "/opt/app"
 ```
 
-- The header form `when condition` means the property `when: condition`. Both require a Boolean (`RCL2301` at a condition of the wrong type). A second guard in either form is `RCL1201` at the second `when`.
+- The header form `when condition` means the property `when: condition`. Both require a Boolean (`RCL2301` at a condition of the wrong type). A second guard in any form, also a prefix property `@[when]` (section 39.12), is `RCL1201` at the second `when`. A prefix property stands before the header, so with `@[when]` the header guard is the second.
 - Every invocation admits the header form, including a qualified operation, a user operation and a single invocation on a case line. It has the same scope as the property. A guard can use the variable of `each` even though the header comes first in the text. Its true branch narrows the arguments in either form (section 8.7).
 - The primary argument and the condition are each a complete expression. For example, in `message a if p else b when q if r else s`, the argument is `a if p else b` and the guard is `q if r else s`. The guard ends before the colon or at the end of the logical line. A second header guard starts a new binding, never part of the first condition.
 - `when` remains a name in an expression. In `message when`, `message when[0]` and `message when - 1` it starts the primary argument. In `message when when enabled` it is first the argument and then the start of the guard.
@@ -2489,6 +2514,7 @@ group "Install the application":
 - The name of a group is a string. It can have insertions, and it says what the group does: a group has no `description`.
 - `steps` holds the steps. A group has exactly one `steps` block.
 - A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, handlers, `on failure`, `always`, and `output` or `outputs`.
+- The properties of a group that are not sections can stand before it as prefix properties: `@[when]: not installed` (section 39.12). `steps`, `values`, `defaults` and handlers stay in the block.
 - A group is a scope. The names that its steps bind are private to it.
 
 Groups can be nested. An inner group is a step of the outer one.
@@ -2768,7 +2794,7 @@ exec "git rev-parse HEAD" as git:
 
 `outputs` is a short way to write an output that is a record. Each entry is a field of the record.
 
-- `output` and `outputs` exclude each other. The second of them is the error `RCL1203`.
+- `output` and `outputs` exclude each other, also when one of them is a prefix property (section 39.12). The second of them is the error `RCL1203`.
 - An entry of `outputs` can be possibly missing. Its field is then optional in the output record.
 
 ## 16.7. The result binding
@@ -3599,7 +3625,7 @@ The grammar describes the syntax only. The check decides if a construct that the
 
 ## 33.12. Contextual token classes
 
-Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID` and `ArgKey` are the identifiers that may stand in such a place:
+Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID`, `ArgKey` and `PrefixKey` are the identifiers that may stand in such a place:
 
 | Class | Place | Excludes |
 |---|---|---|
@@ -3607,6 +3633,7 @@ Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID
 | `VAR` | The first word of a name in an expression | The words of `VarWord` |
 | `TID` | A type | The words of `VarWord` and `TypeWord` |
 | `ArgKey` | The name of an argument in the block or on the line of an invocation, and in `defaults` | The words of `PropertyWord` |
+| `PrefixKey` | The name of an argument in a prefix property (section 39.12) | The words of `PropertyWord`, and `as` |
 
 The grammar lists the words. The lists hold the words of the whole language, also those whose constructs belong to a later part, so that a scenario of this part keeps its meaning when the parts are added.
 
@@ -3649,8 +3676,9 @@ The scanner:
 10. Makes a `BLOCK` of a marker `|`, `f|`, `>` or `f>`, with an optional `+` or `-`, that follows a colon, an `=` or a `DASH`, stands outside parentheses, square brackets and braces, and ends its line, before an optional comment (section 10.5). The token takes the lines of the text by the rules of section 10.7, and reads the insertions of a marker with `f` by rule 7. A `|` in another place is a token that the grammar does not accept: `RCL1101`.
 11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). A `BLOCK` is never continued. Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
 12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
-13. Rejects a character that starts no token, such as `@`: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character.
+13. Rejects a character that starts no token: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character. So is `$` outside a string, a block literal and a comment. `@` starts a token only when a letter, `_` or `[` follows it directly: the name of a directive (chapter 40) or the bracket of a prefix property (section 39.12). Another `@`, such as `@` before a space, starts no token.
 14. Requires at least one source space before every inline invocation property whose preceding separator is not a comma, including the first property. This is checked after a unique grammar reading because token kinds alone admit glued properties. Report `RCL1101` at the property key. A line break in a continued expression also separates the tokens.
+15. Requires the parts of a `Symbol` in the arguments of a directive to touch: no space and no line break stands before or after a hyphen (section 40.1). This is checked after a unique grammar reading, as rule 14 is. Report `RCL1101` at the first token after such a space: `foo - bar` at the hyphen, `foo- bar` at `bar`.
 
 The scanner emits `IN` for a deeper indentation between logical lines and the matching `OUT` on dedent. The grammar decides whether the `IN` is legal at that point. Rule 12 creates the field-block reading of a list element without requiring the first field to start on a later physical line. Rules 5, 10 and 11 keep bracket continuations, block-literal text and continued pipelines out of this indentation comparison.
 
@@ -3662,10 +3690,11 @@ The syntax stage checks these constraints after the grammar.
 
 | Construct | Constraint | Code and position |
 |---|---|---|
-| Invocation | `when`, `description`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `on failure`, `always`, `output` and `outputs` at most once each, in the block and on the line together | `RCL1201`, at the second |
-| Invocation, group, case | `output` and `outputs` exclude each other | `RCL1203`, at the second |
+| Invocation | `when`, `description`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `on failure`, `always`, `output` and `outputs` at most once each, before the owner, in the header, on the line and in the block together, in the order of section 39.12 | `RCL1201`, at the second |
+| Invocation, group, case | `output` and `outputs` exclude each other, also as prefix properties and dotted keys | `RCL1203`, at the second |
 | Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
-| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on failure`, `always`, `output` and `outputs` | `RCL1202`, at the name of the group, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the name of the group, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | Caption | The next line of the source that is not a comment line holds an invocation, not a `match` step | `RCL1202`, at the opening quote of the caption |
 | Caption | The invocation has no `description` | `RCL1203`, at the word `description` |
 | Pattern of a `match` | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
@@ -3679,7 +3708,7 @@ The syntax stage checks these constraints after the grammar.
 | Section | Exactly one `text`; at most one `each`, `when` and `separator` | `RCL1202`, at the name of the section, if `text` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Test | Exactly one `template` and one `expect`; at most one `input` | `RCL1202`, at the name of the test, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Path of an import, of a resource or of a template file; name of a test | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
-| Dotted keys of one block | Keys with the same first part stand next to each other, and the first part is not also a key of the block that is written as an identifier | `RCL1201`: at the first part of a dotted key that another entry separates from the earlier ones; at the second of a key and a dotted key with the same first part |
+| Dotted keys of one block, and of the prefix properties and the properties of one owner (section 39.12) | Keys with the same first part stand next to each other, and the first part is not also a key of the block that is written as an identifier | `RCL1201`: at the first part of a dotted key that another entry separates from the earlier ones; at the second of a key and a dotted key with the same first part |
 | `import` without `as` | The last part of the path, without `.rcl`, is an identifier and a name that a declaration can have | `RCL1202`, at the path |
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
@@ -3698,7 +3727,7 @@ A key of a block of fields can be a string literal with insertions. The check de
 4. A short form adds no meaning. If the canonical form is an error, the short form is the same error, at the position of the short form.
 5. A short form must pay for itself on the real tasks. A form that saves two characters, or that serves a rare case, is not part of the language.
 
-The short forms of this part are S1, S2, S3 and S6 to S12. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
+The short forms of this part are S1, S2, S3 and S6 to S13. S4, the target without a prefix, and S5, `local` and `sudo` without a declaration, belong to the part on sessions.
 
 ## 39.2. S1: A caption is the description
 
@@ -3766,6 +3795,7 @@ package "nginx", policy.allowFail: true
 - A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, both segments are literal keys (section 11.2). In the same way `env.PATH: "/bin"` uses the literal key `PATH` without reading a program variable. A dotted key is never a member access. Write `"$(server.name)": v` to compute a key from a field read.
 - A quoted key containing a dot has no dotted form: `"web.http": 80` is one key. The short form for a read (section 11.4) does not change how a key is built.
 - Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy` or `outputs`, and `using` or `args` of a later part. After another structural property, such as `when`, the dot is the error `RCL1101`.
+- A prefix property can be a dotted key too: `@[policy.timeout]: 30s`. The prefix properties of an owner come before the properties of its line or block, and the rules above hold for all of them together (S13).
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). There the dot is the error `RCL1101`.
 
 Canonical form: the nested blocks, in the order of the source.
@@ -3895,6 +3925,7 @@ match family:
 
 - A case of a `match` step whose body is one invocation can stand on the line of its patterns. The invocation can have properties on its line (section 39.3), and nothing below it: a line indented further after it is the error `RCL1002`.
 - The case holds an invocation only. A `values` block, a `match` step, a group or a caption on the line of the patterns is the error `RCL1101`, at its first token. `else` keeps its block.
+- A directive or a prefix property on the line of the patterns is the error `RCL1101`, at its `@`. A case whose invocation has one is written as a block (S13).
 
 Canonical form: the case with the invocation as the only step of its block.
 
@@ -3930,14 +3961,99 @@ exec "git rev-parse HEAD" as rev:
 
 - In an invocation of the built-in `exec`, the suffix `.read` supplies the explicit argument `readOnly: true`. The usual rules for a target prefix still apply. The suffix has no special meaning on another operation. An ordinary qualified operation keeps its meaning.
 - The command line or list of arguments, the result binding, other properties and modifiers follow the rules of `exec`. The shorthand introduces no operation name for `defaults for`. A default for `exec` applies as usual (section 39.5). The supplied argument replaces any default for `readOnly`, including `false`.
-- A written `readOnly` on the same invocation binds the argument twice, even if its value is `true`. The error is `RCL2204` at that property (section 12.9).
+- A written `readOnly` on the same invocation binds the argument twice, even if its value is `true`. That includes a prefix property `@[readOnly]` (S13). The error is `RCL2204` at that property (section 12.9).
 - The author asserts that the program only reads. The assertion cannot prevent changes. [operations.md](operations.md), section 3, gives the result and the rules for failure, a dry run and another try.
 
 Formatter: [format.md](format.md), section 9.10.
 
-## 39.12. The canonical text
+## 39.12. S13: Properties before the owner
+
+```rcl
+param enabled: bool
+
+# Canonical
+exec "make install" as installation:
+    policy:
+        timeout: 30s
+        attempts: 3
+    env:
+        "LANG": "C"
+    when: enabled
+
+# Short
+@[policy.timeout]: 30s
+@[policy.attempts]: 3
+@[env.LANG]: "C"
+exec "make install" as installation when enabled
+```
+
+- A prefix property is `@[`, a key, `]`, a colon and a value, on a line of its own before its owner (section 3.6). The key is a key of the block of the owner: a structural property, an argument, a dotted key (S3), or `on failure`. Every part of the key is an identifier. The value has the form that the same key takes in the block: an expression, a block of fields on the line or below it, a block literal, the names of `each`, the handlers of `notify`, a typed `output`, or the steps of a hook.
+- The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, a dot after a structural property whose value is no block of fields such as `@[when.ready]`, and `@[as]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header.
+- An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
+- A case on one line (S10) has no room for a prefix. To give its invocation a prefix property, write the case as a block.
+
+The properties of an owner form one sequence: its prefix properties in the order of the source, then the properties on its line or in its block in the order of the source. The header guard counts as a `when` between the two parts. The `readOnly` that `exec.read` supplies (S12) is not in the sequence. The rules about repeated properties hold for the whole sequence:
+
+- A structural property occurs at most once (`RCL1201`, section 12.5). With `@[when]` and a header guard, the error stands at the `when` of the header.
+- `output` and `outputs` exclude each other (`RCL1203`, section 16.6).
+- Dotted keys with the same first part stand next to each other (S3). The header guard does not separate them: `@[policy.timeout]: 30s` before `exec "make" when ready, policy.attempts: 3` is valid. `@[policy.timeout]`, then a property `workdir`, then `policy.attempts` is `RCL1201`, at the second `policy`. `@[policy]` with a block and `@[policy.delay]` are `RCL1201`, at the second `policy`.
+- The primary argument comes before every property. `@[cmd]` on an invocation with a primary argument binds `cmd` twice: `RCL2204`, at `cmd` (section 12.9). A key that a block repeats, such as `@[policy.timeout]` twice, is `RCL2204` at the second `timeout`. A written `readOnly` on `exec.read`, also `@[readOnly]`, is `RCL2204` at that property (S12).
+
+A prefix property is a property of its owner, with the contract, the scope, the defaults, the checks and the evaluation of that property. It is evaluated where the canonical form puts it: the guard first (section 14.1), then the description, the policies and the arguments, each in the order of the sequence. The names of `each` are visible in it (section 14.2), and `result` only where the property can read it (section 16.7). `@[env.A]: a` before `exec "x", workdir: w` evaluates `a` before `w`.
+
+Canonical form: the owner with a block. The prefix properties become its first properties, in their order. The `readOnly` of `exec.read` and the header guard follow them, and then the properties of the line or of the block. Dotted keys with the same first part form one block where the first of them stands (S3). The primary argument and the name after `as` stay in the header. Each value keeps its syntax tree and its position, and the move inserts and evaluates nothing.
+
+Formatter: [format.md](format.md), section 9.12.
+
+## 39.13. The canonical text
 
 [format.md](format.md) defines the canonical text that the formatter prints, with the rules of the short forms.
+
+---
+
+# 40. Directives
+
+A directive controls tooling or the selection of source. It is not a property of its owner: it reaches neither the plan nor the events nor a result, and no expression reads it.
+
+```rcl
+@unit.build(os): ["linux", "darwin"]
+
+@build(os): "linux"
+import "./linux/install.rcl" as install
+
+@build(os): "darwin"
+import "./darwin/install.rcl" as install
+
+param package: string
+
+@nolint(
+    exec-prefer-native,
+    hardcoded-path,
+): "Upstream compatibility requirement"
+exec "make install"
+
+install package
+```
+
+## 40.1. Form
+
+- A directive is `@`, its name, an optional list of arguments in parentheses, a colon and a payload, on a line of its own. The name touches the `@` (section 33.14, rule 13).
+- The arguments are static symbols, separated by commas, with an optional comma after the last. A symbol is an identifier, or identifiers joined by single hyphens with no space: `os`, `exec-prefer-native` (section 33.14, rule 15). An argument is never a string or an expression.
+- The directive decides its arguments, its payload and its owners (section 40.2), and the grammar lists them. An unknown name, an argument list of another form and a payload of another form are the error `RCL1101`, at the first token that does not fit. `@requires`, `@cfg`, `@when`, `@desc` and `@unit.nolint` are not directives of the language.
+- A directive whose name starts with `unit.` holds for the whole file and has no owner. It stands at the start of the file, before the first import and the first declaration. After them it is the error `RCL1101`, at `unit`. Every other directive stands before its owner (section 3.6).
+- Several directives can stand before one owner. Their order has no effect, and the formatter keeps it. The examples put `@build` before `@nolint`.
+
+## 40.2. The directives of this part
+
+| Directive | Arguments | Payload | Owners |
+|---|---|---|---|
+| `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a record type, `resources`, a template, a test, `defaults` and a handler; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
+| `@unit.build` | As for `@build` | As for `@build` | The whole file |
+| `@nolint` | One or more symbols: the names of lint rules | A string literal: the reason | An import; a parameter, also of a `params` block; a binding of a `values` block; an invocation; a group |
+
+- `@build` keeps its owner only in a program for a build target that the condition selects. `@unit.build` does the same for the whole file.
+- `@nolint` keeps the named lint rules from reporting advice about its owner. The string says why.
+- A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`.
 
 ---
 
@@ -4131,3 +4247,24 @@ deploy server, release: tag
 ```
 
 The colon after `host` makes it a named property. The primary argument `server` in the second invocation has no colon. A comma can precede each `LinePart` but is not required; the source-space rule separates an omitted comma from a preceding complete token. The expression cannot end with a dot before a static dotted property key. A function's positional arguments keep their required commas: making those separators optional would make `f(a - b)` and `f(a [i])` ambiguous between an expression and two arguments. This change applies only to invocation properties.
+
+## A.17. A prefix property against a step and a block of fields
+
+```rcl
+@[on failure]:
+    message "The build failed"
+@[policy]:
+    timeout: 30s
+exec "make"
+```
+
+A token `@` starts only a directive or a prefix property, so neither is read as an expression or a step. Between the brackets, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy` and `outputs` take a block of fields, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. `PrefixKey` excludes the words of `PropertyWord`, so `@[when]` is always the guard, and it excludes `as`, which only the header binds.
+
+## A.18. The arguments of a directive against an expression
+
+```rcl
+@nolint(exec-prefer-native): "Legacy installation procedure"
+exec "make install"
+```
+
+The parentheses of a directive hold symbols, never an expression, so `exec-prefer-native` is one name and not a subtraction. Rule 15 of section 33.14 requires its parts to touch.

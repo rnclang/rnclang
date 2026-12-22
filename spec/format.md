@@ -21,7 +21,8 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - The file ends with one line feed. A file without code and without comments is empty.
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
 - One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test, `defaults` and a handler.
-- One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A caption is part of its step.
+- One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A step whose prefix property has a block below its line is written as a block too. A caption is part of its step.
+- The directives and the prefix properties of an owner are part of it ([language.md](language.md), section 3.6). An empty line that this section puts before a declaration or a step stands before the first of them. No empty line stands between them, or between the last of them and the owner.
 - Section 5 separates documentation blocks that a change in indentation would join to another block or to code.
 - Everywhere else an empty line stays where the source has one, and the formatter adds none.
 
@@ -54,7 +55,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 
 # 6. Brackets on several lines
 
-A list in square brackets, the fields of a record literal in braces and the arguments of a call in parentheses take one of two forms. The source decides which.
+A list in square brackets, the fields of a record literal in braces, the arguments of a call in parentheses and the arguments of a directive take one of two forms. The source decides which.
 
 - If a line break follows the opening bracket in the source, or the list holds a comment, the list is written on several lines. Each element stands on its own line, indented by four spaces more than the line of the opening bracket, with a comma after it, also after the last one. The closing bracket stands on its own line, in the column of the line of the opening bracket. A comment line between the elements keeps its place. A comment at the end of a line follows the element that stands before it. An empty line between two elements stays, as in section 2.
 - Otherwise the list is written on one line. Line breaks between the brackets are removed, and so is a comma after the last element.
@@ -103,7 +104,7 @@ Keep a caption on its own line before the invocation, with the indentation of th
 
 Keep an invocation on one line when its properties are on the line of the head in the source and all of these conditions hold.
 
-- It has at most three properties. Count each written dotted key separately. A `description` property and an untyped `output` count. A caption and a header guard do not.
+- It has at most three properties. Count each written dotted key separately. A `description` property and an untyped `output` count. A caption, a header guard and the prefix properties do not.
 - Each property can stand on that line. A typed `output` needs a block.
 - The line is at most 100 columns long.
 
@@ -181,3 +182,33 @@ Keep `exec.read` as written. Keep an explicit `readOnly: true` on `exec` in the 
 ## 9.11. A guard on the header
 
 Keep the author's choice of a header guard or a `when:` property. A header guard follows the argument and binding, each if present. Put one space on each side of its `when`. Print comma-space before the first inline property after the condition. Count the whole header when measuring a line. Keep its comments with it.
+
+## 9.12. S13: Properties before the owner
+
+Keep each prefix property before its owner, in its place and order, at the indentation of the owner ([language.md](language.md), section 39.12). Never move a property between the prefixes and the line or the block of the owner.
+
+- Write `@[`, the key and `]` with no space between them. A dotted key has no space around its dots. `on failure` has one space between its words. One space follows the colon.
+- The value takes the form that the same property has in the block, by the rules of sections 6 to 8 and 9.3. A compact block of fields such as `@[policy]: timeout: 30s, attempts: 3` stays on the line under section 9.3, and a block below the line stays a block.
+
+```rcl
+@[policy]: timeout: 30s, attempts: 3
+@[on failure]:
+    message "The build failed"
+exec "make"
+```
+
+# 10. Directives
+
+Keep every directive in its place and order: before its owner at the indentation of the owner, or at the start of the file for a directive of the whole file ([language.md](language.md), chapter 40).
+
+- Write `@`, the name and `(` with no space between them. The arguments take one of the two forms of section 6: on one line with a comma and a space between two arguments and no comma after the last, or one argument on each line with a comma after each, when a line break follows `(` in the source or the list holds a comment. No space stands inside a symbol.
+- No space stands before the colon, and one space follows it. The payload follows the rules of expressions, and a string literal keeps its text (section 7).
+
+```rcl
+@build(os): ["linux", "darwin"]
+@nolint(
+    exec-prefer-native,
+    hardcoded-path,
+): "Upstream compatibility requirement"
+exec "make install"
+```

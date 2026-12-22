@@ -346,14 +346,16 @@ def edit_diagnostics(text, read):
         "    default or the name of a function with an unknown type argument.\n"
         "    For a cycle of inferred types, the first parameter name in the cycle\n",
     )
-    # A caption (language.md, section 39.2) has no name and no word.
+    # A caption (language.md, section 39.2) has no name and no word, and
+    # neither has a prefix line without its owner (section 3.6).
     text = replace(
         text,
         '    the name of the construct, or its first word if it has no name; for a limit\n'
         '    without "each", the value of the limit\n',
         '    the name of the construct, or its first word if it has no name; for a\n'
-        '    caption, its opening quote; for a limit without "each", the value of the\n'
-        '    limit\n',
+        '    caption, its opening quote; for a directive or a prefix property that\n'
+        '    its owner does not follow directly, its "@"; for a limit without\n'
+        '    "each", the value of the limit\n',
     )
     text = replace(
         text,

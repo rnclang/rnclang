@@ -865,3 +865,72 @@ cases:
           explicit: raw |> json.decode[any]
           selected: config |> yaml.decode(at: "/version")
           typed: config |> yaml.decode[any](at: "/version")
+  # 2. Lines and empty lines: directives and prefix properties
+  - name: the empty line before a declaration stands before its directives
+    source: |
+      import "./lib.rcl" as lib
+      @nolint(hardcoded-path): "The vendor fixes the path"
+      param dir: string = "/opt/app"
+      @build(os): "linux"
+      type Unit:
+          name: string
+    formatted: |
+      import "./lib.rcl" as lib
+
+      @nolint(hardcoded-path): "The vendor fixes the path"
+      param dir: string = "/opt/app"
+
+      @build(os): "linux"
+      type Unit:
+          name: string
+  - name: the empty line between block steps stands before the prefixes
+    source: |
+      group "Build":
+          steps:
+              exec "make"
+      @[when]: ready
+      group "Install":
+          steps:
+              exec "make install"
+    formatted: |
+      group "Build":
+          steps:
+              exec "make"
+
+      @[when]: ready
+      group "Install":
+          steps:
+              exec "make install"
+  # 9.12. S13: properties before the owner
+  - name: prefix properties keep their place and their form
+    source: |
+      @[ env . LANG ]:"C"
+      @[policy]:timeout:30s,attempts:3
+      @[on  failure]:
+        message "failed"
+      exec "make", workdir:"/src"
+    formatted: |
+      @[env.LANG]: "C"
+      @[policy]: timeout: 30s, attempts: 3
+      @[on failure]:
+          message "failed"
+      exec "make", workdir: "/src"
+  # 10. Directives
+  - name: directives keep their place, their order and their argument form
+    source: |
+      @unit.build( os ):"linux"
+      @nolint( rule1 , rule2 , ):"Legacy"
+      @build:build.arch=="arm64"
+      exec "make"
+      @nolint(
+        rule1):'Legacy'
+      exec "make install"
+    formatted: |
+      @unit.build(os): "linux"
+      @nolint(rule1, rule2): "Legacy"
+      @build: build.arch == "arm64"
+      exec "make"
+      @nolint(
+          rule1,
+      ): 'Legacy'
+      exec "make install"

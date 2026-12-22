@@ -157,15 +157,15 @@
   },
   "execution.yaml:output and outputs": {
     "stage": "postparse",
-    "deferred": "Exclusive-form and field-contract check is not modeled yet."
+    "check": "owner_properties"
   },
   "execution.yaml:hook given twice": {
     "stage": "postparse",
-    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+    "check": "owner_properties"
   },
   "execution.yaml:group with two steps blocks": {
     "stage": "postparse",
-    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+    "check": "owner_properties"
   },
   "execution.yaml:handler after a step": {
     "stage": "grammar"
@@ -179,11 +179,11 @@
   },
   "header-guards.yaml:duplicate guard in a property block": {
     "stage": "postparse",
-    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+    "check": "owner_properties"
   },
   "header-guards.yaml:duplicate guard on one line": {
     "stage": "postparse",
-    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+    "check": "owner_properties"
   },
   "header-guards.yaml:duplicate guard on the header": {
     "stage": "grammar"
@@ -267,11 +267,11 @@
   },
   "short-forms.yaml:dotted keys separated by another entry": {
     "stage": "postparse",
-    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+    "check": "owner_properties"
   },
   "short-forms.yaml:key and dotted key with the same first part": {
     "stage": "postparse",
-    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+    "check": "owner_properties"
   },
   "short-forms.yaml:dotted key in values": {
     "stage": "grammar"
@@ -438,19 +438,19 @@
   },
   "slice1.yaml:property given twice": {
     "stage": "postparse",
-    "check": "duplicate_invocation_property"
+    "check": "owner_properties"
   },
   "slice1.yaml:description given twice": {
     "stage": "postparse",
-    "check": "duplicate_invocation_property"
+    "check": "owner_properties"
   },
   "slice1.yaml:property given twice on the line": {
     "stage": "postparse",
-    "check": "duplicate_invocation_property"
+    "check": "owner_properties"
   },
   "slice1.yaml:output given twice on the line": {
     "stage": "postparse",
-    "check": "duplicate_invocation_property"
+    "check": "owner_properties"
   },
   "slice1.yaml:key in empty parentheses": {
     "stage": "grammar"
@@ -540,6 +540,188 @@
     "stage": "grammar"
   },
   "optional-inline-commas.yaml:typed output stays in a block": {
+    "stage": "grammar"
+  },
+  "directives.yaml:an at sign before a space": {
+    "stage": "scanner"
+  },
+  "directives.yaml:an at sign at the end of a line": {
+    "stage": "scanner"
+  },
+  "directives.yaml:an at sign in an expression": {
+    "stage": "grammar"
+  },
+  "directives.yaml:an unknown directive": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a guard is no directive": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a description is no directive": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a requirement is no directive": {
+    "stage": "grammar"
+  },
+  "directives.yaml:an unknown directive of the file": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a directive of the file after an import": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a directive of the file after a local directive": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a selector in quotes": {
+    "stage": "grammar"
+  },
+  "directives.yaml:two selectors": {
+    "stage": "grammar"
+  },
+  "directives.yaml:an empty list of rules": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a rule name in quotes": {
+    "stage": "grammar"
+  },
+  "directives.yaml:two hyphens in a rule name": {
+    "stage": "grammar"
+  },
+  "directives.yaml:spaces around the hyphen of a rule name": {
+    "stage": "source-space"
+  },
+  "directives.yaml:a space after the hyphen of a rule name": {
+    "stage": "source-space"
+  },
+  "directives.yaml:a rule name over two lines": {
+    "stage": "source-space"
+  },
+  "directives.yaml:a list of rules without a reason": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a reason that is no string literal": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a lint directive before a match step": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a lint directive before a record type": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a directive before a values block": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a directive before the output of the scenario": {
+    "stage": "grammar"
+  },
+  "directives.yaml:a directive on the line of a case": {
+    "stage": "grammar"
+  },
+  "directives.yaml:an empty line after a directive": {
+    "stage": "postparse",
+    "check": "prefix_attachment"
+  },
+  "directives.yaml:a comment line after a directive of a binding": {
+    "stage": "postparse",
+    "check": "prefix_attachment"
+  },
+  "prefix-properties.yaml:a dollar sign in a key": {
+    "stage": "scanner"
+  },
+  "prefix-properties.yaml:a part of a key in quotes": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a dot after the guard": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:the name of the result is no property": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a description before a group": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:an argument before a group": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a section of a group before it": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a directive after a prefix property": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a directive between two prefix properties": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a prefix at the end of the file": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a prefix at the end of a block": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:an owner indented further than its prefix": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a prefix property before a match step": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a prefix property before a values block": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a prefix property on the line of the head": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:a prefix property on the line of a case": {
+    "stage": "grammar"
+  },
+  "prefix-properties.yaml:an empty line before the owner": {
+    "stage": "postparse",
+    "check": "prefix_attachment"
+  },
+  "prefix-properties.yaml:a comment line between two prefixes": {
+    "stage": "postparse",
+    "check": "prefix_attachment"
+  },
+  "prefix-properties.yaml:an empty line after the block of a prefix": {
+    "stage": "postparse",
+    "check": "prefix_attachment"
+  },
+  "prefix-properties.yaml:a guard as a prefix and in the header": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:a guard as a prefix and in the block": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:two guards as prefixes": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:a hook as a prefix and in the block": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:a whole policy and a dotted policy": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:dotted policies separated by an argument": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:dotted policies separated by a prefix argument": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:an output as a prefix and outputs in the block": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:outputs as a prefix and an output of a group": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "prefix-properties.yaml:a dotted output before a group": {
     "stage": "grammar"
   }
 }

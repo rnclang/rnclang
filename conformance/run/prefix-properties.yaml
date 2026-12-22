@@ -1,0 +1,150 @@
+# Prefix properties (language.md, section 39.12) run as the properties of
+# the canonical form: each source holds both forms, and both make the same
+# calls.
+cases:
+  - name: prefixes and the block make the same tries
+    source: |
+      @[env.LANG]: "C"
+      @[policy.attempts]: 2
+      exec "make"
+
+      exec "make":
+          env:
+              LANG: "C"
+          policy.attempts: 2
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {LANG: "C"}}}
+  - name: a false prefix guard skips the evaluation of the other properties
+    source: |
+      param raw: string = "invalid"
+
+      @[when]: false
+      @[workdir]: "/$(parse[int](raw))"
+      exec "make" as build
+
+      output: build.status
+    world: []
+    status: success
+    output: skipped
+    calls: []
+  - name: the first property that fails to evaluate is a prefix
+    source: |
+      param first: string = "x"
+      param second: string = "y"
+
+      @[workdir]: "/$(parse[int](first))"
+      exec "make", stdin: "$(parse[int](second))"
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "4:17"}
+    calls: []
+  - name: the same property fails first in the canonical form
+    source: |
+      param first: string = "x"
+      param second: string = "y"
+
+      exec "make":
+          workdir: "/$(parse[int](first))"
+          stdin: "$(parse[int](second))"
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "5:18"}
+    calls: []
+  - name: an output before the call reads its result
+    source: |
+      @[output]: result.exitCode
+      exec.read "hostname" as host
+
+      output: host.output
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"]}
+        result: {exitCode: 0, stdout: "web01\n", stderr: ""}
+    status: success
+    output: 0
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"]}
+  - name: repetition and a hook before the call
+    source: |
+      param servers: list[string] = ["web01", "web02"]
+
+      @[each]: server in servers
+      @[always]:
+          message "done $server"
+      exec ["deploy", server]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "web01"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "web02"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "web01"]}
+      - operation: message
+        args: {text: "done web01"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy", "web02"]}
+      - operation: message
+        args: {text: "done web02"}
+  - name: a failure hook and an allowed failure before a group
+    source: |
+      @[policy.allowFail]: true
+      @[on failure]:
+          message "rolling back"
+      group "Upgrade" as upgrade:
+          steps:
+              exec "app-upgrade"
+
+      output: upgrade.failed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-upgrade"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-upgrade"]}
+      - operation: message
+        args: {text: "rolling back"}

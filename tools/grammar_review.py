@@ -6,8 +6,9 @@ that keeps every parse. A source with more than one parse is an error: the
 script reports the smallest part of it that has two, and both readings.
 language.md, appendix A, explains the places where a contextual token class
 or a token decides between two readings.
-After a unique reading, the script also checks the source-space rule between
-an invocation head and its primary argument.
+After a unique reading, the script also checks the source-space rules between
+an invocation head and its primary argument and inside a symbol of a
+directive.
 
 The scanner makes the tokens of language.md, sections 33.13 and 33.14. The
 productions of tokens, from ID to the end of the grammar, are not parsed:
@@ -315,6 +316,8 @@ class Token:
         self.text = text
         self.line = line
         self.column = column
+        # The last line of the token: later than line for a block literal.
+        self.end_line = line
 
     def __repr__(self):
         return f"{self.kind}:{self.text!r}@{self.line}:{self.column}"
@@ -452,8 +455,17 @@ class Scanner:
                     or self.tokens[-1].kind == "DASH"):
                 marker = MARKER.match(text, column)
                 if marker:
-                    self.tokens.append(Token("BLOCK", marker.group(1), row, column + 1))
-                    return 0, self.block(number, line_indent + 4, marker.group(1).startswith("f"))
+                    token = Token("BLOCK", marker.group(1), row, column + 1)
+                    self.tokens.append(token)
+                    following = self.block(number, line_indent + 4, marker.group(1).startswith("f"))
+                    # Empty lines at the end of a block literal are text only
+                    # with "+" (language.md, section 10.7).
+                    last = following
+                    while (last > number and "+" not in marker.group(1)
+                           and not self.lines[last - 1].strip()):
+                        last -= 1
+                    token.end_line = max(row, last)
+                    return 0, following
             if char in DIGITS or char in LETTERS:
                 if char in DIGITS:
                     found = DURATION.match(text, column)
@@ -487,6 +499,15 @@ class Scanner:
                     break
                 self.tokens.append(Token("RAW", text[column:end + 1], row, column + 1))
                 column = end + 1
+                continue
+            if char == "@":
+                # A directive or a prefix property (rule 13): the name or the
+                # bracket touches the at sign.
+                following = text[column + 1:column + 2]
+                if following not in LETTERS and following != "[":
+                    raise ScanError(f"{row}:{column + 1}: the character '@' starts no token")
+                self.tokens.append(Token("PUNCT", "@", row, column + 1))
+                column += 1
                 continue
             for punct in PUNCTUATION:
                 if text.startswith(punct, column):
@@ -1163,7 +1184,8 @@ def check_grammar_roots(grammar_text, grammar, root):
 
 
 def invocation_spacing(chart):
-    """Apply the source-space rule after a unique grammar derivation."""
+    """Apply the source-space rules after a unique grammar derivation: the
+    space after a head, before an inline property, and none in a symbol."""
     tokens = chart.tokens
     errors = []
 
@@ -1181,6 +1203,13 @@ def invocation_spacing(chart):
                             and argument.column == head.column + len(head.text)):
                         errors.append(f"{argument.line}:{argument.column}: source rule 33.14(6): "
                                       "an invocation argument needs a space after the head")
+            if name == "Symbol":
+                for before, after in zip(tokens[first:last], tokens[first + 1:last]):
+                    if (after.line != before.line
+                            or after.column != before.column + len(before.text)):
+                        errors.append(f"{after.line}:{after.column}: source rule 33.14(15): "
+                                      "the parts of a symbol touch")
+                        break
             if name == "LinePart" and first > 0 and tokens[first - 1].text != ",":
                 previous = tokens[first - 1]
                 part = tokens[first]
@@ -1197,48 +1226,155 @@ def invocation_spacing(chart):
     return errors
 
 
-def duplicate_invocation_property(grammar, source):
-    """Find repeated property keys owned by the same invocation."""
-    tokens, _ = scan(source)
-    chart = Chart(grammar, tokens, "File")
-    if not chart.accepted or chart.count("File", 0, len(tokens)) != 1:
-        return []
-    errors = []
+def tree_nodes(chart, names):
+    """Yield (name, first, last) for the nodes of the unique reading of a
+    chart whose names are in names, in the order of the source."""
+    out = []
 
-    def property_key(first, last):
-        depth = 0
-        parts = []
-        for token in tokens[first:last]:
-            if token.text in ("(", "[", "{"):
-                depth += 1
-            elif token.text in (")", "]", "}"):
-                depth -= 1
-            elif token.text == ":" and depth == 0:
-                return "".join(parts)
-            if depth == 0:
-                parts.append(token.text)
-        return None
-
-    def walk(name, first, last, owner=None):
-        if name == "Invoke":
-            owner = set()
-        if name in ("Part", "LinePart") and owner is not None:
-            key = property_key(first, last)
-            if key is not None:
-                if key in owner:
-                    token = tokens[first]
-                    errors.append(("RCL1201", f"{token.line}:{token.column}"))
-                owner.add(key)
+    def walk(name, first, last):
+        if name in names:
+            out.append((name, first, last))
         for rule in chart.grammar.by_lhs[name]:
             if not chart.count_seq(rule, 0, first, last):
                 continue
             for symbol, start, end in chart.readings(rule, 0, first, last, limit=1)[0]:
                 if isinstance(symbol, str):
-                    walk(symbol, start, end, owner)
+                    walk(symbol, start, end)
             return
 
-    walk("File", 0, len(tokens))
+    walk(chart.start, 0, len(chart.tokens))
+    return out
+
+
+def unique_chart(grammar, source):
+    """The chart of a source with exactly one reading, or None."""
+    tokens, _ = scan(source)
+    chart = Chart(grammar, tokens, "File")
+    if not chart.accepted or chart.count("File", 0, len(tokens)) != 1:
+        return None
+    return chart
+
+
+def prefix_attachment(grammar, source):
+    """A directive or a prefix property and the line after it: language.md,
+    section 3.6. The next prefix or the owner stands on the line after the
+    last line of code of the prefix."""
+    chart = unique_chart(grammar, source)
+    if chart is None:
+        return []
+    tokens = chart.tokens
+    errors = []
+    spans = sorted({(first, last) for _, first, last
+                    in tree_nodes(chart, {"Directive", "Prefix", "GroupPrefix"})})
+    for first, last in spans:
+        end = max(token.end_line for token in tokens[first:last]
+                  if token.kind not in ("NL", "IN", "OUT"))
+        if tokens[last].line != end + 1:
+            errors.append(("RCL1202", f"{tokens[first].line}:{tokens[first].column}"))
     return errors
+
+
+# The structural properties that an owner has at most once (language.md,
+# sections 12.5, 15.1 and 33.15), with the key of a hook as its words.
+ONCE = {"when", "description", "each", "concurrency", "maxFailures", "policy", "notify",
+        "onfailure", "always", "output", "outputs", "steps"}
+
+
+def owner_properties(grammar, source):
+    """Repeated, exclusive and separated properties of one owner: its prefix
+    properties, its header guard, and the properties of its line or block
+    (language.md, sections 33.15 and 39.12). The header guard counts as a
+    when, and separates no dotted keys."""
+    chart = unique_chart(grammar, source)
+    if chart is None:
+        return []
+    tokens = chart.tokens
+    errors = []
+
+    def entry_key(first, last):
+        """The words of a key and the index of its first token."""
+        start = first + 2 if tokens[first].text == "@" else first
+        parts = []
+        depth = 0
+        for index in range(start, last):
+            text = tokens[index].text
+            if tokens[first].text == "@" and text == "]" and depth == 0:
+                break
+            if text in ("(", "[", "{"):
+                depth += 1
+            elif text in (")", "]", "}"):
+                depth -= 1
+            elif text == ":" and depth == 0:
+                break
+            parts.append(text)
+        return "".join(parts), start
+
+    def check(entries):
+        seen = {}
+        exclusive = None
+        plain = set()
+        dotted = set()
+        previous = None
+        for key, index, header in entries:
+            token = tokens[index]
+            at = f"{token.line}:{token.column}"
+            first_part = key.split(".")[0]
+            if key in ONCE:
+                if key in seen:
+                    errors.append(("RCL1201", at))
+                seen[key] = at
+            if first_part in ("output", "outputs"):
+                if exclusive is not None and exclusive != first_part:
+                    errors.append(("RCL1203", at))
+                exclusive = exclusive or first_part
+            if header:
+                continue
+            if "." in key:
+                if first_part in plain or (first_part in dotted and previous != first_part):
+                    errors.append(("RCL1201", at))
+                dotted.add(first_part)
+            else:
+                if key in dotted:
+                    errors.append(("RCL1201", at))
+                plain.add(key)
+            previous = first_part
+
+    def walk(name, first, last, entries):
+        if name in ("Step", "Case"):
+            entries = []
+            descend(name, first, last, entries)
+            check(entries)
+            return
+        if entries is not None:
+            if name in ("Prefix", "GroupPrefix", "Part", "LinePart", "GroupPart"):
+                if name != "GroupPart" or tokens[first].text not in ("values", "defaults", "handler"):
+                    key, index = entry_key(first, last)
+                    entries.append((key, index, False))
+                    descend(name, first, last, None)
+                    return
+            if name == "HeaderGuard":
+                entries.append(("when", first, True))
+        descend(name, first, last, entries)
+
+    def descend(name, first, last, entries):
+        for rule in chart.grammar.by_lhs[name]:
+            if not chart.count_seq(rule, 0, first, last):
+                continue
+            for symbol, start, end in chart.readings(rule, 0, first, last, limit=1)[0]:
+                if isinstance(symbol, str):
+                    walk(symbol, start, end, entries)
+            return
+
+    walk("File", 0, len(tokens), None)
+    return sorted(errors, key=lambda error: tuple(int(n) for n in error[1].split(":")))
+
+
+# The postparse checks that the review implements, by their names in
+# tools/negative_syntax_stages.json.
+POSTPARSE_CHECKS = {
+    "owner_properties": owner_properties,
+    "prefix_attachment": prefix_attachment,
+}
 
 
 def negative_stage(parses, messages):
@@ -1300,8 +1436,8 @@ def check_negative_syntax(grammar, root, review_source=review):
                 errors.append(f"negative syntax {label}: expected {case['error']['at']}, "
                               f"got {position.group(1)}: {messages[0]}")
         elif expected == "postparse":
-            if entry.get("check") == "duplicate_invocation_property":
-                diagnostics = duplicate_invocation_property(grammar, case["source"])
+            if entry.get("check") in POSTPARSE_CHECKS:
+                diagnostics = POSTPARSE_CHECKS[entry["check"]](grammar, case["source"])
                 wanted = (case["error"]["code"], case["error"]["at"])
                 if not diagnostics or diagnostics[0] != wanted:
                     errors.append(f"negative syntax {label}: expected {wanted}, got {diagnostics}")

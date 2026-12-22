@@ -309,6 +309,16 @@ exec.read ["git", "rev-parse", "HEAD"] as rev
 
 The author can put the assertion next to the command. The checker supplies `readOnly: true` on the built-in `exec` before applying defaults ([language.md](../spec/language.md), section 39.11). This keeps the result, failure policy, dry run and retry rules in one place. A `probe` would change the exit codes the command accepts and the fields of the result.
 
+### S13. Properties before the owner
+
+```rcl
+@[policy.timeout]: 30s
+@[env.LANG]: "C"
+exec "make install" when enabled
+```
+
+A one-line step keeps its line when it needs a policy or an argument that does not fit there. The key between the brackets is a key of the owner's block, so the prefix adds no property and no meaning: the checker reads the prefixes as the first properties of the block ([language.md](../spec/language.md), section 39.12). The `@` also introduces directives such as `@build` and `@nolint` (chapter 40), which are not properties. The brackets keep the two apart.
+
 ## 4. Shorter through operations, not through syntax
 
 These are operations of the prelude. They remove text that no syntax can remove.
@@ -491,5 +501,6 @@ The measurement is one example. It is not a measurement of the 2,400 steps.
 | S10 | An invocation after the patterns | None | Chooses by the length of the line | |
 | S11 | None | Supplies `[any]` for the two document decoders | Keeps either spelling | |
 | S12 | None | Supplies `readOnly: true` on `exec` before defaults | Keeps either spelling | |
+| S13 | `@[key]: value` before an owner | Reads the prefixes as the first properties | Keeps either spelling | |
 
-The grammar changes are S1, S2, S3, S8 and S10, and the property `on`. They are all additions to the grammar of GDX at places that are errors there, so they cannot change the meaning of a text that both grammars accept. The ambiguity review of the new grammar ([spec-review.md](spec-review.md), C18) covers them.
+The grammar changes are S1, S2, S3, S8, S10 and S13, and the property `on`. They are all additions to the grammar of GDX at places that are errors there, so they cannot change the meaning of a text that both grammars accept. The ambiguity review of the new grammar ([spec-review.md](spec-review.md), C18) covers them.
