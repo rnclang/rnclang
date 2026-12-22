@@ -167,8 +167,10 @@ A machine runs processes and holds files. Every session type implements this, an
 | `exec` | Starts a program with arguments, environment, working directory and input. Gives the exit code or the signal, and the two outputs. Can be ended |
 | `stat`, `list` | Describe a path or the entries of a directory |
 | `read` | Opens a file and gives a reader |
-| `write` | Makes a file have a content, owner, group and mode, replacing it in one step. Says whether it changed anything, and returns the warnings of section 6. Can only compare |
-| `remove`, `link` | Remove a path; make a symbolic link |
+| `write` | Makes a file have a content, owner, group and mode, replacing it in one step, with the `validate` and `backup` of the operation. Says whether it changed anything, and returns the warnings of section 6. Can only compare |
+| `directory` | Makes a directory exist with an owner, group and mode, and creates the directories on the way. Says whether it changed anything |
+| `remove` | Removes the entry at a path if it is of the kind that the call names: a regular file or a symbolic link, or an empty directory. Another kind is `RCL5203`. Says whether something was there |
+| `link` | Makes a symbolic link |
 | `name` | The name of the machine for events |
 | `kernel` | The name of the kernel of the machine, for a session type whose contract names its own profile. The engine compares it with the profile of the session at each opening (`sessions.md`, sections 1.3 and 4.2) |
 | `connect` | Opens a TCP connection from the machine to a host and a port. Gives a channel of bytes. Can be ended |
@@ -176,12 +178,20 @@ A machine runs processes and holds files. Every session type implements this, an
 
 The operations `file`, `fs.*`, `directory` and the others are written against this interface once. `spec/operations.md` defines their results for every machine.
 
+Three calls hold rules of the operations, because the order of the steps and the kind of the entry belong to the result of an operation (`operations.md`, chapter 4):
+
+- `write` takes `validate` and `backup`. Both are steps between the creation of the new file and the rename (section 6), so an operation cannot do them before or after the call.
+- `directory` is a call of its own. The operation `directory` (`operations.md`, section 4.7) creates a directory that only the user of the session can use, then sets its owner and group, then its mode, and compares only the lowest nine bits of a directory that exists. No other call creates a directory, and `write` is about files.
+- `remove` takes the kind that it may remove: a regular file or a link for `file` with `state: "absent"`, an empty directory for `directory` with `state: "absent"`. Each operation fails with `RCL5203` on another kind, so the kind is checked in the call that sees the entry.
+
+A failure carries `changed`: `false`, unless the call made a change before it failed (`operations.md`, chapter 4). `write` sets an owner, a group or a mode in place, the owner and the group first, when only they differ; if the mode then fails, the owner has changed. `directory` can create the directories on the way and then fail on the owner. A write through a new file fails only before the rename, and its failure carries `false`, also when the copy for `backup` was made (`operations.md`, section 4.2).
+
 ### 4.2. `local`
 
 Written against the operating system: `std::process`, `std::fs`, and `libc` for owners, groups and signals.
 
 - It needs no shell, except for the operation `sh`.
-- An owner or a group is a name or a number. A name is looked up in the files of the system first, then with `getent` if the machine has it. A static program has no other name service.
+- An owner or a group is a name or a number. A name is looked up in `/etc/passwd` or `/etc/group` first. Then, on Linux, with `getent` if the machine has it: a static program has no other name service. On macOS, with `getpwnam_r` or `getgrnam_r` of the system library. macOS has no `getent`, and its users are in its directory service, not in `/etc/passwd`. A program for macOS links `libSystem` ([architecture.md](architecture.md), section 4.1), so it can ask the directory service. Without this, `owner` with the name of a user of the Mac fails.
 - `connect` resolves the name and tries each address in turn, with a limit for each, so that an address without a route does not use up the whole time. **Measured**: a plain connection to a name waited more than 90 seconds on an IPv6 address that had no route.
 
 ### 4.3. `posix`: a machine behind a shell
@@ -192,7 +202,7 @@ Written against the operating system: `std::process`, `std::fs`, and `libc` for 
 - No value is ever part of a command line. This is the rule of `sessions.md`, and the bootstrap is how it is met.
 - The answer is framed by a mark that is random for each call. Text that a login or `sudo` prints before the mark is ignored.
 - The scripts find the program in `PATH`, tell "not found" from the exit code 127, and report a failure as a record that the runtime parses. Messages of the system are never parsed.
-- A file is written with `cat` into a new file next to the target, which then takes its place with `mv`. A file is read with `cat`.
+- A file is written with `cat` into a new file next to the target, which then takes its place with `mv`. A file is read with `cat`. A directory is made with `mkdir`, `chown` and `chmod` in one script, in the order of section 4.1.
 - When a deadline passes or the run is canceled, the machine starts one more `sh` through its channel. It sends `TERM`, and `KILL` five seconds later. The operation fails at once and does not wait for this. Closing the channel alone is not enough: a server need not end the process then. "Ending a process" below says what gets the two signals.
 - The scripts use only the programs that `sessions.md`, section 5.3, lists. A test reads the scripts and fails for a program that is not on the list.
 - The scripts are text resources of the crate, with a test for each against real shells: `dash`, `bash`, and the shell of BusyBox.
