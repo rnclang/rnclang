@@ -327,7 +327,7 @@ type ApplicationServer:
     environment: string
 ```
 
-`embed` takes the fields of a record type into the record that declares it. They become fields of that record, with their types, their defaults and their presence, at the place of `embed`. Nothing else is taken over: a record has no methods, and embedding is no inheritance.
+`embed` takes the fields of a record type into the record that declares it. They become fields of that record, with their types, their defaults and their presence, at the place of `embed`. Nothing else is taken over: a record has no methods, and embedding is no inheritance. The types `Args` and `Params` have no defaults, so a record type that embeds one of them gets none for its fields (section 6.5).
 
 The type after `embed` is a record type. Another type is the error `RCL2301`, at the type.
 
@@ -732,7 +732,7 @@ params:
     user: string
 ```
 
-The type `Params` of a module has no optional field, and it brings the defaults of the parameters of the module (section 6.5). Its type `Args` has optional fields and cannot be embedded.
+The type `Params` of a module has no optional field. The type holds no defaults (section 6.5), but a parameter block that embeds it takes the defaults of the parameters of the module. Its type `Args` has optional fields and cannot be embedded.
 
 A name that the block declares twice, directly or through `embed`, is the error `RCL2006`, at the second.
 
@@ -819,6 +819,8 @@ type Params:
     dir: string
     keep: int
 ```
+
+Neither type has a default: a default belongs to the parameter. So a value of the type `alias.Params` needs every field, also in a typed record and in a record type that embeds `Params` (section 4.5). Only a parameter block that embeds `Params` takes the defaults over (section 6.2). A field has the type of its parameter, also a type that is inferred (section 6.3).
 
 The primary parameter (chapter 7) is a property of the invocation. It does not change the types, and neither does a marker (section 6.7). The secrets and the sessions that a scenario requires are not part of these types (sections 24 and 25).
 
