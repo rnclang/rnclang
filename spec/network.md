@@ -2,7 +2,7 @@
 
 # Network operations and byte streams in Runcil
 
-This document is normative. It belongs to [language.md](language.md), language version 1. [contracts/net.yaml](contracts/net.yaml) holds the contracts of the network operations, and [conformance/run/network.yaml](../conformance/run/network.yaml) and [conformance/run/network-tries.yaml](../conformance/run/network-tries.yaml) their cases. The type `stream` and `fs.stream` are in [contracts/core.yaml](contracts/core.yaml), and the conformance cases [conformance/check/streams.yaml](../conformance/check/streams.yaml) and [conformance/run/streams.yaml](../conformance/run/streams.yaml) cover them.
+This document is normative. It belongs to [language.md](language.md), language version 1. [contracts/net.yaml](contracts/net.yaml) holds the contracts of the network operations, and [conformance/run/network.yaml](../conformance/run/network.yaml), [conformance/run/network-answers.yaml](../conformance/run/network-answers.yaml) and [conformance/run/network-tries.yaml](../conformance/run/network-tries.yaml) their cases. The type `stream` and `fs.stream` are in [contracts/core.yaml](contracts/core.yaml), and the conformance cases [conformance/check/streams.yaml](../conformance/check/streams.yaml) and [conformance/run/streams.yaml](../conformance/run/streams.yaml) cover them.
 
 ---
 
@@ -102,7 +102,8 @@ A machine needs no program for a network operation. The runtime of the program h
 - The URL, the headers, the body and the credentials go to the server and nowhere else. No process gets them, and nothing of them is written to a file of the machine.
 - The data of a request, of a download and of an upload passes through the program. Through `ssh` it crosses the connection of the session: from the server to the program, and from the program to the file of `net.download`. A transfer of many gigabytes to a machine is better done by a program of that machine.
 - Through `ssh`, the machine must allow forwarded connections ([sessions.md](sessions.md), section 5.3). If it does not, the operation fails with `RCL5306`, with the outcome `notStarted`, and it is not tried again ([execution.md](execution.md), section 3.2). A connection that the machine cannot make is `RCL5501`.
-- `connectTimeout` limits each connection to a server or to a proxy. The deadline of the operation and a cancellation end the connection.
+- `connectTimeout` is the time in which the connection for a request must be ready. It covers all of these together: finding the address of the name, the connection to the server or to the proxy, the tunnel of the proxy, and the TLS handshake. The wait for the answer is not part of it. Each request after a redirection has the whole time again.
+- The deadline of the operation and a cancellation end the connection at any moment.
 
 A runtime that provides the network operations has:
 
@@ -122,7 +123,10 @@ A runtime that provides the network operations has:
 ## 3.2. Proxies
 
 - For an `https` URL, the proxy is the first of the variables `https_proxy`, `HTTPS_PROXY`, `all_proxy` and `ALL_PROXY` that is set in the environment of the machine. For an `http` URL, it is `http_proxy`, then `all_proxy` and `ALL_PROXY`. `HTTP_PROXY` in capitals is not read: a program that serves CGI gets that variable from the header `Proxy` of a request.
-- `no_proxy`, or `NO_PROXY`, lists the hosts that are reached without a proxy, separated by commas: `*` for every host, a name together with its subdomains, an address, or a block of addresses in CIDR notation, each with an optional port.
+- `no_proxy`, or `NO_PROXY`, lists the hosts that are reached without a proxy, separated by commas: `*` for every host, a name together with its subdomains, an address, or a block of addresses in CIDR notation, each with an optional port. A dot before a name changes nothing.
+- A variable of this section whose value is empty counts as not set.
+- `localhost` and the loopback addresses, `127.0.0.0/8` and `::1`, are always reached without a proxy. They are the machine of the session (section 3), and a proxy would reach its own machine.
+- The URL of a proxy can leave out the scheme and the port: `proxy.example.com` means `http://proxy.example.com:80`.
 - The proxy is reached through the session, so it is the proxy as the machine of the session sees it. For `https` the client asks the proxy for a tunnel with `CONNECT`. For `http` it sends the request to the proxy.
 - A user name and a password in the URL of the proxy are sent to the proxy with Basic authentication. They are never shown.
 - A proxy that the runtime cannot use, such as one whose URL has another scheme than `http`, fails the operation with `RCL5501`. It is not passed over in silence.
@@ -135,7 +139,7 @@ A runtime that provides the network operations has:
 
 - Every network operation speaks `http` and `https`. Another scheme is the error `RCL4005`, at the URL.
 - A URL is a protected sink (section 9.4). It often holds a token, and a URL that was signed is a secret as a whole.
-- A URL can hold a user name and a password. The arguments `user` and `password` are the better place for them.
+- A URL can hold a user name and a password. The arguments `user` and `password` are the better place for them: an event shows a public URL as it is, with its login (section 9.4).
 
 ## 4.2. Arguments that several operations have
 
@@ -146,12 +150,20 @@ A runtime that provides the network operations has:
 | `user` | `string` | None | The user name for the server, sent with Basic authentication |
 | `password` | `string` | None | The password of that user. It accepts a sensitive value and keeps it protected |
 | `ca` | `string` | The roots of the runtime and of the machine (section 3.1) | Certificates as PEM text. The server is trusted only if one of them signed its certificate |
-| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each connection to a server or to a proxy |
+| `connectTimeout` | `duration` | `30s` | Above `0s`. The time in which the connection for a request must be ready (section 3) |
 
-- A header name is a token of HTTP: letters, digits and ``!#$%&'*+-.^_`|~``. A header value has no line break and no U+0000. A user name has no colon, because Basic authentication separates the user from the password with it. Another value is `RCL4005`, at the argument.
-- A scenario that accepts several statuses uses `failedWhen`, which replaces the judgment of the operation: `failedWhen: result.statusCode not in [200, 404]` (execution.md, section 3.3). It is evaluated after every try that got an answer, as it is after an `exec` that got an exit code.
+- A header name is a token of HTTP: letters, digits and ``!#$%&'*+-.^_`|~``. A header value has no line break and no U+0000. A user name, also one in a URL, has no colon, because Basic authentication separates the user from the password with it. Another value is `RCL4005`, at the argument.
+- A scenario that accepts several statuses uses `failedWhen`, which replaces the judgment of the operation: `failedWhen: result.statusCode not in [200, 404]` (execution.md, section 3.3). It is evaluated after a try that succeeded or failed with `RCL5503`, as it is after an `exec` that got an exit code.
 - The certificate of a server is always verified. No argument turns this off, as none does for the key of an SSH server (sessions.md, section 4.2). A server with a certificate of its own authority gets `ca`.
-- After a redirection, `user`, `password` and the headers `Authorization` and `Cookie` are sent only to the scheme, host and port of the first URL. A request to another place goes without them.
+- A header `Authorization` of the author replaces every other login. Without it, `user` replaces both parts of a login in the URL, and `password` without `user` replaces the password alone: it is the password of the user that the URL names. A part that nothing gives is empty.
+
+## 4.3. Redirections
+
+`http.get` and `net.download` follow redirections. An answer with the status 301, 302, 303, 307 or 308 is a redirection, and the next request is a `GET` with the same headers to the URL that its header `Location` names. A relative `Location` is resolved against the URL of the request that it answers.
+
+- A redirection is not followed if as many as `redirects` were followed before it, or if its `Location` is missing or cannot be used: it is not a URL of `http` or `https`, or it holds a user name or a password. A server must not send a login there, and a client treats one as an error (RFC 9110, section 4.2.4).
+- A redirection that is not followed is the answer. Its status is judged like every other: it is `RCL5503`, unless `expect` names it. `expect` does not stop a redirection. A scenario that wants the redirection itself writes `redirects: 0`.
+- These parts of a request belong to the server of the first URL: the login, the headers `Authorization`, `Cookie` and `Host`, and every header whose value is not public (section 9.4). They are sent only to the scheme, host and port of the first URL. A request to another place goes without them.
 
 ---
 
@@ -174,12 +186,14 @@ The method is part of the name, so the contract knows before the run whether an 
 | `url` | `string` | Required, primary | The URL |
 | `body` | `stream` | No body | The bytes to send (section 10): a `string` as UTF-8, `bytes`, or a file of a machine. No header is added for it but its length; the author sets `Content-Type` |
 | `maxBody` | `int` | 1048576 | Not negative. The largest answer in bytes that the result can hold |
-| `redirects` | `int` | 10 | Not negative. How many redirections `http.get` follows. The other requests follow none: a redirection is their answer |
+| `redirects` | `int` | 10 | Not negative. How many redirections `http.get` follows (section 4.3). The other requests follow none: a redirection is their answer |
 | `readOnly` | `bool` | `false` | For the requests other than `http.get`: the author states that the request changes nothing. `changed` is then `false` |
 
 They also have `headers`, `expect`, `user`, `password`, `ca` and `connectTimeout`.
 
 The length of a body is known before the request starts if the body is a value or a file of the machine of the request. Such a body has the header `Content-Length`. A body from a file of another machine is read through the session of that machine (section 10.4), and its length is known only at its end: HTTP/1.1 sends it in chunks (`Transfer-Encoding: chunked`). A header `Content-Length` or `Transfer-Encoding` of the author replaces the choice of the engine.
+
+Without `body`, `http.post`, `http.put` and `http.patch` send `Content-Length: 0`, and `http.delete` sends no header about a body.
 
 | Result field | Type | Value |
 |---|---|---|
@@ -193,13 +207,13 @@ All three are optional fields of the result (language.md, section 16.9). After r
 |---|---|---|---|---|
 | An answer with an accepted status | `success` | `completed` | Present | null |
 | An answer with another status | `failed` | `completed` | Present | `RCL5503` |
-| An answer whose body is larger than `maxBody` | `failed` | `completed` | `statusCode` and `headers` | `RCL5008` |
+| An answer whose body is larger than `maxBody`, whatever its status is | `failed` | `completed` | `statusCode` and `headers` | `RCL5008` |
 | The server was not reached, or is not trusted | `failed` | `notStarted` | Missing | `RCL5501`, `RCL5502`, `RCL5306` |
 | The connection ended before the answer was complete | `failed` | `unknown` | Missing | `RCL5505` |
 
 Where `changed` is null, the engine cannot know what a server did. `changedWhen` says more.
 
-An answer that does not fit into `maxBody` belongs in a file: `net.download`.
+An answer that does not fit into `maxBody` belongs in a file: `net.download`. Its result has no `body`, so `failedWhen` does not judge it, whatever the status is ([execution.md](execution.md), section 3.3).
 
 ```rcl
 http.get "https://api.example.com/v1/status" as status:
@@ -235,7 +249,7 @@ It has the arguments `url`, which is primary, `headers`, `expect`, `user`, `pass
 | `to` | `string` | Required | The path of the file on the machine. It names the file, not a directory |
 | `sha256` | `string` | No check | The SHA-256 digest that the content must have: 64 hexadecimal digits (`RCL4005`) |
 | `mode` | `int` | As for `file` | The mode of the file |
-| `redirects` | `int` | 10 | Not negative. How many redirections are followed |
+| `redirects` | `int` | 10 | Not negative. How many redirections are followed (section 4.3) |
 
 It also has `headers`, `user`, `password`, `ca` and `connectTimeout`.
 
@@ -246,7 +260,7 @@ It works like `file` (operations.md, section 4.2), with the content coming from 
 3. Otherwise the content is fetched into a new file in the directory of the target.
 4. With `sha256`: if the fetched content has another digest, the operation fails with `RCL5506`, and it is not tried again (section 9.2).
 5. If the target exists with the same content and the same mode, the new file is removed and `changed` is `false`. If only the mode differs, it is set and `changed` is `true`. Otherwise the new file takes the place of the target in one step and `changed` is `true`.
-6. The mode and the owner follow the rules of `file`. The file belongs to the user of the session.
+6. The mode and the owner follow the rules of `file`. The file belongs to the user of the session. Without `mode`, a new file gets `0o644`, the mode of `file` for public content: what a server sends counts as public, as the result fields do (section 9.4), also if the request had credentials. A file that holds a secret needs a `mode` such as `0o600`.
 7. After a failure the target is as it was before, and no temporary file is left.
 
 - A status outside 200 to 299, after the redirections, is `RCL5503`.
@@ -283,7 +297,7 @@ diagnostics.yaml lists these codes.
 
 | Code | Name | When | `outcome` |
 |---|---|---|---|
-| `RCL5501` | ServerUnreachable | The name of the server cannot be resolved, the server refuses the connection, it does not answer within `connectTimeout`, or the proxy cannot be used (section 3.2) | `notStarted` |
+| `RCL5501` | ServerUnreachable | The name of the server cannot be resolved, the server refuses the connection, the connection is not ready within `connectTimeout`, or the proxy cannot be used (section 3.2) | `notStarted` |
 | `RCL5502` | ServerNotTrusted | The certificate of the server is not trusted (section 3.1) | `notStarted` |
 | `RCL5503` | UnacceptedStatus | The server answered with a status that is not accepted | `completed` |
 | `RCL5505` | TransferInterrupted | The connection ended before the answer or the data was complete | `unknown`; `completed` for `net.download` |
@@ -301,7 +315,7 @@ The policies of execution.md, section 3, work as for every operation. The outcom
 - A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
 - `RCL5306`, `RCL5502` and `RCL5506` are never tried again, whatever their outcome ([execution.md](execution.md), section 3.2). The machine will not allow the connection at the next try either, the certificate of the server stays the same, and the server gives the same content.
 - The default deadline of a network operation is 10 minutes, and 30 minutes for `net.download` and `net.upload`: the key `timeout` of their contracts. The policy `timeout` replaces it. When the deadline passes, the operation is ended and fails with `RCL5003` (execution.md, section 3.5).
-- `connectTimeout` limits each connection to a server or to a proxy (section 3).
+- `connectTimeout` limits the connection for each request, and not the wait for the answer (section 3).
 - A cancellation ends the operation as it ends a process (operations.md, section 3.5).
 
 ## 9.3. Dry runs
@@ -342,7 +356,7 @@ A network operation that fails after left-out work does not fail the dry run (dr
 | `password` | Protected |
 | `user`, `path`, `to` of `net.download`, and every other argument | Public |
 
-- A value that is not public goes to the server and nowhere else (section 3). No process gets it, and it is never part of a command line.
+- A value that is not public goes to the server of the URL and nowhere else (section 3), also after a redirection (section 4.3). No process gets it, and it is never part of a command line.
 - An event redacts such a value, as secrets.md, section 7, says. A public URL is shown as it is.
 - The result fields are public, as for every operation (secrets.md, section 3). An answer that carries a secret is marked by the author: `sensitive: ["body"]`.
 - The message of an error never holds a URL, a header or a part of a body that is not public.
