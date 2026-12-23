@@ -234,6 +234,17 @@ cases:
       message "rollback"
     argv: ["--skip-tags=patch"]
     status: 2
+  - name: a selection of steps without an operation
+    source: |
+      @tags(web)
+      group "Names":
+          steps:
+              values:
+                  service: "web"
+
+      message "other"
+    argv: ["--tags=web"]
+    status: 2
   - name: a run without options of steps on request
     source: |
       param name: string
@@ -310,6 +321,49 @@ cases:
       message "patch $name $(kernel.text)"
     argv: ["--tags=patch", "--name=web"]
     args: {name: web}
+  - name: a group without an operation and without tags is left out and read
+    source: |
+      group "Names" as names:
+          steps:
+              values:
+                  service: "web"
+          output: service
+
+      @tags(web)
+      message "install $(names.output)"
+    argv: ["--tags=web"]
+    status: 2
+    error: {code: RCL2012, at: "8:20", leftOut: "1:1"}
+  - name: always keeps a group without an operation that is read
+    source: |
+      param name: string
+
+      @tags(always)
+      group "Names" as names:
+          steps:
+              values:
+                  service: "$name-service"
+          output: service
+
+      @tags(web)
+      message "install $(names.output)"
+    argv: ["--tags=web", "--name=web"]
+    args: {name: web}
+  - name: skip-tags leaves out a match step without an operation that is read
+    source: |
+      param family: string = "debian"
+
+      @tags(slow)
+      match family as tool:
+          "debian":
+              output: "apt"
+          else:
+              output: "dnf"
+
+      message "install with $(tool.output)"
+    argv: ["--skip-tags=slow"]
+    status: 2
+    error: {code: RCL2012, at: "10:25", leftOut: "4:1"}
   - name: skip-tags leaves out an always step that is read
     source: |
       @tags(always)

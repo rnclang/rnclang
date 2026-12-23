@@ -1809,6 +1809,7 @@ The selection starts at the entry scenario, or at the module of `select`, with t
 
 - An invocation of an operation, also of an operation that is a module, is selected in the state wanted. In the states outside and whole it is performed like every step there.
 - A group, a `match` step and an invocation of a module that is no operation are entered if a step of their sequences is selected or entered. The sequences of hooks do not count.
+- If their sequences hold no operation, at any depth, they are entered in the state wanted too. The state is that of the sequence: for a module, the state after `unit_tags`. Such a step does not count as a selected operation in the second check of the pass.
 
 **The pass before the run.** It runs after the arguments are bound and before the record starts, the secrets are asked for or a session is opened. It runs only if the program has `tags` and the command line has `--tags` or `--skip-tags`, or a list of the program holds `never`.
 

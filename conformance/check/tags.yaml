@@ -206,6 +206,128 @@ cases:
       @tags(never, show)
       message dump.text
     ok: true
+  # Steps that hold no operation
+  - name: a step reads a module without an operation
+    files:
+      main.rcl: |
+        import "./release.rcl" as release
+
+        release "3.1.4" as r
+
+        message "install $(r.output)"
+
+        @tags(never, wipe)
+        message "wipe"
+      release.rcl: |
+        primary param version: string
+
+        values:
+            parts: split(version, ".")
+
+        output: "app-$(parts[0])"
+    ok: true
+  - name: a step reads a group without an operation
+    source: |
+      group "Release" as release:
+          steps:
+              values:
+                  parts: split("3.1.4", ".")
+          output: "app-$(parts[0])"
+
+      message "install $(release.output)"
+
+      @tags(never, wipe)
+      message "wipe"
+    ok: true
+  - name: a step reads a match step without an operation
+    source: |
+      param family: string = "debian"
+
+      match family as tool:
+          "debian":
+              output: "apt"
+          else:
+              output: "dnf"
+
+      message "install with $(tool.output)"
+
+      @tags(never, wipe)
+      message "wipe"
+    ok: true
+  - name: a step reads a group whose only operation is in a hook
+    source: |
+      group "Release" as release:
+          steps:
+              values:
+                  name: "app-3"
+          output: name
+
+          always:
+              message "done"
+
+      message "install $(release.output)"
+
+      @tags(never, wipe)
+      message "wipe"
+    ok: true
+  - name: a step reads a module without an operation on request
+    files:
+      main.rcl: |
+        import "./release.rcl" as release
+
+        @tags(never, debug)
+        release "3.1.4" as r
+
+        message "install $(r.output)"
+      release.rcl: |
+        primary param version: string
+
+        output: "app-$version"
+    error: {code: RCL2012, at: "6:20"}
+  - name: a step reads a module without an operation whose file is on request
+    files:
+      main.rcl: |
+        import "./release.rcl" as release
+
+        release "3.1.4" as r
+
+        message "install $(r.output)"
+      release.rcl: |
+        @unit.tags(never, debug)
+
+        primary param version: string
+
+        output: "app-$version"
+    error: {code: RCL2012, at: "5:20"}
+  - name: a step reads a group with an operation on request and a group without one
+    source: |
+      group "Release" as release:
+          steps:
+              group "Name" as inner:
+                  steps:
+                      values:
+                          name: "app-3"
+                  output: name
+
+              @tags(never, debug)
+              message "debug"
+          output: inner.output
+
+      message "install $(release.output)"
+    ok: true
+  - name: a step reads a group whose only operation is on request
+    source: |
+      group "Release" as release:
+          steps:
+              values:
+                  name: "app-3"
+
+              @tags(never, debug)
+              message "debug"
+          output: name
+
+      message "install $(release.output)"
+    error: {code: RCL2012, at: "10:20"}
   - name: a value and the output read a step on request
     source: |
       @tags(never, debug)
