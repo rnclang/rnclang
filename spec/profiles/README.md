@@ -20,7 +20,7 @@ A session of the type `local` has the profile of the program. An `ssh` session h
 
 There is no profile for the command `run` of a tool: `run` builds a program for the machine that runs it, so the profile of that build target is the profile of the program. `check`, `test` and `doc` use the build target that [tool.md](../tool.md#the-build-target), section "The build target", gives them.
 
-The two profiles provide the same session types, `local`, `sudo` and `ssh` of sessions.md, and the same operations of the contracts: every operation of [operations.md](../operations.md) that has a contract, and the network operations and `fs.stream` of [network.md](../network.md). They differ in the prelude. `package`, `service`, `service.restart`, `service.reload`, `user` and `user.group` work with the tools of Linux (operations.md, section 9), so only `linux.yaml` lists them.
+The two profiles provide the same session types, `local`, `sudo` and `ssh` of sessions.md, and the same operations of the contracts: every operation of [operations.md](../operations.md) that has a contract, and the network operations and `fs.stream` of [network.md](../network.md). They differ in the prelude. `package`, `package.upgrade`, `service`, `service.restart`, `service.reload`, `user` and `user.group` work with the tools of Linux (operations.md, section 9), so only `linux.yaml` lists them.
 
 ## Keys
 

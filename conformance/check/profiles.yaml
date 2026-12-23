@@ -585,6 +585,7 @@ cases:
 
       exec "uptime"
       root.package "nginx"
+      root.package.upgrade
       root.service "nginx"
     ok: true
   - name: package on the Mac that runs the program
@@ -592,6 +593,12 @@ cases:
     profiles: {}
     source: |
       package "nginx"
+    error: {code: RCL2104, at: "1:1"}
+  - name: package.upgrade on the Mac that runs the program
+    target: {os: darwin, arch: arm64}
+    profiles: {}
+    source: |
+      package.upgrade refresh: true
     error: {code: RCL2104, at: "1:1"}
   - name: package on a Mac behind a session
     target: {os: linux, arch: amd64}

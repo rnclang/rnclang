@@ -1,0 +1,1871 @@
+# package.upgrade (operations.md, section 9.8). world answers the calls that
+# its module makes. The text of the package managers was recorded in containers
+# of Debian 12, AlmaLinux 9, Fedora 41, CentOS 7, openSUSE Leap 15.6 and Alpine
+# 3.20 and 3.23, and then shortened: some names and numbers are not those of a
+# real upgrade.
+cases:
+  # apt
+  - name: apt refreshes the index, plans and upgrades
+    source: |
+      package.upgrade as up:
+          refresh: true
+          manager: "apt"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            config-files apache2 2.4.65-1 amd64
+            installed bsdutils 1:2.38.1-5+b1 amd64
+            installed gcc-12-base 12.2.0-14 amd64
+            installed libc6 2.36-9 amd64
+            installed libc6 2.36-9 i386
+            installed tzdata 2023c-5 all
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            Calculating upgrade...
+            The following NEW packages will be installed:
+              linux-image-6.1.0-37-amd64
+            The following packages will be upgraded:
+              bsdutils gcc-12-base libc6 libc6:i386 tzdata
+            5 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.
+            Inst bsdutils [1:2.38.1-5+b1] (1:2.38.1-5+deb12u4 Debian-Security:12/oldstable-security [amd64])
+            Conf bsdutils (1:2.38.1-5+deb12u4 Debian-Security:12/oldstable-security [amd64])
+            Inst gcc-12-base [12.2.0-14] (12.2.0-14+deb12u1 Debian:12.15/oldstable [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+            Conf gcc-12-base (12.2.0-14+deb12u1 Debian:12.15/oldstable [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+            Inst libc6:i386 [2.36-9] (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [i386]) []
+            Inst libc6 [2.36-9] (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [amd64])
+            Conf libc6 (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [amd64])
+            Conf libc6:i386 (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [i386])
+            Inst linux-image-6.1.0-37-amd64 (6.1.140-1 Debian:12.15/oldstable [amd64])
+            Conf linux-image-6.1.0-37-amd64 (6.1.140-1 Debian:12.15/oldstable [amd64])
+            Inst tzdata [2023c-5] (2026f-0+deb12u1 Debian-Security:12/oldstable-security [all])
+            Conf tzdata (2026f-0+deb12u1 Debian-Security:12/oldstable-security [all])
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "yes\n", stderr: ""}
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "bsdutils", version: "1:2.38.1-5+deb12u4", oldVersion: "1:2.38.1-5+b1"}, {name: "gcc-12-base", version: "12.2.0-14+deb12u1", oldVersion: "12.2.0-14"}, {name: "libc6", version: "2.36-9+deb12u15", oldVersion: "2.36-9"}, {name: "tzdata", version: "2026f-0+deb12u1", oldVersion: "2023c-5"}]
+      installed: [{name: "linux-image-6.1.0-37-amd64", version: "6.1.140-1"}]
+      removed: []
+      rebootRequired: true
+    calls:
+      - operation: package.upgrade
+        args: {refresh: true, manager: "apt"}
+
+  - name: apt has nothing to upgrade
+    source: |
+      package.upgrade as up:
+          manager: "apt"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            config-files apache2 2.4.65-1 amd64
+            installed bsdutils 1:2.38.1-5+b1 amd64
+            installed gcc-12-base 12.2.0-14 amd64
+            installed libc6 2.36-9 amd64
+            installed libc6 2.36-9 i386
+            installed tzdata 2023c-5 all
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            Calculating upgrade...
+            0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "no\n", stderr: ""}
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {manager: "apt"}
+
+  - name: apt on a machine that does not say whether it needs a restart
+    source: |
+      package.upgrade as up:
+          manager: "apt"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            config-files apache2 2.4.65-1 amd64
+            installed bsdutils 1:2.38.1-5+b1 amd64
+            installed gcc-12-base 12.2.0-14 amd64
+            installed libc6 2.36-9 amd64
+            installed libc6 2.36-9 i386
+            installed tzdata 2023c-5 all
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            Calculating upgrade...
+            0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {manager: "apt"}
+
+  - name: apt with a held package
+    source: |
+      package.upgrade as up:
+          manager: "apt"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            installed app 1.0 amd64
+            installed tzdata 2023c-5 all
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            Calculating upgrade...
+            The following packages have been kept back:
+              app
+            0 upgraded, 0 newly installed, 0 to remove and 1 not upgraded.
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "no\n", stderr: ""}
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {manager: "apt"}
+
+  - name: apt removes a package with allowRemove
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "apt"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            installed app 1.0 amd64
+            installed app-data 1.0 all
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "dist-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            Calculating upgrade...
+            The following packages will be REMOVED:
+              app-data
+            The following NEW packages will be installed:
+              app-common
+            The following packages will be upgraded:
+              app
+            1 upgraded, 1 newly installed, 1 to remove and 0 not upgraded.
+            Remv app-data [1.0]
+            Inst app-common (1:2.0~rc1 localhost [amd64])
+            Inst app [1.0] (2.0 localhost [amd64])
+            Conf app-common (1:2.0~rc1 localhost [amd64])
+            Conf app (2.0 localhost [amd64])
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "dist-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "no\n", stderr: ""}
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "app", version: "2.0", oldVersion: "1.0"}]
+      installed: [{name: "app-common", version: "1:2.0~rc1"}]
+      removed: [{name: "app-data", version: "1.0"}]
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "apt"}
+
+  - name: an upgrade that fails leaves the change unknown
+    source: |
+      package.upgrade as up:
+          manager: "apt"
+          policy.allowFail: true
+
+      outputs:
+          code: up.error.code if up.error != null else ""
+          changed: up.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            config-files apache2 2.4.65-1 amd64
+            installed bsdutils 1:2.38.1-5+b1 amd64
+            installed gcc-12-base 12.2.0-14 amd64
+            installed libc6 2.36-9 amd64
+            installed libc6 2.36-9 i386
+            installed tzdata 2023c-5 all
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            Calculating upgrade...
+            The following NEW packages will be installed:
+              linux-image-6.1.0-37-amd64
+            The following packages will be upgraded:
+              bsdutils gcc-12-base libc6 libc6:i386 tzdata
+            5 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.
+            Inst bsdutils [1:2.38.1-5+b1] (1:2.38.1-5+deb12u4 Debian-Security:12/oldstable-security [amd64])
+            Conf bsdutils (1:2.38.1-5+deb12u4 Debian-Security:12/oldstable-security [amd64])
+            Inst gcc-12-base [12.2.0-14] (12.2.0-14+deb12u1 Debian:12.15/oldstable [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+            Conf gcc-12-base (12.2.0-14+deb12u1 Debian:12.15/oldstable [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+            Inst libc6:i386 [2.36-9] (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [i386]) []
+            Inst libc6 [2.36-9] (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [amd64])
+            Conf libc6 (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [amd64])
+            Conf libc6:i386 (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [i386])
+            Inst linux-image-6.1.0-37-amd64 (6.1.140-1 Debian:12.15/oldstable [amd64])
+            Conf linux-image-6.1.0-37-amd64 (6.1.140-1 Debian:12.15/oldstable [amd64])
+            Inst tzdata [2023c-5] (2026f-0+deb12u1 Debian-Security:12/oldstable-security [all])
+            Conf tzdata (2026f-0+deb12u1 Debian-Security:12/oldstable-security [all])
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 100, stdout: "", stderr: "E: dpkg was interrupted\n"}
+    status: success
+    output: {code: "RCL5101", changed: null}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "apt"}
+
+  # dnf 4 prints a table and ends with 1, because the question whether it goes on
+  # gets the answer no. A row that is too long goes on in the next line.
+  - name: dnf 4 replaces an old kernel, which is no removal
+    source: |
+      package.upgrade as up:
+          manager: "dnf"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            bash 5.1.8-6.el9_1 x86_64
+            ca-certificates 2022.2.54-90.2.el9_0 noarch
+            dbus 1:1.12.20-7.el9_1 x86_64
+            gpg-pubkey b86b3716-61e69f29 (none)
+            kernel-core 5.14.0-503.11.1.el9_5 x86_64
+            kernel-core 5.14.0-570.12.1.el9_6 x86_64
+            kernel-core 5.14.0-570.62.1.el9_6 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Last metadata expiration check: 0:00:01 ago on Wed Dec 23 10:36:00 2026.
+            Dependencies resolved.
+            ================================================================================
+             Package                     Arch   Version                     Repo       Size
+            ================================================================================
+            Installing:
+             kernel-core                 x86_64 5.14.0-611.5.1.el9_9        baseos     18 M
+            Upgrading:
+             bash                        x86_64 5.1.8-9.el9                 baseos    1.7 M
+             ca-certificates             noarch 2026.2.92_v9.0.319-90.3.el9_8
+                                                                            baseos    954 k
+             dbus                        x86_64 1:1.12.20-10.el9_9.1        baseos    6.7 k
+            Installing dependencies:
+             openssl-fips-provider       x86_64 1:3.5.10-1.el9_9            baseos    817 k
+            Installing weak dependencies:
+             libxcrypt-compat            x86_64 4.4.18-3.el9                appstream  88 k
+            Removing:
+             kernel-core                 x86_64 5.14.0-503.11.1.el9_5       @baseos    59 M
+
+            Transaction Summary
+            ================================================================================
+            Install  3 Packages
+            Upgrade  3 Packages
+            Remove   1 Package
+
+            Total download size: 22 M
+          stderr: "Operation aborted.\n"
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeyes"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result:
+          exitCode: 1
+          stdout: |
+            Core libraries or services have been updated since boot-up:
+              * glibc
+
+            Reboot is required to fully utilize these updates.
+            More information: https://access.redhat.com/solutions/27943
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "kernel-core", version: "5.14.0-611.5.1.el9_9", oldVersion: "5.14.0-503.11.1.el9_5"}, {name: "bash", version: "5.1.8-9.el9", oldVersion: "5.1.8-6.el9_1"}, {name: "ca-certificates", version: "2026.2.92_v9.0.319-90.3.el9_8", oldVersion: "2022.2.54-90.2.el9_0"}, {name: "dbus", version: "1:1.12.20-10.el9_9.1", oldVersion: "1:1.12.20-7.el9_1"}]
+      installed: [{name: "openssl-fips-provider", version: "1:3.5.10-1.el9_9"}, {name: "libxcrypt-compat", version: "4.4.18-3.el9"}]
+      removed: []
+      rebootRequired: true
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+
+  - name: dnf has nothing to upgrade
+    source: |
+      package.upgrade as up:
+          manager: "dnf"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            bash 5.1.8-6.el9_1 x86_64
+            ca-certificates 2022.2.54-90.2.el9_0 noarch
+            dbus 1:1.12.20-7.el9_1 x86_64
+            gpg-pubkey b86b3716-61e69f29 (none)
+            kernel-core 5.14.0-503.11.1.el9_5 x86_64
+            kernel-core 5.14.0-570.12.1.el9_6 x86_64
+            kernel-core 5.14.0-570.62.1.el9_6 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Last metadata expiration check: 0:00:01 ago on Wed Dec 23 10:36:00 2026.
+            Dependencies resolved.
+            Nothing to do.
+            Complete!
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            No core libraries or services have been updated since boot-up.
+            Reboot should not be necessary.
+          stderr: ""
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+
+  - name: dnf without its plugin for restarts ends with 1, which says nothing
+    source: |
+      package.upgrade as up:
+          manager: "dnf"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            bash 5.1.8-6.el9_1 x86_64
+            ca-certificates 2022.2.54-90.2.el9_0 noarch
+            dbus 1:1.12.20-7.el9_1 x86_64
+            gpg-pubkey b86b3716-61e69f29 (none)
+            kernel-core 5.14.0-503.11.1.el9_5 x86_64
+            kernel-core 5.14.0-570.12.1.el9_6 x86_64
+            kernel-core 5.14.0-570.62.1.el9_6 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Last metadata expiration check: 0:00:01 ago on Wed Dec 23 10:36:00 2026.
+            Dependencies resolved.
+            Nothing to do.
+            Complete!
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 1, stdout: "", stderr: "No such command: needs-restarting. Please use /usr/bin/dnf --help\n"}
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+
+  - name: dnf would replace a package by one with another name
+    source: |
+      package.upgrade manager: "dnf"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            app 1.0-1 noarch
+            app-daemon 1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Dependencies resolved.
+            ================================================================================
+             Package                  Arch          Version           Repo             Size
+            ================================================================================
+            Installing:
+             app-server               x86_64        2.0-1             r               5.9 k
+                 replacing  app-daemon.x86_64 1.0-1
+            Upgrading:
+             app                      x86_64        2.0-1             r               5.8 k
+
+            Transaction Summary
+            ================================================================================
+            Install  1 Package
+            Upgrade  1 Package
+
+            Total size: 12 k
+          stderr: "Operation aborted.\n"
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+
+  - name: dnf replaces a package by one with another name with allowRemove
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "dnf"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            app 1.0-1 noarch
+            app-daemon 1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno", "--allowerasing"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Dependencies resolved.
+            ================================================================================
+             Package                  Arch          Version           Repo             Size
+            ================================================================================
+            Installing:
+             app-server               x86_64        2.0-1             r               5.9 k
+                 replacing  app-daemon.x86_64 1.0-1
+            Upgrading:
+             app                      x86_64        2.0-1             r               5.8 k
+
+            Transaction Summary
+            ================================================================================
+            Install  1 Package
+            Upgrade  1 Package
+
+            Total size: 12 k
+          stderr: "Operation aborted.\n"
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeyes", "--allowerasing"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result:
+          exitCode: 0
+          stdout: |
+            No core libraries or services have been updated since boot-up.
+            Reboot should not be necessary.
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "app", version: "2.0-1", oldVersion: "1.0-1"}]
+      installed: [{name: "app-server", version: "2.0-1"}]
+      removed: [{name: "app-daemon", version: "1.0-1"}]
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "dnf"}
+
+  - name: dnf that cannot make a plan
+    source: |
+      package.upgrade manager: "dnf"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            app 1.0-1 x86_64
+            foe 1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: ""
+          stderr: |
+            Error: 
+             Problem: package app-2.0-1.x86_64 conflicts with foe provided by foe-1.0-1.x86_64
+              - cannot install the best update candidate for package app-1.0-1.x86_64
+              - problem with installed package foe-1.0-1.x86_64
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+
+  # dnf 5 prints another table, with the old version below each package
+  - name: dnf 5 upgrades and skips a package with a conflict
+    source: |
+      package.upgrade as up:
+          manager: "dnf"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            app 1.0-1 x86_64
+            xz 1:5.8.1-2.fc41 x86_64
+            xz-libs 1:5.8.1-2.fc41 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Package              Arch   Version        Repository                            Size
+            Upgrading:
+             xz                  x86_64 1:5.8.1-4.fc41 updates                            1.3 MiB
+               replacing xz      x86_64 1:5.8.1-2.fc41 41adaccd76f948bbb2cf005b0fa39984   1.3 MiB
+             xz-libs             x86_64 1:5.8.1-4.fc41 updates                          217.9 KiB
+               replacing xz-libs x86_64 1:5.8.1-2.fc41 41adaccd76f948bbb2cf005b0fa39984 217.9 KiB
+            Skipping packages with conflicts:
+             app                 x86_64 2.0-1          r                                  0.0   B
+
+            Transaction Summary:
+             Upgrading:          2 packages
+             Replacing:          2 packages
+             Skipping:           1 package
+          stderr: "Operation aborted by the user.\n"
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeyes"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result:
+          exitCode: 0
+          stdout: |
+            No core libraries or services have been updated since boot-up.
+            Reboot should not be necessary.
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "xz", version: "1:5.8.1-4.fc41", oldVersion: "1:5.8.1-2.fc41"}, {name: "xz-libs", version: "1:5.8.1-4.fc41", oldVersion: "1:5.8.1-2.fc41"}]
+      installed: []
+      removed: []
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+
+  - name: dnf 5 would replace a package by one with another name
+    source: |
+      package.upgrade manager: "dnf"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            app 1.0-1 noarch
+            app-daemon 1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Package              Arch   Version Repository      Size
+            Installing:
+             app-server          x86_64 2.0-1   r            0.0   B
+               replacing app-daemon x86_64 1.0-1   <unknown>    0.0   B
+
+            Transaction Summary:
+             Installing:         1 package
+             Replacing:          1 package
+          stderr: "Operation aborted by the user.\n"
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+
+  # yum
+  - name: yum upgrades, with a dependency that is new
+    source: |
+      package.upgrade as up:
+          refresh: true
+          manager: "yum"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "makecache"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            bash 4.2.46-34.el7 x86_64
+            rcl-a-package-with-a-really-long-name-that-does-not-fit-in-a-column-of-a-table 1:1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Loaded plugins: fastestmirror, ovl
+            Resolving Dependencies
+            --> Running transaction check
+            ---> Package bash.x86_64 0:4.2.46-34.el7 will be updated
+            ---> Package bash.x86_64 0:4.2.46-35.el7_9 will be an update
+            --> Finished Dependency Resolution
+
+            Dependencies Resolved
+
+            ================================================================================
+             Package              Arch     Version                          Repository
+                                                                                       Size
+            ================================================================================
+            Installing:
+             rcl-new              x86_64   2.0-1                            r         1.4 k
+            Updating:
+             bash                 x86_64   4.2.46-35.el7_9                  updates   1.0 M
+             rcl-a-package-with-a-really-long-name-that-does-not-fit-in-a-column-of-a-table
+                                  x86_64   1:2.0-1                          r         1.6 k
+            Installing for dependencies:
+             rcl-dep              x86_64   2.0-1                            r         1.3 k
+
+            Transaction Summary
+            ================================================================================
+            Install  1 Package  (+1 Dependent package)
+            Upgrade  2 Packages
+
+            Total download size: 7.1 k
+            Exiting on user command
+            Your transaction was saved, rerun it with:
+             yum load-transaction /tmp/yum_save_tx.2026-12-23.10-40.K3mZX5.yumtx
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeyes"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result:
+          exitCode: 1
+          stdout: |
+            Core libraries or services have been updated:
+              glibc -> 2.17-326.el7_9.3
+
+            Reboot is required to ensure that your system benefits from these updates.
+
+            More information:
+            https://access.redhat.com/solutions/27943
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "bash", version: "4.2.46-35.el7_9", oldVersion: "4.2.46-34.el7"}, {name: "rcl-a-package-with-a-really-long-name-that-does-not-fit-in-a-column-of-a-table", version: "1:2.0-1", oldVersion: "1:1.0-1"}]
+      installed: [{name: "rcl-new", version: "2.0-1"}, {name: "rcl-dep", version: "2.0-1"}]
+      removed: []
+      rebootRequired: true
+    calls:
+      - operation: package.upgrade
+        args: {refresh: true, manager: "yum"}
+
+  - name: yum would replace a package by one with another name
+    source: |
+      package.upgrade manager: "yum"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            app 1.0-1 noarch
+            app-daemon 1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Loaded plugins: fastestmirror, ovl
+            Resolving Dependencies
+            --> Running transaction check
+            ---> Package bash.x86_64 0:4.2.46-34.el7 will be updated
+            ---> Package bash.x86_64 0:4.2.46-35.el7_9 will be an update
+            --> Finished Dependency Resolution
+
+            Dependencies Resolved
+
+            ================================================================================
+             Package              Arch     Version                          Repository
+                                                                                       Size
+            ================================================================================
+            Installing:
+             app-server           x86_64   2.0-1                            r         1.4 k
+                 replacing  app-daemon.x86_64 1.0-1
+
+            Transaction Summary
+            ================================================================================
+            Install  1 Package
+
+            Total download size: 1.4 k
+            Exiting on user command
+          stderr: ""
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "yum"}
+
+  - name: yum has nothing to upgrade, and no program that tells of restarts
+    source: |
+      package.upgrade as up:
+          manager: "yum"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            bash 4.2.46-34.el7 x86_64
+            rcl-a-package-with-a-really-long-name-that-does-not-fit-in-a-column-of-a-table 1:1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Loaded plugins: fastestmirror, ovl
+            Loading mirror speeds from cached hostfile
+            No packages marked for update
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        failure: {code: RCL5102}
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {manager: "yum"}
+
+  # zypper writes XML. It ends with 102 if the machine needs a restart
+  - name: zypper upgrades, with a second kernel and another architecture
+    source: |
+      package.upgrade as up:
+          manager: "zypper"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            gpg-pubkey 3fa1d6ce-67c856ee (none)
+            rcl-arch 1.0-1 noarch
+            rcl-ep 1:1.0-1 x86_64
+            rcl-kernel 2.0-1 x86_64
+            rcl-kernel 3.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            <?xml version='1.0'?>
+            <stream>
+            <message type="info">Loading repository data...</message>
+            <message type="info">Reading installed packages...</message>
+            <install-summary download-size="28460" space-usage-diff="0" space-usage-installed="0" space-usage-removed="0" packages-to-change="4" need-restart="0" need-reboot="0">
+            <to-upgrade>
+            <solvable type="package" name="rcl-arch" edition="2.0-1" arch="x86_64" repository="r" edition-old="1.0-1" arch-old="noarch" summary="t">
+            <description>t</description></solvable>
+            <solvable type="package" name="rcl-ep" edition="1:2.0-1" arch="x86_64" repository="r" edition-old="1:1.0-1" arch-old="x86_64" summary="t">
+            <description>t</description></solvable>
+            </to-upgrade>
+            <to-install>
+            <solvable type="package" name="rcl-dep" edition="2.0-1" arch="x86_64" repository="r" summary="t">
+            <description>t</description></solvable>
+            <solvable type="package" name="rcl-kernel" edition="4.0-1" arch="x86_64" repository="r" summary="t">
+            <description>t</description></solvable>
+            </to-install>
+            <to-change-arch>
+            <solvable type="package" name="rcl-arch" edition="2.0-1" arch="x86_64" repository="r" edition-old="1.0-1" arch-old="noarch" summary="t">
+            <description>t</description></solvable>
+            </to-change-arch>
+            </install-summary>
+            <prompt id="0">
+            <text>Backend:  classic_rpmtrans --dry-run
+            Continue?</text>
+            <option default="1" value="y" desc="Yes, accept the summary and proceed with installation/removal of packages."/>
+            </prompt>
+            </stream>
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--non-interactive", "update"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--non-interactive", "needs-rebooting"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result:
+          exitCode: 102
+          stdout: |
+            Since the last system boot core libraries or services have been updated.
+            Reboot is suggested to ensure that your system benefits from these updates.
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "rcl-arch", version: "2.0-1", oldVersion: "1.0-1"}, {name: "rcl-ep", version: "1:2.0-1", oldVersion: "1:1.0-1"}]
+      installed: [{name: "rcl-dep", version: "2.0-1"}, {name: "rcl-kernel", version: "4.0-1"}]
+      removed: []
+      rebootRequired: true
+    calls:
+      - operation: package.upgrade
+        args: {manager: "zypper"}
+
+  - name: zypper would remove a package
+    source: |
+      package.upgrade manager: "zypper"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result: {exitCode: 0, stdout: "rcl-old 1.0-1 x86_64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            <?xml version='1.0'?>
+            <stream>
+            <message type="info">Loading repository data...</message>
+            <message type="info">Reading installed packages...</message>
+            <install-summary download-size="28460" space-usage-diff="0" space-usage-installed="0" space-usage-removed="0" packages-to-change="2" need-restart="0" need-reboot="0">
+            <to-install>
+            <solvable type="package" name="rcl-new" edition="2.0-1" arch="x86_64" repository="r" summary="t">
+            <description>t</description></solvable>
+            </to-install>
+            <to-remove>
+            <solvable type="package" name="rcl-old" edition="1.0-1" arch="x86_64" repository="@System" summary="t">
+            <description>t</description></solvable>
+            </to-remove>
+            </install-summary>
+            <prompt id="0">
+            <text>Backend:  classic_rpmtrans --dry-run
+            Continue?</text>
+            <option default="1" value="y" desc="Yes, accept the summary and proceed with installation/removal of packages."/>
+            </prompt>
+            </stream>
+          stderr: ""
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "zypper"}
+
+  - name: zypper removes a package with allowRemove
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "zypper"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result: {exitCode: 0, stdout: "rcl-old 1.0-1 x86_64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run", "--force-resolution"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            <?xml version='1.0'?>
+            <stream>
+            <message type="info">Loading repository data...</message>
+            <message type="info">Reading installed packages...</message>
+            <install-summary download-size="28460" space-usage-diff="0" space-usage-installed="0" space-usage-removed="0" packages-to-change="2" need-restart="0" need-reboot="0">
+            <to-install>
+            <solvable type="package" name="rcl-new" edition="2.0-1" arch="x86_64" repository="r" summary="t">
+            <description>t</description></solvable>
+            </to-install>
+            <to-remove>
+            <solvable type="package" name="rcl-old" edition="1.0-1" arch="x86_64" repository="@System" summary="t">
+            <description>t</description></solvable>
+            </to-remove>
+            </install-summary>
+            <prompt id="0">
+            <text>Backend:  classic_rpmtrans --dry-run
+            Continue?</text>
+            <option default="1" value="y" desc="Yes, accept the summary and proceed with installation/removal of packages."/>
+            </prompt>
+            </stream>
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--non-interactive", "update", "--force-resolution"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--non-interactive", "needs-rebooting"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result:
+          exitCode: 0
+          stdout: |
+            No core libraries or services have been updated since the last system boot.
+            Reboot is probably not necessary.
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: []
+      installed: [{name: "rcl-new", version: "2.0-1"}]
+      removed: [{name: "rcl-old", version: "1.0-1"}]
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "zypper"}
+
+  - name: zypper has nothing to upgrade
+    source: |
+      package.upgrade as up:
+          manager: "zypper"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            gpg-pubkey 3fa1d6ce-67c856ee (none)
+            rcl-arch 1.0-1 noarch
+            rcl-ep 1:1.0-1 x86_64
+            rcl-kernel 2.0-1 x86_64
+            rcl-kernel 3.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            <?xml version='1.0'?>
+            <stream>
+            <message type="info">Loading repository data...</message>
+            <message type="info">Reading installed packages...</message>
+            <install-summary download-size="0" space-usage-diff="0" space-usage-installed="0" space-usage-removed="0" packages-to-change="0" need-restart="0" need-reboot="0">
+            </install-summary>
+            <message type="info">Nothing to do.</message>
+            </stream>
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--non-interactive", "needs-rebooting"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            No core libraries or services have been updated since the last system boot.
+            Reboot is probably not necessary.
+          stderr: ""
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {manager: "zypper"}
+
+  # apk. No program of Alpine tells whether the machine needs a restart
+  - name: apk upgrades itself with the other packages
+    source: |
+      package.upgrade as up:
+          refresh: true
+          manager: "apk"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "update"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            apk-tools-2.14.4-r0
+            busybox-1.36.1-r28
+            busybox-binsh-1.36.1-r28
+            ca-certificates-bundle-20240226-r0
+            libcrypto3-3.3.0-r2
+            libssl3-3.3.0-r2
+            musl-1.2.5-r0
+            ssl_client-1.36.1-r28
+            zlib-1.3.1-r1
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            ( 1/10) Upgrading musl (1.2.5-r0 -> 1.2.5-r4)
+            ( 2/10) Upgrading busybox (1.36.1-r28 -> 1.36.1-r31)
+            ( 3/10) Upgrading busybox-binsh (1.36.1-r28 -> 1.36.1-r31)
+            ( 4/10) Upgrading ca-certificates-bundle (20240226-r0 -> 20261020-r0)
+            ( 5/10) Upgrading libcrypto3 (3.3.0-r2 -> 3.3.7-r0)
+            ( 6/10) Upgrading libssl3 (3.3.0-r2 -> 3.3.7-r0)
+            ( 7/10) Upgrading ssl_client (1.36.1-r28 -> 1.36.1-r31)
+            ( 8/10) Upgrading zlib (1.3.1-r1 -> 1.3.2-r0)
+            ( 9/10) Installing libapk2 (2.14.15-r0)
+            (10/10) Upgrading apk-tools (2.14.4-r0 -> 2.14.15-r0)
+            OK: 8 MiB in 15 packages
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "musl", version: "1.2.5-r4", oldVersion: "1.2.5-r0"}, {name: "busybox", version: "1.36.1-r31", oldVersion: "1.36.1-r28"}, {name: "busybox-binsh", version: "1.36.1-r31", oldVersion: "1.36.1-r28"}, {name: "ca-certificates-bundle", version: "20261020-r0", oldVersion: "20240226-r0"}, {name: "libcrypto3", version: "3.3.7-r0", oldVersion: "3.3.0-r2"}, {name: "libssl3", version: "3.3.7-r0", oldVersion: "3.3.0-r2"}, {name: "ssl_client", version: "1.36.1-r31", oldVersion: "1.36.1-r28"}, {name: "zlib", version: "1.3.2-r0", oldVersion: "1.3.1-r1"}, {name: "apk-tools", version: "2.14.15-r0", oldVersion: "2.14.4-r0"}]
+      installed: [{name: "libapk2", version: "2.14.15-r0"}]
+      removed: []
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {refresh: true, manager: "apk"}
+
+  - name: apk would remove a dependency that nothing needs any more
+    source: |
+      package.upgrade manager: "apk"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            (1/2) Upgrading nginx (1.26.3-r0 -> 1.28.3-r12)
+            (2/2) Purging pcre (8.45-r3)
+            OK: 57 MiB in 44 packages
+          stderr: ""
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "apk"}
+
+  - name: apk removes a dependency with allowRemove
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "apk"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            (1/2) Upgrading nginx (1.26.3-r0 -> 1.28.3-r12)
+            (2/2) Purging pcre (8.45-r3)
+            OK: 57 MiB in 44 packages
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "nginx", version: "1.28.3-r12", oldVersion: "1.26.3-r0"}]
+      installed: []
+      removed: [{name: "pcre", version: "8.45-r3"}]
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "apk"}
+
+  - name: apk has nothing to upgrade
+    source: |
+      package.upgrade as up:
+          manager: "apk"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "OK: 8 MiB in 14 packages\n", stderr: ""}
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {manager: "apk"}
+
+  # A plan that names fewer packages than the tool counts
+  - name: a plan with a line that is not known cannot exclude a removal
+    source: |
+      package.upgrade manager: "apk"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            (1/2) Upgrading nginx (1.26.3-r0 -> 1.28.3-r12)
+            (2/2) Transmogrifying pcre (8.45-r3)
+            OK: 57 MiB in 44 packages
+          stderr: ""
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "apk"}
+
+  - name: without a plan, the list tells what the upgrade did
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "apk"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            (1/2) Upgrading nginx (1.26.3-r0 -> 1.28.3-r12)
+            (2/2) Transmogrifying pcre (8.45-r3)
+            OK: 57 MiB in 44 packages
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: false}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.28.3-r12
+            pcre2-10.46-r1
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "nginx", version: "1.28.3-r12", oldVersion: "1.26.3-r0"}]
+      installed: [{name: "pcre2", version: "10.46-r1"}]
+      removed: [{name: "pcre", version: "8.45-r3"}]
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "apk"}
+
+  - name: without a plan, a list that stays the same is no change
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "apk"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            (1/2) Upgrading nginx (1.26.3-r0 -> 1.28.3-r12)
+            (2/2) Transmogrifying pcre (8.45-r3)
+            OK: 57 MiB in 44 packages
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: false}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "apk"}
+
+  # Dry runs. The refresh and the upgrade are left out
+  - name: a dry run names the packages of the plan
+    dryRun: true
+    source: |
+      package.upgrade as up:
+          refresh: true
+          manager: "apt"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            config-files apache2 2.4.65-1 amd64
+            installed bsdutils 1:2.38.1-5+b1 amd64
+            installed gcc-12-base 12.2.0-14 amd64
+            installed libc6 2.36-9 amd64
+            installed libc6 2.36-9 i386
+            installed tzdata 2023c-5 all
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "upgrade", "--with-new-pkgs", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            Calculating upgrade...
+            The following NEW packages will be installed:
+              linux-image-6.1.0-37-amd64
+            The following packages will be upgraded:
+              bsdutils gcc-12-base libc6 libc6:i386 tzdata
+            5 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.
+            Inst bsdutils [1:2.38.1-5+b1] (1:2.38.1-5+deb12u4 Debian-Security:12/oldstable-security [amd64])
+            Conf bsdutils (1:2.38.1-5+deb12u4 Debian-Security:12/oldstable-security [amd64])
+            Inst gcc-12-base [12.2.0-14] (12.2.0-14+deb12u1 Debian:12.15/oldstable [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+            Conf gcc-12-base (12.2.0-14+deb12u1 Debian:12.15/oldstable [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+            Inst libc6:i386 [2.36-9] (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [i386]) []
+            Inst libc6 [2.36-9] (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [amd64])
+            Conf libc6 (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [amd64])
+            Conf libc6:i386 (2.36-9+deb12u15 Debian:12.15/oldstable, Debian-Security:12/oldstable-security [i386])
+            Inst linux-image-6.1.0-37-amd64 (6.1.140-1 Debian:12.15/oldstable [amd64])
+            Conf linux-image-6.1.0-37-amd64 (6.1.140-1 Debian:12.15/oldstable [amd64])
+            Inst tzdata [2023c-5] (2026f-0+deb12u1 Debian-Security:12/oldstable-security [all])
+            Conf tzdata (2026f-0+deb12u1 Debian-Security:12/oldstable-security [all])
+          stderr: ""
+    status: success
+    output: 
+      changed: true
+      upgraded: [{name: "bsdutils", version: "1:2.38.1-5+deb12u4", oldVersion: "1:2.38.1-5+b1"}, {name: "gcc-12-base", version: "12.2.0-14+deb12u1", oldVersion: "12.2.0-14"}, {name: "libc6", version: "2.36-9+deb12u15", oldVersion: "2.36-9"}, {name: "tzdata", version: "2026f-0+deb12u1", oldVersion: "2023c-5"}]
+      installed: [{name: "linux-image-6.1.0-37-amd64", version: "6.1.140-1"}]
+      removed: []
+      rebootRequired: {"$unknown": true}
+    calls:
+      - operation: package.upgrade
+        args: {refresh: true, manager: "apt"}
+        state: planned
+        changed: true
+
+  - name: a dry run with nothing to upgrade knows whether a restart is pending
+    dryRun: true
+    source: |
+      package.upgrade as up:
+          manager: "dnf"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            bash 5.1.8-6.el9_1 x86_64
+            ca-certificates 2022.2.54-90.2.el9_0 noarch
+            dbus 1:1.12.20-7.el9_1 x86_64
+            gpg-pubkey b86b3716-61e69f29 (none)
+            kernel-core 5.14.0-503.11.1.el9_5 x86_64
+            kernel-core 5.14.0-570.12.1.el9_6 x86_64
+            kernel-core 5.14.0-570.62.1.el9_6 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Last metadata expiration check: 0:00:01 ago on Wed Dec 23 10:36:00 2026.
+            Dependencies resolved.
+            Nothing to do.
+            Complete!
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Core libraries or services have been updated since boot-up:
+              * glibc
+
+            Reboot is required to fully utilize these updates.
+            More information: https://access.redhat.com/solutions/27943
+          stderr: ""
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: true
+    calls:
+      - operation: package.upgrade
+        args: {manager: "dnf"}
+        changed: false
+
+  - name: a dry run fails as a run does if the upgrade removes a package
+    dryRun: true
+    source: |
+      package.upgrade manager: "zypper"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result: {exitCode: 0, stdout: "rcl-old 1.0-1 x86_64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            <?xml version='1.0'?>
+            <stream>
+            <message type="info">Loading repository data...</message>
+            <message type="info">Reading installed packages...</message>
+            <install-summary download-size="28460" space-usage-diff="0" space-usage-installed="0" space-usage-removed="0" packages-to-change="2" need-restart="0" need-reboot="0">
+            <to-install>
+            <solvable type="package" name="rcl-new" edition="2.0-1" arch="x86_64" repository="r" summary="t">
+            <description>t</description></solvable>
+            </to-install>
+            <to-remove>
+            <solvable type="package" name="rcl-old" edition="1.0-1" arch="x86_64" repository="@System" summary="t">
+            <description>t</description></solvable>
+            </to-remove>
+            </install-summary>
+            <prompt id="0">
+            <text>Backend:  classic_rpmtrans --dry-run
+            Continue?</text>
+            <option default="1" value="y" desc="Yes, accept the summary and proceed with installation/removal of packages."/>
+            </prompt>
+            </stream>
+          stderr: ""
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "zypper"}
+
+  - name: a dry run without a plan knows nothing
+    dryRun: true
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "apk"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--verbose"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            nginx-1.26.3-r0
+            pcre-8.45-r3
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--no-self-upgrade", "--simulate"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            (1/2) Upgrading nginx (1.26.3-r0 -> 1.28.3-r12)
+            (2/2) Transmogrifying pcre (8.45-r3)
+            OK: 57 MiB in 44 packages
+          stderr: ""
+    status: success
+    output: 
+      changed: {"$unknown": true}
+      upgraded: {"$unknown": true}
+      installed: {"$unknown": true}
+      removed: {"$unknown": true}
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "apk"}
+        state: planned
+        changed: {"$unknown": true}
+
+  # The tool
+  - name: the system decides the tool
+    source: |
+      package.upgrade as up
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=\"centos\"\nID_LIKE=\"rhel fedora\"\nVERSION_ID=\"7\"\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\\n"], readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            bash 4.2.46-34.el7 x86_64
+            rcl-a-package-with-a-really-long-name-that-does-not-fit-in-a-column-of-a-table 1:1.0-1 x86_64
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeno"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "No packages marked for update\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["needs-restarting", "-r"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            No core libraries or services have been updated.
+            Reboot is probably not necessary.
+          stderr: ""
+    status: success
+    output: 
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {}
+
+  - name: a manager that is not known
+    source: |
+      package.upgrade manager: "pacman"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "pacman"}
+
+  - name: a system without a known tool
+    source: |
+      package.upgrade
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 6.8.0-45-generic x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=\"arch\"\n"}
+    status: failed
+    error: {code: RCL5007, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {}
