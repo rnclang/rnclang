@@ -22,12 +22,13 @@ files. The files of std/ of a check or run case have paths of a
 package below std/, and an error in one of them names it. In a run or evaluate
 case, a list that a scenario publishes as its output without a written type has
 elements with a common type, and in these cases and the check cases that are
-accepted, no field is read on a value that can be null before a test narrows
-it (case_outputs.py). The values of "args", "output",
-"world" and "calls" are in the notation of spec/values.md, section 16, and a
-bytes value is {$bytes: ...} with canonical base64 (conformance/README.md,
-section "Files"). An argument whose type is a map is {$map: ...}: the types are
-those of the parameters in the sources and of the contracts.
+accepted, a value that can be null is not read, no operand and no condition
+before a test narrows it (case_outputs.py). The same holds for the modules of
+std/. The values of "args", "output", "world" and "calls" are in the notation
+of spec/values.md, section 16, and a bytes value is {$bytes: ...} with
+canonical base64 (conformance/README.md, section "Files"). An argument whose
+type is a map is {$map: ...}: the types are those of the parameters in the
+sources and of the contracts.
 A source that the syntax stage accepts parses, and it declares no name that is
 RCL1205 (spec/language.md, section 33.15). The examples of the documents and
 the modules of std/ declare no such name either.
@@ -46,10 +47,11 @@ import sys
 import textwrap
 from pathlib import Path
 
-from case_outputs import (Scope, load_arguments, load_contracts, nullable_read_errors, output_list_errors,
-                          strip_nullable)
+from case_outputs import (Scope, load_arguments, load_contracts, nullable_operand_errors, nullable_read_errors,
+                          output_list_errors, strip_nullable)
 from check_yaml import load
-from grammar_review import RESERVED, Chart, Grammar, ScanError, case_sources, scan, scan_template, tree_nodes
+from grammar_review import (RESERVED, Chart, Grammar, ScanError, case_sources, parts, scan, scan_template,
+                            tree_nodes)
 
 # The keys of a case and of its error, by stage; conformance/README.md.
 STAGES = {
@@ -779,15 +781,22 @@ def std_errors(case):
 
 # The result fields of the operations and the record types of the contracts,
 # for the output lists of run and evaluate cases, and the types of the
-# arguments of the operations; main() loads them.
+# arguments of the operations, and the grammar; main() loads them.
 CONTRACTS = ({}, {})
 ARGUMENTS = {}
+GRAMMAR = None
+
+
+def null_errors(source):
+    """Return the uses of a value that can be null where one is required."""
+    return nullable_read_errors(source, *CONTRACTS) + nullable_operand_errors(GRAMMAR, source, *CONTRACTS)
 
 
 def source_errors(case, stage):
     """Return the errors of the sources of a case that a checker must accept:
     an untyped output list without a common element type, of an evaluate or
-    run case, and a field read on a value that can be null without a test."""
+    run case, and a value that can be null where one is required, without a
+    test."""
     sources = [("source", case.get("source"))]
     for table in ("files", "std"):
         if isinstance(case.get(table), dict):
@@ -798,7 +807,7 @@ def source_errors(case, stage):
             continue
         if stage in ("evaluate", "run"):
             errors += [f"{name}: {error}" for error in output_list_errors(text, *CONTRACTS)]
-        errors += [f"{name}: {error}" for error in nullable_read_errors(text, *CONTRACTS)]
+        errors += [f"{name}: {error}" for error in null_errors(text)]
     return errors
 
 
@@ -987,29 +996,25 @@ DECLARING = {"Import", "Param", "ParamEntry", "TemplateParam", "Secret", "Sessio
 
 
 def identifiers(chart, name, first, last):
-    """Yield the tokens of the identifiers that a production reads itself, in
-    a group of its own such as ("," ID)?, or in a list Names."""
-    for rule in chart.grammar.by_lhs[name]:
-        if not chart.count_seq(rule, 0, first, last):
-            continue
-        for symbol, start, end in chart.readings(rule, 0, first, last, limit=1)[0]:
-            if symbol == ("kind", "ID"):
-                yield chart.tokens[start]
-            elif isinstance(symbol, str) and (symbol == "Names" or symbol not in chart.grammar.definitions):
-                yield from identifiers(chart, symbol, start, end)
-        return
+    """Yield the tokens of the identifiers that a production reads itself, or
+    in a list Names."""
+    for symbol, start, end in parts(chart, name, first, last):
+        if symbol == ("kind", "ID"):
+            yield chart.tokens[start]
+        elif symbol == "Names":
+            yield from identifiers(chart, symbol, start, end)
 
 
-def name_errors(grammar, source, whole):
+def name_errors(source, whole):
     """Return the errors (line, text) of the names that a source declares: a
     word of VarWord and a reserved word of section 3.3 are RCL1205
     (spec/language.md, section 33.15). A source that reads such a name does
     not parse, so the declarations before the place where it fails count too.
     A source that does not parse is an error if it is a whole file."""
     # The word embed is reserved only at the start of a statement.
-    words = grammar.words(grammar.definitions["VarWord"]) | (RESERVED - {"embed"})
+    words = GRAMMAR.words(GRAMMAR.definitions["VarWord"]) | (RESERVED - {"embed"})
     try:
-        chart = Chart(grammar, scan(source)[0], "File")
+        chart = Chart(GRAMMAR, scan(source)[0], "File")
     except ScanError as error:
         return [(1, f"no parse: {error}")] if whole else []
     if chart.accepted:
@@ -1027,14 +1032,20 @@ def name_errors(grammar, source, whole):
 
 
 def declared_name_errors(root):
-    grammar = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
     errors = []
     for path, first, source in examples(root, [*EXAMPLES, "std", "conformance"]):
-        errors.extend(f"{path}:{first + line - 1}: {error}" for line, error in name_errors(grammar, source, False))
+        errors.extend(f"{path}:{first + line - 1}: {error}" for line, error in name_errors(source, False))
     for label, kind, source, required in case_sources(root, STAGES):
         if kind == "file":
-            errors.extend(f"{label}: line {line}: {error}" for line, error in name_errors(grammar, source, required))
+            errors.extend(f"{label}: line {line}: {error}" for line, error in name_errors(source, required))
     return errors
+
+
+def module_errors(root):
+    """Return the errors of the modules of std/, as null_errors finds them in
+    the sources of the cases."""
+    return [f"{path.relative_to(root)}: {error}" for path in sorted((root / "std").rglob("*.rcl"))
+            for error in null_errors(path.read_text(encoding="utf-8"))]
 
 
 def main():
@@ -1043,8 +1054,9 @@ def main():
     codes = set(registry)
     REGISTERED.update(entry["rule"] for entry in registry.values()
                       if isinstance(entry, dict) and "rule" in entry)
-    global CONTRACTS
+    global CONTRACTS, GRAMMAR
     CONTRACTS = load_contracts(root)
+    GRAMMAR = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
     ARGUMENTS.update(load_arguments(root))
     count = 0
     errors = []
@@ -1060,6 +1072,7 @@ def main():
             errors.extend(f"{relative}: {error}" for error in check_file(path, directory.name, codes))
     errors.extend(reserved_option_errors(root))
     errors.extend(declared_name_errors(root))
+    errors.extend(module_errors(root))
     for error in errors:
         print(error)
     print(f"{count} files checked, {len(errors)} errors", file=sys.stderr)

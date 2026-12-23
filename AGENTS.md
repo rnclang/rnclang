@@ -150,7 +150,9 @@ python3 tools/port.py --godexer ../godexer --check
   In these cases and in the check cases that are accepted, a field read or
   an index on a value that can be null, such as `conf.error.code`, has a
   test before it (`spec/language.md`, sections 5.7 and 8.7), such as
-  `conf.error.code if conf.failed else ""`.
+  `conf.error.code if conf.failed else ""`. Such a value alone is no operand
+  of `or` and no guard either: `when: conf.changed == true`, not
+  `when: conf.changed`. The modules of `std/` follow both rules.
   Values use the markers of `spec/values.md`, section 16, and bytes are
   `{$bytes: ...}` with canonical base64, never a YAML binary value or a
   string where the type is `bytes` (`conformance/README.md`, section

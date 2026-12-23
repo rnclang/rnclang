@@ -43,3 +43,7 @@ parses every module of `prelude/`, follows its imports and the operations of
 the prelude that it invokes, and finds every operation that the module can
 reach. A profile lists an operation of the prelude only if it lists all of
 these too ([profiles/README.md](../spec/profiles/README.md)).
+
+It also reads every module of this directory for a value that can be null
+where one is required, such as `when: written.changed`: `changed` is a `bool?`
+([language.md](../spec/language.md), sections 5.7 and 16.1).
