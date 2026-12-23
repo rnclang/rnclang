@@ -22,6 +22,9 @@ relationships across the document.
 - a signature of a function names each argument and type parameter once,
   only its last argument is variadic, and every code of its errors is in
   spec/diagnostics.yaml;
+- the default of a field and of an argument is in the notation of values.md,
+  section 16: a map is {$map: ...}, never a record, and a float, a duration,
+  a datetime and bytes have their marker;
 - a contract file and a profile file hold exactly one document;
 - every manifest of std/ validates against spec/project/package.schema.json,
   every module of
@@ -63,6 +66,8 @@ import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from case_outputs import strip_nullable
+from check_cases import map_errors, value_errors
 from check_yaml import StrictLoader, load
 from grammar_review import Grammar, tree_nodes, unique_chart
 
@@ -176,6 +181,51 @@ def function_errors(contract, codes):
             for error in signature.get("errors", []):
                 if error["code"] not in codes:
                     errors.append(f"{where}: the code {error['code']} is not in spec/diagnostics.yaml")
+    return errors
+
+
+def declarations(contract):
+    """What can have a default in a contract, each with its place: the fields
+    of the record types, and the arguments of the operations, the session types
+    and the functions."""
+    for name, record in contract.get("types", {}).items():
+        for field, body in record.get("fields", {}).items():
+            yield f"type {name}: the field {field}", body
+    tables = [("", contract.get("commands", {})), ("session ", contract.get("sessions", {}))]
+    tables += [(f"{interface}.", body.get("commands", {}))
+               for interface, body in contract.get("interfaces", {}).items()]
+    for prefix, table in tables:
+        for name, body in table.items():
+            for argument, declared in body.get("arguments", {}).items():
+                yield f"{prefix}{name}: the argument {argument}", declared
+    for name, function in contract.get("functions", {}).items():
+        for signature in function.get("overloads", [function]):
+            for declared in signature.get("arguments", []):
+                yield f"{name}: the argument {declared['name']}", declared
+
+
+# The types whose values always have a marker (values.md, section 16).
+MARKED_TYPES = {"float", "duration", "datetime", "bytes"}
+
+
+def default_errors(contract, contracts):
+    """The defaults of a contract that are not in the notation of values.md,
+    section 16. contracts holds the contracts whose record types the contract
+    can name besides its own."""
+    types = {name: {field: body["type"] for field, body in record.get("fields", {}).items()}
+             for document in [*contracts, contract]
+             for name, record in document.get("types", {}).items()}
+    errors = []
+    for place, declared in declarations(contract):
+        value = declared.get("default")
+        if value is None:
+            continue
+        kind = strip_nullable(declared["type"])
+        where = f"{place}: default"
+        found = value_errors(value, where) or map_errors(value, kind, types, where)
+        if not found and kind in MARKED_TYPES and not (isinstance(value, dict) and set(value) == {f"${kind}"}):
+            found = [f"{where}: a value of the type {kind} is {{${kind}: ...}}, not {value!r}"]
+        errors += found
     return errors
 
 
@@ -339,11 +389,12 @@ def single(root, path, errors):
     return documents[0]
 
 
-def checked_contract(validator, contract, codes, core=(), profiles=()):
-    """The errors of one contract document."""
+def checked_contract(validator, contract, codes, contracts=(), core=(), profiles=()):
+    """The errors of one contract document. contracts holds the contracts
+    whose record types it can name, core among them."""
     return (schema_errors(validator, contract)
             or contract_errors(contract, core) + session_profile_errors(contract, profiles)
-            + function_errors(contract, codes))
+            + function_errors(contract, codes) + default_errors(contract, contracts))
 
 
 def manifests(root, errors):
@@ -580,7 +631,7 @@ def main():
         contract = single(root, path, errors)
         if contract is None:
             continue
-        found = checked_contract(contract_validator, contract, codes, core, named)
+        found = checked_contract(contract_validator, contract, codes, contracts.values(), core, named)
         if not found:
             contracts[contract["name"]] = contract
         errors += [f"{relative}: {error}" for error in found]
@@ -605,7 +656,7 @@ def main():
                 local = []
             for number, contract in enumerate(local, 1):
                 count += 1
-                found = checked_contract(contract_validator, contract, codes, core, named)
+                found = checked_contract(contract_validator, contract, codes, contracts.values(), core, named)
                 if not found:
                     scope[contract["name"]] = contract
                 errors += [f"{label}: contract {number}: {error}" for error in found]

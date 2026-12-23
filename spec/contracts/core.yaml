@@ -93,7 +93,7 @@ types:
         default: []
       vars:
         type: map[any]
-        default: {}
+        default: {$map: {}}
 
   # The selected hosts of an inventory (inventory.md, section 1).
   Inventory:
