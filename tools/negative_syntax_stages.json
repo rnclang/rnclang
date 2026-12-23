@@ -1046,6 +1046,18 @@
   "typed-records.yaml:a lint directive at the end of a case needs its output": {
     "stage": "grammar"
   },
+  "typed-records.yaml:the reason of a lint directive before an output is not blank": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "typed-records.yaml:an entry twice before one element": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "typed-records.yaml:an element stands on the line after its directive": {
+    "stage": "postparse",
+    "check": "prefix_attachment"
+  },
   "typed-records.yaml:no directive before a field": {
     "stage": "grammar"
   }

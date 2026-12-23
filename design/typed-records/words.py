@@ -212,6 +212,8 @@ def slots(candidate):
 
 
 def main():
+    if len(sys.argv) < 3:
+        raise SystemExit(__doc__)
     mode, candidate = sys.argv[1], sys.argv[2]
     if mode == "strings":
         strings(candidate, int(sys.argv[3]) if len(sys.argv) > 3 else None)
@@ -224,8 +226,22 @@ def main():
 
 
 if __name__ == "__main__":
+    # The chart parser recurses deeply, as in tools/grammar_study.py. The
+    # status of the thread is the status of the process.
     sys.setrecursionlimit(100000)
     threading.stack_size(256 * 1024 * 1024)
-    thread = threading.Thread(target=main)
+    status = []
+
+    def run():
+        try:
+            main()
+            status.append(0)
+        except SystemExit as stop:
+            if stop.code not in (None, 0):
+                print(stop.code, file=sys.stderr)
+            status.append(0 if stop.code in (None, 0) else 1)
+
+    thread = threading.Thread(target=run)
     thread.start()
     thread.join()
+    sys.exit(status[0] if status else 1)

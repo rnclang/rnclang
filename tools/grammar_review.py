@@ -1403,14 +1403,15 @@ def unique_chart(grammar, source):
 def prefix_attachment(grammar, source):
     """A directive or a prefix property and the line after it: language.md,
     section 3.6. The next prefix or the owner stands on the line after the
-    last line of code of the prefix."""
+    last line of code of the prefix. A lint directive before an output and
+    before an element of a list is a NoLint with no Directive around it."""
     chart = unique_chart(grammar, source)
     if chart is None:
         return []
     tokens = chart.tokens
     errors = []
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Directive", "Prefix", "GroupPrefix"})})
+                    in tree_nodes(chart, {"Directive", "NoLint", "Prefix", "GroupPrefix"})})
     for first, last in spans:
         end = max(token.end_line for token in tokens[first:last]
                   if token.kind not in ("NL", "IN", "OUT"))
@@ -1475,7 +1476,11 @@ def directive_payloads(grammar, source):
                 errors.append(("RCL1204", f"{token.line}:{token.column}"))
     seen = set()
     previous_end = None
-    for _, first, last in tree_nodes(chart, {"Directive"}):
+    # A lint directive before an output and before an element of a list is
+    # a NoLint with no Directive around it, so both names are read, and a
+    # span counts once.
+    spans = sorted({(first, last) for _, first, last in tree_nodes(chart, {"Directive", "NoLint"})})
+    for first, last in spans:
         if first != previous_end:
             seen = set()
         previous_end = last

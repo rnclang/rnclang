@@ -84,7 +84,7 @@ exec "systemctl daemon-reload", when: unit.changed
 
 Formatter: keeps the layout of an invocation, a `values` block and each nested block independently. A compact form expands when it has more than three entries, an entry needs its own block or the printed line would exceed 100 columns including comments and indentation. It never collapses a block to save space. On the line it prints a comma and a space before each property, and only a space after a bare operation name ([format.md](../spec/format.md), section 9.2).
 
-A guard can follow the argument and optional result binding, before the colon of a block or the first property on the line. This lets a reader see the condition in the same place for a single line and for a step with many properties. Both spellings bind the same guard ([language.md](../spec/language.md), section 14.1). The formatter keeps the choice. A name such as `when` in `message when` retains its meaning.
+A guard can follow the argument and optional result binding, before the colon of a block or the first property on the line. This lets a reader see the condition in the same place for a single line and for a step with many properties. Both spellings bind the same guard ([language.md](../spec/language.md), section 14.1). The formatter keeps the choice. `when` is a reserved word, so after a head it always starts the guard ([typed-records.md](typed-records.md), section 4).
 
 ### S3. Dotted keys
 

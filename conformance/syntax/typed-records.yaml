@@ -1111,6 +1111,25 @@ cases:
           else:
               deploy "y"
     error: {code: RCL1101, at: "5:5"}
+  - name: the reason of a lint directive before an output is not blank
+    source: |
+      @nolint(unused): ""
+      output: 1
+    error: {code: RCL1202, at: "1:18"}
+  - name: an entry twice before one element
+    source: |
+      output:
+          @nolint(unused): "Reason"
+          @nolint(unused): "Another reason"
+          - 1
+    error: {code: RCL1201, at: "3:13"}
+  - name: an element stands on the line after its directive
+    source: |
+      output:
+          @nolint(unused): "Reason"
+
+          - 1
+    error: {code: RCL1202, at: "2:5"}
   - name: no directive before a field
     source: |
       values:
