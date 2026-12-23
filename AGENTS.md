@@ -164,6 +164,8 @@ python3 tools/port.py --godexer ../godexer --check
   against its JSON Schema, and names only arguments, interfaces, session
   types and operations that exist. A session type names the profile of its
   sessions with an argument that it has and profiles of `spec/profiles/`.
+  The default of a field and of an argument is in the notation of
+  `spec/values.md`, section 16: an empty map is `{$map: {}}`, not `{}`.
   The example project of `project.md` and the example record of `tool.md`
   validate against their schemas.
 - `port.py --check`: the files that were moved from the GDX specification are

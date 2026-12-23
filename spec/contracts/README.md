@@ -95,7 +95,7 @@ A session type of the third form supplies two things. Its contract names the pro
 
 ## Types
 
-A record type has `fields`. A field has `type`, and optionally `optional` or `default`, and the limits of an argument. A type with `scalar: string` in the place of `fields` is a scalar type: its values are text, and it is assignable only to itself.
+A record type has `fields`. A field has `type`, and optionally `optional` or `default`, and the limits of an argument. `default` is the value of a field that a record does not give, in the notation of [values.md](../values.md), section 16, as for an argument. An empty map is `{$map: {}}`, because `{}` is a record without fields. A type with `scalar: string` in the place of `fields` is a scalar type: its values are text, and it is assignable only to itself.
 
 ## Capabilities
 
