@@ -1,24 +1,315 @@
 # Runcil
 
-Runcil is a declarative language for scenarios that configure and operate
-hosts: packages, services, files, users, commands, and the order between them.
-A scenario is a `.rcl` file. The `runcil` command runs it against local and
-remote hosts, or builds it into one static program that can be copied to a
-host and run there.
+**A language for scenarios that set up and run machines.** You describe the
+state that you want and the steps that lead to it. `runcil` checks the
+scenario before it touches anything, shows what would change, and runs it on
+your machine or over SSH. It can also build the scenario into one program that
+you copy to a server and start there.
+
+```rcl
+## Serves a site with nginx.
+
+## The name of the site.
+param domain: string
+
+## The directory that holds its files.
+param root: string = "/var/www/site"
+
+handler reload:
+    service.reload "nginx"
+
+package "nginx"
+
+directory root
+
+file "/etc/nginx/conf.d/$domain.conf":
+    title: "Configure $domain"
+    content: f|
+        server {
+            listen 80;
+            server_name $domain;
+            root $root;
+        }
+    notify: reload
+
+service "nginx", state: "running", enabled: true
+```
+
+- **Repeatable.** An operation changes only what differs. A second run finds
+  nothing to do, and nginx reloads only when its configuration has changed.
+- **Checked first.** Types, names, missing arguments and leaking secrets are
+  errors of the check, not surprises in the middle of a run.
+- **Nothing to install on the server.** A remote run needs SSH and a POSIX
+  shell with the usual tools there, no agent and no Python.
+- **One file to ship.** A built scenario is a native program for Linux or
+  macOS. Its parameters are its command line.
+
+## What a run looks like
+
+This scenario, `pages.rcl`, keeps two pages in a directory:
+
+```rcl
+## Keeps a small site in a directory.
+
+param directory: string = "site"
+param pages: list[string] = ["home", "about"]
+
+handler announce:
+    message "The site has changed"
+
+directory directory
+
+group "Pages":
+    each: page in pages
+
+    steps:
+        file "$directory/$page.html":
+            content: "<h1>$page</h1>\n"
+            notify: announce
+```
+
+A dry run shows the work without doing it:
+
+```console
+$ runcil run --dry-run pages.rcl
+...
+planned pages.rcl:15:9 file on local (changed: true)
+  --- /dev/null
+  +++ site/home.html
+  @@ -0,0 +1 @@
+  +<h1>home</h1>
+...
+Dry run: 3 operations planned, 0 steps unknown
+```
+
+The first run makes the changes, the second one has none to make:
+
+```console
+$ runcil run pages.rcl
+changed Pages
+changed Pages
+The site has changed
+Success: 1 ok, 5 changed, 0 skipped, 0 failed in 0.0s
+
+$ runcil run pages.rcl
+ok      Pages
+ok      Pages
+Success: 5 ok, 0 changed, 0 skipped, 0 failed in 0.0s
+```
+
+The same scenario as a program of its own:
+
+```console
+$ runcil build -o site-setup pages.rcl
+$ ./site-setup --directory public --pages home --pages contact
+```
+
+## The language in short
+
+### Steps and their results
+
+A step names an operation and gives it arguments, on one line or in a block.
+The first argument often needs no name. `as` keeps the result.
+
+```rcl
+package ["git", "curl"]
+
+exec "make install":
+    workdir: "/srv/app"
+    creates: "/usr/local/bin/app"
+
+probe "app --version" as current
+
+message "The version is $(current.text)", when: current.ok
+```
+
+`probe` accepts every exit code, and `creates` leaves a command out when its
+result already exists.
+
+### Parameters and values
+
+Parameters are the inputs of a scenario and the options of its command line:
+`--release 2.4.1`. A comment with `##` is their help text.
+
+```rcl
+## The version to install.
+param release: string
+
+param workers: int = 4
+
+values:
+    folder: "/opt/app/$release"
+    limits: {files: 1024 * workers, processes: 64}
+
+message "$folder with $(limits.files) files"
+```
+
+### Conditions, groups and failures
+
+`when` is a guard. A group holds steps that belong together, and its hooks run
+after a failure (`on failure`) or in every case (`always`).
+
+```rcl
+param release: string = "2.4.1"
+
+probe "app --version" as current
+
+group "Install $release":
+    when: not current.ok or current.text != release
+
+    steps:
+        service "app", state: "stopped"
+
+        net.download "https://example.com/app-$release":
+            to: "/usr/local/bin/app"
+            mode: 0o755
+
+        service "app", state: "running"
+
+    on failure:
+        service "app", state: "running"
+
+    always:
+        message "Finished $release"
+```
+
+### Types and loops
+
+A type names the fields of a record. The checker follows it through the whole
+scenario, and an argument file can give the values.
+
+```rcl
+type Account:
+    name: string
+    shell: string = "/bin/bash"
+    admin: bool = false
+
+param accounts: list[Account] = []
+
+group "Accounts":
+    each: account in accounts
+    concurrency: 4
+
+    steps:
+        user account.name, shell: account.shell
+
+        file "/etc/sudoers.d/$(account.name)":
+            when: account.admin
+            content: "$(account.name) ALL=(ALL) NOPASSWD:ALL\n"
+            mode: 0o440
+```
+
+### Modules
+
+Every scenario can be a step of another one. Its parameters are the arguments,
+and `output` is what it gives back.
+
+```rcl
+## Unpacks a release and makes it the current one.
+primary param release: string
+param directory: string = "/opt/app"
+
+values:
+    folder: "$directory/releases/$release"
+
+directory folder
+
+exec ["tar", "-xzf", "$release.tar.gz", "-C", folder]:
+    creates: "$folder/bin"
+
+link "$directory/current", to: folder
+
+output: folder
+```
+
+```rcl
+import "./deploy.rcl" as deploy
+
+deploy "2.4.1" as deployed:
+    directory: "/srv/shop"
+
+message "Now at $(deployed.output)"
+```
+
+### Secrets
+
+A secret comes from the environment, a file or a question on the terminal. It
+has no default and is no option of the command line, where every user of the
+machine could read it. The check refuses a scenario that would print it or pass
+it as an argument of a process.
+
+```rcl
+secret token: string
+
+http.post "https://api.example.com/deploys":
+    headers:
+        Authorization: "Bearer $token"
+    body: json({app: "shop", release: "2.4.1"})
+    expect: 201
+```
+
+### Other machines
+
+A session is a connection. A step names the session that it runs on, and
+`sudo` works through another session.
+
+```rcl
+param host: string
+
+sessions:
+    web: ssh:
+        host: host
+        user: "deploy"
+        agent: true
+    root: sudo via: web
+
+web.exec.read "uname -r" as kernel
+
+root.package "nginx"
+root.service "nginx", state: "running"
+
+message "$host runs $(kernel.text)"
+```
+
+[inventory.md](spec/inventory.md) describes a run over many hosts: it reaches
+every one of them before it changes the first.
+
+## Try it
+
+There is no release yet. [rnclang/runcil](https://github.com/rnclang/runcil)
+explains how to build the `runcil` command from source on macOS or Linux.
+
+```sh
+runcil check site.rcl            # find errors, run nothing
+runcil fmt site.rcl              # write the canonical layout
+runcil run --dry-run site.rcl    # show what would change
+runcil run site.rcl              # do it
+runcil build -o setup site.rcl   # one program for this system
+```
+
+**Status:** on the way to release 0.1. Most of the language works in `runcil`
+today, and its conformance cases run there on every change. Programs with
+secrets and runs over an inventory are being finished: such scenarios pass the
+check and cannot be run yet. Details can still change before the release.
+
+## Where to read on
+
+| | |
+|---|---|
+| [spec/language.md](spec/language.md) | The language |
+| [spec/operations.md](spec/operations.md) | The operations: files, packages, services, processes, users |
+| [spec/std.md](spec/std.md) | The standard packages: APT and YUM repositories, systemd units, SSH keys |
+| [spec/secrets.md](spec/secrets.md) | Secrets |
+| [spec/sessions.md](spec/sessions.md), [spec/inventory.md](spec/inventory.md) | Remote machines and inventories |
+| [spec/tool.md](spec/tool.md) | The `runcil` command |
+
+## About this repository
 
 This repository holds the specification. It is the reference for every
 implementation and does not depend on one: the rules, the grammar, the
 diagnostic codes, the contracts of the operations, and the conformance cases
-are text and data.
-
-Runcil is a new language. It takes ideas and experience from GDX, the language
-of [godexer](https://github.com/go-extras/godexer), and is not compatible with
-it: a GDX scenario does not run unchanged, and there is no converter.
-
-The design decisions and the plan of work are in [design/](design/README.md).
-
-**Status:** design. The specification is being moved over from GDX and
-reviewed. Nothing is stable yet.
+are text and data. The design decisions and the plan of work are in
+[design/](design/README.md).
 
 Runcil has three repositories:
 
@@ -28,7 +319,7 @@ Runcil has three repositories:
 - [rnclang/runtime](https://github.com/rnclang/runtime): the runtime that every built program
   contains.
 
-## Layout
+### Layout
 
 | Directory | Content | Status |
 |---|---|---|
@@ -39,7 +330,7 @@ Runcil has three repositories:
 | [design/](design/README.md) | Design decisions and the plan of work | Not normative |
 | [tools/](tools/) | Scripts that check this repository | Not normative |
 
-## What is normative
+### What is normative
 
 The observable behavior of an implementation is normative. Its structure is
 not.
@@ -81,3 +372,6 @@ language, its compiler or its packages. An implementation in any language
 can use the rules, the grammar, the codes, the contracts and the cases as
 they are. The documents in `design/` are the only place where the
 implementation is discussed.
+
+Runcil takes ideas and experience from GDX, the language of
+[godexer](https://github.com/go-extras/godexer), and is not compatible with it.
