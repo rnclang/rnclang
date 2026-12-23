@@ -327,7 +327,7 @@ type ApplicationServer:
     environment: string
 ```
 
-`embed` takes the fields of a record type into the record that declares it. They become fields of that record, with their types, their defaults and their presence, at the place of `embed`. Nothing else is taken over: a record has no methods, and embedding is no inheritance. The types `Args` and `Params` have no defaults, so a record type that embeds one of them gets none for its fields (section 6.5).
+`embed` takes the fields of a record type into the record that declares it. They become fields of that record, with their types, their limits, their defaults and their presence, at the place of `embed`. Only a field of a record type of the prelude has limits ([values.md](values.md), section 12.3): the `port` of a type that embeds `Host` is from 1 to 65535 too. Nothing else is taken over: a record has no methods, and embedding is no inheritance. The types `Args` and `Params` have no defaults, so a record type that embeds one of them gets none for its fields (section 6.5).
 
 The type after `embed` is a record type. Another type is the error `RCL2301`, at the type.
 
@@ -388,6 +388,7 @@ type PartialSettings:
 
 - A field keeps its type, and a nullable field stays nullable.
 - A field loses its default. A field that a value of `partial[T]` does not have is missing.
+- A field keeps its limits (section 4.5).
 - Only the fields of `T` itself become optional. The fields of a record inside `T` keep their presence.
 - The type argument is a record type. Another type is the error `RCL2305`, at the type argument.
 
