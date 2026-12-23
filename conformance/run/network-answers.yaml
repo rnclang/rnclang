@@ -33,7 +33,7 @@ cases:
           redirects: 0
           expect: 302
 
-      output: moved.headers["location"]
+      output: moved.headers["location"] ?? ""
     world:
       - machine: local
         operation: http.get
