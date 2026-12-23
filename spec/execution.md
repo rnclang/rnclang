@@ -121,7 +121,7 @@ These failures are never tried again:
 
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
 
-In the result, `attempts` is the number of tries that were made. `duration` covers all tries and the waits between them. `changed` is the aggregate of language.md, section 16.3, over the tries; a try with the outcome `unknown` counts as unknown. The other fields are those of the last try.
+In the result, `attempts` is the number of tries that were made. `duration` covers all tries and the waits between them. `changed` is the aggregate of language.md, section 16.3, over the tries; a try with the outcome `unknown` counts as unknown, unless the operation certainly sent nothing that can change the machine: then it counts as `false`. A `file` whose connection is lost while it reads the target is such a try. The other fields are those of the last try.
 
 ## 3.3. Conditions after a try
 
@@ -130,7 +130,7 @@ In the result, `attempts` is the number of tries that were made. `duration` cove
 - If it is true, the try failed, with the code `RCL5005`.
 - If it is false, the try succeeded.
 
-After every other failure, such as a program that was not found, `failedWhen` is not evaluated and the failure stands. A condition cannot turn missing evidence into a success.
+After every other failure, such as a program that was not found, `failedWhen` is not evaluated and the failure stands. So it is with every failure of a step inside an operation that is a module, whatever its code is: the steps after it did not run. A condition cannot turn missing evidence into a success.
 
 `changedWhen` is evaluated after a try that succeeded, also by `failedWhen`. Its value becomes `changed` of the result. An operation with `readOnly: true` has `changed: false` whatever the condition says.
 

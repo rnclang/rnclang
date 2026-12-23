@@ -474,3 +474,5 @@ A program never ends with 3: its scenario passed the check before it was built.
 The first interrupt or termination signal (`SIGINT`, `SIGTERM`) cancels the run. So does a hang-up signal (`SIGHUP`), unless the program was started with this signal ignored: a run whose terminal went away ends in order. Hooks then have a limited time to clean up ([execution.md](execution.md), section 8). A second signal ends the cleanup at once. A time limit that the tool puts on the whole run cancels it in the same way.
 
 A canceled run ends with the status 1.
+
+A standard output or a standard error that nobody reads any more, such as a pipe whose reader has ended, is no cancellation. The run goes on to its end, its hooks run, and its record is written. What it writes to that output is lost, and the exit status is the same as with a reader.

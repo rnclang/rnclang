@@ -2046,6 +2046,19 @@ def edit_execution(text, read):
                    "a step, of a handler or of the output of the group is a failure of the "
                    "operation (section 6).\n")
 
+    # 3.2. An operation can fail before its first change (language.md, section
+    # 16.3: "unless something else tells").
+    text = replace(text, "a try with the outcome `unknown` counts as unknown. ",
+                   "a try with the outcome `unknown` counts as unknown, unless the operation certainly "
+                   "sent nothing that can change the machine: then it counts as `false`. A `file` whose "
+                   "connection is lost while it reads the target is such a try. ")
+
+    # 3.3. An operation that is a module.
+    text = replace(text, "`failedWhen` is not evaluated and the failure stands. ",
+                   "`failedWhen` is not evaluated and the failure stands. So it is with every failure "
+                   "of a step inside an operation that is a module, whatever its code is: the steps "
+                   "after it did not run. ")
+
     # 3.1. Six policies; a group has two of them.
     text = replace(text, between(text, "| Policy | Type | Without it | Limits |", "\nA value outside"),
                    POLICIES)
