@@ -203,10 +203,12 @@ An engine never shows the value of an expression that is not public. In events, 
 | A script | Its text is shown: it holds no value. A variable whose insertion is not public is redacted, like every such entry of `env`. If the `env` of the invocation is redacted as a whole, so is the `env` with the variables |
 | The pieces of the output of a process | None are reported for a stream whose result field is sensitive |
 | The message of an error | It never contains the value of an expression that is not public. An evaluation error that would quote such a value quotes nothing |
+| The message of an error of `validate` (operations.md, section 4.2) | It quotes nothing of the standard error of the command if the new content or a word of the command is not public, or if the operation has `sensitive: true` |
+| The key of an iteration ([events.md](events.md), section 3) | It is redacted if the collection of `each` is not public. The index is shown |
 | The diff of a file in a dry run | None is reported if the new content is not public, or if the operation has `sensitive: true`. Only the fact of a change is reported (operations.md, section 4.5) |
 | An unknown value in a dry run | It is redacted like a known one, if its expression is not public |
 | The output of the scenario | It is never sensitive (section 4) |
-| The record of a run (tool.md, section "The record of a run") | A value that is not public is redacted, in the arguments and in the messages of failures. The record holds no result |
+| The record of a run (tool.md, section "The record of a run") | A value that is not public is redacted, in the arguments, in the key of an iteration and in the messages of failures. The record holds no result |
 | The help of a tool | It names the secrets with their types and documentation comments. It shows no value and no length |
 
 The text that a tool prints in the place of a redacted value is its own choice.
@@ -247,7 +249,19 @@ secrets:
 - For the type `string`, the value must be valid UTF-8. From a file, a file descriptor and a command, one line feed at the end is removed, with a carriage return before it.
 - For the type `bytes`, a file, a file descriptor and a command give their bytes unchanged. A variable and a prompt give the UTF-8 encoding of their text.
 - An empty value is a value.
-- The variables `RUNCIL_SECRET_…` are not passed on to the processes of the scenario ([operations.md](operations.md), section 3.2).
+- The variables `RUNCIL_SECRET_…` are not passed on to the processes of the scenario ([operations.md](operations.md), section 3.2). Neither is a variable that gave the value of a secret because `--secret-env` or the key `env` of the manifest names it.
+
+Some programs read a token from their environment themselves. Such a program gets the variable only if the scenario writes it into `env`:
+
+```rcl
+secret token: string
+
+exec "gh release list":
+    env:
+        GITHUB_TOKEN: token
+```
+
+With `--secret-env token=GITHUB_TOKEN`, the process gets the value under its old name. It got a secret from the scenario, so `stdout`, `stderr` and `text` of its result are not public (section 3).
 
 All secrets are obtained before the first step, in the order of their declarations. If one cannot be obtained, nothing runs, all such secrets are reported together, and the tool ends with the status 2.
 
@@ -278,3 +292,5 @@ Left out for now: sources that fetch a value when it is first needed, values tha
 | `args` of an entry of `calls` | What the engine reports. A value that is not public is `{$redacted: true}` |
 
 A case can thus check both that a secret reached the machine and that it was not reported.
+
+No case tests the sources of section 8, or that a process gets no variable that gave a secret: in a run case the script stands for the machine, and no process runs. An implementation tests this with processes of its own.

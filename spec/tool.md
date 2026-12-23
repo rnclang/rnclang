@@ -256,7 +256,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--args-file` | Reads arguments from a file | Section "Argument file" |
 | `--events` | `text` or `json`: what the run reports on standard error | Section "What a tool writes" |
 | `--verbose` | Shows the output of processes | Section "What a tool writes" |
-| `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret | [secrets.md](secrets.md), section 8 |
+| `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret. The processes of the scenario do not get the variable that `--secret-env` names | [secrets.md](secrets.md), section 8 |
 | `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | Section "Dry run" |
 | `--inventory`, `--limit` | Name the hosts of a run | [inventory.md](inventory.md), section 3 |
 | `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
@@ -390,7 +390,7 @@ The id is `run.id` and the start time is `run.started` ([language.md](language.m
 - The file is flushed to permanent storage once, after the last line. A line that was written survives the end of the program without that; only a loss of power can lose the last lines.
 - A line without a line feed at the end of the file is not part of the record: the program ended while it wrote that line.
 - A record without a last line belongs to a run that still goes on, or to a program that was killed before its end.
-- A value is written in the notation of data files ([values.md](values.md), section 16) and redacted as in events ([events.md](events.md), section 1): a value that is not public is `{"$redacted": true}`, in the arguments and in the message of a failure ([secrets.md](secrets.md), section 7).
+- A value is written in the notation of data files ([values.md](values.md), section 16) and redacted as in events ([events.md](events.md), section 1): a value that is not public is `{"$redacted": true}`, in the arguments, in the key of an iteration and in the message of a failure ([secrets.md](secrets.md), section 7).
 
 ### The lines
 

@@ -926,8 +926,9 @@ file "/etc/sudoers.d/app":
     validate: "visudo -cf"
 ```
 
-- The command runs at step 6, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment and the working directory of the engine, and no input.
+- The command runs at step 6, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment that a process without `env` gets (section 3.2), the working directory of the engine, and no input.
 - The command fails if it cannot be found or started, ends with an exit code other than 0, or is ended by a signal. The operation then fails with `GDX5206`, and the message of the error holds the end of the standard error of the command. The target is as it was.
+- The message quotes nothing of the standard error if the value of `content` or a word of `validate` is not public, or if the operation has `sensitive: true`: a command can print what it got, and a checker often quotes the line that it refuses. The failure still reports the program, its exit code and its machine ([secrets.md](secrets.md), section 7). `sensitive: true` of `file.line` and of `file.block` counts for the `file` inside them.
 - Only a new file is checked. A file with the same content is not, and neither is one whose owner, group or mode alone change.
 - A dry run does not run the command.
 
@@ -1840,8 +1841,8 @@ def edit_operations(text, read):
                    "every exit code by default and supplies the field `ok` (section 3.8).")
     text = replace(text, "The process gets the environment of the engine, with the entries of `env` added.",
                    "The process gets the environment of the engine without the variables "
-                   "`RUNCIL_SECRET_…` ([secrets.md](secrets.md), section 8), and with the "
-                   "entries of `env` added.")
+                   "`RUNCIL_SECRET_…` and without a variable that gave a secret "
+                   "([secrets.md](secrets.md), section 8), and with the entries of `env` added.")
     text = replace(text, "as events (README.md)", "as `output` events, when the tool is asked for them "
                    "([events.md](events.md), section 3)")
     text = replace(text, "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr` |",
@@ -2233,11 +2234,19 @@ def edit_events(text, read):
     """The event output (design/spec-review.md, finding C4), the event
     handler (language.md, section 27.7), and no resumed run. The README of
     Runcil has no section on events, so its requirements move here."""
+    # The key of an iteration has the level of the collection
+    # (rnclang/rnclang#323).
+    text = replace(text, "from 0, and its key if the collection is a map |",
+                   "from 0, and its key if the collection is a map. See below for a collection that "
+                   "is not public |")
     # A step that the build target removes does not exist in the program
     # (language.md, section 40.5).
     text = replace(
         text,
         "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n",
+        "- The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), "
+        "section 2). If that is not public, `key` is `{\"$redacted\": true}`. It is not left out, so "
+        "that a reader can tell such an iteration from one over a list.\n"
         "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n"
         "- A step that the build target removes has no event ([language.md](language.md), section 40.5).\n",
     )
@@ -3075,7 +3084,10 @@ def edit_conformance_readme(text, read):
                   "The checks are absent from `calls`, even when they skip the process.\n"
                   "- `file` with `backup` checks `path` and `backup` with `fs.stat` in `world` (operations.md, "
                   "section 4.2). The copy is a step of the write of `path`: the entry of `file` in `world` has "
-                  "`backup` among its `args`, and a copy that cannot be written is the `failure` of that entry.")
+                  "`backup` among its `args`, and a copy that cannot be written is the `failure` of that entry.\n"
+                  "- For a `failure` of `file` with the code `GDX5206`, `message` is the end of the standard "
+                  "error that the command of `validate` wrote. The engine under test decides whether the "
+                  "message of the error quotes it (operations.md, section 4.2).")
     # Options of the program, and the events of a run (execution.md, section
     # 8; language.md, section 27.7).
     run = replace(run, "| `cancelAt` | The time on the clock of the case at which the run is canceled |\n",
@@ -3152,6 +3164,27 @@ def edit_conformance_readme(text, read):
     return text
 
 
+# A variable that gave a secret is not passed on (rnclang/rnclang#326).
+SECRET_VARIABLE = """\
+Some programs read a token from their environment themselves. Such a program gets the variable only if the scenario writes it into `env`:
+
+```gdx
+secret token: string
+
+exec "gh release list":
+    env:
+        GITHUB_TOKEN: token
+```
+
+With `--secret-env token=GITHUB_TOKEN`, the process gets the value under its old name. It got a secret from the scenario, so `stdout`, `stderr` and `text` of its result are not public (section 3).
+"""
+
+SECRETS_NO_CASES = """
+
+No case tests the sources of section 8, or that a process gets no variable that gave a secret: in a run case the script stands for the machine, and no process runs. An implementation tests this with processes of its own.
+"""
+
+
 def edit_secrets(text, read):
     """Sensitive values in the words of Runcil: no providers and no program
     that embeds the engine, the file descriptor as a source, and the output
@@ -3219,8 +3252,18 @@ def edit_secrets(text, read):
                    "redacted, in the arguments and in the results. A resumed run does not get such a "
                    "value back (resume.md, section 7.2) |",
                    "| The record of a run ([tool.md](tool.md), section \"The record of a run\") | A value "
-                   "that is not public is redacted, in the arguments and in the messages of failures. "
-                   "The record holds no result |")
+                   "that is not public is redacted, in the arguments, in the key of an iteration and "
+                   "in the messages of failures. The record holds no result |")
+    # A command of validate quotes the file that it refuses
+    # (rnclang/rnclang#322), and the key of an iteration is a value
+    # (rnclang/rnclang#323).
+    text = replace(text, "An evaluation error that would quote such a value quotes nothing |\n",
+                   "An evaluation error that would quote such a value quotes nothing |\n"
+                   "| The message of an error of `validate` (operations.md, section 4.2) | It quotes "
+                   "nothing of the standard error of the command if the new content or a word of the "
+                   "command is not public, or if the operation has `sensitive: true` |\n"
+                   "| The key of an iteration ([events.md](events.md), section 3) | It is redacted if "
+                   "the collection of `each` is not public. The index is shown |\n")
     text = replace(text, "| The output of the scenario | A sensitive output is given to a program as it is. "
                    "A command-line tool does not accept one (section 4) |",
                    "| The output of the scenario | It is never sensitive (section 4) |")
@@ -3254,11 +3297,14 @@ def edit_secrets(text, read):
     text = replace(text, "- An empty value is a value.\n",
                    "- An empty value is a value.\n"
                    "- The variables `GDX_SECRET_…` are not passed on to the processes of the "
-                   "scenario ([operations.md](operations.md), section 3.2).\n")
+                   "scenario ([operations.md](operations.md), section 3.2). Neither is a variable that "
+                   "gave the value of a secret because `--secret-env` or the key `env` of the "
+                   "manifest names it.\n\n" + SECRET_VARIABLE)
 
     # 10. A harness gives the secrets in the place of the sources.
     text = replace(text, "A harness passes them to the engine as a program would |",
                    "A harness passes them to the engine in the place of the sources of section 8 |")
+    text = text.rstrip("\n") + SECRETS_NO_CASES
     text = replace(text, "| `output` | `{$redacted: true}` for a sensitive output |\n", "")
     # Redaction of messages is section 7.
     text = replace(text, "The message of an `error` never contains a sensitive value (section 5)",
