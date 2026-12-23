@@ -433,7 +433,7 @@ cases:
           each: name, port in ports
 
       output: m.status
-    args: {ports: {web: 80, api: 81}}
+    args: {ports: {$map: {web: 80, api: 81}}}
     world: []
     status: success
     output: "success"

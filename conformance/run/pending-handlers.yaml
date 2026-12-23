@@ -21,7 +21,7 @@ cases:
         args: {cmd: ["check-config"]}
         result: {exitCode: 1, stdout: "", stderr: ""}
     status: failed
-    error: {code: RCL5101, at: "7:1"}
+    error: {code: RCL5101, at: "8:1"}
     calls:
       - machine: local
         operation: exec

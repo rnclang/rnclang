@@ -7,6 +7,9 @@ that grammar_corpus.py writes and checks. For every case file the script checks
 that it is one mapping with the key "cases", that the names of its cases
 are unique, that every case has only the keys of its stage, and that every
 error names a code of spec/diagnostics.yaml at a position "line:column".
+Outside the syntax stage, a token or an insertion starts at that position and
+at those of "frames", but for an error of the syntax and one at a character of
+a command line.
 For a run case it also checks the status, the keys of the entries of
 "world" and "calls", and the form of "options", "events", "terminal" and
 "inventory", and the "kernel" of a scripted machine. A check case with
@@ -41,6 +44,7 @@ from pathlib import Path
 
 from case_outputs import load_contracts, nullable_read_errors, output_list_errors
 from check_yaml import load
+from grammar_review import ScanError, scan, scan_template
 
 # The keys of a case and of its error, by stage; conformance/README.md.
 STAGES = {
@@ -164,6 +168,72 @@ def in_source(text, at):
     line, column = (int(n) for n in at.split(":"))
     lines = text.splitlines()
     return line <= len(lines) and column <= len(lines[line - 1])
+
+
+# The errors at a character of a command line, which stands inside a token.
+COMMAND_LINE = {"RCL2501", "RCL2502"}
+# A dollar sign of a text, or an insertion with the first letter of its name.
+DOLLAR = re.compile(r"\$\$|\$[(\[]|\$([A-Za-z_])")
+
+
+def starts_token(name, text, row, column):
+    """Whether a token of a source starts at a position, or an insertion, or
+    the name of a short insertion such as $name. The tokens of insertions
+    count. A token without text, such as the end of a line, and the comma
+    that a line break stands for start nowhere."""
+    template = name.endswith(".rclt")
+    tokens, insertions = ([], scan_template(text)) if template else scan(text)
+    lines = text.split("\n")
+    written = [token for group in (tokens, *insertions) for token in group
+               if token.text and lines[token.line - 1].startswith(token.text, token.column - 1)]
+    if any((token.line, token.column) == (row, column) for token in written):
+        return True
+    if not any(column - 1 in (found.start(), found.start(1)) for found in DOLLAR.finditer(lines[row - 1])
+               if found.group() != "$$"):
+        return False
+    # Only a string in double quotes, the text of a block literal with f and
+    # a template file have insertions (spec/language.md, section 10).
+    around = {token.kind for token in written
+              if token.line == row and token.column < column < token.column + len(token.text)}
+    return "RAW" not in around and (template or "STR" in around or any(
+        token.kind == "BLOCK" and token.text.startswith("f") and token.line < row <= token.end_line
+        for token in written))
+
+
+def position_errors(case):
+    """Return the errors of the positions of the expected error and of its
+    frames. In a source a token or an insertion starts there. In another
+    file, such as an inventory, it is a character that is no space. An error
+    of the syntax, RCL1xxx, can stand where no token starts, such as the end
+    of a line, so its position is not checked."""
+    error = case["error"]
+    frames = error.get("frames", [])
+    if not isinstance(frames, list) or not all(isinstance(frame, str) for frame in frames):
+        return ["frames must be a list of texts name:line:column"]
+    if error["code"].startswith("RCL1"):
+        return []
+    files = {"main.rcl": case.get("source"), **(case.get("files") or {})}
+    files.update({f"std/{name}": text for name, text in (case.get("std") or {}).items()})
+    if "inventory" in case:
+        files[case["inventory"]["name"]] = case["inventory"]["text"]
+    errors = []
+    for place in (f"{error.get('file', 'main.rcl')}:{error['at']}", *frames):
+        name, _, at = place.partition(":")
+        if not isinstance(files.get(name), str) or not POSITION.fullmatch(at):
+            errors.append(f"{place} is no position in a file of the case")
+            continue
+        row, column = (int(n) for n in at.split(":"))
+        line = files[name].split("\n")[row - 1:row]
+        found = bool(line) and line[0][column - 1:column].strip() != ""
+        if found and name.endswith((".rcl", ".rclt")) and error["code"] not in COMMAND_LINE:
+            try:
+                found = starts_token(name, files[name], row, column)
+            except ScanError as problem:
+                errors.append(f"{name}:{problem}")
+                continue
+        if not found:
+            errors.append(f"no token starts at {place}")
+    return errors
 
 
 def check_lint(case):
@@ -729,6 +799,8 @@ def check_case(stage, case, codes):
             at = error.get("at")
             if not isinstance(at, str) or not POSITION.match(at):
                 errors.append(f"the position {at!r} is not line:column")
+            elif stage != "syntax" and not errors:
+                errors.extend(position_errors(case))
     return errors
 
 

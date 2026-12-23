@@ -108,7 +108,7 @@ cases:
       message "after"
     world: []
     status: failed
-    error: {code: RCL4006, at: "4:21"}
+    error: {code: RCL4006, at: "4:24"}
     calls:
       - operation: message
         args: {text: "failed"}
