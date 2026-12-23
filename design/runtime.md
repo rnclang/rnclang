@@ -212,21 +212,13 @@ The code has two names for this (rnclang/runtime#142). A `Transport` is the way 
 - Each call is one start of `sh`. Its command line is a fixed bootstrap. The script for the call, the environment and the input follow on standard input.
 - No value is ever part of a command line. This is the rule of `sessions.md`, and the bootstrap is how it is met.
 - The answer is framed by a mark that is random for each call. Text that a login or `sudo` prints before the mark is ignored.
-- The scripts find the program in `PATH`, tell "not found" from the exit code 127, and report a failure as a record that the runtime parses. Messages of the system are never parsed. The count of records that POSIX gives `dd` in the locale `C` is not such a message: the script that reads a file needs it ("Reading a file" below).
-- A file is written with `cat` into a new file next to the target, which then takes its place with `mv`. `create` writes its new file in the same way and links it to the path with `ln`, which fails if something has the path. A file is read with `dd`, piece by piece. A directory is made with `mkdir`, `chown` and `chmod` in one script, in the order of section 4.1.
+- The scripts find the program in `PATH`, tell "not found" from the exit code 127, and report a failure as a record that the runtime parses. Messages of the system are never parsed.
+- A file is written with `cat` into a new file next to the target, which then takes its place with `mv`. `create` writes its new file in the same way and links it to the path with `ln`, which fails if something has the path. A file is read with `cat`. A directory is made with `mkdir`, `chown` and `chmod` in one script, in the order of section 4.1.
 - When a deadline passes or the run is canceled, the machine starts one more `sh` through its channel. It sends `TERM`, and `KILL` five seconds later. The operation fails at once and does not wait for this. Closing the channel alone is not enough: a server need not end the process then. "Ending a process" below says what gets the two signals.
 - The scripts use only the programs that `sessions.md`, section 5.3, lists. A test reads the scripts and fails for a program that is not on the list.
 - The scripts are text resources of the crate, with a test for each against real shells: `dash`, `bash`, and the shell of BusyBox.
 
 This design is taken from the Go engine, where it passed the run cases and tests against a real server.
-
-**Reading a file.** The runtime paces the read (rnclang/runtime#181). The script opens the file once and then sends a piece of it for each line that comes on its input. The runtime sends the first lines with the script and one more for each piece that its reader has used, so at most 8 MiB are asked for and not used, half of what a channel of `ssh` holds for its reader. Without this, a file that arrives faster than it is used fills the queue of its channel, and the connection waits for the reader. Everything else that needs the connection then waits too: the target of a copy between two sessions of one connection, or the target of a copy in the opposite direction. If the reader waits for that target, neither goes on. **Measured**: both cases stopped until the deadline, with 64 MiB and a target that reads nothing for three seconds.
-
-- A piece is `dd bs=65536 count=32`: plain numbers, because the suffixes of block sizes differ. A script cannot do this with `cat`, which reads to the end, and `head -c` may read more than it gives.
-- The end of the file is where `dd` counts fewer records than it was asked for, whole and partial ones together. **Measured**: this holds for `dd` of GNU coreutils (Debian 12), BusyBox (Alpine 3.20) and macOS 27, also for a file of `/proc`, where every read is short. There a piece is smaller, and the script does not wait for a line until it has sent 32 whole records. So such a file is not paced.
-- A read that fails gives `dd` a status that is not 0, and the call fails with `RCL5204`. An input that ends before the file does ends the script with a failure as well. A part of a file is never taken for the whole.
-- A file that grows or shrinks during the read is read to the end that it has when the read gets there, as `local` reads it. The size of the start is not compared: a stream is not a copy of a moment (`network.md`, section 10.4).
-- Rejected: a second connection for the source of a copy. It costs a login for each copy, and does not help two copies in opposite directions.
 
 **Ending a process.** The two signals go to a process group, so that what the program started ends with it. For this the shell of the script must lead a group. Job control does not give one: it needs a terminal, and a call has none. **Measured**: without a terminal, dash (Debian 12, Ubuntu 24.04) and the shell of BusyBox (Alpine 3.20) answer `set -m` with "can't access tty; job control turned off" and go on without it. bash keeps it. The first design used `set -m`.
 
@@ -253,13 +245,14 @@ Not part of the MVP: one long-lived helper per session in the place of one `sh` 
 
 ### 4.4. `ssh`
 
-Decision: the crate `russh`, version 0.66 or later, with the feature `ring` and without its default features.
+Decision: the crate `russh`, version 0.67 or later, with the feature `ring` and without its default features.
 
 Reasons:
 
 - It is a client library in Rust that is maintained and complete for this use: keys, the agent, passwords, exec channels, a connection through another connection, keep-alive.
 - Keys and passwords stay in the memory of the program. Nothing is written to a file, and no other program must be installed on the controller.
 - Its behavior is the same on every controller.
+- A command or a stream that nobody reads holds up only its own channel. **Measured**: this needs version 0.67, which gives a channel new window when its data is read. Version 0.66 gave it as data came, and stopped reading the connection when one channel was full. A copy whose source and target shared a connection then stopped until its deadline (rnclang/runtime#181).
 - **Measured**: a client that logs in and runs a command is a static program of 1.59 MB. That is 1.16 MB more than the base.
 
 What it costs:
