@@ -44,7 +44,7 @@ runcil convert site.yml -o site/
 runcil convert roles/webserver -o modules/webserver/
 ```
 
-It reads playbooks, roles and inventories as YAML and writes `.rcl` files, formatted. It runs nothing and evaluates nothing. It prints one line for everything that it could not convert, with the file, the line and the reason, and ends with the status 1 if there is such a line.
+[spec/tool.md](../spec/tool.md#convert), section "convert", fixes the command line, the report and the exit status, and `conformance/convert/` holds its cases. It reads playbooks, roles and inventories as YAML and writes `.rcl` files, formatted. It runs nothing and evaluates nothing. It prints one line for everything that it could not convert, with the file, the line and the reason, and ends with the status 1 if there is such a line.
 
 | Ansible | Runcil |
 |---|---|

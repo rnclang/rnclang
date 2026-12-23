@@ -1,0 +1,111 @@
+# Cases of the command convert (spec/tool.md, section "convert"). They test
+# what every converter does: the places that it reports, its status, and that
+# what it writes passes the check. Which modules a converter knows is its own
+# choice, so a case converts only what the section requires it to report.
+
+cases:
+  - name: a play without tasks converts
+    files:
+      site.yml: |
+        - hosts: all
+          tasks: []
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: async is reported at its task
+    files:
+      site.yml: |
+        - hosts: all
+          tasks:
+            - name: Start the export
+              command: /usr/local/bin/export
+              async: 600
+              poll: 0
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:3"]
+
+  - name: a lookup is reported at its task
+    files:
+      site.yml: |
+        - hosts: all
+          tasks:
+            - debug:
+                msg: "{{ lookup('file', '/etc/hostname') }}"
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:3"]
+
+  - name: serial is reported at its key
+    files:
+      site.yml: |
+        - hosts: web
+          serial: 1
+          tasks: []
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]
+
+  - name: a vault value is reported at its key
+    files:
+      site.yml: |
+        - hosts: db
+          vars:
+            db_password: !vault |
+              $ANSIBLE_VAULT;1.1;AES256
+              62313365396662343061393464336163383764373764613633653634306231386433626436623361
+          tasks: []
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:3"]
+
+  - name: every place is reported once
+    files:
+      site.yml: |
+        - hosts: all
+          tasks:
+            - name: Create the schema
+              command: /usr/local/bin/migrate
+              run_once: true
+            - name: Drain the node
+              command: /usr/local/bin/drain
+              delegate_to: lb01
+        - hosts: all
+          strategy: free
+          tasks: []
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:3", "site.yml:6", "site.yml:10"]
+
+  - name: the plays of two playbooks are reported in their files
+    files:
+      web.yml: |
+        - hosts: web
+          tasks:
+            - add_host:
+                name: web99
+      db.yml: |
+        - hosts: db
+          tasks:
+            - group_by:
+                key: dbservers
+    paths: [web.yml, db.yml]
+    status: 1
+    reported: ["web.yml:3", "db.yml:3"]
+
+  - name: a file that is not YAML writes nothing
+    files:
+      site.yml: |
+        - hosts: [all
+          tasks: []
+    paths: [site.yml]
+    status: 2
+
+  - name: a path that does not exist writes nothing
+    files:
+      site.yml: |
+        - hosts: all
+          tasks: []
+    paths: [missing.yml]
+    status: 2

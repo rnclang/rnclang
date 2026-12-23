@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a written or inferred type, an o
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt`, `version` and `history`, the project, the command line of a scenario, what a tool writes, dry runs, the record of a run, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts can add further commands.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt`, `version` and `history`, the optional command `convert`, the project, the command line of a scenario, what a tool writes, dry runs, the record of a run, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts can add further commands.
 
 ## Commands
 
@@ -128,6 +128,24 @@ The form of usage text and the layout of a page are the choice of the tool.
 - A file of the directory whose name does not have the form of a record is passed over. A record whose first line cannot be read is passed over with a warning on standard error.
 
 The exit status is 0, or 2 if the command line is not valid, the directory cannot be read, or no record has the id.
+
+### convert
+
+```text
+tool convert path... -o dir
+```
+
+`convert` turns Ansible playbooks, roles and inventories into source of this language. A person runs it once and then owns the result. A tool need not have the command. A tool that has it follows this section, and documents which modules and keywords of Ansible it converts.
+
+- A path names a playbook, the directory of a role or an inventory. It reads them as data. It evaluates no expression of the input, runs no program and connects to no machine.
+- It writes the files of the result below `dir`, and creates `dir` if it does not exist. It replaces no file: a file of the result that exists already is an error of the command line.
+- Every source file that it writes has its canonical text ([format.md](format.md)) and passes `check --os=linux` together with the files that it imports. An inventory that it writes is valid by [inventory.md](inventory.md), section 2.
+- What it does not convert is reported, never left out in silence. A step that it cannot convert becomes the step `fail "Not converted: reason (file:line)"`, with the text of the input as comments above it. So the scenario runs up to that place and stops there.
+- It reports at least these, because the language has nothing that means the same: `async` and `poll`, `delegate_to` another host than `localhost`, `run_once`, `serial`, `strategy`, `add_host`, `group_by`, a lookup, and a value under the tag `!vault`.
+- It writes one line on standard error for each place that it did not convert: `file:line: not converted: reason`, with the path of the input file, which starts with the path of the command line. The line is the first line of a task that became a `fail` step, and else the line of the key of the construct. A note about the result, such as a variable that became a parameter, has the form `file:line: note: text`. The text of the reason and of a note is the choice of the tool.
+- An input that cannot be read, that is not valid YAML, or that is neither a playbook, nor a role, nor an inventory, is an error of the command line. The tool reports it with its place and writes nothing.
+
+The exit status is 0 if everything was converted, 1 if a line reports something that was not converted, and 2 for an error of the command line.
 
 ## The project
 
@@ -441,7 +459,7 @@ In a run over an inventory, where the session of `db01` could not be opened and 
 | Status | Meaning |
 |---|---|
 | 0 | The run succeeded, the check found no error, all tests passed, the reference was written, or the formatter is done. Help, a version or the history was printed. A dry run came to its end |
-| 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled |
+| 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled. `convert` did not convert something |
 | 2 | The command line or the arguments are not valid, a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
 | 4 | A dry run with `--exit-code` came to its end, and work is left: at least one step is planned or unknown ([dry-run.md](dry-run.md), section 4) |
