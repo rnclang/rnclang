@@ -1017,6 +1017,24 @@ cases:
           limits: {max: 1}
           description: "The first web server"
       }
+  - name: a comment after an operator between braces keeps the line break
+    source: |
+      output: {
+          sum: 1 +
+            2 +  # why
+            3
+          all: a and
+          # The second condition.
+          b
+      }
+    formatted: |
+      output: {
+          sum: 1 + 2 +    # why
+              3
+          all: a and
+              # The second condition.
+              b
+      }
 
   # 9.13. Typed records: braces and a block
   - name: typed braces over several lines become a typed block where one can stand
@@ -1046,4 +1064,51 @@ cases:
       output:
           - Server {
               host: "b"
+          }
+  - name: braces stay when a comment stands inside the value of a field
+    source: |
+      output: Server {
+          port: 1 +  # why
+              2
+          disk: Disk {
+              size: 1
+          }
+      }
+    formatted: |
+      output: Server {
+          port: 1 +    # why
+              2
+          disk: Disk {
+              size: 1
+          }
+      }
+  - name: a comment in other brackets of a field does not keep the braces
+    source: |
+      output: Server {
+          ports: [
+              80,  # The public port.
+              8080,
+          ]
+      }
+    formatted: |
+      output: Server:
+          ports: [
+              80,    # The public port.
+              8080,
+          ]
+  - name: a record becomes a block around braces that stay
+    source: |
+      output: Server {
+          name: "web"
+          disk: Disk {
+              size: 1 +  # why
+                  2
+          }
+      }
+    formatted: |
+      output: Server:
+          name: "web"
+          disk: Disk {
+              size: 1 +    # why
+                  2
           }
