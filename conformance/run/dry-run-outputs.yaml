@@ -53,7 +53,10 @@ cases:
   - name: a later step reads the known entries of an operation and of a group
     dryRun: true
     source: |
-      exec "make" as build, outputs: {code: result.exitCode, name: "app"}
+      exec "make" as build:
+          outputs:
+              code: result.exitCode
+              name: "app"
 
       group "Release" as release:
           steps:
