@@ -80,11 +80,11 @@ cases:
           port: int
       output: Host = {}
     error: {code: RCL2203, at: "3:16"}
-  - name: braces never select computed map keys
+  - name: braces with an expected map type are a map, and a bare key is literal
     source: |
       param key = "name"
       output: map[string] = {key: "x"}
-    error: {code: RCL2301, at: "2:23"}
+    ok: true
   - name: a map block rejects field shorthand
     source: |
       param key = "name"

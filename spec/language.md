@@ -229,17 +229,21 @@ values:
           port: 2222
     env: map[string]:
         STAGE: "production"
+    ports: map[int] {http: 80, https: 443}
 ```
 
 | Form | Source | Where it stands |
 |---|---|---|
-| A typed record literal | A type and braces: `Server {host: "a", port: 80}`, `Limits {}` | Where an expression stands |
+| A typed record literal | A record type and braces: `Server {host: "a", port: 80}`, `Limits {}` | Where an expression stands |
+| A typed map literal | A map type and braces: `map[int] {http: 80, https: 443}`, `map[string] {}` | Where an expression stands |
 | A typed block | A type, a colon and a block below it: `db: Server:` and fields, `servers: list[Server]:` and elements, `env: map[string]:` and entries | Where the grammar has a value after a key. Not after a list dash, and not inside a line |
 
-A typed record literal:
+A typed record literal and a typed map literal:
 
-- It is the name of a record type and the braces of a record literal, with the rules of section 11.2 for the fields. On one line a comma separates two fields. Over several lines a line break does, and the canonical text has no comma there ([format.md](format.md), section 6). `Limits {}` has no fields.
-- Braces hold a record and never a map. A type that is no record type, also a map type and a nullable type such as `Server?`, is the error `RCL2301`, at the type.
+- Each is a type and braces, with the rules of section 11.2 for what stands between them. On one line a comma separates two fields. Over several lines a line break does, and the canonical text has no comma there ([format.md](format.md), section 6).
+- After a record type the braces hold the fields of a record. `Limits {}` has no fields.
+- After `map[E]` the braces hold the entries of a map. The keys are the keys of a map (section 11.2), and every value has the expected type `E`. `map[E] {}` is the empty map.
+- A type that is neither a record type nor a map type, also a list type and a nullable type such as `Server?` or `map[int]?`, is the error `RCL2301`, at the type.
 - The literal is a value of its type in every place, also where another type is expected. A literal that does not fit its place is the error `RCL2301`, at the type.
 - A dot and a bracket before the brace belong to the type: `types.Server {host: "a"}`, `Page[Server] {items: servers}`. No field read and no index follows the braces. Write parentheses: `(Server {host: "a"}).host`. Without them the dot or the bracket is the error `RCL1101`.
 - No word marks the literal, and the grammar knows no names of types. `x {a: 1}` is a typed record literal of a type `x`, and the check says whether such a type exists.
@@ -263,6 +267,8 @@ A typed record literal and a typed block of a record type build the same value:
 - `forward` gives the fields that the block does not give and that its source has (section 18.7).
 
 The defaults of the fields are applied when the value is built.
+
+A typed map literal and a typed block of the same map type build the same map: `map[int] {http: 80}` is `map[int]:` with the entry `http: 80` below it.
 
 ### Names that are no types here
 
@@ -470,14 +476,14 @@ The expected type passes down into an expression.
 | `x if c else y` | `x` and `y` get the expected type. `c` gets `bool` |
 | `x ?? y` | `y` gets the expected type, `x` its nullable form |
 | A list, in brackets or as a block | For an expected `list[E]`, every element gets `E`. For an expected `any`, every element gets `any` |
-| A block of fields | Section 11.2 |
+| A block of fields, braces | Section 11.2 |
 | `match` | The value of every case gets the expected type |
 | `collect` | `item` gets the element type of the expected list or map |
 | List comprehension | The projection gets the element type of the expected list |
 
 Nothing else passes it on. An operator does not, with two exceptions. A call gives its arguments the types of its contract (section 8.6).
 
-- For `a == b` and `a != b`, an operand whose own type is unknown, such as `[]` or `emptyMap()`, has the type of the other operand as its expected type. `servers == []` is valid. If both are unknown, the error is `RCL2307`, at the first.
+- For `a == b` and `a != b`, an operand whose own type is unknown, such as `[]` or `{}`, has the type of the other operand as its expected type. `servers == []` and `labels == {}` are valid. If both are unknown, the error is `RCL2307`, at the first.
 - For `x in c` and `x not in c`, the element type of a list `c` is the expected type of `x`, and the type of `x` is the expected type of the elements of a list that is written in brackets. An integer literal on the left of a `list[float]` is therefore a `float`.
 
 With an expected type, every part is checked against that type alone. The error of section 4.10 is reported at the innermost part that received an expected type and does not fit it. For a parameter of the type `list[int]` with the default `[80, "x"]`, the position is `"x"`.
@@ -500,6 +506,8 @@ For more than two parts the common type is formed from left to right: of the fir
 
 For `x ?? y`, the first type is the type of `x` without `?`.
 
+Empty braces `{}` have no type of their own (section 11.2), so among parts that must agree they give none. The common type of the other parts is their expected type: `labels ?? {}` and `[labels, {}]` are valid for a map `labels`.
+
 An `int` and a `float` have no common type. Integer literals are the exception, as in section 8.5. If the other parts have a common type that is `float` or `float?`, every part that is an integer literal is a `float`. The literal must itself be the element, the case value, the branch or the argument. Parentheses around it do not matter.
 
 | Expression | Type |
@@ -512,7 +520,7 @@ An `int` and a `float` have no common type. Integer literals are the exception, 
 | `[[1], [2.5]]` | None: `RCL2301` at `[2.5]` |
 | `[1, "a"]` | None: `RCL2301` at `"a"` |
 
-A type that is still unknown in the end is the error `RCL2307`. This holds for the empty list `[]` without an expected type, and for a call such as `emptyMap()` whose type parameter nothing determines. The position is the innermost expression whose own type is unknown: `[]` in `len([])` and in `first([])`, and `emptyMap` in `len(emptyMap())`.
+A type that is still unknown in the end is the error `RCL2307`. This holds for the empty list `[]` and for empty braces `{}` without an expected type, and for a call whose type parameter nothing determines. The position is the innermost expression whose own type is unknown: `[]` in `len([])` and in `first([])`, and the opening brace in `len({})`.
 
 ---
 
@@ -685,7 +693,8 @@ Check the default without an expected type (section 4.11). It must produce a pre
 
 - Without a default, write the type. Otherwise the error is `RCL1101` at the token after the name.
 - A written type supplies the expected type as usual. It can select a wider type, as in `param ratio: float = 1`, or a nullable one, as in `param proxy: string? = null`.
-- A default such as `null`, `[]` or `emptyMap()` alone leaves the type unknown. Report `RCL2307` at the unresolved expression (section 4.11) and suggest a type after the name, as in `param hosts: list[string] = []`. A list of only nulls also needs a type. With enough context, `[null, "web"]` has type `list[string?]`.
+- A default such as `null`, `[]` or `{}` alone leaves the type unknown. Report `RCL2307` at the unresolved expression (section 4.11) and suggest a type after the name, as in `param hosts: list[string] = []`. A list of only nulls also needs a type. With enough context, `[null, "web"]` has type `list[string?]`.
+- Braces with fields are an anonymous record, as a block is (section 11.2): `param limits = {connections: 100}` has a record type. A map needs its type: `param env: map[string] = {MODE: "test"}`, or `param env = map[string] {MODE: "test"}`.
 
 A parameter cannot be optional without a default: `param x?: string` is the error `RCL1101`, at the `?`. A record field can be optional (section 4.3).
 
@@ -1224,7 +1233,7 @@ A call is checked against the contract of the function in the steps below. The f
 
 In a pipeline the value on the left is the first positional argument. If it does not fit in step 8, the error is `RCL2302`, at the name of the function of the stage.
 
-If a function has several signatures, the checker takes the first one that fits, in the order of the contract. A signature fits when steps 3 to 6 pass for it, and every argument can have the type that the signature requires for some choice of its type parameters. `?` and presence are ignored in this test, and an empty list fits every list type. Steps 7 to 9 then run for that signature alone and report their errors as usual.
+If a function has several signatures, the checker takes the first one that fits, in the order of the contract. A signature fits when steps 3 to 6 pass for it, and every argument can have the type that the signature requires for some choice of its type parameters. `?` and presence are ignored in this test, an empty list fits every list type, and empty braces fit every map type and every record type. Steps 7 to 9 then run for that signature alone and report their errors as usual.
 
 If no signature fits, the error is `RCL2301` at the name of the function, or `RCL2302` for a pipeline stage.
 
@@ -1232,6 +1241,7 @@ If no signature fits, the error is `RCL2301` at the name of the function, or `RC
 |---|---|
 | `len(1)` | No signature fits: `RCL2301` at `len` |
 | `len([])` | The signature for a list fits. Its type parameter stays unknown: `RCL2307` at `[]` |
+| `len({})` | The signature for a map fits. Its type parameter stays unknown: `RCL2307` at `{` |
 | `len(note)` for a possibly missing string `note` | The signature for a string fits: `RCL2303` at `note` |
 | `max(1, "a")` | The signature for single values fits. Its arguments have no common type: `RCL2301` at `"a"` |
 
@@ -1732,7 +1742,7 @@ values:
 
 ## 11.2. Maps and records
 
-A block of fields usually has a key, a colon and a value on each line. A record field can also use the shorthand below.
+A block of fields usually has a key, a colon and a value on each line. A record field can also use the shorthand below. Braces hold the same fields as an expression, on one line or over several: `{name: "web01", port: 80}`.
 
 ```rcl
 param stage: string
@@ -1753,23 +1763,39 @@ exec "make install":
 
 `server` has no expected type, so its block is a record with the fields `name` and `max-connections`. `env` of `exec` has the type `map[string]`, so its block is a map. Its keys are the literal strings `PREFIX` and `PATH`, and two strings with insertions.
 
-The expected type decides what the block is.
+A block of fields and braces mean the same in every place. The expected type decides what they are.
 
-| Expected type | The block is | Rules |
+| Expected type | The block or the braces are | Rules |
 |---|---|---|
-| A record type | A record of that type | The rules of section 4.4. A required field that is not given is `RCL2203`, at the first key of the block |
-| `map[E]` | A map | Every value has the expected type `E` |
+| A record type | A record of that type | The rules of section 4.4. A required field that is not given is `RCL2203`, at the first key, or at the opening brace of `{}` |
+| `map[E]` | A map | Every value has the expected type `E`. `{}` is the empty map |
 | `T?` | As for `T` | |
-| `any` | An anonymous record that is assigned to `any` | It becomes a map ([values.md](values.md), section 11.2) |
-| None | An anonymous record | The fields have the types of their values, in the order of the source. A possibly missing value makes its field optional |
-| Another type | | `RCL2301`, at the first key of the block |
+| `any` | An anonymous record that is assigned to `any` | Every value has the expected type `any`. The record becomes a map ([values.md](values.md), section 11.2), and `{}` an empty map |
+| None | An anonymous record | The fields have the types of their values, in the order of the source. A possibly missing value makes its field optional. `{}` alone has no type (see "Empty braces" below) |
+| Another type | | `RCL2301`, at the first key of the block, or at the opening brace |
+
+Braces after a type have that type in every place, whatever is expected there (section 4.4): `map[int] {http: 80}` is a map also where nothing is expected.
+
+The check decides this once, where the block or the braces stand, and no later use changes it. Without an expected type and without a written type they are an anonymous record, and a record is not assignable to a map (section 4.10):
+
+```rcl
+values:
+    settings: {MODE: "test"}
+    variables: map[string] {MODE: "test"}
+
+exec "make", env: {MODE: "test"}
+exec "make", env: variables
+```
+
+`settings` is a record with the field `MODE`, and `variables` is a map. `exec "make", env: settings` is the error `RCL2301`, at `settings`.
 
 A key of a map is a string:
 
 - A bare identifier supplies its spelling as a literal string. `PATH: "/bin"` uses the key `PATH` even if a parameter named `PATH` exists. A dotted key such as `web.http` supplies a literal key at each level (section 39.4).
 - A key in single quotes is a literal string. A key in double quotes can insert values: `"APP_$stage"`, `"$(upper(stage))"` or `"$(server.name)"`. Write `"$name"` to use a binding as a key. The value in the insertion follows the usual conversion rules. `'$name'` and `"$$name"` spell a literal dollar sign. A dot produced by an insertion never splits a key.
-- A key cannot be a parenthesized expression, `$name` or `[name]`. A record key cannot contain an insertion (section 33.15). A braced record cannot initialize a map.
-- An inserted value must be present and public, because keys show in events. A missing value is `RCL2303` (section 5.7); a sensitive value is `RCL2401` (section 24), at the inserted expression.
+- A key cannot be a parenthesized expression, `$name` or `[name]`. A record key cannot contain an insertion (section 33.15).
+- Between braces the keys of a map have the same forms and the same rules: `{PATH: "/usr/bin", "APP_$stage": "1"}`. A dotted key stands in a block only.
+- An inserted value must be present and public, because keys show in events. A missing value is `RCL2303` (section 5.7). A value that is not public, also one that `expose` marks, is `RCL2401` (section 24.4), at the inserted expression.
 - For each entry, evaluate the key and then the value, in source order. A bare key needs no variable read. Build the map after evaluating its entries.
 - Normalize bare, single-quoted and double-quoted static keys before duplicate checking. `key` and `"key"` are the same constant key; report `RCL2204` at the second. Keys that become equal only when the scenario runs give `RCL4007` at the second key. No entry replaces another.
 
@@ -1777,7 +1803,7 @@ A key of a record, of a typed record and of an anonymous record is the name of a
 
 - A key is an identifier, or a string literal in double or in single quotes for a name that is no identifier, such as `"max-connections"`. An identifier and a string literal with the same text are the same name: `port` and `"port"`.
 - Such a string literal inserts no value: `$name` and `$(…)` in the key are the error `RCL1204`, at the opening quote. `$$` is a dollar sign, as in every quoted string.
-- The check reports `RCL1204` for an interpolated record key, because only the expected type says whether a block is a map (section 33.15). The syntax rejects a parenthesized key in every block.
+- The check reports `RCL1204` for an interpolated record key, because only the expected type says whether a block or braces are a map (section 33.15). The syntax rejects a parenthesized key in every block and between braces.
 - A key that occurs twice in one block is the error `RCL2204`, at the second key.
 - The values are evaluated in the order of the source.
 
@@ -1796,7 +1822,7 @@ output:
     tls: port == 443
 ```
 
-Braces make a record expression. The output above can also be written as follows.
+Braces hold the fields as an expression. The output above can also be written as follows.
 
 ```rcl
 param name: string
@@ -1806,9 +1832,31 @@ output: {name, port, tls: port == 443}
 
 - A shorthand field `name` means `name: name` at the position of that name. Apply the same name resolution, field order, duplicate, optional, null, default and unknown-field rules. For example, an unbound name is `RCL2001` at the name. A field in quotes always needs a value.
 - Shorthand is available in an indented record block, including a typed block of a record type, and between braces, also after a type. A line of fields has no shorthand. An unbraced name on the same line as the head is still an ordinary value. Thus `output: name` returns the value, and `output: {name}` returns a record. The same distinction applies after a list dash.
-- A record literal can stand anywhere an expression can stand. On one line a comma separates two fields, and a final comma is optional. Over several lines a line break separates them (see below). Each explicit value is an expression. The keys follow the rules for record keys above. Only a block admits a dotted key or a `forward` directive.
-- With an expected record type, check the literal as a record of that type. Use the first key for a missing required field, or the opening brace for `{}`. Without an expected type, infer an anonymous record in source order. The empty literal has no fields. The rules for `T?` and `any` are the same as for a record block. Braces after a type are a typed record literal, which has its type with every expected type (section 4.4).
-- A map still needs a block of key and value pairs. A braced literal in place of a map gives `RCL2301` at the opening brace. A shorthand field in a map block gives `RCL2301` at its name. Shorthand never declares a binding in `values`, an operation property or a field of a type.
+- Braces can stand anywhere an expression can stand. On one line a comma separates two fields, and a final comma is optional. Over several lines a line break separates them (see below). Each explicit value is an expression. The keys follow the rules above for the keys of a map or of a record, by what the braces are. Only a block admits a dotted key or a `forward` directive.
+- The expected type decides what the braces are, by the table above, as it does for a block. Braces after a type are a typed record literal or a typed map literal, which has its type with every expected type (section 4.4).
+- A map has no shorthand. A shorthand field in a map, in a block or between braces, gives `RCL2301` at its name. Shorthand never declares a binding in `values`, an operation property or a field of a type.
+
+### Empty braces
+
+A block has at least one field. So the record without given fields and the empty map are written with braces: `{}`.
+
+| Place | `{}` is |
+|---|---|
+| After a type | A value of that type: `Limits {}`, `map[int] {}` (section 4.4) |
+| A record type is expected | A record of that type. Its fields take their defaults, and a required field is `RCL2203`, at the opening brace |
+| `map[E]` is expected | The empty map |
+| `any` is expected | An empty map |
+| Nothing is expected | See below |
+
+Without an expected type, `{}` does not say whether it is a map or a record. It has no type of its own, as the empty list `[]` has none (section 4.11), and its place gives it one:
+
+- The other operand of `==` and `!=`: `labels == {}`.
+- The other parts, where parts must agree: `labels ?? {}`, `[labels, {}]`, `labels if known else {}`.
+- The other arguments that determine a type parameter of a call: `merge(labels, {})`.
+
+That type is then its expected type, and the table says what `{}` is. Where nothing gives a type, `{}` is the error `RCL2307`, at the opening brace: `param labels = {}`, a binding `labels: {}` of `values`, and `len({})`. The author writes the type: `param labels: map[string] = {}`, or `map[string] {}`.
+
+Braces with at least one field never wait for a type in this way: without an expected type they are an anonymous record.
 
 ### Braces on several lines
 
@@ -1827,7 +1875,7 @@ values:
     }
 ```
 
-Between braces a line break ends a field, as a comma does (section 33.14, rule 5). The rule is the same for a record literal with a type and without one.
+Between braces a line break ends a field, as a comma does (section 33.14, rule 5). The rule is the same for braces with a type and without one, and for a record and a map.
 
 - The value of a field starts on the line of its key. A key with its value on the next line is the error `RCL1101`, at the end of the line of the key.
 - A line break ends no field inside parentheses and square brackets, where line breaks have no meaning (section 3.5): a list, a call and an expression in parentheses go on over lines. Braces inside braces follow this rule on their own.
@@ -1835,19 +1883,17 @@ Between braces a line break ends a field, as a comma does (section 33.14, rule 5
 - A line that starts with an operator does not go on with the line before it. It is the error `RCL1101`: at the operator, or at the end of the line before it where the expression there is not complete, as before `else`. A stage of a pipeline does not start a line between braces either: rule 11 of section 33.14 joins such a line only outside brackets. Write the operator at the end of the line, or parentheses around the expression.
 - A line break after the opening brace and after a comma separates nothing, and a line break before the closing brace ends the last field. So the fields can also end with commas, and a source with commas and line breaks stays valid. The canonical text over several lines has no commas ([format.md](format.md), section 6).
 - A comment and an empty line between two fields separate nothing more.
-- Only expressions stand between braces. A block of elements with dashes, a block of fields below a key and a block literal are the error `RCL1101` there. A record with such a field is written as a block, or as a typed block (section 4.4).
+- Only expressions stand between braces. A block of elements with dashes, a block of fields below a key and a block literal are the error `RCL1101` there. A record or a map with such a value is written as a block, or as a typed block (section 4.4).
 - On one line two fields need their comma: `{name: "a" port: 80}` is the error `RCL1101`, at the second key.
 - Square brackets and parentheses keep their commas. A line break separates nothing there, because an element can start with `-`, `(` or `[`, which would also go on with the element before it.
 
 For every block of fields:
 
 - A map has no order of its own: its entries are traversed in the order of their keys ([values.md](values.md), section 8.2).
-- A block of fields can also stand on the line of its key: `env: "PREFIX": "/opt/app", "JOBS": "4"` (section 39.3). It cannot stand on the line of the head of an invocation.
+- A block of fields can also stand on the line of its key: `env: "PREFIX": "/opt/app", "JOBS": "4"` (section 39.3). It cannot stand on the line of the head of an invocation. Braces can: `exec "make", env: {PREFIX: "/opt/app"}`.
 - A key `a.b` is the key `a` with a block of fields that holds the key `b` (section 39.4). In a map, both segments are literal strings.
 
 The values of a map have one type. The fields of a record can have different types.
-
-A block has at least one field, so an empty map has no literal. It is the call `emptyMap()`. Its value type comes from the expected type, as in `param ports: map[int] = emptyMap()`, or it is written: `emptyMap[int]()`.
 
 ## 11.3. Lists of records
 
@@ -2116,6 +2162,12 @@ exec ["deploy", "--all"]:
     env:
         "APP_ENV": environment
         "LOG_LEVEL": "info"
+```
+
+On the line of the head the map is written with braces (section 11.2):
+
+```rcl
+exec "make", env: {MODE: "test"}
 ```
 
 ## 12.8. Titles
@@ -4881,7 +4933,7 @@ The syntax stage checks these constraints after the grammar.
 
 A word that the grammar reads as a structural property never falls back to the name of an argument.
 
-A key of a block of fields can be a string literal with insertions. The check decides if the block accepts such a key, because only the expected type says whether the block is a map (section 11.2). An interpolated key of a record is therefore `RCL1204` of the check. Parenthesized expression keys are syntax errors in every block.
+A key of a block of fields and a key between braces can be a string literal with insertions. The check decides if the block or the braces accept such a key, because only the expected type says whether they are a map (section 11.2). An interpolated key of a record is therefore `RCL1204` of the check. Parenthesized expression keys are syntax errors in every block and between braces.
 
 ---
 
@@ -4938,7 +4990,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 - A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive`, `output` without a type, or a dotted key (section 39.4). The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
 - `forward` is written only in a block (section 18.5), so it has one form. On the line, `forward` is the name of an argument and needs a colon: in `deploy, forward params` the error is `RCL1101`, at `params`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
-- An argument whose value is a block of fields, such as `env`, cannot stand on the line, and neither can a block literal or a property whose value is a block, such as `policy`. An invocation with one is written as a block, or with a dotted key: `policy.allowFail: true`.
+- A block of fields cannot stand on the line, and neither can a block literal. An argument that is a map or a record is written with braces there, `env: {MODE: "test"}`, or with a dotted key, `env.MODE: "test"`. A property whose value is a block and no expression, such as `policy`, takes a dotted key: `policy.allowFail: true`. Otherwise the invocation is written as a block.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
 - A typed record on one line has braces: `web: Server {host: "a", port: 80}` (section 4.4). The fields of a typed block do not stand on the line of its type: `web: Server: 80` is a block of fields on the line of the key `web`, with the field `Server`.
 

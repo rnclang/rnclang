@@ -246,6 +246,12 @@
   "inferred-params.yaml:a required grouped parameter needs an annotation": {
     "stage": "grammar"
   },
+  "map-braces.yaml:no dotted key between braces": {
+    "stage": "grammar"
+  },
+  "map-braces.yaml:no parenthesized key between braces after a map type": {
+    "stage": "grammar"
+  },
   "map-key-literals.yaml:parenthesized expression cannot be a map key": {
     "stage": "grammar"
   },

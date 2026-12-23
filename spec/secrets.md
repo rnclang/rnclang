@@ -103,7 +103,7 @@ A sink is a place that receives a value and can make it visible. Each sink has a
 | An argument of a module invocation, also the words of a command line for a parameter with the marker `command` (language.md, section 6.7) | Public |
 | A secret of a module, bound with `using` | Protected |
 | `title`; every policy; `concurrency`; `maxFailures` | Public |
-| The keys of a map or of a block | Public |
+| The keys of a map, of a block and of braces | Public |
 | `output` and `outputs` of the entry scenario, which a tool and a program print | Public |
 
 | Class | Accepts |
@@ -126,7 +126,7 @@ A value in a sink that does not accept its level is the error `RCL2401`.
 | Value | Position |
 |---|---|
 | An expression | The expression that the sink receives |
-| A list that is written in brackets or as a block, a block of fields | The first element or entry that the sink does not accept |
+| A list that is written in brackets or as a block, a block of fields, braces | The first element or entry that the sink does not accept |
 | A command line, a script | The expression of the first insertion that the sink does not accept |
 
 ```rcl
@@ -141,7 +141,7 @@ exec ["tool", "--token", expose(token)]
 
 The first operation has the error at the string, the second at the third element of the list. The third operation is valid.
 
-A list or a block that is written in place is judged part by part. A name is judged as a whole:
+A list, a block or braces that are written in place are judged part by part. A name is judged as a whole:
 
 ```rcl
 secret token: string
@@ -198,7 +198,7 @@ An engine never shows the value of an expression that is not public. In events, 
 
 | Where | Rule |
 |---|---|
-| The arguments of an operation in an event | A value that is not public is redacted. A list or a block that is written in place is redacted part by part; the keys of a map stay |
+| The arguments of an operation in an event | A value that is not public is redacted. A list, a block or braces that are written in place are redacted part by part; the keys of a map stay |
 | A command line | It is the list of its words. A word with an insertion that is not public is redacted as a whole word. If the line also inserts a list, the number of its words is known only during the run, and an engine may redact the whole list instead |
 | A script | Its text is shown: it holds no value. A variable whose insertion is not public is redacted, like every such entry of `env`. If the `env` of the invocation is redacted as a whole, so is the `env` with the variables |
 | The pieces of the output of a process | None are reported for a stream whose result field is sensitive |

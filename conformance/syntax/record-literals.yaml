@@ -41,17 +41,29 @@ cases:
       output:{name,port:servicePort,details:{region,tags:["a","b"]},}
     formatted: |
       output: {name, port: servicePort, details: {region, tags: ["a", "b"]}}
-  - name: a record on several lines keeps its comments and loses its commas
+  - name: braces on several lines after output become a block and keep their comments
     source: |
       output: {
         name, # required
         port:servicePort
       }
     formatted: |
-      output: {
+      output:
           name    # required
           port: servicePort
-      }
+  - name: braces on several lines after a dash keep their comments and lose their commas
+    source: |
+      output:
+        - {
+          name, # required
+          port:servicePort
+        }
+    formatted: |
+      output:
+          - {
+              name    # required
+              port: servicePort
+          }
   - name: a list record starting with shorthand keeps the dash separate
     source: |
       output:

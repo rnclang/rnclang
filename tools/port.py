@@ -348,9 +348,10 @@ def edit_diagnostics(text, read):
         text,
         "    the innermost expression whose own type is unknown: the empty list, or\n"
         "    the name of the function whose type parameter nothing determines\n",
-        "    the innermost unresolved expression, such as an empty list, a null\n"
-        "    default or the name of a function with an unknown type argument.\n"
-        "    For a cycle of inferred types, the first parameter name in the cycle\n",
+        "    the innermost unresolved expression, such as an empty list, empty\n"
+        "    braces, a null default or the name of a function with an unknown type\n"
+        "    argument. For a cycle of inferred types, the first parameter name in\n"
+        "    the cycle\n",
     )
     # A prefix line without its owner has no name and no word (language.md,
     # section 3.6). A block that the build target leaves empty has no part
@@ -526,8 +527,9 @@ def edit_diagnostics(text, read):
         "    after \"returns\"\n",
         "    template with a text whose declared result is not a string, the type\n"
         "    after \"returns\"; for a marker of a parameter of another type, the\n"
-        "    marker; for a typed record literal of a type that is no record, and\n"
-        "    for a typed block of a type that its block does not fit, the type\n",
+        "    marker; for braces after a type that is neither a record type nor a\n"
+        "    map type, and for a typed block of a type that its block does not fit,\n"
+        "    the type\n",
     )
     # A value with its type is a typed record (language.md, section 4.4).
     text = replace(
@@ -2499,7 +2501,9 @@ def edit_check_accepted(text, read):
     # output is an anonymous record, and a possibly missing value makes its
     # field optional (language.md, section 11.2), which is what outputs means
     # in GDX (gdx.md, section 16.6). The case keeps its result.
-    return replace(text, "      outputs:\n          d: t.d\n", "      output:\n          d: t.d\n")
+    text = replace(text, "      outputs:\n          d: t.d\n", "      output:\n          d: t.d\n")
+    # The empty map is written with braces (language.md, section 11.2).
+    return replace(text, "          b: emptyMap[string]()\n", "          b: map[string] {}\n")
 
 
 # A key of a map is a string in quotes; a name without quotes is a name of
@@ -2529,6 +2533,19 @@ def edit_check_errors(text, read):
     text = drop_cases(text, {"field read on a map"})
     for old, new in MAP_KEYS_CHECK_ERRORS:
         text = replace(text, old, new)
+    # Empty braces have no type of their own, as the empty list has none
+    # (language.md, section 11.2).
+    text = replace(
+        text,
+        "  - name: emptyMap without a type\n"
+        "    source: |\n"
+        "      values:\n"
+        "          m: emptyMap()\n",
+        "  - name: empty braces without a type\n"
+        "    source: |\n"
+        "      values:\n"
+        "          m: {}\n",
+    )
     return text
 
 
@@ -3214,6 +3231,24 @@ def edit_secrets(text, read):
     # 2. The record run is public (language.md, section 6.4).
     text = replace(text, "| The name of a parameter; `args`, `params`; a static resource | Public |",
                    "| The name of a parameter; `args`, `params`, `run`; a static resource | Public |")
+
+    # 4, 5 and 7. Braces mean what a block of fields means (language.md,
+    # section 11.2; rnclang/rnclang#290): they are judged and redacted part
+    # by part, and the keys of a map between them are a public sink.
+    text = replace(text, "| The keys of a map or of a block | Public |",
+                   "| The keys of a map, of a block and of braces | Public |")
+    text = replace(text, "| A list that is written in brackets or as a block, a block of fields | "
+                   "The first element or entry that the sink does not accept |",
+                   "| A list that is written in brackets or as a block, a block of fields, braces | "
+                   "The first element or entry that the sink does not accept |")
+    text = replace(text, "A list or a block that is written in place is judged part by part. "
+                   "A name is judged as a whole:",
+                   "A list, a block or braces that are written in place are judged part by part. "
+                   "A name is judged as a whole:")
+    text = replace(text, "A list or a block that is written in place is redacted part by part; "
+                   "the keys of a map stay |",
+                   "A list, a block or braces that are written in place are redacted part by part; "
+                   "the keys of a map stay |")
 
     # 3. The output of a process that got a value that is not public.
     text = replace(text, "if the contract gives it the level of an argument whose value is not public "
@@ -3925,6 +3960,18 @@ def edit_functions(text, read):
         "        variadic: true\n"
         "    returns: list[T]\n",
     )
+    # The empty map is written with braces: {} where a map is expected, and
+    # map[T] {} (language.md, section 11.2; rnclang/rnclang#290).
+    text = replace(
+        text,
+        "  emptyMap:\n"
+        "    typeParameters:\n"
+        "      - name: T\n"
+        "    arguments: []\n"
+        "    returns: map[T]\n"
+        "\n",
+        "",
+    )
     secrets = ("  # -------------------------------------------------------------------------\n"
                "  # Secrets (gdx.md, section 24.4)\n")
     return replace(text, secrets, ENCODING_FUNCTIONS + secrets)
@@ -4028,6 +4075,29 @@ MAP_KEYS_COLLECTIONS = [
      "              other: \"y\"\n",
      "          values: map[string]\n"
      "              \"other\": \"y\"\n", 1),
+]
+# The empty map is written with braces: {} where its place gives a type, and
+# map[T] {} (language.md, section 11.2; rnclang/rnclang#290).
+EMPTY_MAP_COLLECTIONS = [
+    ('          merge: merge(m, pick(m, ["a", "x"]), emptyMap())\n',
+     '          merge: merge(m, pick(m, ["a", "x"]), {})\n', 1),
+    ("          maps: [emptyMap(), merge(emptyMap[int](), emptyMap())]\n",
+     "          maps: [{}, merge(map[int] {}, {})]\n", 1),
+]
+EMPTY_MAP_OPERATORS = [
+    ("      param b: map[int] = emptyMap()\n"
+     "\n"
+     "      output: [a == [], [] == a, a != [], b == emptyMap()]\n",
+     "      param b: map[int] = {}\n"
+     "\n"
+     "      output: [a == [], [] == a, a != [], b == {}]\n", 1),
+]
+EMPTY_MAP_TEXT = [
+    ("          map: convert[map[string]](merge(emptyMap[int](), emptyMap()))\n",
+     "          map: convert[map[string]](merge(map[int] {}, {}))\n", 1),
+]
+EMPTY_MAP_DOCUMENTS = [
+    ("json(emptyMap[int](), indent: 1)", "json(map[int] {}, indent: 1)", 1),
 ]
 MAP_KEYS_DOCUMENTS = [
     ("              labels:\n"
@@ -5233,17 +5303,17 @@ MOVES = [
     ("spec/secrets.md", "spec/secrets.md", edit_secrets),
     ("spec/dry-run.md", "spec/dry-run.md", edit_dry_run),
     ("spec/conformance/evaluate/collections.yaml", "conformance/evaluate/collections.yaml",
-     edit_evaluate(outputs=11, edits=MAP_KEYS_COLLECTIONS)),
+     edit_evaluate(outputs=11, edits=MAP_KEYS_COLLECTIONS + EMPTY_MAP_COLLECTIONS)),
     ("spec/conformance/evaluate/documents.yaml", "conformance/evaluate/documents.yaml",
-     edit_evaluate(edits=MAP_KEYS_DOCUMENTS)),
+     edit_evaluate(edits=MAP_KEYS_DOCUMENTS + EMPTY_MAP_DOCUMENTS)),
     ("spec/conformance/evaluate/operators.yaml", "conformance/evaluate/operators.yaml",
-     edit_evaluate()),
+     edit_evaluate(edits=EMPTY_MAP_OPERATORS)),
     ("spec/conformance/evaluate/regex.yaml", "conformance/evaluate/regex.yaml",
      edit_evaluate()),
     ("spec/conformance/evaluate/templates.yaml", "conformance/evaluate/templates.yaml",
      edit_evaluate()),
     ("spec/conformance/evaluate/text.yaml", "conformance/evaluate/text.yaml",
-     edit_evaluate(outputs=3)),
+     edit_evaluate(outputs=3, edits=EMPTY_MAP_TEXT)),
     ("spec/conformance/run/execution.yaml", "conformance/run/execution.yaml", edit_cases("run/execution.yaml")),
     ("spec/conformance/run/processes.yaml", "conformance/run/commands.yaml", edit_cases("run/processes.yaml")),
     ("spec/conformance/run/handlers.yaml", "conformance/run/handlers.yaml", edit_cases("run/handlers.yaml")),

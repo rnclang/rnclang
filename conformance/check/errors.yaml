@@ -79,10 +79,10 @@ cases:
       values:
           n: len([])
     error: {code: RCL2307, at: "2:12"}
-  - name: emptyMap without a type
+  - name: empty braces without a type
     source: |
       values:
-          m: emptyMap()
+          m: {}
     error: {code: RCL2307, at: "2:8"}
   - name: explicit type argument missing
     source: |

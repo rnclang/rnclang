@@ -26,7 +26,7 @@ cases:
       param scaled = ratio * 0.5
       param proxy: string? = null
       param ports: list[int] = []
-      param names: map[string] = emptyMap()
+      param names: map[string] = {}
       param copy = proxy
       output: string? = copy
     ok: true
@@ -58,10 +58,10 @@ cases:
     source: |
       param hosts = []
     error: {code: RCL2307, at: "1:15"}
-  - name: an empty default map needs a value type
+  - name: empty default braces need a type
     source: |
       params:
-          hosts = emptyMap()
+          hosts = {}
     error: {code: RCL2307, at: "2:13"}
   - name: an empty template list is ambiguous even at a typed call
     source: |

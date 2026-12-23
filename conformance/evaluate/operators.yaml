@@ -240,9 +240,9 @@ cases:
   - name: empty lists in comparisons
     source: |
       param a: list[string] = []
-      param b: map[int] = emptyMap()
+      param b: map[int] = {}
 
-      output: [a == [], [] == a, a != [], b == emptyMap()]
+      output: [a == [], [] == a, a != [], b == {}]
     output: [true, true, false, true]
   - name: integer literals next to "in"
     source: |

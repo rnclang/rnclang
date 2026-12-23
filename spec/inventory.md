@@ -24,7 +24,7 @@ type Host:
     port: int = 22
     user?: string
     groups: list[string] = []
-    vars: map[any] = emptyMap()
+    vars: map[any] = {}
 
 type Inventory:
     hosts: list[Host]

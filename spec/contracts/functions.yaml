@@ -420,12 +420,6 @@ functions:
         type: list[string]
     returns: map[T]
 
-  emptyMap:
-    typeParameters:
-      - name: T
-    arguments: []
-    returns: map[T]
-
   # -------------------------------------------------------------------------
   # Ordering (values.md, section 8.5)
 

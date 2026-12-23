@@ -1,0 +1,262 @@
+# Braces and maps (language.md, sections 4.4, 4.11 and 11.2). Braces mean what
+# a block of fields means: with an expected map type they hold the entries of
+# a map, and after a type that is written map[E] they are a typed map literal.
+# Empty braces without an expected type have no type of their own.
+cases:
+  # Braces where a map is expected
+  - name: braces are a map on the line of a head
+    source: |
+      exec "make", env: {MODE: "test"}
+    ok: true
+  - name: braces are a map in the block of an invocation
+    source: |
+      exec "make":
+          env: {MODE: "test", "JOBS": "4"}
+    ok: true
+  - name: keys of a map between braces in every form
+    source: |
+      param stage: string
+      param port: int
+
+      exec "a", env: {"PREFIX": "/opt/app", 'JOBS': "4", "APP_$stage": "1", port: "1", "$(stage)_DIR": "x"}
+    ok: true
+  - name: braces are the default of a map parameter
+    source: |
+      param env: map[string] = {MODE: "test"}
+      param labels: map[string] = {}
+
+      exec "make", env: env
+
+      output: labels
+    ok: true
+  - name: braces are a map in a map, in a list and in a conditional
+    source: |
+      param fast: bool
+      param nested: map[map[int]] = {web: {http: 80}, db: {}}
+      param all: list[map[string]] = [{tier: "web"}, {}]
+
+      output: map[string] = {mode: "fast"} if fast else {}
+    ok: true
+  - name: braces are a map in defaults
+    source: |
+      defaults for exec: env: {LANG: "C"}
+
+      exec "make"
+    ok: true
+  - name: braces for map[any] and for any
+    source: |
+      param vars: map[any] = {name: "web", port: 80, tags: ["a", 1], limits: {max: 1}, none: {}}
+
+      output: any = {name: "web", nested: {}, list: []}
+    ok: true
+
+  # Braces after a map type
+  - name: a typed map literal
+    source: |
+      values:
+          ports: map[int] {http: 80, https: 443}
+          none: map[string] {}
+          nested: map[list[int]] {web: [80, 443]}
+
+      exec "make", env: map[string] {MODE: "test"}
+
+      output: [ports, map[int] {ssh: 22}]
+    ok: true
+  - name: a typed map literal has its type where nothing is expected
+    source: |
+      param env = map[string] {MODE: "test"}
+
+      values:
+          variables: map[string] {MODE: "test"}
+
+      exec "make", env: env
+      exec "make", env: variables
+    ok: true
+  - name: a typed map literal and a typed block of a map have one type
+    source: |
+      values:
+          block: map[int]:
+              http: 80
+          braces: map[int] {http: 80}
+
+      output: bool = block == braces
+    ok: true
+
+  # Empty braces
+  - name: empty braces take the type of the other operand
+    source: |
+      param labels: map[string]
+
+      output: [labels == {}, {} != labels]
+    ok: true
+  - name: empty braces take the common type of the other parts
+    source: |
+      param labels: map[string]
+      param more: map[string]? = null
+      param known: bool
+
+      values:
+          first: more ?? {}
+          second: [labels, {}]
+          third: labels if known else {}
+          fourth: merge(labels, {})
+
+      output: [first, third, fourth, second[1]]
+    ok: true
+  - name: empty braces are a record where a record type is expected
+    source: |
+      type Limits:
+          connections: int = 100
+
+      param limits: Limits? = null
+
+      values:
+          current: limits ?? {}
+
+      output: int = current.connections
+    ok: true
+
+  # Braces without an expected type
+  - name: braces without an expected type are an anonymous record
+    source: |
+      param settings = {MODE: "test"}
+
+      values:
+          copy: {MODE: settings.MODE}
+
+      output: string = copy.MODE
+    ok: true
+  - name: the data of a template without a type is a record
+    source: |
+      template settings:
+          data: {MODE: "test"}
+
+      output: string = render(settings).MODE
+    ok: true
+
+  # Errors
+  - name: an anonymous record is not assignable to a map
+    source: |
+      values:
+          settings: {MODE: "test"}
+
+      exec "make", env: settings
+    error: {code: RCL2301, at: "4:19"}
+  - name: a parameter with a default of braces has a record type
+    source: |
+      param env = {MODE: "test"}
+
+      exec "make", env: env
+    error: {code: RCL2301, at: "3:19"}
+  - name: a shorthand field between braces that are a map
+    source: |
+      param key = "name"
+
+      output: map[string] = {key}
+    error: {code: RCL2301, at: "3:24"}
+  - name: a shorthand field in a typed map literal
+    source: |
+      param key = "name"
+
+      output: map[string] {key}
+    error: {code: RCL2301, at: "3:22"}
+  - name: a value of another type between braces that are a map
+    source: |
+      exec "make", env: {MODE: 1}
+    error: {code: RCL2301, at: "1:26"}
+  - name: a value of another type in a typed map literal
+    source: |
+      output: map[int] {http: "80"}
+    error: {code: RCL2301, at: "1:25"}
+  - name: a typed map literal of a nullable type
+    source: |
+      output: map[int]? {http: 80}
+    error: {code: RCL2301, at: "1:9"}
+  - name: a typed map literal that does not fit its place
+    source: |
+      exec "make", env: map[int] {JOBS: 4}
+    error: {code: RCL2301, at: "1:19"}
+  - name: braces where another type is expected
+    source: |
+      param count: int = {a: 1}
+    error: {code: RCL2301, at: "1:20"}
+  - name: an insertion in a key of braces that are a record
+    source: |
+      param stage: string
+
+      values:
+          server: {"name_$stage": "web01"}
+    error: {code: RCL1204, at: "4:14"}
+  - name: an insertion in a key of braces for any
+    source: |
+      param stage: string
+
+      output: any = {"name_$stage": "web01"}
+    error: {code: RCL1204, at: "3:16"}
+  - name: a secret in a key between braces
+    source: |
+      secret token: string
+
+      exec "a", env: {"$token": "1"}
+    error: {code: RCL2401, at: "3:19"}
+  - name: a marked value in a key between braces
+    source: |
+      secret token: string
+
+      exec "a", env: {"$(expose(token))": "1"}
+    error: {code: RCL2401, at: "3:20"}
+  - name: a marked value in a key of a block
+    source: |
+      secret token: string
+
+      exec "a":
+          env: "$(expose(token))": "1"
+    error: {code: RCL2401, at: "4:13"}
+  - name: a key between braces that can be missing
+    source: |
+      param labels: map[string]
+
+      values:
+          region: labels["region"]
+
+      exec "a", env: {"$region": "1"}
+    error: {code: RCL2303, at: "6:19"}
+  - name: two equal keys between braces that are a map
+    source: |
+      exec "a", env: {A: "1", "A": "2"}
+    error: {code: RCL2204, at: "1:25"}
+  - name: empty braces as a default need a type
+    source: |
+      param labels = {}
+    error: {code: RCL2307, at: "1:16"}
+  - name: empty braces as an argument that determines no type
+    source: |
+      output: len({})
+    error: {code: RCL2307, at: "1:13"}
+  - name: empty braces on both sides of a comparison
+    source: |
+      output: {} == {}
+    error: {code: RCL2307, at: "1:9"}
+  - name: empty braces in a record without an expected type
+    source: |
+      values:
+          server: {name: "web01", labels: {}}
+    error: {code: RCL2307, at: "2:37"}
+  - name: the data of a template without a type cannot be empty braces
+    source: |
+      template settings:
+          data: {}
+    error: {code: RCL2307, at: "2:11"}
+  - name: empty braces need the required fields of an expected record
+    source: |
+      type Server:
+          host: string
+
+      param server: Server? = null
+
+      output: Server = server ?? {}
+    error: {code: RCL2203, at: "6:28"}
+  - name: emptyMap is no function
+    source: |
+      output: map[int] = emptyMap()
+    error: {code: RCL2003, at: "1:20"}

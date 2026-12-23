@@ -47,7 +47,7 @@ cases:
           len: len(m)
           keys: keys(m)
           values: values(m)
-          merge: merge(m, pick(m, ["a", "x"]), emptyMap())
+          merge: merge(m, pick(m, ["a", "x"]), {})
           pick: pick(m, ["a", "x"])
           omit: omit(m, ["a", "x"])
           at: at(m, "a") ?? 0
@@ -517,7 +517,7 @@ cases:
       output:
           nullable: [1, null, 2]
           nested: [[], [1.5], []]
-          maps: [emptyMap(), merge(emptyMap[int](), emptyMap())]
+          maps: [{}, merge(map[int] {}, {})]
           cond: 1 if flag else 2.5
           record: p
           default: 1 ?? ratio

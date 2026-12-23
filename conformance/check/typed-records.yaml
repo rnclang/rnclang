@@ -170,10 +170,6 @@ cases:
     source: |
       output: string {}
     error: {code: RCL2301, at: "1:9"}
-  - name: braces after a map type
-    source: |
-      output: map[int] {http: 80}
-    error: {code: RCL2301, at: "1:9"}
   - name: a typed record literal of a nullable type
     source: |
       type Server:
