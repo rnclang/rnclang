@@ -393,7 +393,7 @@ The order of steps 3 to 6 is a security rule. A new file gets its group from the
 
 *Proxy.*
 
-- For an `https` address: `https_proxy`, `HTTPS_PROXY`, `all_proxy`, `ALL_PROXY`, the first that is set. For an `http` address: `http_proxy` in lower case only, then the two `all_proxy` names. `no_proxy` or `NO_PROXY` lists what goes direct: `*`, names with their subdomains, addresses, and blocks in CIDR form, each with an optional port.
+- For an `https` address: `https_proxy`, `HTTPS_PROXY`, `all_proxy`, `ALL_PROXY`, the first that is set. For an `http` address: `http_proxy` in lower case only, then the two `all_proxy` names. `no_proxy` or `NO_PROXY` lists what goes direct: `*`, names with their subdomains, addresses, and blocks in CIDR form, each with an optional port. `localhost` and the loopback addresses always go direct.
 - The proxy is reached through `connect`, so it is the proxy as the machine of the session sees it. For `https` the client asks the proxy for a tunnel with `CONNECT`.
 - A user name and a password in the address of the proxy are sent as Basic authentication. They are never shown.
 - A proxy with another scheme than `http` fails the operation with `RCL5501`. It is not passed over in silence. Proxies over TLS and SOCKS can follow.
@@ -401,8 +401,8 @@ The order of steps 3 to 6 is a security rule. A new file gets its group from the
 *The client.*
 
 - A body with a known length has `Content-Length`. A stream of unknown length is sent in chunks. The client asks for no compression.
-- A redirection is followed as `network.md` says for the operation. `user`, `password` and the headers `Authorization` and `Cookie` go only to the scheme, host and port of the first address.
-- `connectTimeout` limits `connect`. The deadline of the operation and a cancellation end the channel.
+- A redirection is followed as `network.md`, section 4.3, says. The login, the headers `Authorization`, `Cookie` and `Host`, and every header whose value is not public go only to the scheme, host and port of the first address.
+- `connectTimeout` limits `connect`, the tunnel of a proxy and the TLS handshake together. The deadline of the operation and a cancellation end the channel.
 - The address, the headers, the body and the credentials go to the server and nowhere else. No process gets them.
 
 *Cost.* **Measured**, static programs for `x86_64` with musl, stripped:

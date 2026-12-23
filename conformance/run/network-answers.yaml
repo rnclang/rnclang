@@ -1,0 +1,81 @@
+# Answers of the network operations that are not followed, not accepted or
+# too large, and the login in a URL (network.md, sections 4.1 to 4.3 and 5).
+# The script stands for the machine and the server together, so it gives
+# the last answer: the redirections before it are not calls.
+cases:
+  - name: a redirection that is not followed is the answer
+    source: |
+      http.get "https://example.com/a" as moved:
+          redirects: 2
+
+          policy:
+              allowFail: true
+
+      output:
+          code: moved.error.code if moved.error != null else ""
+          outcome: moved.outcome
+          statusCode: moved.statusCode ?? 0
+          location: moved.headers["location"] if moved.headers is present else ""
+    world:
+      - machine: local
+        operation: http.get
+        args: {url: "https://example.com/a", redirects: 2}
+        result: {statusCode: 302, headers: {"$map": {location: "/d"}}, body: ""}
+    status: success
+    output: {code: "RCL5503", outcome: "completed", statusCode: 302, location: "/d"}
+    calls:
+      - machine: local
+        operation: http.get
+        args: {url: "https://example.com/a"}
+  - name: expect accepts a redirection that is not followed
+    source: |
+      http.get "https://example.com/a" as moved:
+          redirects: 0
+          expect: 302
+
+      output: moved.headers["location"]
+    world:
+      - machine: local
+        operation: http.get
+        args: {url: "https://example.com/a", redirects: 0}
+        result: {statusCode: 302, headers: {"$map": {location: "https://example.com/b"}}, body: ""}
+    status: success
+    output: "https://example.com/b"
+    calls:
+      - machine: local
+        operation: http.get
+        args: {url: "https://example.com/a"}
+  # failedWhen would accept the status, but it judges only a whole answer.
+  - name: an answer larger than maxBody is too large whatever its status is
+    source: |
+      http.get "https://example.com/missing" as page:
+          maxBody: 4
+
+          policy:
+              failedWhen: result.statusCode != 404
+              allowFail: true
+
+      output:
+          code: page.error.code if page.error != null else ""
+          statusCode: page.statusCode ?? 0
+          body: page.body is present
+    world:
+      - machine: local
+        operation: http.get
+        args: {url: "https://example.com/missing", maxBody: 4}
+        result: {statusCode: 404, headers: {"$map": {}}, body: "12345"}
+    status: success
+    output: {code: "RCL5008", statusCode: 404, body: false}
+    calls:
+      - machine: local
+        operation: http.get
+        args: {url: "https://example.com/missing"}
+  - name: a colon in the user name of a URL is an invalid argument
+    source: |
+      param url: string
+
+      http.get url
+    args: {url: "https://a%3Ab:pass@example.com/"}
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:10"}

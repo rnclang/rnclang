@@ -4479,7 +4479,8 @@ A machine needs no program for a network operation. The runtime of the program h
 - The URL, the headers, the body and the credentials go to the server and nowhere else. No process gets them, and nothing of them is written to a file of the machine.
 - The data of a request, of a download and of an upload passes through the program. Through `ssh` it crosses the connection of the session: from the server to the program, and from the program to the file of `net.download`. A transfer of many gigabytes to a machine is better done by a program of that machine.
 - Through `ssh`, the machine must allow forwarded connections ([sessions.md](sessions.md), section 5.3). If it does not, the operation fails with `RCL5306`, with the outcome `notStarted`, and it is not tried again ([execution.md](execution.md), section 3.2). A connection that the machine cannot make is `GDX5501`.
-- `connectTimeout` limits each connection to a server or to a proxy. The deadline of the operation and a cancellation end the connection.
+- `connectTimeout` is the time in which the connection for a request must be ready. It covers all of these together: finding the address of the name, the connection to the server or to the proxy, the tunnel of the proxy, and the TLS handshake. The wait for the answer is not part of it. Each request after a redirection has the whole time again.
+- The deadline of the operation and a cancellation end the connection at any moment.
 
 A runtime that provides the network operations has:
 
@@ -4499,7 +4500,10 @@ A runtime that provides the network operations has:
 ## 3.2. Proxies
 
 - For an `https` URL, the proxy is the first of the variables `https_proxy`, `HTTPS_PROXY`, `all_proxy` and `ALL_PROXY` that is set in the environment of the machine. For an `http` URL, it is `http_proxy`, then `all_proxy` and `ALL_PROXY`. `HTTP_PROXY` in capitals is not read: a program that serves CGI gets that variable from the header `Proxy` of a request.
-- `no_proxy`, or `NO_PROXY`, lists the hosts that are reached without a proxy, separated by commas: `*` for every host, a name together with its subdomains, an address, or a block of addresses in CIDR notation, each with an optional port.
+- `no_proxy`, or `NO_PROXY`, lists the hosts that are reached without a proxy, separated by commas: `*` for every host, a name together with its subdomains, an address, or a block of addresses in CIDR notation, each with an optional port. A dot before a name changes nothing.
+- A variable of this section whose value is empty counts as not set.
+- `localhost` and the loopback addresses, `127.0.0.0/8` and `::1`, are always reached without a proxy. They are the machine of the session (section 3), and a proxy would reach its own machine.
+- The URL of a proxy can leave out the scheme and the port: `proxy.example.com` means `http://proxy.example.com:80`.
 - The proxy is reached through the session, so it is the proxy as the machine of the session sees it. For `https` the client asks the proxy for a tunnel with `CONNECT`. For `http` it sends the request to the proxy.
 - A user name and a password in the URL of the proxy are sent to the proxy with Basic authentication. They are never shown.
 - A proxy that the runtime cannot use, such as one whose URL has another scheme than `http`, fails the operation with `GDX5501`. It is not passed over in silence.
@@ -4512,8 +4516,21 @@ A runtime that provides the network operations has:
 
 - Every network operation speaks `http` and `https`. Another scheme is the error `GDX4005`, at the URL.
 - A URL is a protected sink (section 9.4). It often holds a token, and a URL that was signed is a secret as a whole.
-- A URL can hold a user name and a password. The arguments `user` and `password` are the better place for them.
+- A URL can hold a user name and a password. The arguments `user` and `password` are the better place for them: an event shows a public URL as it is, with its login (section 9.4).
 
+"""
+
+# The last items of section 4.2, and section 4.3 (rnclang/rnclang#292).
+NETWORK_REDIRECTIONS = """\
+- A header `Authorization` of the author replaces every other login. Without it, `user` replaces both parts of a login in the URL, and `password` without `user` replaces the password alone: it is the password of the user that the URL names. A part that nothing gives is empty.
+
+## 4.3. Redirections
+
+`http.get` and `net.download` follow redirections. An answer with the status 301, 302, 303, 307 or 308 is a redirection, and the next request is a `GET` with the same headers to the URL that its header `Location` names. A relative `Location` is resolved against the URL of the request that it answers.
+
+- A redirection is not followed if as many as `redirects` were followed before it, or if its `Location` is missing or cannot be used: it is not a URL of `http` or `https`, or it holds a user name or a password. A server must not send a login there, and a client treats one as an error (RFC 9110, section 4.2.4).
+- A redirection that is not followed is the answer. Its status is judged like every other: it is `GDX5503`, unless `expect` names it. `expect` does not stop a redirection. A scenario that wants the redirection itself writes `redirects: 0`.
+- These parts of a request belong to the server of the first URL: the login, the headers `Authorization`, `Cookie` and `Host`, and every header whose value is not public (section 9.4). They are sent only to the scheme, host and port of the first URL. A request to another place goes without them.
 """
 
 NETWORK_FAILURES = """\
@@ -4523,7 +4540,7 @@ diagnostics.yaml lists these codes.
 
 | Code | Name | When | `outcome` |
 |---|---|---|---|
-| `GDX5501` | ServerUnreachable | The name of the server cannot be resolved, the server refuses the connection, it does not answer within `connectTimeout`, or the proxy cannot be used (section 3.2) | `notStarted` |
+| `GDX5501` | ServerUnreachable | The name of the server cannot be resolved, the server refuses the connection, the connection is not ready within `connectTimeout`, or the proxy cannot be used (section 3.2) | `notStarted` |
 | `GDX5502` | ServerNotTrusted | The certificate of the server is not trusted (section 3.1) | `notStarted` |
 | `GDX5503` | UnacceptedStatus | The server answered with a status that is not accepted | `completed` |
 | `GDX5505` | TransferInterrupted | The connection ended before the answer or the data was complete | `unknown`; `completed` for `net.download` |
@@ -4541,7 +4558,7 @@ The policies of execution.md, section 3, work as for every operation. The outcom
 - A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
 - `RCL5306`, `GDX5502` and `GDX5506` are never tried again, whatever their outcome ([execution.md](execution.md), section 3.2). The machine will not allow the connection at the next try either, the certificate of the server stays the same, and the server gives the same content.
 - The default deadline of a network operation is 10 minutes, and 30 minutes for `net.download` and `net.upload`: the key `timeout` of their contracts. The policy `timeout` replaces it. When the deadline passes, the operation is ended and fails with `GDX5003` (execution.md, section 3.5).
-- `connectTimeout` limits each connection to a server or to a proxy (section 3).
+- `connectTimeout` limits the connection for each request, and not the wait for the answer (section 3).
 - A cancellation ends the operation as it ends a process (operations.md, section 3.5).
 
 """
@@ -4586,7 +4603,8 @@ def edit_network(text, read):
     text = replace(text, between(text, "**Status: normative.**", "---\n\n# 1. Overview"),
                    "This document is normative. It belongs to [gdx.md](gdx.md), language version 1. "
                    "[contracts/http.yaml](contracts/http.yaml) holds the contracts of the network operations, and "
-                   "[conformance/run/network.yaml](conformance/run/network.yaml) and "
+                   "[conformance/run/network.yaml](conformance/run/network.yaml), "
+                   "[conformance/run/network-answers.yaml](conformance/run/network-answers.yaml) and "
                    "[conformance/run/network-tries.yaml](conformance/run/network-tries.yaml) their cases. The type "
                    "`stream` and "
                    "`fs.stream` are in [contracts/core.yaml](contracts/core.yaml), and the conformance cases "
@@ -4608,15 +4626,28 @@ def edit_network(text, read):
     text = replace(text, "| `ca` | `string` | The certificates that the machine trusts |",
                    "| `ca` | `string` | The roots of the runtime and of the machine (section 3.1) |")
     text = replace(text, "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit for reaching the server |",
-                   "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each connection to a server "
-                   "or to a proxy |")
+                   "| `connectTimeout` | `duration` | `30s` | Above `0s`. The time in which the connection for a "
+                   "request must be ready (section 3) |")
+    text = replace(text, "A user name has no colon, because", "A user name, also one in a URL, has no colon, because")
+    text = replace(text, "It is evaluated after every try that got an answer, as it is",
+                   "It is evaluated after a try that succeeded or failed with `GDX5503`, as it is")
     text = replace(text, "- For `sftp` the key of the server must be in the file of known hosts of the user on the "
-                   "machine.\n",
-                   "- After a redirection, `user`, `password` and the headers `Authorization` and `Cookie` are sent "
-                   "only to the scheme, host and port of the first URL. A request to another place goes without "
-                   "them.\n")
+                   "machine.\n", NETWORK_REDIRECTIONS)
 
-    # 5. A body from another machine comes through its session.
+    # 5. A body from another machine comes through its session, a request
+    # without a body says so, and the size of an answer comes first.
+    text = replace(text, "How many redirections `http.get` follows. The other", "How many redirections `http.get` "
+                   "follows (section 4.3). The other")
+    text = replace(text, "of the author replaces the choice of the engine.\n",
+                   "of the author replaces the choice of the engine.\n\n"
+                   "Without `body`, `http.post`, `http.put` and `http.patch` send `Content-Length: 0`, and "
+                   "`http.delete` sends no header about a body.\n")
+    text = replace(text, "| An answer whose body is larger than `maxBody` |",
+                   "| An answer whose body is larger than `maxBody`, whatever its status is |")
+    text = replace(text, "An answer that does not fit into `maxBody` belongs in a file: `http.download`.",
+                   "An answer that does not fit into `maxBody` belongs in a file: `http.download`. Its result has no "
+                   "`body`, so `failedWhen` does not judge it, whatever the status is "
+                   "([execution.md](execution.md), section 3.3).")
     text = replace(text, "A body from a file of another machine passes through the engine (section 10.4), and its "
                    "length is known only at its end",
                    "A body from a file of another machine is read through the session of that machine "
@@ -4648,7 +4679,11 @@ def edit_network(text, read):
                    "`changed` is `false`. If only the mode differs, it is set and `changed` is `true`.")
     text = replace(text, "6. The permissions and the owner follow the rules of `writefile`.",
                    "6. The mode and the owner follow the rules of `writefile`. The file belongs to the user of the "
-                   "session.")
+                   "session. Without `mode`, a new file gets `0o644`, the mode of `writefile` for public "
+                   "content: what a server sends counts as public, as the result fields do (section 9.4), also if "
+                   "the request had credentials. A file that holds a secret needs a `mode` such as `0o600`.")
+    text = replace(text, "| `redirects` | `int` | 10 | Not negative. How many redirections are followed |",
+                   "| `redirects` | `int` | 10 | Not negative. How many redirections are followed (section 4.3) |")
     text = replace(text, "4. With `sha256`: if the fetched content has another digest, the operation fails with "
                    "`GDX5506`.",
                    "4. With `sha256`: if the fetched content has another digest, the operation fails with "
@@ -4706,8 +4741,9 @@ def edit_network(text, read):
     text = replace(text, "- A value that is not public never becomes part of a command line, on no machine. A session "
                    "type that cannot guarantee this fails the operation with `GDX5002` before it starts (sessions.md, "
                    "section 5.1).",
-                   "- A value that is not public goes to the server and nowhere else (section 3). No process gets "
-                   "it, and it is never part of a command line.")
+                   "- A value that is not public goes to the server of the URL and nowhere else (section 3), also "
+                   "after a redirection (section 4.3). No process gets it, and it is never part of a command "
+                   "line.")
 
     # 10.1. The argument mode of file.
     text = replace(text, "    content: artifact.output\n    permissions: 0o644\n",
