@@ -419,6 +419,41 @@ cases:
           "b",
           "c",
       ]
+  - name: a second comment behind an element of a list gets its own line
+    source: |
+      exec ["a"  # one
+      ,    # two
+          "b"  # three
+      ,  # four
+      # five
+      ]
+    formatted: |
+      exec [
+          "a",    # one
+          # two
+          "b",    # three
+          # four
+          # five
+      ]
+  - name: a second comment behind an argument gets its own line
+    source: |
+      @nolint(rule1  # one
+      ,  # two
+          rule2): "Upstream compatibility requirement"
+      exec join(names  # three
+      ,  # four
+          " ")
+    formatted: |
+      @nolint(
+          rule1,    # one
+          # two
+          rule2,
+      ): "Upstream compatibility requirement"
+      exec join(
+          names,    # three
+          # four
+          " ",
+      )
   - name: list with a comment and no line break after the bracket
     source: |
       exec ["a",    # why

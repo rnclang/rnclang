@@ -306,7 +306,7 @@ The new file of rule 8 is made in this order:
 2. It gets the content.
 3. It gets the owner and the group.
 4. It gets the mode.
-5. On a machine with SELinux, it gets the label of the file that it replaces.
+5. On a machine with SELinux, it gets the label of the file that it replaces, unless it has this label already.
 6. `validate` checks it, if the argument is given.
 7. It is flushed to permanent storage.
 8. With `backup`, the old content is copied to `backup` (rule 4 of `backup`).
@@ -343,7 +343,8 @@ These invocations fail with `RCL4005` before the operation starts, at the operat
 More rules:
 
 - Without `owner` and `group`, a file that replaces another keeps its owner and its group. If the machine cannot give them to the new file, the operation fails with `RCL5202` and the old file stays.
-- A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. Hard links of the old file are not kept.
+- A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. If the machine cannot give the new file the label of the old one, the operation fails with `RCL5202` and the old file stays: a service that may no longer read its file is worse than a step that fails. On a file system that gives all its files one label, such as vfat or a mount with the option `context`, the new file has the label already. Nothing is set there, and that is no problem.
+- Hard links of the old file are not kept.
 - A session type that reaches its machine through a shell flushes the new file with `sync`. It promises the flush as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose the file.
 - Every failure comes before the new file takes the place of the target. After a failure the target is as it was before, and no temporary file is left.
 - After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem as a warning ([tool.md](tool.md), section "What a tool writes"). A file system that cannot flush a directory is no problem.
@@ -516,6 +517,8 @@ With `state: "present"`:
 
 The bits above `0o777` of a directory are not compared and not set.
 
+On a machine with SELinux, a new directory gets the label that the policy has for its path, and so do the new directories on the way. A problem there does not fail the operation: `changed` is `true`, and a tool reports the problem as a warning, as for `file` (section 4.2). A directory that exists keeps its label, and the label is not compared.
+
 With `state: "absent"`:
 
 - An empty directory is removed, and `changed` is `true`.
@@ -566,7 +569,7 @@ The first row that fits decides.
 - Anything else at the path is `RCL5203`.
 - The directory of the link must exist (`RCL5201`). What `to` names need not exist.
 - `to` is not empty and contains no U+0000 (`RCL4005`).
-- A new link belongs to the user of the session.
+- A new link belongs to the user of the session. On a machine with SELinux, a link that the operation makes gets the label that the policy has for its path. A problem there is a warning and no failure, as for a new directory (section 4.7).
 
 | The path | Result |
 |---|---|
@@ -779,7 +782,7 @@ random.string 32 as dbPassword, path: "/etc/app/db.password"
 | Names a directory or another kind of entry | `RCL5203` |
 | Names a file whose content is not valid UTF-8 | `RCL5205` |
 
-Every failure comes before the link. After a failure the path is as it was, and no new file is left.
+Every failure comes before the link. After a failure the path is as it was, and no new file is left. After the link, on a machine with SELinux, the new file gets the label that the policy has for its path. A problem there is a warning and no failure, as for `file` (section 4.2).
 
 A dry run reads a file that exists, and its output is the value. For a path where nothing is, it writes nothing: the step is planned, and the output is unknown.
 

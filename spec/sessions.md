@@ -365,12 +365,13 @@ An operation that is a module ([language.md](language.md), section 13.16) works 
 | `RCL5302` | HostKeyRejected | The key of the machine is not the expected one, or the machine is not known | `notStarted` |
 | `RCL5303` | AuthenticationFailed | The machine does not accept the user with the given key, agent or password, or the key cannot be used | `notStarted` |
 | `RCL5304` | ConnectionLost | The connection ended while the operation ran | `unknown` |
+| `RCL5304` | ConnectionLost | The connection below was lost while the session opened (section 6.3) | `notStarted` |
 | `RCL5305` | ElevationFailed | `sudo` refused to run the operation as the other user | `notStarted` |
 | `RCL5307` | SystemMismatch | The system of the machine is not that of the profile of the session, or the machine does not name its system (section 4.2) | `notStarted` |
 
 The failure belongs to the operation that needed the session. Its position is that operation. It is a failure of the operation in the sense of execution.md, section 2: `allowFail` covers it, and the hooks run.
 
-Whether the operation is tried again follows [execution.md](execution.md), section 3.2. `RCL5301` has the outcome `notStarted`, so the operation is tried again if tries are left. `RCL5302`, `RCL5303` and `RCL5305` are never tried again: a wrong key or a wrong password does not get better by repeating. Neither is `RCL5307`: the machine keeps its system.
+Whether the operation is tried again follows [execution.md](execution.md), section 3.2. `RCL5301` has the outcome `notStarted`, so the operation is tried again if tries are left. So has `RCL5304` while a session opens. `RCL5302`, `RCL5303` and `RCL5305` are never tried again: a wrong key or a wrong password does not get better by repeating. Neither is `RCL5307`: the machine keeps its system.
 
 A session that works through another session fails with the failure of that session.
 
@@ -389,7 +390,14 @@ After a try with an unknown outcome, `changed` of the result is not `false`, wha
 
 Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `RCL5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
 
-`sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session. A refusal, and a test that does not end in time, are `RCL5305`, and they are not tried again.
+`sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session.
+
+| The test | The operation fails with |
+|---|---|
+| `sudo` ran and refused, or gave no answer within the limit | `RCL5305`. It is not tried again |
+| The machine below did not start the command of the test within the limit, or its connection was lost before the test ended | `RCL5304` and the outcome `notStarted`. `sudo` said nothing, and the connection below counts as lost |
+
+After `RCL5304` the operation is tried again if tries are left. The next try opens the lost session below first, and then tests `sudo` again.
 
 Operations that wait for the same session share one opening. They do not each open a connection.
 
@@ -514,7 +522,7 @@ In `calls`:
 - An operation on a machine has `machine` with its name, as before.
 - A wait between two tries to open is a `wait` entry.
 
-In `world`, an entry with `failure` and the code `RCL5304` also closes the connection of its machine. The next operation there must open the session again.
+In `world`, an entry with `failure` and the code `RCL5304` also closes the connection of its machine. The next operation there must open the session again. An entry of `open` of a `sudo` with this code does the same to the machine that the `sudo` works through.
 
 `reboot` is an entry of `world` with its machine and no `result`. A read of the boot id is no entry: the harness answers it from `boots`, with the id of the current start of the system. After the entry of `reboot`, every connection to that system is closed: of the machine, of the machine that a `sudo` among them works through, and of every `sudo` that works through one of them. The first try after it that opens a session there starts the next boot id of `boots`, or keeps the last one if no other follows. So a machine whose `boots` has one id comes back with its old boot id.
 

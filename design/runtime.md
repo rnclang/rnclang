@@ -329,7 +329,7 @@ A single set of tests describes the behavior of a machine: every call, with the 
 4. Write the content.
 5. If the content was a stream, compare the two files now.
 6. Set the owner and the group, and then the final mode.
-7. On a machine with SELinux, give the new file the label of the file that it replaces. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 11.
+7. On a machine with SELinux, give the new file the label of the file that it replaces, unless it has that label already: a file system with one label for all its files refuses every call that sets one. Fail with `RCL5202` if the machine refuses the label. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 11.
 8. If the operation has `validate`, run that command with the path of the new file as its last argument. If it fails, remove the new file and fail with `RCL5206`: the target is as it was.
 9. Flush the new file to the disk.
 10. If the operation has `backup` and the new file replaces a file that exists with other content, copy that file to the path of `backup`, as a write of its own: a new file next to it with the mode `0o600`, the content, the owner and the group of the target, then its mode without the bits above `0o777`, flushed, then renamed. If the path is a symbolic link, or if the owner or the group cannot be set, the copy keeps `0o600` and the user of the session. A copy that is there already gives neither its owner nor its group. If the copy fails, remove the new file of step 3 and fail with the code of the copy: the target is as it was.
@@ -349,6 +349,8 @@ The order of steps 3 to 6 is a security rule too. A new file gets its group from
 - So every failure comes before the rename. After a failure the target is as it was, and no temporary file stays.
 
 `posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+
+A new directory, those on the way included, a link and the file of `random.string` get the label of the policy with `restorecon` too, as their last step. A failure there is a warning for the same reason.
 
 *What a flush promises.*
 

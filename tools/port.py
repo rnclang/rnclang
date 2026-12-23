@@ -963,7 +963,7 @@ The new file of rule 8 is made in this order:
 2. It gets the content.
 3. It gets the owner and the group.
 4. It gets the mode.
-5. On a machine with SELinux, it gets the label of the file that it replaces.
+5. On a machine with SELinux, it gets the label of the file that it replaces, unless it has this label already.
 6. `validate` checks it, if the argument is given.
 7. It is flushed to permanent storage.
 8. With `backup`, the old content is copied to `backup` (rule 4 of `backup`).
@@ -1000,7 +1000,8 @@ These invocations fail with `GDX4005` before the operation starts, at the operat
 More rules:
 
 - Without `owner` and `group`, a file that replaces another keeps its owner and its group. If the machine cannot give them to the new file, the operation fails with `GDX5202` and the old file stays.
-- A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. Hard links of the old file are not kept.
+- A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. If the machine cannot give the new file the label of the old one, the operation fails with `GDX5202` and the old file stays: a service that may no longer read its file is worse than a step that fails. On a file system that gives all its files one label, such as vfat or a mount with the option `context`, the new file has the label already. Nothing is set there, and that is no problem.
+- Hard links of the old file are not kept.
 - A session type that reaches its machine through a shell flushes the new file with `sync`. It promises the flush as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose the file.
 - Every failure comes before the new file takes the place of the target. After a failure the target is as it was before, and no temporary file is left.
 - After the new file took the place of the target, two things remain: a new path gets the SELinux label that the policy has for it, and the directory is flushed. A problem there does not fail the operation. `changed` is `true`, and a tool reports the problem as a warning ([command-line.md](command-line.md), section "What a tool writes"). A file system that cannot flush a directory is no problem.
@@ -1082,6 +1083,8 @@ With `state: "present"`:
 
 The bits above `0o777` of a directory are not compared and not set.
 
+On a machine with SELinux, a new directory gets the label that the policy has for its path, and so do the new directories on the way. A problem there does not fail the operation: `changed` is `true`, and a tool reports the problem as a warning, as for `file` (section 4.2). A directory that exists keeps its label, and the label is not compared.
+
 With `state: "absent"`:
 
 - An empty directory is removed, and `changed` is `true`.
@@ -1135,7 +1138,7 @@ LINK_OPERATION = """\
 - Anything else at the path is `GDX5203`.
 - The directory of the link must exist (`GDX5201`). What `to` names need not exist.
 - `to` is not empty and contains no U+0000 (`GDX4005`).
-- A new link belongs to the user of the session.
+- A new link belongs to the user of the session. On a machine with SELinux, a link that the operation makes gets the label that the policy has for its path. A problem there is a warning and no failure, as for a new directory (section 4.7).
 
 | The path | Result |
 |---|---|
@@ -1394,7 +1397,7 @@ random.string 32 as dbPassword, path: "/etc/app/db.password"
 | Names a directory or another kind of entry | `GDX5203` |
 | Names a file whose content is not valid UTF-8 | `GDX5205` |
 
-Every failure comes before the link. After a failure the path is as it was, and no new file is left.
+Every failure comes before the link. After a failure the path is as it was, and no new file is left. After the link, on a machine with SELinux, the new file gets the label that the policy has for its path. A problem there is a warning and no failure, as for `file` (section 4.2).
 
 A dry run reads a file that exists, and its output is the value. For a path where nothing is, it writes nothing: the step is planned, and the output is unknown.
 """
@@ -3714,6 +3717,10 @@ def edit_secrets(text, read):
                    "A program can also print a secret that it did not get from the scenario, for "
                    "example one that it read from a file. Only the author knows that, and marks "
                    "such results.\n\n"
+                   "The answer of an HTTP request is public too, also when the server repeats a "
+                   "secret of the URL, of a header or of the body in it. The author marks it with "
+                   "`sensitive: [\"headers\"]` or `sensitive: [\"body\"]` "
+                   "([network.md](network.md), section 9.4).\n\n"
                    "A failure of a process whose output is not public still reports its code, its "
                    "position, its machine and its exit code. Its message quotes no output.")
 
@@ -3780,6 +3787,13 @@ def edit_secrets(text, read):
                    "2. The entry for the name under `secrets` in `godexer.yaml`, the manifest of the "
                    "project ([project.md](project.md), section 2). A built program has no project "
                    "and skips this source.")
+    # Where the command runs, and the size of its output (rnclang/rnclang#377).
+    text = replace(text, "which runs on the machine of the tool with an empty input. An exit code "
+                   "other than 0 is an error. Its standard error is not shown |",
+                   "which runs on the machine of the tool, in the root of the project, with an empty "
+                   "input. An exit code other than 0 is an error, and so is an output above the "
+                   "limit of the tool: a secret is a token or a key, and no document. The error "
+                   "names the secret. Its standard error is not shown |")
     text = replace(text, "| `command` | The standard output of the program,",
                    "| `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` "
                    "until the end. A descriptor that is not open is an error |\n"
@@ -4095,7 +4109,14 @@ After a try with an unknown outcome, `changed` of the result is not `false`, wha
 
 Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `GDX5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
 
-`sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session. A refusal, and a test that does not end in time, are `GDX5305`, and they are not tried again.
+`sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session.
+
+| The test | The operation fails with |
+|---|---|
+| `sudo` ran and refused, or gave no answer within the limit | `GDX5305`. It is not tried again |
+| The machine below did not start the command of the test within the limit, or its connection was lost before the test ended | `GDX5304` and the outcome `notStarted`. `sudo` said nothing, and the connection below counts as lost |
+
+After `GDX5304` the operation is tried again if tries are left. The next try opens the lost session below first, and then tests `sudo` again.
 
 Operations that wait for the same session share one opening. They do not each open a connection.
 
@@ -4146,7 +4167,7 @@ In `calls`:
 - An operation on a machine has `machine` with its name, as before.
 - A wait between two tries to open is a `wait` entry.
 
-In `world`, an entry with `failure` and the code `GDX5304` also closes the connection of its machine. The next operation there must open the session again.
+In `world`, an entry with `failure` and the code `GDX5304` also closes the connection of its machine. The next operation there must open the session again. An entry of `open` of a `sudo` with this code does the same to the machine that the `sudo` works through.
 
 `reboot` is an entry of `world` with its machine and no `result`. A read of the boot id is no entry: the harness answers it from `boots`, with the id of the current start of the system. After the entry of `reboot`, every connection to that system is closed: of the machine, of the machine that a `sudo` among them works through, and of every `sudo` that works through one of them. The first try after it that opens a session there starts the next boot id of `boots`, or keeps the last one if no other follows. So a machine whose `boots` has one id comes back with its old boot id.
 
@@ -4316,7 +4337,11 @@ def edit_sessions(text, read):
     text = replace(text, "within `connectTimeout` | `notStarted` | `connection` |", "within `connectTimeout` | `notStarted` |")
     text = replace(text, "or the machine is not known | `notStarted` | None |", "or the machine is not known | `notStarted` |")
     text = replace(text, "or the key cannot be used | `notStarted` | None |", "or the key cannot be used | `notStarted` |")
-    text = replace(text, "while the operation ran | `unknown` | `connection` |", "while the operation ran | `unknown` |")
+    # A loss while a session opens (rnclang/rnclang#339).
+    text = replace(text, "while the operation ran | `unknown` | `connection` |",
+                   "while the operation ran | `unknown` |\n"
+                   "| `GDX5304` | ConnectionLost | The connection below was lost while the session opened "
+                   "(section 6.3) | `notStarted` |")
     text = replace(text, "as the other user | `notStarted` | None |",
                    "as the other user | `notStarted` |\n"
                    "| `RCL5307` | SystemMismatch | The system of the machine is not that of the profile of the "
@@ -4325,6 +4350,7 @@ def edit_sessions(text, read):
                    "get better by repeating.",
                    "Whether the operation is tried again follows [execution.md](execution.md), section 3.2. "
                    "`GDX5301` has the outcome `notStarted`, so the operation is tried again if tries are left. "
+                   "So has `GDX5304` while a session opens. "
                    "`GDX5302`, `GDX5303` and `GDX5305` are never tried again: a wrong key or a wrong password "
                    "does not get better by repeating. Neither is `RCL5307`: the machine keeps its system.")
     text = replace(text, between(text, "The engine cannot say whether an operation with the outcome `unknown` did "
