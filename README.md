@@ -287,10 +287,9 @@ runcil run site.rcl              # do it
 runcil build -o setup site.rcl   # one program for this system
 ```
 
-**Status:** on the way to release 0.1. Most of the language works in `runcil`
-today, and its conformance cases run there on every change. Programs with
-secrets and runs over an inventory are being finished: such scenarios pass the
-check and cannot be run yet. Details can still change before the release.
+**Status:** on the way to release 0.1. The language described here works in
+`runcil`, and its conformance cases run there on every change. Details can
+still change before the release.
 
 ## Where to read on
 
