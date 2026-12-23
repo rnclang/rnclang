@@ -24,6 +24,27 @@ cases:
     status: 0
     failed: []
 
+  - name: the input of a test between braces
+    files:
+      main.rcl: |
+        template greeting:
+            param name: string = "world"
+            param labels: map[string] = {}
+            text: "Hello, $name! $(len(labels))"
+
+        test "empty braces":
+            template: greeting
+            input: {}
+            expect: "Hello, world! 0"
+
+        test "fields":
+            template: greeting
+            input: {name: "Ada", labels: {tier: "web"}}
+            expect: "Hello, Ada! 1"
+    paths: []
+    status: 0
+    failed: []
+
   - name: an evaluation error and a mismatch both reach the report
     files:
       main.rcl: |

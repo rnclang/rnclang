@@ -483,12 +483,12 @@ The expected type passes down into an expression.
 
 Nothing else passes it on. An operator does not, with two exceptions. A call gives its arguments the types of its contract (section 8.6).
 
-- For `a == b` and `a != b`, an operand whose own type is unknown, such as `[]` or `{}`, has the type of the other operand as its expected type. `servers == []` and `labels == {}` are valid. If both are unknown, the error is `RCL2307`, at the first.
+- For `a == b` and `a != b`, an operand whose own type is unknown, such as `[]` or `{}`, has the type of the other operand as its expected type. `servers == []` and `labels == {}` are valid. The literal `null` gives no type (see below). If both types are unknown, the error is `RCL2307`, at the first.
 - For `x in c` and `x not in c`, the element type of a list `c` is the expected type of `x`, and the type of `x` is the expected type of the elements of a list that is written in brackets. An integer literal on the left of a `list[float]` is therefore a `float`.
 
 With an expected type, every part is checked against that type alone. The error of section 4.10 is reported at the innermost part that received an expected type and does not fit it. For a parameter of the type `list[int]` with the default `[80, "x"]`, the position is `"x"`.
 
-Without an expected type, parts that must agree get a common type. These are the elements of a list, the values of the cases of a `match`, the two branches of `if ... else`, the operands of `??`, and several arguments that determine one type parameter.
+Without an expected type, parts that must agree get a common type. These are the elements of a list, the values of the cases of a `match`, the two branches of `if ... else`, the operands of `??`, several arguments that determine one type parameter, and the values of braces that are an argument for `map[T]` with a type parameter `T` (section 8.6).
 
 Without an expected type, the elements that a `collect` or a list comprehension gives have the type of `item` or of the projection. This type can be nullable, as that of an element of a list can: for `servers` of the type `list[string?]`, `[s for s in servers]` has the type `list[string?]`.
 
@@ -506,9 +506,9 @@ For more than two parts the common type is formed from left to right: of the fir
 
 For `x ?? y`, the first type is the type of `x` without `?`.
 
-Empty braces `{}` have no type of their own (section 11.2), so among parts that must agree they give none. The common type of the other parts is their expected type: `labels ?? {}` and `[labels, {}]` are valid for a map `labels`.
+An empty list `[]` and empty braces `{}` have no type of their own, so among parts that must agree they give none. The common type of the other parts is their expected type: `labels ?? {}` and `[labels, {}]` are valid for a map `labels`, and `[[80], []]` is a `list[list[int]]`. Inside a part, such as in the value of a field or in an element, the same place of the other parts gives the type: in `[{labels: labels}, {labels: {}}]` the empty braces are a map of the type of `labels`. The literal `null` gives them no type: `[null, {}]` and `{} == null` are the error `RCL2307`, at the opening brace. So is `x in {}`, because the key `x` says nothing about the values of the map.
 
-An `int` and a `float` have no common type. Integer literals are the exception, as in section 8.5. If the other parts have a common type that is `float` or `float?`, every part that is an integer literal is a `float`. The literal must itself be the element, the case value, the branch or the argument. Parentheses around it do not matter.
+An `int` and a `float` have no common type. Integer literals are the exception, as in section 8.5. If the other parts have a common type that is `float` or `float?`, every part that is an integer literal is a `float`. The literal must itself be the element, the case value, the branch, the argument or the value between the braces. Parentheses around it do not matter.
 
 | Expression | Type |
 |---|---|
@@ -1231,9 +1231,16 @@ A call is checked against the contract of the function in the steps below. The f
 8. Every argument must fit the type that the contract requires, which is its expected type (section 4.10). A possibly missing value fits only an argument that the contract marks with `missing`. A default does not help here: `json(x, indent: n)` with a possibly missing `n` is `RCL2303`, and the author writes `n ?? 0`.
 9. A constant argument is checked against `minimum`, `maximum` and `format` of the contract. A value outside them is `RCL4005`, at the name of the function, as it would be during the run. A constant pattern that is not valid is `RCL2310`, at the pattern.
 
+The type that the contract requires also says what braces without a type are, with fields and without (section 11.2):
+
+- For a map type they are a map. This holds for `map[T]` with a type parameter `T` too, before `T` is known. In step 7 the values between the braces then stand as the elements of a list do for `list[T]`: without an expected type, and with a common type (section 4.11). That is the type that this argument gives for `T`. `{}` gives none.
+- For a type parameter alone, such as `T` of `json`, nothing is expected in step 7. Braces with a field are an anonymous record. `{}` gives no type for the parameter: it takes the type that the other arguments give, and is `RCL2307` if the parameter stays unknown.
+
+A type parameter that the call writes is known from the start: `json[map[string]]({MODE: "test"})` encodes a map.
+
 In a pipeline the value on the left is the first positional argument. If it does not fit in step 8, the error is `RCL2302`, at the name of the function of the stage.
 
-If a function has several signatures, the checker takes the first one that fits, in the order of the contract. A signature fits when steps 3 to 6 pass for it, and every argument can have the type that the signature requires for some choice of its type parameters. `?` and presence are ignored in this test, an empty list fits every list type, and empty braces fit every map type and every record type. Steps 7 to 9 then run for that signature alone and report their errors as usual.
+If a function has several signatures, the checker takes the first one that fits, in the order of the contract. A signature fits when steps 3 to 6 pass for it, and every argument can have the type that the signature requires for some choice of its type parameters. `?` and presence are ignored in this test, an empty list fits every list type, and braces without a type, with fields and without, fit every map type and every record type. Steps 7 to 9 then run for that signature alone and report their errors as usual.
 
 If no signature fits, the error is `RCL2301` at the name of the function, or `RCL2302` for a pipeline stage.
 
@@ -1242,6 +1249,13 @@ If no signature fits, the error is `RCL2301` at the name of the function, or `RC
 | `len(1)` | No signature fits: `RCL2301` at `len` |
 | `len([])` | The signature for a list fits. Its type parameter stays unknown: `RCL2307` at `[]` |
 | `len({})` | The signature for a map fits. Its type parameter stays unknown: `RCL2307` at `{` |
+| `len({a: 1})` | The signature for a map fits. The braces are a `map[int]`, and the result is `1` |
+| `len({a: 1, b: "x"})` | The signature for a map fits. The values have no common type: `RCL2301` at `"x"` |
+| `keys({a: 1})` | The parameter is a `map[T]`. The braces are a `map[int]`, and the result is `["a"]` |
+| `merge(labels, {tier: "web"})` for a `map[string]` `labels` | Both arguments are a `map[string]`, and so is the result. In `merge(labels, {})` the braces are the empty map |
+| `merge(labels, {tier: 1})` for the same `labels` | The arguments have no common type: `RCL2301` at `{` |
+| `json({a: 1})` | The parameter is `T`. The braces are an anonymous record |
+| `json({})` | The type parameter stays unknown: `RCL2307` at `{` |
 | `len(note)` for a possibly missing string `note` | The signature for a string fits: `RCL2303` at `note` |
 | `max(1, "a")` | The signature for single values fits. Its arguments have no common type: `RCL2301` at `"a"` |
 
@@ -1407,7 +1421,7 @@ A `match` step chooses steps in the same way (section 14.9).
 
 ## 8.10. Constant expressions
 
-A constant expression is a literal, or an operator, a standard function, a list or a record applied to constant expressions only. It contains no name of a parameter, value, result or resource, and no call of `render`.
+A constant expression is a literal, or an operator, a standard function, a list, a record or a map applied to constant expressions only. It contains no name of a parameter, value, result or resource, and no call of `render`.
 
 The checker evaluates every constant expression that is not an operand or an argument of a larger constant expression. If the evaluation fails, the checker reports the error of the evaluation with its own code, for example `RCL4002` for `1 / 0`, or `RCL4001` for a sum outside the range of `int`.
 
@@ -1737,7 +1751,7 @@ values:
 - A comma after the last element in brackets is allowed.
 - A list keeps the order of its elements. They are evaluated from left to right, and from the top down.
 - The elements have a common type, or get the expected type (section 4.11).
-- An empty list needs an expected type: `param servers: list[string] = []`. Without one, `[]` is the error `RCL2307`, at the `[`.
+- An empty list has no type of its own. Its place gives it one (section 4.11), as in `param servers: list[string] = []`. Where nothing gives a type, `[]` is the error `RCL2307`, at the `[`.
 - A `-` starts an element when a space or the end of the line follows it. The element is an expression on the line of the `-`, or a block of fields that starts there (section 11.3).
 
 ## 11.2. Maps and records
@@ -1763,12 +1777,13 @@ exec "make install":
 
 `server` has no expected type, so its block is a record with the fields `name` and `max-connections`. `env` of `exec` has the type `map[string]`, so its block is a map. Its keys are the literal strings `PREFIX` and `PATH`, and two strings with insertions.
 
-A block of fields and braces mean the same in every place. The expected type decides what they are.
+A block of fields and braces mean the same in every place where a value stands. The expected type decides what they are. `policy`, `args`, `using` and `outputs`, and the entries `policy` and `args` of `defaults`, are no such places: they take a block of fields and no braces.
 
 | Expected type | The block or the braces are | Rules |
 |---|---|---|
 | A record type | A record of that type | The rules of section 4.4. A required field that is not given is `RCL2203`, at the first key, or at the opening brace of `{}` |
 | `map[E]` | A map | Every value has the expected type `E`. `{}` is the empty map |
+| `map[T]` of a function, with a type parameter `T` | A map | The values and the other arguments give `T` (section 8.6). `{}` is the empty map |
 | `T?` | As for `T` | |
 | `any` | An anonymous record that is assigned to `any` | Every value has the expected type `any`. The record becomes a map ([values.md](values.md), section 11.2), and `{}` an empty map |
 | None | An anonymous record | The fields have the types of their values, in the order of the source. A possibly missing value makes its field optional. `{}` alone has no type (see "Empty braces" below) |
@@ -1844,19 +1859,17 @@ A block has at least one field. So the record without given fields and the empty
 |---|---|
 | After a type | A value of that type: `Limits {}`, `map[int] {}` (section 4.4) |
 | A record type is expected | A record of that type. Its fields take their defaults, and a required field is `RCL2203`, at the opening brace |
-| `map[E]` is expected | The empty map |
+| `map[E]` is expected, also as a parameter `map[T]` of a function | The empty map |
 | `any` is expected | An empty map |
 | Nothing is expected | See below |
 
-Without an expected type, `{}` does not say whether it is a map or a record. It has no type of its own, as the empty list `[]` has none (section 4.11), and its place gives it one:
+Without an expected type, `{}` does not say whether it is a map or a record. It has no type of its own, as the empty list `[]` has none. Section 4.11 says which places give it one: the other operand of `==` and `!=`, as in `labels == {}`, and the other parts where parts must agree, as in `labels ?? {}`, `[labels, {}]` and `labels if known else {}`. That type is then its expected type, and the table says what `{}` is.
 
-- The other operand of `==` and `!=`: `labels == {}`.
-- The other parts, where parts must agree: `labels ?? {}`, `[labels, {}]`, `labels if known else {}`.
-- The other arguments that determine a type parameter of a call: `merge(labels, {})`.
-
-That type is then its expected type, and the table says what `{}` is. Where nothing gives a type, `{}` is the error `RCL2307`, at the opening brace: `param labels = {}`, a binding `labels: {}` of `values`, and `len({})`. The author writes the type: `param labels: map[string] = {}`, or `map[string] {}`.
+Where nothing gives a type, `{}` is the error `RCL2307`, at the opening brace: `param labels = {}`, a binding `labels: {}` of `values`, `[null, {}]` and `{} == null`. The author writes the type: `param labels: map[string] = {}`, or `map[string] {}`.
 
 Braces with at least one field never wait for a type in this way: without an expected type they are an anonymous record. So `labels == {tier: "web"}` compares a map with a record and is the error `RCL2306` (section 8.8), and the author writes `labels == map[string] {tier: "web"}`.
+
+A function with a map as a parameter expects a map (section 8.6). `merge(labels, {})` and `merge(labels, {tier: "web"})` each have two maps as arguments, and `keys({a: 1})` has one. In `len({})` the braces are a map too, but nothing gives the type of its values: `RCL2307`, at the opening brace. A parameter whose type is a type parameter alone, such as that of `json`, expects nothing.
 
 ### Braces on several lines
 
@@ -4188,7 +4201,7 @@ test "Basic greeting":
 
 A test compares the result of a template with an expected text or expected data.
 
-- `input` is a block with the parameters of the template by name. Another value is the error `RCL2301`, at the value. A parameter with a default can be left out, and so can `input` if every parameter has a default. A required parameter that is not given is the error `RCL2203`, at the name of the template.
+- `input` is a block of fields or braces, without a type before them, and gives the parameters of the template by name. Another value is the error `RCL2301`, at the value. The parameters are the expected record: the type of a parameter is the expected type of its value, and `input: {}` is the record without given fields. A name that is no parameter of the template is the error `RCL2202`, at the name. A parameter with a default can be left out, and so can `input` if every parameter has a default. A required parameter that is not given is the error `RCL2203`, at the name of the template, also for `input: {}`.
 - `expect` has the type of the result as its expected type.
 - Both can use `resources`, and like a template they do not see the names of the scenario.
 - The result and the expected value are compared as `==` compares them. A test whose template or expected value cannot be evaluated has failed.

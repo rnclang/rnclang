@@ -313,6 +313,32 @@ cases:
 
           ## Service port.
           port: int
+  - name: a documentation line before a closing brace that moves to another column
+    source: |
+      output:
+          - {
+              host: "a"
+              ## Not the port.
+              }
+    formatted: |
+      output:
+          - {
+              host: "a"
+              ## Not the port.
+
+          }
+  - name: a documentation line before a closing bracket that moves to another column
+    source: |
+      exec [
+          "make",
+          ## Not a target.
+          ]
+    formatted: |
+      exec [
+          "make",
+          ## Not a target.
+
+      ]
   - name: an indented block before the first description stays separate
     source: "  ## Detached.\n## Host name.\nparam host: string\n"
     formatted: " ## Detached.\n## Host name.\nparam host: string\n"
@@ -1046,6 +1072,37 @@ cases:
               b
       }
 
+  - name: braces without a field and without a comment are on one line
+    source: |
+      values:
+          labels: map[string] {
+          }
+          limits: Limits {
+
+          }
+          all: [{
+          }, {a: 1}]
+      output:
+          - ["a-text-that-is-long-enough-to-make-the-line-longer-than-one-hundred-columns-with-the-braces", {}]
+    formatted: |
+      values:
+          labels: map[string] {}
+          limits: Limits {}
+          all: [{}, {a: 1}]
+      output:
+          - ["a-text-that-is-long-enough-to-make-the-line-longer-than-one-hundred-columns-with-the-braces", {}]
+
+  # 9.3. One shorthand field
+  - name: one shorthand field where the check expects a map gets its value
+    source: |
+      exec "make":
+          env:
+              MODE
+    formatted: |
+      exec "make":
+          env:
+              MODE: MODE
+
   # 9.13. Braces and a block
   - name: braces without a type and after a map type become a block where one can stand
     source: |
@@ -1155,3 +1212,121 @@ cases:
               size: 1 +    # why
                   2
           }
+  - name: a documentation line at the end of braces that become a block
+    source: |
+      values:
+          web: {
+              host: "a"
+              ## Not the port.
+              }
+          port: 80
+    formatted: |
+      values:
+          web:
+              host: "a"
+              ## Not the port.
+
+          port: 80
+  - name: a documentation line before and after a closing brace that goes
+    source: |
+      values:
+          web: Server {
+              host: "a"
+              ## Not the port.
+          }  ## Checked every night.
+          port: 80
+    formatted: |
+      values:
+          web: Server:
+              host: "a"
+              ## Not the port.
+
+              ## Checked every night.
+
+          port: 80
+  - name: braces of a prefix property stay when a comment follows the closing brace
+    source: |
+      @[env]: {
+        MODE: "test",
+      }  # Only for the tests.
+      exec "make test"
+    formatted: |
+      @[env]: {
+          MODE: "test"
+      }    # Only for the tests.
+      exec "make test"
+  - name: braces of a prefix property stay when a comment line stands before the closing brace
+    source: |
+      @[env]: map[string] {
+        MODE: "test"
+        # JOBS: "4"
+      }
+      @[policy.timeout]: 30s
+      exec "make test"
+    formatted: |
+      @[env]: map[string] {
+          MODE: "test"
+          # JOBS: "4"
+      }
+      @[policy.timeout]: 30s
+      exec "make test"
+  - name: braces of a prefix property stay when the block of the last field would end with a comment
+    source: |
+      @[options]: {
+        log: {
+          level: "info"
+        }  # The default.
+        cache: Cache {
+          size: 10
+        }  # In megabytes.
+      }
+      deploy "web"
+    formatted: |
+      @[options]: {
+          log: {
+              level: "info"
+          }    # The default.
+          cache: Cache {
+              size: 10
+          }    # In megabytes.
+      }
+      deploy "web"
+  - name: only the last braces in the block of a prefix property stay for a comment
+    source: |
+      @[options]:
+          log: {
+              level: "info"
+          }  # The default.
+          cache: Cache {
+              size: 10
+          }  # In megabytes.
+      deploy "web"
+    formatted: |
+      @[options]:
+          log:
+              level: "info"
+              # The default.
+          cache: Cache {
+              size: 10
+          }    # In megabytes.
+      deploy "web"
+  - name: other comments do not keep the braces of a prefix property
+    source: |
+      @[options]: {  # For the build.
+          # The default is "debug".
+          mode: "release"
+          log: {
+              level: "info"
+          }  # The default.
+          cache: {size: 10}  # In megabytes.
+      }
+      deploy "web"
+    formatted: |
+      @[options]:    # For the build.
+          # The default is "debug".
+          mode: "release"
+          log:
+              level: "info"
+              # The default.
+          cache: {size: 10}    # In megabytes.
+      deploy "web"
