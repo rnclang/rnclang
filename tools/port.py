@@ -694,6 +694,17 @@ def edit_diagnostics(text, read):
         "  at: the declared name, or the path of an import without an alias\n"
         "  rule: hides-prelude-name\n"
     )
+    # A shell can evaluate the text of a value, so only an int stands in such
+    # a place (language.md, section 12.11).
+    text = replace(
+        text,
+        "    list that is not a word by itself, an insertion directly after a\n"
+        "    backslash or after a here-document operator of a script, or $[...]\n",
+        "    list that is not a word by itself, an insertion directly after a\n"
+        "    backslash or after a here-document operator of a script, an insertion\n"
+        "    that is not an int in a place of a script whose text a shell\n"
+        "    evaluates, such as $((...)), or $[...]\n",
+    )
     return text
 
 
@@ -2111,6 +2122,18 @@ def edit_operations(text, read):
                    "`FileInfo` has no plain name in a source. A file writes the type with the alias of an import "
                    "of `std/prelude`, as in `import \"std/prelude\" as p` and `param entries: list[p.FileInfo]` "
                    "([gdx.md](gdx.md), section 28.8).\n")
+
+    # The shell can evaluate a value that a script uses in arithmetic, also
+    # one from env (language.md, section 12.11).
+    text = replace(
+        text,
+        "- The script is an argument of the shell, not its input. `stdin` is the input of the script.\n",
+        "- The script is an argument of the shell, not its input. `stdin` is the input of the script.\n"
+        "- The shell receives an entry of `env` as data, but a script can make it evaluate the text: in "
+        "`$((COUNT + 1))`, `bash` runs a command that stands in `COUNT`. The checker does not see this. "
+        "Section 12.11 of language.md names the places. Such an entry holds the text of a number, as "
+        "`\"$(parse[int](text))\"` does.\n",
+    )
     return text.rstrip("\n") + "\n\n---\n\n" + states
 
 

@@ -1,0 +1,399 @@
+# Insertions in the places of a script that a shell evaluates (language.md,
+# section 12.11). Only an int can stand there.
+cases:
+  # Arithmetic, by type
+  - name: int in arithmetic
+    source: |
+      param n: int
+
+      sh "echo $$((n + $n)) $$((5-$n))"
+    ok: true
+  - name: string in arithmetic
+    source: |
+      param text: string
+
+      sh "echo $$(($text + 1))"
+    error: {code: RCL2503, at: "3:14"}
+  - name: string that is a number in arithmetic
+    source: |
+      param text: string = "1"
+
+      sh "echo $$(($text + 1))"
+    error: {code: RCL2503, at: "3:14"}
+  - name: float in arithmetic
+    source: |
+      param value: float
+
+      sh "echo $$(($value + 1))"
+    error: {code: RCL2503, at: "3:14"}
+  - name: bool in arithmetic
+    source: |
+      param value: bool
+
+      sh "echo $$(($value + 1))"
+    error: {code: RCL2503, at: "3:14"}
+  - name: duration in arithmetic
+    source: |
+      param value: duration
+
+      sh "echo $$(($value + 1))"
+    error: {code: RCL2503, at: "3:14"}
+  - name: datetime in arithmetic
+    source: |
+      param value: datetime
+
+      sh "echo $$(($value + 1))"
+    error: {code: RCL2503, at: "3:14"}
+  - name: int that can be null in arithmetic
+    source: |
+      param n: int?
+
+      sh "echo $$(($n + 1))"
+    error: {code: RCL2304, at: "3:15"}
+  - name: string that is converted in arithmetic
+    source: |
+      param text: string
+
+      sh "echo $$(($(parse[int](text)) + 1))"
+    ok: true
+  - name: constant in arithmetic
+    source: |
+      values:
+          limit: 5
+
+      sh "echo $$(($limit + $(2 + 1)))"
+    ok: true
+
+  # Arithmetic, by place
+  - name: string between quotes in arithmetic
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              echo $$(("$text" + 1))
+    error: {code: RCL2503, at: "5:19"}
+  - name: string in arithmetic between quotes
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              echo "sum: $$(($text + 1))"
+    error: {code: RCL2503, at: "5:24"}
+  - name: string in parentheses in arithmetic
+    source: |
+      param text: string
+
+      sh "echo $$(( (1 + $text) * 2 ))"
+    error: {code: RCL2503, at: "3:20"}
+  - name: string in an expansion in arithmetic
+    source: |
+      param text: string
+
+      sh "echo $$(($${n:-$text} + 1))"
+    error: {code: RCL2503, at: "3:20"}
+  - name: string in arithmetic in an expansion
+    source: |
+      param text: string
+
+      sh "echo $${n:-$$(($text + 1))}"
+    error: {code: RCL2503, at: "3:20"}
+  - name: string in the command of two parentheses
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              ((n = $text))
+              echo $$n
+    error: {code: RCL2503, at: "5:15"}
+  - name: string in the loop of two parentheses
+    source: |
+      param text: string
+
+      sh "for ((i = 0; i < $text; i++)); do echo $$i; done"
+    error: {code: RCL2503, at: "3:22"}
+  - name: string in arithmetic in brackets
+    source: |
+      param text: string
+
+      sh "echo $$[$text + 1]"
+    error: {code: RCL2503, at: "3:13"}
+  - name: string in two parentheses that hold a subshell
+    source: |
+      param dir: string
+
+      sh "((cd $dir && ls) | wc -l)"
+    error: {code: RCL2503, at: "3:10"}
+  - name: string in a subshell in a subshell
+    source: |
+      param dir: string
+
+      sh:
+          script: f|
+              ( (cd $dir && ls) | wc -l)
+              echo $$( (cd $dir && ls) | wc -l)
+    ok: true
+  - name: string in a command substitution in arithmetic
+    source: |
+      param file: string
+
+      sh "echo $$(( $$(wc -l < $file) + 1 ))"
+    ok: true
+  - name: string beside arithmetic
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              echo $$((1 + 2)) $text "$$((3 << 1)) $text"
+              echo '$$(($text))' # $$(($text))
+    ok: true
+  - name: string after a shift in arithmetic
+    source: |
+      param n: int
+      param text: string
+
+      sh "echo $$((1 << $n)) $$(($text))"
+    error: {code: RCL2503, at: "4:28"}
+  - name: int after a backslash in arithmetic
+    source: |
+      param n: int
+
+      sh:
+          script: f|
+              echo $$((1 + \$n))
+    error: {code: RCL2503, at: "5:23"}
+
+  # Expansions
+  - name: string in the offset of an expansion
+    source: |
+      param text: string
+
+      sh "echo $${v:$text}"
+    error: {code: RCL2503, at: "3:15"}
+  - name: string in the length of an expansion
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              echo "$${v:0:$text}"
+    error: {code: RCL2503, at: "5:22"}
+  - name: string in the offset of the arguments
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              echo "$${*:$text}"
+    error: {code: RCL2503, at: "5:20"}
+  - name: string in the index of an expansion
+    source: |
+      param text: string
+
+      sh "echo $${v[$text]}"
+    error: {code: RCL2503, at: "3:15"}
+  - name: string between quotes in the index of an expansion
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              echo "$${v["$text"]}"
+    error: {code: RCL2503, at: "5:21"}
+  - name: int in the offset, the length and the index of an expansion
+    source: |
+      param n: int
+
+      sh "echo $${v:$n:$n} $${v:0:$n} $${v[$n]} $${#v[$n]}"
+    ok: true
+  - name: string in the word of an expansion
+    source: |
+      param text: string
+
+      sh "echo $${a:-$text} $${a:=$text} $${a:+$text} $${a#x:$text} $${a%$text} $${a[1]:-$text}"
+    ok: true
+
+  # Assignments
+  - name: string in the index of an assignment
+    source: |
+      param text: string
+
+      sh "v[$text]=x"
+    error: {code: RCL2503, at: "3:7"}
+  - name: string in the sum of the index of an assignment
+    source: |
+      param text: string
+
+      sh "v[1 + $text]=x"
+    error: {code: RCL2503, at: "3:11"}
+  - name: string in the index of an element
+    source: |
+      param text: string
+
+      sh "v=(a [$text]=x)"
+    error: {code: RCL2503, at: "3:11"}
+  - name: string as the value of an assignment
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              v[1]=$text
+              v=($text [2]=$text)
+              v+=($text)
+              n=$text
+    ok: true
+  - name: string in brackets of a pattern
+    source: |
+      param text: string
+
+      sh "ls file[$text] [$text]*"
+    ok: true
+
+  # Commands of the shell
+  - name: string in let
+    source: |
+      param text: string
+
+      sh "let n=$text"
+    error: {code: RCL2503, at: "3:11"}
+  - name: string in let between quotes
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              true && let "n = $text + 1"
+    error: {code: RCL2503, at: "5:26"}
+  - name: string in let after an assignment
+    source: |
+      param text: string
+
+      sh "a=1 builtin let n=$text"
+    error: {code: RCL2503, at: "3:23"}
+  - name: string in a declared integer
+    source: |
+      param text: string
+
+      sh "declare -i n=$text"
+    error: {code: RCL2503, at: "3:18"}
+  - name: string in a declared integer of a function
+    source: |
+      param text: string
+
+      sh "f() { local -r -i n=$text; }"
+    error: {code: RCL2503, at: "3:25"}
+  - name: string in a declared list of integers
+    source: |
+      param text: string
+
+      sh "typeset -ai v=(1 $text)"
+    error: {code: RCL2503, at: "3:22"}
+  - name: string in a declared array
+    source: |
+      param text: string
+
+      sh "declare -a v=$text"
+    error: {code: RCL2503, at: "3:18"}
+  - name: string in a declared reference
+    source: |
+      param text: string
+
+      sh "declare -n v=$text"
+    error: {code: RCL2503, at: "3:18"}
+  - name: string in a declared name
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              declare "$text=x"
+    error: {code: RCL2503, at: "5:18"}
+  - name: string in an operand of a comparison
+    source: |
+      param text: string
+
+      sh "[[ $text -eq 1 ]]"
+    error: {code: RCL2503, at: "3:8"}
+  - name: string in the second operand of a comparison
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              if [[ -n a && ( 1 -lt "$text" ) ]]; then echo; fi
+    error: {code: RCL2503, at: "5:32"}
+  - name: string in the name of a variable that is read
+    source: |
+      param text: string
+
+      sh "read -r $text"
+    error: {code: RCL2503, at: "3:13"}
+  - name: string in the index of a variable that is read
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              read "v[$text]"
+    error: {code: RCL2503, at: "5:17"}
+  - name: string in the name of a variable that is unset
+    source: |
+      param text: string
+
+      sh "unset $text"
+    error: {code: RCL2503, at: "3:11"}
+  - name: string in the name of a variable of printf
+    source: |
+      param text: string
+
+      sh "printf -v $text x"
+    error: {code: RCL2503, at: "3:15"}
+  - name: string in the name of a variable that is tested
+    source: |
+      param text: string
+
+      sh "[ -v $text ]"
+    error: {code: RCL2503, at: "3:10"}
+  - name: string in the name of a variable between two brackets
+    source: |
+      param text: string
+
+      sh "[[ -v $text ]]"
+    error: {code: RCL2503, at: "3:11"}
+  - name: string in the descriptor of a redirection
+    source: |
+      param text: string
+
+      sh "echo x >&$text"
+    error: {code: RCL2503, at: "3:14"}
+  - name: int in a command of the shell
+    source: |
+      param n: int
+
+      sh:
+          script: f|
+              let i=$n
+              declare -i j=$n
+              [[ $n -gt 3 ]] || echo x >&$n
+              printf -v "v[$n]" x
+    ok: true
+  - name: string in other arguments of a command
+    source: |
+      param text: string
+
+      sh:
+          script: f|
+              let n=1; echo $text
+              declare a=$text "b=$text"
+              declare -a v=($text)
+              export c=$text
+              read -r line < $text
+              printf '%s' $text
+              [ $text -eq 1 ]
+              [[ $text == a && -n $text ]]
+              echo let $text -eq $text > $text
+    ok: true
