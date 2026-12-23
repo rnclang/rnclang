@@ -129,13 +129,13 @@ The program is found as follows:
 - If the first element contains `/`, it is a path. A relative path is relative to the working directory of the process.
 - Otherwise it is searched in the directories of `PATH`, in their order. `PATH` is that of the environment that the process gets, after `env` was applied. An entry that is empty or not an absolute path is skipped. The first directory that holds a regular file with this name that the engine may execute gives the program.
 
-No program found is the failure `RCL5102`. A program that was found and cannot be started is `RCL5103`. So is a working directory that does not exist or is not a directory.
+No program found is the failure `RCL5102`. A program that was found and cannot be started is `RCL5103`. So is a working directory that does not exist or is not a directory. A script without a line `#!` cannot be started: no shell runs it in the place of the system.
 
 > Several runtimes search `PATH` of their own environment and not that of the new process. An implementation does the search itself where needed.
 
 ## 3.2. Environment, working directory and input
 
-- The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` and without a variable that gave a secret ([secrets.md](secrets.md), section 8), and with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`).
+- The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` and without a variable that gave a secret ([secrets.md](secrets.md), section 8), and with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`). A machine behind a shell takes fewer names ([sessions.md](sessions.md), section 5.1).
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
 - The standard input of the process is `stdin`, encoded as UTF-8, and then the end of the input. `stdin` can also be `bytes`, given as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
 - A process that ends without reading all of its input is not a failure for that reason.

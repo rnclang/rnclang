@@ -291,6 +291,18 @@ The operations of `host` give the same results on every session type. operations
 - A value of `env` or of `stdin` that is not public never becomes part of a command line, on no machine. A session type that cannot guarantee this fails the operation with `RCL5002` before it starts.
 - `sh` is the `exec` of a shell (operations.md, section 3.7), and all these rules hold for it. The variables of a script are entries of `env`: a value that is not public reaches the shell as privately as every such entry.
 
+`ssh` and `sudo` start a program through the shell of the machine, which cannot do everything that `local` does. A scenario that has to run on every machine relies on the second column only.
+
+| | On every machine | On `local` too |
+|---|---|---|
+| A name in `env` | The letters `A` to `Z` and `a` to `z`, digits and `_`, without a digit at the start, and not a name that a shell keeps for itself (the list below) | Every name that operations.md, section 3.2, allows |
+| A file that can be started | A script whose first two bytes are `#!`, and a binary in the format of the system: ELF on Linux, Mach-O on macOS | Every file that the system starts, such as one of a format that is registered with `binfmt_misc` of Linux |
+| The first argument of the process | The first element of `cmd`. If the shell knows another program by that name than the one that operations.md, section 3.1, finds, it is the path of the program, whose last part is that name | The first element of `cmd` |
+
+- With another name in `env`, the operation fails on `ssh` and `sudo` with `RCL5006` before the process starts, and the message names the variable. A shell can keep these names for itself: `_`, `BASHOPTS`, `BASHPID`, `BASH_ARGV0`, `DIRSTACK`, `EPOCHREALTIME`, `EUID`, `FUNCNAME`, `GROUPS`, `HISTCMD`, `LINENO`, `OPTIND`, `PIPESTATUS`, `PPID`, `RANDOM`, `SECONDS`, `SHELLOPTS`, `SRANDOM` and `UID`. The program `env` can set every name, but it takes the value on its command line, which other users of the machine can read. An author who accepts that for a value writes it there: `exec ["env", "A.B=1", "program"]`.
+- Another file is `RCL5103` on `ssh` and `sudo`, before anything of it runs. A shell would take it for a script and run its lines, also those of a damaged binary. The author names the interpreter instead: `exec ["sh", "script"]`, `exec ["java", "-jar", "app.jar"]`.
+- A file that starts like a binary of the system and is none that it can start, such as one for another processor, is `RCL5103` on `local`. On `ssh` and `sudo` it can also be the exit code with which the shell gave up (`RCL5101`).
+
 The shell of `sh` is a program of the machine of the session.
 
 | Session type | The shell |
