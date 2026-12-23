@@ -31,9 +31,10 @@ declarations, whatever the file that invokes its operation declares
 
 `prelude/package.yaml` lists `file.line` and `file.block`
 ([operations.md](../spec/operations.md), sections 4.9 and 4.10), `facts` and
-`facts.user` (section 8), and the state operations `package`, `service`,
-`service.restart`, `service.reload`, `user` and `user.group` (section 9). It
-marks `facts` with `once: session` and gives `package` the deadline `30m`.
+`facts.user` (section 8), and the state operations `package`,
+`package.upgrade`, `service`, `service.restart`, `service.reload`, `user` and
+`user.group` (section 9). It marks `facts` with `once: session`, and gives
+`package` the deadline `30m` and `package.upgrade` the deadline `1h`.
 
 ## The keys of a manifest
 

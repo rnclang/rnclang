@@ -1,0 +1,250 @@
+## Upgrades every installed package with the package manager of the system
+## (operations.md, section 9.8).
+
+## true: refresh the index of the package manager before the plan.
+param refresh: bool = false
+
+## true: the upgrade may remove an installed package.
+param allowRemove: bool = false
+
+## The tool: apt, dnf, yum, zypper or apk. Without it, the system decides.
+param manager: string? = null
+
+fail "package.upgrade: the manager is not apt, dnf, yum, zypper or apk":
+    code: "RCL4005"
+    when: manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk"]
+
+facts as machine:
+    when: manager == null
+
+values:
+    family: machine.output.os.family if machine.succeeded else ""
+    major: (machine.output.os.major ?? 8) if machine.succeeded else 8
+    chosen: match family
+        "debian": "apt"
+        "redhat": "dnf" if major >= 8 else "yum"
+        "suse": "zypper"
+        "alpine": "apk"
+        else: ""
+    tool: manager ?? chosen
+
+fail "package.upgrade: no package manager is known for the system $family":
+    code: "RCL5007"
+    when: tool == ""
+
+values:
+    lock: ["-o", "DPkg::Lock::Timeout=300"]
+    keep: ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+    form: ["dist-upgrade"] if allowRemove else ["upgrade", "--with-new-pkgs"]
+    erase: ["--allowerasing"] if allowRemove else []
+    force: ["--force-resolution"] if allowRemove else []
+    rpm: ["rpm", "--query", "--all", "--queryformat", '%{NAME} %|EPOCH?{%{EPOCH}:}|%{VERSION}-%{RELEASE} %{ARCH}\n']
+    commands: match tool
+        "apt":
+            refresh: concat(["apt-get", "update"], lock)
+            list: ["dpkg-query", "--show", '--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\n']
+            plan: concat(["apt-get"], form, ["--yes"], lock, keep, ["--simulate"])
+            upgrade: concat(["apt-get"], form, ["--yes"], lock, keep)
+        "dnf":
+            refresh: ["dnf", "makecache"]
+            list: rpm
+            plan: concat(["dnf", "upgrade", "--assumeno"], erase)
+            upgrade: concat(["dnf", "upgrade", "--assumeyes"], erase)
+        "yum":
+            refresh: ["yum", "makecache"]
+            list: rpm
+            plan: ["yum", "upgrade", "--assumeno"]
+            upgrade: ["yum", "upgrade", "--assumeyes"]
+        "zypper":
+            refresh: ["zypper", "--non-interactive", "refresh"]
+            list: rpm
+            plan: concat(["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"], force)
+            upgrade: concat(["zypper", "--non-interactive", "update"], force)
+        else:
+            refresh: ["apk", "update"]
+            list: ["apk", "info", "--verbose"]
+            plan: ["apk", "upgrade", "--no-self-upgrade", "--simulate"]
+            upgrade: ["apk", "upgrade", "--no-self-upgrade"]
+    # The question whether the machine needs a restart. No program of Alpine
+    # answers it.
+    question: match tool
+        "apt": ["sh", "-c", "if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi"]
+        "dnf": ["dnf", "needs-restarting", "-r"]
+        "yum": ["needs-restarting", "-r"]
+        else: ["zypper", "--non-interactive", "needs-rebooting"]
+    # A line of the list: the name, the version and the architecture. rpm also
+    # lists keys, as gpg-pubkey with the architecture (none).
+    package: match tool
+        "apt": '(?m)^installed (\S+) (\S+) (\S+)$'
+        "apk": '(?m)^(\S+?)-(\d[^-\s]*-r\d+)$'
+        else: '(?m)^(\S+) (?:0:)?(\S+) ([^\s(]+)$'
+    # The calls of apt-get get this environment.
+    envs: map[map[string]]:
+        apt:
+            DEBIAN_FRONTEND: "noninteractive"
+
+exec commands.refresh:
+    when: refresh
+    env: envs[tool]
+    policy.changedWhen: false
+
+exec.read commands.list as before
+
+# dnf and yum answer their question with no, and then end with 1.
+exec.read commands.plan as plan:
+    env.LC_ALL: "C"
+    okCodes: [0, 1] if tool in ["dnf", "yum"] else [0]
+
+values:
+    owned: [{
+        name: m[1]
+        version: m[2]
+        arch: at(m, 3) ?? ""
+    } for m in regex.findAll(before.stdout, package)]
+    # What the package manager does: it installs a package, gives one another
+    # version (upgrade), or removes one. The forms of the tools have nothing in
+    # common, so each value is empty for the other tools.
+    #
+    # apt: "Inst name [old version] (version origin [arch])", "Remv name [version]".
+    aptIn: [{
+        kind: "upgrade" if m[2] != "" else "install"
+        name: m[1]
+        version: m[3]
+        arch: m[4]
+    } for m in regex.findAll(plan.stdout, '(?m)^Inst ([^\s:]+)(?::\S+)? (?:\[(\S+)\] )?\((\S+) .*\[(\S+)\]\)')]
+    aptOut: [{
+        kind: "remove"
+        name: m[1]
+        version: m[3]
+        arch: m[2]
+    } for m in regex.findAll(plan.stdout, '(?m)^(?:Remv|Purg) ([^\s:]+)(?::(\S+))? \[(\S+)\]')]
+    # apk: "(1/9) Upgrading name (old version -> version)".
+    apk: [{
+        kind: "install" if m[1] == "Installing" else "remove" if m[1] == "Purging" else "upgrade"
+        name: m[2]
+        version: m[4] if m[4] != "" else m[3]
+        arch: ""
+    } for m in regex.findAll(plan.stdout, '(?m)^\( *\d+/\d+\) (Installing|Purging|Upgrading|Downgrading|Replacing) ([^\s@]+)(?:@\S+)? \((\S+)(?: -> (\S+))?\)$')]
+    # zypper: XML with a list for each kind.
+    zypper: flatten([[{
+        kind: s[1]
+        name: m[1]
+        version: m[2]
+        arch: m[3]
+    } for m in regex.findAll(s[2], '<solvable type="package" name="([^"]*)" edition="([^"]*)" arch="([^"]*)"')] for s in regex.findAll(plan.stdout, '(?s)<to-(install|upgrade|downgrade|remove)>(.*?)</to-')])
+    # dnf and yum: a table with a section for each kind, and "replacing" below a
+    # package that takes the place of another one. A row that is too long goes
+    # on in the next line. After the table comes the number of each kind.
+    parts: regex.find(regex.replace(plan.stdout, '\n {7,}', ' '), '(?ms)^ ?Package +Arch[^\n]*\n(.*?)^Transaction Summary:?$(.*)') ?? ["", "", ""]
+    sections: regex.findAll(parts[1], '(?m)^(Install|Upgrad|Updat|Downgrad|Remov)[^\n]*:\n((?: [^\n]*\n)+)')
+    rows: flatten([[{
+        kind: "install" if s[1] == "Install" else "remove" if s[1] == "Remov" else "upgrade"
+        name: m[1]
+        version: m[3]
+        arch: m[2]
+    } for m in regex.findAll(s[2], '(?m)^ (\S+) +(\S+) +(\S+) +\S')] for s in sections])
+    replaced: [{
+        kind: "remove"
+        name: m[1]
+        version: m[3]
+        arch: m[2]
+    } for m in concat(regex.findAll(parts[1], '(?m)^ +replacing +(\S+)\.(\S+) (\S+)$'), regex.findAll(parts[1], '(?m)^ +replacing +(\S+) +(\S+) +(\S+) +\S'))]
+    planned: concat(aptIn, aptOut, apk, zypper, rows)
+    # Every tool says how many packages it changes. If the plan has another
+    # number of them, or no old version for an upgrade, it was not read in full.
+    numbers: match tool
+        "apt": [parse[int](n) if n != "" else 0 for n in drop(regex.find(plan.stdout, '(?m)^(\d+) upgraded, (\d+) newly installed, (?:(\d+) downgraded, )?(\d+) to remove and \d+ not upgraded') ?? [], 1)]
+        "apk": [parse[int](n) for n in drop(regex.find(plan.stdout, '(?m)^\( *\d+/(\d+)\) ') ?? ["", "0"], 1)]
+        "zypper": [parse[int](n) for n in drop(regex.find(plan.stdout, '<install-summary [^>]*packages-to-change="(\d+)"') ?? [], 1)]
+        else: [0 for m in regex.findAll(plan.stdout, '(?m)^(?:Nothing to do\.|No packages marked for update)$')] if plan.exitCode == 0 else [parse[int](m[1]) + (parse[int](m[2]) if m[2] != "" else 0) for m in regex.findAll(parts[2], '(?m)^ ?(?:Install|Upgrad|Downgrad|Remov)[^\d\n]+(\d+)(?:[^\d\n]+(\d+))?[^\d\n]*$')]
+    total: (at(numbers, 0) ?? 0) + (at(numbers, 1) ?? 0) + (at(numbers, 2) ?? 0) + (at(numbers, 3) ?? 0)
+    # The same name is the same package, unless both have an architecture and
+    # it is another one.
+    any: ["", "noarch", "all"]
+    orphans: [p for p in planned when p.kind in ["upgrade", "downgrade"] and len([q for q in owned when q.name == p.name and (q.arch == p.arch or q.arch in any or p.arch in any)]) == 0]
+    known: len(numbers) > 0 and total == len(planned) and len(orphans) == 0 and len(replaced) == len(regex.findAll(parts[1], '(?m)^ +replacing '))
+    moves: concat(planned, replaced)
+    removals: ["$(p.name) $(p.version)" for p in moves when p.kind == "remove" and len([q for q in moves when q.kind != "remove" and q.name == p.name and (q.arch == p.arch or q.arch in any or p.arch in any)]) == 0]
+
+# dnf and yum end with 1 for an error too, and then print no table.
+fail "package.upgrade: $tool cannot plan the upgrade: $(trim(plan.stderr))":
+    code: "RCL5101"
+    when: plan.exitCode == 1 and parts[0] == ""
+
+fail "package.upgrade: the plan of $tool cannot be read in full, so it may remove a package. allowRemove: true upgrades without a plan":
+    code: "RCL5006"
+    when: not known and not allowRemove
+
+fail "package.upgrade: the upgrade removes $(join(removals, ', ')). allowRemove: true permits it":
+    code: "RCL5006"
+    when: known and not allowRemove and len(removals) > 0
+
+values:
+    upgrading: not known or len(moves) > 0
+
+exec commands.upgrade:
+    when: upgrading
+    env: envs[tool]
+    policy.changedWhen: known
+
+# Without a plan, the list tells what the upgrade did. It is no exec.read: a
+# dry run leaves it out with the upgrade.
+exec commands.list as after:
+    when: not known
+    policy.changedWhen: sort(lines(result.stdout)) != sort(lines(before.stdout))
+
+# With readOnly, a dry run asks too: nothing is upgraded, so the answer stands.
+exec question as restart:
+    when: tool != "apk"
+    readOnly: not upgrading
+    env.LC_ALL: "C"
+
+    policy:
+        allowFail: true
+        failedWhen: false
+        changedWhen: false
+
+values:
+    now: [] if known else [{
+        name: m[1]
+        version: m[2]
+        arch: at(m, 3) ?? ""
+    } for m in regex.findAll(after.stdout ?? "", package)]
+    changes: moves if known else concat([{
+        kind: "remove"
+        name: p.name
+        version: p.version
+        arch: p.arch
+    } for p in owned when p not in now], [{
+        kind: "install"
+        name: p.name
+        version: p.version
+        arch: p.arch
+    } for p in now when p not in owned])
+    arrivals: collect
+        each: c in changes
+        when: c.kind != "remove"
+        item:
+            name: c.name
+            version: c.version
+            arch: c.arch
+            old: last(concat([p.version for p in owned when c.kind != "install" and p.name == c.name and (p.arch == c.arch or p.arch in any or c.arch in any)], [p.version for p in changes when p.kind == "remove" and p.name == c.name and (p.arch == c.arch or p.arch in any or c.arch in any)])) ?? ""
+    code: restart.exitCode ?? -1
+    said: restart.stdout ?? ""
+
+outputs:
+    upgraded: unique([{
+        name: a.name
+        version: a.version
+        oldVersion: a.old
+    } for a in arrivals when a.old != ""])
+    installed: unique([{name: a.name, version: a.version} for a in arrivals when a.old == ""])
+    removed: unique([{
+        name: c.name
+        version: c.version
+    } for c in changes when c.kind == "remove" and len([a for a in arrivals when a.name == c.name and (a.arch == c.arch or a.arch in any or c.arch in any)]) == 0])
+    rebootRequired: match tool
+        "apt": true if said == "yes\n" else false if said == "no\n" else null
+        "zypper": true if code == 102 else false if code == 0 else null
+        "apk": null
+        else: true if code == 1 and contains(said, "Reboot is required") else false if code == 0 else null

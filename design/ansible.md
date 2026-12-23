@@ -19,7 +19,7 @@ Runcil does not use Ansible, and it runs no Python: not on the machine of the op
 
 | Task in Ansible | Runcil | When |
 |---|---|---|
-| `apt`, `dnf`, `yum`, `package` | `package` | MVP |
+| `apt`, `dnf`, `yum`, `package` | `package`, `package.upgrade` | MVP |
 | `service`, `systemd` | `service`, `service.restart`, `service.reload`, `systemd.reload` | MVP |
 | `copy`, `template` | `file`, with a value, a resource or a template as its content | MVP |
 | `file` | `file`, `directory`, `link` | MVP |

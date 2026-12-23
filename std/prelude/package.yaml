@@ -15,6 +15,9 @@ operations:
   package:
     module: ./package.rcl
     timeout: 30m
+  package.upgrade:
+    module: ./package-upgrade.rcl
+    timeout: 1h
   service:
     module: ./service.rcl
   service.restart:

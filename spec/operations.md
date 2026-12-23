@@ -4,7 +4,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe`, `random.string` and `reboot` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `facts`, `facts.user`, `package`, `service`, `service.restart`, `service.reload`, `user`, `user.group`, `file.line` and `file.block` are operations of the prelude that are modules in `std/prelude` ([language.md](language.md), section 13.16).
+It defines what the operations do, what their results hold and how they fail. This part covers `message`, `sleep`, `fail`, `prompt`, `prompt.secret`, the operations `exec`, `sh`, `probe`, `random.string` and `reboot` of the interface `host`, and its operations on files: `fs.read`, `file`, `fs.stat`, `fs.list`, `fs.bytes`, `directory` and `link`. [contracts/core.yaml](contracts/core.yaml) holds their contracts. `facts`, `facts.user`, `package`, `package.upgrade`, `service`, `service.restart`, `service.reload`, `user`, `user.group`, `file.line` and `file.block` are operations of the prelude that are modules in `std/prelude` ([language.md](language.md), section 13.16).
 
 The rules for `host` describe the session type `local` on a POSIX system. Another session type gives the same results for the same state of its machine. Where a rule names the engine, such as its working directory or its environment, another session type names its own. [sessions.md](sessions.md), section 5, says what such a session type takes care of.
 
@@ -952,7 +952,7 @@ A `text` of the first call that is not a decimal number is the error `RCL4006`.
 
 # 9. State operations
 
-`package`, `service`, `service.restart`, `service.reload`, `user` and `user.group` make a machine have a state: packages are installed, a service runs, a user exists. They are operations of the prelude that are modules in `std/prelude` (language.md, section 13.16). Each works through calls of `host`, on the machine of its session.
+`package`, `package.upgrade`, `service`, `service.restart`, `service.reload`, `user` and `user.group` make a machine have a state: packages are installed, a service runs, a user exists. They are operations of the prelude that are modules in `std/prelude` (language.md, section 13.16). Each works through calls of `host`, on the machine of its session.
 
 They work with the tools of Linux, so only the profile `linux` lists them (profiles/README.md). On a session with another profile, such as the target of the entry scenario in a program for macOS, the check reports `RCL2104` at the invocation ([sessions.md](sessions.md), section 1.3).
 
@@ -968,7 +968,7 @@ They work with the tools of Linux, so only the profile `linux` lists them (profi
 
 Performed again on a machine that nothing else has changed, a state operation therefore changes nothing and reports `changed: false`. `service.restart`, `service.reload` and `package` with `state: "latest"` are the exceptions: they act every time.
 
-**changed.** A change that succeeded gives `changed: true`, with two exceptions: the refresh of `package` does not count, and an upgrade of `package` gives null (section 9.3). `changed` is the aggregate over the calls (language.md, section 16.3), which gives this table.
+**changed.** A change that succeeded gives `changed: true`, with two exceptions: the refresh of `package` and of `package.upgrade` does not count, and an upgrade of `package` gives null (section 9.3). `changed` is the aggregate over the calls (language.md, section 16.3), which gives this table.
 
 | The operation | `changed` |
 |---|---|
@@ -991,7 +991,7 @@ Performed again on a machine that nothing else has changed, a state operation th
 
 **Privileges.** The calls run as the user of the session. An operation that changes the system needs a session with the rights for that, for example a `sudo` session.
 
-**In a dry run** ([dry-run.md](dry-run.md)) the operation goes through its module. It makes its probes and leaves out its changes. No probe of these operations depends on a change of the same operation.
+**In a dry run** ([dry-run.md](dry-run.md)) the operation goes through its module. It makes its probes and leaves out its changes. No probe of these operations depends on a change of the same operation, except the plan of `package.upgrade`, which is as old as the index of the package manager (section 9.8).
 
 | Field | Value |
 |---|---|
@@ -1003,7 +1003,7 @@ The operation is planned if a change was left out, and performed otherwise (dry-
 
 ## 9.2. The system of a machine
 
-`package` and `service` choose their tool by the system of the machine, unless the argument `manager` names the tool. Without `manager`, they invoke `facts` first (section 8.1) and take the family from its `os.family`. With `manager`, they do not invoke `facts`, and the tool is used whatever the system is.
+`package`, `package.upgrade` and `service` choose their tool by the system of the machine, unless the argument `manager` names the tool. Without `manager`, they invoke `facts` first (section 8.1) and take the family from its `os.family`. With `manager`, they do not invoke `facts`, and the tool is used whatever the system is.
 
 The identifiers of the system are `os.id` and then the elements of `os.like`, in their order. The first identifier that the table has gives the family.
 
@@ -1092,7 +1092,7 @@ In the format of `dpkg-query`, `\n` stands for two characters, a backslash and t
 - Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`: it waits up to 300 seconds for the lock of the package manager, which a timer of the system can hold, and does not fail at once. No call has an option that overrides a held package: such a package stays as it is, and a change that needs another version of it fails.
 - The calls of `apt-get` have the `env` entry `DEBIAN_FRONTEND` with the value `noninteractive`. No other call has an `env`.
 - With these options `apt-get` keeps a configuration file that exists on the machine when a package brings its own.
-- The refresh call is a change, but it does not count for `changed` (section 9.1). An installation and a removal give `true`. An upgrade gives null: the operation does not ask the package manager whether it has a newer version. So an upgrade alone notifies no handler (language.md, section 27.1).
+- The refresh call is a change, but it does not count for `changed` (section 9.1). An installation and a removal give `true`. An upgrade gives null: the operation does not ask the package manager whether it has a newer version. So an upgrade alone notifies no handler (language.md, section 27.1). `package.upgrade` upgrades every package and can tell (section 9.8).
 
 The operation trusts the exit code of the package manager. It does not probe again after a change.
 
@@ -1270,7 +1270,124 @@ A group that exists with another group ID than `gid` fails the operation with `R
 | Exists with another group ID | `RCL5006` |
 | A value is not valid | `RCL4005` |
 
-## 9.8. Left out
+## 9.8. package.upgrade
+
+`package.upgrade` upgrades every installed package with the package manager of the system. It asks the package manager for its plan first. The plan says what changes, also in a dry run, and an upgrade that would remove a package does not start.
+
+```rcl
+session root: sudo
+
+root.package.upgrade as upgrade:
+    refresh: true
+
+root.reboot:
+    when: upgrade.output.rebootRequired == true
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `refresh` | `bool` | `false` | Refresh the index of the package manager before the plan |
+| `allowRemove` | `bool` | `false` | `true`: the upgrade may remove an installed package |
+| `manager` | `string?` | Chosen by section 9.2 | As for `package` |
+
+It has no primary argument. The operation fails with `RCL4005` if `manager` is not one of the values of `package`. The manifest of the prelude gives it the default deadline of one hour, `timeout: 1h`: the upgrade of a whole system takes longer than that of a package.
+
+The output is a record.
+
+| Field | Type | Value |
+|---|---|---|
+| `upgraded` | A list of records with `name`, `version` and `oldVersion` | The packages that get another version |
+| `installed` | A list of records with `name` and `version` | The packages that are new: a new version of another package needs them |
+| `removed` | A list of records with `name` and `version` | The packages that go. Without `allowRemove` it is empty |
+| `rebootRequired` | `bool?` | Whether the machine needs a restart. Null if the machine does not say it |
+
+The names and the versions are those of the package manager, such as `1.26.3-2` for `apt` and `1:1.26.3-1.el9` for `dnf`. A package that is installed for two architectures and changes in the same way for both has one element.
+
+**The calls**, in this order:
+
+1. `facts`, if `manager` is not given (section 9.2).
+2. With `refresh: true`, the refresh of section 9.3.
+3. The list of the installed packages. It gives the old versions.
+4. The plan.
+5. The upgrade, if the plan has a change.
+6. The list again, only without a plan (see below).
+7. The question whether the machine needs a restart.
+
+Calls 3 and 4 are `exec` calls with `readOnly: true`. Call 7 has it if nothing was upgraded.
+
+| Tool | List | Plan | Upgrade |
+|---|---|---|---|
+| `apt` | `dpkg-query` `--show` `--showformat=${db:Status-Status} ${Package} ${Version} ${Architecture}\n` | The upgrade, then `--simulate` | `apt-get` `upgrade` `--with-new-pkgs` `--yes`, then the options of the installation of section 9.3 |
+| `dnf` | `rpm` `--query` `--all` `--queryformat` `%{NAME} %\|EPOCH?{%{EPOCH}:}\|%{VERSION}-%{RELEASE} %{ARCH}\n` | `dnf` `upgrade` `--assumeno` | `dnf` `upgrade` `--assumeyes` |
+| `yum` | As for `dnf` | `yum` `upgrade` `--assumeno` | `yum` `upgrade` `--assumeyes` |
+| `zypper` | As for `dnf` | `zypper` `--xmlout` `--non-interactive` `update` `--dry-run` | `zypper` `--non-interactive` `update` |
+| `apk` | `apk` `info` `--verbose` | The upgrade, then `--simulate` | `apk` `upgrade` `--no-self-upgrade` |
+
+- With `allowRemove: true`, the plan and the upgrade have `dist-upgrade` in the place of `upgrade` `--with-new-pkgs` for `apt`, and in addition `--allowerasing` for `dnf` and `--force-resolution` for `zypper`, as the last word. `yum` and `apk` have no such option: only the test of the plan is left out.
+- In the format of a list, `\n` stands for two characters, as in section 9.3.
+- An upgrade can install new packages, also without `allowRemove`: a new kernel of Debian and Ubuntu is a package of its own.
+- Without `--no-self-upgrade`, `apk` would upgrade itself first and then make another plan.
+- The rules of section 9.3 for `apt-get`, its options, its `env` and a held package hold here too.
+- The operation upgrades within the release of the system. It does not move a machine to the next release.
+
+**The plan.** The plans are texts for people, so the call has the `env` entry `LC_ALL` with the value `C`, and what it prints is not trusted without a test.
+
+| Tool | A change in the plan | The number of changes |
+|---|---|---|
+| `apt` | A line that starts with `Inst`, `Remv` or `Purg` | The line with `upgraded`, `newly installed` and `to remove` |
+| `dnf`, `yum` | A row of the table below `Installing`, `Upgrading`, `Updating`, `Downgrading` or `Removing`, and a line with `replacing`, which names a package that goes | The lines after `Transaction Summary`. With the exit code 0, the line `Nothing to do.` or `No packages marked for update` stands for 0 |
+| `zypper` | An element `solvable` of the type `package` in `to-install`, `to-upgrade`, `to-downgrade` or `to-remove` | `packages-to-change` of `install-summary` |
+| `apk` | A line such as `(2/9) Upgrading musl (1.2.5-r0 -> 1.2.5-r4)`, also with `Installing`, `Purging`, `Downgrading` or `Replacing` | The number after the `/`; without such a line, 0 |
+
+- The plan is known if it has as many changes as the tool says, and if every package that it upgrades is in the list of the installed packages. Otherwise the plan is unknown: a tool with another version can print something that these rules do not cover.
+- `dnf` and `yum` end their plan with 1, because the question whether they go on gets the answer no. An error has the same code, but no table: the operation then fails with `RCL5101`, and its message has the standard error of the tool.
+- `yum` also saves its plan in a file in `/tmp`, for its command `load-transaction`. Nothing uses the file.
+
+**What counts as a removal.** A package is removed if the plan takes it away and brings no package with the same name. So these are removals:
+
+- A package that a package with another name replaces, as `Obsoletes` of an RPM does. Its files can come back under the new name, but a scenario or a person knows it by the old one.
+- A dependency that `apk` purges because nothing needs it any more.
+- A package that stands in the way of an upgrade.
+
+An old kernel is no removal if `dnf` takes it away for a new one with the same name: it is an element of `upgraded`. If both packages have an architecture and it is another one, they are not the same package.
+
+Without `allowRemove`, the operation fails with `RCL5006` before the upgrade if the plan removes a package, and the message names every such package. It fails with `RCL5006` too if the plan is unknown. `apt-get upgrade` never plans such a removal: it keeps the package back, and the operation does not name it.
+
+With `allowRemove: true` and an unknown plan, the upgrade runs. `changed` and the output then come from the two lists.
+
+**rebootRequired.**
+
+| Tool | The question | `true` | `false` |
+|---|---|---|---|
+| `apt` | `sh` `-c` with the script below: `/run/reboot-required` and the files of the programs that write it | The file exists | It does not exist, but a program that would write it does: `/usr/share/update-notifier/notify-reboot-required` of the package `update-notifier-common`, or `/etc/kernel/postinst.d/unattended-upgrades` of the package `unattended-upgrades`, which notices a new kernel only |
+| `dnf` | `dnf` `needs-restarting` `-r` | Exit code 1, and `Reboot is required` in the standard output | Exit code 0 |
+| `yum` | `needs-restarting` `-r`, of the package `yum-utils` | As for `dnf` | Exit code 0 |
+| `zypper` | `zypper` `--non-interactive` `needs-rebooting` | Exit code 102 | Exit code 0 |
+| `apk` | None | | |
+
+```sh
+if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi
+```
+
+- Everything else is null, never `false`: a program that is not installed, or an answer that the table does not have. `dnf` without its plugin ends with 1 too, so the exit code alone does not count.
+- The call has the `env` entry `LC_ALL` with the value `C`. If it fails, the operation does not.
+- The value is about the machine, not about this upgrade. After a run that changed nothing it can be `true`, because the restart after an earlier upgrade is still pending.
+
+**In a dry run** the plan is made, because it only reads. `changed`, `upgraded`, `installed` and `removed` are known, and an upgrade that would remove a package fails as in a run. The refresh is left out. So the plan is as old as the index of the package manager, although `dnf`, `yum` and `zypper` can fetch an index that expired. `rebootRequired` is unknown if the plan has a change, and known if it has none.
+
+**Another process** that changes packages at the same time is not kept out between the plan and the upgrade. The upgrade can then do something else than the plan, and without a plan the change of the other process is in the lists. The lock of the package manager covers each call, not the operation.
+
+| The machine | Result |
+|---|---|
+| Has the newest versions that the package manager knows | `success`, `changed: false`, and the three lists are empty |
+| Has a package with a newer version | `success`, `changed: true` |
+| Would lose a package, and `allowRemove` is `false` | `RCL5006`, `changed: false` |
+| Has a package manager whose plan cannot be read, and `allowRemove` is `false` | `RCL5006`, `changed: false` |
+| The manager is not valid | `RCL4005` |
+| The system has no tool | `RCL5007` |
+| A call before the upgrade, or the upgrade, ends with a code that is not accepted, as for a lock that is held too long or an installation that was interrupted | `RCL5101`. `changed` is null for the upgrade |
+
+## 9.9. Left out
 
 - Repositories and their keys. The standard packages `std/apt` and `std/yum` add them (std.md).
 - A hold of a package, the removal of the configuration files of a package, and a version lower than the installed one with `yum`, which does not install it.
