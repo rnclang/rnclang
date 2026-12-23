@@ -17,9 +17,10 @@ For a run case it also checks the status, the keys of the entries of
 a tool case it checks the form of "argv", "argsFile",
 "inventory", "args" and "status". For a convert case it checks the
 paths, the status and the places of "reported". For a history case it checks
-the files, the arguments and the status, and that "runs" names records of the
-files. The files of std/ of a check or run case have paths of a
-package below std/, and an error in one of them names it. In a run or evaluate
+the files, the arguments and the status, that "runs" names records of the
+files, and that a text of "shows" stands once in them. The files of std/ of a
+check or run case have paths of a package below std/, and an error in one of
+them names it. In a run or evaluate
 case, a list that a scenario publishes as its output without a written type has
 elements with a common type, and in these cases and the check cases that are
 accepted, a value that can be null is not read, no operand and no condition
@@ -98,7 +99,7 @@ STAGES = {
         "error": set(),
     },
     "history": {
-        "case": {"name", "files", "argv", "status", "runs"},
+        "case": {"name", "files", "argv", "status", "runs", "shows"},
         "error": set(),
     },
 }
@@ -625,6 +626,18 @@ def check_history(case):
         errors.append("runs must be a list of ids")
     elif set(runs) - ids:
         errors.append(f"runs: no record of files has the ids {sorted(set(runs) - ids)}")
+    if "shows" in case:
+        shows = case["shows"]
+        if status != 0:
+            errors.append("shows needs the status 0")
+        if not isinstance(shows, list) or not shows or not all(isinstance(text, str) and text for text in shows):
+            errors.append("shows must be a list of texts")
+        else:
+            # A text that stands twice says nothing about the place that a
+            # tool shows.
+            text = "\n".join([*files, *files.values()])
+            errors.extend(f"shows: {wanted!r} does not stand exactly once in files"
+                          for wanted in shows if text.count(wanted) != 1)
     return errors
 
 
