@@ -3309,7 +3309,9 @@ A case has `args` or `status`, never both.
 
 - With `args`, the command line is valid, and the scenario starts with exactly
   these arguments: what `args` holds in the scenario (language.md, section
-  6.4). A parameter that the command line does not give is not listed.
+  6.4). A parameter that the command line does not give is not listed. The
+  scenario runs on the machine of the harness, so its steps start only `echo`
+  and `uname`, and write nothing.
 - With `status`, the tool runs nothing and ends with this status: 2 for a
   command line or arguments that are not valid, 0 for `--help`,
   `--version` and `--list-tags`.
