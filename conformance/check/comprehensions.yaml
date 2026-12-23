@@ -45,3 +45,30 @@ cases:
     source: |
       output: [other for x in [1] when false]
     error: {code: RCL2001, at: "1:10"}
+  - name: elements that can be null have the type of the projection
+    source: |
+      param hosts: list[string?]
+      values: names: [h for h in hosts]
+      output: list[string?] = names
+    ok: true
+  - name: the entries of a collect have the type of an item that can be null
+    source: |
+      param hosts: map[string?]
+      values:
+          names: collect
+              each: key, h in hosts
+              key: key
+              item: h
+      output: map[string?] = names
+    ok: true
+  - name: elements that can be null do not fit a list without null
+    source: |
+      param hosts: list[string?]
+      values: names: [h for h in hosts]
+      output: list[string] = names
+    error: {code: RCL2301, at: "3:24"}
+  - name: a projection that can be null does not fit an expected element type
+    source: |
+      param hosts: list[string?]
+      output: list[string] = [h for h in hosts]
+    error: {code: RCL2304, at: "2:25"}

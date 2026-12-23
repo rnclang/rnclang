@@ -484,6 +484,8 @@ With an expected type, every part is checked against that type alone. The error 
 
 Without an expected type, parts that must agree get a common type. These are the elements of a list, the values of the cases of a `match`, the two branches of `if ... else`, the operands of `??`, and several arguments that determine one type parameter.
 
+Without an expected type, the elements that a `collect` or a list comprehension gives have the type of `item` or of the projection. This type can be nullable, as that of an element of a list can: for `servers` of the type `list[string?]`, `[s for s in servers]` has the type `list[string?]`.
+
 The common type of the types `T` and `U`, in this order, is found by the first rule that applies:
 
 1. If `U` is assignable to `T`, it is `T`.
@@ -636,7 +638,7 @@ A possibly missing expression is accepted in these places only:
 
 Every other place requires a present value: for example a required field or argument without a default, an operand of another operator, an insertion, an element of a list, the guard, the title, and `output: x`. A possibly missing value there is the error `RCL2303`, at the expression. An operation that succeeded therefore always has its output.
 
-In the same way an expression of a nullable type `T?` is accepted where `T?` or `any` is expected, as an operand of `??`, `==`, `!=`, `is` and `has value`, and nowhere else. Every other use is the error `RCL2304`, at the expression. A field of a result whose contract makes it nullable, such as `exitCode` of a process, is such an expression.
+In the same way an expression of a nullable type `T?` is accepted where `T?` or `any` is expected, where an expression without an expected type gives its own type to an element (section 4.11), as an operand of `??`, `==`, `!=`, `is` and `has value`, and nowhere else. Every other use is the error `RCL2304`, at the expression. A field of a result whose contract makes it nullable, such as `exitCode` of a process, is such an expression.
 
 A test narrows both. After `x is present` the expression `x` is present. After `x has value` it is present and has the type `T`. Section 8.7 lists the tests and the places where their result holds.
 
