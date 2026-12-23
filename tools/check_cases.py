@@ -13,7 +13,9 @@ For a run case it also checks the status, the keys of the entries of
 "profiles" has a target and no "profile", and only such a case has "os". For
 a tool case it checks the form of "argv", "argsFile",
 "inventory", "args" and "status". For a convert case it checks the
-paths, the status and the places of "reported". The files of std/ of a check or run case have paths of a
+paths, the status and the places of "reported". For a history case it checks
+the files, the arguments and the status, and that "runs" names records of the
+files. The files of std/ of a check or run case have paths of a
 package below std/, and an error in one of them names it. In a run or evaluate
 case, a list that a scenario publishes as its output without a written type has
 elements with a common type, and in these cases and the check cases that are
@@ -82,6 +84,10 @@ STAGES = {
     },
     "convert": {
         "case": {"name", "files", "paths", "status", "reported"},
+        "error": set(),
+    },
+    "history": {
+        "case": {"name", "files", "argv", "status", "runs"},
         "error": set(),
     },
 }
@@ -442,6 +448,35 @@ def relative_path(name):
             and all(part not in ("", ".", "..") for part in name.split("/")))
 
 
+# The name of a file of a record: the start time and the id of the run
+# (spec/tool.md, section "The file").
+RECORD_FILE = re.compile(r"(?:^|/)[0-9]{8}T[0-9]{6}Z-([a-z0-9][a-z0-9-]{0,63})\.jsonl$")
+
+
+def check_history(case):
+    """Return the errors of the keys of a history case."""
+    errors = []
+    files = case.get("files")
+    if not isinstance(files, dict) or not all(relative_path(k) and isinstance(v, str) for k, v in files.items()):
+        errors.append("files must map paths to texts")
+        files = {}
+    argv = case.get("argv")
+    if not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv):
+        errors.append("argv must be a list of strings")
+    status = case.get("status")
+    if type(status) is not int or status not in (0, 2):
+        errors.append("status must be one of (0, 2)")
+    if (status == 0) != ("runs" in case):
+        errors.append("a history case has runs exactly when the status is 0")
+    ids = {match[1] for match in map(RECORD_FILE.search, files) if match}
+    runs = case.get("runs", [])
+    if not isinstance(runs, list) or not all(isinstance(run, str) for run in runs):
+        errors.append("runs must be a list of ids")
+    elif set(runs) - ids:
+        errors.append(f"runs: no record of files has the ids {sorted(set(runs) - ids)}")
+    return errors
+
+
 # A place of a line of the report of convert: a file of the case and a line.
 REPORTED = re.compile(r"^(.+):([1-9]\d*)$")
 
@@ -646,6 +681,8 @@ def check_case(stage, case, codes):
         errors.extend(check_tool(case))
     elif stage == "convert":
         errors.extend(check_convert(case))
+    elif stage == "history":
+        errors.extend(check_history(case))
     elif stage == "doc":
         errors.extend(check_doc(case))
     elif stage == "test":

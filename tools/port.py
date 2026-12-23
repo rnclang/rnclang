@@ -2581,6 +2581,34 @@ leave the working directory.
 """
 
 
+# The records of runs are new in Runcil (spec/tool.md, section "history").
+HISTORY_STAGE = """\
+## Cases of the `history` stage
+
+A case runs `history` ([tool.md](../spec/tool.md), section "history") in a
+new working directory with the files of the case, as `history argv...`. The
+environment variable `RUNCIL_HISTORY` has the value `records`, so a command
+line without `--history` reads the directory `records`.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files` | A mapping from paths relative to the working directory to their texts: the records of runs, and other files |
+| `argv` | The arguments after the command name, a list of strings |
+| `status` | The exit status: 0 or 2 |
+| `runs` | For the status 0, the ids of the runs that the command shows, in their order |
+
+- With the status 0, standard output names the ids of `runs` in this order
+  and the id of no other record of `files`. The layout is the choice of the
+  tool, so compare nothing else.
+- The id of a run stands only in its record and in the name of that file, so
+  a harness can search the output for it.
+
+The files use `/` as a separator. No path in the case can leave the working
+directory.
+"""
+
+
 DOC_STAGE = """\
 ## Cases of the `doc` stage
 
@@ -2934,6 +2962,7 @@ def edit_conformance_readme(text, read):
         "| `tool` | The command line of a scenario | The arguments that it binds, or the exit status |\n"
         "| `test` | The tests of selected files | The exit status and the tests that failed |\n"
         "| `doc` | The reference for the selected files | The public document or an error |\n"
+        "| `history` | The command that shows the records of runs | The runs that it shows, or the exit status |\n"
         "| `lint` | Lint rules and directives | The advice that is reported, or an error |\n",
     )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
@@ -3064,7 +3093,7 @@ def edit_conformance_readme(text, read):
     # How a built program meets the harness (design/backends.md, section 4.1,
     # constraint B9).
     text = (text.rstrip("\n") + "\n\n" + WORLD_PROTOCOL + "\n" + TOOL_STAGE + "\n" + TEST_STAGE + "\n"
-            + DOC_STAGE + "\n" + LINT_STAGE + "\n" + CONVERT_STAGE)
+            + DOC_STAGE + "\n" + HISTORY_STAGE + "\n" + LINT_STAGE + "\n" + CONVERT_STAGE)
 
     stages = between(readme, "**Which stages an implementation must pass**\n", "## Versions")
     stages = rebase(stages, "spec/README.md", "spec/conformance/README.md")
@@ -3072,7 +3101,8 @@ def edit_conformance_readme(text, read):
                             "## Which stages an implementation must pass\n")
     stages = replace(stages, "| Checker | Syntax, Check |",
                      "| Checker | Syntax, Check |\n| Built-in test command | Test |\n"
-                     "| Built-in doc command | Doc |\n| Converter of Ansible input (`convert`) | Convert |\n"
+                     "| Built-in doc command | Doc |\n| Built-in history command | History |\n"
+                     "| Converter of Ansible input (`convert`) | Convert |\n"
                      "| Linter | Syntax, Check, Lint |")
     # A tool need not report advice (design/spec-review.md, finding K9).
     stages = replace(stages, "| Engine that reads source | All |",

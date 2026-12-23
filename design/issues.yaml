@@ -2174,7 +2174,7 @@
 
     Define: every run writes a record, without an option. The directory: `--history`, then `RUNCIL_HISTORY`, then `$XDG_STATE_HOME/runcil/history`; then, for root, `/var/lib/runcil/history` on Linux and `/var/db/runcil/history` on macOS, and for every other user `~/.local/state/runcil/history`. `--no-history` and `RUNCIL_HISTORY=off` turn the record off. Define the name of a file, and the record as JSON lines that are appended while the run goes on, with a JSON Schema for each kind of line: the first line, with the id, the program with the digests of its sources, the arguments as events show them, the user, the machine and the start time; a line for each step that changed something or failed; a line for each handler that was notified and did not run; a line for the outcome of each host of an inventory; and the last line, with the status, the exit status, the end time and the count of steps by status. A record without a last line belongs to a run that still goes on or that was killed. Define the modes `0o700` and `0o600`; redaction as in events; the removal of records older than 90 days when a run ends, with `RUNCIL_HISTORY_DAYS`; that a dry run writes no record; and that a failure to write is a warning that never changes the exit status.
 
-    Define the command `history [dir] [--last | id]`: without a directory it reads the default place.
+    Define the command `history [--history=dir] [--last | id]`: without `--history` it reads the default place.
 
     Acceptance criteria:
 
@@ -2204,7 +2204,7 @@
   depends_on:
     - "The record of a run: an audit log at a default place"
   body: |
-    `runcil run` passes `--history` and `--no-history` on to the program (design/architecture.md, section 10.3). `rcl-llvm` writes the names and the SHA-256 digests of the source files of the scenario into the generated module, for the field `program` of a record. Implement `runcil history [dir] [--last | id]` by tool.md: without a directory it reads the default place. It lists the runs with their time, program, status and number of changed steps, newest first, and shows one record in full. A record without a last line is shown as `running`, with the steps that it has.
+    `runcil run` passes `--history` and `--no-history` on to the program (design/architecture.md, section 10.3). `rcl-llvm` writes the names and the SHA-256 digests of the source files of the scenario into the generated module, for the field `program` of a record. Implement `runcil history [--history=dir] [--last | id]` by tool.md: without `--history` it reads the default place. It lists the runs with their time, program, status and number of changed steps, oldest first, and shows one record in full. A record without a last line is shown as `running`, with the steps that it has.
 
     Acceptance criteria:
 

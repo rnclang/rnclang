@@ -794,7 +794,7 @@ The codes and their meanings are data in `spec/diagnostics.yaml`. A tool need no
 runcil run [options] scenario.rcl [arguments]     Build into the cache and execute
 runcil check [--target=os/arch] [path...]         Syntax and check; exit 3 on an error
 runcil test [--target=os/arch] [path...]          The template tests of the files
-runcil history [dir] [--last | id]                The records of runs
+runcil history [--history=dir] [--last | id]      The records of runs
 runcil cache dir | trim | clean                   The build cache
 runcil version                                    Versions of runcil, the language, the runtime, LLVM
 runcil licenses [--target os/arch]                Notices for a built program
@@ -826,7 +826,7 @@ Both are done by the engine, and the engine is in the program.
 - `runcil run --dry-run` passes the option on. The program goes through the scenario in the dry-run mode and prints the report.
 - Every run writes a record: who ran what, where, with which arguments, how it ended, and what it changed ([runtime.md](runtime.md), section 3.4). It needs no option. The record is written line by line while the run goes on, so a run that was killed leaves what it did. The program writes it, so a built program that is started without `runcil` writes it too. `--history dir` names another directory, and `--no-history` turns the record off. `runcil run` passes both on.
 - The record names the program by the names and SHA-256 digests of its source files. `rcl-llvm` writes these into the generated module, so the program knows them without the sources.
-- `runcil history` reads the records of the default place, or of a directory that it is given. `runcil` does that itself.
+- `runcil history` reads the records of the default place, or of the directory that `--history` names. A positional argument is the id of a run. `runcil` does that itself.
 
 ### 10.4. The conformance harness
 
