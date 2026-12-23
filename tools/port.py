@@ -1770,8 +1770,16 @@ ARGUMENTS_TOGETHER = """\
 
 BACKUP_RULES = """\
 3. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `GDX5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
-4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `writefile` writes a file, with the mode of the old file; if `path` is a symbolic link, `0o600`. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
+4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `writefile` writes a file, with the owner, the group and the mode that the rules after this list give it. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
 5. A failure in rules 2 to 4 fails the operation before the new file takes the place of the target, and `changed` is `false`, whatever the failure is. A copy that cannot be written fails the operation with the code of that write. The new file is removed, and the target is as it was.
+
+The owner, the group and the mode of the copy give no user a right that the old file did not give:
+
+- It gets the owner and the group of the old file, and then its mode without the bits above `0o777`: the copy has no set-user-ID, set-group-ID or sticky bit. The content can come from a user who may write the old file, and a copy that belongs to `root` and keeps the set-user-ID bit would run it as `root`.
+- If `path` is a symbolic link, or if the machine cannot give the copy this owner or this group, the copy belongs to the user of the session and has the mode `0o600`. This is no failure.
+- A copy that is there already is replaced. The new one takes no owner, no group and no mode from it.
+
+A hook that puts the copy back with `mv` restores the owner, the group and the mode with it, except in the second case. It sets a bit above `0o777` itself.
 
 """
 
@@ -3084,7 +3092,8 @@ def edit_conformance_readme(text, read):
                   "The checks are absent from `calls`, even when they skip the process.\n"
                   "- `file` with `backup` checks `path` and `backup` with `fs.stat` in `world` (operations.md, "
                   "section 4.2). The copy is a step of the write of `path`: the entry of `file` in `world` has "
-                  "`backup` among its `args`, and a copy that cannot be written is the `failure` of that entry.\n"
+                  "`backup` among its `args`, and a copy that cannot be written is the `failure` of that entry. No case shows the "
+                  "owner, the group and the mode of the copy: a test of the machine checks them.\n"
                   "- For a `failure` of `file` with the code `GDX5206`, `message` is the end of the standard "
                   "error that the command of `validate` wrote. The engine under test decides whether the "
                   "message of the error quotes it (operations.md, section 4.2).")
