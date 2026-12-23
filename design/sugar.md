@@ -169,7 +169,7 @@ sudo.exec "systemctl restart app"
 - It is the same session for every use in one sequence. It is opened at the first use and closed when the sequence ends, like a declared session.
 - It stands wherever a session stands: before a head, after `on`, in `using`, in `via`.
 - `local.exec` always works on the machine that runs the program, whatever the target is.
-- A scenario cannot declare a value, a session or an alias with the name of a session type of the prelude (`RCL2006`).
+- A name that a file declares comes before the name of a session type of the prelude ([language.md](../spec/language.md), section 25.12). Before rnclang/rnclang#331 such a declaration was the error `RCL2006`.
 - Canonical form: a session that the sequence declares before its first step.
 
 Formatter: prints what is written. A `sudo` with a password or another user needs a declaration.

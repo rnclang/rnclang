@@ -884,3 +884,13 @@ RCL7018:
     key. The source has one reading, and the check accepts it
   at: the name
   rule: misleading-type-reference
+
+RCL7019:
+  name: HidesPreludeName
+  title: >-
+    A declaration of the file hides a name that the prelude gives: a
+    record type, the first name of an operation, or the name of a
+    session type. The declaration is valid, and the name means what the
+    file declares
+  at: the declared name, or the path of an import without an alias
+  rule: hides-prelude-name

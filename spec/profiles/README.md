@@ -53,7 +53,7 @@ The check reports `RCL2104` for anything that the profile of its execution conte
 | A session of another type, such as `ssh` and `local` | Of the program | The session type | The same |
 | An invocation of an operation that needs a session on the target of the entry scenario, where that target is the `local` session that nothing names | Of the program | The session type `local` | The name of the operation |
 
-The name of the operation is the first word of the head, or the first word after the session if the head starts with one: `package` in `web.package "nginx"`.
+The name of the operation is the first word of the head, or the first word after the session and after the alias of the prelude if the head starts with them: `package` in `web.package "nginx"` and in `p.package "nginx"`.
 
 The contract of a session type says where the profile of its sessions comes from, and whether the type works through another session ([contracts/README.md](../contracts/README.md)). A session type of a later part or of a package says it in the same way.
 

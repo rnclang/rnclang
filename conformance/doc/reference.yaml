@@ -308,3 +308,50 @@ cases:
     paths: []
     showDefaults: false
     status: 2
+
+  - name: a type of the prelude that a file hides has the name of its package
+    files:
+      main.rcl: |
+        type HostFacts:
+            rack: int
+
+        param mine: HostFacts
+
+        facts as machine
+
+        output: machine.output
+      plain.rcl: |
+        param machine: HostFacts
+
+        output: machine
+    paths: [main.rcl, plain.rcl]
+    showDefaults: false
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-main_2Ercl
+          path: main.rcl
+          usage: true
+          params:
+            - id: d-main_2Ercl--param--mine
+              name: mine
+              option: --mine
+              type: HostFacts
+              required: true
+              positional: false
+          imports: []
+          output: {type: std/prelude.HostFacts}
+        - id: d-plain_2Ercl
+          path: plain.rcl
+          usage: true
+          params:
+            - id: d-plain_2Ercl--param--machine
+              name: machine
+              option: --machine
+              type: HostFacts
+              required: true
+              positional: false
+          imports: []
+          output: {type: HostFacts}
+      templates: []

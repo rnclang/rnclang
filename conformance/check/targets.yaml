@@ -6,7 +6,25 @@ cases:
     source: |
       values:
           sudo: 1
-    error: {code: RCL2006, at: "2:5"}
+
+      output: sudo + 1
+    ok: true
+  - name: a value named sudo is no session before a head
+    source: |
+      values:
+          sudo: 1
+
+      sudo.exec ["true"]
+    error: {code: RCL2004, at: "4:1"}
+  - name: the session type keeps its name next to a parameter named sudo
+    source: |
+      param sudo: bool = true
+
+      sessions:
+          root: sudo
+
+      root.exec ["true"], when: sudo
+    ok: true
   - name: a parameter named target
     source: |
       param target: string
@@ -15,6 +33,43 @@ cases:
     source: |
       session local: host
     error: {code: RCL2006, at: "1:9"}
+  - name: a result named sudo hides the session before the step that binds it
+    source: |
+      sudo.exec ["true"]
+      exec ["id"] as sudo
+    error: {code: RCL2004, at: "1:1"}
+  - name: an alias named sudo before a head
+    files:
+      main.rcl: |
+        import "./sudo.rcl"
+
+        sudo.exec ["true"]
+      sudo.rcl: |
+        exec ["true"]
+    error: {code: RCL2004, at: "3:6"}
+  - name: a value named sudo is no session for on
+    source: |
+      values:
+          sudo: "root"
+
+      group "Restart the service":
+          on: sudo
+
+          steps:
+              exec ["true"]
+    error: {code: RCL2301, at: "5:9"}
+  - name: a group that declares a session named sudo
+    source: |
+      group "Deploy as the user of the application":
+          sessions:
+              sudo: sudo user: "deploy"
+
+          on: sudo
+
+          steps:
+              exec ["true"]
+              sudo.exec ["id"]
+    ok: true
   - name: a managed session named target
     source: |
       sessions:
@@ -28,7 +83,7 @@ cases:
         ssh
       lib.rcl: |
         exec "true"
-    error: {code: RCL2006, at: "1:23"}
+    ok: true
   - name: a value named target in a group
     source: |
       group "Install":

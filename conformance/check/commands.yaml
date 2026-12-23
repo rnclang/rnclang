@@ -256,4 +256,4 @@ cases:
         primary param name: string
 
         message name
-    error: {code: RCL2006, at: "1:23"}
+    ok: true

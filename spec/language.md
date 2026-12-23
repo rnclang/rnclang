@@ -2242,9 +2242,9 @@ An argument of type `bytes` with `utf8: true` also accepts a `string`, and so do
 
 The position of `RCL2004` is the first part of the head that cannot be resolved:
 
-- If the first name is the alias of a module or a session, the parts after it name an operation behind it (sections 13.13 and 25.8). The position is the first part after that name with which the rest of the head is no longer the beginning of such a name. A module exports no operation, so this is `run` in `lib.run "a"`, where `lib` is the alias of a module.
+- If the first name is the alias of a module, the alias of the prelude or a session, the parts after it name an operation behind it (sections 13.13, 25.8 and 28.8). The position is the first part after that name with which the rest of the head is no longer the beginning of such a name. A module exports no operation, so this is `run` in `lib.run "a"`, where `lib` is the alias of a module.
 - Otherwise the position is the first part with which the head is no longer the beginning of the name of an operation: `foo` in `foo.bar`, in `fs.foo` and in `exec.foo`.
-- A head that is only the beginning of a name, such as `fs` alone, has the position of its first part.
+- A head that is only the beginning of the name of an operation has the position of the first part of that name: `fs` in `fs` alone, in `sudo.fs` and in `p.fs`.
 
 ## 12.10. Command lines
 
@@ -2523,7 +2523,7 @@ The target of the entry scenario is the machine that runs the program, a session
 
 The check takes profiles as an input ([profiles/README.md](profiles/README.md)). A profile says what a system provides. The program has the profile of the operating system of its build target (section 40.3), and every session has the profile of the system of its machine (section 25.13). The target of the entry scenario is a session of the type `local`, which has the profile of the program.
 
-An invocation of an operation that the profile of its target does not provide is the error `RCL2104`, at the name of the operation: the first word of the head, or the first word after the session if the head starts with one. So is an invocation of an operation of `host` on the target of the entry scenario when the profile of the program does not provide the session type `local`. An operation that needs no session, such as `message`, is performed by the program and is checked with the profile of the program. An operation needs a session if it belongs to an interface or has one as its receiver, as the network operations have `host`. A step that the build target removes is not checked (section 40.5).
+An invocation of an operation that the profile of its target does not provide is the error `RCL2104`, at the name of the operation: the first word of the head, or the first word after the session and after the alias of the prelude if the head starts with them (section 13.10). So is an invocation of an operation of `host` on the target of the entry scenario when the profile of the program does not provide the session type `local`. An operation that needs no session, such as `message`, is performed by the program and is checked with the profile of the program. An operation needs a session if it belongs to an interface or has one as its receiver, as the network operations have `host`. A step that the build target removes is not checked (section 40.5).
 
 ---
 
@@ -2552,7 +2552,7 @@ The place of an alias decides what it means:
 | The first part of a qualified name | `retention.Args`, `greetings.hello` | A declaration of the module (section 13.13) |
 | The head of an invocation | `retention "/opt/releases"` | The scenario of the module (section 13.3) |
 
-A path that starts with `./` or `../` names a module file of the project. Every other path names a package: a standard package if it starts with `std/` ([std.md](std.md)), or a package that the project names ([project.md](project.md), section 7). A source file always has the syntax of this language, whatever its name.
+A path that starts with `./` or `../` names a module file of the project. Every other path names a package: a standard package if it starts with `std/` ([std.md](std.md)), or a package that the project names ([project.md](project.md), section 7). The path `std/prelude` names the prelude. A scenario uses the prelude without an import, and an import of it gives the alias for the qualified name of a type or of an operation, such as `p.Host` and `p.fs.read` (section 28.8). A source file always has the syntax of this language, whatever its name.
 
 The alias is local to the importing file. Without `as` it follows section 39.7. Two imports cannot declare the same alias (`RCL2006`, at the second alias, or at the second path for an implicit alias). Several aliases can name one module.
 
@@ -2736,10 +2736,27 @@ The parser reads the head of an invocation before it knows what the head names. 
 | `remote.exec` | An operation that works through a session (chapter 25) |
 | `sudo.webserver` | The scenario of an imported module, with the session as its target (section 25.10) |
 | `apt.repository` | An operation or a module that an imported package provides |
+| `p.fs.read` | An operation of the prelude, after the alias of an import of `std/prelude` (section 28.8) |
 
 If the first name is a session, the rest of the head names an operation of the type of the session, of an interface that the type implements, a command whose receiver is that type or interface (section 25.8), or an imported module (section 25.10). `target`, `local` and `sudo` are sessions without a declaration (sections 25.10 and 25.12).
 
-One name of a file has one of these meanings. An alias belongs to the value name space (section 28.8): an alias and a parameter, a value or a session with the same name are the error `RCL2006`, at the second declaration. An alias with the name of an operation, or with the first part of one, such as `sh` or `fs`, is `RCL2006`, at the alias, or at the path of an import without `as`. A word of `RootWord` is never the first name of a head (section 33.12).
+The check looks the first name of a head up among the names that the file declares before the names that the prelude gives:
+
+1. An alias of an import, or a session that a `session` declaration or a `sessions` block declares and that is visible at the step.
+2. `target`, `local`, and a session without a declaration of the prelude, such as `sudo`, unless a name that the file declares hides it (section 25.12).
+3. An operation of the prelude.
+
+The rest of a head after a session is resolved in the same way, without the sessions: `sudo.exec` is the module of an alias `exec` through `sudo` if the file declares that alias, and the operation `exec` otherwise.
+
+So what a file declares comes first, as it does for a type (section 28.8). An alias or a session with the first name of an operation is no error:
+
+- In its file, such a name hides every operation of the prelude that starts with it. With `import "./fs.rcl"`, the head `fs` invokes the module, and neither `fs.read` nor `fs.stat` names an operation: `fs.read "/etc/hosts"` is the error `RCL2004`, at `read`, because a module exports no operation (section 12.9). With a session `fs`, `fs.read` asks that session for an operation `read`, which no session type has, and the operation through it is `fs.fs.read`. The message of the error says that a name of the file hides the operations of the prelude that start with `fs`, and how the operation is written.
+- A hidden operation is written after the alias of an import of `std/prelude`: `p.fs.read "/etc/hosts"`. The alias follows a session, `remote.p.fs.read "/etc/hosts"`, and stands after `defaults for` (section 39.5).
+- Only an alias and a session start a head, so no other name hides an operation: with `param exec: string`, the head `exec` is still the operation, because names of different name spaces do not collide (section 28.8).
+- Every file resolves its names by its own declarations. A module that a file imports, the module of an operation of a package and a module of `std/` see no alias and no session of a file that invokes them. In `std/prelude/package.rcl`, `exec` and `facts` are the operations of the prelude, whatever a scenario declares.
+- A later version of the prelude can add an operation. That never makes a valid scenario invalid and never changes what it means: a head that names an alias or a session keeps naming it. `runcil lint` reports a declaration that hides an operation (rule `hides-prelude-name`, section 40.7).
+
+One name of a file has one of these meanings. An alias belongs to the value name space (section 28.8): an alias and a parameter, a value or a session with the same name are the error `RCL2006`, at the second declaration. A word of `RootWord` is never the first name of a head (section 33.12).
 
 Resolution never depends on the order of the declarations, on the number of arguments or on their types.
 
@@ -4543,7 +4560,7 @@ group "Restart the web server":
 
 - `on` names the target of the steps of the group, of its hooks and of its handlers. Its value is the name of a session: a managed session of the group or of a scope around it, a required session, `target`, `local` or `sudo`. Another value is the error `RCL2301`, at the value. So is a session whose type does not implement `host`.
 - A group has at most one `on` (section 33.15). It stands in the block of the group, not before it.
-- In the `sessions` block of the group, and in `on` itself, the target is still that of the scope around the group. So `root` above works through the target of that scope. For the same reason, `sudo` there is the session of the sequence that holds the group, and `on: sudo` works through the target around the group (section 25.12).
+- In the `sessions` block of the group, and in `on` itself, the target is still that of the scope around the group. So `root` above works through the target of that scope. For the same reason, `sudo` there is the session of the sequence that holds the group, and `on: sudo` works through the target around the group (section 25.12). A group that declares a session with the name `sudo` hides that session: there `on: sudo` names the session of the group.
 - If a policy or a setting of the group fails, the hooks of the group still run, but `root` above has no settings. An operation in a hook that needs it fails before it starts, with `RCL5006` and the outcome `notStarted`, and nothing runs on any machine ([sessions.md](sessions.md), section 2.2).
 - A group without `on` has the target of the scope that holds it.
 
@@ -4557,7 +4574,10 @@ The name of a session type of the prelude whose settings all have defaults stand
 - A use in the `sessions` block or in `on` of a group belongs to the sequence that holds the group (section 25.11).
 - `ssh` has settings without a default, so its name alone is no session: `ssh.exec "uname"` is the error `RCL2203`, at `ssh`.
 - A `sudo` with a password, with another user or through another session than the target needs a declaration.
-- A scenario cannot declare a value, a session or an alias with the name `local`, `sudo`, `ssh` or `target`: each is the error `RCL2006`, at the name, and `RCL2007` in an inner scope (section 28.8).
+- `sudo` and `ssh` are names that the prelude gives, and so is the name of a session type that a later version of the prelude adds. A name that a file declares comes first (section 28.8): every declaration of the value name space can have such a name, such as a parameter, a secret, a value, a result, a session, an alias and a name of `each`.
+- The declared name hides the session without a declaration in the whole scope that declares it and in the scopes inside it, also before the step that binds it, because resolution never depends on the order of the declarations (section 13.10). There the name means what the file declares. With a value or a result `sudo`, the head `sudo.exec` is the error `RCL2004`, at `sudo`, and `on: sudo` is `RCL2301`, at the value. With an alias `sudo`, the head `sudo.exec` names an operation behind a module, which is `RCL2004` at `exec` (section 12.9). With a declared session `sudo`, the name is that session.
+- The session type keeps its name where the type of a session stands (section 28.8), so `root: sudo` in a `sessions` block declares a session of the type `sudo` in every file. That is how a file that hides `sudo` gets the session.
+- `local` and `target` are names of the language: `local` is the machine of the program in every scenario and in the notation of values ([values.md](values.md), section 16). A value, a session or an alias with one of these names is the error `RCL2006`, at the name, and `RCL2007` in an inner scope (section 28.8).
 
 Section 39.15 gives the canonical form.
 
@@ -4796,7 +4816,8 @@ A name is looked up in the name space that its place selects.
 | Name space | Holds | Used |
 |---|---|---|
 | Values | Parameters, secrets, sessions, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, the predeclared `args`, `params`, `resources`, `result`, `run` and `target`, and the session types of the prelude `local`, `sudo` and `ssh` | In expressions. An alias stands as the head of an invocation and as the first part of a qualified name (sections 13.10 and 13.13). A session stands where section 25.10 says |
-| Types | Declared record types, type parameters, and the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream`, the session types `local`, `sudo` and `ssh`, the interface `host`, and the record types `Host`, `Inventory`, `HostFacts` and `OsRelease` of the prelude | Where the grammar has `Type` |
+| Types | Declared record types, type parameters, the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream`, and the record types `Host`, `Inventory`, `HostFacts` and `OsRelease` of the prelude | Where the grammar has `Type`, except as the type of a session |
+| Session types | The session types `local`, `sudo` and `ssh` of the prelude, and the interface `host` | As the type of a session: after the colon of a `session` declaration and of an entry of `sessions` (sections 25.1 and 25.2), and as the type argument of `session` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
 | Operations | The operations of the contracts | As the head of an invocation |
 | Templates | Declared templates | As the first argument of `render`, and after `template:` in a test |
@@ -4810,13 +4831,54 @@ Within one name space:
 - A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect`, a list comprehension, a section of a template, a repeated step, a group, a case of a `match` step, a hook and a handler are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
 - Two scopes that do not contain each other, such as two cases of a `match`, can declare the same name.
 
-The predeclared names and the built-in types belong to the scope of the scenario. `param args: string`, `type list:` and `values: sudo: 1` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
-
-`Host` and `Inventory` ([inventory.md](inventory.md), section 1), and `HostFacts` and `OsRelease` ([operations.md](operations.md), section 8.1), are record types of the prelude. Every file can name them without an import. They do not belong to the scope of the scenario, so a file can declare a type or a type parameter with such a name: `type Host:` is no error. The name then means the declared type in that file, or the type parameter in its type declaration. Everywhere else, also in the contracts, it keeps its meaning.
+The predeclared names and the built-in types belong to the scope of the scenario. `param args: string`, `type list:` and `values: local: 1` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
 
 A type parameter belongs to the scope of its type declaration. `type Page[string]:` is `RCL2007`, and so is `type Page[Server]:` if a type `Server` is declared. `type Page[T, T]:` is `RCL2006`.
 
 A name that is not declared is the error `RCL2001`, at the name. A type that is not declared is `RCL2005`, and a function that is not declared is `RCL2003`.
+
+### The names of the prelude
+
+The prelude gives every file names without an import: record types, operations, and the names `sudo` and `ssh` of its session types. They belong to the standard library and not to the language, so they do not belong to the scope of the scenario. One rule holds for all of them: what a file declares comes first. An import of `std/prelude` reaches a type and an operation that the file hides, and a declared session reaches a hidden `sudo`. This section has the rule for types and the import. Section 13.10 has the rule for operations, and section 25.12 the one for the names of session types.
+
+`Host` and `Inventory` ([inventory.md](inventory.md), section 1), and `HostFacts` and `OsRelease` ([operations.md](operations.md), section 8.1), are record types of the prelude. Every file can name them without an import, and a type that a file declares comes first.
+
+```rcl
+import "std/prelude" as p
+
+type Host:
+    rack: int
+
+param inventory: Inventory
+param racks: list[Host]
+param spare: p.Host
+
+values:
+    gateway: p.Host {name: "gw01"}
+
+message "$(len(inventory.hosts)) hosts, $(len(racks)) racks, $(spare.name) and $(gateway.name)"
+```
+
+`Host` is here the type of the file, with the field `rack`. `p.Host` is the type of the prelude, and so is the type of the elements of `inventory.hosts`.
+
+- A file can declare a record type or a type parameter with the name of a type of the prelude: `type Host:` is no error. The name then means the declared type everywhere in that file, or the type parameter in its type declaration. The declared type hides the type of the prelude there.
+- The name keeps its meaning in every other file and in the contracts. In the example, `Inventory` still has hosts of the type `Host` of the prelude, and a module that the file imports sees no type of the file.
+- A type of an imported module has the alias of its import before it, `lib.Host` (section 13.13). Such a name always means the type of that module, in a file with a type `Host` of its own and in one without.
+- The built-in types belong to the language, and the generated types `Args`, `Params` and `Output` to the scope of the scenario. The rule does not hold for them: no file declares such a name, and nothing hides it.
+
+A type and an operation of the prelude also have a qualified name. An import of the path `std/prelude` gives the prelude an alias, and the name follows the alias and a dot:
+
+- `p.Host` is the type of the prelude in every file, whether the file hides `Host` or not. It stands where a type stands: in a declaration, before the braces of a typed record literal and before the colon of a typed block (section 4.4), after `is`, and as a type argument.
+- The file chooses the alias, as for every import (section 13.2). No name is reserved for it, so the qualified name takes no name that a scenario can use. Without `as` the alias is `prelude` (section 39.7).
+- Through the alias a file names every record type of the contracts of the prelude. `Error`, the type of the field `error` of a result ([operations.md](operations.md), section 1.2), and `FileInfo`, the type of an entry of the file system (section 4.3 there), have no plain name: they are `p.Error` and `p.FileInfo`. Another name after the alias is the error `RCL2005`, at that name.
+- After the alias a head names an operation of the prelude: `p.exec "make"`, `p.fs.read "/etc/hosts"`, `p.facts`. It is the operation that the plain name gives a file that hides nothing, with the same contract, defaults, policies and result, also for a short form such as `p.exec.read`. A session stands before the alias, `sudo.p.exec "make"`, and no session stands behind it. A name after the alias that starts no operation is the error `RCL2004`, at that name (section 12.9).
+- The import gives types and operations and nothing else. The prelude has no scenario, no generated types and no templates: `p` alone as the head of an invocation is the error `RCL2103`, and `p.Args` is `RCL2005`, at `Args`.
+
+A session type and an interface are no names of this name space. They stand only as the type of a session, where no record type stands, so a declared type with the name `ssh` or `host` neither hides the session type nor is hidden by it: `type ssh:` is no error, and `remote: ssh:` in the same file is still a session of the type `ssh`.
+
+A later version of the prelude can add a type. That never makes a valid scenario invalid and never changes what it means: a file that declares the name keeps its own type, and a file that does not declare it could not name it before. The same holds for a new operation (section 13.10) and for a new session type (section 25.12). `runcil lint` reports a declaration that hides a name of the prelude (rule `hides-prelude-name`, section 40.7).
+
+A tool names a type so that a reader knows which one is meant. The text of a message is no part of the language, but where a file hides a type of the prelude, a message about one of the two says which: `Host` of the file, or `Host` of the prelude. A document of `runcil doc` writes the hidden type as `std/prelude.Host` ([tool.md](tool.md), section "Public information").
 
 ---
 
@@ -5051,7 +5113,7 @@ exec "make"
 exec "make install"
 ```
 
-- `defaults for a, b:` stands among the declarations at the top of a scenario, or in a group (section 15.1). It names operations of the prelude or of a package. Its entries are arguments that every named operation has, and policies.
+- `defaults for a, b:` stands among the declarations at the top of a scenario, or in a group (section 15.1). It names operations of the prelude or of a package. A name after `for` starts with an alias or with the first name of an operation of the prelude, and an alias that the file declares comes first (section 13.10): `defaults for p.exec` names an operation that an alias `exec` of the file hides. No session stands after `for`, so a session of the file hides nothing there. Its entries are arguments that every named operation has, and policies.
 - `defaults:` without `for` holds policies only. It applies to every operation.
 - The entries take the forms of the properties of an invocation: one on each line, or all on the line of `defaults`, with dotted keys for a block: `defaults: policy.timeout: 30m`.
 - The entry `args` of `defaults for` holds arguments by name, in the forms that `args` has among the properties of an invocation: a block of fields, or a dotted key (section 12.9). It is the only spelling of a default for an argument whose name is a structural property: `defaults for report: args.title: "Weekly"`. Each argument in `args` is an entry of its own, with the rules of an argument by its name.
@@ -5063,7 +5125,7 @@ exec "make install"
 | Situation | Code | Position |
 |---|---|---|
 | `policy` or `args` with a value that is no block of fields, such as `policy: strict` (section 33.15) | `RCL1202` | The value |
-| A name after `for` is no operation | `RCL2004` | The name |
+| A name after `for` is no operation | `RCL2004` | The part that section 12.9 gives for a head with this name; for a name that is the alias of a module, the alias |
 | An entry that an operation of the list does not have, or an entry of `defaults` without `for` that is no policy, such as `args` | `RCL2202` | The name of the entry; in `args` of `defaults for`, the name of the argument |
 | An entry of the wrong type for an operation of the list | The error of the argument (section 12.9) | The value |
 | One scope gives one entry to one operation twice: in one block, or in two blocks of the same kind, also once by its name and once through `args` | `RCL2204` | The second entry; through `args`, the name of the argument |
@@ -5472,19 +5534,22 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7002` | `shell-in-exec` | Syntax | The command of `exec` is a list literal or a command line whose first word is `sh` or `bash`, or a path that ends in `/sh` or `/bash`, and whose second word is `-c`. `sh` runs a script (section 12.11) | The invocation |
 | `RCL7003` | `needless-shell` | Syntax | The script of `sh` is a literal that uses nothing of a shell. After its escapes, outside quotes it holds only letters, digits, spaces, insertions and the characters `-` `_` `.` `/` `:` `,` `+` `@` `%` `=`; between `"` it holds no `$`, `` ` `` or `\`; its quotes are closed; and its first word has no `=` and is no reserved word, special built-in or intrinsic utility of the POSIX shell, such as `cd`, `export` or `if`. `exec` runs the same program with the same text as a command line | The invocation |
 | `RCL7004` | `process-for-operation` | Syntax | The first word of the command of `exec`, or of the script of `sh`, names a program that does the work of an operation: `systemctl`, `apt`, `apt-get`, `dnf`, `yum`, `apk`, `zypper`, `mkdir`, `chown`, `chmod`, `ln`, `rm`, `useradd` or `usermod`, also as the last part of a path; `curl` with a word `-o` or `--output`; `sed` with a word that starts with `-i` or is `--in-place`; or, in a script, `echo` or `printf` with `>>` outside quotes | The invocation |
-| `RCL7005` | `unused` | Check | Nothing in its file uses a binding of a `values` block, the name that `as` gives a result, or the alias of an import: no expression reads it, no type names it, and no head starts with it | The binding, the invocation or the import |
+| `RCL7005` | `unused` | Check | Nothing in its file uses a binding of a `values` block, the name that `as` gives a result, or the alias of an import: no expression reads it, no type names it, and no head and no name after `defaults for` holds it | The binding, the invocation or the import |
 | `RCL7006` | `ignored-failure` | Check | An operation, a module invocation or a group has the policy `allowFail` with a value other than the constant `false`, and it has no name after `as`, or nothing reads that name | `policy.allowFail` |
 | `RCL7007` | `exposed-secret` | Check | A call of `expose` gives a sensitive value to an exposing sink: an argument of a process or an insertion of a script (section 24.4). `stdin`, `env` or a file keep the value out of the list of processes | The property whose value holds the call |
 | `RCL7008` | `untrimmed-stdout` | Check | An operand of `==` or `!=` reads the field `stdout` of the result of a process. The field `text` is `stdout` without white space at its end | The property whose value holds the comparison, or the owner |
 | `RCL7009` | `short-form` | Check | A short form fits that the formatter cannot choose (sections 39.5, 39.6 and 39.8). S6: three or more steps in a row of one block invoke the same operation and give one argument equal constant values, which `defaults` can give. S7: the value of an argument with `single: true`, or of a parameter with the marker `single`, is a list literal with one element, unless that element alone would be taken as the list (section 39.6). S9: `x.output.name` reads a field `name` that is not a field of the result `x` | S6: the argument of the first of the steps. S7: the argument. S9: the property whose value holds the read, or the owner |
 | `RCL7010` | `constant-guard` | Check | The guard of a step is a constant expression (section 8.10) | `when` |
 | `RCL7011` | `attempts-without-delay` | Syntax | The policy `attempts` of an operation is an integer literal above 1, and the operation has no `delay`: it gives none, and no `defaults` of its scope gives one | `policy.attempts` |
-| `RCL7012` | `local-in-group` | Check | The head of an invocation starts with the session `local`, and the invocation is a step of a group that has `on` (chapter 25), at any depth | The invocation |
+| `RCL7012` | `local-in-group` | Check | The head of an invocation starts with `local`, the machine of the program, and the invocation is a step of a group that has `on` (chapter 25), at any depth | The invocation |
 | `RCL7013` | `camel-case` | Syntax | The name of a parameter, a value, a result, an import, a variable of `each`, a template or a handler has a `_` or starts with an uppercase letter, or the name of a type has a `_` or starts with a lowercase letter. The fields of a record type are left out, because they often follow the keys of a document | The declaration, or the step whose `as` or `each` gives the name |
 | `RCL7014` | `deprecated` | Check | An invocation names an operation, or binds an argument, that its contract marks with `deprecated: true` ([contracts/README.md](contracts/README.md)) | The invocation, or the argument |
 | `RCL7015` | `unconditional-process` | Check | A process that can change a machine, as for `RCL7001`, has no `creates`, no `removes`, no guard and no policy `changedWhen`, also not from `defaults`. Every run performs it and reports a change | The invocation |
 | `RCL7017` | `suspicious-read-only` | Syntax | A process that is declared read-only runs an action of the table below: the command of `exec` with `readOnly: true`, also through `exec.read` or from `defaults`, or the command of `probe` | `readOnly`, where the invocation gives it; otherwise the invocation |
 | `RCL7018` | `misleading-type-reference` | Check | A name that a person can take for a reference to a type in scope, in the value of a binding of `values`, of a property of an invocation or of a group, or of an output. The source is not ambiguous: it has one reading, which is another one. Two spellings get the advice. A reference: the whole value after a key is one name, as in `web: Server`, and a type has the same name as the value that the name reads. A key: a key that is an identifier, directly after a list dash, or first on the line after another key, as in `- Server: "foo"`, `- Server:` with a block and `web: Server: 80`, has the name of a type, whatever its value is. A key in quotes gets no advice (section 4.4) | The binding, the property or the output whose value holds the name |
+| `RCL7019` | `hides-prelude-name` | Check | A declaration of the file hides a name that the prelude gives (section 28.8). Three kinds get the advice. A record type or a type parameter with the plain name of a record type of the prelude, such as `type Host:`; `Error` and `FileInfo` have no plain name and do not count. An alias of an import or a session with the first name of an operation of the prelude, such as `import "./fs.rcl"` (section 13.10). A parameter, a secret, a value, a result, a session, an alias, or a name of `each` of a step or of a group, with the name `sudo` or `ssh` (section 25.12) | The declaration: the type declaration, the import, the session, the parameter, the secret, the binding, or the step or the group whose `as` or `each` gives the name |
+
+A rule about an operation of the prelude, such as `exec`, `sh` and `probe`, means that operation: under its plain name in a file that does not hide it, and after the alias of an import of `std/prelude`. An invocation of a module or through a session that hides the name is no invocation of the operation. A rule that needs the syntax finds this in the tree, which has the imports and the sessions of the file.
 
 `RCL7015` is about a step that says nothing about a second run. `creates`, `removes` and a guard can leave the process out. `changedWhen` cannot: the process runs every time, and with it the author says when the process changed something. The rule accepts it all the same, because many programs find out by themselves whether there is work. Whether another try is safe is a different question, and there `changedWhen` does not count ([execution.md](execution.md), section 3.2).
 
@@ -5506,6 +5571,8 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 The rule is a heuristic. Its advice does not make a command read-only or prove that it changes something, and it never runs the command. The advice names the program and the action, and no other word of the command, which can hold a sensitive value.
 
 `RCL7018` is about a reader, not about the grammar. Every source that it reports has one reading, which section 4.4 gives: a name alone reads a value, and an identifier before a colon is a key. The check accepts these sources with every set of declared types, because a declaration must not make a valid source invalid. The rule only points at a name that also names a type, where a person can expect a typed record. A type in scope is here a record type that the file declares: the types of the prelude, such as `Host`, and the other names of section 28.8, such as `host`, do not count, because a key with such a name is ordinary in data. The name of an imported type starts with an alias, as in `lib.Server`, so a name alone is never one. The advice stands at the name. For a reference it says that the name reads a value, and that a typed record is written with braces, `Server {}`. For a key it says that the name is a field here, and that quotes around the key make this explicit: `- "Server": "foo"` gets no advice, and the formatter keeps the quotes ([format.md](format.md), section 1). `@nolint(misleading-type-reference)` before the binding, before the invocation with the path of the property, before the output or before one element of a list silences it (section 40.6).
+
+`RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the parameter, the secret, the binding, the step or the group silences it. A record type and a session take no lint directive (section 40.2), so a project that hides such a name on purpose gives the rule the level `off` ([project.md](project.md), section 2.4).
 
 ---
 

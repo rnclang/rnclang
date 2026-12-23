@@ -638,3 +638,115 @@ cases:
       misleading-type-reference: {}
     advice:
       - {rule: misleading-type-reference, at: "6:11"}
+
+  - name: a declared type and a type parameter that hide a type of the prelude
+    source: |
+      type Host:
+          rack: int
+
+      type Page[Inventory]:
+          items: list[Inventory]
+
+      param racks: list[Host]
+      param page: Page[int]
+
+      output: len(racks) + len(page.items)
+    rules:
+      hides-prelude-name: {}
+    advice:
+      - {rule: hides-prelude-name, at: "1:6"}
+      - {rule: hides-prelude-name, at: "4:11"}
+  - name: an alias and a session that hide operations of the prelude
+    files:
+      main.rcl: |
+        import "./fs.rcl"
+        import "./lib.rcl" as user
+
+        sessions:
+            exec: sudo
+
+        fs "/srv"
+        user "deploy"
+        exec.exec ["true"]
+      fs.rcl: |
+        primary param path: string
+
+        message path
+      lib.rcl: |
+        primary param name: string
+
+        message name
+    rules:
+      hides-prelude-name: {}
+    advice:
+      - {rule: hides-prelude-name, at: "1:8"}
+      - {rule: hides-prelude-name, at: "2:23"}
+      - {rule: hides-prelude-name, at: "5:5"}
+  - name: declared names that hide the names sudo and ssh
+    source: |
+      param hosts: list[string]
+
+      secret ssh: string
+
+      exec ["ping", "-c", "1", sudo], each: sudo in hosts
+
+      output: len(hosts)
+    rules:
+      hides-prelude-name: {}
+    advice:
+      - {rule: hides-prelude-name, at: "3:8"}
+      - {rule: hides-prelude-name, at: "5:39"}
+  - name: a variable of collect with the name of a session type gets no advice
+    source: |
+      param hosts: list[string]
+
+      values:
+          names: collect
+              each: sudo in hosts
+              item: upper(sudo)
+          again: [upper(ssh) for ssh in hosts]
+
+      output: [len(names), len(again)]
+    rules:
+      hides-prelude-name: {}
+    advice: []
+  - name: a lint directive before the import that hides an operation
+    files:
+      main.rcl: |
+        @nolint(hides-prelude-name): "The module wraps the operation user"
+        import "./user.rcl"
+
+        user "deploy"
+      user.rcl: |
+        primary param name: string
+
+        message name
+    rules:
+      hides-prelude-name: {}
+    advice: []
+  - name: names that hide no type of the prelude
+    source: |
+      import "std/prelude" as p
+
+      type Server:
+          host: string
+
+      type FileInfo:
+          path: string
+
+      type ssh:
+          host: string
+
+      param servers: list[Server]
+      param files: list[FileInfo]
+      param boxes: list[ssh]
+      param first: p.Host
+      param exec: list[string] = ["make"]
+      param fs: string = "/srv"
+
+      p.exec exec, workdir: fs
+
+      output: "$(len(servers)) $(len(files)) $(len(boxes)) $(first.name)"
+    rules:
+      hides-prelude-name: {}
+    advice: []

@@ -1,0 +1,37 @@
+# The names of the prelude that a file hides (language.md, sections 13.10
+# and 28.8): an alias comes before an operation, the module behind it
+# resolves its own names, and the alias of an import of std/prelude reaches
+# the hidden operation.
+cases:
+  - name: an alias hides an operation, and the alias of the prelude reaches it
+    files:
+      main.rcl: |
+        import "std/prelude" as p
+        import "./exec.rcl"
+
+        exec "backup"
+        p.exec ["true"]
+      exec.rcl: |
+        primary param job: string
+
+        exec ["run-job", job]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["run-job", "backup"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["true"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - module: exec.rcl
+        args: {job: "backup"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["run-job", "backup"]}
+        file: exec.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["true"]}

@@ -328,7 +328,7 @@ apt.repository "https://packages.example.com/apt":
 pg.database "app", owner: "app"
 ```
 
-The rule that keeps scenarios valid: a new name at the top level arrives only with a new language version. Within a version, the standard library grows by new packages and by new operations in a package. Both stand behind an alias, so they cannot collide with a name of a scenario.
+The rule that keeps scenarios valid: a new name at the top level arrives only with a new language version. rnclang/rnclang#331 replaced it: what a file declares comes before a name of the prelude, so a new name breaks no scenario (language.md, section 28.8). Within a version, the standard library grows by new packages and by new operations in a package. Both stand behind an alias, so they cannot collide with a name of a scenario.
 
 ### 5.6. Points that the first implementation raised
 

@@ -2,7 +2,7 @@
 
 This document is normative. It belongs to [language.md](language.md), language version 1.
 
-It defines the operations of the standard packages: what they do, the calls of the interface `host` that they make, what their results hold and how they fail. Each package is a directory of [std/](../std/README.md) with a manifest and modules, and each of its operations is a module ([language.md](language.md), section 13.16). A scenario imports a package by its name and invokes its operations behind the alias:
+It defines the operations of the standard packages: what they do, the calls of the interface `host` that they make, what their results hold and how they fail. The prelude is no package of this document: its operations need no import ([operations.md](operations.md)). An import of `std/prelude` gives its types and its operations an alias, for a file that hides one of their names ([language.md](language.md), section 28.8). Each package is a directory of [std/](../std/README.md) with a manifest and modules, and each of its operations is a module ([language.md](language.md), section 13.16). A scenario imports a package by its name and invokes its operations behind the alias:
 
 ```rcl
 import "std/apt" as apt
