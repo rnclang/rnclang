@@ -115,6 +115,53 @@ cases:
 
       sudo.file "/etc/motd", content: "managed\n"
     error: {code: RCL2104, at: "13:6"}
+  # sudo in on and in the sessions block of a group belongs to the sequence
+  # that holds the group, so it works through the target around the group
+  # (sessions.md, section 1.2).
+  - name: sudo in on of a group has the profile of the target around the group
+    target: {os: darwin, arch: arm64}
+    profiles: *small
+    source: |
+      sessions:
+          web: ssh
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      group "On the web server":
+          on: web
+
+          steps:
+              group "As root":
+                  on: sudo
+
+                  steps:
+                      file "/etc/motd", content: "managed\n"
+    ok: true
+  - name: sudo in the sessions block of a group has the profile of the target around the group
+    target: {os: linux, arch: amd64}
+    profiles: *small
+    source: |
+      sessions:
+          mac: ssh
+              host: "mini01"
+              user: "admin"
+              agent: true
+              os: "darwin"
+
+      group "On the Mac":
+          on: mac
+
+          steps:
+              group "As the app":
+                  sessions:
+                      app: sudo via: sudo, user: "app"
+
+                  on: app
+
+                  steps:
+                      file "/etc/motd", content: "managed\n"
+    error: {code: RCL2104, at: "19:17"}
   - name: on gives the steps of a group the profile of its session
     target: {os: darwin, arch: arm64}
     profiles: *small

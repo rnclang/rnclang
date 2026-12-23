@@ -849,7 +849,7 @@ values:
     text: config.output ?? ""
 ```
 
-A timeout and a cancellation leave the outcome unknown, because the engine cannot say how far the operation got.
+A timeout and a cancellation leave the outcome unknown, because the engine cannot say how far the operation got. A stop while the session of the operation opens, before the operation was sent, gives `notStarted` ([sessions.md](sessions.md), section 6.4).
 
 ---
 
