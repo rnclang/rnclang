@@ -609,3 +609,32 @@ cases:
     rules:
       misleading-type-reference: {}
     advice: []
+  - name: the types of the prelude and the built-in names do not count
+    source: |
+      param Host = "web01"
+
+      values:
+          copy: Host
+          names:
+              - Host: "foo"
+          system: HostFacts: "linux"
+          place: host: "db"
+
+      output: "$copy $(names[0].Host) $(system.HostFacts) $(place.host)"
+    rules:
+      misleading-type-reference: {}
+    advice: []
+  - name: a declared type with the name of a type of the prelude counts
+    source: |
+      type Host:
+          rack: int
+
+      values:
+          names:
+              - Host: "foo"
+
+      output: names[0].Host
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: misleading-type-reference, at: "6:11"}

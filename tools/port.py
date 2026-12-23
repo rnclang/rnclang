@@ -1355,6 +1355,14 @@ fail "$(machine.os.id) $(machine.os.version) is not supported":
     when: machine.os.family not in ["debian", "redhat"]
 ```
 
+`HostFacts` and `OsRelease`, the type of its field `os`, are record types of the prelude ([gdx.md](gdx.md), section 28.8). Every file can name them without an import. A module that takes the facts from its caller has a parameter of this type:
+
+```gdx
+param machine: HostFacts
+
+message "$(machine.hostname) runs $(machine.os.id)"
+```
+
 The result is the same for a whole session, so the manifest of the prelude marks `facts` with `once: session` (gdx.md, section 13.16). The first invocation on a session makes the calls of `host`, and every later invocation on that session gets its result. The operations of section 9 invoke `facts`, so a run that installs packages and starts services reads the system of a machine once.
 
 The calls of `host`, in this order:

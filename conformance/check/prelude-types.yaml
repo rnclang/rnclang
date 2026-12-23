@@ -1,0 +1,88 @@
+# The record types of the prelude, which every file can name without an import
+# (language.md, section 28.8). The cases of inventory.yaml have the parameters
+# of the types Host and Inventory.
+cases:
+  - name: a module takes the facts of a machine as a parameter
+    files:
+      main.rcl: |
+        import "./report.rcl"
+
+        facts as machine
+
+        report machine: machine.output
+      report.rcl: |
+        param machine: HostFacts
+
+        message "$(machine.hostname) runs $(machine.os.id) on $(machine.arch)"
+    ok: true
+  - name: OsRelease is the type of the field os of HostFacts
+    source: |
+      param machine: HostFacts
+
+      values:
+          systems: list[OsRelease]:
+              - machine.os
+
+      output: OsRelease = machine.os
+    ok: true
+  - name: an optional field of OsRelease can be missing
+    source: |
+      param system: OsRelease
+
+      message "major version $(system.major)"
+    error: {code: RCL2303, at: "3:26"}
+  - name: HostFacts has no field of another name
+    source: |
+      param machine: HostFacts
+
+      output: machine.memory
+    error: {code: RCL2002, at: "3:17"}
+
+  # A file that declares a type with such a name
+  - name: a file can declare a type with the name of a type of the prelude
+    source: |
+      type HostFacts:
+          rack: int
+
+      param machine: HostFacts
+
+      output: int = machine.rack
+    ok: true
+  - name: the declared type hides the type of the prelude
+    source: |
+      type HostFacts:
+          rack: int
+
+      param machine: HostFacts
+
+      output: machine.hostname
+    error: {code: RCL2002, at: "6:17"}
+  - name: a type parameter can have the name of a type of the prelude
+    source: |
+      type Page[Host]:
+          items: list[Host]
+
+      param page: Page[int]
+
+      output: list[int] = page.items
+    ok: true
+  - name: the declared type holds in its own file only
+    files:
+      main.rcl: |
+        import "./greet.rcl"
+
+        type Host:
+            id: int
+
+        param host: Host
+
+        greet name: "web01", id: host.id
+      greet.rcl: |
+        param name: string
+        param id: int
+
+        values:
+            host: Host {name: name}
+
+        message "$(host.name):$(host.port) has the ID $id"
+    ok: true
