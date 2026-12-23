@@ -184,6 +184,8 @@ A machine runs processes and holds files. Every session type implements this, an
 | `settings` | Says, once for a session, which proxy the environment of the machine names and which certificates it trusts (section 6) |
 | `bootId`, `reboot` | For the operation `reboot` (`operations.md`, section 5.3): reads the value that the system makes new at every start, and starts the restart of the system without waiting for it |
 
+Every call that reaches the machine takes the limits of its try: the deadline and the cancellation of the run. When one of them comes first, the call fails with `RCL5003` or `RCL5004`. Behind a shell, the machine is asked to end the process of the call, as section 4.3 says, and the call does not wait for that end.
+
 The operations `file`, `fs.*`, `directory` and the others are written against this interface once. `spec/operations.md` defines their results for every machine.
 
 Four calls hold rules of the operations, because the order of the steps and the kind of the entry belong to the result of an operation (`operations.md`, chapters 4 and 5):
@@ -1428,7 +1430,7 @@ A setting that accepts a sensitive value, such as `identity` and `password`, is 
 - When a stop of the first operation ended the opening, the `RCL5003` or `RCL5004` belongs to that operation alone. One of the others then opens the session.
 - A session whose type has the capability `concurrentOperations` performs their calls at the same time. Without it, the engine lets one try at a time use the session (`sessions.md`, section 2.3).
 
-**Lost.** A connection is lost when it says so, or when a call of its machine failed with `RCL5304`. A session that works through a lost session is lost too: its connection was made of the other one.
+**Lost.** A connection is lost when it says so, or when a call of its machine failed with `RCL5304`. A session that works through a lost session is lost too: its connection was made of the other one. A session of the type `sudo` has no connection of its own. When one of its calls fails with `RCL5304`, or its opening does, the connection that was lost is that of the first session below it that is not `sudo`. That session is lost, and so is every `sudo` session between the two. `local` loses no connection, so below a `sudo` over `local` nothing is lost.
 
 - Nothing happens at that moment. The calls that run on the session fail with `RCL5304` and the outcome `unknown`. The next operation that needs the session opens it again, by step 3, if its type has the capability `reconnect`. `ssh` and `sudo` have it, and `local` loses no connection, so `sessions.md` has no rule yet for a type without it.
 - A lost session is not closed, and no `closed` event reports it.
