@@ -1,0 +1,231 @@
+# The limits of what a check computes (values.md, section 18). A case is far
+# below a limit or so far above it that no machine has the memory.
+cases:
+  # Constants (language.md, section 8.10). The texts have 11 MB together.
+  - name: constants of some megabytes
+    source: |
+      output: len(replace(replace(replace(replace(replace(replace("aaaaaaaaaa", "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"))
+    ok: true
+  # One million bytes, each replaced by one million bytes.
+  - name: a constant of a terabyte
+    source: |
+      output: len(replace(replace(replace(replace(replace(replace("aaaaaaaaaa", "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", replace(replace(replace(replace(replace("aaaaaaaaaa", "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa")))
+    error: {code: RCL4012, at: "1:13"}
+  # The default of a field is computed by the check too.
+  - name: a field default of a terabyte
+    source: |
+      type T:
+          text: string = replace(replace(replace(replace(replace(replace("aaaaaaaaaa", "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", replace(replace(replace(replace(replace("aaaaaaaaaa", "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"), "a", "aaaaaaaaaa"))
+    error: {code: RCL4012, at: "2:20"}
+  # Each generic type uses the one before it twice, with two arguments, so
+  # their number doubles: 511 record types here, 2 to the power of 40 below.
+  - name: some hundred record types from generic types
+    source: |
+      type G0[A]:
+          a: A
+          b: A
+
+      type G1[A]:
+          a: G0[list[A]]
+          b: G0[map[A]]
+
+      type G2[A]:
+          a: G1[list[A]]
+          b: G1[map[A]]
+
+      type G3[A]:
+          a: G2[list[A]]
+          b: G2[map[A]]
+
+      type G4[A]:
+          a: G3[list[A]]
+          b: G3[map[A]]
+
+      type G5[A]:
+          a: G4[list[A]]
+          b: G4[map[A]]
+
+      type G6[A]:
+          a: G5[list[A]]
+          b: G5[map[A]]
+
+      type G7[A]:
+          a: G6[list[A]]
+          b: G6[map[A]]
+
+      type G8[A]:
+          a: G7[list[A]]
+          b: G7[map[A]]
+
+      param p: G8[int]
+    ok: true
+  - name: a trillion record types from generic types
+    source: |
+      type G0[A]:
+          a: A
+          b: A
+
+      type G1[A]:
+          a: G0[list[A]]
+          b: G0[map[A]]
+
+      type G2[A]:
+          a: G1[list[A]]
+          b: G1[map[A]]
+
+      type G3[A]:
+          a: G2[list[A]]
+          b: G2[map[A]]
+
+      type G4[A]:
+          a: G3[list[A]]
+          b: G3[map[A]]
+
+      type G5[A]:
+          a: G4[list[A]]
+          b: G4[map[A]]
+
+      type G6[A]:
+          a: G5[list[A]]
+          b: G5[map[A]]
+
+      type G7[A]:
+          a: G6[list[A]]
+          b: G6[map[A]]
+
+      type G8[A]:
+          a: G7[list[A]]
+          b: G7[map[A]]
+
+      type G9[A]:
+          a: G8[list[A]]
+          b: G8[map[A]]
+
+      type G10[A]:
+          a: G9[list[A]]
+          b: G9[map[A]]
+
+      type G11[A]:
+          a: G10[list[A]]
+          b: G10[map[A]]
+
+      type G12[A]:
+          a: G11[list[A]]
+          b: G11[map[A]]
+
+      type G13[A]:
+          a: G12[list[A]]
+          b: G12[map[A]]
+
+      type G14[A]:
+          a: G13[list[A]]
+          b: G13[map[A]]
+
+      type G15[A]:
+          a: G14[list[A]]
+          b: G14[map[A]]
+
+      type G16[A]:
+          a: G15[list[A]]
+          b: G15[map[A]]
+
+      type G17[A]:
+          a: G16[list[A]]
+          b: G16[map[A]]
+
+      type G18[A]:
+          a: G17[list[A]]
+          b: G17[map[A]]
+
+      type G19[A]:
+          a: G18[list[A]]
+          b: G18[map[A]]
+
+      type G20[A]:
+          a: G19[list[A]]
+          b: G19[map[A]]
+
+      type G21[A]:
+          a: G20[list[A]]
+          b: G20[map[A]]
+
+      type G22[A]:
+          a: G21[list[A]]
+          b: G21[map[A]]
+
+      type G23[A]:
+          a: G22[list[A]]
+          b: G22[map[A]]
+
+      type G24[A]:
+          a: G23[list[A]]
+          b: G23[map[A]]
+
+      type G25[A]:
+          a: G24[list[A]]
+          b: G24[map[A]]
+
+      type G26[A]:
+          a: G25[list[A]]
+          b: G25[map[A]]
+
+      type G27[A]:
+          a: G26[list[A]]
+          b: G26[map[A]]
+
+      type G28[A]:
+          a: G27[list[A]]
+          b: G27[map[A]]
+
+      type G29[A]:
+          a: G28[list[A]]
+          b: G28[map[A]]
+
+      type G30[A]:
+          a: G29[list[A]]
+          b: G29[map[A]]
+
+      type G31[A]:
+          a: G30[list[A]]
+          b: G30[map[A]]
+
+      type G32[A]:
+          a: G31[list[A]]
+          b: G31[map[A]]
+
+      type G33[A]:
+          a: G32[list[A]]
+          b: G32[map[A]]
+
+      type G34[A]:
+          a: G33[list[A]]
+          b: G33[map[A]]
+
+      type G35[A]:
+          a: G34[list[A]]
+          b: G34[map[A]]
+
+      type G36[A]:
+          a: G35[list[A]]
+          b: G35[map[A]]
+
+      type G37[A]:
+          a: G36[list[A]]
+          b: G36[map[A]]
+
+      type G38[A]:
+          a: G37[list[A]]
+          b: G37[map[A]]
+
+      type G39[A]:
+          a: G38[list[A]]
+          b: G38[map[A]]
+
+      param p: G39[int]
+    error: {code: RCL4012, at: "161:10"}
+  # No limit, and no reason for one: a check that looks at the elements twice
+  # doubles its time with every level.
+  - name: in with a list inside the list of another one
+    source: |
+      output: 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1 if 1 in [1] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2] else 2]
+    ok: true

@@ -364,6 +364,8 @@ The checker replaces the type parameters by the type arguments. Nothing about a 
 
 A generic type is written with all its type arguments. Too few, also none, is the error `RCL2305`, at the name of the type. Too many, or any for a type that has no type parameters, is `RCL2305` at the first one that is too many. A generic type cannot contain itself, as no record type can (section 4.5).
 
+Generic types that use each other more than once can make a very large number of record types. A check can stop with `RCL4012` above the limit of [values.md](values.md), section 18.
+
 ## 4.7. Partial records
 
 `partial[T]` is the record type `T` with every field optional.
@@ -1427,6 +1429,8 @@ A constant expression is a literal, or an operator, a standard function, a list,
 The checker evaluates every constant expression that is not an operand or an argument of a larger constant expression. If the evaluation fails, the checker reports the error of the evaluation with its own code, for example `RCL4002` for `1 / 0`, or `RCL4001` for a sum outside the range of `int`.
 
 It does so wherever the expression stands, also in a branch or a case that no run may ever take. In a constant expression the rules of evaluation hold: `false and 1 / 0 == 0` is `false` and has no error.
+
+The values that a check computes so have a limit of size ([values.md](values.md), section 18). Above it, the check can stop with `RCL4012`.
 
 The checker also checks a constant argument of a call that is not constant as a whole against the limits of its contract (section 8.6, step 9). `take(items, -1)` is the error `RCL4005` before the program runs.
 

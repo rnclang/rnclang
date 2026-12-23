@@ -307,6 +307,28 @@ def edit_values(text, read):
     # not keep (tool.md, section "The record of a run").
     text = replace(text, "| A sensitive value; in the record of a run, also a value that the record does "
                    "not hold (command-line.md, \"History\") |", "| A sensitive value |")
+    # What a check computes from a small source has a limit (section 18).
+    text = replace(
+        text,
+        "| Size of a string, a list or a map | What the memory allows | `GDX4012` |\n",
+        "| Size of a string, a list or a map | What the memory allows | `GDX4012` |\n"
+        "| Size of the values that a check computes in the constant expressions of a project, "
+        "together | 16 MiB (16,777,216 bytes) | `GDX4012` |\n"
+        "| Number of record types that a check makes from the generic types of a project | 1,000 "
+        "| `GDX4012` |\n",
+    )
+    text = replace(
+        text,
+        "a file above a limit that a person set is `GDX2107` as well.\n",
+        "a file above a limit that a person set is `GDX2107` as well.\n"
+        "\n"
+        "A check runs nothing, so tools use it on sources of others. Its two limits keep a small "
+        "source from taking the time and the memory of a machine. The size of a value is the "
+        "number of bytes of its text or its bytes. A list, a map and a record have 32 bytes for "
+        "each element and the sizes of the elements. A literal is not computed and does not "
+        "count. The limits hold only for a check: a program computes a value of any size that "
+        "the memory allows.\n",
+    )
     return text
 
 
@@ -365,6 +387,18 @@ def edit_diagnostics(text, read):
         '    its "@"; for a limit without "each", the value of the limit; for a block\n'
         '    that the build target leaves empty, the first token of the line that\n'
         '    opens it; for a blank reason of @nolint, the string\n',
+    )
+    # A check limits the instances of generic types (values.md, section 18).
+    text = replace(
+        text,
+        "  title: A value or a computation exceeds a limit of the implementation\n"
+        "  at: the operator or the name of the function\n",
+        "  title: A value or a computation exceeds a limit of the implementation\n"
+        "  at: >-\n"
+        "    the operator or the name of the function; for too many record types from\n"
+        "    generic types, the name of the generic type in the reference that the\n"
+        "    check cannot expand. A reference inside a generic type belongs to the one\n"
+        "    that expands this type\n",
     )
     # Target selection (language.md, chapter 40) excludes files and checks
     # the values of a condition. A package with code that is not Runcil needs

@@ -876,9 +876,13 @@ An implementation accepts at least the sizes below. Beyond them it can stop with
 | Length of a regular expression | 1000 characters | `RCL4012` |
 | Number of nodes of a YAML document after the expansion of aliases | 1,000,000 | `RCL4012` |
 | Size of a string, a list or a map | What the memory allows | `RCL4012` |
+| Size of the values that a check computes in the constant expressions of a project, together | 16 MiB (16,777,216 bytes) | `RCL4012` |
+| Number of record types that a check makes from the generic types of a project | 1,000 | `RCL4012` |
 | Size of one file of a project (language.md, section 13.2) | 256 MiB (268,435,456 bytes) | `RCL2107` |
 | Size of all files of a project together | 1 GiB (1,073,741,824 bytes) | `RCL2107` |
 
 The sizes of a project are the defaults. A tool can let a person set other limits for a project ([tool.md](tool.md), "The project"); a file above a limit that a person set is `RCL2107` as well.
+
+A check runs nothing, so tools use it on sources of others. Its two limits keep a small source from taking the time and the memory of a machine. The size of a value is the number of bytes of its text or its bytes. A list, a map and a record have 32 bytes for each element and the sizes of the elements. A literal is not computed and does not count. The limits hold only for a check: a program computes a value of any size that the memory allows.
 
 A conformance case does not test the space between a guaranteed size and the point where an implementation stops.
