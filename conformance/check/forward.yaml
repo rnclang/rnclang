@@ -116,6 +116,55 @@ cases:
         message "$host $release"
     error: {code: RCL2203, at: "5:1"}
 
+  # In the invocation of an operation
+  - name: forward for the arguments of an operation
+    source: |
+      type Command:
+          cmd: list[string]
+          workdir?: string
+          when: string
+
+      param test: Command
+
+      exec forward test
+      exec "make", forward test except [cmd]
+      exec:
+          forward test only [cmd]
+          workdir: "/srv"
+    ok: true
+  - name: a required argument that forward does not bind
+    source: |
+      type Command:
+          workdir: string
+
+      param test: Command
+
+      exec forward test
+    error: {code: RCL2203, at: "6:1"}
+  - name: a field that is no argument of the operation
+    source: |
+      type Command:
+          cmd: list[string]
+          when: string
+
+      param test: Command
+
+      exec forward test only [cmd, when]
+    error: {code: RCL2202, at: "7:30"}
+  - name: a script from a forward
+    source: |
+      param script: string
+
+      sh forward params
+    error: {code: RCL2208, at: "3:12"}
+  - name: a script beside a forward
+    source: |
+      param script: string
+      param shell: string = "bash"
+
+      sh "make" forward params
+    ok: true
+
   # Between the braces of a typed record
   - name: forward between typed braces
     source: |

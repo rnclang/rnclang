@@ -3877,7 +3877,7 @@ Section 18.7 checks the names of both lists.
 
 ## 18.5. Forwarding a record
 
-`forward` takes fields from another record: in a typed record for the fields of its type (section 4.4), and in a module invocation for the parameters of the module. The directive has the same words in each of its places:
+`forward` takes fields from another record: in a typed record for the fields of its type (section 4.4), in the invocation of a module for the parameters of the module, and in the invocation of an operation for its arguments. The directive has the same words in each of its places:
 
 | Place | Example |
 |---|---|
@@ -3931,6 +3931,21 @@ database:
 
 On one line the invocation is `database forward configuration.database`.
 
+In the invocation of an operation the fields give arguments by their names, as the entries of `args` do (section 12.9). They never give a structural property of the invocation, such as `when` or `policy`.
+
+```rcl
+type Command:
+    cmd: list[string]
+    workdir?: string
+
+param test: Command
+
+exec forward test, title: "Run the tests"
+```
+
+- An argument that only a module of `std/` can bind is no argument of the receiver elsewhere: `code` of `fail` ([operations.md](operations.md), section 5).
+- An argument whose value has to be constant gets none from a `forward`: `script` of `sh` (section 12.11), and `code` of `fail` in a module of `std/`. If the directive selects a field for it and no other binding gives it, that is the error `RCL2208`, at the source.
+
 The source must be a present record of a known type. Another type, including `any`, is the error `RCL2205` at the source. A record that can be missing or null gives `RCL2303` or `RCL2304` there (section 4.10).
 
 - Without a filter, select fields with the same name in both records. Ignore other fields.
@@ -3977,12 +3992,12 @@ The source of a `forward` has one of these types.
 | `params` | The type `Params` of the forwarding scenario. Every field is present |
 | A result field such as `x.output`, or another name | Its record type |
 
-For each field of the receiver, or each parameter of the module:
+For each field of the receiver, each parameter of the module or each argument of the operation:
 
-1. Use the explicit binding if there is one, even if its value is missing. In an invocation, the primary argument binds the primary parameter.
-2. Otherwise, use the selected field of the source. Forward the whole value. Do not combine the fields of nested records. The forwarded type must fit the receiving field or parameter (section 4.10). Report an incompatible type at the source of `forward`.
+1. Use the explicit binding if there is one, even if its value is missing. In an invocation, the primary argument binds the primary parameter, or the primary argument of an operation.
+2. Otherwise, use the selected field of the source. Forward the whole value. Do not combine the fields of nested records. The forwarded type must fit the receiving field, parameter or argument (section 4.10). Report an incompatible type at the source of `forward`.
 3. If there is no binding or the selected value is missing, apply the receiving default. An explicit null is a value and blocks the default.
-4. Without a default, an optional field can stay missing. For a required field, no binding gives `RCL2203` at the type, and for a required parameter at the head of the invocation. A binding that can be missing gives `RCL2303` at the explicit value or at the source of `forward`.
+4. Without a default, an optional field can stay missing. For a required field, no binding gives `RCL2203` at the type, and for a required parameter or argument at the head of the invocation. A binding that can be missing gives `RCL2303` at the explicit value or at the source of `forward`.
 
 Types are compared by their structure (section 4.10), also between modules. A field is forwarded to a parameter when its type is assignable to the type of the parameter, wherever the two types are declared.
 
