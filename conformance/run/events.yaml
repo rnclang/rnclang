@@ -3,6 +3,8 @@
 # the run stage). A warning of the tool is an event too (events.md, section 7).
 # A failure inside an operation of std/ names its place in the field inside
 # (events.md, sections 3 and 6).
+# The field path names the steps around a step, so that the events of two
+# executions of one step can be told apart (events.md, section 2).
 cases:
   - name: output of a process with verbose
     source: |
@@ -142,3 +144,75 @@ cases:
     events:
       - {event: finished, at: "main.rcl:3:1", operation: fixture.site, result: {status: failed, error: {code: RCL5101, inside: "std/inner/install.rcl:3:1"}}}
       - {event: end, status: success}
+  - name: the steps around a step of a repeated module invocation
+    files:
+      main.rcl: |
+        import "./deploy.rcl"
+
+        values:
+            ports: map[int] {api: 80, web: 8080}
+
+        group "Deploy":
+            each: name, port in ports
+
+            steps:
+                deploy:
+                    each: h in ["a", "b"]
+                    host: h
+                    port: port
+      deploy.rcl: |
+        param host: string
+        param port: int
+
+        message "$host $port"
+    world: []
+    status: success
+    calls:
+      - {module: deploy.rcl, args: {host: "a", port: 80}}
+      - {operation: message, args: {text: "a 80"}, file: deploy.rcl}
+      - {module: deploy.rcl, args: {host: "b", port: 80}}
+      - {operation: message, args: {text: "b 80"}, file: deploy.rcl}
+      - {module: deploy.rcl, args: {host: "a", port: 8080}}
+      - {operation: message, args: {text: "a 8080"}, file: deploy.rcl}
+      - {module: deploy.rcl, args: {host: "b", port: 8080}}
+      - {operation: message, args: {text: "b 8080"}, file: deploy.rcl}
+    events:
+      - {event: finished, at: "deploy.rcl:4:1", depth: 2, path: [{at: "main.rcl:6:1", index: 0, key: "api"}, {at: "main.rcl:10:9", index: 0}]}
+      - {event: finished, at: "main.rcl:10:9", depth: 1, path: [{at: "main.rcl:6:1", index: 0, key: "api"}], index: 0}
+      - {event: finished, at: "deploy.rcl:4:1", depth: 2, path: [{at: "main.rcl:6:1", index: 0, key: "api"}, {at: "main.rcl:10:9", index: 1}]}
+      - {event: finished, at: "main.rcl:10:9", depth: 1, path: [{at: "main.rcl:6:1", index: 0, key: "api"}], index: 1}
+      - {event: finished, at: "main.rcl:6:1", depth: 0, index: 0, key: "api"}
+      - {event: finished, at: "deploy.rcl:4:1", depth: 2, path: [{at: "main.rcl:6:1", index: 1, key: "web"}, {at: "main.rcl:10:9", index: 0}]}
+      - {event: finished, at: "main.rcl:10:9", depth: 1, path: [{at: "main.rcl:6:1", index: 1, key: "web"}], index: 0}
+      - {event: finished, at: "deploy.rcl:4:1", depth: 2, path: [{at: "main.rcl:6:1", index: 1, key: "web"}, {at: "main.rcl:10:9", index: 1}]}
+      - {event: finished, at: "main.rcl:10:9", depth: 1, path: [{at: "main.rcl:6:1", index: 1, key: "web"}], index: 1}
+      - {event: finished, at: "main.rcl:6:1", depth: 0, index: 1, key: "web"}
+  - name: the step of a hook is inside the step that has the hook
+    source: |
+      secret token: string
+
+      values:
+          tokens: map[string] {web: token}
+
+      exec ["login"]:
+          each: name, t in tokens
+          stdin: t
+          policy.allowFail: true
+
+          on failure:
+              message "failed"
+    secrets: {token: "s3cr3t"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["login"], stdin: "s3cr3t"}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["login"], stdin: {$redacted: true}}
+      - {operation: message, args: {text: "failed"}}
+    events:
+      - {event: finished, at: "main.rcl:12:9", depth: 1, operation: message, path: [{at: "main.rcl:6:1", index: 0, key: {$redacted: true}}]}
+      - {event: finished, at: "main.rcl:6:1", depth: 0, operation: exec, index: 0, key: {$redacted: true}}

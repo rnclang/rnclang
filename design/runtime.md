@@ -1034,7 +1034,7 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 | Field | Comes from |
 |---|---|
 | `at` | `pos` of the step |
-| `depth` | The control. It is not the depth of a frame |
+| `path`, `depth` | The control, which holds an entry for each group, module invocation and hook around the step. `depth` is their number, without those of the wrapper of a run over an inventory, and not the depth of a frame |
 | `operation` | The name of the operation of the runtime, `name` of the module table, or `"group"` |
 | `module` | `file` of the module table, if `operation` of the table is 0 |
 | `args` | For a module, its parameters after the binding and the defaults |
@@ -1043,7 +1043,7 @@ The format is that of [events.md](../spec/events.md), and this design adds no fi
 - The steps of a group, of a module and of a hook have the depth of their owner plus one. The steps of a case have the depth of the `match` step, and the steps of a handler have the depth of the steps of its scope: events.md counts groups, module invocations and hooks.
 - A `match` step reports no event, and neither does a repeated step as a whole. Its iterations report their own. A step inside an operation that is a module reports none.
 - An event passes through one lock. One thread performs an execution, so the events of an execution are in order.
-- A step inside an iteration does not name the iteration: events.md has no field for it. The conformance harness compares the calls of steps that ran at the same time as interleaved sequences and needs none.
+- The entry of an iteration in `path` has its index and its key, so the events of steps that run at the same time can be paired (events.md, section 2). A quiet control adds no entry: a session that a step inside an operation that is a module opens is reported with the `at` and the `path` of the operation.
 - The error of a run lists the module invocations that the failure left, from the innermost outward. An invocation of a module that is not an operation adds its `pos` to a failure that comes out of the module: of a default, a step, a handler or the output of the module. A failure of the guard, the title, a policy or an argument stands in the file of the caller and gets no entry.
 - A pending handler is reported with `name` and `pos` of its `rcl_handler` row.
 
