@@ -315,7 +315,7 @@ A single set of tests describes the behavior of a machine: every call, with the 
 - The runtime searches `PATH` itself, in the environment that the process gets, as `operations.md` requires.
 - The process is the leader of a new process group.
 - Two threads read standard output and standard error to their ends. If the tool asked for it, each piece is also reported as an `output` event.
-- When the run is canceled or a deadline passes, the runtime sends `SIGTERM` to the group, waits up to five seconds, and sends `SIGKILL`. The operation fails with `RCL5004` or `RCL5003` at once and does not wait for that. A process on another machine is ended through its machine, with the same two signals (section 4.3).
+- When the run is canceled or a deadline passes, the runtime sends `SIGTERM` to the group, waits up to five seconds, and sends `SIGKILL`. On macOS it sends `SIGSTOP` right before `SIGKILL`: the members of a group get a signal there one after the other, and a stopped shell cannot run its next command when its child is dead (`sessions.md`, section 5.1). The operation fails with `RCL5004` or `RCL5003` at once and does not wait for that. A process on another machine is ended through its machine, with the same two signals (section 4.3).
 - Every operation has a deadline, also when the scenario gives none: the default of its contract, which is 10 minutes when the contract names none ([spec-review.md](spec-review.md), section 5.7). The one exception is a contract that says `timeout: none`. `sleep`, `prompt` and `prompt.secret` have it, so they have a deadline only when the step gives one with `policy.timeout`.
 - An input from a stream is copied by a third thread, in pieces of 64 KiB.
 
