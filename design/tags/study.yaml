@@ -1,0 +1,656 @@
+# The data of the study of the directive `@tags` (design/tags.md).
+# tools/grammar_study.py reads this file with --study design/tags and
+# documents its keys.
+
+title: The directive tags
+document: ../tags.md
+
+baselines:
+  master:
+    commit: e435dce21d6eff4ee893a1d930fcae720f98f96a
+    sha256: 1f356e9988f6fe0d2fe80df715119694f743d7c2a8014fa4b3dbcf61d8869df2
+
+# Sources with the number of readings that the grammar gives them. The
+# grammar of master has no directive `@tags`, so the forms of issue 334
+# have no reading yet. The witnesses of the candidates give their readings
+# with the directive.
+facts:
+  # The form of the owner (issue 334) and the forms near it.
+  - id: tags-before-an-invocation
+    source: |
+      @tags(patch, security)
+      package.upgrade
+    readings: 0
+  - id: tags-before-a-group
+    source: |
+      @tags(patch)
+      group "Patch the system":
+          steps:
+              package.upgrade
+    readings: 0
+  - id: tags-before-a-match-step
+    source: |
+      @tags(install)
+      match family:
+          "debian":
+              exec "apt-get install --yes nginx"
+    readings: 0
+  - id: tags-of-a-file
+    source: |
+      @unit.tags(patch)
+
+      package.upgrade
+    readings: 0
+  - id: tags-in-quotes
+    source: |
+      @tags("patch", "security")
+      package.upgrade
+    readings: 0
+  - id: tags-as-a-payload
+    source: |
+      @tags: ["patch", "security"]
+      package.upgrade
+    readings: 0
+  - id: tags-as-a-prefix-property
+    source: |
+      @[tags]: ["patch", "security"]
+      package.upgrade
+    readings: 1
+  # The directives of today always have a payload.
+  - id: nolint-without-a-payload
+    source: |
+      @nolint(unused)
+      exec "make"
+    readings: 0
+  - id: build-without-a-payload
+    source: |
+      @build(os)
+      exec "make"
+    readings: 0
+  - id: nolint-with-a-payload
+    source: |
+      @nolint(unused): "Read by the caller"
+      exec "make" as built
+    readings: 1
+  # A directive before a match step: only `@build` today.
+  - id: build-before-a-match-step
+    source: |
+      @build(os): "linux"
+      match family:
+          "debian":
+              exec "a"
+    readings: 1
+  - id: nolint-before-a-match-step
+    source: |
+      @nolint(unused): "x"
+      match family:
+          "debian":
+              exec "a"
+    readings: 0
+  # `tags` is a name like every other: `@` and the name make the directive.
+  - id: tags-a-value
+    source: |
+      values:
+          tags: ["a", "b"]
+
+      exec ["echo", tags[0]]
+    readings: 1
+  - id: tags-a-head
+    source: |
+      tags "x"
+    readings: 1
+  - id: tags-an-argument
+    source: |
+      deploy "x", tags: ["a"]
+    readings: 1
+  - id: tags-a-result
+    source: |
+      exec.read "git tag" as tags
+    readings: 1
+  - id: tags-a-call
+    root: Expr
+    source: 'tags(a, b)'
+    readings: 1
+  # A symbol is identifiers that single hyphens join (section 40.1).
+  - id: symbol-with-a-hyphen
+    source: |
+      @nolint(exec-prefer-native): "Vendor script"
+      exec "make"
+    readings: 1
+  - id: symbol-with-a-number
+    source: |
+      @nolint(phase-2): "x"
+      exec "make"
+    readings: 0
+  - id: symbol-with-a-dot
+    source: |
+      @nolint(web.config): "x"
+      exec "make"
+    readings: 0
+  - id: symbol-that-is-a-word
+    source: |
+      @nolint(when, match, each): "x"
+      exec "make"
+    readings: 1
+
+candidates:
+  - id: tags-directive
+    title: 'The directive `@tags` with its symbols and without a payload, before an invocation, a group and a `match` step, and `@unit.tags` for a file.'
+    advice: adopt
+    search:
+      - roots: {File: 7, Expr: 4}
+      - {roots: {Tags: 10}, as: File, after: [ID, NL, EOF], of: candidate}
+      - {roots: {UnitDirective: 9}, as: File, after: [ID, NL, EOF]}
+    edits:
+      - old: |-
+          Step
+              = Directive* (Prefix* Invoke | GroupPrefix* Group)
+              | Build* MatchStep
+        new: |-
+          Step
+              = StepDirective* (Prefix* Invoke | GroupPrefix* Group)
+              | (Build | Tags)* MatchStep
+      - old: |
+          UnitDirective
+              = "@" "unit" "." "build" BuildCondition NL
+        new: |
+          UnitDirective
+              = "@" "unit" "." "build" BuildCondition NL
+              | "@" "unit" "." "tags" "(" Symbols ")" NL
+      - old: |
+          Directive
+              = Build
+              | NoLint
+        new: |
+          Directive
+              = Build
+              | NoLint
+
+          StepDirective
+              = Directive
+              | Tags
+
+          Tags
+              = "@" "tags" "(" Symbols ")" NL
+    witnesses:
+      - source: |
+          @tags(patch, security)
+          package.upgrade
+        before: 0
+        after: 1
+      - source: |
+          @tags(patch)
+          package.upgrade
+        before: 0
+        after: 1
+      - source: |
+          @tags(db-migrate, phase_2,)
+          exec "migrate"
+        before: 0
+        after: 1
+        note: 'A hyphen, an underscore, and a comma after the last symbol, as in `@nolint`'
+      - source: |
+          @tags(
+              patch,
+              security,
+          )
+          exec "apt-get upgrade --yes"
+        before: 0
+        after: 1
+        note: 'A line break means nothing between the parentheses'
+      - source: |
+          @tags(when, match, each, always, never)
+          exec "x"
+        before: 0
+        after: 1
+        note: 'The grammar knows no names of tags: a word of the language and `always` are symbols'
+      - source: |
+          ## Upgrades every package.
+          @build(os): "linux"
+          @tags(patch)
+          @nolint(exec-prefer-native): "Vendor script"
+          @[title]: "Upgrade"
+          exec "vendor-upgrade"
+        before: 0
+        after: 1
+        note: 'Documentation, directives in any order, prefix properties, the owner'
+      - source: |
+          @nolint(exec-prefer-native): "Vendor script"
+          @tags(patch)
+          @build(os): "linux"
+          exec "vendor-upgrade"
+        before: 0
+        after: 1
+      - source: |
+          @tags(patch)
+          group "Patch the system":
+              steps:
+                  package.upgrade
+
+                  @tags(reboot)
+                  reboot
+        before: 0
+        after: 1
+      - source: |
+          @tags(web)
+          @[when]: enabled
+          group "Web":
+              steps:
+                  exec "x"
+        before: 0
+        after: 1
+      - source: |
+          @tags(install)
+          match family as install:
+              "debian":
+                  exec "apt-get install --yes nginx"
+              else:
+                  exec "dnf install --assumeyes nginx"
+        before: 0
+        after: 1
+      - source: |
+          @build(os): "linux"
+          @tags(install)
+          match family:
+              "debian":
+                  exec "a"
+        before: 0
+        after: 1
+      - source: |
+          match family:
+              "debian":
+                  @tags(debian)
+                  exec "a"
+        before: 0
+        after: 1
+        note: 'A step of a case'
+      - source: |
+          @tags(deploy)
+          sudo.app.deploy "web", release: release
+        before: 0
+        after: 1
+        note: 'A module invocation on a session'
+      - source: |
+          @tags(a)
+          exec.read "uname" as u when ready
+        before: 0
+        after: 1
+      - source: |
+          @unit.tags(patch)
+
+          import "./a.rcl"
+
+          exec "x"
+        before: 0
+        after: 1
+      - source: |
+          @unit.build(os): "linux"
+          @unit.tags(patch, security)
+          exec "x"
+        before: 0
+        after: 1
+      - source: |
+          @unit.tags(patch)
+        before: 0
+        after: 1
+        note: 'A file of declarations only, as with `@unit.build`'
+      # What the form excludes.
+      - source: |
+          @tags(patch) package.upgrade
+        before: 0
+        after: 0
+        note: 'The directive has a line of its own'
+      - source: |
+          @tags("patch", "security")
+          package.upgrade
+        before: 0
+        after: 0
+        note: 'A tag is a symbol, never a string'
+      - source: |
+          @tags(patch): "Monthly"
+          package.upgrade
+        before: 0
+        after: 0
+        note: 'No payload'
+      - source: |
+          @tags: ["patch"]
+          package.upgrade
+        before: 0
+        after: 0
+      - source: |
+          @tags()
+          package.upgrade
+        before: 0
+        after: 0
+      - source: |
+          @tags
+          package.upgrade
+        before: 0
+        after: 0
+      - source: |
+          @tags(patch security)
+          package.upgrade
+        before: 0
+        after: 0
+      - source: |
+          @tags(patch - security)
+          package.upgrade
+        before: 0
+        after: 0
+        note: 'Rule 15 of the scanner: the parts of a symbol touch'
+      - source: |
+          @tags(phase-2)
+          package.upgrade
+        before: 0
+        after: 0
+        note: 'A part of a symbol is an identifier: `phase2` and `phase_2` are symbols'
+      - source: |
+          @tags(web.config)
+          package.upgrade
+        before: 0
+        after: 0
+      - source: |
+          @tags(patch)[cmd]
+          exec "x"
+        before: 0
+        after: 0
+        note: 'No selector: a tag is about the step, not about a property'
+      - source: |
+          @[title]: "Upgrade"
+          @tags(patch)
+          exec "vendor-upgrade"
+        before: 0
+        after: 0
+        note: 'Directives stand before the prefix properties (section 3.6)'
+      # The owners that take no tags.
+      - source: |
+          @tags(patch)
+          import "./patch.rcl" as patch
+        before: 0
+        after: 0
+      - source: |
+          @tags(patch)
+          param release: string
+        before: 0
+        after: 0
+      - source: |
+          values:
+              @tags(patch)
+              root: "/opt"
+        before: 0
+        after: 0
+      - source: |
+          @tags(patch)
+          values:
+              root: "/opt"
+        before: 0
+        after: 0
+      - source: |
+          @tags(reload)
+          handler reload:
+              exec "systemctl reload nginx"
+        before: 0
+        after: 0
+      - source: |
+          match family:
+              @tags(debian)
+              "debian":
+                  exec "a"
+        before: 0
+        after: 0
+        note: 'A case is no step'
+      - source: |
+          exec "x"
+
+          @tags(patch)
+          output: 1
+        before: 0
+        after: 0
+      - source: |
+          values:
+              items:
+                  @tags(patch)
+                  - 1
+        before: 0
+        after: 0
+      - source: |
+          exec "x":
+              @tags(patch)
+              workdir: "/"
+        before: 0
+        after: 0
+      - source: |
+          exec "x"
+          @tags(patch)
+        before: 0
+        after: 0
+        note: 'A directive needs its owner'
+      - source: |
+          import "./a.rcl"
+
+          @unit.tags(patch)
+          exec "x"
+        before: 0
+        after: 0
+        note: 'A directive of the file stands before the first import'
+      - source: |
+          @unit.tags(patch): "x"
+          exec "x"
+        before: 0
+        after: 0
+      # What the grammar accepts and a later stage rejects (section 5).
+      - source: |
+          @tags(patch)
+          @tags(security)
+          exec "x"
+        before: 0
+        after: 1
+        note: 'Two directives `@tags` before one owner: a constraint after the grammar'
+      - source: |
+          @tags(a, a)
+          exec "x"
+        before: 0
+        after: 1
+        note: 'A tag twice: a constraint after the grammar, as for `@nolint(a, a)`'
+      - source: |
+          exec "make" as built:
+              on failure:
+                  @tags(cleanup)
+                  exec "make clean"
+        before: 0
+        after: 1
+        note: 'A step of a hook: the check rejects the directive there'
+      - source: |
+          handler reload:
+              @tags(reload)
+              exec "systemctl reload nginx"
+        before: 0
+        after: 1
+        note: 'A step of a handler: the check rejects the directive there'
+      # Names stay names.
+      - source: |
+          values:
+              tags: ["a", "b"]
+
+          exec ["echo", tags[0]]
+        before: 1
+        after: 1
+      - source: |
+          tags.apply "x", tags: tags
+        before: 1
+        after: 1
+      - source: |
+          @[tags]: ["a"]
+          deploy "x"
+        before: 1
+        after: 1
+        note: 'The argument `tags` of a module, as a prefix property'
+
+  - id: tags-every-owner
+    title: 'As `tags-directive` for the form, but `@tags` is one more alternative of `Directive`: it stands wherever `@build` and `@nolint` both stand, and not before a `match` step.'
+    advice: reject
+    edits:
+      - old: |
+          Directive
+              = Build
+              | NoLint
+        new: |
+          Directive
+              = Build
+              | NoLint
+              | Tags
+
+          Tags
+              = "@" "tags" "(" Symbols ")" NL
+    witnesses:
+      - source: |
+          @tags(patch, security)
+          package.upgrade
+        before: 0
+        after: 1
+      - source: |
+          @tags(patch)
+          import "./patch.rcl" as patch
+        before: 0
+        after: 1
+        note: 'A tag before an import: no step'
+      - source: |
+          @tags(patch)
+          param release: string
+        before: 0
+        after: 1
+        note: 'A tag before a parameter: no step'
+      - source: |
+          values:
+              @tags(patch)
+              root: "/opt"
+        before: 0
+        after: 1
+        note: 'A tag before a binding: no step'
+      - source: |
+          @tags(install)
+          match family:
+              "debian":
+                  exec "a"
+        before: 0
+        after: 0
+        note: 'A `match` step takes only `@build` today'
+
+probes:
+  - id: bare-directive
+    title: 'A later directive without arguments and without a payload, such as `@manual`.'
+    edits:
+      - old: |
+          Directive
+              = Build
+              | NoLint
+        new: |
+          Directive
+              = Build
+              | NoLint
+              | Manual
+
+          Manual
+              = "@" "manual" NL
+    witnesses:
+      - source: |
+          @manual
+          exec "app rollback"
+        before: 0
+        after: 1
+      - source: |
+          @manual exec "app rollback"
+        before: 0
+        after: 0
+    with:
+      - candidate: tags-directive
+        witnesses:
+          - source: |
+              @tags(rollback)
+              @manual
+              exec "app rollback"
+            after: 1
+
+  - id: payload-after-tags
+    title: 'A later payload of `@tags`, a reason as in `@nolint`.'
+    edits:
+      - old: |
+          Directive
+              = Build
+              | NoLint
+        new: |
+          Directive
+              = Build
+              | NoLint
+              | Reason
+
+          Reason
+              = "@" "reason" "(" Symbols ")" (":" StaticString)? NL
+    witnesses:
+      - source: |
+          @reason(patch): "Monthly"
+          package.upgrade
+        before: 0
+        after: 1
+      - source: |
+          @reason(patch)
+          package.upgrade
+        before: 0
+        after: 1
+        note: 'An optional payload has one reading: the colon decides'
+
+  - id: build-pair
+    title: 'Two selectors of a build condition.'
+    edits:
+      - old: |-
+          Selector
+              = "(" ID ")"
+        new: |-
+          Selector
+              = "(" ID ("," ID)* ")"
+    witnesses:
+      - source: |
+          @build(os, arch): ["linux", "arm64"]
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - tags-directive
+
+  - id: declaration-directive
+    title: 'A new directive of a declaration, `@deprecated`.'
+    edits:
+      - old: |-
+          Directive
+              = Build
+              | NoLint
+        new: |-
+          Directive
+              = Build
+              | NoLint
+              | Deprecated
+
+          Deprecated
+              = "@" "deprecated" ":" (STR | RAW) NL
+    witnesses:
+      - source: |
+          @deprecated: "Use install"
+          param old: string
+        before: 0
+        after: 1
+    with:
+      - tags-directive
+
+  - id: file-directive
+    title: 'A new directive of the file, `@unit.requires`.'
+    edits:
+      - old: '= "@" "unit" "." "build" BuildCondition NL'
+        new: '= "@" "unit" "." ("build" BuildCondition | "requires" ":" (STR | RAW)) NL'
+    witnesses:
+      - source: |
+          @unit.requires: ">= 0.2"
+          exec "make"
+        before: 0
+        after: 1
+    with:
+      - tags-directive

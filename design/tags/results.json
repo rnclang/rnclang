@@ -1,0 +1,514 @@
+{
+ "measurements": {
+  "candidate tags-directive": {
+   "conflicts": {
+    "productions": 183,
+    "rules": 505,
+    "predictive": 140,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1043
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1059,
+    "generator": 151,
+    "negative": 764
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "candidate tags-every-owner": {
+   "conflicts": {
+    "productions": 182,
+    "rules": 497,
+    "predictive": 137,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1043
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1053,
+    "generator": 149,
+    "negative": 759
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe bare-directive": {
+   "conflicts": {
+    "productions": 182,
+    "rules": 497,
+    "predictive": 137,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1043
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1053,
+    "generator": 149,
+    "negative": 757
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe bare-directive with tags-directive": {
+   "conflicts": {
+    "productions": 184,
+    "rules": 507,
+    "predictive": 142,
+    "lr groups": 33,
+    "lr pairs": 4779,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 183,
+    "rules": 505,
+    "predictive": 140,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1059
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1070,
+    "generator": 152,
+    "negative": 766
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe payload-after-tags": {
+   "conflicts": {
+    "productions": 182,
+    "rules": 499,
+    "predictive": 137,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1043
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1055,
+    "generator": 149,
+    "negative": 762
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe build-pair": {
+   "conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1043
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1044,
+    "generator": 148,
+    "negative": 757
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 1,
+    "still rejected": 216,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "accepted": [
+     "conformance/syntax/directives.yaml:two selectors (rejected)"
+    ]
+   }
+  },
+  "probe build-pair with tags-directive": {
+   "conflicts": {
+    "productions": 183,
+    "rules": 505,
+    "predictive": 140,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 183,
+    "rules": 505,
+    "predictive": 140,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1059
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1060,
+    "generator": 151,
+    "negative": 766
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 1,
+    "still rejected": 216,
+    "was ambiguous": 0
+   },
+   "source examples": {
+    "accepted": [
+     "conformance/syntax/directives.yaml:two selectors (rejected)"
+    ]
+   }
+  },
+  "probe declaration-directive": {
+   "conflicts": {
+    "productions": 182,
+    "rules": 499,
+    "predictive": 137,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1043
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1053,
+    "generator": 148,
+    "negative": 761
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe declaration-directive with tags-directive": {
+   "conflicts": {
+    "productions": 184,
+    "rules": 509,
+    "predictive": 142,
+    "lr groups": 33,
+    "lr pairs": 4779,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 183,
+    "rules": 505,
+    "predictive": 140,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1059
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1070,
+    "generator": 151,
+    "negative": 770
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe file-directive": {
+   "conflicts": {
+    "productions": 181,
+    "rules": 499,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 181,
+    "rules": 495,
+    "predictive": 135,
+    "lr groups": 33,
+    "lr pairs": 4631,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1043
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1053,
+    "generator": 148,
+    "negative": 760
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  },
+  "probe file-directive with tags-directive": {
+   "conflicts": {
+    "productions": 183,
+    "rules": 509,
+    "predictive": 140,
+    "lr groups": 33,
+    "lr pairs": 4779,
+    "confirmed": 0
+   },
+   "base conflicts": {
+    "productions": 183,
+    "rules": 505,
+    "predictive": 140,
+    "lr groups": 33,
+    "lr pairs": 4705,
+    "confirmed": 0
+   },
+   "base corpus": {
+    "valid": 1059
+   },
+   "base corpus witnesses": {},
+   "own corpus": {
+    "valid": 1069,
+    "generator": 151,
+    "negative": 769
+   },
+   "own corpus witnesses": [],
+   "sources": {
+    "same": 1947,
+    "other tree": 0,
+    "rejected": 0,
+    "ambiguous": 0,
+    "accepted": 0,
+    "still rejected": 217,
+    "was ambiguous": 0
+   },
+   "source examples": {}
+  }
+ },
+ "exhaustive": {
+  "tags-directive": [
+   {
+    "search": {
+     "roots": {
+      "File": 7,
+      "Expr": 4
+     }
+    },
+    "master": {
+     "inputs": 13713,
+     "results": {
+      "generator": 3,
+      "valid": 13710
+     },
+     "valid": "fda755a23dbe84f85a3da753def091f6459c3518ff17674fafdf2ae52db2c3c1",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 13713,
+     "results": {
+      "generator": 3,
+      "valid": 13710
+     },
+     "valid": "fda755a23dbe84f85a3da753def091f6459c3518ff17674fafdf2ae52db2c3c1",
+     "witnesses": []
+    },
+    "same valid inputs": true
+   },
+   {
+    "search": {
+     "roots": {
+      "Tags": 10
+     },
+     "as": "File",
+     "after": [
+      "ID",
+      "NL",
+      "EOF"
+     ],
+     "of": "candidate"
+    },
+    "candidate": {
+     "inputs": 10,
+     "results": {
+      "generator": 5,
+      "valid": 5
+     },
+     "valid": "ac8bf0bc3615006ec042f505445f93739ad0c7853221b451930feadec36134be",
+     "witnesses": []
+    }
+   },
+   {
+    "search": {
+     "roots": {
+      "UnitDirective": 9
+     },
+     "as": "File",
+     "after": [
+      "ID",
+      "NL",
+      "EOF"
+     ]
+    },
+    "master": {
+     "inputs": 81,
+     "results": {
+      "valid": 81
+     },
+     "valid": "c60556edc28787834e7c302270963611cb2337571e23241325205f7246961a63",
+     "witnesses": []
+    },
+    "candidate": {
+     "inputs": 83,
+     "results": {
+      "valid": 83
+     },
+     "valid": "8a92bbb0e29b6d49d649e9a0c16cbdb81260a8aef70d5f0c474c273b843410e9",
+     "witnesses": []
+    },
+    "same valid inputs": false
+   }
+  ]
+ }
+}

@@ -53,7 +53,7 @@ runcil convert roles/webserver -o modules/webserver/
 | `name` | The title of the step |
 | A task with a module of section 2 | The operation of the table, with a fixed mapping of its options |
 | A task with another module, or with an option that the operation does not have | Reported |
-| `tags` | A `bool` parameter for each tag |
+| `tags` | `@tags` before the step, the group or the module invocation, and `@unit.tags` for a play ([tags.md](tags.md), section 7). No parameter and no `when` is written for a tag |
 | An inventory in the INI or YAML form | The inventory file of `inventory.md` |
 
 **Expressions.** A Jinja2 expression is translated when it uses only names, literals, comparison and boolean operators, `+`, `-`, `*`, `/`, `~`, `x if c else y`, the tests `defined`, `none`, `changed`, `failed` and `succeeded`, and a fixed list of filters that have a Runcil function: `default`, `lower`, `upper`, `trim`, `replace`, `join`, `split`, `length`, `first`, `last`, `int`, `string`, `bool`, `to_json`, `from_json`, `to_yaml`, `from_yaml`, `b64encode`, `b64decode`, `basename`, `dirname`, `unique`, `sort`, `regex_replace`, `regex_search`. A template file is converted if it has only such expressions, `if` and `for`. Everything else is reported.
