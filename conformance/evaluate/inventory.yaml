@@ -32,3 +32,43 @@ cases:
       output: bind[Host]({name: "a", port: port})
     args: {port: -1}
     error: {code: RCL6103, at: "3:9"}
+
+  # Types that are made of Host (language.md, sections 4.5 and 4.7)
+  - name: a record type that embeds Host has its fields and their defaults
+    source: |
+      type Server:
+          embed Host
+
+          role: string
+
+      param raw: string
+
+      values:
+          server: json.decode[Server](raw)
+
+      outputs:
+          name: server.name
+          port: server.port
+          groups: server.groups
+          role: server.role
+    args: {raw: "{\"name\": \"a\", \"role\": \"web\"}"}
+    output: {name: a, port: 22, groups: [], role: web}
+  - name: a port above the last one in a record type that embeds Host
+    source: |
+      type Server:
+          embed Host
+
+          role: string
+
+      param raw: string
+
+      output: json.decode[Server](raw)
+    args: {raw: "{\"name\": \"a\", \"port\": 65536, \"role\": \"web\"}"}
+    error: {code: RCL6103, at: "8:9"}
+  - name: a part of a host with the port 0
+    source: |
+      param raw: string
+
+      output: json.decode[partial[Host]](raw)
+    args: {raw: "{\"port\": 0}"}
+    error: {code: RCL6103, at: "3:9"}
