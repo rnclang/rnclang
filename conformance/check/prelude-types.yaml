@@ -263,6 +263,7 @@ cases:
         sessions:
             remote: ssh:
                 host: box.host
+                user: "backup"
                 agent: true
 
         backup "/var/lib/app":
