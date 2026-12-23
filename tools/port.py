@@ -2091,6 +2091,13 @@ def edit_operations(text, read):
     states = replace(states, "| `kernel` | The name of the kernel, for example `Linux` |",
                      "| `kernel` | The name of the kernel, for example `Linux`. An `ssh` session compares the "
                      "same name with its profile when it opens ([sessions.md](sessions.md), section 4.2) |")
+    # What exec can rely on behind a shell (rnclang/rnclang#362).
+    text = replace(text, "So is a working directory that does not exist or is not a directory.",
+                   "So is a working directory that does not exist or is not a directory. A script without "
+                   "a line `#!` cannot be started: no shell runs it in the place of the system.")
+    text = replace(text, "A name is not empty and contains no `=` (`GDX4005`).",
+                   "A name is not empty and contains no `=` (`GDX4005`). A machine behind a shell takes "
+                   "fewer names ([sessions.md](sessions.md), section 5.1).")
     # A stop while the session of the operation opens (rnclang/rnclang#269).
     text = replace(text, "A timeout and a cancellation leave the outcome unknown, because the engine cannot say how "
                    "far the operation got.",
@@ -4021,6 +4028,23 @@ A `reboot` that fails before it starts opens no session. Its entry in `calls` ha
 """
 
 
+EXEC_BEHIND_A_SHELL = """\
+`ssh` and `sudo` start a program through the shell of the machine, which cannot do everything that `local` does. A scenario that has to run on every machine relies on the second column only.
+
+| | On every machine | On `local` too |
+|---|---|---|
+| A name in `env` | The letters `A` to `Z` and `a` to `z`, digits and `_`, without a digit at the start, and not a name that a shell keeps for itself (the list below) | Every name that operations.md, section 3.2, allows |
+| A file that can be started | A script whose first two bytes are `#!`, and a binary in the format of the system: ELF on Linux, Mach-O on macOS | Every file that the system starts, such as one of a format that is registered with `binfmt_misc` of Linux |
+| The first argument of the process | The first element of `cmd`. If the shell knows another program by that name than the one that operations.md, section 3.1, finds, it is the path of the program, whose last part is that name | The first element of `cmd` |
+
+- `local` starts a process without a shell, so nothing keeps it from passing every name, and some programs read names such as `npm_config_//registry.npmjs.org/:_authToken`. That is why it takes more names than `ssh` and `sudo`.
+- With another name in `env`, the operation fails on `ssh` and `sudo` with `GDX5006` before the process starts, and the message names the variable. A shell can keep these names for itself: `_`, `BASHOPTS`, `BASHPID`, `BASH_ARGV0`, `DIRSTACK`, `EPOCHREALTIME`, `EUID`, `FUNCNAME`, `GROUPS`, `HISTCMD`, `LINENO`, `OPTIND`, `PIPESTATUS`, `PPID`, `RANDOM`, `SECONDS`, `SHELLOPTS`, `SRANDOM` and `UID`. The program `env` can set every name, but it takes the value on its command line, which other users of the machine can read. An author who accepts that for a value writes it there: `exec ["env", "A.B=1", "program"]`.
+- Another file is `GDX5103` on `ssh` and `sudo`, before anything of it runs. A shell would take it for a script and run its lines, also those of a damaged binary. The author names the interpreter instead, as in `exec ["sh", "script"]` and `exec ["java", "-jar", "app.jar"]`, or uses `sh`, and the message says so.
+- A file that starts like a binary of the system and is none that it can start, such as one for another processor, is `GDX5103` on `local`. On `ssh` and `sudo` it can also be the exit code with which the shell gave up (`GDX5101`).
+
+"""
+
+
 def edit_sessions(text, read):
     """Sessions with the target, the short forms S4 and S5, the tries of ssh
     and the end of a process on another machine (design/spec-review.md,
@@ -4227,6 +4251,9 @@ def edit_sessions(text, read):
     # the entry scenario, and with reboot.
     text = replace(text, between(text, "A run case scripts machines by name.", "The script stands for the session type."),
                    SESSION_CASES + "\n")
+    # What exec can rely on behind a shell (rnclang/rnclang#362).
+    text = replace(text, "The shell of `sh` is a program of the machine of the session.\n",
+                   EXEC_BEHIND_A_SHELL + "The shell of `sh` is a program of the machine of the session.\n")
     return text
 
 
