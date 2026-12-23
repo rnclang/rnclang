@@ -951,12 +951,17 @@ def later_cases(text):
 FILE_KINDS = {".rcl": "file", ".rclt": "template"}
 
 
-def case_sources(root):
-    """Yield (label, kind, text, required) for the sources of the cases.
+# The stages whose cases the review parses.
+REVIEWED = ("syntax", "check", "test", "doc", "lint")
+
+
+def case_sources(root, stages=REVIEWED):
+    """Yield (label, kind, text, required) for the sources of the cases of
+    some stages.
     kind is "file" for a scenario and "template" for a template file.
     required is false for a case of a later part, which this grammar need
     not accept."""
-    for stage in ("syntax", "check", "test", "doc", "lint"):
+    for stage in stages:
         for path in sorted((root / "conformance" / stage).glob("*.yaml")):
             later = later_cases(path.read_text(encoding="utf-8"))
             for case in load(path)[0]["cases"]:
