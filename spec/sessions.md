@@ -399,6 +399,8 @@ Each time a connection must be opened, for the first use or after a loss, `ssh` 
 
 After `RCL5304` the operation is tried again if tries are left. The next try opens the lost session below first, and then tests `sudo` again.
 
+A try of `ssh` through `via` that reaches no machine can have two causes. If the session of `via` does not answer either, or its connection has ended, that connection is lost: the operation fails with `RCL5304` and the outcome `notStarted`, without a further try of the session, and the next try of the operation opens the session of `via` again first. Otherwise the failure is `RCL5301`.
+
 Operations that wait for the same session share one opening. They do not each open a connection.
 
 A session is opened again after a loss because its type has the capability `reconnect` ([operations.md](operations.md), section 2.1). `ssh` and `sudo` have it. `local` loses no connection.
@@ -522,7 +524,7 @@ In `calls`:
 - An operation on a machine has `machine` with its name, as before.
 - A wait between two tries to open is a `wait` entry.
 
-In `world`, an entry with `failure` and the code `RCL5304` also closes the connection of its machine. The next operation there must open the session again. An entry of `open` of a `sudo` with this code does the same to the machine that the `sudo` works through.
+In `world`, an entry with `failure` and the code `RCL5304` also closes the connection of its machine. The next operation there must open the session again. An entry of `open` with this code does the same to the machine that the session works through.
 
 `reboot` is an entry of `world` with its machine and no `result`. A read of the boot id is no entry: the harness answers it from `boots`, with the id of the current start of the system. After the entry of `reboot`, every connection to that system is closed: of the machine, of the machine that a `sudo` among them works through, and of every `sudo` that works through one of them. The first try after it that opens a session there starts the next boot id of `boots`, or keeps the last one if no other follows. So a machine whose `boots` has one id comes back with its old boot id.
 

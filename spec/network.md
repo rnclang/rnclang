@@ -267,7 +267,7 @@ It works like `file` (operations.md, section 4.2), with the content coming from 
 - A status outside 200 to 299, after the redirections, is `RCL5503`.
 - The operation has no result field of its own.
 - It has the capability `reconciliation`: to perform it again does no harm.
-- No failure leaves a changed target. A transfer that was interrupted (`RCL5505`) therefore has the outcome `completed` here, not `unknown`. Only a lost session (`RCL5304`) leaves the outcome unknown.
+- No failure leaves a changed target. A transfer that was interrupted (`RCL5505`) therefore has the outcome `completed` here, not `unknown`. The outcome is unknown only after a lost session (`RCL5304`), and after a deadline or a cancellation that comes when the new file can already have taken the place of the target.
 
 ---
 

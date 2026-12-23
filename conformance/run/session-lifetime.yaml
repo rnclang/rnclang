@@ -371,3 +371,82 @@ cases:
       - open: web01
       - open: root
       - close: web01
+
+  # A jump host that stopped answering (sessions.md, section 6.3)
+  - name: the jump host of a session is lost, and the operation is tried again
+    source: |
+      sessions:
+          jump: ssh:
+              host: "gate"
+              user: "deploy"
+              agent: true
+          remote: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              via: jump
+
+      remote.exec "app migrate" as migrated, policy.attempts: 2
+
+      output: migrated.attempts
+    machines:
+      gate: {type: "ssh", settings: {host: "gate", user: "deploy"}}
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, via: gate, open: [{failure: {code: "RCL5304"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["app", "migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - open: gate
+      - open: web01
+      - open: gate
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["app", "migrate"]}
+      - close: web01
+      - close: gate
+  - name: a machine behind the jump host that does not answer leaves the jump host
+    source: |
+      sessions:
+          jump: ssh:
+              host: "gate"
+              user: "deploy"
+              agent: true
+          remote: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              via: jump
+
+      remote.exec "app migrate" as migrated, policy.allowFail: true
+
+      jump.exec "uptime"
+
+      outputs:
+          code: migrated.error.code if migrated.failed else ""
+          outcome: migrated.outcome
+    machines:
+      gate: {type: "ssh", settings: {host: "gate", user: "deploy"}}
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, via: gate, open: [{failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: gate
+        operation: exec
+        args: {cmd: ["uptime"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {code: "RCL5301", outcome: "notStarted"}
+    calls:
+      - open: gate
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - machine: gate
+        operation: exec
+        args: {cmd: ["uptime"]}
+      - close: gate

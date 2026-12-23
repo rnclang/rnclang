@@ -205,6 +205,15 @@ Written against the operating system: `std::process`, `std::fs`, and `libc` for 
 - An owner or a group is a name or a number. A name is looked up in `/etc/passwd` or `/etc/group` first. Then, on Linux, with `getent` if the machine has it: a static program has no other name service. On macOS, with `getpwnam_r` or `getgrnam_r` of the system library. macOS has no `getent`, and its users are in its directory service, not in `/etc/passwd`. A program for macOS links `libSystem` ([architecture.md](architecture.md), section 4.1), so it can ask the directory service. Without this, `owner` with the name of a user of the Mac fails.
 - `connect` resolves the name and tries each address in turn, with a limit for each, so that an address without a route does not use up the whole time. **Measured**: a plain connection to a name waited more than 90 seconds on an IPv6 address that had no route.
 
+**A file system that hangs.** A file system can stop answering, such as one on a network whose server is gone, and nothing can end a system call that waits for it. So another thread, the helper, makes the calls on files and starts the processes: the working directory, the directories of `PATH` and the program can be on such a file system too. The calling thread waits for the helper and looks at the limits of the try (rnclang/runtime#234).
+
+- When a limit passes, the helper takes no further step. It has one second to say how far it got, and a call that is only slow then fails like every other one: the target is as it was, and the new file is gone.
+- After that second the calling thread gives the call up. It fails with `RCL5003` or `RCL5004` and the outcome `unknown`, and `changed` is `null` if the call can change something. The message names the path and says that the call is still in the kernel.
+- The step that hangs can still be done when the file system answers again. No step comes after it, so a new file whose flush hung never takes the place of its target. A process that starts that late is ended with `SIGKILL` at once.
+- The program does not wait for the helper when it ends. If the program ends first, a new file next to the target can stay. A call that not even `SIGKILL` ends keeps the process of the program in the system until the file system answers.
+- A helper that is done waits for the next call. One that hangs is not used again, and the next call gets a new one. **Measured** on macOS (arm64): `lstat` takes 1 µs, 5 µs through a helper that waits, and 18 µs with a new thread for each call.
+- The files that the program reads and writes for itself are not covered: its arguments, the inventory and the record of the run.
+
 ### 4.3. `posix`: a machine behind a shell
 
 `ssh` and `sudo` reach a machine through a channel that starts a command and connects its input and outputs. Everything else is shared.
@@ -350,7 +359,7 @@ The order of steps 3 to 6 is a security rule too. A new file gets its group from
 
 `posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
 
-A new directory, those on the way included, a link and the file of `random.string` get the label of the policy with `restorecon` too, as their last step. A failure there is a warning for the same reason.
+A new directory, those on the way included, a link and the file of `random.string` get the label of the policy with `restorecon` too. A link and a file get it as their last step, and a directory as soon as it is made: if its owner or its mode then fails, the next try finds a directory, and one that exists keeps its label. A failure there is a warning for the same reason.
 
 *What a flush promises.*
 
@@ -1448,6 +1457,15 @@ A setting that accepts a sensitive value, such as `identity` and `password`, is 
 - A session whose type has the capability `concurrentOperations` performs their calls at the same time. Without it, the engine lets one try at a time use the session (`sessions.md`, section 2.3).
 
 **Lost.** A connection is lost when it says so, or when a call of its machine failed with `RCL5304`. A session that works through a lost session is lost too: its connection was made of the other one. A session of the type `sudo` has no connection of its own. When one of its calls fails with `RCL5304`, or its opening does, the connection that was lost is that of the first session below it that is not `sudo`. That session is lost, and so is every `sudo` session between the two. `local` loses no connection, so below a `sudo` over `local` nothing is lost.
+
+A session of the type `ssh` with `via` has a connection of its own, and it works through that of the jump host. When its opening does not end in time, either machine can be the one that does not answer. So the try then asks the jump host: it sends a request that every server answers, and waits for the answer for five seconds, or for `connectTimeout` of the jump host if that is shorter (rnclang/runtime#238).
+
+| The jump host | The try fails with |
+|---|---|
+| Answers | `RCL5301`: the machine behind it does not |
+| Does not answer, or its connection has ended | `RCL5304`. The session of the jump host is lost, as for `sudo`, and the next try of the operation opens it again |
+
+Rejected: to call the jump host lost after every `RCL5304` of a session behind it. The other sessions through the same jump host would lose their connections, and their results of `once: session`, because one machine was restarted.
 
 - Nothing happens at that moment. The calls that run on the session fail with `RCL5304` and the outcome `unknown`. The next operation that needs the session opens it again, by step 3, if its type has the capability `reconnect`. `ssh` and `sudo` have it, and `local` loses no connection, so `sessions.md` has no rule yet for a type without it.
 - A lost session is not closed, and no `closed` event reports it.
