@@ -1,0 +1,157 @@
+# The operations and the session names of the prelude that a file hides
+# (language.md, sections 13.10, 25.12 and 28.8). What a file declares comes
+# first, and the alias of an import of std/prelude reaches a hidden
+# operation. prelude-types.yaml has the types, and targets.yaml the names
+# local, sudo and ssh.
+cases:
+  - name: an alias hides every operation that starts with its name
+    files:
+      main.rcl: |
+        import "./fs.rcl"
+
+        fs "/srv"
+      fs.rcl: &module |
+        primary param path: string
+
+        message path
+    ok: true
+  - name: a hidden operation has no plain name
+    files:
+      main.rcl: |
+        import "./fs.rcl"
+
+        fs.read "/etc/hosts"
+      fs.rcl: *module
+    error: {code: RCL2004, at: "3:4"}
+  - name: the alias of the prelude reaches a hidden operation
+    files:
+      main.rcl: |
+        import "std/prelude" as p
+        import "./fs.rcl"
+
+        fs "/srv"
+        p.fs.read "/etc/hosts"
+      fs.rcl: *module
+    ok: true
+  - name: the alias of the prelude names an operation that nothing hides
+    source: |
+      import "std/prelude" as p
+
+      p.exec "make":
+          workdir: "/srv/app"
+      p.exec.read "git status"
+      p.facts
+      p.message "done"
+    ok: true
+  - name: the qualified operation has the contract of the operation
+    source: |
+      import "std/prelude" as p
+
+      p.exec "make", jobs: 4
+    error: {code: RCL2202, at: "3:16"}
+  - name: a name after the alias of the prelude that starts no operation
+    source: |
+      import "std/prelude" as p
+
+      p.fs.nothing "/etc/hosts"
+    error: {code: RCL2004, at: "3:6"}
+  - name: the first part of an operation after the alias of the prelude
+    source: |
+      import "std/prelude" as p
+
+      p.fs "/etc/hosts"
+    error: {code: RCL2004, at: "3:3"}
+  - name: a module resolves its names by its own declarations
+    files:
+      main.rcl: |
+        import "./exec.rcl"
+        import "./build.rcl"
+
+        exec "backup"
+        build
+      exec.rcl: |
+        primary param job: string
+
+        message job
+      build.rcl: |
+        exec "make", workdir: "/srv/app"
+    ok: true
+  - name: an alias after a session
+    files:
+      main.rcl: |
+        import "std/prelude" as p
+        import "./exec.rcl"
+
+        sudo.exec "backup"
+        sudo.p.exec "make", workdir: "/srv/app"
+      exec.rcl: |
+        primary param job: string
+
+        message job
+    ok: true
+  - name: the module behind a session has the parameters of the module
+    files:
+      main.rcl: |
+        import "./exec.rcl"
+
+        sudo.exec "make", workdir: "/srv/app"
+      exec.rcl: |
+        primary param job: string
+
+        message job
+    error: {code: RCL2202, at: "3:19"}
+  - name: a session hides every operation that starts with its name
+    source: |
+      sessions:
+          fs: ssh:
+              host: "store01"
+              agent: true
+
+      fs.exec ["true"]
+      fs.fs.read "/etc/hosts"
+    ok: true
+  - name: an operation of the prelude behind a session with its first name
+    source: |
+      sessions:
+          fs: ssh:
+              host: "store01"
+              agent: true
+
+      fs.read "/etc/hosts"
+    error: {code: RCL2004, at: "6:4"}
+  - name: a parameter with the name of an operation hides nothing
+    source: |
+      param exec: string = "make"
+
+      exec exec
+    ok: true
+  - name: defaults name a hidden operation after the alias of the prelude
+    files:
+      main.rcl: |
+        import "std/prelude" as p
+        import "./exec.rcl"
+
+        defaults for p.exec:
+            workdir: "/srv/app"
+
+        exec "backup"
+        p.exec "make"
+      exec.rcl: |
+        primary param job: string
+
+        message job
+    ok: true
+  - name: defaults for a name that an alias hides
+    files:
+      main.rcl: |
+        import "./exec.rcl"
+
+        defaults for exec:
+            workdir: "/srv/app"
+
+        exec "backup"
+      exec.rcl: |
+        primary param job: string
+
+        message job
+    error: {code: RCL2004, at: "3:14"}

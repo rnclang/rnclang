@@ -32,7 +32,7 @@ Everywhere else it is the error `RCL2402`, at the name.
 
 An operation of `host` that is written without a session works on the target (section 1.1).
 
-`local`, `sudo` and `ssh` are the session types of the prelude ([language.md](language.md), section 25.8). A scenario uses them without an import. A scenario cannot declare a value, a session or an alias with the name of one of them, or with the name `target`: each is the error `RCL2006`, at the name, and `RCL2007` in an inner scope ([language.md](language.md), section 28.8).
+`local`, `sudo` and `ssh` are the session types of the prelude ([language.md](language.md), section 25.8). A scenario uses them without an import. A name that a file declares comes before them: a parameter, a value, a result, a session, an alias and a variable can have the name `local`, `sudo` or `ssh`, and where it is visible, the name means what the file declares ([language.md](language.md), sections 25.12 and 28.8). The session type keeps its name where the type of a session stands. A value, a session or an alias with the name `target` is the error `RCL2006`, at the name, and `RCL2007` in an inner scope.
 
 ## 1.1. The target
 
@@ -463,7 +463,8 @@ group "Rollout":
 | A required session that is not bound | `RCL2206` | The head of the invocation |
 | A name in `using` that the module does not declare | `RCL2202` | The name |
 | A session used outside the scope that declares it | `RCL2009` | The name |
-| A value, a session or an alias with the name `local`, `sudo`, `ssh` or `target` | `RCL2006`; `RCL2007` in an inner scope | The name |
+| A value, a session or an alias with the name `target` | `RCL2006`; `RCL2007` in an inner scope | The name |
+| A session before the head whose name the file declares as something that is no session, such as `sudo` after `values: sudo: 1` | `RCL2004` | The name |
 | `ssh`, or another session type with a setting without a default, used as a session | `RCL2203` | The name |
 | `on` with a value that is no session, or a session whose type does not implement `host` | `RCL2301` | The value |
 

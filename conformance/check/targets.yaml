@@ -6,15 +6,42 @@ cases:
     source: |
       values:
           sudo: 1
-    error: {code: RCL2006, at: "2:5"}
+
+      output: sudo + 1
+    ok: true
+  - name: a value named sudo is no session before a head
+    source: |
+      values:
+          sudo: 1
+
+      sudo.exec ["true"]
+    error: {code: RCL2004, at: "4:1"}
+  - name: the session type keeps its name next to a parameter named sudo
+    source: |
+      param sudo: bool = true
+
+      sessions:
+          root: sudo
+
+      root.exec ["true"], when: sudo
+    ok: true
   - name: a parameter named target
     source: |
       param target: string
     error: {code: RCL2006, at: "1:7"}
   - name: a required session named local
-    source: |
-      session local: host
-    error: {code: RCL2006, at: "1:9"}
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+
+        lib:
+            using:
+                local: sudo
+      lib.rcl: |
+        session local: host
+
+        local.exec ["true"]
+    ok: true
   - name: a managed session named target
     source: |
       sessions:
@@ -28,7 +55,7 @@ cases:
         ssh
       lib.rcl: |
         exec "true"
-    error: {code: RCL2006, at: "1:23"}
+    ok: true
   - name: a value named target in a group
     source: |
       group "Install":

@@ -660,6 +660,16 @@ def edit_diagnostics(text, read):
         "    key. The source has one reading, and the check accepts it\n"
         "  at: the name\n"
         "  rule: misleading-type-reference\n"
+        "\n"
+        "GDX7019:\n"
+        "  name: HidesPreludeName\n"
+        "  title: >-\n"
+        "    A declaration of the file hides a name that the prelude gives: a\n"
+        "    record type, the first name of an operation, or the name of a\n"
+        "    session type. The declaration is valid, and the name means what the\n"
+        "    file declares\n"
+        "  at: the declared name, or the path of an import without an alias\n"
+        "  rule: hides-prelude-name\n"
     )
     return text
 
@@ -1358,7 +1368,7 @@ fail "$(machine.os.id) $(machine.os.version) is not supported":
     when: machine.os.family not in ["debian", "redhat"]
 ```
 
-`HostFacts` and `OsRelease`, the type of its field `os`, are record types of the prelude ([gdx.md](gdx.md), section 28.8). Every file can name them without an import. A module that takes the facts from its caller has a parameter of this type:
+`HostFacts` and `OsRelease`, the type of its field `os`, are record types of the prelude ([gdx.md](gdx.md), section 28.8). Every file can name them without an import. A file that declares a type with one of these names writes the type of the prelude with the alias of an import of `std/prelude`, such as `p.HostFacts`. A module that takes the facts from its caller has a parameter of this type:
 
 ```gdx
 param machine: HostFacts
@@ -1947,6 +1957,20 @@ def edit_operations(text, read):
                    "A timeout and a cancellation leave the outcome unknown, because the engine cannot say how "
                    "far the operation got. A stop while the session of the operation opens, before the operation "
                    "was sent, gives `notStarted` ([sessions.md](sessions.md), section 6.4).")
+    # The record types of the contracts that have no plain name are named
+    # through an import of the prelude (rnclang/rnclang#331).
+    text = replace(text, "A scenario tells failures apart by `code` or by `name`, never by the message.\n",
+                   "A scenario tells failures apart by `code` or by `name`, never by the message.\n\n"
+                   "The type has no plain name in a source. A file writes it with the alias of an import of "
+                   "`std/prelude`, as in `import \"std/prelude\" as p` and `param failure: p.Error` "
+                   "([gdx.md](gdx.md), section 28.8).\n")
+    text = replace(text, "| Something | `success`, with its `FileInfo` |\n"
+                   "| Nothing, or a path through something that is not a directory | `success`, with null |\n",
+                   "| Something | `success`, with its `FileInfo` |\n"
+                   "| Nothing, or a path through something that is not a directory | `success`, with null |\n\n"
+                   "`FileInfo` has no plain name in a source. A file writes the type with the alias of an import "
+                   "of `std/prelude`, as in `import \"std/prelude\" as p` and `param entries: list[p.FileInfo]` "
+                   "([gdx.md](gdx.md), section 28.8).\n")
     return text.rstrip("\n") + "\n\n---\n\n" + states
 
 
@@ -3523,7 +3547,7 @@ def edit_dry_run(text, read):
 SESSION_NAMES = """\
 An operation of `host` that is written without a session works on the target (section 1.1).
 
-`local`, `sudo` and `ssh` are the session types of the prelude ([gdx.md](gdx.md), section 25.8). A scenario uses them without an import. A scenario cannot declare a value, a session or an alias with the name of one of them, or with the name `target`: each is the error `GDX2006`, at the name, and `GDX2007` in an inner scope ([gdx.md](gdx.md), section 28.8).
+`local`, `sudo` and `ssh` are the session types of the prelude ([gdx.md](gdx.md), section 25.8). A scenario uses them without an import. A name that a file declares comes before them: a parameter, a value, a result, a session, an alias and a variable can have the name `local`, `sudo` or `ssh`, and where it is visible, the name means what the file declares ([gdx.md](gdx.md), sections 25.12 and 28.8). The session type keeps its name where the type of a session stands. A value, a session or an alias with the name `target` is the error `GDX2006`, at the name, and `GDX2007` in an inner scope.
 
 ## 1.1. The target
 
@@ -3892,8 +3916,10 @@ def edit_sessions(text, read):
                    "part of the head after the session; without a session, the first word of the head |\n")
     text = replace(text, "| A session used outside the scope that declares it | `GDX2009` | The name |\n",
                    "| A session used outside the scope that declares it | `GDX2009` | The name |\n"
-                   "| A value, a session or an alias with the name `local`, `sudo`, `ssh` or `target` | "
+                   "| A value, a session or an alias with the name `target` | "
                    "`GDX2006`; `GDX2007` in an inner scope | The name |\n"
+                   "| A session before the head whose name the file declares as something that is no session, "
+                   "such as `sudo` after `values: sudo: 1` | `GDX2004` | The name |\n"
                    "| `ssh`, or another session type with a setting without a default, used as a session | "
                    "`GDX2203` | The name |\n"
                    "| `on` with a value that is no session, or a session whose type does not implement `host` | "
@@ -4527,6 +4553,11 @@ CASE_EDITS = {
         # name.
         ("      session target: host\n", "      session web: host\n", 1),
         ("      target.sh \"systemctl", "      web.sh \"systemctl", 1),
+        # A name that a file declares comes before an operation of the
+        # prelude (rnclang/rnclang#331): the alias sh is valid, and the
+        # head invokes the module.
+        ("        message name\n    error: {code: GDX2006, at: \"1:23\"}\n",
+         "        message name\n    ok: true\n", 1),
     ],
 }
 

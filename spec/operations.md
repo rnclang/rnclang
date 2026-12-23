@@ -50,6 +50,8 @@ A result is a value like any other record. It can be read field by field. It can
 
 A scenario tells failures apart by `code` or by `name`, never by the message.
 
+The type has no plain name in a source. A file writes it with the alias of an import of `std/prelude`, as in `import "std/prelude" as p` and `param failure: p.Error` ([language.md](language.md), section 28.8).
+
 ## 1.3. Values
 
 | Situation | `status` | `outcome` | `attempts` | `error` | Optional fields | `output` |
@@ -405,6 +407,8 @@ A symbolic link at the end of the path is not followed: the output describes the
 |---|---|
 | Something | `success`, with its `FileInfo` |
 | Nothing, or a path through something that is not a directory | `success`, with null |
+
+`FileInfo` has no plain name in a source. A file writes the type with the alias of an import of `std/prelude`, as in `import "std/prelude" as p` and `param entries: list[p.FileInfo]` ([language.md](language.md), section 28.8).
 
 ## 4.4. fs.list
 
@@ -883,7 +887,7 @@ fail "$(machine.os.id) $(machine.os.version) is not supported":
     when: machine.os.family not in ["debian", "redhat"]
 ```
 
-`HostFacts` and `OsRelease`, the type of its field `os`, are record types of the prelude ([language.md](language.md), section 28.8). Every file can name them without an import. A module that takes the facts from its caller has a parameter of this type:
+`HostFacts` and `OsRelease`, the type of its field `os`, are record types of the prelude ([language.md](language.md), section 28.8). Every file can name them without an import. A file that declares a type with one of these names writes the type of the prelude with the alias of an import of `std/prelude`, such as `p.HostFacts`. A module that takes the facts from its caller has a parameter of this type:
 
 ```rcl
 param machine: HostFacts

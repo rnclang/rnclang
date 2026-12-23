@@ -15,7 +15,7 @@ A program that a tool builds has the first form only. It has no wrapper.
 
 # 1. The types
 
-`Host` and `Inventory` are record types of the prelude. A scenario uses them without an import. A file can declare a type of its own with one of these names ([language.md](language.md), section 28.8). In that file the name means its own type, and this document speaks of the types of the prelude.
+`Host` and `Inventory` are record types of the prelude. A scenario uses them without an import. A file can declare a type of its own with one of these names ([language.md](language.md), section 28.8). In that file the name means its own type, and the types of the prelude are `p.Host` and `p.Inventory` after `import "std/prelude" as p`. This document speaks of the types of the prelude.
 
 ```rcl
 type Host:

@@ -22,6 +22,13 @@ packages.
 | `<name>/package.yaml` | The manifest of the standard package `std/<name>`, which a scenario imports with `import "std/<name>"` |
 | `<name>/*.rcl` | The modules of that package |
 
+An import of `std/prelude` gives the names of the prelude an alias: the
+record types of its contracts, and its operations, those of the contracts
+and those of this manifest ([language.md](../spec/language.md), section
+28.8). A module of this directory resolves its names by its own
+declarations, whatever the file that invokes its operation declares
+(section 13.10 there).
+
 `prelude/package.yaml` lists `file.line` and `file.block`
 ([operations.md](../spec/operations.md), sections 4.9 and 4.10), `facts` and
 `facts.user` (section 8), and the state operations `package`, `service`,

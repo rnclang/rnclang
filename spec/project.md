@@ -210,7 +210,7 @@ The rule is about packages. Whether a tool fetches a part of its own toolchain f
 
 An `import` whose path does not start with `./` or `../` names a package. The package is available if all of these hold:
 
-1. A name that starts with `std/` names a standard package of [std.md](std.md). There is nothing else to check.
+1. A name that starts with `std/` names a standard package of [std.md](std.md), or the prelude, `std/prelude` ([language.md](language.md), section 28.8). There is nothing else to check.
 2. Otherwise the name is a key of `packages`: of `runcil.yaml` for an import in a file of the project, of the `package.yaml` of the package for an import in a module of a package.
 3. For an entry with `path`, the directory exists inside the root and holds `package.yaml`.
 4. For an entry with `git`, `runcil.lock` has an entry for the name, with the same `git` and a version that every range that names the package accepts, and `.runcil/packages/` has the directory of the package, whose files have the digest of that entry.
@@ -228,7 +228,7 @@ A built program holds the modules of its packages as compiled code. It reads non
 
 | Situation | Code | Position |
 |---|---|---|
-| A package that the project or the package that imports it does not name, that was not fetched, whose files do not have the digest of the lock file, or whose `package.yaml` is not valid; a name of `std/` that no standard package has | `RCL2102` | The path of the import |
+| A package that the project or the package that imports it does not name, that was not fetched, whose files do not have the digest of the lock file, or whose `package.yaml` is not valid; a name of `std/` that is neither a standard package nor `std/prelude` | `RCL2102` | The path of the import |
 | A package with code that is not Runcil that `allow.native` does not name | `RCL2109` | The path of the import |
 | A path of a module of a package that leaves the directory of the package | `RCL2106` | The path |
 | An error in `runcil.yaml` or `runcil.lock` | Section 1 | The place in the file; the status is 2 |

@@ -86,3 +86,196 @@ cases:
 
         message "$(host.name):$(host.port) has the ID $id"
     ok: true
+  - name: a declared type holds in its whole file, also before its declaration
+    source: |
+      param machine: HostFacts
+
+      type HostFacts:
+          rack: int
+
+      output: int = machine.rack
+    ok: true
+  - name: the contracts keep the type of the prelude
+    source: |
+      type Host:
+          rack: int
+
+      param inventory: Inventory
+
+      output: [h.rack for h in inventory.hosts]
+    error: {code: RCL2002, at: "6:12"}
+
+  # A type of an imported module has the alias before it
+  - name: a type of an imported module and the type of the prelude with one name
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+
+        param mine: lib.Host
+        param theirs: Host
+
+        output: "$(theirs.name) stands in the rack $(mine.rack)"
+      lib.rcl: |
+        type Host:
+            rack: int
+    ok: true
+  - name: the type of an imported module is not the type of the prelude
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+
+        param mine: lib.Host
+
+        output: mine.name
+      lib.rcl: |
+        type Host:
+            rack: int
+    error: {code: RCL2002, at: "5:14"}
+
+  # The qualified name: an import of std/prelude
+  - name: the qualified name of a type of the prelude
+    source: |
+      import "std/prelude" as p
+
+      param machine: p.HostFacts
+      param first: p.Host
+
+      output: "$(first.name) runs $(machine.os.id)"
+    ok: true
+  - name: the qualified name and the plain name are one type
+    source: |
+      import "std/prelude" as p
+
+      param first: Host
+
+      output: p.Host = first
+    ok: true
+  - name: the alias of the prelude without as
+    source: |
+      import "std/prelude"
+
+      param first: prelude.Host
+
+      output: first.name
+    ok: true
+  - name: a file that uses its own type and the type of the prelude
+    source: |
+      import "std/prelude" as p
+
+      type Host:
+          rack: int
+
+      param inventory: Inventory
+      param racks: list[Host]
+      param spare: p.Host
+
+      values:
+          gateway: p.Host {name: "gw01"}
+          standby: p.Host:
+              name: "gw02"
+              port: 2222
+          names: [h.name for h in inventory.hosts]
+
+      output: [spare.port, gateway.port, standby.port, len(names), racks[0].rack]
+    ok: true
+  - name: the type of the file is not assignable to the hidden type
+    source: |
+      import "std/prelude" as p
+
+      type Host:
+          rack: int
+
+      param mine: Host
+
+      output: p.Host = mine
+    error: {code: RCL2301, at: "8:18"}
+  - name: the hidden type is not assignable to the type of the file
+    source: |
+      import "std/prelude" as p
+
+      type Host:
+          rack: int
+
+      param spare: p.Host
+
+      output: Host = spare
+    error: {code: RCL2301, at: "8:16"}
+  - name: the qualified name has the fields of the prelude
+    source: |
+      import "std/prelude" as p
+
+      type Host:
+          rack: int
+
+      param spare: p.Host
+
+      output: spare.rack
+    error: {code: RCL2002, at: "8:15"}
+  - name: the record types of the contracts that have no plain name
+    source: |
+      import "std/prelude" as p
+
+      param failure: p.Error
+      param entries: list[p.FileInfo]
+
+      output: "$(failure.code): $(len(entries)) entries, the first is $(entries[0].kind)"
+    ok: true
+  - name: a record type of the contracts without a plain name
+    source: |
+      param entries: list[FileInfo]
+
+      output: len(entries)
+    error: {code: RCL2005, at: "1:21"}
+  - name: a name that the prelude does not have
+    source: |
+      import "std/prelude" as p
+
+      param server: p.Server
+
+      output: server
+    error: {code: RCL2005, at: "3:17"}
+  - name: the alias of the prelude gives no generated type
+    source: |
+      import "std/prelude" as p
+
+      param given: p.Args
+
+      output: given
+    error: {code: RCL2005, at: "3:16"}
+  - name: the prelude has no scenario
+    source: |
+      import "std/prelude" as p
+
+      p
+    error: {code: RCL2103, at: "3:1"}
+
+  # A session type stands only as the type of a session
+  - name: a declared type with the name of a session type and of the interface
+    files:
+      main.rcl: |
+        import "./backup.rcl"
+
+        type ssh:
+            host: string
+
+        param box: ssh
+
+        sessions:
+            remote: ssh:
+                host: box.host
+                agent: true
+
+        backup "/var/lib/app":
+            using:
+                store: remote
+      backup.rcl: |
+        type host:
+            name: string
+
+        primary param path: string
+        param node: host = host {name: "store01"}
+
+        session store: host
+
+        store.exec ["tar", "-czf", "/srv/backup/$(node.name).tar.gz", path]
+    ok: true

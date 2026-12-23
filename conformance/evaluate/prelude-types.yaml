@@ -1,0 +1,43 @@
+# The types of the prelude and the types of a file with the same name
+# (language.md, section 28.8): a declared type hides the type of the prelude,
+# and the qualified name still builds a value of the hidden type.
+cases:
+  - name: a file builds its own type and the hidden type of the prelude
+    source: |
+      import "std/prelude" as p
+
+      type Host:
+          rack: int
+          port: int = 8080
+
+      param racks: list[Host]
+
+      values:
+          gateway: p.Host {name: "gw01"}
+          standby: p.Host:
+              name: "gw02"
+              port: 2222
+          mine: Host {rack: 7}
+
+      output:
+          gateway: gateway
+          standby: "$(standby.name):$(standby.port)"
+          mine: mine
+          racks: [r.rack for r in racks]
+    args:
+      racks: [{rack: 1}, {rack: 2, port: 9090}]
+    output:
+      gateway: {name: "gw01", port: 22, groups: [], vars: {$map: {}}}
+      standby: "gw02:2222"
+      mine: {rack: 7, port: 8080}
+      racks: [1, 2]
+  - name: the plain name and the qualified name build the same value
+    source: |
+      import "std/prelude"
+
+      values:
+          plain: Host {name: "web01", user: "deploy"}
+          qualified: prelude.Host {name: "web01", user: "deploy"}
+
+      output: list[bool] = [plain == qualified, plain.port == 22, qualified.name == "web01"]
+    output: [true, true, true]
