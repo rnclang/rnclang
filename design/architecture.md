@@ -170,7 +170,7 @@ The first version of this design interpreted the plan in the process of `runcil`
 2. Write the IR of the scenario for the host target, in memory, and compute the cache key (section 3.2).
 3. If the cache holds the program for the key, go to step 5.
 4. Build: `llvm-as`, then `lld`, with the function that `runcil build` calls, in the link mode `objects` (section 4.3). Put the program into the cache.
-5. Replace the process of `runcil` with the program (section 3.3).
+5. Obtain the secrets that a command of the manifest gives, and replace the process of `runcil` with the program (section 3.3).
 
 `run` and `build` differ in one thing, the default of the link mode. `build` uses the same cache: after a `run`, `runcil build --link objects -o file` copies the program and links nothing, and the two are the same bytes. `runcil build -o file` links the merged program, which is another entry of the cache.
 
@@ -197,15 +197,18 @@ The record of a run names the source files with their digests ([tool.md](../spec
 ```text
 build/
     ab/abcdef…/program     The program. Read and execute, for the owner
-    ab/abcdef…/used        An empty file. Its time is the time of the last use
+    ab/abcdef…/used        The size of the program. The time of this file is the time of the last use
     work/<random>/         One build: scenario.ll, scenario.bc, the program before it is published
     lock/abcdef…           One lock file for each key that is being built
+    trimmed                An empty file. Its time is the time of the last trim
 ```
 
 **Runs at the same time.**
 
 - A build happens under an exclusive lock on the lock file of its key. A second process that needs the same key waits, then finds the program and builds nothing.
 - A finished build is published by renaming its directory from `work/` to its place. A reader therefore never sees half a program. If the place is taken, the builder removes its own copy and uses the one that is there: the bytes are equal.
+- A process holds a shared lock on `used` while it starts or copies the program, and an entry is removed under the exclusive lock. macOS kills a program, or never starts it, if its file goes away while it starts.
+- The program is on the disk before the rename. A program with another size than the one in `used` is built again.
 - Where the file system has no locks, two processes can build the same program at the same time. The rename settles it, and both run.
 - Runs of different scenarios do not wait for each other.
 
@@ -242,6 +245,8 @@ A program in the cache holds the literals of a scenario, as every built program 
 | The exit status | That of the program |
 | The event stream and the progress | The program writes them itself |
 | Secrets from `runcil.yaml` | A built program reads no manifest. `runcil` turns each source into an option of the program: `env` into `--secret-env`, `file` into `--secret-file`, and `command` into `--secret-fd name=N`, after it ran the command and wrote the output into a pipe that the program inherits. A value from a command can have at most 16 KiB |
+
+The arguments come before the secrets ([secrets.md](../spec/secrets.md), section 8), and only the program knows how to bind them. So if a `command` gives a secret, `runcil` first starts the program as a child with the option `--runcil:check` and the same arguments. With this option the program binds its arguments, checks the selection of the tags, reports the errors and ends. It obtains no secret, opens no session, performs no step and writes no record. `runcil` runs the commands only after the status 0. The option is internal: it is in no help text, and its name cannot come from a parameter. A program without it reports an unknown option and runs nothing. A pipe can be read only once, so `runcil` leaves the check out if the argument file or the inventory is not a regular file.
 
 What `runcil` itself prints before the start:
 

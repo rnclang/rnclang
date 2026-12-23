@@ -3846,6 +3846,15 @@ def edit_secrets(text, read):
                    "scenario ([operations.md](operations.md), section 3.2). Neither is a variable that "
                    "gave the value of a secret because `--secret-env` or the key `env` of the "
                    "manifest names it.\n\n" + SECRET_VARIABLE)
+    # The arguments come before the secrets (rnclang/rnclang#405).
+    text = replace(text, "All secrets are obtained before the first step,",
+                   "The arguments are bound, and the selection of `--tags` and `--skip-tags` is "
+                   "checked ([tool.md](tool.md), sections \"Argument file\" and \"Tags\"), before "
+                   "the first secret is obtained. A command line that is not valid therefore asks "
+                   "for no secret and starts no `command`. There is one exception: if the argument "
+                   "file or the inventory can be read only once, as a pipe can, `run` may obtain the "
+                   "secrets before it reads it.\n\n"
+                   "All secrets are obtained before the first step,")
 
     # 10. A harness gives the secrets in the place of the sources.
     text = replace(text, "A harness passes them to the engine as a program would |",
