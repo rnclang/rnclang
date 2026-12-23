@@ -295,8 +295,10 @@ RCL2203:
   name: MissingArgument
   title: A required argument or a required field is not bound
   at: >-
-    the name of the function; the head of the invocation; the type of a typed
-    record; or the first key of a block of fields without a type
+    the name of the function; the head of the invocation; the name of the
+    template of a test; the type of a typed record; the first key of a block
+    of fields or of braces without a type; or the opening brace of empty
+    braces without a type
 
 RCL2204:
   name: DuplicateBinding

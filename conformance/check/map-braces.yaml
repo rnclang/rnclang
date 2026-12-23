@@ -1,4 +1,4 @@
-# Braces and maps (language.md, sections 4.4, 4.11 and 11.2). Braces mean what
+# Braces and maps (language.md, sections 4.4, 4.11, 8.6 and 11.2). Braces mean what
 # a block of fields means: with an expected map type they hold the entries of
 # a map, and after a type that is written map[E] they are a typed map literal.
 # Empty braces without an expected type have no type of their own.
@@ -114,6 +114,90 @@ cases:
           current: limits ?? {}
 
       output: int = current.connections
+    ok: true
+
+  - name: empty braces in a field take the type of the field in the other parts
+    source: |
+      param labels: map[string]
+
+      values:
+          servers: [{labels: labels}, {labels: {}}]
+
+      exec "make", env: servers[1].labels
+    ok: true
+
+  # Braces as the argument of a function
+  - name: braces are a map where a function takes a map
+    source: |
+      param labels: map[string]
+      param sites: map[map[string]]
+
+      values:
+          merged: merge(labels, {tier: "web"}, {})
+          nested: merge(sites, {web: {}})
+          size: len({a: 1})
+          names: keys({a: 1})
+          numbers: values({a: 1, b: 2.5})
+          first: pick({a: 1, b: 2}, ["a"])
+          rest: omit({a: 1, b: 2}, ["a"])
+
+      exec "make", env: merged
+
+      output: map[int] = merge(first, rest)
+    ok: true
+  - name: a key of braces that are the argument of a function can be computed
+    source: |
+      param stage: string
+
+      exec "make", env: merge({"APP_$stage": "1"}, {JOBS: "4"})
+    ok: true
+  - name: empty braces take the type parameter from the other arguments
+    source: |
+      param sites: map[map[string]]
+
+      exec "make", env: default(sites["web"], {})
+    ok: true
+  - name: braces are a record where a function takes any type
+    source: |
+      output: json({name: "web01", port: 80})
+    ok: true
+
+  # Braces as the input of a test
+  - name: the input of a test between braces
+    source: |
+      template greeting:
+          param name: string
+          param labels: map[string] = {}
+          text: "Hello, $name! $(len(labels))"
+
+      test "Ada":
+          template: greeting
+          input: {name: "Ada", labels: {tier: "web"}}
+          expect: "Hello, Ada! 1"
+    ok: true
+  - name: empty braces are the input of a test without given fields
+    source: |
+      template greeting:
+          param name: string = "world"
+          text: "Hello, $name!"
+
+      test "default":
+          template: greeting
+          input: {}
+          expect: "Hello, world!"
+    ok: true
+
+  # Constant expressions
+  - name: a map of constants is the default of a field
+    source: |
+      type Site:
+          labels: map[string] = {tier: "web", "zone": "a"}
+          ports: map[int] = map[int] {http: 80}
+
+      values:
+          site: Site {}
+
+      exec "make", env: site.labels
     ok: true
 
   # Braces without an expected type
@@ -243,6 +327,108 @@ cases:
     source: |
       output: {} == {}
     error: {code: RCL2307, at: "1:9"}
+  - name: empty braces and null in a list
+    source: |
+      output: [null, {}]
+    error: {code: RCL2307, at: "1:16"}
+  - name: an empty list and null in a list
+    source: |
+      output: [null, []]
+    error: {code: RCL2307, at: "1:16"}
+  - name: a comparison of empty braces with null
+    source: |
+      output: {} == null
+    error: {code: RCL2307, at: "1:9"}
+  - name: a key in empty braces
+    source: |
+      output: "tier" in {}
+    error: {code: RCL2307, at: "1:19"}
+  - name: values without a common type between braces that are the argument of a function
+    source: |
+      output: len({a: 1, b: "x"})
+    error: {code: RCL2301, at: "1:23"}
+  - name: braces with values of another type than the other argument
+    source: |
+      param labels: map[string]
+
+      output: merge(labels, {tier: 1})
+    error: {code: RCL2301, at: "3:23"}
+  - name: a shorthand field between braces that are the argument of a function
+    source: |
+      param key = "name"
+
+      output: keys({key})
+    error: {code: RCL2301, at: "3:15"}
+  - name: braces with a field do not take the type parameter from the other arguments
+    source: |
+      param sites: map[map[string]]
+
+      output: default(sites["web"], {tier: "web"})
+    error: {code: RCL2301, at: "3:31"}
+  - name: an insertion in a key of braces where a function takes any type
+    source: |
+      param stage: string
+
+      output: json({"name_$stage": "web01"})
+    error: {code: RCL1204, at: "3:15"}
+  - name: empty braces where a function takes any type
+    source: |
+      output: json({})
+    error: {code: RCL2307, at: "1:14"}
+  - name: empty braces as the input of a test need the required parameters
+    source: |
+      template greeting:
+          param name: string
+          text: "Hello, $name!"
+
+      test "Ada":
+          template: greeting
+          input: {}
+          expect: "Hello, Ada!"
+    error: {code: RCL2203, at: "6:15"}
+  - name: an unknown name between braces that are the input of a test
+    source: |
+      template greeting:
+          param name: string = "world"
+          text: "Hello, $name!"
+
+      test "Ada":
+          template: greeting
+          input: {nam: "Ada"}
+          expect: "Hello, Ada!"
+    error: {code: RCL2202, at: "7:13"}
+  - name: a typed record is no input of a test
+    source: |
+      type Person:
+          name: string
+
+      template greeting:
+          param name: string
+          text: "Hello, $name!"
+
+      test "Ada":
+          template: greeting
+          input: Person {name: "Ada"}
+          expect: "Hello, Ada!"
+    error: {code: RCL2301, at: "10:12"}
+  - name: a value of a map that is no constant in the default of a field
+    source: |
+      param tier: string
+
+      type Site:
+          labels: map[string] = {tier: tier}
+    error: {code: RCL2208, at: "4:34"}
+  - name: a key of a map that is no constant in the default of a field
+    source: |
+      param tier: string
+
+      type Site:
+          labels: map[string] = {"$tier": "a"}
+    error: {code: RCL2208, at: "4:30"}
+  - name: a constant error in a map
+    source: |
+      output: map[int] = {a: 1 / 0}
+    error: {code: RCL4002, at: "1:26"}
   - name: empty braces in a record without an expected type
     source: |
       values:

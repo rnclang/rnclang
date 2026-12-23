@@ -249,6 +249,29 @@
   "map-braces.yaml:no dotted key between braces": {
     "stage": "grammar"
   },
+  "map-braces.yaml:no braces after policy": {
+    "stage": "grammar"
+  },
+  "map-braces.yaml:no braces after args": {
+    "stage": "grammar"
+  },
+  "map-braces.yaml:no braces after using": {
+    "stage": "grammar"
+  },
+  "map-braces.yaml:no braces after outputs": {
+    "stage": "grammar"
+  },
+  "map-braces.yaml:no braces after a prefix property that takes a block of fields": {
+    "stage": "grammar"
+  },
+  "map-braces.yaml:braces for policy in defaults": {
+    "stage": "postparse",
+    "check": "defaults_entries"
+  },
+  "map-braces.yaml:braces for args in defaults": {
+    "stage": "postparse",
+    "check": "defaults_entries"
+  },
   "map-braces.yaml:no parenthesized key between braces after a map type": {
     "stage": "grammar"
   },

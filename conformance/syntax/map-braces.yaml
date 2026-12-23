@@ -300,6 +300,40 @@ cases:
     source: |
       exec "make", env: {app.MODE: "test"}
     error: {code: RCL1101, at: "1:23"}
+  - name: no braces after policy
+    source: |
+      exec "make":
+          policy: {attempts: 3}
+    error: {code: RCL1101, at: "2:13"}
+  - name: no braces after args
+    source: |
+      report:
+          args: {title: "Weekly"}
+    error: {code: RCL1101, at: "2:11"}
+  - name: no braces after using
+    source: |
+      deploy "web":
+          using: {storage: storage}
+    error: {code: RCL1101, at: "2:12"}
+  - name: no braces after outputs
+    source: |
+      exec "make":
+          outputs: {text: result.text}
+    error: {code: RCL1101, at: "2:14"}
+  - name: no braces after a prefix property that takes a block of fields
+    source: |
+      @[policy]: {attempts: 3}
+      exec "make"
+    error: {code: RCL1101, at: "1:12"}
+  - name: braces for policy in defaults
+    source: |
+      defaults: policy: {attempts: 3}
+    error: {code: RCL1202, at: "1:19"}
+  - name: braces for args in defaults
+    source: |
+      defaults for report:
+          args: {title: "Weekly"}
+    error: {code: RCL1202, at: "2:11"}
   - name: no parenthesized key between braces after a map type
     source: |
       output: map[int] {(name): 1}

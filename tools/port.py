@@ -531,13 +531,17 @@ def edit_diagnostics(text, read):
         "    map type, and for a typed block of a type that its block does not fit,\n"
         "    the type\n",
     )
-    # A value with its type is a typed record (language.md, section 4.4).
+    # A value with its type is a typed record (language.md, section 4.4). Empty
+    # braces have no key (section 11.2), and a test names its template (section
+    # 22.8).
     text = replace(
         text,
         "    the name of the function; the head of the invocation; the type of a typed\n"
         "    construction; or the first key of a block of fields without a type\n",
-        "    the name of the function; the head of the invocation; the type of a typed\n"
-        "    record; or the first key of a block of fields without a type\n",
+        "    the name of the function; the head of the invocation; the name of the\n"
+        "    template of a test; the type of a typed record; the first key of a block\n"
+        "    of fields or of braces without a type; or the opening brace of empty\n"
+        "    braces without a type\n",
     )
     # Options with hyphens can collide (tool.md, section "Options").
     text = replace(
