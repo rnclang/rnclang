@@ -367,8 +367,16 @@ With `backup`, the old content is kept before it is replaced. This is for a roll
 1. `backup` must not be `path` (`RCL4005`, as arguments that do not go together, section 1.3).
 2. The engine calls `fs.stat` on `path`. If nothing is there, or it is not a regular file or a symbolic link, no copy is made, and rules 1 to 8 above decide.
 3. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `RCL5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
-4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `file` writes a file, with the mode of the old file; if `path` is a symbolic link, `0o600`. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
+4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `file` writes a file, with the owner, the group and the mode that the rules after this list give it. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
 5. A failure in rules 2 to 4 fails the operation before the new file takes the place of the target, and `changed` is `false`, whatever the failure is. A copy that cannot be written fails the operation with the code of that write. The new file is removed, and the target is as it was.
+
+The owner, the group and the mode of the copy give no user a right that the old file did not give:
+
+- It gets the owner and the group of the old file, and then its mode without the bits above `0o777`: the copy has no set-user-ID, set-group-ID or sticky bit. The content can come from a user who may write the old file, and a copy that belongs to `root` and keeps the set-user-ID bit would run it as `root`.
+- If `path` is a symbolic link, or if the machine cannot give the copy this owner or this group, the copy belongs to the user of the session and has the mode `0o600`. This is no failure.
+- A copy that is there already is replaced. The new one takes no owner, no group and no mode from it.
+
+A hook that puts the copy back with `mv` restores the owner, the group and the mode with it, except in the second case. It sets a bit above `0o777` itself.
 
 The copy is replaced every time the content changes, so it holds the content before the last change. The engine does not remove it.
 

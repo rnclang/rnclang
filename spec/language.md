@@ -4677,7 +4677,7 @@ exec "systemctl restart nginx":
         exec "systemctl restart nginx"
 ```
 
-A backup is made only when a file that exists changes. The hook therefore puts the copy back only if the file was there before the run; a file that the run created is removed.
+A backup is made only when a file that exists changes. The hook therefore puts the copy back only if the file was there before the run; a file that the run created is removed. The copy has the owner, the group and the mode of the old file, with the exceptions of [operations.md](operations.md), section 4.2, so `mv` restores them too.
 
 [execution.md](execution.md), section 4, defines when the hooks run, what `result` is in them, and what a failure inside a hook means for the run.
 
