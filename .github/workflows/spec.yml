@@ -14,10 +14,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  links:
-    name: Links of Markdown files resolve
+  # One job for all checks: each of them takes a few seconds, and a runner of
+  # its own for each would keep other work of the organization waiting. A
+  # check runs also after another one has failed, so that one run shows
+  # everything that is wrong.
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -27,275 +31,97 @@ jobs:
         with:
           python-version: '3.15'
 
-      - name: Check links
+      - name: Install the dependencies of the tools
+        id: tools
+        run: python3 -m pip install --requirement tools/requirements.txt
+
+      - name: Links of Markdown files resolve
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 tools/check_links.py
 
-  yaml:
-    name: YAML files parse
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Check YAML files
+      - name: YAML files parse
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 tools/check_yaml.py
 
-  words:
-    name: No implementation is named outside design/
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      # The self-test shows that the check finds a word.
+      - name: No implementation is named outside design/
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 tools/check_words.py --self-test
+          python3 tools/check_words.py
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Show that the check finds a word
-        run: python3 tools/check_words.py --self-test
-
-      - name: Search spec/, std/ and conformance/
-        run: python3 tools/check_words.py
-
-  diagnostics:
-    name: Codes of diagnostics are well-formed
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Check spec/diagnostics.yaml
+      - name: Codes of diagnostics are well-formed
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 tools/check_diagnostics.py
 
-  grammar:
-    name: Every name of the grammar is defined
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Check spec/grammar.ebnf
+      - name: Every name of the grammar is defined
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           python3 tools/ebnf_check.py --self-test
           python3 tools/ebnf_check.py
 
-  grammar-review:
-    name: No source has two parses
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Parse the cases and the fenced blocks
+      - name: No source has two parses
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 tools/grammar_review.py
 
-  grammar-study:
-    name: The fixtures of the grammar study hold
-    runs-on: ubuntu-latest
-    # A few seconds: the facts, and the witnesses of every change while
-    # the grammar is the one that the study pinned (tools/grammar_study.py).
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      # The facts, and the witnesses of every change while the grammar is the
+      # one that the study pinned (tools/grammar_study.py).
+      - name: The fixtures of the grammar studies hold
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 tools/grammar_study.py --self-test
+          python3 tools/grammar_study.py
+          python3 tools/grammar_study.py --study design/new-construction
+          python3 tools/grammar_study.py --study design/typed-records
+          python3 tools/grammar_study.py --study design/tags
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
+      # The searches run by label and every night (grammar-exhaustive.yml and
+      # grammar-mutation.yml).
+      - name: The searches of the grammar work on small grammars
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 tools/grammar_corpus.py --self-test
+          python3 tools/grammar_exhaustive.py --self-test
+          python3 tools/grammar_mutation.py --self-test
 
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Check the script on small inputs
-        run: python3 tools/grammar_study.py --self-test
-
-      - name: Check the facts and the witnesses of the study
-        run: python3 tools/grammar_study.py
-
-      - name: Check the facts and the witnesses of the study of typed construction
-        run: python3 tools/grammar_study.py --study design/new-construction
-
-      - name: Check the facts and the witnesses of the study of typed records
-        run: python3 tools/grammar_study.py --study design/typed-records
-
-      - name: Check the facts and the witnesses of the study of tags
-        run: python3 tools/grammar_study.py --study design/tags
-
-  grammar-corpus:
-    name: Inputs derived from the grammar have one parse
-    runs-on: ubuntu-latest
-    # The fast profile takes a few seconds: at most 40 tokens an input and
-    # 6000 inputs a root (tools/grammar_corpus.py).
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Check the generator on small grammars
-        run: python3 tools/grammar_corpus.py --self-test
-
-      # The search itself runs by label and every night
-      # (grammar-exhaustive.yml); its self-test takes less than a second.
-      - name: Check the exhaustive search on small grammars
-        run: python3 tools/grammar_exhaustive.py --self-test
-
-      # The mutations run by label and every night (grammar-mutation.yml).
-      - name: Check the mutations on small grammars
-        run: python3 tools/grammar_mutation.py --self-test
-
-      # The run also fails when conformance/grammar/corpus.json is not
-      # what the grammar gives.
-      - name: Generate and review the corpus, and compare the committed one
+      # The fast profile: at most 40 tokens an input and 6000 inputs a root
+      # (tools/grammar_corpus.py). It also fails when
+      # conformance/grammar/corpus.json is not what the grammar gives.
+      - name: Inputs derived from the grammar have one parse
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           status=0
           python3 tools/grammar_corpus.py --report grammar-corpus.md || status=$?
           if [ -f grammar-corpus.md ]; then cat grammar-corpus.md >> "$GITHUB_STEP_SUMMARY"; fi
           exit "$status"
 
-      - name: Keep the report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: grammar-corpus
-          path: grammar-corpus.md
-          if-no-files-found: ignore
-
-  grammar-conflicts:
-    name: Grammar conflicts (advisory)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Check the analysis on small grammars
-        run: python3 tools/grammar_conflicts.py --self-test
-
-      # A conflict does not fail the job; an analysis that fails or is
+      # A conflict does not fail the step; an analysis that fails or is
       # incomplete does.
-      - name: Report FIRST/FOLLOW overlaps and LR(1) conflicts
+      - name: Grammar conflicts (advisory)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
+          python3 tools/grammar_conflicts.py --self-test
           python3 tools/grammar_conflicts.py --markdown grammar-conflicts.md --json grammar-conflicts.json
           cat grammar-conflicts.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Keep the report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: grammar-conflicts
-          path: |
-            grammar-conflicts.md
-            grammar-conflicts.json
-          if-no-files-found: ignore
-
-  cases:
-    name: Conformance cases are well-formed
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Check conformance/
+      - name: Conformance cases are well-formed
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 tools/check_cases.py
 
-  contracts:
-    name: Contracts and profiles validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
-      - name: Install the dependencies of the tools
-        run: python3 -m pip install --requirement tools/requirements.txt
-
-      - name: Check spec/contracts/, spec/profiles/ and std/
+      - name: Contracts and profiles validate
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 tools/check_contracts.py
 
-  port:
-    name: Moved files are what tools/port.py writes
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'
-
+      # The checkout of godexer comes after the checks that walk through the
+      # directory, so that they do not read its files.
       - name: Find the commit of godexer
         id: source
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: echo "commit=$(python3 tools/port.py --commit)" >> "$GITHUB_OUTPUT"
 
       - name: Checkout godexer
+        id: godexer
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
         uses: actions/checkout@v7
         with:
           repository: go-extras/godexer
@@ -303,5 +129,17 @@ jobs:
           path: .port/godexer
           persist-credentials: false
 
-      - name: Compare the moved files
+      - name: Moved files are what tools/port.py writes
+        if: ${{ !cancelled() && steps.godexer.outcome == 'success' }}
         run: python3 tools/port.py --godexer .port/godexer --check
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: grammar-reports
+          path: |
+            grammar-corpus.md
+            grammar-conflicts.md
+            grammar-conflicts.json
+          if-no-files-found: ignore
