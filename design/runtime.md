@@ -514,7 +514,7 @@ The budget. The first column is what CI enforces. The second is the aim.
 
 | Program | Limit in CI | Aim |
 |---|---|---|
-| One `message` | 1.05 MB for 0.1. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
+| One `message` | 0.95 MB for 0.1. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
 | A local installer: processes, files, templates, regular expressions, JSON, `package`, `service`, `user` | 1.5 MB | 1.0 MB |
 | The local installer with `http.get` and `net.download` | 2.7 MB | 2.2 MB |
 | The local installer with `ssh` and `sudo` | 3.5 MB | 2.8 MB |
@@ -522,7 +522,7 @@ The budget. The first column is what CI enforces. The second is the aim.
 
 The aims are estimates. The limits are generous on purpose and are lowered as numbers arrive.
 
-The limit for one `message` was 1 MB until the runtime reached it: with ssh sessions in the engine and the check of the system of a machine (rnclang/runtime#177), that program has 1,000,824 bytes on `linux/amd64`. It holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it.
+The program with one `message` reached 1,000,824 bytes on `linux/amd64` with the ssh sessions in the engine (rnclang/runtime#177). Since then two parts are linked only with the operations that need them: the difference of a file in a dry run (rnclang/runtime#184) and the machine of the program (rnclang/runtime#196). It has 914,744 bytes now, and the limit is a little above that. It still holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it.
 
 The limits and the aims are for programs as `runcil build` writes them: without debug sections and without local symbols. A panic backtrace of such a program shows no function names. With the runtime of rnclang/runtime 03bba59 the program for one `message` is 1,101,280 bytes with its symbol table and 849,176 bytes without it on `linux/amd64` (rnclang/runcil#355, rnclang/runtime#147).
 
