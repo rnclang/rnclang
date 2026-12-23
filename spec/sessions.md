@@ -318,6 +318,8 @@ When the run is canceled or a deadline passes, the engine asks the machine to en
 
 `ssh` and `sudo` send `TERM`, and `KILL` five seconds later. The signals go to the process group of the shell of the call if that shell leads a group: the machine has `setsid`, or its SSH server starts the command in a group of its own. What the process started then ends with it, unless it left the group. Otherwise the signals reach only the process: what it started can go on, and the message of the failure says so.
 
+On macOS, the processes of a group do not get a signal at the same moment. This holds for every session type. A shell can see that its command was ended before its own signal comes, and then it runs the next command of its script. The shell of `sh` has the option `-e` (operations.md, section 3.7) and ends there. A script without this option can go on: with `exec ["sh", "-c", "pg_dump db >new; mv new current"]`, a deadline can leave a part of the dump as `current`. If the commands of such a script depend on each other, it begins with `set -e`.
+
 > One way to meet these rules over SSH: run `sh` on the machine and give it a short script on its standard input. The script sets the variables, changes the directory, checks that the program exists and then replaces the shell by the program, with every argument in single quotes. The rest of the input is the input of the program. No value appears in the command line of the SSH request.
 
 ## 5.2. Files
