@@ -183,12 +183,14 @@ The first version of this design interpreted the plan in the process of `runcil`
 | Part | Covers |
 |---|---|
 | The text `runcil cache 1` | The layout of the cache |
-| The SHA-256 of `scenario.ll` | The plan, the generator, the target (the IR holds the triple), every literal and position, and the bytes of the resources |
+| The SHA-256 of `scenario.ll` | The plan, the generator, the target (the IR holds the triple), every literal and position, the bytes of the resources, and the SHA-256 of each file of the project that the program is built from |
 | The digest of the pack | The runtime, the C library, the start files, the arguments for the linker, the interface. It is the SHA-256 of the pack archive. For a pack from `RUNCIL_TOOLCHAIN` it is the SHA-256 of its `pack.json`, which holds the digest of every file |
 | The digest of the kit | `llvm-as` and `lld`. The SHA-256 of the kit archive, or of `kit.json` for a kit from `RUNCIL_TOOLCHAIN` |
 | The link mode and the variant of the pack | `merged` or `objects` (section 4.3); normal or `test`. `run` and `build` have different default modes, so one scenario has an entry for each |
 
 The digest of the IR is used in the place of a digest of the plan, because it also changes when the generator changes. Writing the IR costs milliseconds. An option that does not change the program, such as `-o`, is not part of the key.
+
+The record of a run names the source files with their digests ([tool.md](../spec/tool.md), section "The lines"), so the program holds them. Every edit of a source, also one inside a comment, therefore gives another key and one more build, which takes about a tenth of a second in the mode `objects`. With a key without the digests, a cached program would record the digest of a text that the file no longer has.
 
 **The place** is `build/` in the cache directory of `runcil`: the directory that `RUNCIL_CACHE` names, or `$XDG_CACHE_HOME/runcil`, or the place that the system has for caches. The directory and everything in it can be read by its owner only. `runcil` refuses a cache directory that another user can write.
 

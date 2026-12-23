@@ -777,7 +777,7 @@ Acceptance criteria:
 
 - `runcil run hello.rcl --name World` prints the progress of the program and ends with its exit status. Standard output holds the output of the scenario and nothing else.
 - A second run of the unchanged scenario starts neither `llvm-as` nor `lld`. The test uses a kit whose programs count their calls.
-- A change of one literal gives another key. An edit inside a comment that moves no position gives the same key.
+- A change of one literal gives another key. An edit inside a comment gives another key too, because the program holds the digest of each of its source files.
 - Twenty runs of a new scenario that start at the same time all succeed, and the cache has one entry.
 - `SIGINT` to the process id that `runcil run` was started with cancels the run of the program, and the exit status is 1.
 - After a `run`, `runcil build --link objects -o file` writes the same bytes as the cached program and links nothing. `runcil build -o file` links a merged program, which is another entry of the cache.
