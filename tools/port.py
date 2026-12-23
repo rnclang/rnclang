@@ -872,7 +872,7 @@ A new file gets its group from its directory or from the user. With its final mo
 - If nothing has the path, `changed` is `false`.
 - A directory or another kind of entry is `GDX5203`.
 
-These invocations fail with `GDX4005` before the operation starts, at the operation. The test is made when the operation is about to start; the checker does not report it:
+These invocations fail with `GDX4005` before the operation starts, at the operation, as arguments that do not go together (section 1.3). The test is made when the operation is about to start; the checker does not report it:
 
 - `state: "absent"` with another argument than `path`.
 - `validate` or `backup` without `content`.
@@ -981,7 +981,7 @@ With `state: "absent"`:
 - A directory that is not empty is `GDX5204`, and nothing is removed.
 - A link, a file and another kind of entry are `GDX5203`.
 
-`state: "absent"` with `owner`, `group` or `mode` fails with `GDX4005` before the operation starts, at the operation. The checker does not report it.
+`state: "absent"` with `owner`, `group` or `mode` fails with `GDX4005` before the operation starts, at the operation, as arguments that do not go together (section 1.3). The checker does not report it.
 
 | The path | Result |
 |---|---|
@@ -1265,7 +1265,7 @@ random.string 32 as dbPassword, path: "/etc/app/db.password"
 - Each character is chosen on its own, with the same chance for every character of `alphabet`, from a source of randomness that is fit for keys, such as that of the operating system. A character is a Unicode scalar value.
 - `alphabet` holds at least one character, and no character twice (`GDX4005`).
 - Without `path` the operation uses no machine, and `changed` is `false`. A dry run makes no value: the output is unknown.
-- `owner`, `group` or `mode` without `path` is the error `GDX4005`, at the operation, before it starts.
+- `owner`, `group` or `mode` without `path` is the error `GDX4005`, at the operation, before it starts, as arguments that do not go together (section 1.3).
 
 **With path.** A value that must be the same in every run is kept in a file on the target:
 
@@ -1734,6 +1734,14 @@ def state_operations(text):
             + calls + SERVICE_ACTIONS)
 
 
+ARGUMENTS_TOGETHER = """\
+**Arguments that do not go together.** The section of an operation can name arguments that the operation refuses together, such as `state: "absent"` with `content` for `file` (section 4.2). Each value is valid on its own, so the binding accepts it, and the checker does not report the combination. The operation tests it when its try starts, before its first call of `host`:
+
+- The try fails with `GDX4005`, at the operation. The result is that of the row "The operation failed", with the outcome `notStarted`: `attempts` is 1, and `changed` is `false`.
+- The operation has started: it has a `started` event and an entry in `calls` of a run case. It makes no call of a machine.
+- It is not tried again, whatever `attempts` says: the failure is one of the binding (execution.md, section 3.2).
+"""
+
 BACKUP_RULES = """\
 3. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `GDX5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
 4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `writefile` writes a file, with the mode of the old file; if `path` is a symbolic link, `0o600`. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
@@ -1754,6 +1762,14 @@ def edit_operations(text, read):
                                  "The copy is replaced every time the content changes"), BACKUP_RULES)
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
+    # Arguments that do not go together: when they fail, with which result,
+    # and whether a call is listed (rnclang/rnclang#285).
+    text = replace(text, "In the last row it keeps the value that the operation gave it.\n",
+                   "In the last row it keeps the value that the operation gave it.\n\n"
+                   + ARGUMENTS_TOGETHER)
+    text = replace(text, "1. `backup` must not be `path` (`GDX4005`).",
+                   "1. `backup` must not be `path` (`GDX4005`, as arguments that do not go "
+                   "together, section 1.3).")
     # A step has a title, not a description (language.md, section 12.8).
     text = replace(text, "| The guard, the description or an argument cannot be evaluated,",
                    "| The guard, the title or an argument cannot be evaluated,")
@@ -1930,7 +1946,7 @@ The outcome `unknown` means that the engine cannot tell how far the try got. A p
 
 These failures are never tried again:
 
-- A failure of the guard or of the binding.
+- A failure of the guard or of the binding, also `GDX4005` for arguments that do not go together ([operations.md](operations.md), section 1.3).
 - The failure of the operation `fail`: `GDX5001`, or the code that a module of `std/` gives it ([operations.md](operations.md), section 5). The same holds for an operation that is such a module and fails so.
 - `GDX5003` when the deadline of the execution passed (section 3.5).
 - `GDX5004`, a cancellation (section 8).
