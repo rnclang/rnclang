@@ -970,3 +970,80 @@ cases:
           rule1,
       ): 'Legacy'
       exec "make install"
+  - name: a directive of an element stands in the column of its dash
+    source: |
+      output:
+          @nolint( rule1 ):"Legacy"
+          - host:"a"
+          - host: "b"
+    formatted: |
+      output:
+          @nolint(rule1): "Legacy"
+          - host: "a"
+          - host: "b"
+
+  # 6. Brackets on several lines: braces
+  - name: braces over several lines have no commas, and one line has them
+    source: |
+      output: [
+        {name: "a",
+          port: 1},
+        {
+          name: "b",
+          port: 2,
+        },
+      ]
+    formatted: |
+      output: [
+          {name: "a", port: 1},
+          {
+              name: "b"
+              port: 2
+          },
+      ]
+  - name: a line that is too long first becomes a block, and its braces stay on their lines
+    source: |
+      deploy "x", first: {name: "a-host-with-a-long-name.example.com", port: 1}, second: {name: "b", limits: {max: 1}}
+    formatted: |
+      deploy "x":
+          first: {name: "a-host-with-a-long-name.example.com", port: 1}
+          second: {name: "b", limits: {max: 1}}
+  - name: braces on a line that is too long go over several lines, from the outside in
+    source: |
+      output: {name: "a-host-with-a-long-name.example.com", limits: {max: 1}, description: "The first web server"}
+    formatted: |
+      output: {
+          name: "a-host-with-a-long-name.example.com"
+          limits: {max: 1}
+          description: "The first web server"
+      }
+
+  # 9.13. Typed records: braces and a block
+  - name: typed braces over several lines become a typed block where one can stand
+    source: |
+      values:
+          web: Server {
+              host: "localhost"
+              port: 8080
+          }
+          db: Server {host: "db"}
+      deploy "x", server: Server {
+          host: "a"
+      }
+      output:
+          - Server {
+              host: "b"
+          }
+    formatted: |
+      values:
+          web: Server:
+              host: "localhost"
+              port: 8080
+          db: Server {host: "db"}
+      deploy "x", server: Server {
+          host: "a"
+      }
+      output:
+          - Server {
+              host: "b"
+          }

@@ -149,14 +149,14 @@ cases:
       values:
           a: nope(alsoNope)
     error: {code: RCL2003, at: "2:8"}
-  - name: unknown field in a construction
+  - name: unknown field in a typed block
     source: |
       type Server:
           name: string
           port: int = 22
 
       values:
-          a: new Server:
+          a: Server:
               name: "x"
               prot: 1
     error: {code: RCL2002, at: "8:9"}
@@ -167,9 +167,9 @@ cases:
           port: int = 22
 
       values:
-          a: new Server:
+          a: Server:
               port: 80
-    error: {code: RCL2203, at: "6:12"}
+    error: {code: RCL2203, at: "6:8"}
   - name: "required field not given, no type name"
     source: |
       type Server:
@@ -198,7 +198,7 @@ cases:
   - name: value of a typed map
     source: |
       values:
-          a: new map[int]:
+          a: map[int]:
               "x": "s"
     error: {code: RCL2301, at: "3:14"}
   - name: predeclared name as a parameter
@@ -376,7 +376,7 @@ cases:
       param ratio: float
 
       values:
-          t: new T:
+          t: T:
               forward m
               b: 1
     error: {code: RCL2205, at: "23:17"}
@@ -403,7 +403,7 @@ cases:
       param ratio: float
 
       values:
-          t: new T:
+          t: T:
               forward os
               b: 1
     error: {code: RCL2304, at: "23:17"}
@@ -430,7 +430,7 @@ cases:
       param ratio: float
 
       values:
-          t: new T:
+          t: T:
               forward s except [x]
               b: 1
     error: {code: RCL2205, at: "23:27"}
@@ -457,7 +457,7 @@ cases:
       param ratio: float
 
       values:
-          t: new T:
+          t: T:
               forward s only [a, c]
               b: 1
     error: {code: RCL2202, at: "23:28"}
@@ -484,7 +484,7 @@ cases:
       param ratio: float
 
       values:
-          t: new T:
+          t: T:
               forward s
     error: {code: RCL2303, at: "23:17"}
   - name: forward of a field with another type
@@ -513,7 +513,7 @@ cases:
           c: int
 
       values:
-          u: new U:
+          u: U:
               forward s
     error: {code: RCL2301, at: "26:17"}
   - name: a required field that the source does not give
@@ -542,9 +542,9 @@ cases:
           z: int
 
       values:
-          u: new U:
+          u: U:
               forward s
-    error: {code: RCL2203, at: "25:12"}
+    error: {code: RCL2203, at: "25:8"}
   - name: collect over a number
     source: |
       type S:
@@ -2623,7 +2623,7 @@ cases:
       param ratio: float
 
       values:
-          t: new T:
+          t: T:
               a: 1
               b: 2
               e: nn

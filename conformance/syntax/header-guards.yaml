@@ -34,23 +34,19 @@ cases:
       message a if p else b when q if r else s
     formatted: |
       message a if p else b when q if r else s
-  - name: the name when stays an argument
+  - name: when after a head always starts the guard
     source: |
-      message when
-      message when when enabled
-      message when[0]
-      message when not in xs
-      message when - 1
-      message when("hi")
-      message when when (a and b)
+      message when enabled
+      message when  [0] == zero
+      message when not (name in names)
+      message when - 1 < level
+      message when(a and b)
     formatted: |
-      message when
-      message when when enabled
-      message when[0]
-      message when not in xs
-      message when - 1
-      message when("hi")
-      message when when (a and b)
+      message when enabled
+      message when [0] == zero
+      message when not (name in names)
+      message when -1 < level
+      message when (a and b)
   - name: no primary argument before the guard
     source: |
       exec when enabled, cmd:["check"]

@@ -1,8 +1,10 @@
 # Lint directives (language.md, section 40.6): which advice an entry
 # matches, the paths of properties in every layout, unused entries, and the
-# errors of a directive. The rules of each case find advice at the
-# positions of reports (README.md, cases of the lint stage). The case
-# "exec.read gives readOnly" runs the registered rule suspicious-read-only.
+# errors of a directive. The rules of a case find advice at the positions
+# of reports (README.md, cases of the lint stage). The case "exec.read
+# gives readOnly" runs the registered rule suspicious-read-only, and the
+# cases of a directive before an element and before an output run the
+# registered rule misleading-type-reference.
 cases:
   - name: advice without a directive is reported
     source: |
@@ -308,3 +310,189 @@ cases:
       - {rule: exec-prefer-native, at: "2:1"}
       - {rule: exec-prefer-native, at: "3:1"}
       - {rule: exec-prefer-native, at: "5:1"}
+
+  # A directive before an element of a list and before an output
+  - name: a directive before a binding silences its whole list
+    source: |
+      type Server:
+          host: string
+
+      values:
+          @nolint(misleading-type-reference): "The keys come from the report format"
+          names:
+              - Server: "foo"
+              - Server: "bar"
+
+      output: len(names)
+    rules:
+      misleading-type-reference: {}
+    advice: []
+  - name: a directive before one element leaves its neighbor reported
+    source: |
+      type Server:
+          host: string
+
+      values:
+          names:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+              - Server: "bar"
+
+      output: len(names)
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: misleading-type-reference, at: "8:11"}
+  - name: the entry of an element wins over the entry of its binding
+    source: |
+      type Server:
+          host: string
+
+      values:
+          @nolint(misleading-type-reference): "The keys come from the report format"
+          names:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+
+      output: len(names)
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: unused-nolint, at: "5:13"}
+  - name: the entry of a binding still matches the elements without an entry
+    source: |
+      type Server:
+          host: string
+
+      values:
+          @nolint(misleading-type-reference): "The keys come from the report format"
+          names:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+              - Server: "bar"
+
+      output: len(names)
+    rules:
+      misleading-type-reference: {}
+    advice: []
+  - name: of two nested elements the inner entry wins
+    source: |
+      type Server:
+          host: string
+
+      values:
+          groups:
+              @nolint(misleading-type-reference): "External schema"
+              - names:
+                    @nolint(misleading-type-reference): "External schema"
+                    - Server: "foo"
+                    - Server: "bar"
+
+      output: len(groups)
+    rules:
+      misleading-type-reference: {}
+    advice: []
+  - name: an inner entry leaves the outer entry unused
+    source: |
+      type Server:
+          host: string
+
+      values:
+          groups:
+              @nolint(misleading-type-reference): "External schema"
+              - names:
+                    @nolint(misleading-type-reference): "External schema"
+                    - Server: "foo"
+
+      output: len(groups)
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: unused-nolint, at: "6:17"}
+  - name: an entry of an element that matches nothing is unused
+    source: |
+      type Server:
+          host: string
+
+      values:
+          names:
+              @nolint(misleading-type-reference): "External schema"
+              - "Server": "foo"
+              - Server: "bar"
+
+      output: len(names)
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: unused-nolint, at: "6:17"}
+      - {rule: misleading-type-reference, at: "8:11"}
+  - name: an element of an argument, with a selector and without one
+    files:
+      main.rcl: |
+        import "./report.rcl" as report
+
+        type Server:
+            host: string
+
+        @nolint(misleading-type-reference)[rows]: "The keys come from the report format"
+        report "first":
+            rows:
+                - Server: "foo"
+                - Server: "bar"
+
+        report "second":
+            rows:
+                @nolint(misleading-type-reference): "External schema"
+                - Server: "foo"
+                - Server: "bar"
+      report.rcl: |
+        primary param name: string
+        param rows: list[any]
+
+        message "$name $(len(rows))"
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: misleading-type-reference, at: "16:11"}
+  - name: a directive before the output of a file and before an element of it
+    source: |
+      type Server:
+          host: string
+
+      param Server = "web01"
+
+      @nolint(misleading-type-reference): "The output has the name of the host"
+      output:
+          - Server: Server
+          @nolint(misleading-type-reference): "External schema"
+          - Server: "foo"
+    rules:
+      misleading-type-reference: {}
+    advice: []
+  - name: a directive before the output of a case
+    source: |
+      type Server:
+          host: string
+
+      param Server = "web01"
+      param kind = "a"
+
+      match kind:
+          "a":
+              @nolint(misleading-type-reference): "The output has the name of the host"
+              output: Server
+          else:
+              output: Server
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: misleading-type-reference, at: "12:17"}
+  - name: an element takes no selector
+    source: |
+      output:
+          @nolint(misleading-type-reference)[Server]: "External schema"
+          - Server: "foo"
+    rules:
+      misleading-type-reference: {}
+    error: {code: RCL2010, at: "2:40"}
+

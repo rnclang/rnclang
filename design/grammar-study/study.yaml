@@ -56,8 +56,9 @@ facts:
     root: Expr
     source: '{a: 1 b: 2}'
     readings: 0
-  # Colons and indentation (issue 141). Since issue 262 a typed construction
-  # starts with the word new, so the two forms without it have no reading.
+  # Colons and indentation (issue 141). Since issue 282 a typed block has a
+  # colon after its type, a typed element has braces, and a type without a
+  # colon opens no block.
   - id: typed-element
     source: |
       output:
@@ -81,7 +82,7 @@ facts:
       values:
           web: Server:
               host: "web01"
-    readings: 0
+    readings: 1
   - id: collect-without-colon
     source: |
       values:
@@ -196,6 +197,7 @@ facts:
     source: |
       defaults for report: args.title: "Weekly"
     readings: 1
+  # Since issue 282 when is a reserved word, so no value has this name.
   - id: value-named-as-property
     source: |
       values:
@@ -203,19 +205,19 @@ facts:
           when: true
 
       message title, when: when
-    readings: 1
+    readings: 0
   # Map keys (issue 126).
   - id: computed-key
     source: |
       values:
-          labels: new map[string]:
+          labels: map[string]:
               key: "literal"
               "$key": "computed"
     readings: 1
   - id: key-in-parentheses
     source: |
       values:
-          labels: new map[string]:
+          labels: map[string]:
               (key): "computed"
     readings: 0
   - id: quoted-key-with-punctuation
@@ -312,7 +314,7 @@ facts:
   - id: when-name-then-guard
     source: |
       deploy when when ready
-    readings: 1
+    readings: 0
   - id: argument-named-in
     source: |
       deploy x in: y

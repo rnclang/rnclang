@@ -1,0 +1,1120 @@
+# Typed records without a word (language.md, sections 4.4, 11.2 and 11.3), the
+# reserved words when, for, each and collect (section 3.3), lint directives
+# before an output and before an element (section 40.2), and the canonical
+# text (format.md, sections 6 and 9.13).
+cases:
+  # The forms
+  - name: a typed record literal on one line
+    source: |
+      values:
+          web: Server {host: "localhost", port: 8080}
+    formatted: |
+      values:
+          web: Server {host: "localhost", port: 8080}
+  - name: a typed record literal without fields
+    source: |
+      values:
+          limits: Limits {}
+    formatted: |
+      values:
+          limits: Limits {}
+  - name: a typed record literal over several lines becomes a typed block
+    source: |
+      values:
+          web: Server {
+              host: "localhost"
+              port: 8080
+          }
+    formatted: |
+      values:
+          web: Server:
+              host: "localhost"
+              port: 8080
+  - name: a typed block of a record
+    source: |
+      values:
+          web: Server:
+              host: "localhost"
+              port: 8080
+    formatted: |
+      values:
+          web: Server:
+              host: "localhost"
+              port: 8080
+  - name: a typed block of a list
+    source: |
+      values:
+          servers: list[Server]:
+              - host: "db"
+              - host: "web"
+                port: 8080
+    formatted: |
+      values:
+          servers: list[Server]:
+              - host: "db"
+              - host: "web"
+                port: 8080
+  - name: a typed block of a map
+    source: |
+      values:
+          env: map[string]:
+              STAGE: "production"
+              "APP_$name": "1"
+    formatted: |
+      values:
+          env: map[string]:
+              STAGE: "production"
+              "APP_$name": "1"
+  - name: a typed element of a list
+    source: |
+      values:
+          servers:
+              - Server {host: "db"}
+              - Server {
+                  host: "web"
+              }
+    formatted: |
+      values:
+          servers:
+              - Server {host: "db"}
+              - Server {
+                  host: "web"
+              }
+  - name: a plain element of a list
+    source: |
+      values:
+          servers:
+              - host: "db"
+                port: 5432
+    formatted: |
+      values:
+          servers:
+              - host: "db"
+                port: 5432
+
+  # Names that are no types: each of these has one reading
+  - name: a name alone is the value of that name
+    source: |
+      values:
+          web: Server
+    formatted: |
+      values:
+          web: Server
+  - name: a key and a value on the line of a key are a field
+    source: |
+      values:
+          web: Server: 80
+    formatted: |
+      values:
+          web: Server: 80
+  - name: a key after a dash is a field, with a value and with a block
+    source: |
+      values:
+          items:
+              - Server: "foo"
+              - Server:
+                  host: "db"
+    formatted: |
+      values:
+          items:
+              - Server: "foo"
+              - Server:
+                    host: "db"
+  - name: a key after a dash with braces is a field
+    source: |
+      values:
+          items:
+              - Server: {host: "db"}
+    formatted: |
+      values:
+          items:
+              - Server: {host: "db"}
+  - name: a key in quotes after a dash keeps its quotes
+    source: |
+      values:
+          items:
+              - "Server": "foo"
+    formatted: |
+      values:
+          items:
+              - "Server": "foo"
+  - name: a dotted key after a dash is a field
+    source: |
+      values:
+          items:
+              - types.Server: "foo"
+    formatted: |
+      values:
+          items:
+              - types.Server: "foo"
+  - name: a typed block after the key of an element
+    source: |
+      values:
+          items:
+              - web: Server:
+                    host: "db"
+                port: 1
+    formatted: |
+      values:
+          items:
+              - web: Server:
+                    host: "db"
+                port: 1
+  - name: a statement of a name and braces is an invocation
+    source: |
+      Server {host: "db"}
+    formatted: |
+      Server {host: "db"}
+
+  # Canonical text
+  - name: the spaces of a typed record literal
+    source: |
+      values:
+          a: Server{host:"a",port:1}
+          b: Page [ Server ]{ items:[] }
+          c: Limits{ }
+          d: types . Server  {host: "a"}
+    formatted: |
+      values:
+          a: Server {host: "a", port: 1}
+          b: Page[Server] {items: []}
+          c: Limits {}
+          d: types.Server {host: "a"}
+  - name: the spaces of a typed block
+    source: |
+      values:
+          web: Server :
+            host:"a"
+          servers: list [ Server ] :
+            - host:"b"
+    formatted: |
+      values:
+          web: Server:
+              host: "a"
+          servers: list[Server]:
+              - host: "b"
+  - name: braces on one line get their commas, also for a line break
+    source: |
+      values:
+          web: Server {host: "a",
+              port: 1}
+          db: Server {host: "b"
+              port: 2}
+    formatted: |
+      values:
+          web: Server {host: "a", port: 1}
+          db: Server {host: "b", port: 2}
+  - name: braces over several lines lose their commas
+    source: |
+      output:
+          - Server {
+              host: "a",
+              port: 1,
+          }
+          - {
+              host: "b",
+              port: 2
+          }
+    formatted: |
+      output:
+          - Server {
+              host: "a"
+              port: 1
+          }
+          - {
+              host: "b"
+              port: 2
+          }
+  - name: a typed record literal with commas over several lines becomes a typed block
+    source: |
+      values:
+          web: Server {
+              host: "a",
+              port: 1,
+          }
+    formatted: |
+      values:
+          web: Server:
+              host: "a"
+              port: 1
+  - name: a line of braces that is too long becomes a typed block
+    source: |
+      values:
+          web: Server {host: "a-host-with-a-long-name.example.com", description: "The first web server of the site"}
+    formatted: |
+      values:
+          web: Server:
+              host: "a-host-with-a-long-name.example.com"
+              description: "The first web server of the site"
+  - name: a line of braces that is too long after a dash goes over several lines
+    source: |
+      output:
+          - Server {host: "a-host-with-a-long-name.example.com", description: "The first web server of the site"}
+    formatted: |
+      output:
+          - Server {
+              host: "a-host-with-a-long-name.example.com"
+              description: "The first web server of the site"
+          }
+  - name: a line of braces without a type that is too long goes over several lines
+    source: |
+      values:
+          web: {host: "a-host-with-a-long-name.example.com", description: "The first web server of the whole site"}
+    formatted: |
+      values:
+          web: {
+              host: "a-host-with-a-long-name.example.com"
+              description: "The first web server of the whole site"
+          }
+  - name: braces without a type never become a block
+    source: |
+      values:
+          web: {
+              host: "a",
+              port: 1
+          }
+    formatted: |
+      values:
+          web: {
+              host: "a"
+              port: 1
+          }
+  - name: braces after a map type stay braces
+    source: |
+      values:
+          ports: map[int] {
+              http: 80
+          }
+    formatted: |
+      values:
+          ports: map[int] {
+              http: 80
+          }
+  - name: braces without a field stay braces
+    source: |
+      values:
+          web: Server {
+              # No field yet.
+          }
+    formatted: |
+      values:
+          web: Server {
+              # No field yet.
+          }
+  - name: a typed block stays a block
+    source: |
+      values:
+          web: Server:
+              host: "a"
+    formatted: |
+      values:
+          web: Server:
+              host: "a"
+  - name: typed records in each other become blocks from the outside in
+    source: |
+      values:
+          web: Server {
+              disk: Disk {
+                  size: 1
+              }
+              limits: Limits {max: 1}
+              ports: [80, 443]
+          }
+    formatted: |
+      values:
+          web: Server:
+              disk: Disk:
+                  size: 1
+              limits: Limits {max: 1}
+              ports: [80, 443]
+  - name: the comments of braces that become a block
+    source: |
+      values:
+          web: Server {    # The public server.
+              # The address.
+              host: "a"  # local
+
+              port: 80
+          }  # Checked every night.
+    formatted: |
+      values:
+          web: Server:    # The public server.
+              # The address.
+              host: "a"    # local
+
+              port: 80
+              # Checked every night.
+  - name: the comments of braces that stay braces
+    source: |
+      output:
+          - Server {  # The public server.
+              host: "a"  # local
+              # The port.
+              port: 80
+          }  # Checked every night.
+    formatted: |
+      output:
+          - Server {    # The public server.
+              host: "a"    # local
+              # The port.
+              port: 80
+          }    # Checked every night.
+  - name: a field that goes on after an operator stands on one line
+    source: |
+      output:
+          - Server {
+              url: "https://" +
+                  host
+              tls: secure and
+                  modern
+              port: 443 if secure else
+                  80
+          }
+    formatted: |
+      output:
+          - Server {
+              url: "https://" + host
+              tls: secure and modern
+              port: 443 if secure else 80
+          }
+  - name: brackets and parentheses in braces go on over lines
+    source: |
+      output:
+          - Server {
+              ports: [
+                  80,
+                  443,
+              ]
+              port: (443 if secure
+                  else 80)
+              name: join(
+                  parts,
+                  ".",
+              )
+          }
+    formatted: |
+      output:
+          - Server {
+              ports: [
+                  80,
+                  443,
+              ]
+              port: (443 if secure else 80)
+              name: join(
+                  parts,
+                  ".",
+              )
+          }
+  - name: a field named as an operator ends its line
+    source: |
+      output:
+          - {
+              first: step.in
+              and: 1
+              if: 2
+          }
+    formatted: |
+      output:
+          - {
+              first: step.in
+              and: 1
+              if: 2
+          }
+  - name: braces after the key of an element become a block below that key
+    source: |
+      values:
+          items:
+              - web: Server {
+                  host: "db"
+                }
+                port: 1
+    formatted: |
+      values:
+          items:
+              - web: Server:
+                    host: "db"
+                port: 1
+  - name: one shorthand field in braces that become a block gets its value
+    source: |
+      values:
+          web: Server {
+              host
+          }
+    formatted: |
+      values:
+          web: Server:
+              host: host
+  - name: braces after a prefix property become a block
+    source: |
+      @[server]: Server {
+          host: "a"
+      }
+      deploy "x"
+    formatted: |
+      @[server]: Server:
+          host: "a"
+      deploy "x"
+  - name: braces stay where a key takes an expression only
+    source: |
+      deploy "x":
+          title: Title {
+              text: "a"
+          }
+          when: Flags {
+              on: true
+          }
+    formatted: |
+      deploy "x":
+          title: Title {
+              text: "a"
+          }
+          when: Flags {
+              on: true
+          }
+  - name: a shorthand field in braces over several lines
+    source: |
+      values:
+          web: Server {
+              host
+              port: 80
+          }
+    formatted: |
+      values:
+          web: Server:
+              host
+              port: 80
+
+  # Places
+  - name: braces in a line of arguments stay braces
+    source: |
+      deploy "x", server: Server {
+          host: "a"
+          port: 1
+      }, force: true
+    formatted: |
+      deploy "x", server: Server {
+          host: "a"
+          port: 1
+      }, force: true
+  - name: an invocation with four properties becomes a block, and its braces a typed block
+    source: |
+      deploy "x", server: Server {
+          host: "a"
+      }, a: 1, b: 2, c: 3
+    formatted: |
+      deploy "x":
+          server: Server:
+              host: "a"
+          a: 1
+          b: 2
+          c: 3
+  - name: typed records in the block of an invocation
+    source: |
+      deploy "x":
+          server: Server:
+              host: "a"
+          backup: Server {host: "b"}
+          servers: list[Server]:
+              - host: "c"
+    formatted: |
+      deploy "x":
+          server: Server:
+              host: "a"
+          backup: Server {host: "b"}
+          servers: list[Server]:
+              - host: "c"
+  - name: typed records in a line of arguments, of fields and of values
+    source: |
+      deploy "x", server: Server {host: "a", port: 80}, force: true
+      deploy Server {host: "a"} as job when ready, force: true
+      values: web: Server {host: "a"}
+      values:
+          pair: first: Server {host: "a"}, second: Server {}
+    formatted: |
+      deploy "x", server: Server {host: "a", port: 80}, force: true
+      deploy Server {host: "a"} as job when ready, force: true
+      values: web: Server {host: "a"}
+      values:
+          pair: first: Server {host: "a"}, second: Server {}
+  - name: typed records in a list in brackets
+    source: |
+      values:
+          servers: [
+              Server {host: "a"},
+              Server {
+                  host: "b"
+              },
+          ]
+          short: [Server {host: "c"}, Server {}]
+    formatted: |
+      values:
+          servers: [
+              Server {host: "a"},
+              Server {
+                  host: "b"
+              },
+          ]
+          short: [Server {host: "c"}, Server {}]
+  - name: typed records in match and collect values
+    source: |
+      values:
+          web: match role
+              "db": Server {host: "db"}
+              "cache": Server:
+                  host: "cache"
+              else: Server {
+                  host: "web"
+              }
+          all: collect
+              each: name in names
+              item: Server:
+                  host: name
+    formatted: |
+      values:
+          web: match role
+              "db": Server {host: "db"}
+              "cache": Server:
+                  host: "cache"
+              else: Server:
+                  host: "web"
+          all: collect
+              each: name in names
+              item: Server:
+                  host: name
+  - name: typed records as an output
+    source: |
+      output: Server {
+          host: "a"
+      }
+    formatted: |
+      output: Server:
+          host: "a"
+  - name: a typed output with a typed block, a typed list and a block of fields
+    source: |
+      match kind:
+          "a":
+              output: Server = Server:
+                  host: "a"
+          "b":
+              output: list[Server]:
+                  - host: "b"
+          else:
+              output: Server =
+                  host: "c"
+    formatted: |
+      match kind:
+          "a":
+              output: Server = Server:
+                  host: "a"
+          "b":
+              output: list[Server]:
+                  - host: "b"
+          else:
+              output: Server =
+                  host: "c"
+  - name: typed records in defaults, in a prefix property and in a template
+    source: |
+      template motd:
+          param server: Server = Server {host: "a"}
+          values:
+              fallback: Server:
+                  host: "b"
+          text: "Welcome to $(server.host)"
+
+      defaults for deploy:
+          server: Server:
+              host: "a"
+
+      @[server]: Server {host: "a"}
+      deploy "x"
+    formatted: |
+      template motd:
+          param server: Server = Server {host: "a"}
+          values:
+              fallback: Server:
+                  host: "b"
+          text: "Welcome to $(server.host)"
+
+      defaults for deploy:
+          server: Server:
+              host: "a"
+
+      @[server]: Server {host: "a"}
+      deploy "x"
+  - name: a typed record literal as a default
+    source: |
+      type Site:
+          limits: Limits = Limits {}
+
+      param server: Server = Server {host: "a"}
+    formatted: |
+      type Site:
+          limits: Limits = Limits {}
+
+      param server: Server = Server {host: "a"}
+  - name: qualified and generic types
+    source: |
+      values:
+          a: types.Server {host: "a"}
+          b: Pair[string, int] {first: "a", second: 1}
+          c: types.Page[types.Server]:
+              items: []
+          d: Box[T] {}
+    formatted: |
+      values:
+          a: types.Server {host: "a"}
+          b: Pair[string, int] {first: "a", second: 1}
+          c: types.Page[types.Server]:
+              items: []
+          d: Box[T] {}
+  - name: a field read and an index of a typed record literal in parentheses
+    source: |
+      values:
+          host: (Server {host: "a"}).host
+          port: (Server {host: "a"})["port"]
+          text: "host $((Server {host: "a"}).host)"
+    formatted: |
+      values:
+          host: (Server {host: "a"}).host
+          port: (Server {host: "a"})["port"]
+          text: "host $((Server {host: "a"}).host)"
+  - name: typed record literals in expressions
+    source: |
+      values:
+          a: Server {port: 1} if secure else Server {port: 2}
+          b: x == Server {port: 1}
+          c: fallback ?? Server {}
+          d: Server {port: 1} |> render
+          e: [Server {host: name} for name in names when name != ""]
+          f: check(Server {}, server: Server {host: "a"})
+    formatted: |
+      values:
+          a: Server {port: 1} if secure else Server {port: 2}
+          b: x == Server {port: 1}
+          c: fallback ?? Server {}
+          d: Server {port: 1} |> render
+          e: [Server {host: name} for name in names when name != ""]
+          f: check(Server {}, server: Server {host: "a"})
+  - name: forward and dotted keys in a typed block
+    source: |
+      values:
+          web: Server:
+              forward base only [host]
+              labels.region: "eu"
+    formatted: |
+      values:
+          web: Server:
+              forward base only [host]
+              labels.region: "eu"
+
+  # Reserved words and guards
+  - name: a guard directly after the head
+    source: |
+      deploy when ready
+      deploy when (ready)
+      deploy when -1 < level
+      deploy when {enabled: true} == flags
+      deploy when Server {host: "a"} == server
+    formatted: |
+      deploy when ready
+      deploy when (ready)
+      deploy when -1 < level
+      deploy when {enabled: true} == flags
+      deploy when Server {host: "a"} == server
+  - name: a guard after an argument and after an alias
+    source: |
+      deploy server when ready
+      deploy as job when ready
+      deploy Server {host: "a"} as job when ready
+    formatted: |
+      deploy server when ready
+      deploy as job when ready
+      deploy Server {host: "a"} as job when ready
+  - name: reserved words stay keys, fields and arguments
+    source: |
+      values:
+          record: {when: 1, for: 2, each: 3, collect: 4}
+          first: record.when + record.for
+          second: check(record, when: 1, for: 2)
+          third:
+              when: 1
+              collect: 2
+      rotate collect: 4, for: 5
+    formatted: |
+      values:
+          record: {when: 1, for: 2, each: 3, collect: 4}
+          first: record.when + record.for
+          second: check(record, when: 1, for: 2)
+          third:
+              when: 1
+              collect: 2
+      rotate collect: 4, for: 5
+  - name: new is a name
+    source: |
+      file "/etc/app.conf" as new:
+          content: "x"
+      values:
+          old: new.changed
+          both: {old, new}
+      output: new
+    formatted: |
+      file "/etc/app.conf" as new:
+          content: "x"
+      values:
+          old: new.changed
+          both: {old, new}
+      output: new
+
+  # Lint directives before an output and before an element
+  - name: a lint directive before the output of a file
+    source: |
+      deploy "x"
+      @nolint(misleading-type-reference):"The key comes from the report format"
+      output:
+          - Server: "db"
+    formatted: |
+      deploy "x"
+      @nolint(misleading-type-reference): "The key comes from the report format"
+      output:
+          - Server: "db"
+  - name: a lint directive before the output of a case
+    source: |
+      match kind:
+          "a":
+              deploy "x"
+              @nolint(misleading-type-reference): "Reason"
+              output: Server
+          else:
+              @nolint(misleading-type-reference): "Reason"
+              outputs:
+                  web: Server
+    formatted: |
+      match kind:
+          "a":
+              deploy "x"
+              @nolint(misleading-type-reference): "Reason"
+              output: Server
+          else:
+              @nolint(misleading-type-reference): "Reason"
+              outputs:
+                  web: Server
+  - name: lint directives before the elements of a list
+    source: |
+      values:
+          items:
+              @nolint( misleading-type-reference ):"External schema"
+              - Server: "foo"
+              - Server:
+                  host: "db"
+              @nolint(misleading-type-reference): "External schema"
+              @nolint(unused): "Kept for the report"
+              - hosts:
+                    @nolint(misleading-type-reference): "External schema"
+                    - Server: "bar"
+    formatted: |
+      values:
+          items:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+              - Server:
+                    host: "db"
+              @nolint(misleading-type-reference): "External schema"
+              @nolint(unused): "Kept for the report"
+              - hosts:
+                    @nolint(misleading-type-reference): "External schema"
+                    - Server: "bar"
+  - name: lint directives before the elements of an argument, of a typed list and of an output
+    source: |
+      deploy "x":
+          items:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+          rows: list[Row]:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+      output:
+          @nolint(misleading-type-reference): "External schema"
+          - Server: "foo"
+    formatted: |
+      deploy "x":
+          items:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+          rows: list[Row]:
+              @nolint(misleading-type-reference): "External schema"
+              - Server: "foo"
+      output:
+          @nolint(misleading-type-reference): "External schema"
+          - Server: "foo"
+
+  # Errors of the forms
+  - name: a block below a type needs the colon
+    source: |
+      values:
+          web: Server
+              host: "a"
+    error: {code: RCL1002, at: "3:9"}
+  - name: a block below a type after a dash needs braces
+    source: |
+      output:
+          - Server
+              host: "a"
+    error: {code: RCL1002, at: "3:9"}
+  - name: the colon of a typed block needs its block
+    source: |
+      values:
+          web: Server:
+          other: 1
+    error: {code: RCL1002, at: "2:17"}
+  - name: no fields on the line of a typed block
+    source: |
+      values:
+          web: Server: host: "a"
+    error: {code: RCL1101, at: "2:22"}
+  - name: no fields with commas on the line of a typed block
+    source: |
+      values:
+          web: Server: host: "a", port: 1
+    error: {code: RCL1101, at: "2:22"}
+  - name: no typed block after a dash
+    source: |
+      output:
+          - map[int]:
+              http: 80
+    error: {code: RCL1101, at: "2:15"}
+  - name: no typed list after a dash
+    source: |
+      output:
+          - list[int]:
+              - 1
+    error: {code: RCL1101, at: "2:16"}
+  - name: no typed block in a line of arguments
+    source: |
+      deploy "x", server: Server:
+          host: "a"
+    error: {code: RCL1101, at: "1:27"}
+  - name: no typed block in a line of values
+    source: |
+      values: web: Server:
+          host: "a"
+    error: {code: RCL1101, at: "1:20"}
+  - name: no typed block as args
+    source: |
+      deploy "x":
+          args: Server:
+              host: "a"
+    error: {code: RCL1101, at: "2:18"}
+  - name: no field read follows typed braces
+    source: |
+      output: Server {host: "a"}.host
+    error: {code: RCL1101, at: "1:27"}
+  - name: no index follows typed braces
+    source: |
+      output: Server {host: "a"}["host"]
+    error: {code: RCL1101, at: "1:27"}
+  - name: no braces after the type of a test
+    source: |
+      output: x is Server {host: "a"}
+    error: {code: RCL1101, at: "1:21"}
+  - name: no braces after a call
+    source: |
+      output: f(x) {host: "a"}
+    error: {code: RCL1101, at: "1:14"}
+  - name: no forward between braces
+    source: |
+      output: Server {forward base}
+    error: {code: RCL1101, at: "1:25"}
+  - name: the word new starts no typed record
+    source: |
+      values:
+          web: new Server {host: "a"}
+    error: {code: RCL1101, at: "2:14"}
+  - name: the word new starts no typed block
+    source: |
+      values:
+          web: new Server:
+              host: "a"
+    error: {code: RCL1101, at: "2:14"}
+
+  # Errors of braces
+  - name: fields on one line need a comma
+    source: |
+      output: Server {host: "a" port: 80}
+    error: {code: RCL1101, at: "1:27"}
+  - name: a value starts on the line of its key
+    source: |
+      output: Server {
+          port:
+              80
+      }
+    error: {code: RCL1101, at: "2:10"}
+  - name: no block of elements between braces
+    source: |
+      output: Server {
+          ports:
+              - 80
+              - 443
+      }
+    error: {code: RCL1101, at: "2:11"}
+  - name: no block of fields between braces
+    source: |
+      output: Server {
+          disk:
+              size: 1
+      }
+    error: {code: RCL1101, at: "2:10"}
+  - name: no block literal between braces
+    source: |
+      output: Server {
+          motd: |
+              Welcome
+      }
+    error: {code: RCL1101, at: "2:11"}
+  - name: a line that starts with an operator does not go on
+    source: |
+      output: Server {
+          port: 80
+              + offset
+      }
+    error: {code: RCL1101, at: "3:9"}
+  - name: a stage of a pipeline does not start a line between braces
+    source: |
+      output: Server {
+          name: host
+              |> upper
+      }
+    error: {code: RCL1101, at: "3:9"}
+  - name: a line that starts with else does not go on
+    source: |
+      output: Server {
+          port: 443 if secure
+              else 80
+      }
+    error: {code: RCL1101, at: "2:24"}
+  - name: a comma does not start a line
+    source: |
+      output: {
+          host: "a"
+          , port: 80
+      }
+    error: {code: RCL1101, at: "3:5"}
+  - name: a list in brackets keeps its commas
+    source: |
+      output: [
+          "a"
+          "b"
+      ]
+    error: {code: RCL1101, at: "3:5"}
+
+  # Errors of the reserved words
+  - name: when is no name of a value
+    source: |
+      output: when + 1
+    error: {code: RCL1101, at: "1:14"}
+  - name: when is no name of a type
+    source: |
+      param p: when
+    error: {code: RCL1101, at: "1:10"}
+  - name: when is no head of an invocation
+    source: |
+      when "x"
+    error: {code: RCL1101, at: "1:1"}
+  - name: a second when is no guard
+    source: |
+      deploy when when ready
+    error: {code: RCL1101, at: "1:13"}
+  - name: for is no name of a value
+    source: |
+      output: [for, 1]
+    error: {code: RCL1101, at: "1:10"}
+  - name: each is no name of a value
+    source: |
+      output: each
+    error: {code: RCL1101, at: "1:13"}
+  - name: collect without a block is no value
+    source: |
+      values:
+          hosts: collect
+          other: 1
+    error: {code: RCL1002, at: "2:19"}
+  - name: collect takes no colon
+    source: |
+      values:
+          hosts: collect:
+              each: host in hosts
+              item: host
+    error: {code: RCL1101, at: "2:20"}
+  - name: a parameter cannot have the name when
+    source: |
+      param when: string
+    error: {code: RCL1205, at: "1:7"}
+  - name: a value cannot have the name for
+    source: |
+      values:
+          for: [1, 2]
+    error: {code: RCL1205, at: "2:5"}
+  - name: a result cannot have the name each
+    source: |
+      exec "x" as each
+    error: {code: RCL1205, at: "1:13"}
+  - name: a type cannot have the name collect
+    source: |
+      type collect:
+          a: int
+    error: {code: RCL1205, at: "1:6"}
+  - name: an alias of an import cannot have the name when
+    source: |
+      import "lib/checks.rcl" as when
+    error: {code: RCL1205, at: "1:28"}
+
+  # Errors of lint directives
+  - name: no build directive before an output
+    source: |
+      @build(os): "linux"
+      output: x
+    error: {code: RCL1101, at: "2:1"}
+  - name: no directive before the output of an invocation
+    source: |
+      deploy "x":
+          @nolint(unused): "Reason"
+          output: x
+    error: {code: RCL1101, at: "2:5"}
+  - name: no build directive before an element
+    source: |
+      output:
+          @build(os): "linux"
+          - "a"
+    error: {code: RCL1101, at: "2:6"}
+  - name: no directive after a dash
+    source: |
+      output:
+          - @nolint(unused): "Reason"
+            host: "a"
+    error: {code: RCL1101, at: "2:7"}
+  - name: a directive of an element needs its element
+    source: |
+      output:
+          - "a"
+          @nolint(unused): "Reason"
+    error: {code: RCL1101, at: "4:1"}
+  - name: a lint directive at the end of a file needs its output
+    source: |
+      deploy "x"
+      @nolint(unused): "Reason"
+    error: {code: RCL1101, at: "3:1"}
+  - name: a lint directive at the end of a case needs its output
+    source: |
+      match kind:
+          "a":
+              deploy "x"
+              @nolint(unused): "Reason"
+          else:
+              deploy "y"
+    error: {code: RCL1101, at: "5:5"}
+  - name: no directive before a field
+    source: |
+      values:
+          web:
+              @nolint(unused): "Reason"
+              host: "a"
+    error: {code: RCL1101, at: "4:9"}

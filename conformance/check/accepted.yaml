@@ -84,14 +84,14 @@ cases:
       values:
           a: false and 1 / 0 == 0
     ok: true
-  - name: construction with a default
+  - name: a typed block with a default
     source: |
       type Server:
           name: string
           port: int = 22
 
       values:
-          a: new Server:
+          a: Server:
               name: "x"
           b: json(a)
     ok: true

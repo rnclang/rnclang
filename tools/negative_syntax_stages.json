@@ -897,82 +897,156 @@
   "markers.yaml:a marker on a secret": {
     "stage": "grammar"
   },
-  "construction.yaml:a type without new opens no block": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a type without new after a dash opens no block": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a typed output without new opens no block": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a block of a construction needs the colon": {
-    "stage": "grammar"
-  },
-  "construction.yaml:the colon of a construction needs its fields": {
-    "stage": "grammar"
-  },
-  "construction.yaml:the fields on the line of a construction need commas": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a line of a construction cannot stand in a line of properties": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a line of a construction cannot stand in a line of fields": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a line of a construction cannot stand in a line of values": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a line of a construction cannot stand in a line of defaults": {
-    "stage": "grammar"
-  },
-  "construction.yaml:the fields of a typed element do not go on in the column of the first": {
-    "stage": "grammar"
-  },
-  "construction.yaml:no field read follows a construction": {
-    "stage": "grammar"
-  },
-  "construction.yaml:no index follows a construction": {
-    "stage": "grammar"
-  },
-  "construction.yaml:forward cannot stand on the line of a construction": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a shorthand field cannot stand on the line of a construction": {
-    "stage": "grammar"
-  },
-  "construction.yaml:new needs a type": {
-    "stage": "grammar"
-  },
-  "construction.yaml:new is no name of a value": {
-    "stage": "grammar"
-  },
-  "construction.yaml:new is no name in a test": {
-    "stage": "grammar"
-  },
-  "construction.yaml:new is no name of a type": {
-    "stage": "grammar"
-  },
-  "construction.yaml:new is no shorthand field": {
-    "stage": "grammar"
-  },
-  "construction.yaml:new is no head of an invocation": {
-    "stage": "grammar"
-  },
-  "construction.yaml:a result cannot have the name new": {
-    "stage": "postparse",
-    "deferred": "Reserved-name validation is not modeled yet."
-  },
-  "construction.yaml:a value cannot have the name new": {
-    "stage": "postparse",
-    "deferred": "Reserved-name validation is not modeled yet."
-  },
-  "construction.yaml:a parameter cannot have the name new": {
-    "stage": "postparse",
-    "deferred": "Reserved-name validation is not modeled yet."
-  },
   "map-reads.yaml:an index ends with its bracket before the next property": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a block below a type needs the colon": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a block below a type after a dash needs braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:the colon of a typed block needs its block": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no fields on the line of a typed block": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no fields with commas on the line of a typed block": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no typed block after a dash": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no typed list after a dash": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no typed block in a line of arguments": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no typed block in a line of values": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no typed block as args": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no field read follows typed braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no index follows typed braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no braces after the type of a test": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no braces after a call": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no forward between braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:the word new starts no typed record": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:the word new starts no typed block": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:fields on one line need a comma": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a value starts on the line of its key": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no block of elements between braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no block of fields between braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no block literal between braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a line that starts with an operator does not go on": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a stage of a pipeline does not start a line between braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a line that starts with else does not go on": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a comma does not start a line": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a list in brackets keeps its commas": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:when is no name of a value": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:when is no name of a type": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:when is no head of an invocation": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a second when is no guard": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:for is no name of a value": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:each is no name of a value": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:collect without a block is no value": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:collect takes no colon": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a parameter cannot have the name when": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "typed-records.yaml:a value cannot have the name for": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "typed-records.yaml:a result cannot have the name each": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "typed-records.yaml:a type cannot have the name collect": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "typed-records.yaml:an alias of an import cannot have the name when": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "typed-records.yaml:no build directive before an output": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no directive before the output of an invocation": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no build directive before an element": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no directive after a dash": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a directive of an element needs its element": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a lint directive at the end of a file needs its output": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a lint directive at the end of a case needs its output": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no directive before a field": {
     "stage": "grammar"
   }
 }

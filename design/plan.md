@@ -1033,7 +1033,7 @@ Repository: `rnclang/runcil`. Labels: `milestone-2`, `syntax`.
 
 Depends on: "Conformance harness: the stages syntax, check and evaluate"; "Port language.md: strings, block literals, conversion, templates, resources".
 
-Add block literals with margins and chomping, `$[…]`, types with arguments and `?`, `type` declarations with `embed`, `params` blocks, `primary`, lists and blocks of fields, typed construction, `collect`, `match` as a value, pipelines, calls with type arguments and named arguments, `template` with sections and `test`, `resources`, and `import`.
+Add block literals with margins and chomping, `$[…]`, types with arguments and `?`, `type` declarations with `embed`, `params` blocks, `primary`, lists and blocks of fields, typed records, `collect`, `match` as a value, pipelines, calls with type arguments and named arguments, `template` with sections and `test`, `resources`, and `import`.
 
 Acceptance criteria:
 
@@ -1095,7 +1095,7 @@ Repository: `rnclang/runcil`. Labels: `milestone-2`, `check`.
 
 Depends on: "Checker, part 3: presence, nullability and narrowing"; "Port the evaluate cases and contracts/functions.yaml"; "Split the value library into the crate rcl-value".
 
-Implement the nine steps of a call, overloads, pipelines, `match` and `collect` as values, typed construction with `forward`, and constant expressions. Add the crate `rcl-fold` (design/architecture.md, section 3.5). It evaluates a constant expression, as language.md defines one, with the functions of the crate `rcl-value` of the runtime repository, at the tag of the packs. The checker reports an evaluation error of a constant with its own code. It writes the value of every other constant into the plan as a literal, so that a program never evaluates the expression again. A switch for tests, the variable `RUNCIL_FOLD=off`, keeps the reports and leaves the expressions in the plan. `rcl-fold` handles constants and nothing else: `runcil` has no evaluator for other expressions.
+Implement the nine steps of a call, overloads, pipelines, `match` and `collect` as values, typed records with `forward`, and constant expressions. Add the crate `rcl-fold` (design/architecture.md, section 3.5). It evaluates a constant expression, as language.md defines one, with the functions of the crate `rcl-value` of the runtime repository, at the tag of the packs. The checker reports an evaluation error of a constant with its own code. It writes the value of every other constant into the plan as a literal, so that a program never evaluates the expression again. A switch for tests, the variable `RUNCIL_FOLD=off`, keeps the reports and leaves the expressions in the plan. `rcl-fold` handles constants and nothing else: `runcil` has no evaluator for other expressions.
 
 Acceptance criteria:
 

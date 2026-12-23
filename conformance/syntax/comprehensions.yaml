@@ -9,17 +9,6 @@ cases:
       output: join([a if b else  c for  b in flags],", ")
     formatted: |
       output: join([a if b else c for b in flags], ", ")
-  - name: for and when remain available as names
-    source: |
-      values:
-          for: [1,2]
-          when: true
-      output: [for, [x for x in for when when]]
-    formatted: |
-      values:
-          for: [1, 2]
-          when: true
-      output: [for, [x for x in for when when]]
   - name: the opening bracket selects a multiline comprehension
     source: |
       output: [

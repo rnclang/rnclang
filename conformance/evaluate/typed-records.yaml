@@ -1,0 +1,197 @@
+# Typed records (language.md, section 4.4): the typed record literal and the
+# typed block build the same values, with the defaults of their types.
+cases:
+  - name: the forms of a typed record build the same record
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      values:
+          block: Server:
+              host: "a"
+          braces: Server {host: "a"}
+          lines: Server {
+              host: "a"
+          }
+
+      output:
+          block: block
+          braces: braces
+          lines: lines
+          equal: block == braces and braces == lines
+    output:
+      block: {host: "a", port: 80}
+      braces: {host: "a", port: 80}
+      lines: {host: "a", port: 80}
+      equal: true
+  - name: a typed record without fields takes the defaults
+    source: |
+      type Limits:
+          max: int = 10
+          note?: string
+
+      output: Limits {}
+    output: {max: 10}
+  - name: typed elements of a list block
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      values:
+          servers:
+              - Server {host: "a", port: 1}
+              - Server {
+                  host: "b"
+              }
+
+      output: servers
+    output:
+      - {host: "a", port: 1}
+      - {host: "b", port: 80}
+  - name: a typed block of a list gives its elements their type
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      values:
+          servers: list[Server]:
+              - host: "a"
+              - host: "b"
+                port: 81
+
+      output: servers
+    output:
+      - {host: "a", port: 80}
+      - {host: "b", port: 81}
+  - name: a typed block of a map
+    source: |
+      param name = "extra"
+
+      values:
+          ports: map[int]:
+              http: 80
+              "$name": 1
+
+      output: ports
+    output: {$map: {extra: 1, http: 80}}
+  - name: braces over several lines with commas, comments and long values
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+          tags: list[string] = []
+
+      param secure = true
+
+      output: list[Server] = [
+          Server {
+              # The address.
+              host: "a" +
+                  ".example.com",
+              port: 443 if secure else
+                  80
+              tags: [
+                  "web",
+                  "public",
+              ]
+          },
+          Server {host: "b",
+              port: (8080
+                  + 1)},
+      ]
+    output:
+      - {host: "a.example.com", port: 443, tags: ["web", "public"]}
+      - {host: "b", port: 8081, tags: []}
+  - name: a record literal without a type over several lines
+    source: |
+      param name = "web"
+
+      output: {
+          name
+          port: 80
+          and: true
+      }
+    output: {name: "web", port: 80, and: true}
+  - name: typed records inside a line and in a comprehension
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      param names = ["a", "b"]
+
+      values:
+          pair: first: Server {host: "x"}, second: (Server {host: "y", port: 1}).port
+          all: [Server {host: name} for name in names]
+
+      output:
+          pair: pair
+          hosts: [server.host for server in all]
+          ports: [server.port for server in all]
+    output:
+      pair: {first: {host: "x", port: 80}, second: 1}
+      hosts: ["a", "b"]
+      ports: [80, 80]
+  - name: typed records in match and collect
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      param role = "db"
+      param names = ["a", "b"]
+
+      values:
+          one: match role
+              "db": Server {host: "db", port: 5432}
+              else: Server:
+                  host: "web"
+          all: collect
+              each: name in names
+              item: Server:
+                  host: name
+
+      output: list[Server] = concat([one], all)
+    output:
+      - {host: "db", port: 5432}
+      - {host: "a", port: 80}
+      - {host: "b", port: 80}
+  - name: a key with the name of a type is a field
+    source: |
+      type Server:
+          host: string
+
+      param Server = "web01"
+
+      values:
+          copy: Server
+          record: Server: 80
+          names:
+              - Server: "foo"
+          hosts:
+              - Server:
+                  host: "db"
+
+      output:
+          copy: copy
+          record: record
+          names: names
+          hosts: hosts
+    output:
+      copy: "web01"
+      record: {Server: 80}
+      names: [{Server: "foo"}]
+      hosts: [{Server: {host: "db"}}]
+  - name: the fields of a typed record are evaluated in the order of the source
+    source: |
+      type Pair:
+          first: int
+          second: int
+
+      param numbers = [1, 2]
+
+      output: Pair {second: numbers[7], first: numbers[5]}
+    error: {code: RCL4004, at: "7:30"}

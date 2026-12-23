@@ -4,7 +4,7 @@
    scanner makes and the rules that the productions do not express.
    tools/ebnf_check.py reads the two marked comments below. *)
 
-(* scanner: NL IN OUT DASH BLOCK BAREWHEN EOF NonNewline StringCharacter RawCharacter *)
+(* scanner: NL IN OUT DASH BLOCK EOF NonNewline StringCharacter RawCharacter *)
 
 (* roots: File CommandLine TemplateFile BlockMarker Comment Space Newline ID NUM DUR STR RAW *)
 
@@ -12,7 +12,7 @@
 (* Files *)
 
 File
-    = UnitDirective* Import* Decl* Item* Output? EOF
+    = UnitDirective* Import* Decl* Item* OwnOutput? EOF
 
 (* See language.md, section 13.2 for imports and section 39.7 for the
    default alias. *)
@@ -111,7 +111,8 @@ QName
     = ID ("." ID)*
 
 
-(* Values *)
+(* Values. An element of a list block is a value that is no typed block:
+   language.md, section 11.3. *)
 
 Values
     = "values" ":" Bindings
@@ -127,9 +128,12 @@ LineBinding
     = ID ":" Expr
 
 Value
+    = Element
+    | TypedBlock
+
+Element
     = Fields
     | Elements
-    | Construct
     | Collect
     | MatchValue
     | Expr NL
@@ -164,15 +168,17 @@ Key
     | RAW
 
 
-(* Lists as blocks, typed construction, collect and match: language.md,
-   sections 4.4, 8.9, 11.1, 11.5 and 11.6. The fields of a construction
-   stand in a block below its line or on its line, where a value stands. *)
+(* Lists as blocks, typed blocks, collect and match: language.md, sections
+   4.4, 8.9, 11.1, 11.5 and 11.6. A typed block is a type, a colon and the
+   block that the type describes: fields, or the elements of a list. It
+   stands where a value stands after a key, and not after a list dash. An
+   element takes lint directives: section 40.2. *)
 
 Elements
-    = NL IN (DASH Value)+ OUT
+    = NL IN (NoLint* DASH Element)+ OUT
 
-Construct
-    = "new" Type ":" (NL IN (Forward | Field)+ OUT | LineFields)
+TypedBlock
+    = Type ":" (NL IN (Forward | Field)+ OUT | Elements)
 
 Forward
     = "forward" QName (("only" | "except") "[" Names "]")? NL
@@ -266,7 +272,7 @@ Invoke
     = Header Tail
 
 Header
-    = Head (Expr Alias? HeaderGuard? | Alias HeaderGuard? | BAREWHEN Expr)?
+    = Head Expr? Alias? HeaderGuard?
 
 HeaderGuard
     = "when" Expr
@@ -487,13 +493,20 @@ ElseCase
     = "else" ":" CaseBody
 
 CaseBody
-    = NL IN (Item+ Output? | Output) OUT
+    = NL IN (Item+ OwnOutput? | OwnOutput) OUT
 
 Guard
     = "when" ":" Expr NL
 
 Title
     = "title" ":" Expr NL
+
+(* The output of a file and of a case takes lint directives: language.md,
+   section 40.2. The output of an invocation and of a group is a property
+   of its owner. *)
+
+OwnOutput
+    = NoLint* Output
 
 Output
     = "output" ":" TypedValue
@@ -556,14 +569,13 @@ Unary
 
 Postfix
     = Atom ("." ID | "[" Expr "]")*
-    | New
+    | TypedRecord
 
-(* A construction in an expression: language.md, section 4.4. A dot and a
-   bracket after the type belong to the type, and no access follows the
-   construction. *)
+(* A typed record literal: language.md, section 4.4. A dot and a bracket
+   before the brace belong to the type, and no access follows the braces. *)
 
-New
-    = "new" Type RecordLiteral?
+TypedRecord
+    = Type RecordLiteral
 
 Atom
     = Literal
@@ -572,6 +584,9 @@ Atom
     | "(" Expr ")"
     | "[" (ExprList | Comprehension)? "]"
     | RecordLiteral
+
+(* Between braces a line break ends a field: the scanner reads it as the
+   comma (language.md, section 33.14, rule 5). *)
 
 RecordLiteral
     = "{" (RecordEntry ("," RecordEntry)* ","?)? "}"
@@ -696,7 +711,7 @@ ArgKey
 VarWord
     = "true" | "false" | "null" | "as" | "not" | "and" | "or"
     | "if" | "else" | "is" | "has" | "in" | "missing" | "present"
-    | "match" | "new"
+    | "match" | "when" | "for" | "each" | "collect"
 
 RootWord
     = "import" | "primary" | "param" | "params" | "secret" | "session"

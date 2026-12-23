@@ -1,12 +1,12 @@
 # Keys of a map (language.md, section 11.2): a bare name is literal, while
-# interpolation computes a key. A typed construction (section 4.4) builds it.
+# interpolation computes a key. A typed block (section 4.4) builds it.
 cases:
   - name: key with an insertion
     source: |
       param stage: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               "stage_$stage": "1"
               "tier": "web"
 
@@ -18,7 +18,7 @@ cases:
       param variable: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               variable: "1"
 
       output: labels
@@ -30,7 +30,7 @@ cases:
 
       values:
           server: name: "web01"
-          labels: new map[string]:
+          labels: map[string]:
               "$(stage)_DIR": "/srv"
               "$(server.name)": "2"
 
@@ -42,7 +42,7 @@ cases:
       param name: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               name: "1"
               "$name": "2"
 
@@ -54,7 +54,7 @@ cases:
       param key: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               key: "literal"
               "$key": "computed"
               "app.name": "api"
@@ -68,7 +68,7 @@ cases:
       param role: string
 
       values:
-          groups: new map[map[string]]:
+          groups: map[map[string]]:
               group.role: "web"
 
       output: groups
@@ -80,7 +80,7 @@ cases:
       param role: string
 
       values:
-          groups: new map[map[string]]:
+          groups: map[map[string]]:
               "$group":
                   "$role": "web"
 
@@ -92,7 +92,7 @@ cases:
       param key: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               '$key': "literal"
               "$key": "computed"
 
@@ -102,7 +102,7 @@ cases:
   - name: doubled dollar spells a literal key
     source: |
       values:
-          labels: new map[string]:
+          labels: map[string]:
               "$$key": "literal"
       output: labels
     output: {$map: {'$key': "literal"}}
@@ -113,7 +113,7 @@ cases:
       param key: string
 
       values:
-          config: new Config:
+          config: Config:
               labels:
                   stage: "literal"
                   "$key": "computed"
@@ -127,7 +127,7 @@ cases:
       param second: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               "$first": "1"
               "$second": "2"
 
@@ -139,7 +139,7 @@ cases:
       param name: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               "a": "1"
               "$name": "2"
 
@@ -152,7 +152,7 @@ cases:
       param n: int
 
       values:
-          counts: new map[int]:
+          counts: map[int]:
               "$first": 1
               "a": 2
               "b": 10 / n

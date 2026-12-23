@@ -1,0 +1,315 @@
+# Typed records (language.md, section 4.4): the typed record literal, the
+# typed block, the types that each takes, and the positions of their errors.
+cases:
+  - name: the forms of a typed record
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      type Limits:
+          max: int = 10
+          note?: string
+
+      values:
+          a: Server:
+              host: "a"
+          b: Server {host: "b", port: 81}
+          c: Server {
+              host: "c"
+          }
+          d: Limits {}
+
+      output: list[Server] = [a, b, c]
+    ok: true
+  - name: a typed block of a list and of a map
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      param name = "extra"
+
+      values:
+          servers: list[Server]:
+              - host: "a"
+              - host: "b"
+                port: 81
+          ports: map[int]:
+              http: 80
+              "$name": 1
+          matrix: list[list[int]]:
+              - [1, 2]
+              -
+                  - 3
+
+      output: int = len(servers) + len(ports) + len(matrix)
+    ok: true
+  - name: a typed record literal in an expression
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      param host = "a"
+
+      values:
+          servers: [Server {host}, Server {host: "b", port: 81}]
+          first: (Server {host: "c"}).host
+
+      output: string = first if len(servers) == 2 else host
+    ok: true
+  - name: typed records in match and collect
+    source: |
+      type Server:
+          host: string
+
+      param role = "db"
+      param names = ["a", "b"]
+
+      values:
+          one: match role
+              "db": Server:
+                  host: "db"
+              else: Server {host: "web"}
+          all: collect
+              each: name in names
+              item: Server:
+                  host: name
+
+      output: list[Server] = concat([one], all)
+    ok: true
+  - name: a typed record of a generic type
+    source: |
+      type Page[T]:
+          items: list[T]
+          total: int
+
+      values:
+          block: Page[int]:
+              items: [1]
+              total: 1
+
+      output: Page[string] = Page[string] {items: ["a"], total: block.total}
+    ok: true
+  - name: a typed record is assigned by its structure
+    source: |
+      type Server:
+          host: string
+
+      type Named:
+          host: string
+          note?: string
+
+      output: Named = Server {host: "a"}
+    ok: true
+  - name: typed elements and plain elements of a typed list
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      values:
+          typed:
+              - Server {host: "a"}
+              - Server {
+                  host: "b"
+                  port: 81
+              }
+          plain: list[Server]:
+              - host: "c"
+
+      output: list[Server] = concat(typed, plain)
+    ok: true
+  - name: names that are no types
+    source: |
+      type Server:
+          host: string
+
+      param Server = "web01"
+
+      values:
+          copy: Server
+          record: Server: 80
+          names:
+              - Server: "foo"
+          hosts:
+              - Server:
+                  host: "db"
+
+      output: string = copy + names[0].Server + hosts[0].Server.host
+    ok: true
+  - name: a type gives a typed record with every expected type
+    source: |
+      type Server:
+          host: string
+
+      output: any = Server {host: "a"}
+    ok: true
+  - name: new, when, for, each and collect are names of fields
+    source: |
+      values:
+          record: {old: 1, new: 2, when: 3, for: 4, each: 5, collect: 6}
+
+      output: int = record.new + record.when + record.for + record.each + record.collect
+    ok: true
+  - name: new is the name of a value
+    source: |
+      values:
+          new: 1
+
+      output: int = new
+    ok: true
+
+  # Errors
+  - name: a typed record literal of a type that is no record
+    source: |
+      output: list[int] {first: 1}
+    error: {code: RCL2301, at: "1:9"}
+  - name: a typed record literal of a primitive type
+    source: |
+      output: string {}
+    error: {code: RCL2301, at: "1:9"}
+  - name: braces after a map type
+    source: |
+      output: map[int] {http: 80}
+    error: {code: RCL2301, at: "1:9"}
+  - name: a typed record literal of a nullable type
+    source: |
+      type Server:
+          host: string
+
+      output: Server? {host: "a"}
+    error: {code: RCL2301, at: "4:9"}
+  - name: a typed block of a type that takes no block
+    source: |
+      output: string:
+          first: 1
+    error: {code: RCL2301, at: "1:9"}
+  - name: fields below a list type
+    source: |
+      output: list[int]:
+          first: 1
+    error: {code: RCL2301, at: "1:9"}
+  - name: elements below a record type
+    source: |
+      type Server:
+          host: string
+
+      output: Server:
+          - host: "a"
+    error: {code: RCL2301, at: "4:9"}
+  - name: elements below a map type
+    source: |
+      output: map[int]:
+          - 1
+    error: {code: RCL2301, at: "1:9"}
+  - name: a type that is not declared
+    source: |
+      output: Servr {host: "a"}
+    error: {code: RCL2005, at: "1:9"}
+  - name: the name of a type alone is no value
+    source: |
+      type Server:
+          host: string
+
+      output: Server
+    error: {code: RCL2001, at: "4:9"}
+  - name: a required field is missing between braces
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      output: [Server {port: 81}]
+    error: {code: RCL2203, at: "5:10"}
+  - name: a required field is missing with empty braces
+    source: |
+      type Server:
+          host: string
+
+      output: Server {}
+    error: {code: RCL2203, at: "4:9"}
+  - name: a required field is missing in a typed block
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      output: Server:
+          port: 81
+    error: {code: RCL2203, at: "5:9"}
+  - name: a required field is missing in an element of a typed list
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      output: list[Server]:
+          - host: "a"
+          - port: 81
+    error: {code: RCL2203, at: "7:7"}
+  - name: an unknown field between braces
+    source: |
+      type Server:
+          host: string
+
+      output: Server {host: "a", prot: 1}
+    error: {code: RCL2002, at: "4:28"}
+  - name: an unknown field in a typed block
+    source: |
+      type Server:
+          host: string
+
+      output: Server:
+          host: "a"
+          prot: 1
+    error: {code: RCL2002, at: "6:5"}
+  - name: a field twice between braces
+    source: |
+      type Server:
+          host: string
+
+      output: Server {host: "a", host: "b"}
+    error: {code: RCL2204, at: "4:28"}
+  - name: a field of another type between braces
+    source: |
+      type Server:
+          host: string
+
+      output: Server {host: 1}
+    error: {code: RCL2301, at: "4:23"}
+  - name: an element of another type in a typed list
+    source: |
+      output: list[int]:
+          - 1
+          - "a"
+    error: {code: RCL2301, at: "3:7"}
+  - name: a typed record that does not fit its place
+    source: |
+      type Server:
+          host: string
+
+      type Port:
+          port: int
+
+      output: Port = Server {host: "a"}
+    error: {code: RCL2301, at: "7:16"}
+  - name: forward below a map type
+    source: |
+      type Base:
+          http: int
+
+      param base: Base
+
+      output: map[int]:
+          forward base
+    error: {code: RCL2301, at: "6:9"}
+  - name: a typed block of a nullable type
+    source: |
+      type Server:
+          host: string
+
+      output: Server?:
+          host: "a"
+    error: {code: RCL2301, at: "4:9"}
