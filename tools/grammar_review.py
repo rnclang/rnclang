@@ -995,9 +995,11 @@ FENCE = re.compile(r"^```rcl[ \t]*$")
 
 def fenced_sources(root):
     """Yield (label, kind, text, required) for the fenced rcl blocks of the
-    documents. A block need not be a whole file of this part."""
-    for top in ("spec", "std", "conformance"):
-        for path in sorted((root / top).rglob("*.md")):
+    documents. A block need not be a whole file of this part. The README
+    shows whole files, so each of its blocks has to parse."""
+    for top in ("README.md", "spec", "std", "conformance"):
+        place = root / top
+        for path in [place] if place.is_file() else sorted(place.rglob("*.md")):
             lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
             number = 0
             while number < len(lines):
@@ -1006,7 +1008,7 @@ def fenced_sources(root):
                     end = start
                     while end < len(lines) and not lines[end].startswith("```"):
                         end += 1
-                    yield f"{path.relative_to(root)}:{start}", "file", "".join(lines[start:end]), False
+                    yield f"{path.relative_to(root)}:{start}", "file", "".join(lines[start:end]), place.is_file()
                     number = end
                 number += 1
 
