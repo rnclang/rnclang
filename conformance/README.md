@@ -561,6 +561,29 @@ A rule with the level `off` reports nothing, and a rule that needs the
 check reports nothing when the check fails. `advice` lists the advice of
 every level.
 
+## Cases of the `convert` stage
+
+A case runs `convert` (tool.md, section "convert") in a
+new working directory with the files of the case, as
+`convert paths... -o out`.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files` | A mapping from paths relative to the working directory to their texts: playbooks, the files of roles, and inventories |
+| `paths` | The paths after the command name. Each names a file of `files`, a directory that holds some of them, or nothing that exists |
+| `status` | The exit status: 0, 1 or 2 |
+| `reported` | For the status 0 or 1, the places of the lines that report something not converted, each `file:line`, in any order. Empty for the status 0 |
+
+- With the status 0 or 1, every `.rcl` file below `out` passes
+  `check --os=linux` and is in its canonical text. Compare the places of
+  `reported`, with their number, and not the reasons. Lines that are notes
+  are not compared.
+- With the status 2, `out` holds no file.
+
+The files and the paths use `/` as a separator. No path in the case can
+leave the working directory.
+
 ## Which stages an implementation must pass
 
 | Implementation | Stages |
@@ -569,6 +592,7 @@ every level.
 | Checker | Syntax, Check |
 | Built-in test command | Test |
 | Built-in doc command | Doc |
+| Converter of Ansible input (`convert`) | Convert |
 | Linter | Syntax, Check, Lint |
 | Engine that reads source | All but Lint |
 | Engine that reads plans | Evaluate, Run, Tool, with plans from a conforming checker |

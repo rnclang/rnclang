@@ -12,7 +12,8 @@ For a run case it also checks the status, the keys of the entries of
 "inventory", and the "kernel" of a scripted machine. A check case with
 "profiles" has a target and no "profile", and only such a case has "os". For
 a tool case it checks the form of "argv", "argsFile",
-"inventory", "args" and "status". The files of std/ of a check or run case have paths of a
+"inventory", "args" and "status". For a convert case it checks the
+paths, the status and the places of "reported". The files of std/ of a check or run case have paths of a
 package below std/, and an error in one of them names it. In a run or evaluate
 case, a list that a scenario publishes as its output without a written type has
 elements with a common type, and in these cases and the check cases that are
@@ -78,6 +79,10 @@ STAGES = {
     "lint": {
         "case": {"name", "source", "files", "target", "contracts", "rules", "advice", "error"},
         "error": {"code", "at", "file"},
+    },
+    "convert": {
+        "case": {"name", "files", "paths", "status", "reported"},
+        "error": set(),
     },
 }
 POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
@@ -430,21 +435,56 @@ def check_tool(case):
     return errors
 
 
+def relative_path(name):
+    """Whether name is a path relative to the working directory of a case."""
+    return (isinstance(name, str) and name and "\\" not in name
+            and ":" not in name and "\0" not in name
+            and all(part not in ("", ".", "..") for part in name.split("/")))
+
+
+# A place of a line of the report of convert: a file of the case and a line.
+REPORTED = re.compile(r"^(.+):([1-9]\d*)$")
+
+
+def check_convert(case):
+    """Return the errors of the keys of a convert case."""
+    errors = []
+    files = case.get("files")
+    if not isinstance(files, dict) or not all(relative_path(k) and isinstance(v, str) for k, v in files.items()):
+        errors.append("files must map paths to texts")
+        files = {}
+    paths = case.get("paths")
+    if not isinstance(paths, list) or not paths or not all(relative_path(p) for p in paths):
+        errors.append("paths must list one or more paths")
+    status = case.get("status")
+    if type(status) is not int or status not in (0, 1, 2):
+        errors.append("status must be one of (0, 1, 2)")
+    reported = case.get("reported")
+    if status == 2:
+        if "reported" in case:
+            errors.append("a convert case with the status 2 has no reported")
+    elif not isinstance(reported, list):
+        errors.append("reported must be a list")
+    else:
+        if (status == 0) != (not reported):
+            errors.append("reported is empty exactly when the status is 0")
+        for place in reported:
+            match = REPORTED.match(place) if isinstance(place, str) else None
+            if not match or match.group(1) not in files:
+                errors.append(f"the place {place!r} is not file:line of a file of the case")
+    return errors
+
+
 def check_project(case, stage):
     """Check the project inputs and the status shared by test and doc."""
     errors = []
 
-    def path(name):
-        return (isinstance(name, str) and name and "\\" not in name
-                and ":" not in name and "\0" not in name
-                and all(part not in ("", ".", "..") for part in name.split("/")))
-
     files = case.get("files")
-    if not isinstance(files, dict) or not all(path(k) and isinstance(v, str) for k, v in files.items()):
+    if not isinstance(files, dict) or not all(relative_path(k) and isinstance(v, str) for k, v in files.items()):
         errors.append("files must map project paths to texts")
         files = {}
     paths = case.get("paths")
-    if not isinstance(paths, list) or not all(p == "." or path(p) for p in paths):
+    if not isinstance(paths, list) or not all(p == "." or relative_path(p) for p in paths):
         errors.append("paths must list project paths")
     status = case.get("status")
     allowed = (0, 1, 2, 3) if stage == "test" else (0, 2, 3)
@@ -604,6 +644,8 @@ def check_case(stage, case, codes):
         errors.append("the name is missing")
     if stage == "tool":
         errors.extend(check_tool(case))
+    elif stage == "convert":
+        errors.extend(check_convert(case))
     elif stage == "doc":
         errors.extend(check_doc(case))
     elif stage == "test":

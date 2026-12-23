@@ -2536,6 +2536,33 @@ every level.
 """
 
 
+# The command convert is new in Runcil (spec/tool.md, section "convert").
+CONVERT_STAGE = """\
+## Cases of the `convert` stage
+
+A case runs `convert` ([tool.md](../spec/tool.md), section "convert") in a
+new working directory with the files of the case, as
+`convert paths... -o out`.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files` | A mapping from paths relative to the working directory to their texts: playbooks, the files of roles, and inventories |
+| `paths` | The paths after the command name. Each names a file of `files`, a directory that holds some of them, or nothing that exists |
+| `status` | The exit status: 0, 1 or 2 |
+| `reported` | For the status 0 or 1, the places of the lines that report something not converted, each `file:line`, in any order. Empty for the status 0 |
+
+- With the status 0 or 1, every `.rcl` file below `out` passes
+  `check --os=linux` and is in its canonical text. Compare the places of
+  `reported`, with their number, and not the reasons. Lines that are notes
+  are not compared.
+- With the status 2, `out` holds no file.
+
+The files and the paths use `/` as a separator. No path in the case can
+leave the working directory.
+"""
+
+
 DOC_STAGE = """\
 ## Cases of the `doc` stage
 
@@ -3019,7 +3046,7 @@ def edit_conformance_readme(text, read):
     # How a built program meets the harness (design/backends.md, section 4.1,
     # constraint B9).
     text = (text.rstrip("\n") + "\n\n" + WORLD_PROTOCOL + "\n" + TOOL_STAGE + "\n" + TEST_STAGE + "\n"
-            + DOC_STAGE + "\n" + LINT_STAGE)
+            + DOC_STAGE + "\n" + LINT_STAGE + "\n" + CONVERT_STAGE)
 
     stages = between(readme, "**Which stages an implementation must pass**\n", "## Versions")
     stages = rebase(stages, "spec/README.md", "spec/conformance/README.md")
@@ -3027,7 +3054,8 @@ def edit_conformance_readme(text, read):
                             "## Which stages an implementation must pass\n")
     stages = replace(stages, "| Checker | Syntax, Check |",
                      "| Checker | Syntax, Check |\n| Built-in test command | Test |\n"
-                     "| Built-in doc command | Doc |\n| Linter | Syntax, Check, Lint |")
+                     "| Built-in doc command | Doc |\n| Converter of Ansible input (`convert`) | Convert |\n"
+                     "| Linter | Syntax, Check, Lint |")
     # A tool need not report advice (design/spec-review.md, finding K9).
     stages = replace(stages, "| Engine that reads source | All |",
                      "| Engine that reads source | All but Lint |")
