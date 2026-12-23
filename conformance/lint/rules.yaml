@@ -22,6 +22,54 @@ cases:
       missing-title: {}
     advice: []
 
+  - name: operations that are modules and can change a machine
+    source: |
+      import "std/apt"
+
+      package "nginx"
+      package.upgrade
+      service "nginx", state: "started"
+      service.restart "nginx"
+      user "deploy"
+      user.group "deploy"
+      file.line "/etc/hosts", line: "10.0.0.1 db"
+      file.block "/etc/hosts", content: "10.0.0.2 cache"
+      apt.repository "https://deb.example.com", suite: "stable"
+    rules:
+      missing-title: {}
+    advice:
+      - {rule: missing-title, at: "3:1"}
+      - {rule: missing-title, at: "4:1"}
+      - {rule: missing-title, at: "5:1"}
+      - {rule: missing-title, at: "6:1"}
+      - {rule: missing-title, at: "7:1"}
+      - {rule: missing-title, at: "8:1"}
+      - {rule: missing-title, at: "9:1"}
+      - {rule: missing-title, at: "10:1"}
+      - {rule: missing-title, at: "11:1"}
+  - name: operations that are modules, with a title or without a change
+    source: |
+      facts as system
+      facts.user as me
+      package "nginx", title: "Install the web server"
+      message "done"
+    rules:
+      missing-title: {}
+    advice: []
+  - name: the invocation of a module is not the invocation of an operation
+    files:
+      main.rcl: |
+        import "./install.rcl" as install
+
+        install "nginx"
+      install.rcl: |
+        primary param name: string
+
+        package name, title: "Install the package"
+    rules:
+      missing-title: {}
+    advice: []
+
   - name: exec that runs a shell with -c
     source: |
       exec ["sh", "-c", "make && make install"]
@@ -240,6 +288,15 @@ cases:
     rules:
       short-form: {}
     advice: []
+  - name: three steps in a row of an operation that is a module
+    source: |
+      package "nginx", state: "latest"
+      package "redis", state: "latest"
+      package "git", state: "latest"
+    rules:
+      short-form: {}
+    advice:
+      - {rule: short-form, at: "1:25"}
   # S7 (language.md, section 39.6). The contract of the case marks an
   # argument as the prelude marks names of package.
   - name: a list with one element where one item is enough
