@@ -281,7 +281,7 @@ The operations of `host` give the same results on every session type. operations
 
 ## 5.1. exec
 
-- The elements of `cmd` reach the program exactly as they are. No shell on the way changes a character of them.
+- The elements of `cmd` reach the program exactly as they are. No shell on the way changes a character of them. The table below has an exception for the first one.
 - The program is searched as operations.md, section 3.1, says, with the `PATH` that the process gets on its machine.
 - The process gets the environment that the machine gives a command of the user without a terminal, with the entries of `env` added. Under `sudo` it is the environment that `sudo` gives.
 - The working directory is `workdir`. Without it, it is the home directory of the user of the session. A relative `workdir` is relative to that directory. Under `sudo`, the user of the session is the user of `via`.
@@ -302,7 +302,7 @@ The operations of `host` give the same results on every session type. operations
 - `local` starts a process without a shell, so nothing keeps it from passing every name, and some programs read names such as `npm_config_//registry.npmjs.org/:_authToken`. That is why it takes more names than `ssh` and `sudo`.
 - With another name in `env`, the operation fails on `ssh` and `sudo` with `RCL5006` before the process starts, and the message names the variable. A shell can keep these names for itself: `_`, `BASHOPTS`, `BASHPID`, `BASH_ARGV0`, `DIRSTACK`, `EPOCHREALTIME`, `EUID`, `FUNCNAME`, `GROUPS`, `HISTCMD`, `LINENO`, `OPTIND`, `PIPESTATUS`, `PPID`, `RANDOM`, `SECONDS`, `SHELLOPTS`, `SRANDOM` and `UID`. The program `env` can set every name, but it takes the value on its command line, which other users of the machine can read. An author who accepts that for a value writes it there: `exec ["env", "A.B=1", "program"]`.
 - Another file is `RCL5103` on `ssh` and `sudo`, before anything of it runs. A shell would take it for a script and run its lines, also those of a damaged binary. The author names the interpreter instead, as in `exec ["sh", "script"]` and `exec ["java", "-jar", "app.jar"]`, or uses `sh`, and the message says so.
-- A file that starts like a binary of the system and is none that it can start, such as one for another processor, is `RCL5103` on `local`. On `ssh` and `sudo` it can also be the exit code with which the shell gave up (`RCL5101`).
+- A file that starts like a binary of the system and is none that it can start, such as one for another processor, is `RCL5103` on `local`. On `ssh` and `sudo` the shell can have tried it. Then the exit code of the shell counts like that of a program: `RCL5101`, unless `okCodes` accepts it.
 
 The shell of `sh` is a program of the machine of the session.
 

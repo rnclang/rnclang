@@ -2093,8 +2093,9 @@ def edit_operations(text, read):
                      "same name with its profile when it opens ([sessions.md](sessions.md), section 4.2) |")
     # What exec can rely on behind a shell (rnclang/rnclang#362).
     text = replace(text, "So is a working directory that does not exist or is not a directory.",
-                   "So is a working directory that does not exist or is not a directory. A script without "
-                   "a line `#!` cannot be started: no shell runs it in the place of the system.")
+                   "So is a working directory that does not exist or is not a directory. A file that the "
+                   "system refuses, such as a script without a line `#!`, cannot be started: no shell runs it "
+                   "in the place of the system.")
     text = replace(text, "A name is not empty and contains no `=` (`GDX4005`).",
                    "A name is not empty and contains no `=` (`GDX4005`). A machine behind a shell takes "
                    "fewer names ([sessions.md](sessions.md), section 5.1).")
@@ -4040,7 +4041,7 @@ EXEC_BEHIND_A_SHELL = """\
 - `local` starts a process without a shell, so nothing keeps it from passing every name, and some programs read names such as `npm_config_//registry.npmjs.org/:_authToken`. That is why it takes more names than `ssh` and `sudo`.
 - With another name in `env`, the operation fails on `ssh` and `sudo` with `GDX5006` before the process starts, and the message names the variable. A shell can keep these names for itself: `_`, `BASHOPTS`, `BASHPID`, `BASH_ARGV0`, `DIRSTACK`, `EPOCHREALTIME`, `EUID`, `FUNCNAME`, `GROUPS`, `HISTCMD`, `LINENO`, `OPTIND`, `PIPESTATUS`, `PPID`, `RANDOM`, `SECONDS`, `SHELLOPTS`, `SRANDOM` and `UID`. The program `env` can set every name, but it takes the value on its command line, which other users of the machine can read. An author who accepts that for a value writes it there: `exec ["env", "A.B=1", "program"]`.
 - Another file is `GDX5103` on `ssh` and `sudo`, before anything of it runs. A shell would take it for a script and run its lines, also those of a damaged binary. The author names the interpreter instead, as in `exec ["sh", "script"]` and `exec ["java", "-jar", "app.jar"]`, or uses `sh`, and the message says so.
-- A file that starts like a binary of the system and is none that it can start, such as one for another processor, is `GDX5103` on `local`. On `ssh` and `sudo` it can also be the exit code with which the shell gave up (`GDX5101`).
+- A file that starts like a binary of the system and is none that it can start, such as one for another processor, is `GDX5103` on `local`. On `ssh` and `sudo` the shell can have tried it. Then the exit code of the shell counts like that of a program: `GDX5101`, unless `okCodes` accepts it.
 
 """
 
@@ -4252,6 +4253,9 @@ def edit_sessions(text, read):
     text = replace(text, between(text, "A run case scripts machines by name.", "The script stands for the session type."),
                    SESSION_CASES + "\n")
     # What exec can rely on behind a shell (rnclang/rnclang#362).
+    text = replace(text, "No shell on the way changes a character of them.",
+                   "No shell on the way changes a character of them. The table below has an exception for "
+                   "the first one.")
     text = replace(text, "The shell of `sh` is a program of the machine of the session.\n",
                    EXEC_BEHIND_A_SHELL + "The shell of `sh` is a program of the machine of the session.\n")
     return text

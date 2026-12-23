@@ -129,7 +129,7 @@ The program is found as follows:
 - If the first element contains `/`, it is a path. A relative path is relative to the working directory of the process.
 - Otherwise it is searched in the directories of `PATH`, in their order. `PATH` is that of the environment that the process gets, after `env` was applied. An entry that is empty or not an absolute path is skipped. The first directory that holds a regular file with this name that the engine may execute gives the program.
 
-No program found is the failure `RCL5102`. A program that was found and cannot be started is `RCL5103`. So is a working directory that does not exist or is not a directory. A script without a line `#!` cannot be started: no shell runs it in the place of the system.
+No program found is the failure `RCL5102`. A program that was found and cannot be started is `RCL5103`. So is a working directory that does not exist or is not a directory. A file that the system refuses, such as a script without a line `#!`, cannot be started: no shell runs it in the place of the system.
 
 > Several runtimes search `PATH` of their own environment and not that of the new process. An implementation does the search itself where needed.
 
