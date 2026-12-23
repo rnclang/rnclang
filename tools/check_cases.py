@@ -28,6 +28,9 @@ it (case_outputs.py). The values of "args", "output",
 bytes value is {$bytes: ...} with canonical base64 (conformance/README.md,
 section "Files"). An argument whose type is a map is {$map: ...}: the types are
 those of the parameters in the sources and of the contracts.
+A source that the syntax stage accepts parses, and it declares no name that is
+RCL1205 (spec/language.md, section 33.15). The examples of the documents and
+the modules of std/ declare no such name either.
 
 No example of spec/ or design/ and no case may declare a parameter whose
 option is an option of a program (spec/tool.md), but in a case that expects
@@ -46,7 +49,7 @@ from pathlib import Path
 from case_outputs import (Scope, load_arguments, load_contracts, nullable_read_errors, output_list_errors,
                           strip_nullable)
 from check_yaml import load
-from grammar_review import ScanError, scan, scan_template
+from grammar_review import RESERVED, Chart, Grammar, ScanError, case_sources, scan, scan_template, tree_nodes
 
 # The keys of a case and of its error, by stage; conformance/README.md.
 STAGES = {
@@ -939,10 +942,10 @@ def reserved_in(source, reserved):
             yield number, name, option_of(name)
 
 
-def examples(root):
+def examples(root, tops=EXAMPLES):
     """Yield (path, first line, source) for the .rcl files and the fenced rcl
     blocks of the documents."""
-    for top in EXAMPLES:
+    for top in tops:
         for path in sorted((root / top).rglob("*.rcl")):
             yield path.relative_to(root), 1, path.read_text(encoding="utf-8")
         for path in sorted((root / top).rglob("*.md")):
@@ -976,6 +979,64 @@ def reserved_option_errors(root):
     return errors
 
 
+# The productions of spec/grammar.ebnf that declare names. The names are the
+# identifiers that stand in the production itself, not in a part of it.
+DECLARING = {"Import", "Param", "ParamEntry", "TemplateParam", "Secret", "Session", "SessionEntry",
+             "Record", "Formals", "Binding", "LineBinding", "Iteration", "Comprehension", "Asset",
+             "Template", "Section", "Alias", "Handler"}
+
+
+def identifiers(chart, name, first, last):
+    """Yield the tokens of the identifiers that a production reads itself, in
+    a group of its own such as ("," ID)?, or in a list Names."""
+    for rule in chart.grammar.by_lhs[name]:
+        if not chart.count_seq(rule, 0, first, last):
+            continue
+        for symbol, start, end in chart.readings(rule, 0, first, last, limit=1)[0]:
+            if symbol == ("kind", "ID"):
+                yield chart.tokens[start]
+            elif isinstance(symbol, str) and (symbol == "Names" or symbol not in chart.grammar.definitions):
+                yield from identifiers(chart, symbol, start, end)
+        return
+
+
+def name_errors(grammar, source, whole):
+    """Return the errors (line, text) of the names that a source declares: a
+    word of VarWord and a reserved word of section 3.3 are RCL1205
+    (spec/language.md, section 33.15). A source that reads such a name does
+    not parse, so the declarations before the place where it fails count too.
+    A source that does not parse is an error if it is a whole file."""
+    # The word embed is reserved only at the start of a statement.
+    words = grammar.words(grammar.definitions["VarWord"]) | (RESERVED - {"embed"})
+    try:
+        chart = Chart(grammar, scan(source)[0], "File")
+    except ScanError as error:
+        return [(1, f"no parse: {error}")] if whole else []
+    if chart.accepted:
+        spans = tree_nodes(chart, DECLARING)
+    else:
+        spans = [(name, first, last) for (name, first), ends in chart.ends.items() if name in DECLARING
+                 for last in ends]
+    found = sorted({(token.line, token.column, token.text) for span in spans
+                    for token in identifiers(chart, *span) if token.text in words})
+    errors = [(line, f"{text} is no name that a source can declare (RCL1205)") for line, _, text in found]
+    if whole and not chart.accepted and not errors:
+        token = chart.tokens[min(chart.furthest, len(chart.tokens) - 1)]
+        errors.append((token.line, f"no parse, at {token.text or token.kind}"))
+    return errors
+
+
+def declared_name_errors(root):
+    grammar = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
+    errors = []
+    for path, first, source in examples(root, [*EXAMPLES, "std", "conformance"]):
+        errors.extend(f"{path}:{first + line - 1}: {error}" for line, error in name_errors(grammar, source, False))
+    for label, kind, source, required in case_sources(root, STAGES):
+        if kind == "file":
+            errors.extend(f"{label}: line {line}: {error}" for line, error in name_errors(grammar, source, required))
+    return errors
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     registry = load(root / "spec" / "diagnostics.yaml")[0]
@@ -998,6 +1059,7 @@ def main():
             relative = path.relative_to(root)
             errors.extend(f"{relative}: {error}" for error in check_file(path, directory.name, codes))
     errors.extend(reserved_option_errors(root))
+    errors.extend(declared_name_errors(root))
     for error in errors:
         print(error)
     print(f"{count} files checked, {len(errors)} errors", file=sys.stderr)

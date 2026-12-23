@@ -5,12 +5,12 @@
 cases:
   - name: probe and exec.read are performed and sh is left out
     source: |
-      probe "test -d /opt/app" as present
+      probe "test -d /opt/app" as installed
       exec.read "git rev-parse HEAD" as rev
 
       sh "make && make install"
 
-      output: list[any] = [present.ok, rev.text]
+      output: list[any] = [installed.ok, rev.text]
     dryRun: true
     world:
       - machine: local

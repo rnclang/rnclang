@@ -160,6 +160,11 @@ python3 tools/port.py --godexer ../godexer --check
   No `rcl` example of `spec/` or `design/` and no case declares a parameter
   whose option is an option of a program (`spec/tool.md`), such as `limit`
   or `version`, but a case that expects `RCL2210`.
+  Every source of a case that has no error of the syntax has a parse by
+  `spec/grammar.ebnf`. No such source, no `rcl` example of a document and no
+  module of `std/` declares a name that is a word of `VarWord` or a reserved
+  word, such as `exec "true" as present` (`RCL1205`, `spec/language.md`,
+  section 33.15).
 - `check_contracts.py`: every contract file and every profile validates
   against its JSON Schema, and names only arguments, interfaces, session
   types and operations that exist. A session type names the profile of its
