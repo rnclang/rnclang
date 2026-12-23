@@ -473,7 +473,7 @@ A run reports events to a sink. There are two.
 
 **Text, for a person**, on standard error. This is the default.
 
-- One line for each step that has a title, when it ends: its status (`ok`, `changed`, `skipped`, `failed`), the title, and the duration if it is above one second.
+- One line for each step that has a title, when it ends: its status (`ok`, `changed`, `changed?`, `skipped`, `failed`), the title, and the duration if it is above one second. `changed?` stands for a success whose `changed` is null, as after most processes: nobody knows whether it changed something. `runcil history` writes the same word.
 - A step whose guard is false prints no line. The title is evaluated after the guard, as `language.md` says, and it can need values that exist only when the guard is true. The last line counts the step as skipped. With `--verbose` it prints `skipped`, the name of the operation and the position.
 - A group prints its title, and its steps are indented under it.
 - On a terminal, the step that is running is shown with its elapsed time, and the line is rewritten when it ends. Without a terminal, only finished lines are written.
@@ -483,13 +483,13 @@ A run reports events to a sink. There are two.
 - Without a terminal, a step that runs for more than a minute prints one line each minute: the machine, the step, the time so far. A log then shows a step that hangs.
 - After a failure, the handlers that were notified and did not run are listed as pending, each with its machine (`execution.md`). A second run does not notify them again; `--run-handlers` performs every handler.
 - A run over the hosts of an inventory ends with the hosts by outcome: changed, unchanged, failed, not reached, not started. For the hosts that failed or did not start it prints the value for `--limit`.
-- The last line counts the steps by status and gives the duration.
+- The last line counts the steps by status and gives the duration. As in the record of the run, a step with `changed?` counts as changed: a run that wrongly says "0 changed" does more harm than one that names a change too many.
 - Color only on a terminal, and never when `NO_COLOR` is set to a value that is not empty.
 - `--verbose` also shows the output of processes while they run.
 
 **JSON lines**, with `--events json`: the event stream of `events.md`. A program that embeds a built scenario reads this stream and draws its own progress.
 
-The output of the scenario goes to standard output, as JSON, and nothing else of a run does. A host program reads the versions and states that a scenario collected from there. `--help` and `--version` print to standard output, end with the status 0 and run nothing. An option that the program does not know is an error of the command line: standard error, and the status 2.
+The output of the scenario goes to standard output, as JSON, and nothing else of a run does. A host program reads the versions and states that a scenario collected from there. `--help` and `--version` print to standard output, end with the status 0 and run nothing. The program writes the output before the event `end` reaches the sinks, so that an output that is lost is in the exit status of the record and before the last event of the stream. An option that the program does not know is an error of the command line: standard error, and the status 2.
 
 Both sinks are part of every built program. A program has the same options as `runcil run`.
 
