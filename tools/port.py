@@ -2647,6 +2647,17 @@ A run over an inventory through the wrapper ([inventory.md](inventory.md), secti
 
 """
 
+PATH_FIELD = """\
+| `path` | The groups, module invocations and hooks around the step, from the outermost to the innermost. See below. Absent if there are none, and in an event without `at` |
+
+An entry of `path` is an object with `at`: the position of the head of the group or of the module invocation, and for a hook that of the step that the hook belongs to. If that step is an iteration, the entry also has its `index` and `key`, as in section 3.
+
+- An event of a step has as many entries as its `depth` says. In a run over an inventory through the wrapper (inventory.md, section 5), the entries of the wrapper come first, and `depth` does not count them. So the steps of two hosts can be told apart.
+- `path`, `at`, `index` and `key` together name the frame of a step. Two events of steps belong to the same execution of the same step if these four are equal, and to different ones otherwise. So a reader can pair the events of steps that run at the same time.
+- The `path` of an event `opening` is that of the step that needs the session. The `path` of an event `handler` is that of the steps of the scope that declares the handler.
+"""
+
+
 EVENTS_EXAMPLE = """\
 ## 9. Example
 
@@ -2663,9 +2674,9 @@ A run with `--events json` and `--verbose` reports these events:
 
 ```json
 {"version":1,"event":"started","time":"2026-12-19T11:28:58.304532Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"title":"Prepare the server","attempt":1}
-{"version":1,"event":"started","time":"2026-12-19T11:28:58.304769Z","at":"site.gdx:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","args":{"cmd":["make","install"],"okCodes":[0],"readOnly":false}}
-{"version":1,"event":"output","time":"2026-12-19T11:28:58.309458Z","at":"site.gdx:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","stream":"stdout","text":"install -m 0755 app /usr/local/bin\\n"}
-{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311137Z","at":"site.gdx:3:9","depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null,"stdout":"install -m 0755 app /usr/local/bin\\n","stderr":"","exitCode":0,"text":"install -m 0755 app /usr/local/bin"}}
+{"version":1,"event":"started","time":"2026-12-19T11:28:58.304769Z","at":"site.gdx:3:9","path":[{"at":"site.gdx:1:1"}],"depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","args":{"cmd":["make","install"],"okCodes":[0],"readOnly":false}}
+{"version":1,"event":"output","time":"2026-12-19T11:28:58.309458Z","at":"site.gdx:3:9","path":[{"at":"site.gdx:1:1"}],"depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","stream":"stdout","text":"install -m 0755 app /usr/local/bin\\n"}
+{"version":1,"event":"finished","time":"2026-12-19T11:28:58.311137Z","at":"site.gdx:3:9","path":[{"at":"site.gdx:1:1"}],"depth":1,"operation":"exec","title":"Installing the application","attempt":1,"machine":"local","result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null,"stdout":"install -m 0755 app /usr/local/bin\\n","stderr":"","exitCode":0,"text":"install -m 0755 app /usr/local/bin"}}
 {"version":1,"event":"finished","time":"2026-12-19T11:28:58.311170Z","at":"site.gdx:1:1","depth":0,"operation":"group","group":true,"title":"Prepare the server","attempt":1,"result":{"status":"success","outcome":"completed","succeeded":true,"failed":false,"skipped":false,"changed":null,"attempts":1,"duration":{"$duration":"6ms"},"error":null}}
 {"version":1,"event":"end","time":"2026-12-19T11:28:58.311202Z","status":"success","duration":"7ms"}
 ```
@@ -2701,6 +2712,8 @@ def edit_events(text, read):
         "A run reports events. [events.md](events.md) gives them a format: JSON, one object for "
         "each event. These requirements hold for every report of events:",
         "A run reports events. These requirements hold for every report of events:")
+    requirements = replace(requirements, "names its position in the source.",
+                           "names its position in the source and the steps around it.")
     requirements = replace(requirements, "An operation that is marked as sensitive reports no pieces.",
                            "A result field that is not public is reported in no piece.")
     requirements = cut(requirements, "- In a resumed run,", "\n")
@@ -2719,7 +2732,9 @@ def edit_events(text, read):
                    "`\"started\"`, `\"waiting\"`, `\"output\"`, `\"finished\"`, `\"opening\"`, `\"closed\"`, "
                    "`\"handler\"`, `\"warning\"`, `\"host\"` or `\"end\"`")
     # A warning belongs to no step (rnclang/rnclang#206).
-    text = replace(text, "Absent in `closed` and `end` |", "Absent in `closed`, `warning`, `host` and `end` |")
+    # The steps around a step name its frame (rnclang/rnclang#328).
+    text = replace(text, "Absent in `closed` and `end` |\n",
+                   "Absent in `closed`, `warning`, `host` and `end` |\n" + PATH_FIELD)
 
     # 3. A step has a title, and a group always has one (language.md,
     # sections 12.8 and 15.1).

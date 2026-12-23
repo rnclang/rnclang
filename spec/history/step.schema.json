@@ -3,6 +3,28 @@
   "$id": "https://github.com/rnclang/rnclang/spec/history/step.schema.json",
   "title": "A line of the record for a step that failed or changed something",
   "description": "Written when such a step ends. tool.md, section \"The record of a run\", defines the fields; most of them are those of a step in events.md, section 3.",
+  "$defs": {
+    "key": {
+      "description": "The key of an iteration over a map. It is redacted if the collection is not public.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "$redacted"
+          ],
+          "properties": {
+            "$redacted": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
   "type": "object",
   "required": [
     "record",
@@ -27,6 +49,31 @@
       "type": "string",
       "pattern": "^.+:[1-9][0-9]*:[1-9][0-9]*$"
     },
+    "path": {
+      "description": "The groups, module invocations and hooks around the step, from the outermost to the innermost (events.md, section 2). Absent if there are none.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "description": "A position as file:line:column.",
+            "type": "string",
+            "pattern": "^.+:[1-9][0-9]*:[1-9][0-9]*$"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "key": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      }
+    },
     "depth": {
       "type": "integer",
       "minimum": 0
@@ -50,24 +97,7 @@
       "minimum": 0
     },
     "key": {
-      "description": "The key of an iteration over a map. It is redacted if the collection is not public.",
-      "oneOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "object",
-          "required": [
-            "$redacted"
-          ],
-          "properties": {
-            "$redacted": {
-              "const": true
-            }
-          },
-          "additionalProperties": false
-        }
-      ]
+      "$ref": "#/$defs/key"
     },
     "machine": {
       "description": "The machine, as in events.",
