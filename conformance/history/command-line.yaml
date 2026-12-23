@@ -47,6 +47,7 @@ cases:
     argv: ["run-tue"]
     status: 0
     runs: [run-tue]
+    shows: [patch, security, reboot]
   - name: id of a run
     files:
       records/20261222T080000Z-run-tue.jsonl: |

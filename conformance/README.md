@@ -551,12 +551,15 @@ line without `--history` reads the directory `records`.
 | `argv` | The arguments after the command name, a list of strings |
 | `status` | The exit status: 0 or 2 |
 | `runs` | For the status 0, the ids of the runs that the command shows, in their order |
+| `shows` | Optional, for the status 0: other texts that the command shows, such as the tags of a selection |
 
 - With the status 0, standard output names the ids of `runs` in this order
-  and the id of no other record of `files`. The layout is the choice of the
-  tool, so compare nothing else.
-- The id of a run stands only in its record and in the name of that file, so
-  a harness can search the output for it.
+  and the id of no other record of `files`. It also has every text of
+  `shows`, at any place. The layout is the choice of the tool, so compare
+  nothing else.
+- The id of a run stands only in its record and in the name of that file, and
+  a text of `shows` stands once in the files of the case, so a harness can
+  search the output for it.
 
 The files use `/` as a separator. No path in the case can leave the working
 directory.
