@@ -2475,8 +2475,26 @@ A tag passes down to every step below its owner, at any depth, and never upward.
 So several tags of `--tags` select with OR, and `--skip-tags` wins over `--tags` and over `always`.
 
 - An operation that is a module (language.md, section 13.16) is one operation. It is selected as a whole by the tags of its invocation, and a directive inside its module plays no part.
-- A group, a `match` step and an invocation of a module hold steps. Such a step is entered if it holds a selected operation, at any depth: among its steps, in a case, or in the module. The steps of hooks and of handlers do not count.
+- A group, a `match` step and an invocation of a module hold steps. If such a step holds an operation, at any depth, the steps in it decide: it is entered if one of them is selected or entered, among its steps, in a case, or in the module.
+- A step of these three kinds that holds no operation is selected by its own tags, with the same three conditions, and a selected one is entered. So is every step that holds it. For an invocation of a module, the symbols of `@unit.tags` of the module belong to these tags, as they do for an operation in the module.
+- The steps of hooks and of handlers do not count. A group whose only operation stands in a hook holds none.
 - A run performs the selected operations and enters the entered steps. Every other step is left out.
+
+A module that only computes its output is a step without an operation:
+
+```rcl
+import "./release.rcl" as release
+
+release "3.1.4" as r
+
+@tags(web)
+message "install $(r.output)"
+
+@tags(never, wipe)
+exec "app wipe"
+```
+
+A run without options enters `release`, because no tag keeps it out. With `--tags web`, `release` is left out, because it does not have the tag, and the message cannot read it (section 11.5). `@tags(always)` before `release` keeps it in a run with `--tags`.
 
 In a run without `--tags` and `--skip-tags` of a program without a list with `never`, every step is selected, and nothing of this chapter applies.
 
@@ -2556,7 +2574,7 @@ service.restart "app" when restart
 With `--tags restart`, the last step reads `restart`, which reads `conf`. The step that binds `conf` is left out, so the program reports `RCL2012` at `restart` in the last line, names the position of the `file` step, and performs nothing. With `--tags config,restart` both steps run.
 
 - A program reports the error before its first step and ends with the status 2 (tool.md, section "Tags").
-- The check reports it for the selection of a run without options. Only a list with `never` leaves a step out there, so a step that reads the result of a step on request, from outside its gate, is an error of the source.
+- The check reports it for the selection of a run without options. Only lists with `never` leave a step out there: one before the step or around it, or those that leave out everything that the step holds. So a step that reads the result of a step on request, from outside its gate, is an error of the source.
 
 What no step of the run reads is left alone. A binding of `values`, a setting of a session, and the output of a group, of a case, of a module or of the scenario are not evaluated if they read a step that the run leaves out, directly or through one another. The result of the owner of such an output has no output, and the run of such a scenario writes none.
 
@@ -2570,6 +2588,8 @@ The rules of section 9 do not change with a selection: where a step runs, every 
 | The command line has `--tags` or `--skip-tags`, and the selection holds no operation | The program, before its first step | An error of the command line, the status 2 |
 | A step of the run reads a step that the run leaves out | The program, before its first step | `RCL2012`, the status 2 |
 | The same, for the selection of a run without options | The check | `RCL2012` |
+
+A selected step that holds no operation does not count here: a run with only such steps would perform nothing.
 
 Nothing runs after one of these errors: no step, no session and no record of a run.
 

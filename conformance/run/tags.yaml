@@ -733,6 +733,172 @@ cases:
       - operation: message
         args: {text: "cleanup"}
 
+  # Steps that hold no operation
+  - name: a step on request changes nothing for steps without an operation
+    files:
+      main.rcl: |
+        import "./release.rcl" as release
+
+        param family: string = "debian"
+
+        release "3.1.4" as r
+
+        group "Names" as names:
+            steps:
+                values:
+                    service: "web"
+            output: service
+
+            always:
+                message "the hook ran"
+
+        match family as tool:
+            "debian":
+                output: "apt"
+            else:
+                output: "dnf"
+
+        message "$(tool.output) $(r.output) $(names.output)"
+
+        @tags(never, wipe)
+        message "wipe"
+      release.rcl: |
+        primary param version: string
+
+        values:
+            parts: split(version, ".")
+
+        output: "app-$(parts[0])"
+    world: []
+    status: success
+    calls:
+      - module: release.rcl
+        args: {version: "3.1.4"}
+      - operation: message
+        args: {text: "the hook ran"}
+      - operation: message
+        args: {text: "apt app-3 web"}
+  - name: always keeps a module without an operation
+    files:
+      main.rcl: |
+        import "./release.rcl" as release
+
+        @tags(always)
+        release "3.1.4" as r
+
+        @tags(web)
+        message "install $(r.output)"
+
+        message "other"
+      release.rcl: |
+        primary param version: string
+
+        output: "app-$version"
+    options: ["--tags=web"]
+    world: []
+    status: success
+    calls:
+      - module: release.rcl
+        args: {version: "3.1.4"}
+      - operation: message
+        args: {text: "install app-3.1.4"}
+  - name: tags leaves out a group without an operation and without the tag
+    source: |
+      group "Names":
+          steps:
+              values:
+                  service: "web"
+
+          always:
+              message "the hook ran"
+
+      @tags(web)
+      message "web"
+    options: ["--tags=web"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "web"}
+  - name: skip-tags leaves out a group without an operation and with the tag
+    source: |
+      @tags(slow)
+      group "Slow":
+          steps:
+              values:
+                  service: "web"
+
+          always:
+              message "the slow hook ran"
+
+      group "Other":
+          steps:
+              values:
+                  service: "db"
+
+          always:
+              message "the other hook ran"
+
+      message "end"
+    options: ["--skip-tags=slow"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "the other hook ran"}
+      - operation: message
+        args: {text: "end"}
+  - name: a group is entered for a module without an operation and with the tag
+    files:
+      main.rcl: |
+        import "./release.rcl" as release
+
+        group "Names" as names:
+            steps:
+                @tags(web)
+                release "3.1.4" as r
+
+                message "other"
+            output: r.output
+
+        @tags(web)
+        message "install $(names.output)"
+      release.rcl: |
+        primary param version: string
+
+        output: "app-$version"
+    options: ["--tags=web"]
+    world: []
+    status: success
+    calls:
+      - module: release.rcl
+        args: {version: "3.1.4"}
+      - operation: message
+        args: {text: "install app-3.1.4"}
+  - name: the tags of a file select a module without an operation
+    files:
+      main.rcl: |
+        import "./release.rcl" as release
+
+        release "3.1.4" as r
+
+        @tags(web)
+        message "install $(r.output)"
+      release.rcl: |
+        @unit.tags(web)
+
+        primary param version: string
+
+        output: "app-$version"
+    options: ["--tags=web"]
+    world: []
+    status: success
+    calls:
+      - module: release.rcl
+        args: {version: "3.1.4"}
+      - operation: message
+        args: {text: "install app-3.1.4"}
+
   # What a run with a selection reads and leaves alone
   - name: a step of the run reads a step of the run
     source: |

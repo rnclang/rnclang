@@ -260,9 +260,10 @@ The selection chooses operations: an invocation of an operation is selected or i
 | Step | In a run with a selection |
 |---|---|
 | An invocation of an operation, also of an operation that is a module ([language.md](../spec/language.md), section 13.16) | Selected by the rule below, as a whole. The tags inside the module of such an operation play no part |
-| A group, a `match` step, an invocation of a module | Entered if it holds a selected operation, at any depth. Otherwise it is left out as a whole |
+| A group, a `match` step, an invocation of a module, with an operation in it at any depth | Entered if it holds a selected step. Otherwise it is left out as a whole |
+| The same without an operation in it, such as a module that only computes its output | Selected by the rule below, as an operation is. A selected one is entered |
 
-With `T` the tags of `--tags` and `S` those of `--skip-tags`, an operation is selected if all of this holds:
+With `T` the tags of `--tags` and `S` those of `--skip-tags`, an operation, or a step without an operation, is selected if all of this holds:
 
 1. None of its tags is in `S`.
 2. No gate around it is closed (section 4.4).
@@ -271,6 +272,8 @@ With `T` the tags of `--tags` and `S` those of `--skip-tags`, an operation is se
 An entered step works as in a run in everything that is its own: its guard, its title and its policies, `each` with `concurrency` and `maxFailures`, the subject of a `match` step, the arguments and the defaults of a module, its `values` and its sessions, its handlers, its output and its hooks. Only its steps are selected.
 
 A step that is left out is no part of the run. Nothing of it is evaluated, also not its guard. It opens no session, it notifies no handler, its hooks do not run, and it has no result and no event. It differs from a step with a false guard, which exists and has a skipped result, and from a step that `@build` removes, which is no part of the program.
+
+Why a step without an operation is selected by its own tags: no operation can decide for it. The first version of this rule left such a step out of every run with a selection, and one list with `never` is enough for a selection. So an unrelated step on request made the check refuse a scenario that reads the output of a module of `values`, and it stopped the hook of a group without an operation ([rnclang/runcil#503](https://github.com/rnclang/runcil/issues/503)). Now such a step behaves as if it held one operation without a tag of its own.
 
 Why operations and not steps from the top down: with a selection from the top, `--tags patch` would never reach a step with the tag `patch` in a group without it. The owner asked for tags that nested operations inherit, which is the other direction, and it is the rule of Ansible.
 
