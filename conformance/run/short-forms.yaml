@@ -1,4 +1,4 @@
-# The short forms S1, S3, S6, S7, S9 and S10 (language.md, chapter 39) run
+# The short forms S1, S2, S3, S6, S7, S9 and S10 (language.md, chapter 39) run
 # as their canonical forms: each source holds both forms, and both make the
 # same calls. The case of S7 uses the operation package (operations.md,
 # section 9.3).
@@ -45,6 +45,63 @@ cases:
       - {event: started, operation: exec}
       - {event: finished, operation: exec}
       - {event: finished, operation: group, title: "Deploying web"}
+
+  # S2: forward on the line of the head (section 18.5)
+  - name: forward on the line and in the block of an invocation
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param release: string
+        param timeout: duration = 2m
+        param owner: string = "ops"
+
+        values: forward: "web03"
+
+        deploy "web01":
+            forward params only [release, timeout]
+            keep: 1
+
+        deploy "web01", forward params only [release, timeout], keep: 1
+
+        deploy "web02":
+            when: release == "1.0"
+            forward args
+
+        deploy "web02" when release == "1.0", forward args
+
+        deploy forward:
+            forward params except [timeout, owner]
+
+        deploy forward, forward params except [timeout, owner]
+
+        match release:
+            "1.0": deploy "web04" forward params
+      deploy.rcl: |
+        primary param host: string
+        param release: string
+        param timeout: duration = 30s
+        param keep: int = 3
+
+        output: host
+    args: {release: "1.0"}
+    world: []
+    status: success
+    calls:
+      - module: deploy.rcl
+        args: {host: "web01", release: "1.0", timeout: {$duration: "2m"}, keep: 1}
+      - module: deploy.rcl
+        args: {host: "web01", release: "1.0", timeout: {$duration: "2m"}, keep: 1}
+      - module: deploy.rcl
+        args: {host: "web02", release: "1.0", timeout: {$duration: "30s"}, keep: 3}
+      - module: deploy.rcl
+        args: {host: "web02", release: "1.0", timeout: {$duration: "30s"}, keep: 3}
+      - module: deploy.rcl
+        args: {host: "web03", release: "1.0", timeout: {$duration: "30s"}, keep: 3}
+      - module: deploy.rcl
+        args: {host: "web03", release: "1.0", timeout: {$duration: "30s"}, keep: 3}
+      - module: deploy.rcl
+        args: {host: "web04", release: "1.0", timeout: {$duration: "2m"}, keep: 3}
 
   # S3: dotted keys. The key is the text "name", not the value of the variable
   # with that name (section 11.2).

@@ -626,6 +626,46 @@ cases:
       exec "/usr/local/bin/installer --prefix /opt/app" as install:
           when: ready
           workdir: "/var/lib/releases"
+  - name: a forward on the line stays there and counts as a property
+    source: |
+      deploy "web01",forward  params only [ release ] , host: server, port: 22
+    formatted: |
+      deploy "web01", forward params only [release], host: server, port: 22
+  - name: a forward and three properties become a block
+    source: |
+      deploy "web01", host: server, forward params only [release], port: 22, when: ready
+    formatted: |
+      deploy "web01":
+          host: server
+          forward params only [release]
+          port: 22
+          when: ready
+  - name: a filter over several lines makes the line a block
+    source: |
+      deploy "web01", forward params except [
+        timeout,  # The module has its own.
+        owner
+      ], host: server
+    formatted: |
+      deploy "web01":
+          forward params except [
+              timeout,    # The module has its own.
+              owner,
+          ]
+          host: server
+  - name: a line with a forward that is too long becomes a block
+    source: |
+      deploy "web01.example.com" as deployed, forward configuration.database only [address, port, user, name]
+    formatted: |
+      deploy "web01.example.com" as deployed:
+          forward configuration.database only [address, port, user, name]
+  - name: a forward in a block stays in the block
+    source: |
+      deploy:
+          forward params
+    formatted: |
+      deploy:
+          forward params
 
   # 9.3. Blocks of fields and values on a line
   - name: values with three entries keep their block
@@ -1165,6 +1205,52 @@ cases:
           - Server {
               host: "b"
           }
+  - name: a forward between typed braces becomes a line of the typed block
+    source: |
+      values:
+          web: Server {
+              forward source only [host, port],  # The public address.
+              tls: true
+          }
+          db: Server {
+              port: 5432, forward source
+          }
+          backup: Server {
+              forward source
+          }
+          admin: Server {
+              forward source except [
+                  owner
+              ]
+              port
+          }
+          test: Server {forward source, port: 8080}
+    formatted: |
+      values:
+          web: Server:
+              forward source only [host, port]    # The public address.
+              tls: true
+          db: Server:
+              port: 5432
+              forward source
+          backup: Server:
+              forward source
+          admin: Server:
+              forward source except [
+                  owner,
+              ]
+              port
+          test: Server {forward source, port: 8080}
+  - name: a forward between typed braces that stay
+    source: |
+      deploy "x", server: Server {
+          forward source, port: 80
+      }
+    formatted: |
+      deploy "x", server: Server {
+          forward source
+          port: 80
+      }
   - name: braces stay when a comment stands inside the value of a field
     source: |
       output: Server {

@@ -74,7 +74,7 @@ exec "systemctl daemon-reload", when: unit.changed
 ```
 
 - After a head, properties can follow on the same line. A comma before each property is optional; without it, a space separates the property from the token before it. Each property keeps its own colon. A colon after the head starts a block only when an indented line follows, so `exec "ls": readOnly: true` is an error. The line ends the step.
-- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (S3). A later part adds `sensitive`. `forward` stays in the block. Its value is an expression.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `output` without a type, or a dotted key (S3). Its value is an expression. A later part adds `sensitive`. `forward` can stand on the line too, with the same words as in a block and without a colon: `deploy "web01", forward params` ([#332](https://github.com/rnclang/rnclang/issues/332)). The word stays a name: only a name after it makes the directive, and `deploy forward: x` is the argument `forward`.
 - `output` with a type, `output: string = x`, is written in a block. On the line it is a syntax error (`RCL1101`), at the `=`.
 - A property whose value is a block (`policy`, `using`, `args`, `outputs`, a hook, a block literal) does not fit on the line. A step that has one is written as a block. The parts of a block can still be short themselves. An argument that is a map or a record, such as `env`, fits on the line with braces: `exec "make", env: {MODE: "test"}` ([language.md](../spec/language.md), section 11.2).
 - A block of fields under a key can stand on the line of the key, with the colon of the key and a comma between its entries: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. The comma is not optional there. One level only: a block of fields on a line cannot hold another one.
@@ -288,7 +288,7 @@ match machine.os.family:
 ```
 
 - A case whose body is one invocation can stand on the line of its patterns.
-- `forward` is written only in a block ([language.md](../spec/language.md), sections 18.5 and 39.3). A case whose invocation forwards the parameters keeps its block, so the short form needs no syntax for `forward` on the line of the head.
+- `forward` can stand on the line of the invocation ([language.md](../spec/language.md), sections 18.5 and 39.3), so a case whose invocation forwards the parameters can take the short form too: `"debian": debian forward params`.
 
 Formatter: keeps a case on the line of its patterns if written there and the whole line still fits in 100 columns. A block stays a block.
 

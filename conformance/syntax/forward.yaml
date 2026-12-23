@@ -1,6 +1,117 @@
-# A typed block admits one directive (language.md, section 18.7), and
-# forward is a line of a block only (sections 18.5 and 39.3).
+# The directive forward (language.md, section 18.5): a line of a typed block
+# and of the block of an invocation, a part of the line of an invocation
+# (section 39.3), and an entry between the braces of a typed record, whose
+# cases are in typed-records.yaml. Each typed record and each invocation
+# admits one (section 18.7).
 cases:
+  # On the line of an invocation
+  - name: forward on the line of the head
+    source: |
+      import "./deploy.rcl" as deploy
+
+      deploy, forward params
+    formatted: |
+      import "./deploy.rcl" as deploy
+
+      deploy forward params
+  - name: forward with a filter on the line of the head
+    source: |
+      deploy forward params only [release, environment]
+      deploy forward params only [release, environment,]
+      deploy forward configuration.database except [timeout]
+      deploy forward configuration.database.primary
+    formatted: |
+      deploy forward params only [release, environment]
+      deploy forward params only [release, environment]
+      deploy forward configuration.database except [timeout]
+      deploy forward configuration.database.primary
+  - name: forward among the properties of the line, with and without commas
+    source: |
+      deploy "web01", forward params except [timeout], host: server
+      deploy "web01" forward params host: server
+      deploy host: server, forward params
+      deploy "web01" as d forward params
+      deploy each: s in servers forward params host: s
+    formatted: |
+      deploy "web01", forward params except [timeout], host: server
+      deploy "web01", forward params, host: server
+      deploy host: server, forward params
+      deploy "web01" as d, forward params
+      deploy each: s in servers, forward params, host: s
+  - name: a guard and forward on one line
+    source: |
+      deploy when ready, forward params
+      deploy "web01" as d when ready forward params
+      deploy forward params, when: ready
+      deploy forward params when: ready
+    formatted: |
+      deploy when ready, forward params
+      deploy "web01" as d when ready, forward params
+      deploy forward params, when: ready
+      deploy forward params, when: ready
+  - name: forward in a case on one line
+    source: |
+      match release:
+          1: deploy forward params
+          2: deploy "web01" forward args only [host]
+    formatted: |
+      match release:
+          1: deploy forward params
+          2: deploy "web01", forward args only [host]
+  - name: forward on the line of a qualified head
+    source: |
+      app.deploy forward params
+      sudo.deploy "web01", forward params
+    formatted: |
+      app.deploy forward params
+      sudo.deploy "web01", forward params
+
+  # The name forward
+  - name: forward without a name after it is a name
+    source: |
+      deploy forward
+      deploy forward, host: server
+      deploy forward, forward params
+      deploy forward: params
+      deploy "web01", forward: params
+      deploy forward when only[a]
+      deploy forward as only
+      deploy forward in xs
+      deploy forward {a: 1}
+      deploy forward.server
+      deploy forward |> f
+      forward params
+    formatted: |
+      deploy forward
+      deploy forward, host: server
+      deploy forward, forward params
+      deploy forward: params
+      deploy "web01", forward: params
+      deploy forward when only[a]
+      deploy forward as only
+      deploy forward in xs
+      deploy forward {a: 1}
+      deploy forward.server
+      deploy forward |> f
+      forward params
+  - name: only and except are names without a list after the source
+    source: |
+      deploy forward only
+      deploy forward only only [a]
+      deploy forward params only: [a]
+      deploy forward params only [a] only: 1
+    formatted: |
+      deploy forward only
+      deploy forward only only [a]
+      deploy forward params, only: [a]
+      deploy forward params only [a], only: 1
+  - name: the field forward of a record
+    source: |
+      output: [{forward}, {forward, a: 1}, {forward: 1}, Server {forward: 1}]
+    formatted: |
+      output: [{forward}, {forward, a: 1}, {forward: 1}, Server {forward: 1}]
+
+  # Errors
   - name: a second forward after an explicit field
     source: |
       values:
@@ -9,9 +120,83 @@ cases:
               port: 443
               forward extra only [host]
     error: {code: RCL1201, at: "5:9"}
-  - name: forward on the line of the head
+  - name: a second forward on the line of the head
     source: |
-      import "./deploy.rcl" as deploy
-
-      deploy, forward params
+      deploy forward params, host: server, forward args
+    error: {code: RCL1201, at: "1:38"}
+  - name: no header guard after forward
+    source: |
+      deploy forward params when ready
+    error: {code: RCL1101, at: "1:28"}
+  - name: forward needs a space without a comma
+    source: |
+      deploy "web01"forward params
+    error: {code: RCL1101, at: "1:15"}
+  - name: a filter of forward has a name
+    source: |
+      deploy forward params only []
+    error: {code: RCL1101, at: "1:29"}
+  - name: the source of forward is no call
+    source: |
+      deploy forward settings(name)
+    error: {code: RCL1101, at: "1:24"}
+  - name: no braces after the source of forward
+    source: |
+      deploy forward configuration.database {timeout: 5m}
+    error: {code: RCL1101, at: "1:39"}
+  - name: when is no source of forward in the block of an invocation
+    source: |
+      deploy:
+          forward when
+    error: {code: RCL1101, at: "2:13"}
+  - name: when is no source of forward in a typed block
+    source: |
+      values:
+          web: Server:
+              forward when
     error: {code: RCL1101, at: "3:17"}
+  - name: no forward in a block of fields without a type
+    source: |
+      values:
+          web:
+              forward source
+              port: 443
+    error: {code: RCL1101, at: "3:17"}
+  - name: no forward in values
+    source: |
+      values:
+          a: 1
+          forward source
+    error: {code: RCL1101, at: "3:13"}
+  - name: no forward on the line of values
+    source: |
+      values: a: 1, forward source
+    error: {code: RCL1101, at: "1:23"}
+  - name: no forward in defaults
+    source: |
+      defaults for deploy:
+          forward params
+    error: {code: RCL1101, at: "2:13"}
+  - name: no forward on the line of defaults
+    source: |
+      defaults for deploy: forward params
+    error: {code: RCL1101, at: "1:30"}
+  - name: no forward in args
+    source: |
+      deploy:
+          args:
+              forward params
+    error: {code: RCL1101, at: "3:17"}
+  - name: no forward in a list
+    source: |
+      output: [forward source]
+    error: {code: RCL1101, at: "1:18"}
+  - name: no forward after a dash
+    source: |
+      output:
+          - forward source
+    error: {code: RCL1101, at: "2:15"}
+  - name: no forward in a call
+    source: |
+      output: server(forward source)
+    error: {code: RCL1101, at: "1:24"}

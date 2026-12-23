@@ -180,8 +180,17 @@ Elements
 TypedBlock
     = Type ":" (NL IN (Forward | Field)+ OUT | Elements)
 
+(* The directive forward: language.md, section 18.5. It is a line of a
+   typed block and of the block of an invocation, a part of the line of an
+   invocation, and an entry between the braces of a typed record. "forward"
+   is an identifier, and the name after it makes the directive: appendix
+   A.22. *)
+
 Forward
-    = "forward" QName (("only" | "except") "[" Names "]")? NL
+    = ForwardPart NL
+
+ForwardPart
+    = "forward" VAR ("." ID)* (("only" | "except") "[" Names "]")?
 
 Collect
     = "collect" NL IN CollectPart+ OUT
@@ -290,7 +299,7 @@ Tail
 LineTail
     = (","? LinePart)* NL
 
-(* forward stands in the block of a module invocation: language.md,
+(* forward binds the parameters of a module invocation: language.md,
    sections 18.2 to 18.5. *)
 
 Part
@@ -308,7 +317,8 @@ Part
     | "using" ":" Fields
     | (ArgKey | PartKey) ":" Value
 
-(* Properties on the line of the head: language.md, section 39.3. *)
+(* The properties and forward on the line of the head: language.md,
+   section 39.3. *)
 
 LinePart
     = ( "when" | "title" | "output" | "concurrency" | "maxFailures"
@@ -316,6 +326,7 @@ LinePart
       ) ":" Expr
     | "each" ":" Iteration
     | "notify" ":" Handlers
+    | ForwardPart
 
 (* A dotted key: language.md, section 39.4. Its first part is an argument,
    or a structural property whose value is a block of fields. *)
@@ -581,10 +592,15 @@ Postfix
     | TypedRecord
 
 (* A typed record literal: language.md, section 4.4. A dot and a bracket
-   before the brace belong to the type, and no access follows the braces. *)
+   before the brace belong to the type, and no access follows the braces.
+   Only braces after a type take a forward: section 18.5. *)
 
 TypedRecord
-    = Type RecordLiteral
+    = Type "{" (TypedEntry ("," TypedEntry)* ","?)? "}"
+
+TypedEntry
+    = RecordEntry
+    | ForwardPart
 
 Atom
     = Literal

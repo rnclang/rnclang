@@ -207,7 +207,56 @@
     "stage": "postparse",
     "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
   },
-  "forward.yaml:forward on the line of the head": {
+  "forward.yaml:a second forward on the line of the head": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "forward.yaml:no header guard after forward": {
+    "stage": "grammar"
+  },
+  "forward.yaml:forward needs a space without a comma": {
+    "stage": "source-space"
+  },
+  "forward.yaml:a filter of forward has a name": {
+    "stage": "grammar"
+  },
+  "forward.yaml:the source of forward is no call": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no braces after the source of forward": {
+    "stage": "grammar"
+  },
+  "forward.yaml:when is no source of forward in the block of an invocation": {
+    "stage": "grammar"
+  },
+  "forward.yaml:when is no source of forward in a typed block": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward in a block of fields without a type": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward in values": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward on the line of values": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward in defaults": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward on the line of defaults": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward in args": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward in a list": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward after a dash": {
+    "stage": "grammar"
+  },
+  "forward.yaml:no forward in a call": {
     "stage": "grammar"
   },
   "header-guards.yaml:duplicate guard in a property block": {
@@ -971,8 +1020,18 @@
   "typed-records.yaml:no braces after a call": {
     "stage": "grammar"
   },
-  "typed-records.yaml:no forward between braces": {
+  "typed-records.yaml:no forward between braces without a type": {
     "stage": "grammar"
+  },
+  "typed-records.yaml:a forward and a field on one line need a comma": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a filter does not start a line between typed braces": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a second forward between typed braces": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
   },
   "typed-records.yaml:the word new starts no typed record": {
     "stage": "grammar"
