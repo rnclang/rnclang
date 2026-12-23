@@ -65,7 +65,7 @@ cases:
   - name: structural words as names of values
     source: |
       values:
-          when: 1
+          output: 1
           title: 2
   - name: head with several parts
     source: |
