@@ -197,13 +197,13 @@ cases:
 
       message "$(len(validate))"
     error: {code: RCL2301, at: "1:40"}
-  - name: a typed construction of Args takes no form of a marker
+  - name: a typed block of Args takes no form of a marker
     files:
       main.rcl: |
         import "./site.rcl" as site
 
         values:
-            input: new site.Args:
+            input: site.Args:
                 packages: "nginx"
                 config: base64.decode("bGlzdGVuIDgwOwo=")
 

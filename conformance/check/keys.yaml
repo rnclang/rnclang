@@ -16,12 +16,12 @@ cases:
               variable: "1"
               "$(stage)_DIR": dir
     ok: true
-  - name: keys of a typed construction of a map
+  - name: keys of a typed block of a map
     source: |
       param stage: string
 
       values:
-          labels: new map[string]:
+          labels: map[string]:
               "tier": "web"
               "stage_$stage": "1"
               stage: "current"

@@ -55,6 +55,7 @@ python3 tools/grammar_conflicts.py
 python3 tools/grammar_study.py --self-test
 python3 tools/grammar_study.py
 python3 tools/grammar_study.py --study design/new-construction
+python3 tools/grammar_study.py --study design/typed-records
 python3 tools/check_cases.py
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
@@ -120,8 +121,9 @@ python3 tools/port.py --godexer ../godexer --check
   of its job. `--self-test` checks an ambiguous grammar, two unambiguous
   grammars with conflicts, and a grammar without one.
 - `grammar_study.py`: the fixtures of a grammar study: of
-  `design/grammar-study.md`, and with `--study design/new-construction` of
-  `design/new-construction.md`. Every fact of the file `study.yaml` of the
+  `design/grammar-study.md`, with `--study design/new-construction` of
+  `design/new-construction.md`, and with `--study design/typed-records` of
+  `design/typed-records.md`. Every fact of the file `study.yaml` of the
   study has its stated number of readings by
   `spec/grammar.ebnf`; a fact that changes means that a conclusion of the
   study has to be read again, and the fact is updated with the change.

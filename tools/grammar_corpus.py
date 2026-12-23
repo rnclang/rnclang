@@ -51,8 +51,8 @@ The result of an input is one of:
   reading;
 - generator: the text is no valid source for a reason outside the
   context-free grammar, so it is no evidence: the scan gives other tokens,
-  a source-space rule rejects the text, or BAREWHEN stands before "(", "["
-  or "-";
+  a source-space rule rejects the text, or, in an older grammar that has
+  the token, BAREWHEN stands before "(", "[" or "-";
 - negative: a negative input that the review rejects;
 - ambiguous: the review finds two readings. This fails the run;
 - rejected: the scan gives the derived tokens and the review rejects them.

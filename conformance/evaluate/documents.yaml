@@ -17,7 +17,7 @@ cases:
           note: string? = null
 
       values:
-          web: new Server:
+          web: Server:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:
@@ -45,7 +45,7 @@ cases:
           note: string? = null
 
       values:
-          web: new Server:
+          web: Server:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:
@@ -73,7 +73,7 @@ cases:
           note: string? = null
 
       values:
-          web: new Server:
+          web: Server:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:
@@ -573,7 +573,7 @@ cases:
           note: string? = null
 
       values:
-          web: new Server:
+          web: Server:
               name: "web\u0001\"<é>\u007F"
               weight: 2
               labels:

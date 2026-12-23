@@ -21,8 +21,3 @@ cases:
       exec "check" as step when enabled
       output: step.text
     error: {code: RCL2303, at: "3:9"}
-  - name: the variable when can be the primary argument
-    source: |
-      param when: string
-      message when when when != ""
-    ok: true

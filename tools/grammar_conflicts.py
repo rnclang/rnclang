@@ -20,8 +20,10 @@ names, written as "word", and ID for every other identifier. A symbol of
 the grammar is the set of terminals that it accepts. These parts of the
 reference rules are approximations:
 
-- BAREWHEN is a terminal of its own. The reference rules make it from the
-  identifier "when" by the next token (language.md, appendix A).
+- BAREWHEN is a terminal of its own in a grammar that has it: the pinned
+  grammars of the studies in design/. The reference rules make it from the
+  identifier "when" by the next token. The grammar of the language has no
+  such token since "when" is a reserved word (language.md, section 14.1).
 - NL, IN, OUT, DASH and BLOCK are terminals. The scanner makes them from
   lines and indentation; a parser of tokens never sees the characters.
 - The source-space rules after a parse (grammar_review.py) are left out.
@@ -565,8 +567,8 @@ def markdown(report, source, digest):
            "The report is advisory. A conflict is a choice that one token of lookahead cannot make. "
            "It is ambiguous only if the reference parser read the example twice. "
            "Reproduce it with `python3 tools/grammar_conflicts.py`.",
-           "Approximations: BAREWHEN is a terminal of its own; NL, IN, OUT, DASH and BLOCK are "
-           "terminals; the source-space rules are left out. `ID` in a lookahead is an identifier "
+           "Approximations: NL, IN, OUT, DASH and BLOCK are terminals, and so is BAREWHEN in an "
+           "older grammar that has it; the source-space rules are left out. `ID` in a lookahead is an identifier "
            "that is no word of the grammar.", ""]
     ambiguous = [e for e in report["lr"] if e["ambiguous"]]
     out += ["## Summary", "",

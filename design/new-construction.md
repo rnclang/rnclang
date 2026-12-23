@@ -2,6 +2,8 @@
 
 This document answers [rnclang/rnclang#262](https://github.com/rnclang/rnclang/issues/262): how a scenario builds a value of a named type. It measures the proposed forms against the grammar, in the way of [the grammar study](grammar-study.md). The measurements were made before the specification took the form, at the revision of section 2.1. #262 adopted the candidate `new-reserved`, and section 8 lists what that change needed.
 
+**This form is no longer a part of the language.** [rnclang/rnclang#282](https://github.com/rnclang/rnclang/issues/282) replaced it before a release had it: a typed record is a type and braces, or a type, a colon and a block, without a word, and `new` is an ordinary name again. [typed-records.md](typed-records.md) measures the forms that replaced it, and its section 6 says why the word was dropped. This document stays as the record of the measurement of #262. Its facts have the readings of the grammar of today, so most of the forms below have none.
+
 The data is in [new-construction/study.yaml](new-construction/study.yaml), the measurements in [new-construction/results.json](new-construction/results.json) and [new-construction/report.md](new-construction/report.md), and `tools/grammar_study.py --study design/new-construction` repeats them.
 
 ## 1. Result

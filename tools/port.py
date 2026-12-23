@@ -411,11 +411,10 @@ def edit_diagnostics(text, read):
         "# a record block, because only the expected type says whether the block\n"
         "# is a map (language.md, section 11.2).\n"
         "#\n"
-        "# A block below a type without the word new is GDX1002, at the first\n"
-        "# character of the block (language.md, section 4.4). A message can say\n"
-        "# there that a typed construction starts with new. So is a block below the\n"
-        "# type of a session without a colon (section 25.2), and a message can name\n"
-        "# the colon.\n",
+        "# A block below a type without a colon is GDX1002, at the first character\n"
+        "# of the block: below the type of a typed block (language.md, section 4.4)\n"
+        "# and below the type of a session (section 25.2). A message can name the\n"
+        "# colon.\n",
     )
     # An argument that only a module of std/ can bind, such as code of fail,
     # is unknown elsewhere (operations.md, section 5).
@@ -527,8 +526,16 @@ def edit_diagnostics(text, read):
         "    after \"returns\"\n",
         "    template with a text whose declared result is not a string, the type\n"
         "    after \"returns\"; for a marker of a parameter of another type, the\n"
-        "    marker; for a typed construction of a type that is no record and no\n"
-        "    map, and of a map type with braces or without fields, the type\n",
+        "    marker; for a typed record literal of a type that is no record, and\n"
+        "    for a typed block of a type that its block does not fit, the type\n",
+    )
+    # A value with its type is a typed record (language.md, section 4.4).
+    text = replace(
+        text,
+        "    the name of the function; the head of the invocation; the type of a typed\n"
+        "    construction; or the first key of a block of fields without a type\n",
+        "    the name of the function; the head of the invocation; the type of a typed\n"
+        "    record; or the first key of a block of fields without a type\n",
     )
     # Options with hyphens can collide (tool.md, section "Options").
     text = replace(
@@ -641,6 +648,16 @@ def edit_diagnostics(text, read):
         "    the value of readOnly, or the word read of exec.read; for probe and for\n"
         "    readOnly from defaults, the head of the invocation\n"
         "  rule: suspicious-read-only\n"
+        "\n"
+        "GDX7018:\n"
+        "  name: MisleadingTypeReference\n"
+        "  title: >-\n"
+        "    A name that a person can take for a reference to a type in scope: a\n"
+        "    name alone that reads a value with the name of a type, or a key with\n"
+        "    the name of a type after a list dash or first on the line of another\n"
+        "    key. The source has one reading, and the check accepts it\n"
+        "  at: the name\n"
+        "  rule: misleading-type-reference\n"
     )
     return text
 
@@ -4243,10 +4260,6 @@ CASE_EDITS = {
          "      - open: b\n      - wait: {\"$duration\": \"3s\"}\n      - open: b\n", 1),
     ],
     "run/dry-run.yaml": [
-        # new is a reserved word (language.md, section 4.4).
-        ('      writefile "/etc/app/new.conf" as new:\n', '      writefile "/etc/app/new.conf" as created:\n', 1),
-        ("      output: [new.changed, same.changed, old.changed]\n",
-         "      output: [created.changed, same.changed, old.changed]\n", 1),
         # The argument permissions of file is mode (design/spec-review.md,
         # section 5.2). The field of FileInfo keeps its name.
         ("          permissions: 0o644\n", "          mode: 0o644\n", 1),
@@ -5148,36 +5161,36 @@ MOVES = [
 # The files that this script writes. A link to one of them is kept.
 WRITTEN = {destination for _, destination, _ in MOVES}
 
-# A typed construction starts with the word new and has a colon before its
-# fields (language.md, section 4.4; rnclang/rnclang#262). For each file: the
-# lines that hold a type before a block of fields, with the number of times
-# that each stands there, and the positions of the diagnostics that stand
-# at such a type, which is four columns further to the right.
-NEW_CONSTRUCTIONS = {
-    "conformance/check/accepted.yaml": ({"a: Server": 1}, []),
-    "conformance/check/errors.yaml": (
-        {"a: Server": 2, "a: map[int]": 1, "t: T": 6, "u: U": 2},
-        [('              port: 80\n    error: {code: RCL2203, at: "6:8"}\n',
-          '              port: 80\n    error: {code: RCL2203, at: "6:12"}\n'),
-         ('              forward s\n    error: {code: RCL2203, at: "25:8"}\n',
-          '              forward s\n    error: {code: RCL2203, at: "25:12"}\n')],
-    ),
-    "conformance/check/modules.yaml": ({"a: Local": 1, "page: types.Page[types.Server]": 1}, []),
-    "conformance/evaluate/collections.yaml": (
-        {"a: map[int]": 1, "b: map[int]": 1, "m: map[int]": 1, "a: Server": 1, "b: Server": 1,
-         "empty: Config": 1, "values: map[string]": 1, "c: Config": 1, "s: Source": 1, "t: Target": 1,
-         "u: Target": 1, "page: Page[int]": 1, "patch: partial[Settings]": 1, "output: Server": 1,
-         "r: R": 1, "p: P": 1, "t: T": 1},
-        [],
-    ),
-    "conformance/evaluate/documents.yaml": ({"web: Server": 4}, []),
+# A typed block has a colon after its type (language.md, section 4.4;
+# rnclang/rnclang#282). For each file: the lines that hold a type before a
+# block of fields, with the number of times that each stands there. The
+# type keeps its column, so no position of a diagnostic changes.
+TYPED_BLOCKS = {
+    "conformance/check/accepted.yaml": {"a: Server": 1},
+    "conformance/check/errors.yaml": {"a: Server": 2, "a: map[int]": 1, "t: T": 6, "u: U": 2},
+    "conformance/check/modules.yaml": {"a: Local": 1, "page: types.Page[types.Server]": 1},
+    "conformance/evaluate/collections.yaml": {
+        "a: map[int]": 1, "b: map[int]": 1, "m: map[int]": 1, "a: Server": 1, "b: Server": 1,
+        "empty: Config": 1, "values: map[string]": 1, "c: Config": 1, "s: Source": 1, "t: Target": 1,
+        "u: Target": 1, "page: Page[int]": 1, "patch: partial[Settings]": 1, "output: Server": 1,
+        "r: R": 1, "p: P": 1, "t: T": 1},
+    "conformance/evaluate/documents.yaml": {"web: Server": 4},
 }
 
 
-def new_constructions(text, lines, positions):
+# The names of the cases that call a typed block a construction.
+TYPED_NAMES = [
+    ("  - name: construction with a default\n", "  - name: a typed block with a default\n"),
+    ("  - name: unknown field in a construction\n", "  - name: unknown field in a typed block\n"),
+]
+
+
+def typed_blocks(text, lines):
     """Write the listed lines, where a block of fields follows them, with
-    new before the type and a colon after it. A line with the same text
-    that no block follows, such as a field of a record type, stays."""
+    a colon after the type. A line with the same text that no block
+    follows, such as a field of a record type, stays."""
+    for old, new in TYPED_NAMES:
+        text = text.replace(old, new)
     out = text.split("\n")
     found = dict.fromkeys(lines, 0)
     for number, line in enumerate(out):
@@ -5188,16 +5201,12 @@ def new_constructions(text, lines, positions):
         following = next((other for other in out[number + 1:] if other.strip()), "")
         if len(following) - len(following.lstrip(" ")) <= indent:
             continue
-        key, _, name = bare.rpartition(": ")
-        out[number] = f"{line[:indent]}{key}: new {name}:"
+        out[number] = line + ":"
         found[bare] += 1
     for line, count in lines.items():
         if found[line] != count:
-            raise PortError(f"expected {count} constructions {line!r}, found {found[line]}")
-    text = "\n".join(out)
-    for old, new in positions:
-        text = replace(text, old, new)
-    return text
+            raise PortError(f"expected {count} typed blocks {line!r}, found {found[line]}")
+    return "\n".join(out)
 
 
 # The block of settings of a session follows a colon after its type
@@ -5261,8 +5270,8 @@ def port(godexer):
         if source.endswith(".md"):
             text = relink(text, source, destination)
         text = header(destination) + rename(text)
-        if destination in NEW_CONSTRUCTIONS:
-            text = new_constructions(text, *NEW_CONSTRUCTIONS[destination])
+        if destination in TYPED_BLOCKS:
+            text = typed_blocks(text, TYPED_BLOCKS[destination])
         if destination in SESSION_BLOCKS:
             text = session_blocks(text, SESSION_BLOCKS[destination])
         left = LEFTOVER.search(text)

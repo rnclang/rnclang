@@ -1,0 +1,63 @@
+# Typed records (language.md, section 4.4): a typed record reaches a module
+# with the defaults of its type, from braces and from a typed block.
+cases:
+  - name: a typed record as an argument on a line and in a block
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        deploy "blue", server: deploy.Server {host: "a"}
+
+        deploy "green":
+            server: deploy.Server:
+                host: "b"
+                port: 8080
+      deploy.rcl: |
+        type Server:
+            host: string
+            port: int = 80
+
+        primary param name: string
+        param server: Server
+
+        message "$name $(server.host):$(server.port)"
+    world: []
+    status: success
+    calls:
+      - module: deploy.rcl
+        args: {name: "blue", server: {host: "a", port: 80}}
+      - operation: message
+        args: {text: "blue a:80"}
+        file: deploy.rcl
+      - module: deploy.rcl
+        args: {name: "green", server: {host: "b", port: 8080}}
+      - operation: message
+        args: {text: "green b:8080"}
+        file: deploy.rcl
+  - name: a typed list as an argument
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        deploy "blue":
+            servers: list[deploy.Server]:
+                - host: "a"
+                - host: "b"
+                  port: 8080
+      deploy.rcl: |
+        type Server:
+            host: string
+            port: int = 80
+
+        primary param name: string
+        param servers: list[Server]
+
+        message "$name $(len(servers)) $(servers[1].port)"
+    world: []
+    status: success
+    calls:
+      - module: deploy.rcl
+        args: {name: "blue", servers: [{host: "a", port: 80}, {host: "b", port: 8080}]}
+      - operation: message
+        args: {text: "blue 2 8080"}
+        file: deploy.rcl

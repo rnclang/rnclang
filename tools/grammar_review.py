@@ -291,8 +291,9 @@ class Grammar:
 def matches(symbol, tokens, index):
     token = tokens[index]
     if symbol == ("kind", "BAREWHEN"):
-        # A guard with no argument or alias (language.md, section 14.1).
-        # A call, an index or subtraction can continue a primary named when.
+        # A token of the grammars before "when" was a reserved word, which
+        # the studies in design/ pin: a guard with no argument or alias. A
+        # call, an index or subtraction continued a primary named when.
         if token.kind != "ID" or token.text != "when":
             return False
         rest = tokens[index + 1:index + 3]
@@ -354,6 +355,11 @@ NUMBER = re.compile(r"0o[0-7]+|(?:0|[1-9]\d*)(?:\.\d+)?")
 DIGITS = set("0123456789")
 LETTERS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
 MARKER = re.compile(r"(f?[|>][+-]?)[ \t]*(?:#.*)?$")
+# The tokens after which a line break between braces does not end a field
+# (section 33.14, rule 5): the operators that need a right operand. A word
+# after a dot is the name of a field, as in "x.and", and no operator.
+OPERATORS = frozenset({"+", "-", "*", "/", "%", "==", "!=", "<=", ">=", "<", ">", "??", "|>"})
+OPERATOR_WORDS = frozenset({"and", "or", "not", "in", "is", "if", "else", "has"})
 FIELD_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*|'(?:[^']|'')*'")
 FIELD_COLON = re.compile(r"[ ]*:")
 
@@ -389,6 +395,8 @@ class Scanner:
                 depth, number = self.scan_line(text, 0, row, depth, number, line_indent)
                 if depth == 0:
                     self.end_line()
+                else:
+                    self.end_field()
                 continue
             stripped = text.lstrip(" ")
             if stripped == "" or stripped.startswith("#"):
@@ -404,6 +412,8 @@ class Scanner:
                     ended_with_block = self.tokens[-1].kind == "BLOCK"
                     if not ended_with_block:
                         self.end_line()
+                else:
+                    self.end_field()
                 continue
             self.indent(stack, indent, row)
             line_indent = indent
@@ -430,6 +440,8 @@ class Scanner:
             ended_with_block = bool(self.tokens) and self.tokens[-1].kind == "BLOCK"
             if depth == 0 and not ended_with_block:
                 self.end_line()
+            elif depth > 0:
+                self.end_field()
         if depth > 0:
             if self.brackets:
                 _, row, column = self.brackets[-1]
@@ -457,6 +469,22 @@ class Scanner:
                 return False
             end = found.end()
         return FIELD_COLON.match(text, end) is not None
+
+    def end_field(self):
+        """A line break between braces ends a field: add the comma that
+        separates it from the next one (rule 5). The line break ends no
+        field inside parentheses or square brackets, after the opening
+        brace, after a comma and after an operator."""
+        if not self.brackets or self.brackets[-1][0] != "{":
+            return
+        last = self.tokens[-1]
+        if last.kind == "PUNCT" and (last.text in ("{", ",") or last.text in OPERATORS):
+            return
+        if (last.kind == "ID" and last.text in OPERATOR_WORDS
+                and not (len(self.tokens) > 1 and self.tokens[-2].kind == "PUNCT"
+                         and self.tokens[-2].text == ".")):
+            return
+        self.tokens.append(Token("PUNCT", ",", last.line, last.column + len(last.text)))
 
     def end_line(self):
         """Add NL after the last token of the line."""
@@ -1375,14 +1403,15 @@ def unique_chart(grammar, source):
 def prefix_attachment(grammar, source):
     """A directive or a prefix property and the line after it: language.md,
     section 3.6. The next prefix or the owner stands on the line after the
-    last line of code of the prefix."""
+    last line of code of the prefix. A lint directive before an output and
+    before an element of a list is a NoLint with no Directive around it."""
     chart = unique_chart(grammar, source)
     if chart is None:
         return []
     tokens = chart.tokens
     errors = []
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Directive", "Prefix", "GroupPrefix"})})
+                    in tree_nodes(chart, {"Directive", "NoLint", "Prefix", "GroupPrefix"})})
     for first, last in spans:
         end = max(token.end_line for token in tokens[first:last]
                   if token.kind not in ("NL", "IN", "OUT"))
@@ -1447,7 +1476,11 @@ def directive_payloads(grammar, source):
                 errors.append(("RCL1204", f"{token.line}:{token.column}"))
     seen = set()
     previous_end = None
-    for _, first, last in tree_nodes(chart, {"Directive"}):
+    # A lint directive before an output and before an element of a list is
+    # a NoLint with no Directive around it, so both names are read, and a
+    # span counts once.
+    spans = sorted({(first, last) for _, first, last in tree_nodes(chart, {"Directive", "NoLint"})})
+    for first, last in spans:
         if first != previous_end:
             seen = set()
         previous_end = last

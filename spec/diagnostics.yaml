@@ -18,11 +18,10 @@
 # a record block, because only the expected type says whether the block
 # is a map (language.md, section 11.2).
 #
-# A block below a type without the word new is RCL1002, at the first
-# character of the block (language.md, section 4.4). A message can say
-# there that a typed construction starts with new. So is a block below the
-# type of a session without a colon (section 25.2), and a message can name
-# the colon.
+# A block below a type without a colon is RCL1002, at the first character
+# of the block: below the type of a typed block (language.md, section 4.4)
+# and below the type of a session (section 25.2). A message can name the
+# colon.
 #
 # "at" says which position a diagnostic has. A position is the line and the
 # column of the first character of the thing that "at" names (values.md,
@@ -297,7 +296,7 @@ RCL2203:
   title: A required argument or a required field is not bound
   at: >-
     the name of the function; the head of the invocation; the type of a typed
-    construction; or the first key of a block of fields without a type
+    record; or the first key of a block of fields without a type
 
 RCL2204:
   name: DuplicateBinding
@@ -352,8 +351,8 @@ RCL2301:
     for a block of fields in a place of another type, its first key; for a
     template with a text whose declared result is not a string, the type
     after "returns"; for a marker of a parameter of another type, the
-    marker; for a typed construction of a type that is no record and no
-    map, and of a map type with braces or without fields, the type
+    marker; for a typed record literal of a type that is no record, and
+    for a typed block of a type that its block does not fit, the type
 
 RCL2302:
   name: IncompatiblePipelineStage
@@ -873,3 +872,13 @@ RCL7017:
     the value of readOnly, or the word read of exec.read; for probe and for
     readOnly from defaults, the head of the invocation
   rule: suspicious-read-only
+
+RCL7018:
+  name: MisleadingTypeReference
+  title: >-
+    A name that a person can take for a reference to a type in scope: a
+    name alone that reads a value with the name of a type, or a key with
+    the name of a type after a list dash or first on the line of another
+    key. The source has one reading, and the check accepts it
+  at: the name
+  rule: misleading-type-reference

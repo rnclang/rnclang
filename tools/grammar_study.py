@@ -3,15 +3,18 @@
 
 A study measures changes of the grammar before the language takes one.
 design/grammar-study.md asks which parts of the grammar can become simpler
-without weakening the language or blocking later syntax, and
-design/new-construction.md measures the typed construction with "new".
+without weakening the language or blocking later syntax,
+design/new-construction.md measures the typed construction with "new",
+and design/typed-records.md the typed records without a word.
 The data of a study is the file study.yaml of its directory, which is
 design/grammar-study unless --study names another one:
 
 - facts: sources with the number of readings that the grammar of this
   revision gives them: 0, 1 or 2. They are the regression fixtures of the
   study. A fact that changes means that a conclusion of the study has to
-  be read again;
+  be read again. A study that comes with its change of the grammar gives
+  a fact the key "before" too: its readings by the pinned grammar, which
+  the script checks there;
 - candidates: changes of spec/grammar.ebnf, each a list of replacements,
   with witnesses: sources with their number of readings before and after
   the change;
@@ -139,12 +142,15 @@ def shape(grammar, tokens, names):
 # ---------------------------------------------------------------------------
 # The quick check
 
-def check_facts(grammar, facts):
+def check_facts(grammar, facts, pinned=False):
+    """The errors of the facts. At the pinned grammar a fact has the
+    readings of its key "before", if it has one."""
     errors = []
     for fact in facts:
+        stated = fact.get("before", fact["readings"]) if pinned else fact["readings"]
         found = readings(grammar, fact["source"], fact.get("root", "File"))
-        if found != fact["readings"]:
-            errors.append(f"fact {fact['id']}: {found} readings, not {fact['readings']}")
+        if found != stated:
+            errors.append(f"fact {fact['id']}: {found} readings, not {stated}")
     return errors
 
 
@@ -374,7 +380,9 @@ def searched(text, spec):
     """Review every derivation of the roots of a search within its limits.
     A root other than File and Expr is read in a context: as an Expr, or
     as a File with the tokens of "before" in front of it and the tokens
-    of "after" behind it."""
+    of "after" behind it. A search with "of: candidate" is made only with
+    the changed grammar, for a root that the grammar before the change
+    does not have."""
     from grammar_corpus import Tok, classify
     from grammar_exhaustive import Domain
     domain = Domain(text, dict(spec["roots"]))
@@ -406,11 +414,15 @@ def exhaustive(study, master, only=None):
         entries = []
         for spec in candidate.get("search", []):
             key = json.dumps(spec, sort_keys=True)
-            if key not in of_master:
-                of_master[key] = searched(master, spec)
-            changed = searched(apply(master, candidate["edits"], candidate["id"]), spec)
-            entries.append({"search": spec, "master": of_master[key], "candidate": changed,
-                            "same valid inputs": of_master[key]["valid"] == changed["valid"]})
+            entry = {"search": spec}
+            if spec.get("of") != "candidate":
+                if key not in of_master:
+                    of_master[key] = searched(master, spec)
+                entry["master"] = of_master[key]
+            entry["candidate"] = searched(apply(master, candidate["edits"], candidate["id"]), spec)
+            if "master" in entry:
+                entry["same valid inputs"] = entry["master"]["valid"] == entry["candidate"]["valid"]
+            entries.append(entry)
             print(f"searched {candidate['id']}: {key}", file=sys.stderr)
         if entries:
             results[candidate["id"]] = entries
@@ -568,11 +580,16 @@ def report(study, master, before, results, directory=str(STUDY)):
                         context += " ".join(f"`{name}`" for name in spec[side]) + f" {side} it"
             out += [f"Bounded search of every derivation of {limits}{context}:", ""]
             for name in ("master", "candidate"):
+                if name not in found:
+                    continue
                 row = found[name]
                 out.append(f"- {name}: {row['inputs']} inputs; {counts_text(row['results'])}.")
                 out += [f"  - fails: `{source!r}`" for source in row["witnesses"]]
-            same = "the same" if found["same valid inputs"] else "not the same"
-            out += [f"- The valid inputs of the two grammars are {same}.", ""]
+            if "master" in found:
+                same = "the same" if found["same valid inputs"] else "not the same"
+                out += [f"- The valid inputs of the two grammars are {same}.", ""]
+            else:
+                out += ["- Master has no production with this name, so it has no search to compare.", ""]
     out += ["## Candidates by extension", "",
             "Each cell says what a probe does to the grammar of its column: the grammar of master, "
             + "the grammar before the revision, " * (before is not None)
@@ -687,8 +704,8 @@ def main():
         before = (folder / "grammar-before.ebnf").read_text(encoding="utf-8")
         if digest(before) != pins["before"]["sha256"]:
             errors.append("grammar-before.ebnf is not the pinned grammar")
-    errors += check_facts(lower(current, "spec/grammar.ebnf"), study["facts"])
     pinned = digest(current) == pins["master"]["sha256"]
+    errors += check_facts(lower(current, "spec/grammar.ebnf"), study["facts"], pinned)
     if not pinned:
         print(f"spec/grammar.ebnf is not the grammar of {pins['master']['commit'][:7]}: the experiments "
               f"are skipped. Check out that revision to repeat them.")

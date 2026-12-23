@@ -534,3 +534,78 @@ cases:
       suspicious-read-only: {level: error}
     advice:
       - {rule: suspicious-read-only, at: "1:6"}
+
+  - name: a name alone that reads a value with the name of a type
+    source: |
+      type Server:
+          host: string
+
+      param Server = "web01"
+
+      values:
+          copy: Server
+
+      output: copy
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: misleading-type-reference, at: "7:11"}
+  - name: a key with the name of a type after a dash and on the line of a key
+    source: |
+      type Server:
+          host: string
+
+      values:
+          record: Server: 80
+          names:
+              - Server: "foo"
+          hosts:
+              - Server:
+                  host: "db"
+
+      output: [record.Server, len(names), len(hosts)]
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: misleading-type-reference, at: "5:13"}
+      - {rule: misleading-type-reference, at: "7:11"}
+      - {rule: misleading-type-reference, at: "9:11"}
+  - name: a reference and a key in an argument and in an output
+    source: |
+      type Server:
+          host: string
+
+      param Server = "web01"
+
+      exec "true":
+          env: Server: "1"
+
+      output: Server
+    rules:
+      misleading-type-reference: {}
+    advice:
+      - {rule: misleading-type-reference, at: "7:10"}
+      - {rule: misleading-type-reference, at: "9:9"}
+  - name: no type of that name, a key in quotes and the typed forms
+    source: |
+      type Server:
+          host: string
+
+      param Client = "web01"
+
+      values:
+          copy: Client
+          record: Client: 80
+          quoted:
+              - "Server": "foo"
+          typed: Server {host: "a"}
+          block: Server:
+              host: "b"
+          later:
+              - host: "c"
+                Server: "d"
+
+      output: [copy, quoted[0].Server, typed.host, block.host, later[0].Server, "$(record.Client)"]
+    rules:
+      misleading-type-reference: {}
+    advice: []

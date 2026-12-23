@@ -124,7 +124,7 @@ cases:
     source: |
       deploy "app":
           config: server.port: 22
-    error: {code: RCL1101, at: "2:24"}
+    error: {code: RCL1101, at: "2:26"}
   - name: block literal on the line of the head
     source: |
       message text: |
@@ -182,13 +182,13 @@ cases:
   - name: dotted key in a block of a map is printed as it is written
     source: |
       values:
-          groups: new map[map[string]]:
+          groups: map[map[string]]:
               web.role: "frontend"
               "db":
                   "role": "backend"
     formatted: |
       values:
-          groups: new map[map[string]]:
+          groups: map[map[string]]:
               web.role: "frontend"
               "db":
                   "role": "backend"

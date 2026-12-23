@@ -101,14 +101,13 @@ def quoted_end(text, i):
     raise Unknown("a string without its end")
 
 
-def construction_type(text):
-    """The type of a typed construction (language.md, section 4.4): the
-    text between the word new and the colon or the brace of its fields.
-    None for a text that is no construction."""
-    found = re.match(r"new\s+(?=[A-Za-z_])", text)
-    if not found:
+def typed_record_type(text):
+    """The type of a typed block or of a typed record literal (language.md,
+    section 4.4): the text before the colon that ends the line, or before
+    the opening brace. None for another text."""
+    if not re.match(r"[A-Za-z_]", text):
         return None
-    end = found.end()
+    end = 0
     depth = 0
     while end < len(text):
         char = text[end]
@@ -119,7 +118,10 @@ def construction_type(text):
         elif depth == 0 and not (char.isalnum() or char in "_.?"):
             break
         end += 1
-    return text[found.end():end]
+    rest = text[end:].strip()
+    if rest == ":" or rest.startswith("{"):
+        return text[:end]
+    return None
 
 
 def tokens(text):
@@ -471,9 +473,10 @@ class Scope:
             return self.names[name]
         if name in self.pending:
             text = self.pending.pop(name)
-            built = construction_type(text)
+            built = typed_record_type(text)
             if built is not None:
-                # A typed construction: the word new, the type, and its fields.
+                # A typed block or a typed record literal: the type before
+                # the colon or the brace.
                 self.names[name] = built
             else:
                 self.names[name] = self.type_of(Parser(text).parse(), {})

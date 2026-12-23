@@ -8,9 +8,9 @@ The canonical text is normative: two conforming formatters print the same text f
 
 1. The canonical text depends on the source alone. No setting, no file and no width of a terminal changes it.
 2. The formatter needs the syntax only. It formats a file that does not pass the check. A file with a syntax error has no canonical text: the formatter reports the error and prints nothing for that file.
-3. Formatting changes no meaning. The canonical text has the same syntax tree as the source once the short forms are turned into their canonical forms ([language.md](language.md), section 39.1). It has the same comments, in the same order.
+3. Formatting changes no meaning. The canonical text has the same syntax tree as the source once the short forms are turned into their canonical forms ([language.md](language.md), section 39.1), and once a typed record literal is written as the typed block that section 9.13 gives it, which builds the same value. It has the same comments, in the same order.
 4. A formatted text is not changed by formatting. Formatting the canonical text gives the same text, byte for byte.
-5. The formatter changes white space and expands short forms where section 9 requires it. It changes nothing else: no literal, no name, no key, and not the order of declarations, steps, properties, entries, elements and comments. A key keeps its quoted or bare spelling. The formatter never adds interpolation to a key.
+5. The formatter changes white space, expands short forms where section 9 requires it, writes or removes the commas between the fields of braces (section 6), and writes a typed record literal as a typed block where section 9.13 requires it. It changes nothing else: no literal, no name, no key, and not the order of declarations, steps, properties, entries, elements and comments. A key keeps its quoted or bare spelling. The formatter never adds interpolation to a key.
 
 The rules below hold for a `.rcl` file. The formatter does not change a template file (`.rclt`): it is text with insertions ([language.md](language.md), section 22.6).
 
@@ -43,7 +43,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - Keep the marker of a parameter where the author wrote it ([language.md](language.md), section 6.7). One space separates it from the word before it and from the name: `primary param single names: list[string]`. The formatter never adds, removes or moves a marker.
 - Keep the spelling of a map read. Both `labels.region` and `labels["region"]` keep their form.
 - No space stands before the `?` of a nullable type or of an optional field: `a?: string?`.
-- One space follows `new`, and one space stands between the type of a construction and its opening brace: `new Server {host: "a"}`. No space stands before the colon of `new Server:`.
+- One space stands between the type of a typed record literal and its opening brace: `Server {host: "a"}`, `Limits {}`. No space stands before the colon of a typed block: `web: Server:`.
 - Inside a string literal nothing changes, also not in an insertion.
 
 # 5. Comments
@@ -63,6 +63,16 @@ A list in square brackets, the fields of a record literal in braces, the argumen
 - Otherwise the list is written on one line. Line breaks between the brackets are removed, and so is a comma after the last element.
 - Keep a list comprehension as a comprehension. Put a space on each side of `for`, `in` and `when` and omit commas between clauses. A line break after `[` puts the projection, `for name in source` and optional `when condition` on separate lines, indented by four spaces, with `]` on its own line. Keep internal comments with their clauses. A comprehension with no such break and no internal comment stays on one line when its parts fit on one line.
 - Other brackets, such as parentheses around an expression, an index, type parameters and type arguments, are always written on one line.
+- Braces differ from the other brackets in two points. Over several lines no comma is written after a field: the line break ends it ([language.md](language.md), section 11.2). On one line a comma and a space stand between two fields, also where the source has a line break in their place. Where the value of a field goes on after an operator at the end of a line in the source, that line break is removed. Brackets inside the value keep their own form.
+- Braces on one line stay on one line while that line of the canonical text is at most 100 columns long, with its indentation and its comment. On a longer line, every record literal that no other record literal of the line holds is written over several lines. The lines of its fields are measured again in the same way. Square brackets and parentheses keep the form of the source at every length.
+- A typed record literal over several lines becomes a typed block where section 9.13 says so.
+
+```rcl
+deploy "x", server: Server {
+    host: "10.0.0.11"    # The address of the service.
+    port: 8080
+}, force: true
+```
 
 ```rcl
 exec [
@@ -96,7 +106,7 @@ values:
 
 Keep the choice of a short form or a long form made in the source ([language.md](language.md), section 39.1). A compact form can expand to meet the rules below. A block never becomes compact just because it would fit. This choice is local to each construct. No flag selects a style. `fmt --check` compares the source with its own canonical text ([tool.md](tool.md#fmt)).
 
-A compact form has its entries on the line of its head. A part can stand on that line if it has no internal comment and its value is an expression on one line after formatting. A block, a block literal, a list on several lines (section 6) and a pipeline on several lines (section 8) need a block. Measure the final line from column 1 ([values.md](values.md), section 17), including indentation, spaces and any trailing comment. Exactly 100 columns fit. When the line expands, keep a trailing comment on its last entry and every comment line with the entry it belongs to.
+A compact form has its entries on the line of its head. A part can stand on that line if it has no internal comment and its value is an expression on one line after formatting. A block, a block literal, a list in square brackets on several lines (section 6) and a pipeline on several lines (section 8) need a block. Braces over several lines are the exception: a part whose value holds them can stand on the line, also with comments between the braces, and the limit of 100 columns then holds for each line of the text. The rules of this section decide first whether a line stays a line, and the rules of section 6 for the length of a line with braces and of section 9.13 follow. Measure the final line from column 1 ([values.md](values.md), section 17), including indentation, spaces and any trailing comment. Exactly 100 columns fit. When the line expands, keep a trailing comment on its last entry and every comment line with the entry it belongs to.
 
 ## 9.1. S1: The title of a group
 
@@ -128,10 +138,9 @@ exec "git status":
 - Keep a compact `values` or nested field block on the line of its head if it has one to three entries, each can stand on the line and the line is at most 100 columns long. Otherwise use one entry per line.
 - Keep a block that starts on the next line, including a block with one entry. Apply the rule independently inside it. In particular, keep the quoted or bare spelling of keys wherever they occur.
 - Only use a compact form where the grammar permits it. A compact block of fields cannot contain another one. The rules for an argument also apply to a field block in a session or a `collect` item. Keep the field block of an output separate from its head.
-- Keep the form of a typed construction ([language.md](language.md), section 4.4): its fields in a block, on the line of `new T:`, or between braces. The fields on the line follow the first rule of this list: one to three fields, each of which can stand on the line, and a line of at most 100 columns. Otherwise print `new T:` and one field on each line of a block, indented by four spaces more than the line of `new`. Never turn a block or a line into braces, or braces into a block or a line: braces are a part of an expression (section 6).
-- Write `new T {}` as `new T`. Braces that hold only a comment stay, by the rule of section 6.
+- Keep a typed block as a block ([language.md](language.md), section 4.4). Its fields never move to the line of its type, where they would be the value of a field with the name of the type, and it never becomes braces. Section 9.13 says when braces become a typed block.
 
-Keep braces around a record literal. Write `{name, port: servicePort}` with no space just inside either brace. Preserve shorthand in braces, including `{name}`, and in a block with several fields. Keep explicit values explicit.
+Keep braces around a record literal without a type: it never becomes a block, because a block in the place of a map is a map, and braces there are an error ([language.md](language.md), section 11.2). Write `{name, port: servicePort}` with no space just inside either brace. Preserve shorthand in braces, including `{name}`, and in a block with several fields. Keep explicit values explicit.
 
 A block with just one shorthand field and no `forward` is the exception. Print the key and its value on the indented line, even when they would fit on the head. For example, this source
 
@@ -151,7 +160,7 @@ A trailing comment stays on that line. A scalar such as `output: name` stays a s
 
 When a record in a list block starts with a shorthand field and has other fields, keep the dash on its own line. Indent all the fields by four spaces from the dash. Putting the first name after the dash would turn it into a scalar.
 
-Keep a typed element of a list block as written: `- new Server:` with its fields on the line of the `-`, or in a block that is indented by four spaces more than the `-`. `- Server:` followed by an indented `host: "db"` is a record element with a field named `Server` ([language.md](language.md), appendix A.15), and it stays one.
+Keep a typed element of a list block as braces: `- Server {host: "db"}`, on one line or over several by section 6. `- Server:` followed by an indented `host: "db"` is a record element with a field named `Server` ([language.md](language.md), section 11.3), and it stays one. Keep the quotes of a key such as `- "Server": "foo"`.
 
 ## 9.4. S3: Dotted keys
 
@@ -205,9 +214,69 @@ Keep each prefix property before its owner, in its place and order, at the inden
 exec "make"
 ```
 
+## 9.13. Typed records: braces and a block
+
+A typed record literal and a typed block of the same record type build the same value ([language.md](language.md), section 4.4). Where a typed block can stand, the canonical text has one form for a record over several lines: the block.
+
+```rcl
+values:
+    web: Server {
+        host: "localhost"
+        port: 8080
+    }
+```
+
+becomes
+
+```rcl
+values:
+    web: Server:
+        host: "localhost"
+        port: 8080
+```
+
+- The rule holds for a typed record literal that section 6 writes over several lines: a line break follows its opening brace in the source, it holds a comment, or its line would be longer than 100 columns.
+- A typed block can stand where the literal is the whole value after the colon of a key in a block, after `output:`, or after the `=` of a typed output: the places where the grammar has `Value`, also after a prefix property and after the patterns of a `match` value. A key that takes an expression only, such as `title`, `when`, `key` and `sensitive`, keeps the braces. The type and a colon stay on the line of the key, and the fields stand below it as section 3 indents a block of fields: four spaces more than the line of the key, or than the key itself on the line of a dash. The braces and the commas go. The rules of section 9.3 for a block hold for the new block, so one shorthand field gets its value.
+- Everywhere else the braces stay, in the form of section 6: after a list dash, where `- Server:` would be a field; inside a line of properties, of fields, of bindings and of entries; inside another expression; as the primary argument; and as a default of a parameter or of a field.
+- Braces on one line stay on their line while it is at most 100 columns long (section 6).
+- Braces without a field stay, also over several lines with a comment: a block has at least one field.
+- Braces after a type that is written `map[...]` stay. The check rejects them (`RCL2301`), and the block form would be a map.
+- The rule applies from the outside in, in one pass. Sections 9.2 and 9.3 decide first whether a line of properties, of fields or of bindings stays a line (section 9). When such a line becomes a block, its values stand in a block. When braces become a block, each of their fields is a field of a block, so a typed record literal that is the whole value of a field follows the same rule. A second pass changes nothing.
+- A comment after the opening brace stays on the line of the type. A comment line and a comment after a field keep their place. A comment after the closing brace becomes a line of its own after the last field, indented as the fields. If it starts with `##`, the empty line of section 5 follows it at once, so that a second pass changes nothing.
+- A typed block never becomes braces.
+
+```rcl
+values:
+    web: Server {    # The public server.
+        disk: Disk {
+            size: 1
+        }
+        limits: Limits {max: 1}
+    }    # Checked every night.
+    servers:
+        - Server {
+            host: "db"
+        }
+```
+
+becomes
+
+```rcl
+values:
+    web: Server:    # The public server.
+        disk: Disk:
+            size: 1
+        limits: Limits {max: 1}
+        # Checked every night.
+    servers:
+        - Server {
+            host: "db"
+        }
+```
+
 # 10. Directives
 
-Keep every directive in its place and order: before its owner at the indentation of the owner, or at the start of the file for a directive of the whole file ([language.md](language.md), chapter 40).
+Keep every directive in its place and order: before its owner at the indentation of the owner, or at the start of the file for a directive of the whole file ([language.md](language.md), chapter 40). A directive of an element of a list block stands on a line of its own before the element, in the column of its dash.
 
 The formatter needs no build target. It formats the owners that a target removes and the files that it excludes like every other source, and it keeps them ([language.md](language.md), section 40.5).
 

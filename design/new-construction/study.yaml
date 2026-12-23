@@ -11,35 +11,37 @@ baselines:
     sha256: 1ed0a0f1e394f247ed3898b49e3a22337aa8c3224b4a43a9eec8ff41a229212e
 
 # Sources with the number of readings that the grammar gives them. Since
-# issue 262 these are the readings of the candidate new-reserved.
+# issue 282 the forms with new have no reading, new is a name again, and
+# when and collect are reserved words (design/typed-records.md). The
+# witnesses of the candidates keep the readings of issue 262.
 facts:
   # The forms of the proposal (issue 262).
   - id: new-without-fields
     source: |
       values:
           web: new Server
-    readings: 1
+    readings: 0
   - id: new-fields-on-the-line
     source: |
       values:
           web: new Server: host: "localhost", port: 8080
-    readings: 1
+    readings: 0
   - id: new-fields-in-a-block
     source: |
       values:
           web: new Server:
               host: "localhost"
               port: 8080
-    readings: 1
+    readings: 0
   - id: new-braces
     source: |
       values:
           web: new Server {host: "localhost", port: 8080}
-    readings: 1
+    readings: 0
   - id: new-braces-without-fields
     root: Expr
     source: 'new Server {}'
-    readings: 1
+    readings: 0
   - id: new-braces-on-several-lines
     source: |
       values:
@@ -49,7 +51,7 @@ facts:
                   host: "b",
               },
           ]
-    readings: 1
+    readings: 0
   # Commas between the fields of a line are required.
   - id: new-line-without-commas
     source: |
@@ -60,11 +62,11 @@ facts:
   - id: new-braces-in-arguments
     source: |
       deploy "x", server: new Server {host: "a", port: 80}, force: true
-    readings: 1
+    readings: 0
   - id: new-without-fields-in-arguments
     source: |
       deploy "x", server: new Server, force: true
-    readings: 1
+    readings: 0
   - id: new-line-in-arguments
     source: |
       deploy "x", server: new Server: host: "a", force: true
@@ -78,7 +80,7 @@ facts:
     source: |
       values:
           web: new Server: host: "a", limits: new Limits {max: 1}
-    readings: 1
+    readings: 0
   - id: new-line-in-a-line-of-values
     source: |
       values: web: new Server: host: "a"
@@ -86,11 +88,11 @@ facts:
   - id: new-as-the-primary-argument
     source: |
       deploy new Server {host: "a"} as job when ready, force: true
-    readings: 1
+    readings: 0
   - id: new-then-a-property-without-comma
     source: |
       deploy new Server host: "a"
-    readings: 1
+    readings: 0
   # The form without new.
   - id: type-and-block-without-new
     source: |
@@ -103,7 +105,7 @@ facts:
       values:
           web: Server:
               host: "web01"
-    readings: 0
+    readings: 1
   - id: new-block-without-colon
     source: |
       values:
@@ -121,23 +123,23 @@ facts:
     source: |
       output:
           - new Server: host: "db", port: 5432
-    readings: 1
+    readings: 0
   - id: dash-new-block
     source: |
       output:
           - new Server:
               host: "db"
-    readings: 1
+    readings: 0
   - id: dash-new-without-fields
     source: |
       output:
           - new Server
-    readings: 1
+    readings: 0
   - id: dash-new-braces
     source: |
       output:
           - new Server {host: "db"}
-    readings: 1
+    readings: 0
   - id: dash-type-and-block-without-new
     source: |
       output:
@@ -164,7 +166,7 @@ facts:
               "db": new Server: host: "db"
               "web": new Server {host: "web"}
               else: new Server
-    readings: 1
+    readings: 0
   - id: new-block-in-a-match-value
     source: |
       values:
@@ -172,7 +174,7 @@ facts:
               "db": new Server:
                   host: "db"
               else: new Server
-    readings: 1
+    readings: 0
   - id: new-in-a-collect-item
     source: |
       values:
@@ -180,44 +182,44 @@ facts:
               each: name in names
               item: new Server:
                   host: name
-    readings: 1
+    readings: 0
   - id: new-line-in-a-collect-item
     source: |
       values:
           servers: collect
               each: name in names
               item: new Server: host: name
-    readings: 1
+    readings: 0
   - id: new-in-a-comprehension
     root: Expr
     source: '[new Server {host: name} for name in names when name != ""]'
-    readings: 1
+    readings: 0
   - id: typed-output-new-line
     source: |
       output: Server = new Server: host: "a"
-    readings: 1
+    readings: 0
   - id: typed-output-new-block
     source: |
       output: Server = new Server:
           host: "a"
-    readings: 1
+    readings: 0
   - id: typed-output-new-list
     source: |
       output: list[Server] = [new Server {host: "a"}, new Server]
-    readings: 1
+    readings: 0
   # Guards, templates and insertions.
   - id: barewhen-before-new
     source: |
       deploy when new Server {host: "a"} == server
-    readings: 1
+    readings: 0
   - id: guard-after-new
     source: |
       deploy new Server when ready
-    readings: 1
+    readings: 0
   - id: new-in-an-insertion
     source: |
       message "host $((new Server {host: "a"}).host)"
-    readings: 1
+    readings: 0
   - id: new-in-a-template
     source: |
       template motd:
@@ -225,34 +227,34 @@ facts:
           values:
               fallback: new Server: host: "b"
           text: "Welcome to $(server.host)"
-    readings: 1
+    readings: 0
   # Arguments, defaults and prefix properties.
   - id: new-in-a-block-of-arguments
     source: |
       deploy "x":
           server: new Server: host: "a", port: 80
           force: true
-    readings: 1
+    readings: 0
   - id: new-in-a-prefix-property
     source: |
       @[server]: new Server: host: "a"
       deploy "x"
-    readings: 1
+    readings: 0
   - id: new-in-a-prefix-property-block
     source: |
       @[server]: new Server:
           host: "a"
       deploy "x"
-    readings: 1
+    readings: 0
   - id: new-in-defaults-block
     source: |
       defaults for deploy:
           server: new Server: host: "a"
-    readings: 1
+    readings: 0
   - id: new-braces-in-defaults-line
     source: |
       defaults for deploy: server: new Server {host: "a"}
-    readings: 1
+    readings: 0
   - id: new-line-in-defaults-line
     source: |
       defaults for deploy: server: new Server: host: "a"
@@ -260,44 +262,44 @@ facts:
   - id: new-in-a-call
     root: Expr
     source: 'f(new Server, new Server {host: "a"}, server: new Server)'
-    readings: 1
+    readings: 0
   # Map types, qualified and generic types, and access.
   - id: new-map-line
     source: |
       values:
           ports: new map[int]: http: 80, https: 443
-    readings: 1
+    readings: 0
   - id: new-map-block
     source: |
       values:
           ports: new map[int]:
               http: 80
               "$name": 443
-    readings: 1
+    readings: 0
   - id: new-qualified-type
     root: Expr
     source: 'new m.Server {host: "a"}'
-    readings: 1
+    readings: 0
   - id: new-generic-type
     root: Expr
     source: 'new Pair[string, int] {first: "a", second: 1}'
-    readings: 1
+    readings: 0
   - id: new-generic-type-without-fields
     root: Expr
     source: 'new Box[T]'
-    readings: 1
+    readings: 0
   - id: new-nullable-type
     root: Expr
     source: 'new Server? {host: "a"}'
-    readings: 1
+    readings: 0
   - id: new-dot-is-the-type
     root: Expr
     source: 'new Server.host'
-    readings: 1
+    readings: 0
   - id: new-field-read-in-parentheses
     root: Expr
     source: '(new Server).host'
-    readings: 1
+    readings: 0
   - id: new-braces-field-read
     root: Expr
     source: 'new Server {host: "a"}.host'
@@ -305,7 +307,7 @@ facts:
   - id: new-braces-field-read-in-parentheses
     root: Expr
     source: '(new Server {host: "a"}).host'
-    readings: 1
+    readings: 0
   - id: new-index
     root: Expr
     source: 'new Server {host: "a"}["host"]'
@@ -317,7 +319,7 @@ facts:
           web: new Server:
               forward base
               host: "a"
-    readings: 1
+    readings: 0
   - id: new-line-forward
     source: |
       values:
@@ -329,11 +331,11 @@ facts:
           web: new Server:
               host
               port: 80
-    readings: 1
+    readings: 0
   - id: new-braces-shorthand
     root: Expr
     source: 'new Server {host, port: 80}'
-    readings: 1
+    readings: 0
   - id: new-line-shorthand
     source: |
       values:
@@ -353,11 +355,11 @@ facts:
   - id: read-of-new
     root: Expr
     source: 'new.changed'
-    readings: 0
+    readings: 1
   - id: new-in-a-test
     root: Expr
     source: 'new in old'
-    readings: 0
+    readings: 1
   - id: argument-named-new
     source: |
       rename old: "a", new: "b"
@@ -381,11 +383,11 @@ facts:
   - id: shorthand-named-new
     root: Expr
     source: '{new}'
-    readings: 0
+    readings: 1
   - id: type-named-new
     root: Expr
     source: 'x is new'
-    readings: 0
+    readings: 1
   - id: new-then-when-then-minus
     source: |
       deploy new when - 1
@@ -401,22 +403,22 @@ facts:
   - id: new-then-a-guard
     source: |
       deploy new when ready
-    readings: 0
+    readings: 1
   - id: new-then-a-property
     source: |
       deploy new host: x
-    readings: 0
+    readings: 1
   # collect is no type today.
   - id: collect-as-a-type
     root: Expr
     source: 'x is collect'
-    readings: 1
+    readings: 0
   - id: collect-after-new
     source: |
       values:
           hosts: new collect:
               each: 1
-    readings: 1
+    readings: 0
   - id: collect-block
     source: |
       values:
