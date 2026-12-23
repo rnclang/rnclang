@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rnclang/rnclang/spec/history/host.schema.json",
   "title": "A line of the record for a host of an inventory",
-  "description": "Written in a run over an inventory when the outcome of a host is known. tool.md, section \"The record of a run\", and inventory.md, section 7.1, define the fields.",
+  "description": "Written in a run over an inventory when the outcome of a host is known; for a host that did not start, when the run ends. tool.md, section \"The record of a run\", and inventory.md, section 7.1, define the fields.",
   "type": "object",
   "required": [
     "record",
@@ -24,6 +24,7 @@
       "minLength": 1
     },
     "outcome": {
+      "description": "notStarted: no operation of the entry scenario started on the host, because of --max-failures or because the run was canceled, also during the check of the host.",
       "enum": [
         "changed",
         "unchanged",
@@ -33,6 +34,7 @@
       ]
     },
     "error": {
+      "description": "The failure of a host that failed or was not reached.",
       "type": "object",
       "required": [
         "code"

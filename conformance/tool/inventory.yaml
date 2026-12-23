@@ -165,3 +165,24 @@ cases:
           web01: {}
     argv: ["--inventory=hosts.yaml", "--forks=2"]
     status: 2
+
+  # A host that the scenario takes as data (section 1)
+  - name: a host in the argument file
+    source: |
+      param host: Host
+    argsFile:
+      name: args.yaml
+      text: |
+        host: {name: web01, port: 65535}
+    argv: ["--args-file=args.yaml"]
+    args:
+      host: {name: web01, port: 65535, groups: [], vars: {$map: {}}}
+  - name: a host in the argument file with a port outside its range
+    source: |
+      param host: Host
+    argsFile:
+      name: args.yaml
+      text: |
+        host: {name: web01, port: 0}
+    argv: ["--args-file=args.yaml"]
+    status: 2

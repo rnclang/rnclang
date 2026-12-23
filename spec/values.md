@@ -568,6 +568,7 @@ For a record:
 - A key of the object that is not a field is an error.
 - A field without a key takes its default. Without a default, an optional field stays missing, and a required field is an error.
 - A `null` blocks the default. It is an error for a field that is not nullable.
+- A field of a record type of the prelude can have limits in its contract ([contracts/README.md](contracts/README.md), section "Types"), such as `port` of `Host`, from 1 to 65535. A value outside them does not fit.
 
 A value that does not fit is the error `RCL6103`. The error names the place of the value as a JSON Pointer from the root of the document, the expected type and what was found. If several values do not fit, the first one in the order of the document is reported.
 

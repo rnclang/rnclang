@@ -1,0 +1,34 @@
+# Data that is decoded or bound to a Host (inventory.md, section 1; values.md,
+# sections 10.3 and 12.3): port is from 1 to 65535.
+cases:
+  - name: hosts with the first and the last port
+    source: |
+      param raw: string
+
+      values:
+          hosts: json.decode[list[Host]](raw)
+
+      output: [h.port for h in hosts]
+    args: {raw: "[{\"name\": \"a\", \"port\": 1}, {\"name\": \"b\", \"port\": 65535}, {\"name\": \"c\"}]"}
+    output: [1, 65535, 22]
+  - name: a decoded host with the port 0
+    source: |
+      param raw: string
+
+      output: json.decode[Host](raw)
+    args: {raw: "{\"name\": \"a\", \"port\": 0}"}
+    error: {code: RCL6103, at: "3:9"}
+  - name: a decoded inventory with a port above the last one
+    source: |
+      param raw: string
+
+      output: yaml.decode[Inventory](raw)
+    args: {raw: "hosts: [{name: a, port: 22}, {name: b, port: 65536}]"}
+    error: {code: RCL6103, at: "3:9"}
+  - name: a bound host with a negative port
+    source: |
+      param port: int
+
+      output: bind[Host]({name: "a", port: port})
+    args: {port: -1}
+    error: {code: RCL6103, at: "3:9"}

@@ -307,6 +307,16 @@ def edit_values(text, read):
     # not keep (tool.md, section "The record of a run").
     text = replace(text, "| A sensitive value; in the record of a run, also a value that the record does "
                    "not hold (command-line.md, \"History\") |", "| A sensitive value |")
+    # The limits of a field, such as port of Host (rnclang/rnclang#371).
+    text = replace(
+        text,
+        "- A `null` blocks the default. It is an error for a field that is not nullable.\n\n"
+        "A value that does not fit is the error",
+        "- A `null` blocks the default. It is an error for a field that is not nullable.\n"
+        "- A field of a record type of the prelude can have limits in its contract "
+        "([contracts/README.md](contracts/README.md), section \"Types\"), such as `port` of `Host`, "
+        "from 1 to 65535. A value outside them does not fit.\n\n"
+        "A value that does not fit is the error")
     # What a check computes from a small source has a limit (section 18).
     text = replace(
         text,
@@ -2595,8 +2605,25 @@ A tool writes a warning when something goes wrong that does not change the resul
 
 """
 
+HOST_EVENT = """\
+## 8. The hosts of an inventory
+
+A run over an inventory through the wrapper ([inventory.md](inventory.md), section 5) reports the outcome of every selected host in an event `host`. The record of the run has the same facts in a line ([command-line.md](command-line.md), section "The record of a run").
+
+| Field | Value |
+|---|---|
+| `name` | The name of the host |
+| `outcome` | `"changed"`, `"unchanged"`, `"failed"`, `"notReached"` or `"notStarted"` (inventory.md, section 7.1) |
+| `error` | The failure of a host that failed or was not reached, with its `code`. Absent otherwise |
+
+- Each selected host has one event `host`, as soon as its outcome is known: after the events of its check if that failed, and otherwise after the events of the entry scenario on it. The events of the hosts that did not start come at the end of the run, in the order of inventory.md, section 2.3, and before the event `end`.
+- An event `host` belongs to no step. It has no `at` and none of the fields of section 3.
+- A scenario with a parameter of the type `Inventory` goes over the hosts in steps of its own, and its run has no event `host`.
+
+"""
+
 EVENTS_EXAMPLE = """\
-## 8. Example
+## 9. Example
 
 The scenario `site.gdx`:
 
@@ -2665,9 +2692,9 @@ def edit_events(text, read):
         "This document gives them a format: JSON, one object for each event.\n")
     text = replace(text, "`\"started\"`, `\"waiting\"`, `\"finished\"`, `\"opening\"`, `\"closed\"` or `\"end\"`",
                    "`\"started\"`, `\"waiting\"`, `\"output\"`, `\"finished\"`, `\"opening\"`, `\"closed\"`, "
-                   "`\"handler\"`, `\"warning\"` or `\"end\"`")
+                   "`\"handler\"`, `\"warning\"`, `\"host\"` or `\"end\"`")
     # A warning belongs to no step (rnclang/rnclang#206).
-    text = replace(text, "Absent in `closed` and `end` |", "Absent in `closed`, `warning` and `end` |")
+    text = replace(text, "Absent in `closed` and `end` |", "Absent in `closed`, `warning`, `host` and `end` |")
 
     # 3. A step has a title, and a group always has one (language.md,
     # sections 12.8 and 15.1).
@@ -2701,7 +2728,7 @@ def edit_events(text, read):
                    "A run with `--tags` has `tags`, and a run with `--skip-tags` has `skipTags`: the tags "
                    "that the option gave, each once, in ascending order of the bytes of the names "
                    "([command-line.md](command-line.md), section \"Tags\").")
-    text = text[:text.index("## 6. Example\n")] + WARNING_EVENT + EVENTS_EXAMPLE
+    text = text[:text.index("## 6. Example\n")] + WARNING_EVENT + HOST_EVENT + EVENTS_EXAMPLE
 
     # 4. Every try to open a session reports its machine (sessions.md,
     # section 6.3), so that a test can tell the machines apart.
