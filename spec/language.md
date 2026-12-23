@@ -2811,13 +2811,15 @@ The result of a module invocation is a record with the common fields of [operati
 | Field | Value |
 |---|---|
 | `status` | `"success"` if every step of the module succeeded or was skipped, and its output could be evaluated. `"skipped"` if the guard of the invocation was false. `"failed"` otherwise |
-| `outcome` | `"completed"` after a success. After a failure: `"notStarted"` if no operation in the module has another outcome than `"notStarted"`, `"unknown"` if the operation that failed has this outcome, `"completed"` otherwise |
+| `outcome` | `"completed"` after a success. After a failure: `"notStarted"` if no operation in the module has another outcome than `"notStarted"`, `"unknown"` if an operation that failed, and whose failure was not tolerated, has this outcome, `"completed"` otherwise |
 | `changed` | The aggregate of section 16.3 over all operations that ran in the module, also in the modules that it invokes |
 | `attempts` | 1 if the module was entered, 0 otherwise |
 | `error` | The error of the step that failed, unchanged; null otherwise |
 | `output` | The output of the module. The field exists only if the module declares an output, or the invocation does |
 
 A module whose only step is an `exec` of a program that is not found therefore has the outcome `"notStarted"`: nothing happened on any machine. A module that fails before its first operation, or whose arguments cannot be bound, has it too.
+
+More than one operation can fail before a module ends: iterations or steps that run at the same time, an iteration within `maxFailures`, and a step of a hook. `error` is one of these failures. The outcome covers all of them, because a process that may still run makes the module unsafe to repeat, also if another failure is its error.
 
 A module is entered when the guard of the invocation is true and its arguments are bound. The steps of an invocation happen in this order:
 
