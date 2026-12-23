@@ -289,6 +289,8 @@ exec "gh release list":
 
 With `--secret-env token=GITHUB_TOKEN`, the process gets the value under its old name. It got a secret from the scenario, so `stdout`, `stderr` and `text` of its result are not public (section 3).
 
+The arguments are bound, and the selection of `--tags` and `--skip-tags` is checked (tool.md, sections "Argument file" and "Tags"), before the first secret is obtained. A command line that is not valid therefore asks for no secret and starts no `command`. There is one exception: if the argument file or the inventory can be read only once, as a pipe can, `run` may obtain the secrets before it reads it.
+
 All secrets are obtained before the first step, in the order of their declarations. If one cannot be obtained, nothing runs, all such secrets are reported together, and the tool ends with the status 2.
 
 Left out for now: sources that fetch a value when it is first needed, values that expire, and providers that are extensions.

@@ -113,6 +113,7 @@ The form of usage text and the layout of a page are the choice of the tool.
 | `fmt -` | Reads one source from standard input and writes its canonical text to standard output. `-` is the only argument |
 
 - A file with an error of syntax is not changed. Its error goes to standard error, and the status is 3. The other files are formatted. With `-`, nothing is written to standard output.
+- A file that cannot be written keeps its text. The error goes to standard error, and the status is 2. The other files are formatted.
 - With several files, the exit status is the greatest status that one of them gives.
 
 ### version
@@ -152,7 +153,7 @@ tool convert path... -o dir
 - It writes one line on standard error for each place that it did not convert: `file:line: not converted: reason`, with the path of the input file, which starts with the path of the command line. The line is the first line of a task that became a `fail` step, and else the line of the key of the construct. A note about the result, such as a variable that became a parameter, has the form `file:line: note: text`. The text of the reason and of a note is the choice of the tool.
 - An input that cannot be read, that is not valid YAML, or that is neither a playbook, nor a role, nor an inventory, is an error of the command line. The tool reports it with its place and writes nothing.
 
-The exit status is 0 if everything was converted, 1 if a line reports something that was not converted, and 2 for an error of the command line.
+The exit status is 0 if everything was converted, 1 if a line reports something that was not converted, and 2 for an error of the command line. It is also 2 if the result cannot be written, whatever the lines report.
 
 ## The project
 
@@ -500,11 +501,13 @@ In a run over an inventory, where the session of `db01` could not be opened and 
 |---|---|
 | 0 | The run succeeded, the check found no error, all tests passed, the reference was written, or the formatter is done. Help, a version or the history was printed. A dry run came to its end |
 | 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled. The output of a program, or the report of a dry run, could not be written. `convert` did not convert something |
-| 2 | The command line or the arguments are not valid, the selection of `--tags` and `--skip-tags` cannot run (section "Tags"), a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
+| 2 | The command line or the arguments are not valid, the selection of `--tags` and `--skip-tags` cannot run (section "Tags"), or a file that the command needs cannot be read. A command that runs no scenario and no test cannot write its result, such as the documentation, a formatted or converted file, or a text on standard output. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
 | 4 | A dry run with `--exit-code` came to its end, and work is left: at least one step is planned or unknown ([dry-run.md](dry-run.md), section 4) |
 
 A program never ends with 3: its scenario passed the check before it was built.
+
+The files that a tool keeps for itself, such as a cache, are not the result of a command. The status for an error in them is the choice of the tool.
 
 ## Cancellation
 
