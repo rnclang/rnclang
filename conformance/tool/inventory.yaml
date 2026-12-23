@@ -23,9 +23,9 @@ cases:
     args:
       inventory:
         hosts:
-          - {name: db01, address: 10.0.0.21, port: 2222, user: admin, groups: [db], vars: {role: primary}}
-          - {name: web01, address: 10.0.0.11, port: 22, user: deploy, groups: [eu, web], vars: {region: eu-west, workers: 4}}
-          - {name: web02, address: 10.0.0.12, port: 22, user: deploy, groups: [web], vars: {workers: 8}}
+          - {name: db01, address: 10.0.0.21, port: 2222, user: admin, groups: [db], vars: {$map: {role: primary}}}
+          - {name: web01, address: 10.0.0.11, port: 22, user: deploy, groups: [eu, web], vars: {$map: {region: eu-west, workers: 4}}}
+          - {name: web02, address: 10.0.0.12, port: 22, user: deploy, groups: [web], vars: {$map: {workers: 8}}}
   - name: a host without keys and without defaults
     source: |
       param inventory: Inventory
@@ -38,7 +38,7 @@ cases:
     args:
       inventory:
         hosts:
-          - {name: web01, port: 22, groups: [], vars: {}}
+          - {name: web01, port: 22, groups: [], vars: {$map: {}}}
   - name: an inventory file in JSON
     source: |
       param inventory: Inventory
@@ -50,7 +50,7 @@ cases:
     args:
       inventory:
         hosts:
-          - {name: web01, address: 10.0.0.11, port: 22, groups: [], vars: {workers: 4}}
+          - {name: web01, address: 10.0.0.11, port: 22, groups: [], vars: {$map: {workers: 4}}}
 
   # Selection
   - name: a group with an exclusion
@@ -67,7 +67,7 @@ cases:
     args:
       inventory:
         hosts:
-          - {name: web01, port: 22, groups: [web], vars: {}}
+          - {name: web01, port: 22, groups: [web], vars: {$map: {}}}
   - name: an exclusion alone selects every other host
     source: |
       param inventory: Inventory
@@ -82,8 +82,8 @@ cases:
     args:
       inventory:
         hosts:
-          - {name: web01, port: 22, groups: [web], vars: {}}
-          - {name: web02, port: 22, groups: [web], vars: {}}
+          - {name: web01, port: 22, groups: [web], vars: {$map: {}}}
+          - {name: web02, port: 22, groups: [web], vars: {$map: {}}}
   - name: an exclusion wins over a selection
     source: |
       param inventory: Inventory
@@ -97,7 +97,7 @@ cases:
     args:
       inventory:
         hosts:
-          - {name: db01, port: 22, groups: [db], vars: {}}
+          - {name: db01, port: 22, groups: [db], vars: {$map: {}}}
 
   # Errors
   - name: a number where a string is expected

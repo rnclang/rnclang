@@ -26,7 +26,8 @@ accepted, no field is read on a value that can be null before a test narrows
 it (case_outputs.py). The values of "args", "output",
 "world" and "calls" are in the notation of spec/values.md, section 16, and a
 bytes value is {$bytes: ...} with canonical base64 (conformance/README.md,
-section "Files").
+section "Files"). An argument whose type is a map is {$map: ...}: the types are
+those of the parameters in the sources and of the contracts.
 
 No example of spec/ or design/ and no case may declare a parameter whose
 option is an option of a program (spec/tool.md), but in a case that expects
@@ -42,7 +43,8 @@ import sys
 import textwrap
 from pathlib import Path
 
-from case_outputs import load_contracts, nullable_read_errors, output_list_errors
+from case_outputs import (Scope, load_arguments, load_contracts, nullable_read_errors, output_list_errors,
+                          strip_nullable)
 from check_yaml import load
 from grammar_review import ScanError, scan, scan_template
 
@@ -341,6 +343,62 @@ def value_errors(value, where):
     if mark in ("$int", "$float", "$duration", "$datetime") and not isinstance(inner, str):
         return [f"{where}: {mark} holds a text"]
     return []
+
+
+def map_errors(value, kind, types, where):
+    """Return the places where a value in the notation of values.md, section
+    16, has a record and its type kind is a map. A record under the type any
+    is a map too (values.md, section 11.2). The fields of a type that types
+    does not have are not checked."""
+    kind = strip_nullable(kind)
+    if isinstance(value, list):
+        inner = kind[5:-1] if kind.startswith("list[") else kind
+        return [e for i, item in enumerate(value) for e in map_errors(item, inner, types, f"{where}[{i}]")]
+    if not isinstance(value, dict):
+        return []
+    if set(value) == {"$map"}:
+        inner = kind[4:-1] if kind.startswith("map[") else kind
+        return [e for k, v in value["$map"].items() for e in map_errors(v, inner, types, f"{where}[{k!r}]")]
+    if len(value) == 1 and set(value) <= MARKERS:
+        return []
+    if kind == "any" or kind.startswith("map["):
+        return [f"{where}: a value of the type {kind} is {{$map: ...}}, not a record"]
+    fields = types.get(kind) or {}
+    return [e for k, v in value.items() if k in fields for e in map_errors(v, fields[k], types, f"{where}.{k}")]
+
+
+def argument_map_errors(case):
+    """Return the errors of map_errors for the arguments of a case: those of
+    the entry scenario, and those of the operations and the modules in its
+    entries of world and calls."""
+    files = {"main.rcl": case.get("source"), **(case.get("files") or {})}
+    errors = []
+
+    def check(args, kinds, types, where):
+        if isinstance(args, dict):
+            errors.extend(e for name, value in args.items() if name in kinds
+                          for e in map_errors(value, kinds[name], types, f"{where}.{name}"))
+
+    def check_module(args, name, where):
+        text = files.get(name)
+        if isinstance(text, str):
+            kinds = {param: found[1].strip() for _, param, rest in parameters(text)
+                     if (found := re.match(r":([^=#]+)", rest))}
+            check(args, kinds, Scope(text, *CONTRACTS).types, where)
+
+    def check_entries(entries, where):
+        for number, entry in enumerate(entries, 1):
+            place = f"{where} {number}"
+            for sequence in entry.get("interleaved", []):
+                check_entries(sequence, f"{place}, call")
+            if "module" in entry:
+                check_module(entry.get("args"), entry["module"], f"{place}: args")
+            check(entry.get("args"), ARGUMENTS.get(entry.get("operation"), {}), CONTRACTS[1], f"{place}: args")
+
+    check_module(case.get("args"), "main.rcl", "args")
+    check_entries(case.get("world", []), "world entry")
+    check_entries(case.get("calls", []), "call")
+    return errors
 
 
 # A parameter of the type bytes in the source of a case.
@@ -717,8 +775,10 @@ def std_errors(case):
 
 
 # The result fields of the operations and the record types of the contracts,
-# for the output lists of run and evaluate cases; main() loads them.
+# for the output lists of run and evaluate cases, and the types of the
+# arguments of the operations; main() loads them.
 CONTRACTS = ({}, {})
+ARGUMENTS = {}
 
 
 def source_errors(case, stage):
@@ -779,6 +839,8 @@ def check_case(stage, case, codes):
         for key in ("args", "output"):
             errors.extend(value_errors(case.get(key), key))
         errors.extend(bytes_arg_errors(case))
+        if not errors:
+            errors.extend(argument_map_errors(case))
     if stage in ("check", "run"):
         errors.extend(std_errors(case))
     if stage in ("check", "evaluate", "run", "lint"):
@@ -922,6 +984,7 @@ def main():
                       if isinstance(entry, dict) and "rule" in entry)
     global CONTRACTS
     CONTRACTS = load_contracts(root)
+    ARGUMENTS.update(load_arguments(root))
     count = 0
     errors = []
     for directory in sorted(p for p in (root / "conformance").iterdir() if p.is_dir()):

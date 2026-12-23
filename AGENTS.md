@@ -154,7 +154,9 @@ python3 tools/port.py --godexer ../godexer --check
   Values use the markers of `spec/values.md`, section 16, and bytes are
   `{$bytes: ...}` with canonical base64, never a YAML binary value or a
   string where the type is `bytes` (`conformance/README.md`, section
-  "Files").
+  "Files"). An argument whose type is a map is `{$map: ...}`, never a
+  record: the script reads the types of parameters in the sources, and those
+  of operations and records in the contracts.
   No `rcl` example of `spec/` or `design/` and no case declares a parameter
   whose option is an option of a program (`spec/tool.md`), such as `limit`
   or `version`, but a case that expects `RCL2210`.
