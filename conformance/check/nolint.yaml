@@ -33,3 +33,40 @@ cases:
 
       message "done"
     ok: true
+  - name: registered rules before a record type and before sessions
+    source: |
+      @nolint(hides-prelude-name): "The hosts of the vendor"
+      type Host:
+          rack: int
+
+      @nolint(hides-prelude-name): "The caller gives the rights"
+      session sudo: host
+
+      sessions:
+          @nolint(hides-prelude-name): "The machine has its own command"
+          exec: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      sudo.exec ["true"]
+      exec.exec ["true"]
+    ok: true
+  - name: a rule before a record type that is not registered
+    source: |
+      @nolint(exec-prefer-native): "The names come from the vendor"
+      type Unit:
+          name: string
+    error: {code: RCL2010, at: "1:9"}
+  - name: a selector on a record type
+    source: |
+      @nolint(hides-prelude-name)[rack]: "The hosts of the vendor"
+      type Host:
+          rack: int
+    error: {code: RCL2010, at: "1:29"}
+  - name: a selector on an entry of sessions
+    source: |
+      sessions:
+          @nolint(hides-prelude-name)[via]: "The machine has its own command"
+          exec: sudo via: local
+    error: {code: RCL2010, at: "2:33"}

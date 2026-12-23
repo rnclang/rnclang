@@ -1,0 +1,227 @@
+# Braces and lists in square brackets as an operand of == and != (language.md,
+# sections 4.11 and 8.8): they take the type of the other operand if the
+# comparison is not valid with their own type.
+cases:
+  - name: braces take a map type from the other operand
+    source: |
+      param labels: map[string]
+      param known: map[string]? = null
+
+      output: [labels == {tier: "web"}, {tier: "web"} != labels, known == {tier: "web"}, labels == ({tier: "web"})]
+    ok: true
+  - name: a key between braces that are compared with a map can be computed
+    source: |
+      param stage: string
+      param labels: map[string]
+
+      exec "make" when labels == {"APP_$stage": "1", 'zone-a': "2"}
+    ok: true
+  - name: braces take a record type from the other operand
+    source: |
+      type Server:
+          host: string
+          port: int = 22
+          region?: string
+
+      param server: Server
+      param spare: Server? = null
+
+      output: [server == {host: "db"}, server != {host: "db", region: "eu"}, {host: "db", port: 80} == spare]
+    ok: true
+  - name: a list in brackets takes a list type from the other operand
+    source: |
+      param ratios: list[float]
+      param ports: list[int?]
+      param items: list[any]
+
+      output: [ratios == [1, 2], ports != [80], [null, 80] == ports, items == [1, "a"]]
+    ok: true
+  - name: braces in a list take the type of the elements from the other operand
+    source: |
+      type Server:
+          host: string
+          port: int = 22
+
+      param servers: list[Server]
+      param sites: list[map[string]]
+      param nested: map[map[string]]
+
+      output: [servers == [{host: "db"}], sites == [{tier: "web"}, {}], nested == {web: {tier: "a"}, db: {}}]
+    ok: true
+  - name: a list comprehension takes a list type from the other operand
+    source: |
+      type Server:
+          host: string
+          port: int = 22
+
+      param servers: list[Server]
+      param names: list[string]
+
+      output: bool = servers == [{host: name} for name in names]
+    ok: true
+  - name: braces and a list without a type of their own take the type any
+    source: |
+      param data: any
+
+      output: [data == {port: 80}, data == [80], data == [1, "a"], data == {ports: [1, "a"]}, data != {none: {}}]
+    ok: true
+  - name: operands that are both written as braces or as lists keep their types
+    source: |
+      output: [{a: 1} == {a: 2}, [1, 2] != [3], [[1], []] == [[]]]
+    ok: true
+  - name: an operand without a type of its own takes the type of a list in brackets
+    source: |
+      output: [[] == [1], [[2.5]] != [[]]]
+    ok: true
+  - name: a map with braces of another value type
+    source: |
+      param labels: map[string]
+
+      output: labels == {tier: 1}
+    error: {code: RCL2301, at: "3:26"}
+  - name: a map with braces that hold a shorthand field
+    source: |
+      param tier: string
+      param labels: map[string]
+
+      output: labels == {tier}
+    error: {code: RCL2301, at: "4:20"}
+  - name: a record with braces that hold an unknown field
+    source: |
+      type Server:
+          host: string
+
+      param server: Server
+
+      output: server == {host: "db", name: "db"}
+    error: {code: RCL2002, at: "6:32"}
+  - name: a record with braces that lack a required field
+    source: |
+      type Server:
+          host: string
+          port: int = 22
+
+      param server: Server
+
+      output: server == {port: 80}
+    error: {code: RCL2203, at: "7:20"}
+  - name: a record with a computed key between the braces
+    source: |
+      type Server:
+          host: string
+
+      param key: string
+      param server: Server
+
+      output: server == {"$key": "db"}
+    error: {code: RCL1204, at: "7:20"}
+  - name: a record with a value between braces that can be missing
+    source: |
+      type Server:
+          host: string
+
+      param server: Server
+      param labels: map[string]
+
+      output: server == {host: labels.host}
+    error: {code: RCL2303, at: "7:26"}
+  - name: a list with an element of another type
+    source: |
+      param names: list[string]
+
+      output: names == ["a", 1]
+    error: {code: RCL2301, at: "3:24"}
+  - name: a list with an element that can be null
+    source: |
+      param names: list[string]
+      param note: string?
+
+      output: names == ["a", note]
+    error: {code: RCL2304, at: "4:24"}
+  - name: a list with the elements of a comprehension of another type
+    source: |
+      param names: list[string]
+      param ports: list[int]
+
+      output: names == [port for port in ports]
+    error: {code: RCL2301, at: "4:19"}
+  - name: braces of two different records
+    source: |
+      output: {a: 1} == {a: 2.5}
+    error: {code: RCL2306, at: "1:16"}
+  - name: two lists in brackets of different types
+    source: |
+      output: [1] != [2.5]
+    error: {code: RCL2306, at: "1:13"}
+  - name: a list in brackets with a map
+    source: |
+      param labels: map[string]
+
+      output: labels == ["web"]
+    error: {code: RCL2306, at: "3:16"}
+  - name: a list without a common type with a map
+    source: |
+      param labels: map[string]
+
+      output: labels == [1, "a"]
+    error: {code: RCL2301, at: "3:23"}
+  - name: an empty list with a map
+    source: |
+      param labels: map[string]
+
+      output: labels == []
+    error: {code: RCL2301, at: "3:19"}
+  - name: empty braces with a number
+    source: |
+      param count: int
+
+      output: count == {}
+    error: {code: RCL2301, at: "3:18"}
+  - name: empty braces with braces that have a field
+    source: |
+      output: {} == {a: 1}
+    error: {code: RCL2203, at: "1:9"}
+  - name: braces with a list
+    source: |
+      param names: list[string]
+
+      output: names != {a: "web"}
+    error: {code: RCL2306, at: "3:15"}
+  - name: braces with a number
+    source: |
+      param count: int
+
+      output: count == {a: 1}
+    error: {code: RCL2306, at: "3:15"}
+  - name: braces with null
+    source: |
+      output: {a: 1} == null
+    error: {code: RCL2306, at: "1:16"}
+  - name: a conditional is no braces
+    source: |
+      param labels: map[string]
+      param stage: bool
+
+      output: labels == ({tier: "a"} if stage else {tier: "b"})
+    error: {code: RCL2306, at: "4:16"}
+  - name: a value of a record type with a map
+    source: |
+      param labels: map[string]
+
+      values:
+          settings: {tier: "web"}
+
+      output: labels == settings
+    error: {code: RCL2306, at: "6:16"}
+  - name: a typed map literal keeps its type
+    source: |
+      param labels: map[string]
+
+      output: labels == map[int] {tier: 1}
+    error: {code: RCL2306, at: "3:16"}
+  - name: braces that are an operand of ?? take no type from it
+    source: |
+      param known: map[string]?
+
+      output: known ?? {tier: "web"}
+    error: {code: RCL2301, at: "3:18"}

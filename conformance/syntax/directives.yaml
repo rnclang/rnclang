@@ -87,6 +87,44 @@ cases:
       group "Install":
           steps:
               install prefix
+  - name: lint directives before a record type and before a session
+    source: |
+      ## A host of the vendor.
+      @build(os): "linux"
+      @nolint(hides-prelude-name, camel-case): "The names come from the vendor"
+      type Host:
+          name: string
+      @nolint(hides-prelude-name) : "The caller gives the rights"
+      @nolint(camel-case): "The name of the vendor"
+      session sudo: host
+      sessions:
+          @nolint(hides-prelude-name): "The machine has its own command"
+          exec: ssh:
+              host: "web01"
+          # The second session.
+          @nolint(hides-prelude-name): "The user of the vendor"
+          @nolint(camel-case): "The name of the vendor"
+          user_root: sudo via: exec
+          here: local
+    formatted: |
+      ## A host of the vendor.
+      @build(os): "linux"
+      @nolint(hides-prelude-name, camel-case): "The names come from the vendor"
+      type Host:
+          name: string
+
+      @nolint(hides-prelude-name): "The caller gives the rights"
+      @nolint(camel-case): "The name of the vendor"
+      session sudo: host
+      sessions:
+          @nolint(hides-prelude-name): "The machine has its own command"
+          exec: ssh:
+              host: "web01"
+          # The second session.
+          @nolint(hides-prelude-name): "The user of the vendor"
+          @nolint(camel-case): "The name of the vendor"
+          user_root: sudo via: exec
+          here: local
   - name: a condition without a selector
     source: |
       @build: (build.os == "linux" or build.os == "darwin") and build.arch == "arm64"
@@ -290,12 +328,30 @@ cases:
       match family:
           "debian": message "Debian"
     error: {code: RCL1101, at: "2:1"}
-  - name: a lint directive before a record type
+  - name: a lint directive before a sessions block
     source: |
-      @nolint(camel-case): "The names come from the vendor"
-      type Unit:
-          name: string
+      @nolint(hides-prelude-name): "The session replaces sudo"
+      sessions:
+          sudo: ssh via: remote
     error: {code: RCL1101, at: "2:1"}
+  - name: a build directive before a required session
+    source: |
+      @build(os): "linux"
+      session storage: host
+    error: {code: RCL1101, at: "2:1"}
+  - name: a build directive before an entry of sessions
+    source: |
+      sessions:
+          @build(os): "linux"
+          root: sudo
+    error: {code: RCL1101, at: "2:6"}
+  - name: a lint directive after the last entry of sessions
+    source: |
+      sessions:
+          root: sudo
+          @nolint(hides-prelude-name): "The session replaces sudo"
+      exec "make"
+    error: {code: RCL1101, at: "4:1"}
   - name: a directive before a values block
     source: |
       @build(os): "linux"

@@ -1,7 +1,8 @@
 # Braces without a type and braces after a map type (language.md, sections
 # 4.4 and 11.2). A block of fields and braces mean the same, so braces over
 # several lines become the block where one can stand (format.md, section
-# 9.13). typed-records.yaml has the cases of braces after a record type.
+# 9.13). typed-records.yaml has the cases of braces after a record type. The
+# properties that hold fields, such as policy, take braces without a type too.
 cases:
   # One line
   - name: a map between braces on the line of a head
@@ -295,46 +296,339 @@ cases:
           env:
               MODE: "test"
 
+  # Braces of policy, args, using and outputs, which hold fields
+  - name: policy between braces on the line of the head
+    source: |
+      exec "make",policy :{attempts:3 ,delay: 5s ,},workdir:"/srv"
+      exec "make" policy: {attempts: 3} workdir: "/srv"
+    formatted: |
+      exec "make", policy: {attempts: 3, delay: 5s}, workdir: "/srv"
+      exec "make", policy: {attempts: 3}, workdir: "/srv"
+  - name: args, using and outputs between braces on the line of the head
+    source: |
+      report "weekly" as r, args: {title, "format": "text"}, using: {token: token}, outputs: {n: 1}
+      report when ready, outputs: {text: result.output}
+    formatted: |
+      report "weekly" as r, args: {title, "format": "text"}, using: {token: token}, outputs: {n: 1}
+      report when ready, outputs: {text: result.output}
+  - name: properties between braces count as one property each
+    source: |
+      exec "make", policy: {attempts: 3, delay: 5s, timeout: 1m}, workdir: "/srv", stdin: "a"
+      exec "make", policy: {attempts: 3}, workdir: "/srv", stdin: "a", outputs: {text: result.text}
+    formatted: |
+      exec "make", policy: {attempts: 3, delay: 5s, timeout: 1m}, workdir: "/srv", stdin: "a"
+      exec "make":
+          policy: {attempts: 3}
+          workdir: "/srv"
+          stdin: "a"
+          outputs: {text: result.text}
+  - name: properties between braces on one line in a block stay braces
+    source: |
+      report "weekly":
+          policy: {allowFail: true}
+          args: {title: "Weekly"}
+          using: {token: token}
+          outputs: {text: result.output}
+    formatted: |
+      report "weekly":
+          policy: {allowFail: true}
+          args: {title: "Weekly"}
+          using: {token: token}
+          outputs: {text: result.output}
+  - name: properties between braces over several lines become blocks
+    source: |
+      report "weekly":
+          policy: {    # The report is slow.
+              timeout: 30m,
+              allowFail: true
+          }
+          args: {
+              title: "Weekly"
+          }
+          using: {token: token,
+              storage: storage    # The archive.
+          }
+          outputs: {
+              text: result.output
+
+              # The state.
+              state
+          }
+    formatted: |
+      report "weekly":
+          policy:    # The report is slow.
+              timeout: 30m
+              allowFail: true
+          args:
+              title: "Weekly"
+          using:
+              token: token
+              storage: storage    # The archive.
+          outputs:
+              text: result.output
+
+              # The state.
+              state
+  - name: properties between braces over several lines on the line of the head stay braces
+    source: |
+      exec "make", policy: {
+          attempts: 3,
+          delay: 5s
+      }, workdir: "/srv"
+    formatted: |
+      exec "make", policy: {
+          attempts: 3
+          delay: 5s
+      }, workdir: "/srv"
+  - name: a block of fields never becomes braces
+    source: |
+      exec "make":
+          policy:
+              attempts: 3
+          outputs: text: result.text
+    formatted: |
+      exec "make":
+          policy:
+              attempts: 3
+          outputs: text: result.text
+  - name: properties of a group between braces
+    source: |
+      group "Deploy" as deploy:
+          policy: {
+              timeout: 30m
+          }
+          steps:
+              exec "make"
+          outputs: {done: true}
+    formatted: |
+      group "Deploy" as deploy:
+          policy:
+              timeout: 30m
+          steps:
+              exec "make"
+          outputs: {done: true}
+  - name: outputs between braces of a file and of a case
+    source: |
+      match family as chosen:
+          "debian":
+              outputs: {tool: "apt-get"}
+          else:
+              outputs: {
+                  tool: "dnf"
+              }
+
+      outputs: {
+          tool: chosen.output.tool,
+          family
+      }
+    formatted: |
+      match family as chosen:
+          "debian":
+              outputs: {tool: "apt-get"}
+          else:
+              outputs:
+                  tool: "dnf"
+
+      outputs:
+          tool: chosen.output.tool
+          family
+  - name: one shorthand field of outputs over several lines gets its value
+    source: |
+      outputs: {
+          family
+      }
+    formatted: |
+      outputs:
+          family: family
+  - name: prefix properties between braces
+    source: |
+      @[policy]: {attempts: 3, delay: 5s}
+      @[args]: {
+          title: "Weekly"
+      }
+      @[using]: {token: token}
+      @[outputs]: {
+          text: result.output    # The text.
+      }
+      report "weekly"
+
+      @[policy]: {
+          timeout: 30m
+      }
+      @[outputs]: {done: true}
+      group "Deploy":
+          steps:
+              exec "make"
+    formatted: |
+      @[policy]: {attempts: 3, delay: 5s}
+      @[args]:
+          title: "Weekly"
+      @[using]: {token: token}
+      @[outputs]:
+          text: result.output    # The text.
+      report "weekly"
+
+      @[policy]:
+          timeout: 30m
+      @[outputs]: {done: true}
+      group "Deploy":
+          steps:
+              exec "make"
+  - name: a prefix property keeps its braces when the block would end with a comment line
+    source: |
+      @[policy]: {
+          attempts: 3
+      }    # The mirror is slow.
+      exec "make"
+
+      @[outputs]: {
+          text: result.text
+          # The code follows later.
+      }
+      exec "make"
+    formatted: |
+      @[policy]: {
+          attempts: 3
+      }    # The mirror is slow.
+      exec "make"
+
+      @[outputs]: {
+          text: result.text
+          # The code follows later.
+      }
+      exec "make"
+  - name: properties without a field between braces
+    source: |
+      report "weekly", policy: {}, args: {
+      }
+      report "weekly":
+          using: { }
+          outputs: {
+          }
+      report "weekly":
+          policy: {
+              # No policy yet.
+          }
+    formatted: |
+      report "weekly", policy: {}, args: {}
+      report "weekly":
+          using: {}
+          outputs: {}
+
+      report "weekly":
+          policy: {
+              # No policy yet.
+          }
+  - name: policy and args between braces in defaults
+    source: |
+      defaults: policy: {attempts: 3, delay: 5s}
+      defaults for report: args: {title: "Weekly"},policy: {timeout: 1m}
+      defaults for report:
+          args: {
+              title: "Weekly"
+          }
+          policy: {timeout: 1m}
+    formatted: |
+      defaults: policy: {attempts: 3, delay: 5s}
+      defaults for report: args: {title: "Weekly"}, policy: {timeout: 1m}
+      defaults for report:
+          args:
+              title: "Weekly"
+          policy: {timeout: 1m}
+  - name: the words of the properties as names between braces
+    source: |
+      exec "make", policy: {policy: 1, when: 2}, outputs: {args: 3, using: 4, outputs: 5}
+
   # Errors
   - name: no dotted key between braces
     source: |
       exec "make", env: {app.MODE: "test"}
     error: {code: RCL1101, at: "1:23"}
-  - name: no braces after policy
-    source: |
-      exec "make":
-          policy: {attempts: 3}
-    error: {code: RCL1101, at: "2:13"}
-  - name: no braces after args
-    source: |
-      report:
-          args: {title: "Weekly"}
-    error: {code: RCL1101, at: "2:11"}
-  - name: no braces after using
-    source: |
-      deploy "web":
-          using: {storage: storage}
-    error: {code: RCL1101, at: "2:12"}
-  - name: no braces after outputs
-    source: |
-      exec "make":
-          outputs: {text: result.text}
-    error: {code: RCL1101, at: "2:14"}
-  - name: no braces after a prefix property that takes a block of fields
-    source: |
-      @[policy]: {attempts: 3}
-      exec "make"
-    error: {code: RCL1101, at: "1:12"}
-  - name: braces for policy in defaults
-    source: |
-      defaults: policy: {attempts: 3}
-    error: {code: RCL1202, at: "1:19"}
-  - name: braces for args in defaults
-    source: |
-      defaults for report:
-          args: {title: "Weekly"}
-    error: {code: RCL1202, at: "2:11"}
   - name: no parenthesized key between braces after a map type
     source: |
       output: map[int] {(name): 1}
     error: {code: RCL1101, at: "1:19"}
+  - name: no typed braces after policy
+    source: |
+      exec "make":
+          policy: Policy {attempts: 3}
+    error: {code: RCL1101, at: "2:20"}
+  - name: no typed braces after outputs on the line of the head
+    source: |
+      exec "make", outputs: Report {text: "a"}
+    error: {code: RCL1101, at: "1:23"}
+  - name: no typed braces after a prefix property that holds fields
+    source: |
+      @[policy]: map[int] {attempts: 3}
+      exec "make"
+    error: {code: RCL1101, at: "1:15"}
+  - name: no parentheses around the braces of args
+    source: |
+      report:
+          args: ({title: "Weekly"})
+    error: {code: RCL1101, at: "2:11"}
+  - name: no access after the braces of using
+    source: |
+      deploy "web":
+          using: {storage: storage}.storage
+    error: {code: RCL1101, at: "2:30"}
+  - name: no expression after the braces of outputs of a file
+    source: |
+      outputs: {text: "a"} if ready else {text: "b"}
+    error: {code: RCL1101, at: "1:22"}
+  - name: no name after policy on the line of the head
+    source: |
+      exec "make", policy: strict
+    error: {code: RCL1101, at: "1:22"}
+  - name: no block of fields after policy on the line of the head
+    source: |
+      exec "make", policy: attempts: 3, delay: 5s
+    error: {code: RCL1101, at: "1:22"}
+  - name: no dotted key between the braces of policy
+    source: |
+      exec "make", policy: {retry.attempts: 3}
+    error: {code: RCL1101, at: "1:28"}
+  - name: no forward between the braces of args
+    source: |
+      deploy "web", args: {forward params}
+    error: {code: RCL1101, at: "1:30"}
+  - name: a property after braces needs a space
+    source: |
+      exec "make", policy: {attempts: 3}workdir: "/srv"
+    error: {code: RCL1101, at: "1:35"}
+  - name: no second property after braces on a line of a block
+    source: |
+      exec "make":
+          policy: {attempts: 3} workdir: "/srv"
+    error: {code: RCL1101, at: "2:27"}
+  - name: no braces after values
+    source: |
+      values: {a: 1}
+    error: {code: RCL1101, at: "1:9"}
+  - name: braces and a dotted key of one property
+    source: |
+      exec "make", policy: {attempts: 3}, policy.delay: 5s
+    error: {code: RCL1201, at: "1:37"}
+  - name: braces of one property before the owner and on its line
+    source: |
+      @[policy]: {attempts: 3}
+      exec "make", policy: {delay: 5s}
+    error: {code: RCL1201, at: "2:14"}
+  - name: an output and outputs between braces
+    source: |
+      exec "make", output: result.text, outputs: {text: result.text}
+    error: {code: RCL1203, at: "1:35"}
+  - name: typed braces for policy in defaults
+    source: |
+      defaults: policy: Policy {attempts: 3}
+    error: {code: RCL1202, at: "1:19"}
+  - name: braces in parentheses for args in defaults
+    source: |
+      defaults for report:
+          args: ({title: "Weekly"})
+    error: {code: RCL1202, at: "2:11"}
+  - name: an expression that starts with braces for policy in defaults
+    source: |
+      defaults:
+          policy: {attempts: 3} if slow else {attempts: 1}
+    error: {code: RCL1202, at: "2:13"}

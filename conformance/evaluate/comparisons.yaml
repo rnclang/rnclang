@@ -1,0 +1,80 @@
+# Braces and lists in square brackets as an operand of == and != (language.md,
+# sections 4.11 and 8.8).
+cases:
+  - name: a map and braces
+    source: |
+      param labels: map[string]
+      param known: map[string]? = null
+
+      output: list[bool] = [labels == {tier: "web"}, labels == {tier: "db"}, {tier: "web"} != labels, labels == {}, known == {tier: "web"}]
+    args: {labels: {$map: {tier: "web"}}}
+    output: [true, false, false, false, false]
+  - name: a map and braces with a computed key
+    source: |
+      param stage: string
+      param labels: map[string]
+
+      output: list[bool] = [labels == {"APP_$stage": "1"}, labels == {"APP_stage": "1"}]
+    args: {stage: "prod", labels: {$map: {APP_prod: "1"}}}
+    output: [true, false]
+  - name: a record and braces with the defaults of its type
+    source: |
+      type Server:
+          host: string
+          port: int = 22
+          region?: string
+
+      param server: Server
+
+      output: list[bool] = [server == {host: "db"}, server == {host: "db", port: 80}, server == {host: "db", region: "eu"}]
+    args: {server: {host: "db", port: 22}}
+    output: [true, false, false]
+  - name: a list of floats and integer literals
+    source: |
+      param ratios: list[float]
+
+      output: list[bool] = [ratios == [1, 2], [1, 2.5] == ratios, ratios != [2, 1]]
+    args: {ratios: [{$float: "1.0"}, {$float: "2.0"}]}
+    output: [true, false, true]
+  - name: lists of records, of maps and of values that can be null
+    source: |
+      type Server:
+          host: string
+          port: int = 22
+
+      param servers: list[Server]
+      param sites: list[map[string]]
+      param ports: list[int?]
+      param names: list[string]
+
+      output:
+          servers: servers == [{host: "db"}, {host: "web", port: 80}]
+          made: servers == [{host: name} for name in names]
+          sites: sites == [{tier: "web"}, {}]
+          ports: ports == [80, 443]
+    args:
+      servers: [{host: "db", port: 22}, {host: "web", port: 80}]
+      sites: [{$map: {tier: "web"}}, {$map: {}}]
+      ports: [80, 443]
+      names: ["db", "web"]
+    output: {servers: true, made: false, sites: true, ports: true}
+  - name: a comparison with any that is valid without it keeps the types of the literals
+    source: |
+      param mixed: any
+      param floats: any
+
+      output: list[bool] = [mixed == [1, 2.5], floats == [1, 2.5]]
+    args: {mixed: [1, {$float: "2.5"}], floats: [{$float: "1.0"}, {$float: "2.5"}]}
+    output: [false, true]
+  - name: a comparison that needs the type any
+    source: |
+      param data: any
+      param items: list[any]
+      param numbers: list[any]
+
+      output: list[bool] = [data == {ports: [1, "a"]}, data == {ports: ["a", 1]}, items == [1, "a", {b: 2.5}], numbers == [1, 2.5]]
+    args:
+      data: {$map: {ports: [1, "a"]}}
+      items: [1, "a", {$map: {b: {$float: "2.5"}}}]
+      numbers: [1, {$float: "2.5"}]
+    output: [true, false, true, true]

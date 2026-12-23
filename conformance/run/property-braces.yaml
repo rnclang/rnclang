@@ -1,0 +1,208 @@
+# Braces of policy, args, using and outputs (language.md, sections 11.2, 12.5
+# and 39.5) run as the block does.
+cases:
+  - name: policies between braces give the tries and the wait
+    source: |
+      exec "flaky" as x, policy: {attempts: 3, delay: 2s}
+
+      output: x.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["flaky"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["flaky"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["flaky"]}
+      - wait: {"$duration": "2s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["flaky"]}
+  - name: policies between braces before a group and in defaults
+    source: |
+      param attempts: int = 2
+
+      defaults: policy: {attempts}
+
+      @[policy]: {allowFail: true}
+      group "Upgrade" as upgrade:
+          steps:
+              exec "upgrade"
+              exec "restart", policy: {attempts: 1}
+
+      output: upgrade.failed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["upgrade"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["upgrade"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["upgrade"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["upgrade"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: args and using between braces reach a module
+    files:
+      main.rcl: |
+        import "./login.rcl"
+
+        param title: string
+
+        secret registryToken: string
+
+        login, args: {title, labels: {tier: "web"}}, using: {token: "Bearer $registryToken"}
+      login.rcl: |
+        param title: string
+        param labels: map[string]
+
+        secret token: string
+
+        exec "registry-cli login --password-stdin", stdin: token, env: labels
+        message title
+    args: {title: "Weekly"}
+    secrets: {registryToken: "s3cr3t"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["registry-cli", "login", "--password-stdin"], stdin: "Bearer s3cr3t", env: {$map: {tier: "web"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - module: login.rcl
+        args: {title: "Weekly", labels: {$map: {tier: "web"}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["registry-cli", "login", "--password-stdin"], stdin: {$redacted: true}, env: {$map: {tier: "web"}}}
+        file: login.rcl
+      - operation: message
+        args: {text: "Weekly"}
+        file: login.rcl
+  - name: args between braces in defaults
+    source: |
+      defaults for exec:
+          args: {workdir: "/opt/app", env: {LANG: "C"}}
+
+      exec "make"
+      exec "make install", args: {workdir: "/srv"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], workdir: "/srv", env: {$map: {LANG: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/opt/app", env: {$map: {LANG: "C"}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], workdir: "/srv", env: {$map: {LANG: "C"}}}
+  - name: outputs between braces of an operation, a group, a case and the scenario
+    source: |
+      param family: string
+
+      exec "nproc" as cpus, outputs: {count: parse[int](result.text), code: result.exitCode}
+
+      group "Build" as build:
+          steps:
+              exec "make" as made
+          outputs: {
+              changed: made.changed
+              jobs: cpus.output.count * 2
+          }
+
+      match family as chosen:
+          "debian":
+              outputs: {tool: "apt-get"}
+          else:
+              outputs: {tool: "dnf"}
+
+      outputs: {family, tool: chosen.output.tool, jobs: build.output.jobs}
+    args: {family: "debian"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nproc"]}
+        result: {exitCode: 0, stdout: "4\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {family: "debian", tool: "apt-get", jobs: 8}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["nproc"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+  - name: braces without a field give no policy and an output without fields
+    source: |
+      exec "make" as build, policy: {}, outputs: {}
+
+      output: build.output
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+  - name: the first entry between braces that cannot be evaluated
+    source: |
+      param text: string
+
+      exec "make", policy: {delay: 1s * parse[int](text), attempts: parse[int](text)}
+    args: {text: "x"}
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "3:35"}
+    calls: []
+  - name: a guard that compares a map with braces
+    source: |
+      param labels: map[string]
+
+      exec "web-setup" when labels == {tier: "web"}
+      exec "db-setup" when labels == {tier: "db"}
+    args: {labels: {$map: {tier: "db"}}}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["db-setup"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["db-setup"]}

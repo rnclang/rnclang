@@ -486,7 +486,7 @@ The expected type passes down into an expression.
 
 Nothing else passes it on. An operator does not, with two exceptions. A call gives its arguments the types of its contract (section 8.6).
 
-- For `a == b` and `a != b`, an operand whose own type is unknown, such as `[]` or `{}`, has the type of the other operand as its expected type. `servers == []` and `labels == {}` are valid. The literal `null` gives no type (see below). If both types are unknown, the error is `RCL2307`, at the first.
+- For `a == b` and `a != b`, an operand whose own type is unknown, such as `[]` or `{}`, has the type of the other operand as its expected type. `servers == []` and `labels == {}` are valid. The literal `null` gives no type (see below). If both types are unknown, the error is `RCL2307`, at the first. Braces with fields and a list in square brackets get the type of the other operand too, if the comparison is not valid without it: `labels == {tier: "web"}` for a `map[string]` `labels` (section 8.8).
 - For `x in c` and `x not in c`, the element type of a list `c` is the expected type of `x`, and the type of `x` is the expected type of the elements of a list that is written in brackets. An integer literal on the left of a `list[float]` is therefore a `float`.
 
 With an expected type, every part is checked against that type alone. The error of section 4.10 is reported at the innermost part that received an expected type and does not fit it. For a parameter of the type `list[int]` with the default `[80, "x"]`, the position is `"x"`.
@@ -1333,6 +1333,41 @@ Under `any`, the integer `1` and the float `1.0` are different values. A value o
 
 A possibly missing operand is the error `RCL2303` (section 5.7). Inside a record a missing field equals a missing field and nothing else.
 
+An operand whose own type is unknown, such as `[]` or `{}`, always takes the type of the other operand (section 4.11), and the rules below are not for it. Another operand that is written as braces without a type, or as a list or a list comprehension in square brackets, can take it too. Parentheses around the operand do not matter. The first rule that applies decides:
+
+1. If the comparison is valid with the own type of the operand, the operand keeps this type.
+2. If the other operand is written as braces without a type or in square brackets too, neither of them gives the other a type.
+3. Braces take a record type, a map type and `any`, and a list takes a list type and `any`. `?` is ignored. This type is the expected type of the operand, so the operand follows the rules of a place with this type and has its errors (sections 4.10 and 11.2).
+4. Another type gives nothing.
+
+Where nothing gives the operand a type, the comparison has the error that it has with the own types: an error inside the operand, or else `RCL2306`, at the operator.
+
+The examples have these names:
+
+```rcl
+type Server:
+    host: string
+    port: int = 22
+
+param labels: map[string]
+param ratios: list[float]
+param server: Server
+param data: any
+```
+
+| Comparison | Result |
+|---|---|
+| `labels == {tier: "web"}` | Compares two maps |
+| `labels == {tier: 1}` | `RCL2301`, at `1` |
+| `ratios != [1, 2]` | Compares two lists of the type `list[float]` |
+| `server == {host: "db"}` | Compares two records of the type `Server`. The field `port` is not given, so it is `22` |
+| `server == {port: 80}` | `RCL2203`, at `port`: the field `host` is not given |
+| `data == [1, 2.5]` | Valid without the type `any`, so the operand is a `list[float]` with the elements `1.0` and `2.5` |
+| `data == [1, "a"]` | The elements have no common type. With `any` the operand is a list with an `int` and a `string` |
+| `{a: 1} == {a: 2.5}` | `RCL2306`: both operands are written as braces |
+| `labels == ["web"]` | `RCL2306`: a map type is no type of a list |
+| `labels == [1, "a"]` | `RCL2301`, at `"a"`: the elements have no common type |
+
 `<`, `<=`, `>` and `>=` take two operands of the same ordered type (section 4.8). Strings are ordered by code point. Lists, maps, records and `bool` have no order. Other operands are the error `RCL2306`, at the operator.
 
 `x in c` and `x not in c` take:
@@ -1782,7 +1817,7 @@ exec "make install":
 
 `server` has no expected type, so its block is a record with the fields `name` and `max-connections`. `env` of `exec` has the type `map[string]`, so its block is a map. Its keys are the literal strings `PREFIX` and `PATH`, and two strings with insertions.
 
-A block of fields and braces mean the same in every place where a value stands. The expected type decides what they are. `policy`, `args`, `using` and `outputs`, and the entries `policy` and `args` of `defaults`, are no such places: they take a block of fields and no braces.
+A block of fields and braces mean the same in every place that takes both. Where a value stands, the expected type decides what they are. After `policy`, `args`, `using` and `outputs` no value stands: the block or the braces hold the fields of the property (see "Properties that hold fields" below).
 
 | Expected type | The block or the braces are | Rules |
 |---|---|---|
@@ -1807,7 +1842,7 @@ exec "make", env: {MODE: "test"}
 exec "make", env: variables
 ```
 
-`settings` is a record with the field `MODE`, and `variables` is a map. `exec "make", env: settings` is the error `RCL2301`, at `settings`.
+`settings` is a record with the field `MODE`, and `variables` is a map. `exec "make", env: settings` is the error `RCL2301`, at `settings`. In a comparison the other operand can give the braces their type: `variables == {MODE: "test"}` compares two maps (section 8.8).
 
 A key of a map is a string:
 
@@ -1854,7 +1889,7 @@ output: {name, port, tls: port == 443}
 - Shorthand is available in an indented record block, including a typed block of a record type, and between braces, also after a type. A line of fields has no shorthand. An unbraced name on the same line as the head is still an ordinary value. Thus `output: name` returns the value, and `output: {name}` returns a record. The same distinction applies after a list dash.
 - Braces can stand anywhere an expression can stand. On one line a comma separates two fields, and a final comma is optional. Over several lines a line break separates them (see below). Each explicit value is an expression. The keys follow the rules above for the keys of a map or of a record, by what the braces are. Only a block admits a dotted key. A `forward` stands between braces after a type (section 18.5). Braces without a type take none, as a block of fields without a type takes none: `{forward base}` is the error `RCL1101`, at `base`.
 - The expected type decides what the braces are, by the table above, as it does for a block. Braces after a type are a typed record literal or a typed map literal, which has its type with every expected type (section 4.4).
-- A map has no shorthand. A shorthand field in a map, in a block or between braces, gives `RCL2301` at its name. Shorthand never declares a binding in `values`, an operation property or a field of a type.
+- A map has no shorthand. A shorthand field in a map, in a block or between braces, gives `RCL2301` at its name. Shorthand never declares a binding in `values`, an operation property or a field of a type. An entry of `policy`, `args`, `using` and `outputs` can be a shorthand field (see "Properties that hold fields" below).
 
 ### Empty braces
 
@@ -1872,9 +1907,34 @@ Without an expected type, `{}` does not say whether it is a map or a record. It 
 
 Where nothing gives a type, `{}` is the error `RCL2307`, at the opening brace: `param labels = {}`, a binding `labels: {}` of `values`, `[null, {}]` and `{} == null`. The author writes the type: `param labels: map[string] = {}`, or `map[string] {}`.
 
-Braces with at least one field never wait for a type in this way: without an expected type they are an anonymous record. So `labels == {tier: "web"}` compares a map with a record and is the error `RCL2306` (section 8.8), and the author writes `labels == map[string] {tier: "web"}`.
+Braces with at least one field take a type in this way only from the other operand of `==` and `!=`: `labels == {tier: "web"}` compares two maps (section 8.8). Where parts must agree they are an anonymous record. So `known ?? {tier: "web"}` for a `known` of the type `map[string]?` is the error `RCL2301`, at the opening brace, and the author writes `known ?? map[string] {tier: "web"}`.
 
 A function with a map as a parameter expects a map (section 8.6). `merge(labels, {})` and `merge(labels, {tier: "web"})` each have two maps as arguments, and `keys({a: 1})` has one. In `len({})` the braces are a map too, but nothing gives the type of its values: `RCL2307`, at the opening brace. A parameter whose type is a type parameter alone, such as that of `json`, expects nothing.
+
+### Properties that hold fields
+
+The properties `policy`, `args` and `using` of an invocation, `policy` of a group, `outputs` of an invocation, a group, a case and a file, and the entries `policy` and `args` of `defaults` hold fields. They take a block of fields or braces, and both mean the same. These four invocations are equal:
+
+```rcl
+exec "make", policy: {attempts: 3, delay: 5s}
+
+exec "make":
+    policy: {attempts: 3, delay: 5s}
+
+@[policy]: {attempts: 3, delay: 5s}
+exec "make"
+
+exec "make":
+    policy:
+        attempts: 3
+        delay: 5s
+```
+
+- An entry between the braces is the entry of the block with the same key: a policy, an argument, a binding of a secret or of a session, or a field of the output. The rules, the expected type of its value and the positions of its errors are the same. A policy that does not exist is `RCL2202` at its name in both forms.
+- The keys are the names of fields, as the keys of a record are. A shorthand field stands in both forms: `outputs: {revision, code: result.exitCode}`. Between braces no dotted key stands, and no `forward`.
+- `{}` gives no entry. `policy: {}`, `args: {}` and `using: {}` give nothing, and `outputs: {}` gives an output that is a record without fields.
+- The braces are the whole value and have no type before them. Another value, such as `policy: strict`, `policy: Policy {attempts: 3}` or `policy: ({attempts: 3})`, is the error `RCL1101`. In `defaults` it is `RCL1202`, at the value (section 39.5).
+- On the line of the head only the braces stand (section 39.3).
 
 ### Braces on several lines
 
@@ -2164,7 +2224,7 @@ The words of the table are never names of arguments in the block, on the line, b
 
 Each structural property occurs at most once: in the block, on the line and before the owner together. A second one is the error `RCL1201`, at the second. `output` and `outputs` exclude each other (section 16.6).
 
-`when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive` and `output` can also stand on the line of the head (section 39.3). On the line, `output` has no type.
+All properties of the table but the hooks can also stand on the line of the head (section 39.3). On the line, `output` has no type, and `policy`, `args`, `using` and `outputs` have braces: `exec "make", policy: {attempts: 3, delay: 5s}` (section 11.2).
 
 Every structural property and every argument can also stand before the invocation as a prefix property, with the value that it takes in the block: `@[when]: ready` or `@[policy.timeout]: 30s` (section 39.12).
 
@@ -2242,7 +2302,7 @@ The checker expands `exec.read` (section 39.11) before it applies defaults. An i
 
 The rows do not exclude each other. An invocation with a primary argument that its operation cannot take, and with a required argument that is not bound, has both `RCL2201` and `RCL2203`. The second stands at the head and is therefore the first.
 
-`args` holds arguments in the same way as the block itself, by their names. Inside `args`, the name of a structural property is the name of an argument:
+`args` holds arguments in the same way as the block itself, by their names, in a block or between braces. Inside `args`, the name of a structural property is the name of an argument:
 
 ```rcl
 import "./publish.rcl"
@@ -3505,6 +3565,7 @@ exec "git rev-parse HEAD" as git:
 
 - `output` and `outputs` exclude each other, also when one of them is a prefix property (section 39.12). The second of them is the error `RCL1203`.
 - An entry of `outputs` can be possibly missing. Its field is then optional in the output record.
+- The entries can stand between braces: `exec "git rev-parse HEAD" as git, outputs: {revision: result.text, code: result.exitCode}` (section 11.2).
 
 ## 16.7. The result binding
 
@@ -3979,7 +4040,7 @@ exec "make test" as tests:
         delay: 5s
 ```
 
-`policy` says how long a step may take, how often it is tried, whether its failure ends the run, and when it counts as changed or failed.
+`policy` says how long a step may take, how often it is tried, whether its failure ends the run, and when it counts as changed or failed. Its entries can stand between braces too, also on the line of the head: `exec "make test", policy: {timeout: 5m, attempts: 3}` (section 11.2).
 
 ## 21.1. The policies
 
@@ -5067,7 +5128,7 @@ The syntax stage checks these constraints after the grammar.
 | Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
 | Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
 | Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
-| `defaults` | The value of the entry `policy` and of the entry `args` is a block of fields, as in an invocation; a dotted key, such as `policy.timeout`, gives one field of it (section 39.5) | `RCL1202`, at the value |
+| `defaults` | The value of the entry `policy` and of the entry `args` is a block of fields or braces without a type, as in an invocation; a dotted key, such as `policy.timeout`, gives one field of it (section 39.5) | `RCL1202`, at the value |
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | `StaticString`: the path of an import, of a resource or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Directive `@nolint` | No two entries of one owner have the same rule and the same selector (section 40.6) | `RCL1201`, at the second symbol |
@@ -5141,10 +5202,10 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 ```
 
 - After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
-- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive`, `output` without a type, or a dotted key (section 39.4). The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive`, `output` without a type, `policy`, `args`, `using` or `outputs` with braces, or a dotted key (section 39.4). The value of another property is an expression: `exec "nproc" as cpus, output: result.text`.
 - `forward` stands on the line among the properties, with the words of its line in a block and without a colon (section 18.5): `deploy "web01", forward params except [timeout], host: server`. A comma before it is optional, as before a property. A guard of the header stands before it, `deploy when ready, forward params`, or the guard is the property, `deploy forward params, when: ready`. `deploy forward params when ready` is the error `RCL1101`, at `ready`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
-- A block of fields cannot stand on the line, and neither can a block literal. An argument that is a map or a record is written with braces there, `env: {MODE: "test"}`, or with a dotted key, `env.MODE: "test"`. A property whose value is a block and no expression, such as `policy`, takes a dotted key: `policy.allowFail: true`. Otherwise the invocation is written as a block.
+- A block of fields cannot stand on the line, and neither can a block literal. An argument that is a map or a record is written with braces there, `env: {MODE: "test"}`, or with a dotted key, `env.MODE: "test"`. So are `policy`, `args`, `using` and `outputs`: `policy: {attempts: 3, delay: 5s}` or `policy.allowFail: true`. `policy: attempts: 3` on the line of the head is the error `RCL1101`, at `attempts`. A hook has no form for the line, so an invocation with a hook is written as a block or has the hook before it (section 39.12).
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
 - A typed record on one line has braces: `web: Server {host: "a", port: 80}` (section 4.4). The fields of a typed block do not stand on the line of its type: `web: Server: 80` is a block of fields on the line of the key `web`, with the field `Server`.
 
@@ -5174,7 +5235,8 @@ package "nginx", policy.allowFail: true
 - A key in quotes is never split: `"a.b": 1` is the key `a.b`.
 - A dotted key is nesting and nothing else, also in a map: `a.b: v` is `a` with a block that holds `b: v`. In a map, both segments are literal keys (section 11.2). In the same way `env.PATH: "/bin"` uses the literal key `PATH` without reading a program variable. A dotted key is never a member access. Write `"$(server.name)": v` to compute a key from a field read.
 - A quoted key containing a dot has no dotted form: `"web.http": 80` is one key. The short form for a read (section 11.4) does not change how a key is built.
-- Among the properties of an invocation, the first part is an argument, or a structural property whose value is a block of fields: `policy`, `outputs`, `args` or `using`. After another structural property, such as `when`, the dot is the error `RCL1101`.
+- Among the properties of an invocation, the first part is an argument, or a structural property that holds fields: `policy`, `outputs`, `args` or `using`. After another structural property, such as `when`, the dot is the error `RCL1101`.
+- A dotted key and braces with the same first part do not add up: `policy: {attempts: 3}, policy.delay: 5s` is the error `RCL1201`, at the second `policy`, as it is with a block.
 - A prefix property can be a dotted key too: `@[policy.timeout]: 30s`. The prefix properties of an owner come before the properties of its line or block, and the rules above hold for all of them together (S13).
 - A dotted key does not stand in a `values` block, whose keys are the names that it declares, nor in a block of fields on a line (section 39.3). In `values` the dot is the error `RCL1101`. In the block of an invocation, `config: server.port: 22` is the error `RCL1101` at the value: after the colon of a key, a name with dots and a colon start a typed block, which has no value on its line (section 4.4).
 
@@ -5206,7 +5268,7 @@ exec "make install"
 - `defaults for a, b:` stands among the declarations at the top of a scenario, or in a group (section 15.1). It names operations of the prelude or of a package. A name after `for` starts with an alias or with the first name of an operation of the prelude, and an alias that the file declares comes first (section 13.10): `defaults for p.exec` names an operation that an alias `exec` of the file hides. No session stands after `for`, so a session of the file hides nothing there. Its entries are arguments that every named operation has, and policies.
 - `defaults:` without `for` holds policies only. It applies to every operation.
 - The entries take the forms of the properties of an invocation: one on each line, or all on the line of `defaults`, with dotted keys for a block: `defaults: policy.timeout: 30m`.
-- The entry `args` of `defaults for` holds arguments by name, in the forms that `args` has among the properties of an invocation: a block of fields, or a dotted key (section 12.9). It is the only spelling of a default for an argument whose name is a structural property: `defaults for report: args.title: "Weekly"`. Each argument in `args` is an entry of its own, with the rules of an argument by its name.
+- The entry `args` of `defaults for` holds arguments by name, in the forms that `args` has among the properties of an invocation: a block of fields, braces, or a dotted key (section 12.9). `policy` has the same forms: `defaults: policy: {attempts: 3, delay: 5s}`. `args` is the only spelling of a default for an argument whose name is a structural property: `defaults for report: args.title: "Weekly"`. Each argument in `args` is an entry of its own, with the rules of an argument by its name.
 - An invocation of a named operation in the scope, at any depth, gets every entry that it does not give itself. An argument is the same entry by its name and through `args`, in the invocation and in `defaults`: an invocation that gives `workdir` or `args.workdir` takes no default for `workdir`. An inner `defaults` wins over an outer one, entry by entry. In one scope, `defaults for` wins over `defaults` without `for`.
 - An argument is one entry, also when its value is a block of fields: an invocation that gives `env` gets no part of `env` from `defaults`. Every policy is an entry of its own: an invocation that gives `policy.attempts` still gets `policy.timeout` from `defaults`.
 - `defaults` does not reach into an invoked module, and it does not apply to the invocation of a module that a file imports. An operation of a package counts as an operation, also when a module implements it.
@@ -5214,7 +5276,7 @@ exec "make install"
 
 | Situation | Code | Position |
 |---|---|---|
-| `policy` or `args` with a value that is no block of fields, such as `policy: strict` (section 33.15) | `RCL1202` | The value |
+| `policy` or `args` with a value that is neither a block of fields nor braces without a type, such as `policy: strict` or `policy: Policy {attempts: 3}` (section 33.15) | `RCL1202` | The value |
 | A name after `for` is no operation | `RCL2004` | The part that section 12.9 gives for a head with this name; for a name that is the alias of a module, the alias |
 | An entry that an operation of the list does not have, or an entry of `defaults` without `for` that is no policy, such as `args` | `RCL2202` | The name of the entry; in `args` of `defaults for`, the name of the argument |
 | An entry of the wrong type for an operation of the list | The error of the argument (section 12.9) | The value |
@@ -5369,8 +5431,8 @@ exec "make install" as installation:
 exec "make install" as installation when enabled
 ```
 
-- A prefix property is `@[`, a key, `]`, a colon and a value, on a line of its own before its owner (section 3.6). The key is a key of the block of the owner: a structural property, an argument, a dotted key (S3), or `on failure`. Every part of the key is an identifier. The value has the form that the same key takes in the block: an expression, a block of fields on the line or below it, a block literal, the names of `each`, the handlers of `notify`, a typed `output`, or the steps of a hook.
-- The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, and a dot after a structural property whose value is no block of fields such as `@[when.ready]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header. `@[as]` is the argument `as`, as `as:` is in the block and on the line. An owner without that argument is the error `RCL2202` of the check, at `as` (section 12.9). A module cannot declare it (section 33.15, `RCL1205`).
+- A prefix property is `@[`, a key, `]`, a colon and a value, on a line of its own before its owner (section 3.6). The key is a key of the block of the owner: a structural property, an argument, a dotted key (S3), or `on failure`. Every part of the key is an identifier. The value has the form that the same key takes in the block: an expression, a block of fields on the line or below it, the braces of a property that holds fields (section 11.2), a block literal, the names of `each`, the handlers of `notify`, a typed `output`, or the steps of a hook.
+- The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, and a dot after a structural property that holds no fields such as `@[when.ready]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header. `@[as]` is the argument `as`, as `as:` is in the block and on the line. An owner without that argument is the error `RCL2202` of the check, at `as` (section 12.9). A module cannot declare it (section 33.15, `RCL1205`).
 - An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `title`, `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
 - A case on one line (S10) has no room for a prefix. To give its invocation a prefix property, write the case as a block.
 
@@ -5469,14 +5531,14 @@ install package
 |---|---|---|---|
 | `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a record type, `resources`, a template, a test, `defaults` and a handler; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
 | `@unit.build` | As for `@build` | As for `@build` | The whole file |
-| `@nolint` | One or more symbols: the names of lint rules; then an optional selector | A string literal: the reason | An import; a parameter, also of a `params` block; a binding of a `values` block; an invocation; a group; the `output` and the `outputs` of a file and of a case of a `match` step; an element of a list block |
+| `@nolint` | One or more symbols: the names of lint rules; then an optional selector | A string literal: the reason | An import; a parameter, also of a `params` block; a secret; a record type; a required session and an entry of a `sessions` block; a binding of a `values` block; an invocation; a group; the `output` and the `outputs` of a file and of a case of a `match` step; an element of a list block |
 | `@tags` | One or more symbols: the tags | None | An invocation; a group; a `match` step |
 | `@unit.tags` | As for `@tags` | None | The whole file |
 
 - `@build` keeps its owner only in a program for a build target that its condition selects, and `@unit.build` does the same for the whole file (sections 40.3 to 40.5).
 - `@nolint` keeps the named lint rules from reporting advice about its owner, and the string says why (section 40.6).
 - `@tags` gives its owner tags, and `@unit.tags` gives them to every step of the file. The options `--tags` and `--skip-tags` of a program select the steps of a run by them (section 40.8).
-- A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`, and `@build` before an `output` is `RCL1101` at the word `output`. Before an element of a list, where a lint directive can stand, another directive is `RCL1101` at its name: `@build` there is the error at the word `build`. `@tags` follows the same rule: before an import it is `RCL1101` at `import`, and before a binding of a `values` block, where other directives can stand, at the word `tags`.
+- A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`, and before a `sessions` block, whose entries take it, at `sessions`. `@build` before an `output` is `RCL1101` at the word `output`, and before a required session at `session`. Before an element of a list and before an entry of `sessions`, where only a lint directive can stand, another directive is `RCL1101` at its name: `@build` there is the error at the word `build`. `@tags` follows the same rule: before an import it is `RCL1101` at `import`, and before a binding of a `values` block, where other directives can stand, at the word `tags`.
 - The `output` and the `outputs` of an invocation and of a group are properties of their owner, and a directive before the owner names them with a selector: `@nolint(rule)[output]`. A directive inside the block of an invocation or of a group does not match the grammar.
 - A directive before an element of a list block stands on a line of its own, in the column of the dash. It does not stand after the dash, and an element follows it. A list in square brackets has no place for a directive.
 
@@ -5610,14 +5672,14 @@ An entry matches advice of its rule about its owner:
 - An entry with a selector matches only the advice about that one property. `[env.PATH]` matches neither advice about `env.HOME`, nor about the owner as a whole.
 - If an entry with a selector and an entry without one both match a piece of advice, the entry with the selector matches it.
 - An entry never matches advice about another owner: a sibling, a step of a group, a step of a hook, the body of a handler, a step of a module that an invocation enters, or a declaration of a file that an import loads. Each takes directives of its own.
-- An import, a parameter, a binding, an output and an element have no properties. Advice about them is about them as a whole, and a selector on them is the error `RCL2010`, at its first part.
+- An import, a parameter, a secret, a record type, a session, a binding, an output and an element have no properties. Advice about them is about them as a whole, and a selector on them is the error `RCL2010`, at its first part. The fields of a record type and the settings of a session are no properties either.
 - An entry before an element of a list block matches the advice at a position inside that element, of every rule that it names, and no advice inside another element. The owner of the advice does not change: the advice is still about the binding, the property or the output that holds the list, and an entry there matches it too. If an entry of an element and an entry of that owner both match a piece of advice, the entry of the element matches it, and of two nested elements the inner one. The other entry then matches nothing there.
 
 Advice that an entry matches is not reported, at every level of its rule.
 
 The path of a property is its key in the canonical text (chapter 39), with the parts of a dotted key joined by `.`. The layout and the place of a property do not change its path:
 
-- `@[policy.timeout]: 30s`, `policy.timeout: 30s` on the line or in the block, and `timeout: 30s` in a block `policy:` all have the path `policy.timeout`.
+- `@[policy.timeout]: 30s`, `policy.timeout: 30s` on the line or in the block, and `timeout: 30s` in a block `policy:` or between its braces all have the path `policy.timeout`.
 - A short form gives its property the path of its expanded form. The primary argument has the name of the parameter that it binds: `cmd` for `exec`. The guard in the header is `when` (section 14.1), `exec.read` gives `readOnly` (S12), the title in the head of a group is `title` (S1), and `@[args.title]` is `args.title` (section 12.9).
 - A selector names a property that the source of the owner gives, also through a short form.
 - A path is static. It is written in the directive and never computed, and the nearest line plays no part. Moving the properties of an owner does not change which advice an entry matches.
@@ -5676,7 +5738,7 @@ The rule is a heuristic. Its advice does not make a command read-only or prove t
 
 `RCL7018` is about a reader, not about the grammar. Every source that it reports has one reading, which section 4.4 gives: a name alone reads a value, and an identifier before a colon is a key. The check accepts these sources with every set of declared types, because a declaration must not make a valid source invalid. The rule only points at a name that also names a type, where a person can expect a typed record. A type in scope is here a record type that the file declares: the types of the prelude, such as `Host`, and the other names of section 28.8, such as `host`, do not count, because a key with such a name is ordinary in data. The name of an imported type starts with an alias, as in `lib.Server`, so a name alone is never one. The advice stands at the name. For a reference it says that the name reads a value, and that a typed record is written with braces, `Server {}`. For a key it says that the name is a field here, and that quotes around the key make this explicit: `- "Server": "foo"` gets no advice, and the formatter keeps the quotes ([format.md](format.md), section 1). `@nolint(misleading-type-reference)` before the binding, before the invocation with the path of the property, before the output or before one element of a list silences it (section 40.6).
 
-`RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the parameter, the secret, the binding, the step or the group silences it. A record type and a session take no lint directive (section 40.2), so a project that hides such a name on purpose gives the rule the level `off` ([project.md](project.md), section 2.4).
+`RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the record type, the session, the parameter, the secret, the binding, the step or the group silences it. The advice about a type parameter is about its record type, so a directive before the type silences it too. A project that hides such names on purpose in many files can give the rule the level `off` ([project.md](project.md), section 2.4).
 
 ## 40.8. Tags
 
@@ -5784,6 +5846,8 @@ exec "make install":
 ```
 
 Without a restriction, `when` and `title` could be arguments of the operation. `ArgKey` excludes the words of `PropertyWord`, so in the block of an invocation, on its line and in `defaults`, such a word is the structural property of section 12.5, also when the contract of the operation has an argument with the same name (section 33.15). Such an argument is given in `args`, whose keys are the names of arguments (section 12.9).
+
+The same words keep the braces of a property that holds fields apart from a value. In `deploy policy: {attempts: 3} host: server`, `policy` is no argument, so its value is no expression: the braces end it, and `host` starts the next property. `args`, `using` and `outputs` are the same (section 11.2).
 
 ## A.6. The title of a group against its alias
 
@@ -5922,7 +5986,7 @@ The colon after `host` makes it a named property. The primary argument `server` 
 exec "make"
 ```
 
-A token `@` starts only a directive or a prefix property, so neither is read as an expression or a step. Between the brackets, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy` and `outputs` take a block of fields, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. The key is an `ArgKey`, which excludes the words of `PropertyWord`, so `@[when]` is always the guard.
+A token `@` starts only a directive or a prefix property, so neither is read as an expression or a step. Between the brackets, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy`, `args`, `using` and `outputs` take a block of fields or braces, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. The key is an `ArgKey`, which excludes the words of `PropertyWord`, so `@[when]` is always the guard.
 
 ## A.18. The arguments of a directive against an expression
 
