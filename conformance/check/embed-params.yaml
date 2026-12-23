@@ -1,0 +1,136 @@
+# The types Args and Params in a record type (language.md, sections 4.5, 6.2
+# and 6.5): they have the types of the parameters and no defaults.
+cases:
+  - name: a record type that embeds Params of its own module
+    source: |
+      type X:
+          embed Params
+          extra: int = 1
+
+      param a: string = "a"
+      param b: int
+
+      values:
+          x: X {a: a, b: b}
+
+      message "$(x.a) $(x.b) $(x.extra)"
+    ok: true
+  - name: a record type that embeds Params takes no default
+    source: |
+      type X:
+          embed Params
+
+      param a: string = "a"
+      param b: int
+
+      values:
+          x: X {b: b}
+    error: {code: RCL2203, at: "8:8"}
+  - name: a record type that embeds Args has its optional fields
+    source: |
+      type X:
+          embed Args
+
+      param a: string = "a"
+      param b: int
+
+      values:
+          x: X {b: b}
+
+      message "$(x.a ?? "none") $(x.b)"
+    ok: true
+  - name: a record type that embeds Params has the inferred type of a parameter
+    source: |
+      type X:
+          embed Params
+
+      param a = [1, 2]
+
+      values:
+          x: X {a: ["one"]}
+    error: {code: RCL2301, at: "7:15"}
+  - name: a record type in a field of one that embeds Params
+    source: |
+      type Y:
+          all: list[X]
+
+      type X:
+          embed Params
+
+      param a = 1
+
+      values:
+          y: Y {all: [{a: 2}]}
+
+      message "$(y.all[0].a + 1)"
+    ok: true
+  - name: a template with a parameter of a type that embeds Params
+    source: |
+      type X:
+          embed Params
+
+      param a = 1
+
+      template show:
+          param x: X
+          text: "a is $(x.a)"
+
+      message render(show, x: params)
+    ok: true
+  - name: a parameter whose type embeds Params
+    source: |
+      type X:
+          embed Params
+
+      param a: list[X] = []
+    error: {code: RCL2008, at: "1:6"}
+  - name: a field that Params has too
+    source: |
+      type X:
+          embed Params
+          a: int
+
+      param a: string
+    error: {code: RCL2006, at: "3:5"}
+  - name: a record type that embeds Params of another module takes no default
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+
+        type X:
+            embed lib.Params
+
+        values:
+            x: X {root: "/srv"}
+      lib.rcl: |
+        param root: string
+        param mode: int = 3
+    error: {code: RCL2203, at: "7:8"}
+  - name: a typed record of Params takes no default
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+
+        values:
+            x: lib.Params {root: "/srv"}
+      lib.rcl: |
+        param root: string
+        param path: string = "$root/etc"
+    error: {code: RCL2203, at: "4:8"}
+  - name: a parameter block takes the defaults that a record type does not
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+
+        params:
+            embed lib.Params
+
+        lib root: root
+        message "$path $mode"
+      lib.rcl: |
+        param root: string
+        param path: string = "$root/etc"
+        param mode: int = 3
+
+        message path
+    ok: true
