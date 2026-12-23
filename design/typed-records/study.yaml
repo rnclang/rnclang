@@ -12,8 +12,9 @@ baselines:
 
 # Sources with the number of readings that the grammar gives them: "readings"
 # by the grammar after issue 282, the candidate typed-forms, and "before" by the
-# pinned grammar where the two differ. Issue 332 changed the grammar again: it
-# gave typed-record-forward its reading and added the last group.
+# pinned grammar where the two differ. Issues 332 and 370 changed the grammar
+# again: 332 gave typed-record-forward its reading, and each added a group at
+# the end.
 facts:
   # The forms of issue 282.
   - id: name-of-a-value
@@ -1456,6 +1457,161 @@ facts:
       values:
           web:
               forward source
+    readings: 0
+  # The braces of policy, args, using and outputs and the lint directives
+  # before a record type and a session of issue 370. The candidates below do
+  # not have them.
+  - id: line-policy-braces
+    source: |
+      exec "make", policy: {attempts: 3, delay: 5s}
+    before: 0
+    readings: 1
+  - id: line-policy-braces-without-commas-between-properties
+    source: |
+      exec "make" policy: {attempts: 3} workdir: "/srv"
+    before: 0
+    readings: 1
+  - id: line-args-using-and-outputs-braces
+    source: |
+      report when ready, args: {title}, using: {token: token}, outputs: {n: 1}
+    before: 0
+    readings: 1
+  - id: line-policy-braces-in-a-case
+    source: |
+      match x:
+          1: exec "make", policy: {attempts: 3}
+    before: 0
+    readings: 1
+  - id: block-policy-braces
+    source: |
+      exec "make":
+          policy: {attempts: 3}
+          outputs: {text: result.text}
+    before: 0
+    readings: 1
+  - id: block-policy-braces-on-several-lines
+    source: |
+      exec "make":
+          policy: {
+              attempts: 3
+              delay: 5s
+          }
+    before: 0
+    readings: 1
+  - id: prefix-braces-of-a-step
+    source: |
+      @[policy]: {attempts: 3}
+      @[args]: {title: "a"}
+      report
+    before: 0
+    readings: 1
+  - id: prefix-braces-of-a-group
+    source: |
+      @[policy]: {timeout: 5m}
+      @[outputs]: {done: true}
+      group "g":
+          steps:
+              exec "make"
+    before: 0
+    readings: 1
+  - id: group-braces
+    source: |
+      group "g":
+          policy: {timeout: 5m}
+          steps:
+              exec "make"
+          outputs: {done: true}
+    before: 0
+    readings: 1
+  - id: outputs-braces-of-a-file
+    source: |
+      outputs: {name, port: 80}
+    before: 0
+    readings: 1
+  - id: defaults-braces
+    source: |
+      defaults for report: args: {title: "a"}, policy: {attempts: 3}
+    readings: 1
+  - id: policy-empty-braces
+    source: |
+      exec "make", policy: {}
+    before: 0
+    readings: 1
+  - id: argument-braces-then-policy-braces
+    source: |
+      deploy {a: 1} policy: {attempts: 3} host: server
+    before: 0
+    readings: 1
+  - id: policy-typed-braces
+    source: |
+      exec "make":
+          policy: Policy {attempts: 3}
+    readings: 0
+  - id: line-policy-name
+    source: |
+      exec "make", policy: strict
+    readings: 0
+  - id: line-policy-fields-without-braces
+    source: |
+      exec "make", policy: attempts: 3
+    readings: 0
+  - id: policy-braces-in-parentheses
+    source: |
+      exec "make":
+          policy: ({attempts: 3})
+    readings: 0
+  - id: policy-braces-and-an-operator
+    source: |
+      exec "make", policy: {attempts: 3} if slow else {attempts: 1}
+    readings: 0
+  - id: args-braces-forward
+    source: |
+      deploy "web", args: {forward params}
+    readings: 0
+  - id: values-braces
+    source: |
+      values: {a: 1}
+    readings: 0
+  - id: nolint-before-a-record-type
+    source: |
+      @nolint(hides-prelude-name): "why"
+      type Host:
+          rack: int
+    before: 0
+    readings: 1
+  - id: nolint-and-build-before-a-record-type
+    source: |
+      @build(os): "linux"
+      @nolint(hides-prelude-name): "why"
+      type Host:
+          rack: int
+    before: 0
+    readings: 1
+  - id: nolint-before-a-required-session
+    source: |
+      @nolint(hides-prelude-name): "why"
+      session sudo: host
+    before: 0
+    readings: 1
+  - id: nolint-before-an-entry-of-sessions
+    source: |
+      sessions:
+          root: sudo
+          @nolint(hides-prelude-name): "why"
+          exec: ssh:
+              host: "web01"
+    before: 0
+    readings: 1
+  - id: nolint-before-a-sessions-block
+    source: |
+      @nolint(hides-prelude-name): "why"
+      sessions:
+          exec: sudo
+    readings: 0
+  - id: build-before-a-required-session
+    source: |
+      @build(os): "linux"
+      session sudo: host
     readings: 0
 
 # Changes of spec/grammar.ebnf, each a list of replacements.

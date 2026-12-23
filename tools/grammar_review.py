@@ -1693,15 +1693,22 @@ def owner_properties(grammar, source):
 
 def defaults_entries(grammar, source):
     """The value of the entry policy and of the entry args of defaults:
-    language.md, sections 33.15 and 39.5. It is a block of fields; a dotted
-    key gives one field of it. Another value is RCL1202, at its first
-    token."""
+    language.md, sections 33.15 and 39.5. It is a block of fields, or
+    braces without a type that are the whole value; a dotted key gives one
+    field of it. Another value is RCL1202, at its first token."""
     chart = unique_chart(grammar, source)
     if chart is None:
         return []
     tokens = chart.tokens
-    nodes = tree_nodes(chart, {"EntryKey", "Fields"})
+    nodes = tree_nodes(chart, {"EntryKey", "Fields", "Expr", "RecordLiteral"})
     fields = {first for name, first, _ in nodes if name == "Fields"}
+    # The longest expression that starts at a token is the whole value.
+    ends = {}
+    for name, first, last in nodes:
+        if name == "Expr":
+            ends[first] = max(last, ends.get(first, last))
+    fields |= {first for name, first, last in nodes
+               if name == "RecordLiteral" and ends.get(first) == last}
     errors = []
     for name, first, last in nodes:
         if (name != "EntryKey" or last != first + 1 or tokens[first].text not in ("policy", "args")

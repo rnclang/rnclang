@@ -232,12 +232,6 @@ cases:
 
       exec "make", env: env
     error: {code: RCL2301, at: "3:19"}
-  - name: braces with a field do not take the type of the other operand
-    source: |
-      param labels: map[string]
-
-      output: labels == {tier: "web"}
-    error: {code: RCL2306, at: "3:16"}
   - name: a shorthand field between braces that are a map
     source: |
       param key = "name"

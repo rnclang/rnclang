@@ -1,0 +1,237 @@
+# Braces of policy, args, using and outputs (language.md, sections 11.2, 12.5
+# and 39.5): an entry between the braces is the entry of the block with the
+# same key.
+cases:
+  - name: policies between braces
+    source: |
+      defaults: policy: {timeout: 30m}
+
+      exec "make", policy: {attempts: 3, delay: 5s, changedWhen: result.stdout != ""}
+      exec "make":
+          policy: {allowFail: true, "timeout": 5m}
+
+      @[policy]: {timeout: 1h, allowFail: true}
+      group "Deploy":
+          steps:
+              exec "make install"
+
+      group "Clean":
+          policy: {timeout: 5m}
+          steps:
+              exec "make clean"
+    ok: true
+  - name: a value with the name of a policy as a shorthand field
+    source: |
+      param attempts: int = 3
+
+      exec "make", policy: {attempts, delay: 5s}
+    ok: true
+  - name: arguments between braces
+    files:
+      main.rcl: |
+        import "./publish.rcl"
+
+        param title: string
+
+        publish, title: "Publishing the document", args: {title: "Annual report"}
+        publish, args: {title, format: "html"}
+        publish:
+            args: {title: "Annual report"}
+            format: "html"
+
+        @[args]: {title: "Annual report"}
+        publish
+      publish.rcl: |
+        param title: string
+        param format: string = "text"
+
+        message "Publishing $title as $format"
+    ok: true
+  - name: an argument between braces in args can hold a map and a record
+    files:
+      main.rcl: |
+        import "./publish.rcl"
+
+        publish, args: {labels: {tier: "web"}, server: {host: "db"}}
+      publish.rcl: |
+        type Server:
+            host: string
+            port: int = 22
+
+        param labels: map[string]
+        param server: Server
+
+        message "$(len(labels)) $(server.host):$(server.port)"
+    ok: true
+  - name: a secret and a session between braces
+    files:
+      main.rcl: |
+        import "./backup.rcl"
+
+        secret archiveToken: string
+
+        backup, using: {token: "Bearer $archiveToken", store: sudo}
+      backup.rcl: |
+        secret token: string
+
+        session store: host
+
+        store.exec "archive-cli login --password-stdin", stdin: token
+    ok: true
+  - name: outputs between braces of an operation, a group, a case and a file
+    source: |
+      param family: string
+
+      exec "nproc" as cpus, outputs: {text: result.text, code: result.exitCode}
+
+      group "Build" as build:
+          steps:
+              exec "make" as made
+          outputs: {status: made.status, cpus: cpus.output.text}
+
+      match family as chosen:
+          "debian":
+              outputs: {tool: "apt-get"}
+          else:
+              outputs: {tool: "dnf"}
+
+      outputs: {family, tool: chosen.output.tool, cpus: build.output.cpus}
+    ok: true
+  - name: braces without a field give no entry
+    files:
+      main.rcl: |
+        import "./publish.rcl"
+
+        exec "make", policy: {}, args: {}
+        publish, using: {}, args: {}
+      publish.rcl: |
+        message "Publishing"
+    ok: true
+  - name: outputs between empty braces are a record without fields
+    source: |
+      exec "make" as build, outputs: {}
+
+      output: build.output
+    ok: true
+  - name: policy and args between braces in defaults
+    source: |
+      import "std/fixture"
+
+      defaults: policy: {timeout: 30m, attempts: 2}
+      defaults for fixture.report:
+          args: {title: "Weekly"}
+          policy: {timeout: 1m}
+
+      fixture.report
+      fixture.report, policy.attempts: 1
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          report:
+            module: ./report.rcl
+      fixture/report.rcl: |
+        param title: string = "Daily"
+
+        message "Report: $title"
+    ok: true
+
+  # Errors stand where they stand in a block
+  - name: a name between braces that is no policy
+    source: |
+      exec "make", policy: {attempts: 3, retries: 2}
+    error: {code: RCL2202, at: "1:36"}
+  - name: a policy of the wrong type between braces
+    source: |
+      exec "make", policy: {attempts: "3"}
+    error: {code: RCL2301, at: "1:33"}
+  - name: a policy outside its limits between braces
+    source: |
+      exec "make", policy: {attempts: 0}
+    error: {code: RCL4005, at: "1:33"}
+  - name: a policy twice between braces
+    source: |
+      exec "make", policy: {attempts: 3, "attempts": 4}
+    error: {code: RCL2204, at: "1:36"}
+  - name: a computed key between the braces of policy
+    source: |
+      param name: string
+
+      exec "make", policy: {"$name": 3}
+    error: {code: RCL1204, at: "3:23"}
+  - name: the result in a policy between braces that is evaluated before the operation
+    source: |
+      exec "make", policy: {allowFail: result.exitCode == 1}
+    error: {code: RCL2009, at: "1:34"}
+  - name: a policy between braces that a module invocation cannot have
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib, policy: {timeout: 5m, attempts: 3}
+      lib.rcl: |
+        message "lib"
+    error: {code: RCL2105, at: "3:28"}
+  - name: an unknown argument between the braces of args
+    source: |
+      exec "make", args: {workdir: "/src", color: "red"}
+    error: {code: RCL2202, at: "1:38"}
+  - name: an argument between the braces of args and on the line
+    source: |
+      exec "make", workdir: "/src", args: {workdir: "/opt"}
+    error: {code: RCL2204, at: "1:38"}
+  - name: the primary argument and the braces of args
+    source: |
+      exec "make", args: {cmd: ["make", "install"]}
+    error: {code: RCL2204, at: "1:21"}
+  - name: a required argument that empty braces do not give
+    source: |
+      exec, args: {}
+    error: {code: RCL2203, at: "1:1"}
+  - name: a name between the braces of using that the module does not declare
+    files:
+      main.rcl: |
+        import "./login.rcl" as login
+
+        secret registryToken: string
+
+        login, using: {token: registryToken, key: registryToken}
+      login.rcl: |
+        secret token: string
+
+        exec "registry-cli login --password-stdin", stdin: token
+    error: {code: RCL2202, at: "5:38"}
+  - name: a secret of a module that empty braces do not bind
+    files:
+      main.rcl: |
+        import "./login.rcl" as login
+
+        login, using: {}
+      login.rcl: |
+        secret token: string
+
+        exec "registry-cli login --password-stdin", stdin: token
+    error: {code: RCL2206, at: "3:1"}
+  - name: a field that outputs between braces do not have
+    source: |
+      exec "nproc" as cpus, outputs: {text: result.text}
+
+      output: cpus.output.count
+    error: {code: RCL2002, at: "3:21"}
+  - name: empty braces in a field of outputs
+    source: |
+      outputs: {labels: {}}
+    error: {code: RCL2307, at: "1:19"}
+  - name: a name between the braces of policy in defaults that is no policy
+    source: |
+      defaults: policy: {timeout: 30m, strict: true}
+    error: {code: RCL2202, at: "1:34"}
+  - name: args between braces in defaults without for
+    source: |
+      defaults: args: {workdir: "/opt/app"}
+    error: {code: RCL2202, at: "1:11"}
+  - name: a default by its name and between the braces of args
+    source: |
+      defaults for exec: workdir: "/a", args: {workdir: "/b"}
+    error: {code: RCL2204, at: "1:42"}

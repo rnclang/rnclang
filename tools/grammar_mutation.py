@@ -108,7 +108,7 @@ EQUIVALENT = {
         "Resources/4:plus-to-star", "Resources/4:required-to-opt", "Tail/1.3:plus-to-star",
         "Tail/1.3:required-to-opt", "Group/6:plus-to-star", "Group/6:required-to-opt",
         "Entries/0.2:plus-to-star", "Entries/0.2:required-to-opt", "CaseBody/2:required-to-opt",
-        "SessionEntry/3.0.3:plus-to-star", "SessionEntry/3.0.3:required-to-opt",
+        "SessionEntry/4.0.3:plus-to-star", "SessionEntry/4.0.3:required-to-opt",
     ], EMPTY_BLOCK),
     **dict.fromkeys([
         "Suite/0:required-to-opt", "Params/2:required-to-opt", "Sessions/2:required-to-opt",
@@ -117,7 +117,7 @@ EQUIVALENT = {
         "MatchValue/2:required-to-opt", "Resources/2:required-to-opt",
         "Template/4:required-to-opt", "Section/3:required-to-opt", "TestDecl/3:required-to-opt",
         "Tail/1.1:required-to-opt", "Group/4:required-to-opt", "Entries/0.0:required-to-opt",
-        "MatchStep/4:required-to-opt", "CaseBody/0:required-to-opt", "SessionEntry/3.0.1:required-to-opt",
+        "MatchStep/4:required-to-opt", "CaseBody/0:required-to-opt", "SessionEntry/4.0.1:required-to-opt",
     ], NL_BEFORE_IN),
     "File/5:required-to-opt": "the scanner ends every file with EOF, and EOF is in no other rule",
     **dict.fromkeys(["ElseArm/2:required-to-opt", "ElseCase/2:required-to-opt"],

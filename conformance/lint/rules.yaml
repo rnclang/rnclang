@@ -724,6 +724,65 @@ cases:
     rules:
       hides-prelude-name: {}
     advice: []
+  - name: a lint directive before a type or a session that hides a name of the prelude
+    source: |
+      @nolint(hides-prelude-name): "The hosts of the vendor"
+      type Host:
+          rack: int
+
+      @nolint(hides-prelude-name): "The parameter is an inventory"
+      type Page[Inventory]:
+          items: list[Inventory]
+
+      param racks: list[Host]
+      param page: Page[int]
+
+      sessions:
+          @nolint(hides-prelude-name): "The machine has its own command"
+          exec: sudo
+          service: sudo
+
+      exec.exec ["true"]
+      service.exec ["true"]
+
+      output: len(racks) + len(page.items)
+    rules:
+      hides-prelude-name: {}
+    advice:
+      - {rule: hides-prelude-name, at: "15:5"}
+  - name: a lint directive before a required session that hides a name of the prelude
+    source: |
+      @nolint(hides-prelude-name): "The module writes one file"
+      session file: host
+
+      session user: host
+
+      file.exec ["true"]
+      user.exec ["true"]
+    rules:
+      hides-prelude-name: {}
+    advice:
+      - {rule: hides-prelude-name, at: "4:9"}
+  - name: a lint directive before a type and a session that matches no advice
+    source: |
+      @nolint(hides-prelude-name): "The hosts of the vendor"
+      type Server:
+          rack: int
+
+      param servers: list[Server]
+
+      sessions:
+          @nolint(hides-prelude-name): "The machine has its own command"
+          web: sudo
+
+      web.exec ["true"]
+
+      output: len(servers)
+    rules:
+      hides-prelude-name: {}
+    advice:
+      - {rule: unused-nolint, at: "1:9"}
+      - {rule: unused-nolint, at: "8:13"}
   - name: names that hide no type of the prelude
     source: |
       import "std/prelude" as p

@@ -108,7 +108,7 @@ values:
 
 Keep the choice of a short form or a long form made in the source ([language.md](language.md), section 39.1). A compact form can expand to meet the rules below. A block never becomes compact just because it would fit. This choice is local to each construct. No flag selects a style. `fmt --check` compares the source with its own canonical text ([tool.md](tool.md#fmt)).
 
-A compact form has its entries on the line of its head. A part can stand on that line if it has no internal comment and its value is an expression on one line after formatting. A block, a block literal, a list in square brackets on several lines (section 6) and a pipeline on several lines (section 8) need a block. Braces over several lines are the exception: a part whose value holds them can stand on the line, also with comments between the braces, and the limit of 100 columns then holds for each line of the text. The rules of this section decide first whether a line stays a line, and the rules of section 6 for the length of a line with braces and of section 9.13 follow. Measure the final line from column 1 ([values.md](values.md), section 17), including indentation, spaces and any trailing comment. Exactly 100 columns fit. When the line expands, keep a trailing comment on its last entry and every comment line with the entry it belongs to.
+A compact form has its entries on the line of its head. A part can stand on that line if it has no internal comment and its value is, on one line after formatting, an expression or the braces of a property that holds fields. A block, a block literal, a list in square brackets on several lines (section 6) and a pipeline on several lines (section 8) need a block. Braces over several lines are the exception: a part whose value holds them can stand on the line, also with comments between the braces, and the limit of 100 columns then holds for each line of the text. The rules of this section decide first whether a line stays a line, and the rules of section 6 for the length of a line with braces and of section 9.13 follow. Measure the final line from column 1 ([values.md](values.md), section 17), including indentation, spaces and any trailing comment. Exactly 100 columns fit. When the line expands, keep a trailing comment on its last entry and every comment line with the entry it belongs to.
 
 ## 9.1. S1: The title of a group
 
@@ -118,7 +118,7 @@ Keep the title of a group where the author wrote it: in the head, as `@[title]` 
 
 Keep an invocation on one line when its properties are on the line of the head in the source and all of these conditions hold.
 
-- It has at most three properties. Count each written dotted key separately. A `title` property, an untyped `output` and a `forward` count. A header guard and the prefix properties do not.
+- It has at most three properties. Count each written dotted key separately. A `title` property, an untyped `output` and a `forward` count. `policy`, `args`, `using` and `outputs` with braces count as one property each, however many entries the braces hold. A header guard and the prefix properties do not.
 - Each property can stand on that line. A typed `output` needs a block, and so does a `forward` whose filter is a list over several lines (section 6).
 - The line is at most 100 columns long.
 
@@ -251,7 +251,7 @@ values:
 
 - The rule holds for braces with a field that section 6 writes over several lines: a line break follows the opening brace in the source, the braces hold a comment, or their line would be longer than 100 columns.
 - Braces after a type become the typed block of that type: the type and a colon stay on the line of the key. Braces without a type become a block of fields: nothing follows the colon of the key on its line. The fields stand below the key as section 3 indents a block of fields: four spaces more than the line of the key, or than the key itself on the line of a dash. The braces and the commas go. A `forward` between the braces becomes a line of the block and does not change. The rules of section 9.3 for a block hold for the new block, so one shorthand field without a `forward` gets its value.
-- A block can stand where the braces are the whole value after the colon of a key in a block, after `output:`, or after the `=` of a typed output: the places where the grammar has `Value`, also after a prefix property and after the patterns of a `match` value. A key that takes an expression only, such as `title`, `when`, `key` and `sensitive`, keeps the braces. `policy`, `args`, `using` and `outputs` take a block of fields and never have braces.
+- A block can stand where the braces are the whole value after the colon of a key in a block, after `output:`, or after the `=` of a typed output: the places where the grammar has `Value`, also after a prefix property and after the patterns of a `match` value. It can also stand after `policy`, `args`, `using` and `outputs`, in a block, at the top of a file and as a prefix property: the places where the grammar has `FieldSet`. A key that takes an expression only, such as `title`, `when`, `key` and `sensitive`, keeps the braces.
 - Everywhere else the braces stay, in the form of section 6: after a list dash; inside a line of properties, of fields, of bindings and of entries; inside another expression; as the primary argument; and as a default of a parameter or of a field.
 - After a list dash the braces stay with a type and without one. No typed block stands there, because `- Server:` is a field. A block of fields could stand in the place of braces without a type, but the first key of an element never moves to the line of its dash: one rule holds for all braces, and a key behind a dash can look like a type ([language.md](language.md), section 11.3).
 - Braces on one line stay on their line while it is at most 100 columns long (section 6).
@@ -296,6 +296,33 @@ values:
         - {
             host: "cache"
         }
+```
+
+The braces of `policy`, `args`, `using` and `outputs` follow the same rule. In the block of an invocation they become a block of fields, and on the line of its head they stay:
+
+```rcl
+exec "make test" as tests:
+    policy: {
+        attempts: 3
+        delay: 5s
+    }
+    outputs: {report: result.text}
+exec "make install", policy: {
+    timeout: 5m
+}
+```
+
+becomes
+
+```rcl
+exec "make test" as tests:
+    policy:
+        attempts: 3
+        delay: 5s
+    outputs: {report: result.text}
+exec "make install", policy: {
+    timeout: 5m
+}
 ```
 
 After a prefix property, the braces of the first two steps stay, and those of the third become a block:
