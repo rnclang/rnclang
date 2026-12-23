@@ -2715,6 +2715,10 @@ def edit_events(text, read):
                    "`diff` has `before` (null for a new file) and `after`. `diffs`, of an operation "
                    "that is a module, lists the diffs of the `writefile` operations inside it, each with "
                    "`path`, `before` and `after`.")
+    text = replace(text, "of a failure that the dry run let pass.",
+                   "of a failure that the dry run let pass, and `inside` as above.")
+    # The place of a failure inside an operation of std/ (rnclang/rnclang#382).
+    text = replace(text, "- The fields of a dry run (", INSIDE_FIELD + "- The fields of a dry run (")
     text = replace(text, " In a dry run also `state`, `diff`, `failure` and `handler`. In a resumed run "
                    "`taken` is `true` for a step whose result comes from the earlier run |",
                    " In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |")
@@ -2727,7 +2731,8 @@ def edit_events(text, read):
     text = replace(text, "and for a failed run `error` with `code`, `message` and `at`.",
                    "and for a failed run `error` with `code`, `message` and `at`. For a failure inside a "
                    "module, `error` also has `frames`: the module invocations that led to the failure, from "
-                   "the innermost to the one in the entry file, each as `file:line:column`. "
+                   "the innermost to the one in the entry file, each as `file:line:column`. For a failure "
+                   "inside an operation that is a module, `error` has `inside` (section 3). "
                    "A run with `--tags` has `tags`, and a run with `--skip-tags` has `skipTags`: the tags "
                    "that the option gave, each once, in ascending order of the bytes of the names "
                    "([command-line.md](command-line.md), section \"Tags\").")
@@ -2750,6 +2755,11 @@ def edit_events(text, read):
                    "scenario writes, as in the marker `$stream` ([network.md](network.md), section 10.5).\n\n"
                    "## 5. Handlers that did not run\n")
     return text
+
+
+INSIDE_FIELD = """\
+- An operation that is a module fails at its invocation ([gdx.md](gdx.md), section 13.16). If the failure happened inside the module, `error` in the `result` of the operation also has `inside`: the position where it happened, as `file:line:column`, such as `std/prelude/file-line.rcl:24:1`. If a step of the module is such an operation too, `inside` is the position in the innermost one. Every other failure has no such field, and neither have the steps around the operation that fail with it. `inside` belongs to the event: a scenario that reads `result.error` does not see it.
+"""
 
 
 def drop_cases(text, names):

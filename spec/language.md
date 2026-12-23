@@ -3044,7 +3044,7 @@ To the scenario it is one operation:
 
 - It is one step in the progress and in the events. The steps inside it are not reported as steps of their own.
 - Its result is that of a module invocation (section 13.14). `changed` is the aggregate over the operations that ran inside it.
-- A failure inside it is reported at the invocation, in the file of the caller. The position inside the module is a detail of the error, and the invocation is not a frame.
+- A failure inside it is reported at the invocation, in the file of the caller. The position inside the module is a detail of the error, which the events have in the field `inside` ([events.md](events.md), section 3), and the invocation is not a frame.
 - It takes the properties and the policies of an operation, and `defaults` names it like an operation (section 39.5).
 - A dry run goes through the module. The operation is planned if one of its steps is. Its end reports the diffs of the `file` operations inside it ([dry-run.md](dry-run.md), section 9.1).
 
