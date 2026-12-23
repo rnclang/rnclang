@@ -303,7 +303,7 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | The modules of an Ansible collection | Out of scope | | | They are Python, and Runcil runs no Python, on no machine. The most common ones have an operation of Runcil ([ansible.md](ansible.md), section 2) |
 | A new operation that needs code | Extension | later | A package of Runcil modules around the programs of the machine today. Later an LLVM extension, linked into the program ([extensions.md](extensions.md), section 4) | No interpreter on the target, and no second program |
 | Plugins: callback, filter, lookup | Out of scope | | The event stream serves a callback. Functions are those of the standard library and of packages | |
-| Tags | Out of scope | | A parameter with `when` on a group. Small modules, each of which can be run alone | A tag is a switch without a type that every task has to carry |
+| Tags | Language and the tool | MVP | `@tags(patch, security)` before a step, a group or a module invocation, `--tags`, `--skip-tags` and `--list-tags` ([tags.md](tags.md)) | A selected step that reads a step that is left out is an error before the run, not a skipped result. `always` and `never` are special tags, and a list with `never` is a gate that an inherited tag does not open |
 | `ansible-pull` | The tool | MVP | A built program on the host | The second way of use |
 
 ## 14. The network and the system
