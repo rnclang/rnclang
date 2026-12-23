@@ -309,3 +309,65 @@ cases:
       - operation: message
         args: {text: "unknown"}
       - close: web01
+
+  # The test of sudo (sessions.md, section 6.3)
+  - name: the machine below did not start the test of sudo, and the operation is tried again
+    source: |
+      sessions:
+          remote: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+          root: sudo via: remote
+
+      root.exec "app migrate" as migrated, policy.attempts: 2
+
+      output: migrated.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}
+      root: {type: "sudo", via: web01, open: [{failure: {code: "RCL5304"}}, {}]}
+    world:
+      - machine: root
+        operation: exec
+        args: {cmd: ["app", "migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - open: web01
+      - open: root
+      - open: web01
+      - open: root
+      - machine: root
+        operation: exec
+        args: {cmd: ["app", "migrate"]}
+      - close: root
+      - close: web01
+  - name: sudo refused, and the operation is not tried again
+    source: |
+      sessions:
+          remote: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+          root: sudo via: remote
+
+      root.exec "app migrate" as migrated:
+          policy:
+              attempts: 2
+              allowFail: true
+
+      outputs:
+          code: migrated.error.code if migrated.failed else ""
+          outcome: migrated.outcome
+          attempts: migrated.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}
+      root: {type: "sudo", via: web01, open: [{failure: {code: "RCL5305"}}]}
+    world: []
+    status: success
+    output: {code: "RCL5305", outcome: "notStarted", attempts: 1}
+    calls:
+      - open: web01
+      - open: root
+      - close: web01

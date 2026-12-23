@@ -329,7 +329,7 @@ A single set of tests describes the behavior of a machine: every call, with the 
 4. Write the content.
 5. If the content was a stream, compare the two files now.
 6. Set the owner and the group, and then the final mode.
-7. On a machine with SELinux, give the new file the label of the file that it replaces. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 11.
+7. On a machine with SELinux, give the new file the label of the file that it replaces, unless it has that label already: a file system with one label for all its files refuses every call that sets one. Fail with `RCL5202` if the machine refuses the label. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 11.
 8. If the operation has `validate`, run that command with the path of the new file as its last argument. If it fails, remove the new file and fail with `RCL5206`: the target is as it was.
 9. Flush the new file to the disk.
 10. If the operation has `backup` and the new file replaces a file that exists with other content, copy that file to the path of `backup`, as a write of its own: a new file next to it with the mode `0o600`, the content, the owner and the group of the target, then its mode without the bits above `0o777`, flushed, then renamed. If the path is a symbolic link, or if the owner or the group cannot be set, the copy keeps `0o600` and the user of the session. A copy that is there already gives neither its owner nor its group. If the copy fails, remove the new file of step 3 and fail with the code of the copy: the target is as it was.
@@ -349,6 +349,8 @@ The order of steps 3 to 6 is a security rule too. A new file gets its group from
 - So every failure comes before the rename. After a failure the target is as it was, and no temporary file stays.
 
 `posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+
+A new directory, those on the way included, a link and the file of `random.string` get the label of the policy with `restorecon` too, as their last step. A failure there is a warning for the same reason.
 
 *What a flush promises.*
 
@@ -461,7 +463,7 @@ Rejected: an async engine on `tokio`. It is only 90 KB larger, so size does not 
 - The buffers that hold a secret from its source are wiped in the same way.
 - A program takes a secret from `--secret-env`, `--secret-file`, `--secret-fd`, the variable `RUNCIL_SECRET_name`, or a prompt. `--secret-fd name=N` reads the value from an open file descriptor to its end; this is how `runcil run` and an installer hand over a value without a file and without the environment. The variables `RUNCIL_SECRET_…`, and the variables that `--secret-env` names, are removed from the environment that the processes of the scenario inherit.
 - A secret reaches a process through its input or its environment, and a remote machine through the input of the channel. It is never part of a command line. A test in CI runs a scenario with a secret and searches the arguments of every process that was started.
-- When a program loads its first secret, it turns off core dumps for itself.
+- Every program turns off core dumps for itself when it starts, also one without a secret parameter: a scenario can ask for a secret later, with `prompt.secret`.
 - Redaction in events uses the marks of the tables. The runtime does not search output for secrets.
 - The output of a process that got a value that is not public, in `env`, in `stdin` or through `expose`, is not public either, unless the step says `sensitive: false`. The checker decides this, so the marks of the tables already hold it. A failure of such a step still shows its code, its position, its machine and the exit code.
 
@@ -963,7 +965,7 @@ A run of a sequence returns what the result of its owner needs: the aggregate of
 - It reports as one step. The control of its sequence is quiet (section 13.8): no step inside reports an event, and no invocation inside has a default deadline, neither that of a contract nor `timeout` of a module table. Only a `policy.timeout` that the module writes gives a step inside a deadline.
 - Its default deadline is `timeout` of its table, or 10 minutes. `policy.timeout` of the step replaces it.
 - It has tries, as an operation has. The arguments and the defaults are bound once, and every try runs the sequence in a new frame with the same values.
-- Its failure has the position of the invocation. The position inside the module is a detail of the message.
+- Its failure has the position of the invocation. The position inside the module is the field `inside` of the error, and the message does not change: a scenario can read it.
 - A failure that the operation `fail` made keeps its code and a mark when it leaves the module. The mark is why such an operation is not tried again ([execution.md](../spec/execution.md), section 3.2). `fail` itself is rnclang/runtime#132.
 
 **A `match` step** is not an execution: it has no guard, no policy and no hook. The engine makes the frame of the step, evaluates `subject`, and compares it with the patterns in the order of the rows. It runs the sequence of the first case that fits, or of `else`, in a frame inside the frame of the step. Its result has the layout `sequence`, by the rules of a group.

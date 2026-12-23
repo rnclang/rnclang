@@ -83,6 +83,8 @@ A field of a result is never marked. `expose` is applied where the value is used
 
 A program that got a secret can print it, so its output is sensitive by default. A program can also print a secret that it did not get from the scenario, for example one that it read from a file. Only the author knows that, and marks such results.
 
+The answer of an HTTP request is public too, also when the server repeats a secret of the URL, of a header or of the body in it. The author marks it with `sensitive: ["headers"]` or `sensitive: ["body"]` ([network.md](network.md), section 9.4).
+
 A failure of a process whose output is not public still reports its code, its position, its machine and its exit code. Its message quotes no output.
 
 The message of an `error` never contains a sensitive value (section 7), so `error` is public.
@@ -267,7 +269,7 @@ secrets:
 | `env` | The value of the environment variable. A variable that is not set is an error |
 | `file` | The content of the file. A path in the manifest is relative to the root of the project; a path of an option is relative to the working directory |
 | `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` until the end. A descriptor that is not open is an error |
-| `command` | The standard output of the program, which runs on the machine of the tool with an empty input. An exit code other than 0 is an error. Its standard error is not shown |
+| `command` | The standard output of the program, which runs on the machine of the tool, in the root of the project, with an empty input. An exit code other than 0 is an error, and so is an output above the limit of the tool: a secret is a token or a key, and no document. The error names the secret. Its standard error is not shown |
 | Prompt | The line that was typed, without its end |
 
 - For the type `string`, the value must be valid UTF-8. From a file, a file descriptor and a command, one line feed at the end is removed, with a carriage return before it.

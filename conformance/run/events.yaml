@@ -1,6 +1,8 @@
 # The output of a process in the event stream (events.md, section 3). The
 # pieces of one stream of one try are compared joined (README.md, cases of
 # the run stage). A warning of the tool is an event too (events.md, section 7).
+# A failure inside an operation of std/ names its place in the field inside
+# (events.md, sections 3 and 6).
 cases:
   - name: output of a process with verbose
     source: |
@@ -61,3 +63,82 @@ cases:
         args: {text: "deployed"}
     events:
       - {event: warning}
+  - name: the place of a failure inside an operation of std
+    source: |
+      import "std/fixture"
+
+      group "Prepare the server":
+          steps:
+              fixture.install "app"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          install:
+            module: ./install.rcl
+      fixture/install.rcl: |
+        primary param name: string
+
+        exec ["fetch", name]
+
+        exec ["install", name]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["install", "app"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "5:9"}
+    calls:
+      - operation: fixture.install
+        args: {name: "app"}
+    events:
+      - {event: finished, at: "main.rcl:5:9", operation: fixture.install, result: {status: failed, error: {code: RCL5101, inside: "std/fixture/install.rcl:5:1"}}}
+      - {event: finished, at: "main.rcl:3:1", operation: group, result: {status: failed, error: {code: RCL5101}}}
+      - {event: end, status: failed, error: {code: RCL5101, at: "main.rcl:5:9", inside: "std/fixture/install.rcl:5:1"}}
+  - name: the place of a failure in the innermost operation, and allowFail
+    source: |
+      import "std/fixture"
+
+      fixture.site "app":
+          policy.allowFail: true
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          site:
+            module: ./site.rcl
+      fixture/site.rcl: |
+        import "std/inner"
+
+        primary param name: string
+
+        inner.install name
+      inner/package.yaml: |
+        package: std/inner
+        language: 1
+        operations:
+          install:
+            module: ./install.rcl
+      inner/install.rcl: |
+        primary param name: string
+
+        exec ["install", name]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["install", "app"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: fixture.site
+        args: {name: "app"}
+    events:
+      - {event: finished, at: "main.rcl:3:1", operation: fixture.site, result: {status: failed, error: {code: RCL5101, inside: "std/inner/install.rcl:3:1"}}}
+      - {event: end, status: success}
