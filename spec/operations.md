@@ -62,6 +62,12 @@ A scenario tells failures apart by `code` or by `name`, never by the message.
 
 `changed` is `false` in the first two rows. In the last row it keeps the value that the operation gave it.
 
+**Arguments that do not go together.** The section of an operation can name arguments that the operation refuses together, such as `state: "absent"` with `content` for `file` (section 4.2). Each value is valid on its own, so the binding accepts it, and the checker does not report the combination. The operation tests it when its try starts, before its first call of `host`:
+
+- The try fails with `RCL4005`, at the operation. The result is that of the row "The operation failed", with the outcome `notStarted`: `attempts` is 1, and `changed` is `false`.
+- The operation has started: it has a `started` event and an entry in `calls` of a run case. It makes no call of a machine.
+- It is not tried again, whatever `attempts` says: the failure is one of the binding (execution.md, section 3.2).
+
 `duration` is not compared by tests.
 
 ---
@@ -313,7 +319,7 @@ A new file gets its group from its directory or from the user. With its final mo
 - If nothing has the path, `changed` is `false`.
 - A directory or another kind of entry is `RCL5203`.
 
-These invocations fail with `RCL4005` before the operation starts, at the operation. The test is made when the operation is about to start; the checker does not report it:
+These invocations fail with `RCL4005` before the operation starts, at the operation, as arguments that do not go together (section 1.3). The test is made when the operation is about to start; the checker does not report it:
 
 - `state: "absent"` with another argument than `path`.
 - `validate` or `backup` without `content`.
@@ -357,7 +363,7 @@ file "/etc/sudoers.d/app":
 
 With `backup`, the old content is kept before it is replaced. This is for a rollback: a hook can put the copy back if a later step fails (language.md, section 27.3).
 
-1. `backup` must not be `path` (`RCL4005`).
+1. `backup` must not be `path` (`RCL4005`, as arguments that do not go together, section 1.3).
 2. The engine calls `fs.stat` on `path`. If nothing is there, or it is not a regular file or a symbolic link, no copy is made, and rules 1 to 8 above decide.
 3. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `RCL5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
 4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `file` writes a file, with the mode of the old file; if `path` is a symbolic link, `0o600`. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
@@ -503,7 +509,7 @@ With `state: "absent"`:
 - A directory that is not empty is `RCL5204`, and nothing is removed.
 - A link, a file and another kind of entry are `RCL5203`.
 
-`state: "absent"` with `owner`, `group` or `mode` fails with `RCL4005` before the operation starts, at the operation. The checker does not report it.
+`state: "absent"` with `owner`, `group` or `mode` fails with `RCL4005` before the operation starts, at the operation, as arguments that do not go together (section 1.3). The checker does not report it.
 
 | The path | Result |
 |---|---|
@@ -738,7 +744,7 @@ random.string 32 as dbPassword, path: "/etc/app/db.password"
 - Each character is chosen on its own, with the same chance for every character of `alphabet`, from a source of randomness that is fit for keys, such as that of the operating system. A character is a Unicode scalar value.
 - `alphabet` holds at least one character, and no character twice (`RCL4005`).
 - Without `path` the operation uses no machine, and `changed` is `false`. A dry run makes no value: the output is unknown.
-- `owner`, `group` or `mode` without `path` is the error `RCL4005`, at the operation, before it starts.
+- `owner`, `group` or `mode` without `path` is the error `RCL4005`, at the operation, before it starts, as arguments that do not go together (section 1.3).
 
 **With path.** A value that must be the same in every run is kept in a file on the target:
 

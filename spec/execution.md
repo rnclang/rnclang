@@ -108,7 +108,7 @@ The outcome `unknown` means that the engine cannot tell how far the try got. A p
 
 These failures are never tried again:
 
-- A failure of the guard or of the binding.
+- A failure of the guard or of the binding, also `RCL4005` for arguments that do not go together ([operations.md](operations.md), section 1.3).
 - The failure of the operation `fail`: `RCL5001`, or the code that a module of `std/` gives it ([operations.md](operations.md), section 5). The same holds for an operation that is such a module and fails so.
 - `RCL5003` when the deadline of the execution passed (section 3.5).
 - `RCL5004`, a cancellation (section 8).
