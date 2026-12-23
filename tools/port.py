@@ -3598,6 +3598,31 @@ No case tests the sources of section 8, or that a process gets no variable that 
 """
 
 
+TEMPLATE_KEYS = """
+A template is checked without its callers, and its parameters are public there. So the keys that it builds from a parameter are judged where `render` binds the parameter:
+
+```rcl
+secret token: string
+
+template variables returns map[string]:
+    param name: string
+    param value: string
+
+    data:
+        "TOOL_$name": value
+
+exec "tool", env: render(variables, name: "TOKEN", value: token)
+
+exec "tool", env: render(variables, name: token, value: "1")
+```
+
+The first operation is valid. The second has the error at the argument `token`, because `name` reaches a key. The position is the same if the template is in another file: the template is right for its other callers.
+
+- A parameter reaches a key if the key reads it, directly or through values, sections, the names of an `each`, and the parameters of a template that this one renders.
+- If the call does not bind the parameter, its default gives the key, and each parameter that the default reads reaches the key. A key inside a default counts only if the call uses the default.
+"""
+
+
 def edit_secrets(text, read):
     """Sensitive values in the words of Runcil: no providers and no program
     that embeds the engine, the file descriptor as a source, and the output
@@ -3677,6 +3702,18 @@ def edit_secrets(text, read):
                    "| `title`; every policy; `concurrency`; `maxFailures` | Public |")
     text = replace(text, "| `output` and `outputs` of the entry scenario, if a command-line tool runs it | Public |",
                    "| `output` and `outputs` of the entry scenario, which a tool and a program print | Public |")
+
+    # A template is checked without its callers, so render judges a key that a
+    # template builds from a parameter (rnclang/rnclang#374).
+    text = replace(text, "| The keys of a map, of a block and of braces | Public |\n",
+                   "| The keys of a map, of a block and of braces | Public |\n"
+                   "| An argument of `render` for a parameter that reaches a key of a map in the "
+                   "template (section 5) | Public |\n")
+    text = replace(text, "These places are not sinks. A value of any level can stand there:\n\n",
+                   "These places are not sinks. A value of any level can stand there:\n\n"
+                   "- Every other argument of `render`. The result has the highest level of the "
+                   "arguments (section 2).\n")
+    text = replace(text, "\n---\n\n# 6. Modules\n", TEMPLATE_KEYS + "\n---\n\n# 6. Modules\n")
 
     # 7. No resumed run; the record of runs and the output of the scenario.
     text = replace(text, "| The record of a run (command-line.md, \"History\") | A value that is not public is "
