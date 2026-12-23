@@ -1790,7 +1790,7 @@ The selection starts at the entry scenario, or at the module of `select`, with t
 - An output whose reads end there is absent, so the result of its owner has no output. If it is the output of the program, the run writes none, and the program says so in a warning.
 - Handlers and the rows of the table of sessions stay in their places, so a `notify` and an address of a session name the same row as before.
 - An operation that is a module is shared with the loaded program and not copied, so `once: session` finds its kept result. Another module is copied once for each state that reaches it, not once for each path.
-- The rows before the first step of a module belong to the binding of its invocation (section 13.6). In the copy these are the rows before the first step that the run has.
+- The settings of the sessions that a module declares at its top belong to the binding of its invocation (section 13.6). The copy keeps this boundary where the loaded sequence has it. A row never moves into the binding because the step before it is left out: a `value` row that follows such a step still fails as a part of the module, which `allowFail` of the invocation covers.
 
 A run without a selection makes no copy: the program has no `tags`, or the command line has neither option and no list holds `never`. Handlers, hooks, deadlines, cancellation, sessions and the mode of a dry run need no change. They only see the steps of the copy.
 

@@ -1489,7 +1489,7 @@ def tag_lists(chart):
     tagged = False
     units = 0
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Directive", "NoLint", "Tags", "UnitDirective"})})
+                    in tree_nodes(chart, {"Directive", "Build", "NoLint", "Tags", "UnitDirective"})})
     for first, last in spans:
         if first != previous_end:
             tagged = False

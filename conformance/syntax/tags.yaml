@@ -308,6 +308,15 @@ cases:
       @tags(security)
       exec "x"
     error: {code: RCL1201, at: "3:1"}
+  - name: a second list of tags before a match step
+    source: |
+      @tags(install)
+      @build(os): "linux"
+      @tags(upgrade)
+      match family:
+          "debian":
+              exec "a"
+    error: {code: RCL1201, at: "3:1"}
   - name: a tag twice in one list
     source: |
       @tags(patch, security, patch)

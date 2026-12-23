@@ -384,7 +384,7 @@ For the user this is one sentence: a partial run performs exactly the selected s
 | Tags on a block, on a role in `roles`, on `import_tasks`, `import_role` and `import_playbook` | `@tags` before the group or the module invocation: inherited as in Ansible |
 | Tags on a play | `@unit.tags` of the file of the play |
 | Tags on `include_tasks` and `include_role`, which Ansible does not pass down | The converter reports it: `@tags` on an invocation always passes down. `apply: tags:` passes down in Ansible too and converts |
-| `always`, `never` | The same tags. For a task with `never`, the converter writes the tags that the task inherits into the list, so that the gate opens as in Ansible (section 4.4). It reports a task that has `always` and `never` together, where Ansible lets `always` win |
+| `always`, `never` | The same tags. A task that has `never`, of its own or from a block, gets every tag that Ansible gives it in its own list, and the group of the block gets no `never`, so that the gate opens as in Ansible (section 4.4). `never` on a role, an import or a play is a gate on the invocation or on the file; the converter reports it if a task below has a tag of its own, because a module is one text for all its invocations. It also reports a task that has `always` and `never` together, where Ansible lets `always` win |
 | Fact gathering, which Ansible tags `always` | `@tags(always)` before the `facts` step that the converter writes |
 | `--tags all`, `--tags tagged`, `--tags untagged` | Not in the first version. The three names are reserved (section 2.2) |
 | `--tags`, `--skip-tags` with several tags, and skip before tags | The same |

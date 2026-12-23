@@ -1157,5 +1157,9 @@
   "tags.yaml:an empty line after tags": {
     "stage": "postparse",
     "check": "prefix_attachment"
+  },
+  "tags.yaml:a second list of tags before a match step": {
+    "stage": "postparse",
+    "check": "directive_payloads"
   }
 }

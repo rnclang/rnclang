@@ -587,7 +587,7 @@ def check_tool(case):
                 errors.append(f"the position {at!r} of leftOut is not line:column")
             elif isinstance(case.get("source"), str):
                 row, column = (int(n) for n in at.split(":"))
-                if not starts_token("main.rcl", case["source"], row, column):
+                if not in_source(case["source"], at) or not starts_token("main.rcl", case["source"], row, column):
                     errors.append(f"no token starts at leftOut, {at}")
     return errors
 
