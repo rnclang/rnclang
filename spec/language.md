@@ -4266,7 +4266,7 @@ root.exec "systemctl restart app"
 
 A `sessions` block declares the sessions that its scope owns. It stands among the declarations at the top of a file, or in a group. A scope can have several. Each entry has the name of the session, a colon, the session type, and the settings of the session: in a block below the type, or on the line of the type, separated by commas, as the properties of an invocation stand on the line of its head (section 39.3). A session type whose settings all have defaults needs none: `here: local`.
 
-The settings are the arguments of the contract of the session type. They are bound and checked like the arguments of an operation (section 12.9), and evaluated when the run enters the scope. A setting can name a session that is declared before it, and `target`.
+The settings are the arguments of the contract of the session type. They are bound and checked like the arguments of an operation (section 12.9), and evaluated when the run enters the scope. A setting can name a session that is declared before it, `local`, `sudo` and `target`. A setting that cannot be evaluated, or that is outside its limits, fails the run before its first step, and a group or a module invocation as a failure of its binding ([sessions.md](sessions.md), section 2.1).
 
 The scope opens a session when an operation first needs it, and closes it when the scope ends. A session that no operation uses is never opened.
 
@@ -4283,7 +4283,7 @@ Resources pass through `using`, and a session also through the target of an invo
 | A session | Opened and closed by |
 |---|---|
 | Managed | The scope that declares it |
-| Without a declaration (section 25.12) | The sequence of steps that uses it |
+| Without a declaration (section 25.12) | The sequence of steps that uses it. For a use in the `sessions` block or in `on` of a group, the sequence that holds the group |
 | Borrowed | Its owner |
 
 A session cannot outlive its owner. It is not data: a value, a field, an element, an output or an argument of a function cannot hold it (`RCL2402`).
@@ -4332,7 +4332,7 @@ remote.exec "id -un"
 admin.exec "systemctl restart nginx.service"
 ```
 
-A setting of a session can be a session, such as `via`. The new session then works through it. An operation chooses its privileges by the session that it works on, and a module gets the privileges of the target that its caller gives it. A setting can name only a session that is declared before it, so no cycle can form (`RCL2009`).
+A setting of a session can be a session, such as `via`. The new session then works through it. An operation chooses its privileges by the session that it works on, and a module gets the privileges of the target that its caller gives it. A setting can name only a session that is declared before it, so no cycle can form (`RCL2009`). A session without a declaration counts as declared just before the first session that names it (section 25.12).
 
 ## 25.10. The target
 
@@ -4379,7 +4379,8 @@ group "Restart the web server":
 
 - `on` names the target of the steps of the group, of its hooks and of its handlers. Its value is the name of a session: a managed session of the group or of a scope around it, a required session, `target`, `local` or `sudo`. Another value is the error `RCL2301`, at the value. So is a session whose type does not implement `host`.
 - A group has at most one `on` (section 33.15). It stands in the block of the group, not before it.
-- In the `sessions` block of the group, and in `on` itself, the target is still that of the scope around the group. So `root` above works through the target of that scope.
+- In the `sessions` block of the group, and in `on` itself, the target is still that of the scope around the group. So `root` above works through the target of that scope. For the same reason, `sudo` there is the session of the sequence that holds the group, and `on: sudo` works through the target around the group (section 25.12).
+- If a policy or a setting of the group fails, the hooks of the group still run, but `root` above has no settings. An operation in a hook that needs it fails before it starts, with `RCL5006` and the outcome `notStarted`, and nothing runs on any machine ([sessions.md](sessions.md), section 2.2).
 - A group without `on` has the target of the scope that holds it.
 
 ## 25.12. Sessions without a declaration
@@ -4387,7 +4388,9 @@ group "Restart the web server":
 The name of a session type of the prelude whose settings all have defaults stands for a session of that type with those defaults. `local` has no settings. The settings of `sudo` all have defaults: `via` is the target, and `user` is `root`.
 
 - The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
-- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use and closed when the sequence ends, before the sessions that the scope declares.
+- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use and closed when the sequence ends. It counts as declared after the sessions that the scope declares, so it is closed before them.
+- A session that a setting names, as in `via: sudo`, counts as declared just before the first session that names it instead, so it is closed after the sessions that work through it.
+- A use in the `sessions` block or in `on` of a group belongs to the sequence that holds the group (section 25.11).
 - `ssh` has settings without a default, so its name alone is no session: `ssh.exec "uname"` is the error `RCL2203`, at `ssh`.
 - A `sudo` with a password, with another user or through another session than the target needs a declaration.
 - A scenario cannot declare a value, a session or an alias with the name `local`, `sudo`, `ssh` or `target`: each is the error `RCL2006`, at the name, and `RCL2007` in an inner scope (section 28.8).
@@ -4443,6 +4446,8 @@ A session type of a later part or of a package names its profile in its contract
 `ssh` opens a connection with up to three tries, one second and then three seconds apart. Only a machine that cannot be reached, `RCL5301`, leads to a further try: a failure before the login changed nothing. A key or a login that the machine refuses is not tried again. Neither is a machine whose system is not that of the profile of the session, `RCL5307` (section 25.13). `connectTimeout` limits each try, and for `sudo` the test of `sudo` when its session opens. Operations that wait for the same session share one opening.
 
 The tries to open a connection are separate from the tries of an operation (section 21.3). [sessions.md](sessions.md), section 6, defines the failures and their codes.
+
+A deadline or a cancellation that ends the opening, before the operation was sent, gives the outcome `notStarted`, as every failure of an opening does. Once the operation may have been sent, the outcome is `unknown`. `notStarted` does not mean that opening the session had no side effects ([sessions.md](sessions.md), section 6.4).
 
 ## 26.2. Session states
 
@@ -5094,7 +5099,7 @@ admin.exec "systemctl restart app"
 sudo.exec "systemctl restart app"
 ```
 
-The name of a session type of the prelude whose settings all have defaults stands for a session of that type with those defaults (section 25.12). The canonical form is a session that the sequence of steps owns: it has a name that no other name of the scope has, it is opened at its first use, and it is closed when the sequence ends, before the sessions that the scope declares.
+The name of a session type of the prelude whose settings all have defaults stands for a session of that type with those defaults (section 25.12). The canonical form is a session that the sequence of steps owns: it has a name that no other name of the scope has, it is opened at its first use, and it is closed when the sequence ends, before the sessions that the scope declares unless a setting of one of them names it (section 25.12).
 
 ---
 

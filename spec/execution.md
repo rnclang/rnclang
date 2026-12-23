@@ -52,9 +52,9 @@ An execution can fail in three ways. They are treated differently.
 
 The first two are errors in the scenario. The third is the operation doing what operations sometimes do.
 
-For a module invocation, a failure inside the module is a failure of the operation. A failure of its own arguments or defaults is a failure of the binding.
+For a module invocation, a failure inside the module is a failure of the operation. A failure of its own arguments or defaults, or of a setting of a session that the module declares at its top, is a failure of the binding ([sessions.md](sessions.md), section 2.1).
 
-For a group, a failure of its title, of a policy, or of `concurrency` or `maxFailures` is a failure of the binding. A failure of a `values` block, of a step, of a handler or of the output of the group is a failure of the operation (section 6).
+For a group, a failure of its title, of a policy, of `concurrency` or `maxFailures`, or of a setting of one of its sessions is a failure of the binding. A failure of a `values` block, of a step, of a handler or of the output of the group is a failure of the operation (section 6).
 
 ---
 
@@ -113,7 +113,7 @@ These failures are never tried again:
 - `RCL5003` when the deadline of the execution passed (section 3.5).
 - `RCL5004`, a cancellation (section 8).
 - `RCL5007`, a system that the operation does not support.
-- A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
+- `RCL5302`, `RCL5303` and `RCL5305`: a machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
 - `RCL5306`, a machine that does not allow a connection through its session ([network.md](network.md), section 3).
 - `RCL5307`, a machine whose system is not that of the profile of its session ([sessions.md](sessions.md), section 4.2).
 - `RCL5502`, a server that is not trusted, and `RCL5506`, fetched content that does not have the digest of `sha256` ([network.md](network.md), section 9.2).
@@ -163,7 +163,7 @@ The deadline of an execution is the moment when its guard was found true, plus i
 When the deadline passes:
 
 - A try that is running is ended (operations.md, section 3.5). A wait is cut short.
-- The execution fails with `RCL5003`. Its outcome is `unknown` if a try was running, and the outcome of the last try otherwise.
+- The execution fails with `RCL5003`. Its outcome is `unknown` if a try was running, and the outcome of the last try otherwise. If the try that was running was still opening its session, it had certainly not sent its operation, and the outcome is `notStarted` ([sessions.md](sessions.md), section 6.4).
 - No further try is made.
 
 This failure is a failure of the operation. `allowFail` covers it.
@@ -319,7 +319,7 @@ A `match` step runs the steps of one case (language.md, section 14.9).
 A run can be canceled from outside, for example by a signal to the tool. From that moment:
 
 - No step, no iteration and no try starts.
-- Every operation that is running is ended and fails with `RCL5004` (operations.md, section 3.5). A wait between two tries ends with the same failure.
+- Every operation that is running is ended and fails with `RCL5004` (operations.md, section 3.5). A wait between two tries ends with the same failure. An operation that was still opening its session was certainly not sent: its outcome is `notStarted`, as for a deadline (section 3.5).
 - An operation that had already done its work when the request came keeps its result. The run ends at the next step.
 - `RCL5004` is never tolerated and never tried again.
 - The hooks of the executions that were ended, and of the groups and invocations around them, still run. This is the cleanup.

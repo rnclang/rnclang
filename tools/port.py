@@ -1887,6 +1887,12 @@ def edit_operations(text, read):
     states = replace(states, "| `kernel` | The name of the kernel, for example `Linux` |",
                      "| `kernel` | The name of the kernel, for example `Linux`. An `ssh` session compares the "
                      "same name with its profile when it opens ([sessions.md](sessions.md), section 4.2) |")
+    # A stop while the session of the operation opens (rnclang/rnclang#269).
+    text = replace(text, "A timeout and a cancellation leave the outcome unknown, because the engine cannot say how "
+                   "far the operation got.",
+                   "A timeout and a cancellation leave the outcome unknown, because the engine cannot say how "
+                   "far the operation got. A stop while the session of the operation opens, before the operation "
+                   "was sent, gives `notStarted` ([sessions.md](sessions.md), section 6.4).")
     return text.rstrip("\n") + "\n\n---\n\n" + states
 
 
@@ -1927,7 +1933,7 @@ These failures are never tried again:
 - `GDX5003` when the deadline of the execution passed (section 3.5).
 - `GDX5004`, a cancellation (section 8).
 - `GDX5007`, a system that the operation does not support.
-- A machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
+- `RCL5302`, `RCL5303` and `RCL5305`: a machine whose key is not the expected one, and a login or a change of the user that the machine refuses ([sessions.md](sessions.md), section 6.1).
 - `RCL5306`, a machine that does not allow a connection through its session ([network.md](network.md), section 3).
 - `RCL5307`, a machine whose system is not that of the profile of its session ([sessions.md](sessions.md), section 4.2).
 - `GDX5502`, a server that is not trusted, and `GDX5506`, fetched content that does not have the digest of `sha256` ([network.md](network.md), section 9.2).
@@ -1979,9 +1985,12 @@ def edit_execution(text, read):
 
     # 2. A failure of a group.
     text = replace(text, "A failure of its own arguments or defaults is a failure of the binding.\n",
-                   "A failure of its own arguments or defaults is a failure of the binding.\n\n"
-                   "For a group, a failure of its title, of a policy, or of `concurrency` or "
-                   "`maxFailures` is a failure of the binding. A failure of a `values` block, of "
+                   "A failure of its own arguments or defaults, or of a setting of a session that the "
+                   "module declares at its top, is a failure of the binding ([sessions.md](sessions.md), "
+                   "section 2.1).\n\n"
+                   "For a group, a failure of its title, of a policy, of `concurrency` or "
+                   "`maxFailures`, or of a setting of one of its sessions is a failure of the binding. "
+                   "A failure of a `values` block, of "
                    "a step, of a handler or of the output of the group is a failure of the "
                    "operation (section 6).\n")
 
@@ -2043,6 +2052,11 @@ def edit_execution(text, read):
                    "steps, the error `GDX5003` has the position of the step that would have started "
                    "next, as for a cancellation (section 8). If no step would start, it has the "
                    "position of the head of the group or of the invocation.")
+    text = replace(text, "Its outcome is `unknown` if a try was running, and the outcome of the last try otherwise.",
+                   "Its outcome is `unknown` if a try was running, and the outcome of the last try "
+                   "otherwise. If the try that was running was still opening its session, it had certainly "
+                   "not sent its operation, and the outcome is `notStarted` ([sessions.md](sessions.md), "
+                   "section 6.4).")
     text = replace(text, "An operation has the earliest deadline of its own policy and of the invocations "
                    "around it.",
                    "An operation has the earliest of its own deadline and the deadlines of the groups "
@@ -2060,7 +2074,12 @@ def edit_execution(text, read):
     text = replace(text, "if the guard, a value, a step or the output failed",
                    "if the guard, a policy, a value, a step, a handler or the output failed")
 
-    # 8. Cancellation: handlers, and the deadline of a group.
+    # 8. Cancellation: handlers, the deadline of a group, and a session that
+    # opens (rnclang/rnclang#269, point 6).
+    text = replace(text, "A wait between two tries ends with the same failure.\n",
+                   "A wait between two tries ends with the same failure. An operation that was still "
+                   "opening its session was certainly not sent: its outcome is `notStarted`, as for a "
+                   "deadline (section 3.5).\n")
     text = replace(text, "- The run ends with the status `failed` and the error `GDX5004`.\n",
                    "- The run ends with the status `failed` and the error `GDX5004`, unless a failure "
                    "came before the request (below).\n"
@@ -2241,10 +2260,17 @@ def edit_events(text, read):
     # section 6.3), so that a test can tell the machines apart.
     text = replace(text, "| `opening` | `session`, and `at` of the step that needs it |",
                    "| `opening` | `session`, `machine`, and `at` of the step that needs it |")
+    # The names of a machine and of a session without a declaration
+    # (rnclang/rnclang#269, points 4 and 5).
     text = replace(text, "## 5. Handlers that did not run\n",
                    "A session reports `opening` for every try to open it ([sessions.md](sessions.md), section "
-                   "6.3). `machine` is the machine that the session reaches, as for an operation of `host`. "
-                   "`local` is never opened or closed and has neither event.\n\n"
+                   "6.3). `machine` is the machine that the session reaches, as for an operation of `host`: the "
+                   "setting `host` of an `ssh` session, and for a `sudo` session its user, `@` and the machine "
+                   "of the session that it works through, such as `root@web01` (sessions.md, sections 4.2 and "
+                   "4.3). `local` is never opened or closed and has neither event.\n\n"
+                   "`session`, in these events and in `waiting`, is the name of the session in the scenario. "
+                   "For a session without a declaration it is the name of its type, `sudo`, which is what the "
+                   "scenario writes, as in the marker `$stream` ([network.md](network.md), section 10.5).\n\n"
                    "## 5. Handlers that did not run\n")
     return text
 
@@ -3327,7 +3353,9 @@ admin.exec "systemctl restart app"
 ```
 
 - The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
-- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends. It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them.
+- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends.
+- In the `sessions` block of a group and in `on` of a group, the name is the session of the sequence that holds the group, as `target` there is the target around the group (section 1.1). So `on: sudo` works through the target around the group, and the later steps of the sequence that holds the group use the same session.
+- It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them. A session that a setting names, as in `via: sudo`, counts as declared just before the first session that names it instead. It is therefore closed after the sessions that work through it (section 2.4).
 - `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `GDX2203`, at `ssh`.
 - A `sudo` with a password, with another user or through another session than the target needs a declaration.
 
@@ -3369,7 +3397,9 @@ The read is part of the try and of its limit `connectTimeout`:
 |---|---|
 | Gives a name | Succeeds if the name is the `kernel` of the profile. Otherwise it fails with `RCL5307` |
 | Gives no name: the machine has no `uname`, or `uname` ends with another exit code than 0 or prints nothing | Fails with `RCL5307`. The message says that the machine did not name its system |
-| Does not end within `connectTimeout`, or the connection is lost before it ends | Fails with `RCL5301`, as for a machine that does not answer, and is tried again (section 6.3) |"""
+| Does not end within `connectTimeout`, or the connection is lost before it ends | Fails with `RCL5301`, as for a machine that does not answer, and is tried again (section 6.3) |
+
+**The name of the machine.** The events and the record of a run name the machine of an `ssh` session by its setting `host`, as the scenario gives it ([events.md](events.md), section 4). In a run case, the script names the machines (section 9)."""
 
 SESSION_END = """\
 When the run is canceled or a deadline passes, the engine asks the machine to end the process and gives up the operation. It does not wait for the process, and it cannot know whether it ended. The outcome is `unknown` (operations.md, section 3.5).
@@ -3408,6 +3438,20 @@ Operations that wait for the same session share one opening. They do not each op
 A session is opened again after a loss because its type has the capability `reconnect` ([operations.md](operations.md), section 2.1). `ssh` and `sudo` have it. `local` loses no connection.
 
 These tries are separate from the tries of an operation. With `attempts: 2` in the policy of an operation, the machine is contacted up to six times before the operation fails.
+
+## 6.4. A stop while a session opens
+
+A deadline or a cancellation can end the opening of a session: a try to open it, the test of `sudo`, or a wait between two tries. The operation that needed the session then fails with `GDX5003` or `GDX5004` ([execution.md](execution.md), sections 3.5 and 8). The session stays closed.
+
+The outcome of the operation says whether the operation reached the machine:
+
+| Situation | `outcome` |
+|---|---|
+| The session could not be opened, and the operation was not sent | `notStarted` |
+| The operation may have been sent, with no confirmation | `unknown` |
+| The operation ran, and the connection was lost | `unknown` |
+
+A deadline or a cancellation during the opening, when the operation has certainly not been sent, gives `notStarted`, as every other failure of an opening does (section 6.1). The outcome is `notStarted` only when the operation has certainly not been sent: once it may have been sent, the outcome is `unknown`. This distinction is what makes automatic retries safe (execution.md, section 3.2). `notStarted` does not mean that opening the session had no side effects, such as a login that the machine records. It means that the operation was not sent.
 """
 
 SESSION_CASES = """\
@@ -3472,6 +3516,38 @@ def edit_sessions(text, read):
                    "sessions that are declared before it, and `target`, which is the target of the scope "
                    "around the block (section 1.1). A session can therefore")
 
+    # 2. A setting that fails, and the sessions whose settings were never bound
+    # (rnclang/rnclang#269, points 1 to 3).
+    text = replace(text, "| At the top of a scenario | After the parameters are bound, before the first step, in the "
+                   "order of the source |",
+                   "| At the top of a scenario | After the parameters are bound, before the first step, in the "
+                   "order of the source. In a module this is a part of the binding of the invocation, as "
+                   "the defaults of its parameters are: after them, and before the module is entered "
+                   "(execution.md, section 2) |")
+    text = replace(text, "A setting that cannot be evaluated, or that is outside its limits, fails the scope: the run "
+                   "before its first step, or the group as a failure of its binding (execution.md, section 2).",
+                   "A setting that cannot be evaluated, or that is outside its limits, fails the scope: the run "
+                   "before its first step; a group, as a failure of its binding; and the invocation of a module "
+                   "that declares the session at its top, as a failure of the binding of the invocation "
+                   "(execution.md, section 2). `allowFail` does not cover the failure of a group or of an "
+                   "invocation, it is not tried again, and the hooks run. Section 2.2 says what happens to an "
+                   "operation in such a hook that needs a session whose settings were not bound.")
+    text = replace(text, "If the session cannot be opened, the operation that needed it fails (section 6). The session "
+                   "stays closed, and the next operation that needs it tries again.\n",
+                   "If the session cannot be opened, the operation that needed it fails (section 6). The session "
+                   "stays closed, and the next operation that needs it tries again.\n\n"
+                   "A session whose settings were never bound cannot be opened. This happens when a group fails "
+                   "before the run reaches the declaration of the session, for example because a policy or a "
+                   "setting of the group fails (section 2.1), and a hook of the group works on the session "
+                   "through `on`. An operation that needs such a session fails before it starts, with `GDX5006` "
+                   "and the outcome `notStarted`, at the operation. Its message names the session. The operation "
+                   "never works on another machine in the place of its target, so nothing runs on any machine.\n")
+    text = replace(text, "- The sessions of a scope are closed in the reverse order of their declarations. A session is "
+                   "therefore closed before the session that it works through.",
+                   "- The sessions of a scope are closed in the reverse order of their declarations. A session is "
+                   "therefore closed before the session that it works through. A session without a declaration "
+                   "counts as declared where section 1.2 says.")
+
     # 3. A required session is for a second machine. target is predeclared.
     text = replace(text, "A module says which sessions it needs.\n\n```gdx\nsession target: host\n```",
                    "A module works on its target and needs no declaration for that. A required session is "
@@ -3529,7 +3605,11 @@ def edit_sessions(text, read):
                    "- When the session opens, the engine tests `sudo` once (section 6.3).\n"
                    "- If `sudo` refuses, the operation fails with `GDX5305`.\n"
                    "- The session has the profile of the session of `via` (section 1.3). `sudo` reads no "
-                   "system: its machine is that of `via`.")
+                   "system: its machine is that of `via`.\n"
+                   "- The events name its machine by its `user`, `@` and the name of the machine of the session "
+                   "that it works through: "
+                   "`root@web01` through an `ssh` session with the `host` `web01`, and `root@local` on the "
+                   "machine of the engine. So two sessions with different rights have different names.")
 
     # 5. The end of a process, the files of Runcil and the tools of a machine.
     text = replace(text, between(text, "When the run is canceled or a deadline passes, the engine asks",

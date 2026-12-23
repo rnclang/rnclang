@@ -72,7 +72,9 @@ admin.exec "systemctl restart app"
 ```
 
 - The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
-- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends. It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them.
+- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends.
+- In the `sessions` block of a group and in `on` of a group, the name is the session of the sequence that holds the group, as `target` there is the target around the group (section 1.1). So `on: sudo` works through the target around the group, and the later steps of the sequence that holds the group use the same session.
+- It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them. A session that a setting names, as in `via: sudo`, counts as declared just before the first session that names it instead. It is therefore closed after the sessions that work through it (section 2.4).
 - `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `RCL2203`, at `ssh`.
 - A `sudo` with a password, with another user or through another session than the target needs a declaration.
 
@@ -112,12 +114,12 @@ They are evaluated when the run enters the scope of the block:
 
 | Block | The settings are evaluated |
 |---|---|
-| At the top of a scenario | After the parameters are bound, before the first step, in the order of the source |
+| At the top of a scenario | After the parameters are bound, before the first step, in the order of the source. In a module this is a part of the binding of the invocation, as the defaults of its parameters are: after them, and before the module is entered (execution.md, section 2) |
 | In a group | After the guard, in the order of the source together with the `values` blocks of the group. With `each`, for every iteration |
 
 A setting can read what is visible at that place: parameters, secrets, the names of `each`, values of the group that stand before it, sessions that are declared before it, and `target`, which is the target of the scope around the block (section 1.1). A session can therefore work only through a session that is declared earlier, and no cycle can form.
 
-A setting that cannot be evaluated, or that is outside its limits, fails the scope: the run before its first step, or the group as a failure of its binding (execution.md, section 2).
+A setting that cannot be evaluated, or that is outside its limits, fails the scope: the run before its first step; a group, as a failure of its binding; and the invocation of a module that declares the session at its top, as a failure of the binding of the invocation (execution.md, section 2). `allowFail` does not cover the failure of a group or of an invocation, it is not tried again, and the hooks run. Section 2.2 says what happens to an operation in such a hook that needs a session whose settings were not bound.
 
 ## 2.2. Opening
 
@@ -129,6 +131,8 @@ A session is opened when it is first needed, not when it is declared.
 A session that no operation uses is never opened.
 
 If the session cannot be opened, the operation that needed it fails (section 6). The session stays closed, and the next operation that needs it tries again.
+
+A session whose settings were never bound cannot be opened. This happens when a group fails before the run reaches the declaration of the session, for example because a policy or a setting of the group fails (section 2.1), and a hook of the group works on the session through `on`. An operation that needs such a session fails before it starts, with `RCL5006` and the outcome `notStarted`, at the operation. Its message names the session. The operation never works on another machine in the place of its target, so nothing runs on any machine.
 
 In a dry run, an operation that is left out does not need its session ([dry-run.md](dry-run.md), section 8).
 
@@ -142,7 +146,7 @@ Operations on one session can run at the same time if the contract of its type h
 
 A session is closed when the scope that declares it ends: after its steps, its output and its hooks. For a group with `each`, this is the end of each iteration.
 
-- The sessions of a scope are closed in the reverse order of their declarations. A session is therefore closed before the session that it works through.
+- The sessions of a scope are closed in the reverse order of their declarations. A session is therefore closed before the session that it works through. A session without a declaration counts as declared where section 1.2 says.
 - A session is closed after a failure and after a cancellation too, when the cleanup is over (execution.md, section 8).
 - A session that was never opened is not closed. Neither is a session whose connection was lost and not opened again.
 - A failure to close is reported as an event. It does not change the result of the run.
@@ -246,6 +250,8 @@ The read is part of the try and of its limit `connectTimeout`:
 | Gives no name: the machine has no `uname`, or `uname` ends with another exit code than 0 or prints nothing | Fails with `RCL5307`. The message says that the machine did not name its system |
 | Does not end within `connectTimeout`, or the connection is lost before it ends | Fails with `RCL5301`, as for a machine that does not answer, and is tried again (section 6.3) |
 
+**The name of the machine.** The events and the record of a run name the machine of an `ssh` session by its setting `host`, as the scenario gives it ([events.md](events.md), section 4). In a run case, the script names the machines (section 9).
+
 ## 4.3. sudo
 
 `sudo` is the machine of another session, used as another user.
@@ -263,6 +269,7 @@ The read is part of the try and of its limit `connectTimeout`:
 - When the session opens, the engine tests `sudo` once (section 6.3).
 - If `sudo` refuses, the operation fails with `RCL5305`.
 - The session has the profile of the session of `via` (section 1.3). `sudo` reads no system: its machine is that of `via`.
+- The events name its machine by its `user`, `@` and the name of the machine of the session that it works through: `root@web01` through an `ssh` session with the `host` `web01`, and `root@local` on the machine of the engine. So two sessions with different rights have different names.
 
 `sudo` can work through every session that implements `host`: through `ssh`, through `local`, and through another `sudo`.
 
@@ -374,6 +381,20 @@ Operations that wait for the same session share one opening. They do not each op
 A session is opened again after a loss because its type has the capability `reconnect` ([operations.md](operations.md), section 2.1). `ssh` and `sudo` have it. `local` loses no connection.
 
 These tries are separate from the tries of an operation. With `attempts: 2` in the policy of an operation, the machine is contacted up to six times before the operation fails.
+
+## 6.4. A stop while a session opens
+
+A deadline or a cancellation can end the opening of a session: a try to open it, the test of `sudo`, or a wait between two tries. The operation that needed the session then fails with `RCL5003` or `RCL5004` ([execution.md](execution.md), sections 3.5 and 8). The session stays closed.
+
+The outcome of the operation says whether the operation reached the machine:
+
+| Situation | `outcome` |
+|---|---|
+| The session could not be opened, and the operation was not sent | `notStarted` |
+| The operation may have been sent, with no confirmation | `unknown` |
+| The operation ran, and the connection was lost | `unknown` |
+
+A deadline or a cancellation during the opening, when the operation has certainly not been sent, gives `notStarted`, as every other failure of an opening does (section 6.1). The outcome is `notStarted` only when the operation has certainly not been sent: once it may have been sent, the outcome is `unknown`. This distinction is what makes automatic retries safe (execution.md, section 3.2). `notStarted` does not mean that opening the session had no side effects, such as a login that the machine records. It means that the operation was not sent.
 
 ---
 

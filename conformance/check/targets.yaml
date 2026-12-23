@@ -103,6 +103,27 @@ cases:
         exec ["systemctl", "restart", unit]
     error: {code: RCL2004, at: "5:5"}
 
+  # sudo without a declaration in a setting counts as declared just before
+  # the first session that names it (sessions.md, section 1.2)
+  - name: sudo without a declaration in via of a session
+    source: |
+      sessions:
+          app: sudo via: sudo, user: "app"
+
+      app.exec "id -un"
+    ok: true
+  - name: sudo without a declaration in via of a session of a group
+    source: |
+      group "As the app":
+          sessions:
+              app: sudo via: sudo, user: "app"
+
+          on: app
+
+          steps:
+              exec "id -un"
+    ok: true
+
   # on
   - name: a group on a session of its own
     source: |

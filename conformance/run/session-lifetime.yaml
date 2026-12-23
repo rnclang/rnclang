@@ -1,0 +1,311 @@
+# A session whose settings were never bound, a setting of a module that
+# fails, the owner and the place of sudo without a declaration, the names of
+# the events of a session, and a deadline or a cancellation while a session
+# opens (sessions.md, sections 1.2, 2.1, 2.2, 2.4 and 6.4; events.md,
+# section 4; rnclang/rnclang#269). A run case cannot show the machine names
+# of sessions.md, sections 4.2 and 4.3: the script names the machines.
+cases:
+  # The setting is outside its limits, so the group fails as a failure of its
+  # binding. Its hook still runs, on root, which has no settings: the
+  # operation fails before it starts, and nothing is opened.
+  - name: a hook on a session whose settings failed works on no machine
+    source: |
+      param wait: duration
+
+      group "Configure":
+          sessions:
+              root: sudo connectTimeout: wait
+
+          on: root
+
+          steps:
+              exec "app-config"
+
+          always:
+              exec "logger done"
+    args: {wait: {"$duration": "0s"}}
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "5:36"}
+    calls: []
+    events:
+      - {event: finished, operation: exec, at: "main.rcl:13:9", result: {status: failed, outcome: notStarted, error: {code: RCL5006}}}
+      - {event: finished, operation: group, at: "main.rcl:3:1", result: {status: failed, error: {code: RCL4005}}}
+
+  # The failure belongs to the binding of the invocation, as a failure of a
+  # default does: the module is not entered, allowFail does not cover it, and
+  # the hooks of the invocation run.
+  - name: a setting of a session at the top of a module fails the binding of the invocation
+    files:
+      main.rcl: |
+        import "./restart.rcl"
+
+        restart:
+            wait: 0s
+
+            policy.allowFail: true
+
+            always:
+                message "cleanup"
+
+        message "after"
+      restart.rcl: |
+        param wait: duration
+
+        sessions:
+            root: sudo connectTimeout: wait
+
+        root.exec ["systemctl", "restart", "app"]
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "4:32", file: "restart.rcl", frames: ["main.rcl:3:1"]}
+    calls:
+      - operation: message
+        args: {text: "cleanup"}
+
+  # sudo counts as declared just before app, so app is closed first.
+  - name: sudo in via counts as declared just before the session that names it
+    source: |
+      sessions:
+          app: sudo via: sudo, user: "app"
+
+      app.exec ["id", "-un"]
+      sudo.exec ["id", "-un"]
+    machines:
+      local-root: {type: "sudo", via: "local", settings: {user: "root"}}
+      local-root-app: {type: "sudo", via: "local-root", settings: {user: "app"}}
+    world:
+      - machine: local-root-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "app\n", stderr: ""}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "root\n", stderr: ""}
+    status: success
+    calls:
+      - open: local-root
+      - open: local-root-app
+      - machine: local-root-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+      - close: local-root-app
+      - close: local-root
+
+  # The sudo of on belongs to the steps of the scenario: it works through the
+  # machine of the program, and the step after the group uses it again.
+  - name: on sudo is the session of the sequence that holds the group
+    source: |
+      group "As root":
+          on: sudo
+
+          steps:
+              exec ["id", "-u"]
+
+      sudo.exec ["id", "-g"]
+      exec ["id", "-u"]
+    machines:
+      local-root: {type: "sudo", via: "local", settings: {user: "root"}}
+    world:
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-g"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "1000\n", stderr: ""}
+    status: success
+    calls:
+      - open: local-root
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-g"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - close: local-root
+
+  # app is closed when the group ends. The sudo that it works through belongs
+  # to the steps of the scenario and is closed when they end.
+  - name: sudo in the sessions block of a group outlives the group
+    source: |
+      group "As the app":
+          sessions:
+              app: sudo via: sudo, user: "app"
+
+          steps:
+              app.exec ["id", "-un"]
+
+      exec ["id", "-un"]
+    machines:
+      local-root: {type: "sudo", via: "local", settings: {user: "root"}}
+      local-root-app: {type: "sudo", via: "local-root", settings: {user: "app"}}
+    world:
+      - machine: local-root-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "app\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "deploy\n", stderr: ""}
+    status: success
+    calls:
+      - open: local-root
+      - open: local-root-app
+      - machine: local-root-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+      - close: local-root-app
+      - machine: local
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+      - close: local-root
+
+  # A declared session has the name of its declaration, and sudo without a
+  # declaration the name of its type. sudo counts as declared after admin, so
+  # it is closed first.
+  - name: the events of a session without a declaration name its type
+    source: |
+      sessions:
+          admin: sudo user: "app"
+
+      admin.exec ["id", "-un"]
+      sudo.exec ["id", "-u"]
+    machines:
+      local-app: {type: "sudo", via: "local", settings: {user: "app"}}
+      local-root: {type: "sudo", via: "local", settings: {user: "root"}}
+    world:
+      - machine: local-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+        result: {exitCode: 0, stdout: "app\n", stderr: ""}
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+    status: success
+    calls:
+      - open: local-app
+      - machine: local-app
+        operation: exec
+        args: {cmd: ["id", "-un"]}
+      - open: local-root
+      - machine: local-root
+        operation: exec
+        args: {cmd: ["id", "-u"]}
+      - close: local-root
+      - close: local-app
+    events:
+      - {event: opening, at: "main.rcl:4:1", session: admin, machine: local-app}
+      - {event: opening, at: "main.rcl:5:1", session: sudo, machine: local-root}
+      - {event: closed, session: sudo, machine: local-root}
+      - {event: closed, session: admin, machine: local-app}
+
+  # Both tries fail with RCL5301. The deadline passes at 2s, during the wait
+  # before the third try. The operation was never sent.
+  - name: a deadline while the session opens gives notStarted
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.exec ["migrate"] as m:
+          policy:
+              timeout: 2s
+              allowFail: true
+
+      outputs:
+          code: m.error.code if m.failed else ""
+          outcome: m.outcome
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}}
+    world: []
+    status: success
+    output: {code: "RCL5003", outcome: "notStarted"}
+    calls:
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+
+  # The cancellation at 2s ends the wait before the third try. The hook runs
+  # in the cleanup and sees the outcome. The session was never open, so it is
+  # not closed.
+  - name: a cancellation while the session opens gives notStarted
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.exec ["migrate"]:
+          always:
+              message result.outcome
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}}
+    world: []
+    cancelAt: {"$duration": "2s"}
+    status: failed
+    error: {code: RCL5004, at: "9:1"}
+    calls:
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - operation: message
+        args: {text: "notStarted"}
+
+  # The same scenario, with a session that opens: the process was sent and
+  # runs when the cancellation comes, so the outcome is unknown.
+  - name: a cancellation after the operation was sent gives unknown
+    source: |
+      secret key: string
+
+      sessions:
+          remote: ssh
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      remote.exec ["migrate"]:
+          always:
+              message result.outcome
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "10s"}
+    cancelAt: {"$duration": "3s"}
+    status: failed
+    error: {code: RCL5004, at: "9:1"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - operation: message
+        args: {text: "unknown"}
+      - close: web01
