@@ -283,7 +283,7 @@ cases:
         args: {path: "/etc/motd", content: "managed\n"}
         result: {changed: true}
     status: success
-    output: {web1: true}
+    output: {$map: {web1: true}}
     calls:
       - open: web1
       - machine: web1
