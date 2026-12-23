@@ -25,6 +25,66 @@ cases:
       braces: {host: "a", port: 80}
       lines: {host: "a", port: 80}
       equal: true
+  - name: forward between braces and in a block builds the same record
+    args: {source: {host: "a", port: 8080, owner: "ops"}, other: {host: "b", owner: "ops"}}
+    source: |
+      type Source:
+          host: string
+          port?: int
+          owner: string
+
+      type Server:
+          host: string
+          port: int = 80
+
+      param source: Source
+      param other: Source
+
+      values:
+          block: Server:
+              forward source only [host, port]
+          braces: Server {forward source only [host, port]}
+          lines: Server {
+              forward source only [
+                  host,
+                  port,
+              ]
+          }
+
+      output:
+          block: block
+          braces: braces
+          lines: lines
+          equal: block == braces and braces == lines
+          filtered: Server {forward source except [port, owner]}
+          first: Server {forward source, port: 443}
+          last: Server {port: 443, forward source}
+          defaults: Server {forward other}
+    output:
+      block: {host: "a", port: 8080}
+      braces: {host: "a", port: 8080}
+      lines: {host: "a", port: 8080}
+      equal: true
+      filtered: {host: "a", port: 80}
+      first: {host: "a", port: 443}
+      last: {host: "a", port: 443}
+      defaults: {host: "b", port: 80}
+  - name: the field forward and the directive forward between braces
+    source: |
+      type Rule:
+          port: int
+          forward: bool
+
+      values:
+          forward: true
+          base: Rule {port: 80, forward: false}
+
+      output: list[Rule] = [
+          Rule {port: 22, forward},
+          Rule {forward: forward, port: 443},
+          Rule {forward base},
+      ]
+    output: [{port: 22, forward: true}, {port: 443, forward: true}, {port: 80, forward: false}]
   - name: a typed record without fields takes the defaults
     source: |
       type Limits:

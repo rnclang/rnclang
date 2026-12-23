@@ -123,8 +123,9 @@ EQUIVALENT = {
     **dict.fromkeys(["ElseArm/2:required-to-opt", "ElseCase/2:required-to-opt"],
                     'only OUT follows the arm, and the scanner makes an NL between ":" at the end of a line '
                     "and an OUT"),
-    "Field/1.0:required-to-opt": ("a Field follows an IN or the end of a Field, an NL, an OUT or a BLOCK, and "
-                                  "the scanner makes no NL right after any of them"),
+    **dict.fromkeys(["Field/1.0:required-to-opt", "Forward/0:required-to-opt"],
+                    "a Field and a Forward follow an IN or the end of a line of the same block, an NL, an OUT "
+                    "or a BLOCK, and the scanner makes no NL right after any of them"),
     **dict.fromkeys(["UnitDirective/0.1:required-to-opt", "UnitDirective/1.1:required-to-opt",
                      "Build/1:required-to-opt", "NoLint/1:required-to-opt", "Tags/1:required-to-opt"],
                     'the scanner rejects "@" before a character that is no letter or "[" (rule 13), and the '

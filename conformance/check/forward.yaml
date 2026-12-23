@@ -1,4 +1,5 @@
-# Record sources and receivers (language.md, section 18.5).
+# Record sources and receivers (language.md, section 18.5): in a block, on
+# the line of an invocation and between the braces of a typed record.
 cases:
   - name: a map cannot receive a forward
     source: |
@@ -31,3 +32,164 @@ cases:
           t: Target:
               forward s only [a, x]
     error: {code: RCL2205, at: "8:28"}
+
+  # On the line of an invocation
+  - name: forward on the line of an invocation
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param release: string
+        param keep: int = 5
+        param servers: list[string]
+
+        deploy forward params
+        deploy "web01" forward params only [release]
+        deploy "web01" when keep > 1, forward args except [keep, servers]
+        deploy each: server in servers, host: server, forward params
+
+        match release:
+            "1.0": deploy "web01", forward params, keep: 1
+      deploy.rcl: |
+        primary param host: string = "localhost"
+        param release: string
+        param keep: int = 3
+
+        message "$host $release $keep"
+    ok: true
+  - name: forward on the line of a value that is no record
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param release: string
+
+        deploy "web01", forward release
+      deploy.rcl: |
+        primary param host: string
+        param release: string
+
+        message "$host $release"
+    error: {code: RCL2205, at: "5:25"}
+  - name: a name in only on the line that the source does not have
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param release: string
+
+        deploy "web01", forward params only [release, stage]
+      deploy.rcl: |
+        primary param host: string
+        param release: string
+        param stage: string = "production"
+
+        message "$host $release $stage"
+    error: {code: RCL2205, at: "5:47"}
+  - name: a name in only on the line that the module does not declare
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param release: string
+        param keep: int = 5
+
+        deploy "web01", forward params only [release, keep]
+      deploy.rcl: |
+        primary param host: string
+        param release: string
+
+        message "$host $release"
+    error: {code: RCL2202, at: "6:47"}
+  - name: a required parameter that forward on the line does not bind
+    files:
+      main.rcl: |
+        import "./deploy.rcl" as deploy
+
+        param release: string
+
+        deploy forward params
+      deploy.rcl: |
+        primary param host: string
+        param release: string
+
+        message "$host $release"
+    error: {code: RCL2203, at: "5:1"}
+
+  # Between the braces of a typed record
+  - name: forward between typed braces
+    source: |
+      type Source:
+          host: string
+          port?: int
+          owner: string
+
+      type Server:
+          host: string
+          port: int = 80
+
+      param source: Source
+
+      output:
+          - Server {forward source}
+          - Server {forward source only [host], port: 443}
+          - Server {port: 443, forward source except [owner, port]}
+          - Server {
+              forward source
+              port: 443
+          }
+    ok: true
+  - name: a map type before braces cannot receive a forward
+    source: |
+      type Ports:
+          http: int
+
+      param ports: Ports
+
+      output: map[int] {forward ports}
+    error: {code: RCL2301, at: "6:9"}
+  - name: an optional record between typed braces must be present
+    source: |
+      type Server:
+          port: int
+
+      type Input:
+          server?: Server
+
+      param config: Input
+
+      output: Server {forward config.server}
+    error: {code: RCL2303, at: "9:25"}
+  - name: a name in except between typed braces that the source does not have
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      param base: Server
+
+      output: Server {forward base except [port, owner]}
+    error: {code: RCL2205, at: "7:44"}
+  - name: a name in only between typed braces that the type does not have
+    source: |
+      type Source:
+          host: string
+          owner: string
+
+      type Server:
+          host: string
+
+      param source: Source
+
+      output: Server {forward source only [host, owner]}
+    error: {code: RCL2202, at: "10:44"}
+  - name: a required field that forward between typed braces does not give
+    source: |
+      type Server:
+          host: string
+          port: int = 80
+
+      param base: Server
+
+      output: Server {forward base except [host], port: 443}
+    error: {code: RCL2203, at: "7:9"}

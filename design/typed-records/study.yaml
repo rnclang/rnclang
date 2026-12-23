@@ -12,7 +12,8 @@ baselines:
 
 # Sources with the number of readings that the grammar gives them: "readings"
 # by the grammar after issue 282, the candidate typed-forms, and "before" by the
-# pinned grammar where the two differ.
+# pinned grammar where the two differ. Issue 332 changed the grammar again: it
+# gave typed-record-forward its reading and added the last group.
 facts:
   # The forms of issue 282.
   - id: name-of-a-value
@@ -260,7 +261,8 @@ facts:
   - id: typed-record-forward
     root: Expr
     source: 'Server {forward base}'
-    readings: 0
+    before: 0
+    readings: 1
   # Braces on several lines: a line break ends a field (rule 5 of the scanner).
   - id: braces-one-line-without-comma
     root: Expr
@@ -1279,6 +1281,182 @@ facts:
     source: |
       deploy new when {a: 1}
     readings: 1
+  # The forms of forward of issue 332, on the line of an invocation and between
+  # the braces of a typed record. The candidates below do not have them.
+  - id: line-forward
+    source: |
+      deploy forward params
+    before: 0
+    readings: 1
+  - id: line-forward-only
+    source: |
+      deploy forward params only [release, environment]
+    before: 0
+    readings: 1
+  - id: line-forward-except-of-a-dotted-source
+    source: |
+      deploy forward configuration.database except [timeout]
+    before: 0
+    readings: 1
+  - id: line-forward-between-arguments
+    source: |
+      deploy "web01", forward params except [timeout], host: server
+    before: 0
+    readings: 1
+  - id: line-forward-without-commas
+    source: |
+      deploy "web01" forward params host: server
+    before: 0
+    readings: 1
+  - id: line-forward-after-an-argument
+    source: |
+      deploy host: server, forward params
+    before: 0
+    readings: 1
+  - id: line-forward-after-a-guard
+    source: |
+      deploy "web01" as d when ready, forward params
+    before: 0
+    readings: 1
+  - id: line-forward-before-a-guard-property
+    source: |
+      deploy forward params, when: ready
+    before: 0
+    readings: 1
+  - id: line-forward-before-a-header-guard
+    source: |
+      deploy forward params when ready
+    readings: 0
+  - id: line-forward-after-each
+    source: |
+      deploy each: s in servers forward params
+    before: 0
+    readings: 1
+  - id: line-forward-in-a-case
+    source: |
+      match x:
+          1: deploy forward params
+    before: 0
+    readings: 1
+  - id: line-forward-then-braces
+    source: |
+      deploy forward x.y {a: 1}
+    readings: 0
+  - id: typed-record-forward-and-a-field
+    source: |
+      values:
+          web: Server {forward source only [host, port], port: 443}
+    before: 0
+    readings: 1
+  - id: typed-record-forward-on-several-lines
+    source: |
+      values:
+          web: Server {
+              forward source only [host, port]
+              port: 443
+          }
+    before: 0
+    readings: 1
+  - id: typed-record-forward-last
+    source: |
+      values:
+          web: Server {port: 443, forward source}
+    before: 0
+    readings: 1
+  - id: typed-record-forward-and-shorthand
+    source: |
+      output: Server {forward x, y}
+    before: 0
+    readings: 1
+  # forward without a name after it is a name.
+  - id: primary-argument-named-forward
+    source: |
+      deploy forward
+    readings: 1
+  - id: primary-argument-named-forward-and-an-argument
+    source: |
+      deploy forward, host: server
+    readings: 1
+  - id: argument-named-forward
+    source: |
+      deploy forward: params
+    readings: 1
+  - id: primary-argument-named-forward-and-a-guard
+    source: |
+      deploy forward when only [a]
+    readings: 1
+  - id: primary-argument-named-forward-and-an-alias
+    source: |
+      deploy forward as only
+    readings: 1
+  - id: line-forward-then-the-argument-only
+    source: |
+      deploy forward params only: [a]
+    before: 0
+    readings: 1
+  - id: line-forward-of-the-source-only
+    source: |
+      deploy forward only
+    before: 0
+    readings: 1
+  - id: operand-named-forward
+    source: |
+      deploy forward in xs
+    readings: 1
+  - id: type-named-forward
+    source: |
+      deploy forward {a: 1}
+    before: 0
+    readings: 1
+  - id: call-of-forward
+    source: |
+      deploy forward (x)
+    readings: 1
+  - id: step-named-forward
+    source: |
+      forward params
+    readings: 1
+  - id: shorthand-named-forward
+    source: |
+      output: {forward}
+    readings: 1
+  - id: field-named-forward
+    source: |
+      output: {forward: 1}
+    readings: 1
+  # The places without a forward, and a word of VarWord as its source.
+  - id: record-literal-forward
+    source: |
+      output: {forward x}
+    readings: 0
+  - id: list-forward
+    source: |
+      output: [forward x]
+    readings: 0
+  - id: call-forward
+    source: |
+      output: f(forward x)
+    readings: 0
+  - id: defaults-forward
+    source: |
+      defaults for deploy: forward params
+    readings: 0
+  - id: values-forward
+    source: |
+      values: a: 1, forward x
+    readings: 0
+  - id: typed-block-forward-of-when
+    source: |
+      values:
+          web: Server:
+              forward when
+    readings: 0
+  - id: block-of-fields-forward
+    source: |
+      values:
+          web:
+              forward source
+    readings: 0
 
 # Changes of spec/grammar.ebnf, each a list of replacements.
 candidates:

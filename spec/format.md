@@ -57,7 +57,7 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 
 # 6. Brackets on several lines
 
-A list in square brackets, the fields of braces, the arguments of a call in parentheses and the arguments of a directive take one of two forms. The source decides which. Here and in section 9, braces are of every kind: for a record and for a map, with a type before them and without one.
+A list in square brackets, the fields of braces, the arguments of a call in parentheses and the arguments of a directive take one of two forms. The source decides which. Here and in section 9, braces are of every kind: for a record and for a map, with a type before them and without one. A `forward` between the braces of a typed record counts as a field ([language.md](language.md), section 18.5).
 
 Braces without a field and without a comment are written `{}`, for every layout of the source and on a line of every length. The rules below are for the others.
 
@@ -118,13 +118,13 @@ Keep the title of a group where the author wrote it: in the head, as `@[title]` 
 
 Keep an invocation on one line when its properties are on the line of the head in the source and all of these conditions hold.
 
-- It has at most three properties. Count each written dotted key separately. A `title` property and an untyped `output` count. A header guard and the prefix properties do not.
-- Each property can stand on that line. A typed `output` needs a block.
+- It has at most three properties. Count each written dotted key separately. A `title` property, an untyped `output` and a `forward` count. A header guard and the prefix properties do not.
+- Each property can stand on that line. A typed `output` needs a block, and so does a `forward` whose filter is a list over several lines (section 6).
 - The line is at most 100 columns long.
 
-Otherwise print a block with one property on each line. Keep the order of the properties, which determines the order in which the arguments are evaluated. The following two sources are both canonical.
+Otherwise print a block with one property on each line. Keep the order of the properties, which determines the order in which the arguments are evaluated. A `forward` becomes a line of the block at its place in this order. The following two sources are both canonical.
 
-In a compact invocation, print one space after a bare operation name before its first property. Print comma-space before the first property after a primary argument, alias or header guard, and between properties. Remove an optional comma written immediately after a bare operation name. Never print a trailing comma. Apply the line-length and property-count rules to this canonical spacing, and keep an explicit block expanded.
+In a compact invocation, print one space after a bare operation name before its first property. Print comma-space before the first property after a primary argument, alias or header guard, and between properties. Remove an optional comma written immediately after a bare operation name. A `forward` is separated as a property, and one space stands between its words, as in a block: `deploy "web01", forward params only [release], host: server`. Never print a trailing comma. Apply the line-length and property-count rules to this canonical spacing, and keep an explicit block expanded.
 
 ```rcl
 exec "git status", readOnly: true
@@ -250,7 +250,7 @@ values:
 ```
 
 - The rule holds for braces with a field that section 6 writes over several lines: a line break follows the opening brace in the source, the braces hold a comment, or their line would be longer than 100 columns.
-- Braces after a type become the typed block of that type: the type and a colon stay on the line of the key. Braces without a type become a block of fields: nothing follows the colon of the key on its line. The fields stand below the key as section 3 indents a block of fields: four spaces more than the line of the key, or than the key itself on the line of a dash. The braces and the commas go. The rules of section 9.3 for a block hold for the new block, so one shorthand field gets its value.
+- Braces after a type become the typed block of that type: the type and a colon stay on the line of the key. Braces without a type become a block of fields: nothing follows the colon of the key on its line. The fields stand below the key as section 3 indents a block of fields: four spaces more than the line of the key, or than the key itself on the line of a dash. The braces and the commas go. A `forward` between the braces becomes a line of the block and does not change. The rules of section 9.3 for a block hold for the new block, so one shorthand field without a `forward` gets its value.
 - A block can stand where the braces are the whole value after the colon of a key in a block, after `output:`, or after the `=` of a typed output: the places where the grammar has `Value`, also after a prefix property and after the patterns of a `match` value. A key that takes an expression only, such as `title`, `when`, `key` and `sensitive`, keeps the braces. `policy`, `args`, `using` and `outputs` take a block of fields and never have braces.
 - Everywhere else the braces stay, in the form of section 6: after a list dash; inside a line of properties, of fields, of bindings and of entries; inside another expression; as the primary argument; and as a default of a parameter or of a field.
 - After a list dash the braces stay with a type and without one. No typed block stands there, because `- Server:` is a field. A block of fields could stand in the place of braces without a type, but the first key of an element never moves to the line of its dash: one rule holds for all braces, and a key behind a dash can look like a type ([language.md](language.md), section 11.3).

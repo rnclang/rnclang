@@ -242,7 +242,7 @@ values:
 A typed record literal and a typed map literal:
 
 - Each is a type and braces, with the rules of section 11.2 for what stands between them. On one line a comma separates two fields. Over several lines a line break does, and the canonical text has no comma there ([format.md](format.md), section 6).
-- After a record type the braces hold the fields of a record. `Limits {}` has no fields.
+- After a record type the braces hold the fields of a record, and a `forward` can stand among them: `Server {forward source, port: 443}` (section 18.5). `Limits {}` has no fields.
 - After `map[E]` the braces hold the entries of a map. The keys are the keys of a map (section 11.2), and every value has the expected type `E`. `map[E] {}` is the empty map.
 - A type that is neither a record type nor a map type, also a list type and a nullable type such as `Server?` or `map[int]?`, is the error `RCL2301`, at the type.
 - The literal is a value of its type in every place, also where another type is expected. A literal that does not fit its place is the error `RCL2301`, at the type.
@@ -265,7 +265,7 @@ A typed record literal and a typed block of a record type build the same value:
 - A key that occurs twice is the error `RCL2204`, at the second key.
 - The value of a field has the type of the field as its expected type (section 4.11).
 - A field that is not given takes its default. Without a default, an optional field stays missing, and a required field is the error `RCL2203`, at the type, in both forms.
-- `forward` gives the fields that the block does not give and that its source has (section 18.7).
+- `forward` gives the fields that have no key in the block or between the braces and that its source has (section 18.7).
 
 The defaults of the fields are applied when the value is built.
 
@@ -1852,7 +1852,7 @@ output: {name, port, tls: port == 443}
 
 - A shorthand field `name` means `name: name` at the position of that name. Apply the same name resolution, field order, duplicate, optional, null, default and unknown-field rules. For example, an unbound name is `RCL2001` at the name. A field in quotes always needs a value.
 - Shorthand is available in an indented record block, including a typed block of a record type, and between braces, also after a type. A line of fields has no shorthand. An unbraced name on the same line as the head is still an ordinary value. Thus `output: name` returns the value, and `output: {name}` returns a record. The same distinction applies after a list dash.
-- Braces can stand anywhere an expression can stand. On one line a comma separates two fields, and a final comma is optional. Over several lines a line break separates them (see below). Each explicit value is an expression. The keys follow the rules above for the keys of a map or of a record, by what the braces are. Only a block admits a dotted key or a `forward` directive.
+- Braces can stand anywhere an expression can stand. On one line a comma separates two fields, and a final comma is optional. Over several lines a line break separates them (see below). Each explicit value is an expression. The keys follow the rules above for the keys of a map or of a record, by what the braces are. Only a block admits a dotted key. A `forward` stands between braces after a type (section 18.5). Braces without a type take none, as a block of fields without a type takes none: `{forward base}` is the error `RCL1101`, at `base`.
 - The expected type decides what the braces are, by the table above, as it does for a block. Braces after a type are a typed record literal or a typed map literal, which has its type with every expected type (section 4.4).
 - A map has no shorthand. A shorthand field in a map, in a block or between braces, gives `RCL2301` at its name. Shorthand never declares a binding in `values`, an operation property or a field of a type.
 
@@ -1901,7 +1901,8 @@ Between braces a line break ends a field, as a comma does (section 33.14, rule 5
 - A line that starts with an operator does not go on with the line before it. It is the error `RCL1101`: at the operator, or at the end of the line before it where the expression there is not complete, as before `else`. A stage of a pipeline does not start a line between braces either: rule 11 of section 33.14 joins such a line only outside brackets. Write the operator at the end of the line, or parentheses around the expression.
 - A line break after the opening brace and after a comma separates nothing, and a line break before the closing brace ends the last field. So the fields can also end with commas, and a source with commas and line breaks stays valid. The canonical text over several lines has no commas ([format.md](format.md), section 6).
 - A comment and an empty line between two fields separate nothing more.
-- Only expressions stand between braces. A block of elements with dashes, a block of fields below a key and a block literal are the error `RCL1101` there. A record or a map with such a value is written as a block, or as a typed block (section 4.4).
+- A `forward` between the braces of a typed record ends as a field does. Its source stands on the line of the word: `forward` alone on a line is the shorthand field `forward`.
+- The value of a field between braces is an expression. A block of elements with dashes, a block of fields below a key and a block literal are the error `RCL1101` there. A record or a map with such a value is written as a block, or as a typed block (section 4.4).
 - On one line two fields need their comma: `{name: "a" port: 80}` is the error `RCL1101`, at the second key.
 - Square brackets and parentheses keep their commas. A line break separates nothing there, because an element can start with `-`, `(` or `[`, which would also go on with the element before it.
 
@@ -2944,7 +2945,7 @@ The error of a run names the file and the position where the failure happened. I
 | `notify` | Notifies handlers of the caller (section 27.1) |
 | `on failure`, `always` | The hooks of the invocation (chapter 27) |
 | `output`, `outputs` | Evaluated after the module succeeded. `result` is the result of the invocation, and `result.output` is the output of the module. They replace the output of the result |
-| Arguments, `args`, `forward` | Bound by the rules of sections 12.9 and 18.7 |
+| Arguments, `args`, `forward` | Bound by the rules of sections 12.9 and 18.7. `forward` stands in the block or on the line of the invocation (section 18.5) |
 
 A module invocation is a frame of its own in the events of a run. It has a start and an end, and the frames of its steps lie inside it.
 
@@ -3008,7 +3009,7 @@ exec "useradd --system app":
     when: account.exitCode == 1
 ```
 
-A guard can also stand at the end of the invocation header: before the colon of a block, or before the first property on the line.
+A guard can also stand at the end of the invocation header: before the colon of a block, or before the first property or `forward` on the line.
 
 ```rcl
 message "Ready" when enabled
@@ -3019,7 +3020,7 @@ exec "make install" as install when build.succeeded:
 
 - The header form `when condition` means the property `when: condition`. Both require a Boolean (`RCL2301` at a condition of the wrong type). A second guard in any form, also a prefix property `@[when]` (section 39.12), is `RCL1201` at the second `when`. A prefix property stands before the header, so with `@[when]` the header guard is the second.
 - Every invocation admits the header form, including a qualified operation, a user operation and a single invocation on a case line. It has the same scope as the property. A guard can use the variable of `each` even though the header comes first in the text. Its true branch narrows the arguments in either form (section 8.7).
-- The primary argument and the condition are each a complete expression. For example, in `message a if p else b when q if r else s`, the argument is `a if p else b` and the guard is `q if r else s`. The guard ends before the colon of a block, before the first property on the line, with or without a comma before it (section 39.3), or at the end of the logical line. In `deploy when enabled host: server` the guard is `enabled`, and `host` is an argument. A second header guard starts a new binding, never part of the first condition.
+- The primary argument and the condition are each a complete expression. For example, in `message a if p else b when q if r else s`, the argument is `a if p else b` and the guard is `q if r else s`. The guard ends before the colon of a block, before the first property or `forward` on the line, with or without a comma before it (section 39.3), or at the end of the logical line. In `deploy when enabled host: server` the guard is `enabled`, and `host` is an argument. A second header guard starts a new binding, never part of the first condition.
 - `when` is a reserved word (section 3.3): no value has this name, and after the head of an invocation it always starts the guard. In `message when (ready)` and `exec when -1 < level, cmd: ["check"]` the guard is the expression after the word. With no primary argument and no alias, the guard starts immediately after the head.
 
 The guard `when` is evaluated first, before the title, the policies and the arguments. If it is false:
@@ -3812,7 +3813,19 @@ Section 18.7 checks the names of both lists.
 
 ## 18.5. Forwarding a record
 
-`forward` takes fields from another record: in a typed block for the fields of its record type, and in a module invocation for the parameters of the module. The source is a name or a sequence of names separated by dots. The directive is a line of the typed block or of the block of the invocation. It has no short form on the line of the head (section 39.3) and does not stand between braces. In a typed block the receiver is the record type of the block (section 4.4). A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
+`forward` takes fields from another record: in a typed record for the fields of its type (section 4.4), and in a module invocation for the parameters of the module. The directive has the same words in each of its places:
+
+| Place | Example |
+|---|---|
+| A line of a typed block | `forward source only [host, port]` |
+| An entry between the braces of a typed record literal | `Server {forward source only [host, port], port: 443}` |
+| A line of the block of an invocation | `forward params` |
+| A part of the line of an invocation (section 39.3), also of a case on one line (section 39.9) | `deploy "web01", forward params except [timeout], host: server` |
+
+- It stands nowhere else: not between braces without a type, in a block of fields without a type, in `defaults`, in `values`, in a list or in a call. There it is the error `RCL1101`, at the source.
+- The source is a name or a sequence of names separated by dots. Its first name is no word of `VarWord` (section 33.12). With such a word as a source, `deploy forward when only [a]` would have two readings: the argument `forward` with the guard `only[a]`, or the source `when`.
+- The directive is the word `forward` and a name after it. In every other use `forward` is an ordinary name: `deploy forward` has the primary argument `forward`, `deploy forward: x` and `{forward: 1}` name an argument and a field, `{forward}` is a shorthand field, and `deploy forward {a: 1}` has a typed record of a type `forward` (appendix A.22).
+- In a typed record the receiver is the type of the block or the type before the braces. A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
 
 ```rcl
 type Input:
@@ -3836,7 +3849,7 @@ values:
 output: [web, admin]
 ```
 
-With only `host` and `owner` in the input, `web.port` is 80. The explicit binding gives `admin.port` the value 443 for any input.
+With only `host` and `owner` in the input, `web.port` is 80. The explicit binding gives `admin.port` the value 443 for any input. `Server {forward source except [owner], port: 443}` builds the same value as the block of `admin`.
 
 In a module invocation the source is often a field of a record:
 
@@ -3851,6 +3864,8 @@ param configuration: Settings
 database:
     forward configuration.database
 ```
+
+On one line the invocation is `database forward configuration.database`.
 
 The source must be a present record of a known type. Another type, including `any`, is the error `RCL2205` at the source. A record that can be missing or null gives `RCL2303` or `RCL2304` there (section 4.10).
 
@@ -3888,7 +3903,7 @@ param event: string
 
 ## 18.7. Binding precedence
 
-The order of the directive and the explicit fields or arguments has no effect on selection. A second `forward` is the error `RCL1201`, at the second directive.
+The order of the directive and the explicit fields or arguments has no effect on selection. A second `forward` in one typed record or in one invocation is the error `RCL1201`, at the second directive.
 
 The source of a `forward` has one of these types.
 
@@ -4987,7 +5002,7 @@ Some identifiers have a meaning of their own in some places. `ROOT`, `VAR`, `TID
 | Class | Place | Excludes |
 |---|---|---|
 | `ROOT` | The first word of the head of an invocation | The words of `VarWord` and `RootWord` |
-| `VAR` | The first word of a name in an expression | The words of `VarWord` |
+| `VAR` | The first word of a name in an expression, and of the source of a `forward` (section 18.5) | The words of `VarWord` |
 | `TID` | A type | The words of `VarWord` |
 | `ArgKey` | The name of an argument in the block or on the line of an invocation, in a prefix property (section 39.12), and in `defaults` | The words of `PropertyWord` |
 
@@ -5034,7 +5049,7 @@ The scanner:
 11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). A `BLOCK` is never continued. Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
 12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
 13. Rejects a character that starts no token: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character. So is `$` outside a string, a block literal and a comment. `@` starts a token only when a letter, `_` or `[` follows it directly: the name of a directive (chapter 40) or the bracket of a prefix property (section 39.12). Another `@`, such as `@` before a space, starts no token.
-14. Requires at least one source space before every inline invocation property whose preceding separator is not a comma, including the first property. This is checked after a unique grammar reading because token kinds alone admit glued properties. Report `RCL1101` at the property key. A line break in a continued expression also separates the tokens.
+14. Requires at least one source space before every inline property and every inline `forward` of an invocation whose preceding separator is not a comma, including the first one. This is checked after a unique grammar reading because token kinds alone admit glued properties. Report `RCL1101` at the property key, or at the word `forward`. A line break in a continued expression also separates the tokens.
 15. Requires the parts of a `Symbol` in the arguments of a directive to touch: no space and no line break stands before or after a hyphen (section 40.1). This is checked after a unique grammar reading, as rule 14 is. Report `RCL1101` at the first token after such a space: `foo - bar` at the hyphen, `foo- bar` at `bar`.
 
 The scanner emits `IN` for a deeper indentation between logical lines and the matching `OUT` on dedent. The grammar decides whether the `IN` is legal at that point. Rule 12 creates the field-block reading of a list element without requiring the first field to start on a later physical line. Rules 5, 10 and 11 keep bracket continuations, block-literal text and continued pipelines out of this indentation comparison.
@@ -5062,7 +5077,7 @@ The syntax stage checks these constraints after the grammar.
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
 | Field of a record type | `?` and a default exclude each other | `RCL1203`, at the name of the field |
 | Call | Positional arguments come before named arguments | `RCL1203`, at the first positional argument after a named one |
-| Typed block, invocation | At most one `forward` | `RCL1201`, at the second |
+| Typed block, braces after a type, invocation | At most one `forward`, in the block, between the braces or on the line (section 18.5) | `RCL1201`, at the second |
 | `collect` | Exactly one `each` and one `item`; at most one `when` and one `key` | `RCL1202`, at the word `collect`, for a part that is missing; `RCL1201`, at the second, for a part that occurs twice |
 | Template | Exactly one body: `text`, `data` or `source` | `RCL1202`, at the name of the template, if it has none; `RCL1203`, at the name of the template, if it has more |
 | Section | Exactly one `text`; at most one `each`, `when` and `separator` | `RCL1202`, at the name of the section, if `text` is missing; `RCL1201`, at the second, for a part that occurs twice |
@@ -5127,7 +5142,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 
 - After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
 - A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive`, `output` without a type, or a dotted key (section 39.4). The value of a property is an expression: `exec "nproc" as cpus, output: result.text`.
-- `forward` is written only in a block (section 18.5), so it has one form. On the line, `forward` is the name of an argument and needs a colon: in `deploy, forward params` the error is `RCL1101`, at `params`.
+- `forward` stands on the line among the properties, with the words of its line in a block and without a colon (section 18.5): `deploy "web01", forward params except [timeout], host: server`. A comma before it is optional, as before a property. A guard of the header stands before it, `deploy when ready, forward params`, or the guard is the property, `deploy forward params, when: ready`. `deploy forward params when ready` is the error `RCL1101`, at `ready`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - A block of fields cannot stand on the line, and neither can a block literal. An argument that is a map or a record is written with braces there, `env: {MODE: "test"}`, or with a dotted key, `env.MODE: "test"`. A property whose value is a block and no expression, such as `policy`, takes a dotted key: `policy.allowFail: true`. Otherwise the invocation is written as a block.
 - A block of fields takes the same form on the line of its name: `values: a: 1, b: 2`, `env: "A": "1", "B": "2"` in the block of an invocation (section 11.2), and `policy: attempts: 3, delay: 5s`. A block of fields on a line cannot hold another one, also not through a dotted key: `RCL1101`.
@@ -5135,7 +5150,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 
 In `values: greeting: "Hello"` and `env: "A": "1", "B": "2"`, the colon before each value separates a key from that value. These compact logical lines do not open an indented continuation. The optional-comma rule does not apply to them. Section 3.2 uses the grammar's `NL IN` to decide whether a later line can be deeper.
 
-Canonical form: one property on each line, in the order of the source.
+Canonical form: one property on each line, and `forward` on a line of its own, in the order of the source.
 
 Formatter: [format.md](format.md), sections 9.2 and 9.3.
 
@@ -5290,7 +5305,7 @@ match family:
     "redhat": message "Red Hat"
 ```
 
-- A case of a `match` step whose body is one invocation can stand on the line of its patterns. The invocation can have properties on its line (section 39.3), and nothing below it: a line indented further after it is the error `RCL1002`.
+- A case of a `match` step whose body is one invocation can stand on the line of its patterns. The invocation can have properties and a `forward` on its line (section 39.3), and nothing below it: a line indented further after it is the error `RCL1002`.
 - The case holds an invocation only. A `values` block, a `match` step or a group on the line of the patterns is the error `RCL1101`, at its first token. `else` keeps its block.
 - A directive or a prefix property on the line of the patterns is the error `RCL1101`, at its `@`. A case whose invocation has one is written as a block (S13).
 
@@ -5872,7 +5887,7 @@ param labels: map[string]
 message "$key = $value", each: key, value in labels, when: key != "internal"
 ```
 
-On the line of the head, a comma can separate properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property. A property always has a colon after its key, and the names of `each` never have one. Without the separating comma, at least one source space precedes the next property.
+On the line of the head, a comma can separate properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property, and one that `forward` and a name follow starts the directive (A.22). A property always has a colon after its key, and the names of `each` never have one. Without the separating comma, at least one source space precedes the next property.
 
 ## A.15. A typed list element against a field after a dash
 
@@ -5959,3 +5974,19 @@ values:
 ```
 
 Inside parentheses and square brackets a line break means nothing. If that held between braces too, with a comma that could be left out, the lines `ports:`, `- 80` and `- 443` between braces would be the one field `ports: -80 - 443`: one reading, and a wrong one. So between braces a line break ends a field (section 33.14, rule 5): the scanner reads it as the comma of the grammar, a value starts on the line of its key, and a line that starts with an operator is an error. The grammar itself keeps its required comma, so fields on one line without a comma are an error too. A list in square brackets keeps its commas, because `[a` and `-b]` on two lines could be two elements or a subtraction.
+
+## A.22. A forward against an argument, a guard and a shorthand field
+
+```rcl
+deploy forward
+deploy forward params, when: ready
+deploy forward when only [a]
+
+values:
+    web: Server {forward, port: 443}
+    admin: Server {forward source, port: 443}
+```
+
+`forward` is an identifier that no class excludes, and the token after it decides. Two names next to each other are no expression and no field, so a name after `forward` makes the directive (section 18.5), as in the second invocation and in `admin`. Without a name after it, `forward` is a name itself: the primary argument of the first invocation, and a shorthand field of `web`. A colon after it makes it the name of an argument or of a field, a brace makes it a type, and a parenthesis a function. After the source, `only` and `except` start a filter when a bracket follows, and an argument when a colon follows: `deploy forward params only: [a]`.
+
+The source is a `VAR`, which excludes the words of `VarWord`. Without this restriction the third invocation would have two readings: the argument `forward` with the guard `only[a]`, or the source `when` with the filter `only [a]`. It is the argument with the guard. The word `forward` itself does not have to join `VarWord` (A.3), because a source follows it and no expression: no brace and no parenthesis goes on after the source, so `deploy forward x.y {a: 1}` is the error `RCL1101`, at the brace.

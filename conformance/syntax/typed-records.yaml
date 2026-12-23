@@ -703,6 +703,34 @@ cases:
           web: Server:
               forward base only [host]
               labels.region: "eu"
+  - name: forward between typed braces
+    source: |
+      values:
+          web: Server {forward base}
+          db: Server {forward base only [host, port], tls: true}
+          admin: m.Server {tls: true, forward configuration.base except [host,],}
+          plain: Server {forward base, host}
+          servers: [Server {forward s} for s in sources]
+    formatted: |
+      values:
+          web: Server {forward base}
+          db: Server {forward base only [host, port], tls: true}
+          admin: m.Server {tls: true, forward configuration.base except [host]}
+          plain: Server {forward base, host}
+          servers: [Server {forward s} for s in sources]
+  - name: forward alone on a line between typed braces is a field
+    source: |
+      output:
+          - Server {
+              forward
+              base
+          }
+    formatted: |
+      output:
+          - Server {
+              forward
+              base
+          }
 
   # Reserved words and guards
   - name: a guard directly after the head
@@ -917,10 +945,25 @@ cases:
     source: |
       output: f(x) {host: "a"}
     error: {code: RCL1101, at: "1:14"}
-  - name: no forward between braces
+  - name: no forward between braces without a type
     source: |
-      output: Server {forward base}
-    error: {code: RCL1101, at: "1:25"}
+      output: {forward base}
+    error: {code: RCL1101, at: "1:18"}
+  - name: a forward and a field on one line need a comma
+    source: |
+      output: Server {forward base port: 80}
+    error: {code: RCL1101, at: "1:30"}
+  - name: a filter does not start a line between typed braces
+    source: |
+      output: Server {
+          forward base
+          only [host]
+      }
+    error: {code: RCL1101, at: "3:10"}
+  - name: a second forward between typed braces
+    source: |
+      output: Server {forward base, port: 80, forward extra}
+    error: {code: RCL1201, at: "1:41"}
   - name: the word new starts no typed record
     source: |
       values:
