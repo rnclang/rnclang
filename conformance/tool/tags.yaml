@@ -247,21 +247,19 @@ cases:
       param config: string = "x"
 
       @tags(config)
-      file "/etc/app.conf" as conf:
-          content: config
+      exec ["echo", config] as conf
 
       @tags(restart)
       message "restart" when conf.changed == true
     argv: ["--tags=restart"]
     status: 2
-    error: {code: RCL2012, at: "8:24", leftOut: "4:1"}
+    error: {code: RCL2012, at: "7:24", leftOut: "4:1"}
   - name: the same steps with both tags
     source: |
       param config: string = "x"
 
       @tags(config)
-      file "/etc/app.conf" as conf:
-          content: config
+      exec ["echo", config] as conf
 
       @tags(restart)
       message "restart" when conf.changed == true
@@ -377,7 +375,7 @@ cases:
               exec.read "app dump" as dump
 
               @tags(version)
-              exec.read "app version" as version
+              exec.read "uname -r" as version
           output: dump.text
 
       @tags(version)
@@ -395,7 +393,7 @@ cases:
               exec.read "app dump" as dump
 
               @tags(version)
-              exec.read "app version" as version
+              exec.read "uname -r" as version
           output: dump.text
 
       @tags(version)
