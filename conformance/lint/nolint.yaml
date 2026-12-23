@@ -495,4 +495,26 @@ cases:
     rules:
       misleading-type-reference: {}
     error: {code: RCL2010, at: "2:40"}
+  - name: a directive before a record type
+    source: |
+      @nolint(camel-case): "The names come from the API"
+      type api_answer:
+          name: string
 
+      @nolint(camel-case): "The names come from the API"
+      type Server:
+          host: string
+
+      type api_error:
+          code: int
+
+      param answer: api_answer
+      param failure: api_error
+      param server: Server
+
+      message "$(answer.name) $(failure.code) $(server.host)"
+    rules:
+      camel-case: {}
+    advice:
+      - {rule: unused-nolint, at: "5:9"}
+      - {rule: camel-case, at: "9:6"}

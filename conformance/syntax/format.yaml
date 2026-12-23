@@ -405,6 +405,43 @@ cases:
               80,
               443,
           ]
+  - name: a comment between two columns goes to the outer block
+    source: |
+      exec "b":
+          title: "x"
+        # between
+      exec "c"
+    formatted: |
+      exec "b":
+          title: "x"
+      # between
+      exec "c"
+  - name: a comment between two columns in a group goes to the block of the steps
+    source: |
+      group "g":
+          steps:
+              exec "b":
+                  title: "x"
+                # ten
+              # eight
+              exec "c"
+    formatted: |
+      group "g":
+          steps:
+              exec "b":
+                  title: "x"
+              # ten
+              # eight
+              exec "c"
+  - name: a comment between two columns at the end of the file
+    source: |
+      exec "b":
+          title: "x"
+        # end
+    formatted: |
+      exec "b":
+          title: "x"
+      # end
   - name: comments in brackets
     source: |
       exec [
@@ -1128,6 +1165,64 @@ cases:
               limits: {max: 1}
               description: "The first web server"
           }
+  - name: a comment after the dash of an element keeps its place
+    source: |
+      values:
+          mounts:
+              -    # The data of the service.
+                  path: "/data"
+                  mode: "ro"
+              -
+                  # The logs.
+                  path: "/logs"
+              - path: "/tmp"    # Not kept.
+
+      output: mounts
+    formatted: |
+      values:
+          mounts:
+              -    # The data of the service.
+                  path: "/data"
+                  mode: "ro"
+              -
+                  # The logs.
+                  path: "/logs"
+              - path: "/tmp"    # Not kept.
+
+      output: mounts
+  - name: a comment after the dash does not separate a directive from its element
+    source: |
+      values:
+          mounts:
+              @nolint(misleading-type-reference): "The keys come from a schema"
+              - # The data of the service.
+                path: "/data"
+              @nolint(misleading-type-reference): "The keys come from a schema"
+              @nolint(hardcoded-path): "The path is fixed"
+              -
+                # The logs.
+                path: "/logs"
+              @nolint(hardcoded-path): "The path is fixed"
+              - ## The cache.
+                path: "/cache"
+
+      output: mounts
+    formatted: |
+      values:
+          mounts:
+              @nolint(misleading-type-reference): "The keys come from a schema"
+              -    # The data of the service.
+                  path: "/data"
+              @nolint(misleading-type-reference): "The keys come from a schema"
+              @nolint(hardcoded-path): "The path is fixed"
+              -
+                  # The logs.
+                  path: "/logs"
+              @nolint(hardcoded-path): "The path is fixed"
+              -    ## The cache.
+                  path: "/cache"
+
+      output: mounts
   - name: a comment after an operator between braces keeps the line break
     source: |
       output: {
