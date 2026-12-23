@@ -124,12 +124,13 @@ The form of usage text and the layout of a page are the choice of the tool.
 - Without `--last` and without an id, it lists the records, the oldest first: for each its id, its start time, the user, the machine, the entry file, its status, and the number of steps that changed something.
 - With an id, it shows the record of that run: the facts of its first line, its lines of steps, handlers and hosts in their order, and its end. `--last` shows the newest record.
 - A record without a last line has the status `running`, and shows the lines that it has.
+- If the directory holds no record, or if it does not exist and `--history` does not name it, the list and `--last` show nothing, say so on standard error, and end with the status 0.
 - It writes to standard output. The layout is the choice of the tool.
 - A file of the directory whose name does not have the form of a record is passed over. A record whose first line cannot be read is passed over with a warning on standard error.
 
 The command line is not valid if it gives an option twice, gives `--history` no value or an empty value, gives `--last` a value, gives `--last` together with an id, or gives more than one id.
 
-The exit status is 0, or 2 if the command line is not valid, the directory cannot be read, or no record has the id.
+The exit status is 0, or 2 if the command line is not valid, the directory that `--history` names does not exist, the directory cannot be read, or no record has the id.
 
 ### convert
 

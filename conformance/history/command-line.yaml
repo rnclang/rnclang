@@ -155,6 +155,18 @@ cases:
     argv: []
     status: 0
     runs: []
+  - name: newest record of a directory without a record
+    files:
+      records/notes.txt: "notes\n"
+    argv: ["--last"]
+    status: 0
+    runs: []
+  - name: newest record where the directory without --history does not exist
+    files:
+      notes.txt: "notes\n"
+    argv: ["--last"]
+    status: 0
+    runs: []
   # A positional argument is the id of a run, never a directory
   - name: name of a directory as the positional argument
     files:
