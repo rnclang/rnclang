@@ -13,7 +13,7 @@ cases:
           each: h in inventory.hosts
 
           sessions:
-              remote: ssh
+              remote: ssh:
                   host: h.address ?? h.name
                   user: h.user ?? "deploy"
                   identity: key

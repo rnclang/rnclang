@@ -37,7 +37,7 @@ exec "make install":
 ```
 
 - Indentation is made of spaces. A tab in the indentation is the error `RCL1002`, at the tab.
-- A block is indented further than the logical line that opens it. The grammar decides whether that line admits or requires a block: look for `NL IN` after the construct in [grammar.ebnf](grammar.ebnf). A colon opens declaration, invocation and field blocks, and the fields of a typed construction after `new` and its type (section 4.4). `collect` and a value `match` continue after their head, and a typed output can continue after `=`. These lines need no final colon. A list dash can introduce a value block; its first field may stand on the dash line (section 11.3).
+- A block is indented further than the logical line that opens it. The grammar decides whether that line admits or requires a block: look for `NL IN` after the construct in [grammar.ebnf](grammar.ebnf). A colon opens declaration, invocation and field blocks, the fields of a typed construction after `new` and its type (section 4.4), and the settings of a session after its type (section 25.2). `collect` and a value `match` continue after their head, and a typed output can continue after `=`. These lines need no final colon. A list dash can introduce a value block; its first field may stand on the dash line (section 11.3).
 - A line that is indented further than the line before it, where no block can start, is the error `RCL1002`, at its first character.
 - A line that is indented less returns to the indentation of an enclosing block. A line that returns to no such indentation is the error `RCL1002`, at its first character.
 - A required block has at least one line. If the required `IN` is missing, report `RCL1002` at the end of the opening logical line, after its last token and before any comment. This is the position after a final colon when the line ends in one.
@@ -4235,7 +4235,7 @@ The caller binds a required session in `using`, with the name of a session:
 import "./archive.rcl"
 
 sessions:
-    storage: ssh
+    storage: ssh:
         host: "backup01"
         user: "backup"
         agent: true
@@ -4255,7 +4255,7 @@ param server: string
 secret deployKey: string
 
 sessions:
-    remote: ssh
+    remote: ssh:
         host: server
         user: "deploy"
         identity: deployKey
@@ -4264,7 +4264,9 @@ sessions:
 root.exec "systemctl restart app"
 ```
 
-A `sessions` block declares the sessions that its scope owns. It stands among the declarations at the top of a file, or in a group. A scope can have several. Each entry has the name of the session, a colon, the session type, and the settings of the session: in a block below the type, or on the line of the type, separated by commas, as the properties of an invocation stand on the line of its head (section 39.3). A session type whose settings all have defaults needs none: `here: local`.
+A `sessions` block declares the sessions that its scope owns. It stands among the declarations at the top of a file, or in a group. A scope can have several. Each entry has the name of the session, a colon, the session type, and the settings of the session: in a block after a second colon, as `remote` above, or on the line of the type without that colon, separated by commas, as `root` above. A session type whose settings all have defaults needs none: `here: local`.
+
+The colon after the type opens a block, as the colon after the head of an invocation does (section 3.2). A block of settings without the colon is the error `RCL1002`, at the first character of the block. A colon without a block is the error `RCL1002`, after the colon. Settings on the line after the colon, as in `root: sudo: via: remote`, are the error `RCL1101`, at the first setting.
 
 The settings are the arguments of the contract of the session type. They are bound and checked like the arguments of an operation (section 12.9), and evaluated when the run enters the scope. A setting can name a session that is declared before it, `local`, `sudo` and `target`. A setting that cannot be evaluated, or that is outside its limits, fails the run before its first step, and a group or a module invocation as a failure of its binding ([sessions.md](sessions.md), section 2.1).
 
@@ -4320,12 +4322,12 @@ param server: string
 secret deployKey: string
 
 sessions:
-    remote: ssh
+    remote: ssh:
         host: server
         user: "deploy"
         identity: deployKey
 
-    admin: sudo
+    admin: sudo:
         via: remote
 
 remote.exec "id -un"
@@ -4401,12 +4403,12 @@ Section 39.15 gives the canonical form.
 
 ```rcl
 sessions:
-    web: ssh
+    web: ssh:
         host: "web01"
         user: "deploy"
         agent: true
     root: sudo via: web
-    mac: ssh
+    mac: ssh:
         host: "mini01"
         user: "admin"
         agent: true
@@ -4712,7 +4714,7 @@ The markers `single`, `command` and `utf8` of a parameter (section 6.7) need no 
 
 The position of a token is the position of its first character. The position of a `BLOCK` is its marker. `NL` stands at the end of its line: the position after the last character of the line that is neither a space nor part of a comment. `OUT` stands at the first character of the line that is indented less, or at `EOF`. `EOF` stands at column 1 of the line after the last one.
 
-`RCL1101` stands at the first token that cannot continue the source. Two cases are `RCL1002` instead, because the indentation is wrong rather than a token: an `IN` that the grammar does not accept (section 3.2: at the first character of its line), and a missing `IN` where the grammar requires one (at the `NL` position after the last token of the opening logical line). The latter position does not require a colon: a value `match` requires `IN` after its subject. A `collect` uses `NL IN` when it is parsed as such; the bare name without a body can instead be an expression. A typed construction whose line ends with the colon after its type requires `IN`. A name without `new` opens no block: a line that is indented further below `web: Server` is an `IN` that the grammar does not accept. When the grammar rejects a separator before indentation, report `RCL1101` at the first token that cannot continue the source, such as the colon after a value `match` subject.
+`RCL1101` stands at the first token that cannot continue the source. Two cases are `RCL1002` instead, because the indentation is wrong rather than a token: an `IN` that the grammar does not accept (section 3.2: at the first character of its line), and a missing `IN` where the grammar requires one (at the `NL` position after the last token of the opening logical line). The latter position does not require a colon: a value `match` requires `IN` after its subject. A `collect` uses `NL IN` when it is parsed as such; the bare name without a body can instead be an expression. A typed construction whose line ends with the colon after its type requires `IN`. A name without `new` opens no block: a line that is indented further below `web: Server` is an `IN` that the grammar does not accept. A session is the same: the colon after its type requires `IN` (section 25.2), and the type without the colon opens no block. When the grammar rejects a separator before indentation, report `RCL1101` at the first token that cannot continue the source, such as the colon after a value `match` subject.
 
 An error of the scanner, such as `RCL1003`, stands where the scanner cannot make the next token. If the tokens before that place already cannot continue the source, the error at that earlier token comes first. Otherwise the error of the scanner does: `a:` followed by a line that is indented with a tab is `RCL1002` at the tab, not a block without lines.
 

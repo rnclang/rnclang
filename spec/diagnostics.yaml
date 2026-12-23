@@ -20,7 +20,9 @@
 #
 # A block below a type without the word new is RCL1002, at the first
 # character of the block (language.md, section 4.4). A message can say
-# there that a typed construction starts with new.
+# there that a typed construction starts with new. So is a block below the
+# type of a session without a colon (section 25.2), and a message can name
+# the colon.
 #
 # "at" says which position a diagnostic has. A position is the line and the
 # column of the first character of the thing that "at" names (values.md,

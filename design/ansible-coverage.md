@@ -251,7 +251,7 @@ group "Rolling update":
             concurrency: 2
 
             sessions:
-                remote: ssh
+                remote: ssh:
                     host: h.address ?? h.name
                     user: "deploy"
                     identity: deployKey

@@ -1225,7 +1225,7 @@ The rows are shown as text, as in section 13.4. `ses.main[0]` is the address of 
 
 ```rcl
 sessions:
-    web: ssh
+    web: ssh:
         host: "web01"
         user: "deploy"
         agent: true
@@ -1305,7 +1305,7 @@ backup.exec ["tar", "-czf", "/srv/backup/app.tar.gz", path]
 import "./archive.rcl"
 
 sessions:
-    storage: ssh
+    storage: ssh:
         host: "backup01"
         user: "backup"
         agent: true

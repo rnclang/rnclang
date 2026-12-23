@@ -4,18 +4,59 @@ cases:
   - name: settings on the line of the type and in a block
     source: |
       sessions:
-          remote: ssh
+          remote: ssh:
               host:"web01"
               user: "deploy"
           admin: sudo via:remote,user: "app"
           here: local
     formatted: |
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
           admin: sudo via: remote, user: "app"
           here: local
+  - name: a block of settings with one setting stays a block
+    source: |
+      sessions:
+          admin : sudo :    # As root
+              via:remote
+    formatted: |
+      sessions:
+          admin: sudo:    # As root
+              via: remote
+  - name: four settings on the line become a block after a colon
+    source: |
+      sessions:
+          admin: sudo via: remote, user: "app", password: secretWord, connectTimeout: 10s
+    formatted: |
+      sessions:
+          admin: sudo:
+              via: remote
+              user: "app"
+              password: secretWord
+              connectTimeout: 10s
+  - name: a line of settings that is too long becomes a block after a colon
+    source: |
+      sessions:
+          web: ssh host: "a-host-with-a-long-name.example.com", user: "deploy", identity: deploymentKeyOfWeb
+    formatted: |
+      sessions:
+          web: ssh:
+              host: "a-host-with-a-long-name.example.com"
+              user: "deploy"
+              identity: deploymentKeyOfWeb
+  - name: a block of settings in a group
+    source: |
+      group "Restart":
+          sessions:
+              web: ssh:
+                  host: "web01"
+                  user: "deploy"
+              root: sudo via: web
+          on: root
+          steps:
+              exec "systemctl restart app"
   - name: a required session and a sessions block are declarations of one kind
     source: |
       param release: string
@@ -61,3 +102,38 @@ cases:
       session web: ssh
           host: "web01"
     error: {code: RCL1002, at: "2:5"}
+  - name: a required session with the colon of a block of settings
+    source: |
+      session web: ssh:
+          host: "web01"
+    error: {code: RCL1101, at: "1:17"}
+  - name: a block of settings needs the colon
+    source: |
+      sessions:
+          storage: ssh
+              host: "backup01"
+    error: {code: RCL1002, at: "3:9"}
+  - name: the colon after the type of a session needs a block
+    source: |
+      sessions:
+          storage: ssh:    # The backups
+          here: local
+    error: {code: RCL1002, at: "2:18"}
+  - name: settings on the line have no colon after the type
+    source: |
+      sessions:
+          root: sudo: via: remote
+    error: {code: RCL1101, at: "2:17"}
+  - name: no block follows settings on the line
+    source: |
+      sessions:
+          root: sudo via: remote
+              user: "app"
+    error: {code: RCL1002, at: "3:9"}
+  - name: a session in the block of settings of another session
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              root: sudo via: web
+    error: {code: RCL1101, at: "4:20"}

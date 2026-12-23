@@ -427,7 +427,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -520,7 +520,7 @@ cases:
       secret key: string
 
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -716,7 +716,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -770,7 +770,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -810,7 +810,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key

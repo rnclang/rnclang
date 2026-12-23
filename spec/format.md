@@ -163,7 +163,7 @@ Keep a written `target.` on an invocation head. Leave it out where the source om
 
 A session before the head, such as `sudo.` or `local.`, is part of the head and stays as written. So does the name of a session after `on`, in `using` and in `via`: the formatter never adds or removes a declaration of a session (S5, [language.md](language.md), section 39.15).
 
-The settings of an entry of `sessions` follow section 9.3: they stay on the line of the type or in a block, as written.
+The settings of an entry of `sessions` follow section 9.3: they stay on the line of the type or in a block, as written. A block stands after a colon, as in `storage: ssh:`. Settings on the line have no colon after the type: `root: sudo via: remote`. When a line expands, print the colon after the type and one setting on each line of a block, indented by four spaces more than the name of the session.
 
 ## 9.6. S6, S7 and S9
 

@@ -51,12 +51,12 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build"
               user: "ci"
               identity: key
 
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -243,7 +243,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build"
               user: "ci"
               identity: key

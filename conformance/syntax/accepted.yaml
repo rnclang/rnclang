@@ -93,7 +93,7 @@ cases:
     source: |
       sessions:
           here: local
-          there: ssh
+          there: ssh:
               host: "h"
   - name: title of an operation
     source: |

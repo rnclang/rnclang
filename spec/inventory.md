@@ -149,7 +149,7 @@ group "Rolling update":
             concurrency: 2
 
             sessions:
-                remote: ssh
+                remote: ssh:
                     host: h.address ?? h.name
                     port: h.port
                     user: h.user ?? "deploy"
@@ -219,7 +219,7 @@ group "Check the hosts" as checked:
         hostArgs: bind[entry.Args](merge(pick(h.vars, names), given, hostEntries))
 
     sessions:
-        remote: ssh
+        remote: ssh:
             host: h.address ?? h.name
             port: h.port
             user: user ?? h.user ?? localUser
@@ -227,7 +227,7 @@ group "Check the hosts" as checked:
             password: password
             agent: true
             verify: verify
-        root: sudo
+        root: sudo:
             via: remote
             user: becomeUser
             password: becomePassword
@@ -251,7 +251,7 @@ group "Run on the hosts" as ran:
     maxFailures: max(1, failureLimit - failed)
 
     sessions:
-        remote: ssh
+        remote: ssh:
             host: c.host.address ?? c.host.name
             port: c.host.port
             user: user ?? c.host.user ?? localUser
@@ -259,7 +259,7 @@ group "Run on the hosts" as ran:
             password: password
             agent: true
             verify: verify
-        root: sudo
+        root: sudo:
             via: remote
             user: becomeUser
             password: becomePassword

@@ -171,6 +171,24 @@
   "sessions.yaml:a required session with settings": {
     "stage": "grammar"
   },
+  "sessions.yaml:a required session with the colon of a block of settings": {
+    "stage": "grammar"
+  },
+  "sessions.yaml:a block of settings needs the colon": {
+    "stage": "grammar"
+  },
+  "sessions.yaml:the colon after the type of a session needs a block": {
+    "stage": "grammar"
+  },
+  "sessions.yaml:settings on the line have no colon after the type": {
+    "stage": "grammar"
+  },
+  "sessions.yaml:no block follows settings on the line": {
+    "stage": "grammar"
+  },
+  "sessions.yaml:a session in the block of settings of another session": {
+    "stage": "grammar"
+  },
   "execution.yaml:hook given twice": {
     "stage": "postparse",
     "check": "owner_properties"

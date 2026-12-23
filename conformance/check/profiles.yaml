@@ -30,7 +30,7 @@ cases:
             sessions: [ssh]
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -54,7 +54,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -68,7 +68,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -82,11 +82,11 @@ cases:
     profiles: *small
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -102,7 +102,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -123,7 +123,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -143,7 +143,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -167,7 +167,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -185,7 +185,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -202,11 +202,11 @@ cases:
     profiles: *small
     source: |
       sessions:
-          bastion: ssh
+          bastion: ssh:
               host: "bastion01"
               user: "jump"
               agent: true
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -225,7 +225,7 @@ cases:
       param system: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -238,7 +238,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -251,7 +251,7 @@ cases:
     profiles: *small
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -269,11 +269,11 @@ cases:
         import "./motd.rcl"
 
         sessions:
-            web: ssh
+            web: ssh:
                 host: "web01"
                 user: "deploy"
                 agent: true
-            db: ssh
+            db: ssh:
                 host: "db01"
                 user: "deploy"
                 agent: true
@@ -293,11 +293,11 @@ cases:
         import "./motd.rcl"
 
         sessions:
-            web: ssh
+            web: ssh:
                 host: "web01"
                 user: "deploy"
                 agent: true
-            mac: ssh
+            mac: ssh:
                 host: "mini01"
                 user: "admin"
                 agent: true
@@ -331,7 +331,7 @@ cases:
         import "./keep.rcl"
 
         sessions:
-            web: ssh
+            web: ssh:
                 host: "web01"
                 user: "deploy"
                 agent: true
@@ -353,7 +353,7 @@ cases:
         import "./keep.rcl"
 
         sessions:
-            web: ssh
+            web: ssh:
                 host: "web01"
                 user: "deploy"
                 agent: true
@@ -394,7 +394,7 @@ cases:
             operations: [message, sleep, exec]
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -429,7 +429,7 @@ cases:
             operations: [http.check]
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -463,7 +463,7 @@ cases:
             operations: [message, exec]
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -475,7 +475,7 @@ cases:
     profiles: *nested
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -487,7 +487,7 @@ cases:
     profiles: *nested
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -516,7 +516,7 @@ cases:
     target: {os: darwin, arch: arm64}
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -569,7 +569,7 @@ cases:
     profiles: {}
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -590,7 +590,7 @@ cases:
     profiles: {}
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -614,7 +614,7 @@ cases:
           sessions: [ssh]
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
