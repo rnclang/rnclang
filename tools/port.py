@@ -1989,6 +1989,8 @@ The owner, the group and the mode of the copy give no user a right that the old 
 - If `path` is a symbolic link, or if the machine cannot give the copy this owner or this group, the copy belongs to the user of the session and has the mode `0o600`. This is no failure.
 - A copy that is there already is replaced. The new one takes no owner, no group and no mode from it.
 
+On a machine with SELinux, the copy gets its label as every file that `writefile` writes, for the path of `backup`: a copy that replaces an old copy keeps its label, and otherwise it gets the label that the policy has for its path. If the machine refuses the label of the old copy, the operation fails with `GDX5202`, as for the new file, and the target is as it was. A problem with the label is only a warning if no copy was there.
+
 A hook that puts the copy back with `mv` restores the owner, the group and the mode with it, except in the second case. It sets a bit above `0o777` itself.
 
 """
