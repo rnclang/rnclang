@@ -656,6 +656,18 @@ def load_contracts(root):
     return results, types
 
 
+def load_arguments(root):
+    """The types of the arguments of the operations of the contracts, by
+    operation."""
+    found = {}
+    for path in sorted((root / "spec" / "contracts").glob("*.yaml")):
+        doc = load(path)[0]
+        for table in [doc, *(doc.get("interfaces") or {}).values()]:
+            for name, op in (table.get("commands") or {}).items():
+                found[name] = {a: spec["type"] for a, spec in (op.get("arguments") or {}).items()}
+    return found
+
+
 def output_lists(source):
     """The untyped list literals of the scenario output of a source: the
     line of output and the text of each element."""
