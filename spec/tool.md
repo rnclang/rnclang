@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a written or inferred type, an o
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt`, `version` and `history`, the optional command `convert`, the project, the command line of a scenario, what a tool writes, dry runs, the record of a run, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts can add further commands.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt`, `version` and `history`, the optional command `convert`, the project, the command line of a scenario, what a tool writes, dry runs, tags, the record of a run, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts can add further commands.
 
 ## Commands
 
@@ -75,7 +75,7 @@ The exit status is 0 if no file has an error, and 3 if one has. With several fil
 
 #### Public information
 
-List each selected file once. Include its description, its parameters and their options as in [help](#help), its direct imports and the type of its output if present. A file with parameters, scenario items or an output has a usage line. A library of declarations alone has none. List each template declared by a selected file and each template it refers to through a direct import. Use references in the scenario and its declarations, including local template bodies. Exclude references found only in tests. Deduplicate templates by defining file and name. An import alone does not publish the other declarations of that file.
+List each selected file once. Include its description, its parameters and their options as in [help](#help), its direct imports, the tags that its directives write and the type of its output if present. A file with parameters, scenario items or an output has a usage line. A library of declarations alone has none. List each template declared by a selected file and each template it refers to through a direct import. Use references in the scenario and its declarations, including local template bodies. Exclude references found only in tests. Deduplicate templates by defining file and name. An import alone does not publish the other declarations of that file.
 
 Use the comments of [language.md](language.md#34-comments), section 3.4. Include checked signatures even without a comment. A parameter with no default is required, even if its type admits null. Show the marker of a parameter of a scenario ([language.md](language.md), section 6.7): it says which forms an invocation of the module can write. A template parameter has no command-line option. Show types in source notation. Describe an anonymous record by its fields in order. Never expose an internal type name. Show a record type of the prelude by its plain name, such as `Host`, where that name means the type in the file of the entry or of the template. Otherwise show it with the name of its package, whatever alias the file gives the import: `std/prelude.Host` in a file that declares a type `Host`, and `std/prelude.FileInfo` for a type that has no plain name ([language.md](language.md), section 28.8). So a reader of the document knows which type a signature means.
 
@@ -91,11 +91,13 @@ The JSON object has `version` equal to 1 and two arrays, `entries` and `template
 
 | Object | Properties |
 |---|---|
-| Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional `output` |
+| Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional array `tags`, optional `output` |
 | Import | `alias`, resolved `path`, array `refs` of template IDs |
 | Template | `id`, `path`, `name`, optional `doc`, array `params` and `output` |
 | Parameter | `id`, `name`, `type`, boolean `required`, optional `doc`. Scenario parameters also have the option string `option` and boolean `positional`, and a parameter with a marker has the string `marker`: `single`, `command` or `utf8`. A parameter with a default has either `defaultRedacted` equal to true or a `defaultSource` string |
 | Output | The checked `type` as a string |
+
+`tags` of an entry holds the symbols of the directives `@tags` and `@unit.tags` of that file ([language.md](language.md), section 40.8), each once, in ascending order of the bytes of the names. A file without such a directive has no `tags`. The tags of the files that it imports are not listed.
 
 The form of usage text and the layout of a page are the choice of the tool.
 
@@ -144,6 +146,8 @@ tool convert path... -o dir
 - It writes the files of the result below `dir`, and creates `dir` if it does not exist. It replaces no file: a file of the result that exists already is an error of the command line.
 - Every source file that it writes has its canonical text ([format.md](format.md)) and passes `check --os=linux` together with the files that it imports. An inventory that it writes is valid by [inventory.md](inventory.md), section 2.
 - What it does not convert is reported, never left out in silence. A step that it cannot convert becomes the step `fail "Not converted: reason (file:line)"`, with the text of the input as comments above it. So the scenario runs up to that place and stops there.
+- A tag of a task, of a block, of a role or of a play becomes a tag of its step or of its file ([language.md](language.md), section 40.8). It writes no parameter and no condition for a tag. A tag whose text is no symbol gets a name that is one, and a note names the old and the new text. A task with the tag `never` gets the tags that it inherits in its own list, so that the same tags select it ([execution.md](execution.md), section 11.3).
+- It reports a tag that an expression gives, a tag on a dynamic include, which Ansible does not pass down, a tag inside `rescue` or `always` of a block, and a task that has `always` and `never` together.
 - It reports at least these, because the language has nothing that means the same: `async` and `poll`, `delegate_to` another host than `localhost`, `run_once`, `serial`, `strategy`, `add_host`, `group_by`, a lookup, and a value under the tag `!vault`.
 - It writes one line on standard error for each place that it did not convert: `file:line: not converted: reason`, with the path of the input file, which starts with the path of the command line. The line is the first line of a task that became a `fail` step, and else the line of the key of the construct. A note about the result, such as a variable that became a parameter, has the form `file:line: note: text`. The text of the reason and of a note is the choice of the tool.
 - An input that cannot be read, that is not valid YAML, or that is neither a playbook, nor a role, nor an inventory, is an error of the command line. The tool reports it with its place and writes nothing.
@@ -262,6 +266,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
 | `--max-failures` | After how many failed hosts of an inventory no new host starts | [inventory.md](inventory.md), section 6 |
 | `--run-handlers` | Makes every handler of the run count as notified | Section "Handlers that did not run" |
+| `--tags`, `--skip-tags`, `--list-tags` | Select the steps of a run by their tags, and print the tags | Section "Tags" |
 | `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | Section "The record of a run" |
 
 `--help` and `--version` print to standard output, end with the status 0 and run nothing. With one of them, the arguments are not bound, so a required parameter that is missing is no error.
@@ -332,7 +337,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 
 `--dry-run` makes a dry run ([dry-run.md](dry-run.md)): the program goes through the scenario, performs what only reads, and leaves out everything that would change a machine. It is an option of a program (section "Options of a program") if the tool that built the program has dry runs ([dry-run.md](dry-run.md), section 1).
 
-- The rest of the command line is that of a run: the arguments, the argument file and the secrets. The check, the binding of the arguments and their errors are the same.
+- The rest of the command line is that of a run: the arguments, the argument file, the secrets, and `--tags` and `--skip-tags`. The check, the binding of the arguments and their errors are the same.
 - A session is opened when an operation that the dry run performs needs it ([dry-run.md](dry-run.md), section 8).
 
 | What | Where |
@@ -356,6 +361,36 @@ A diff during a run, without `--dry-run`, is left out for now.
 A run that fails or is canceled can leave handlers that were notified and did not run ([language.md](language.md), section 27.7). At the end of such a run, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead. The record of the run has a line for each (section "The record of a run").
 
 `--run-handlers` takes no value. With it, every handler of the run counts as notified when its scope starts, so it runs at the end of its scope if the steps of the scope succeed. A second run with the option performs the handlers that the first run left, together with every other handler of the scenario.
+
+## Tags
+
+A scenario marks steps with tags ([language.md](language.md), section 40.8), and a run can perform the steps of some tags only. [execution.md](execution.md), section 11, defines which steps such a run performs.
+
+| Option | Meaning |
+|---|---|
+| `--tags list` | The run performs the steps that have one of the tags of the list |
+| `--skip-tags list` | The run leaves out the steps that have one of the tags of the list. It wins over `--tags` |
+| `--list-tags` | Prints the tags of the program and runs nothing |
+
+- A list is one tag, or several with a comma between two: `--tags patch,security`. A tag is a symbol (language.md, section 40.1), so a list needs no quotes in a shell. The option takes its value in the two forms of an option of a program: `--tags=patch` and `--tags patch`.
+- `--tags` and `--skip-tags` can each be given several times. The lists of one option are joined, and a tag that is named twice counts once.
+- The tags of a program are the symbols of the directives `@tags` and `@unit.tags` of its files, for its build target.
+- `--list-tags` takes no value. It prints every tag of the program on a line of its own, in ascending order of the bytes of the names, to standard output, and ends with the status 0. Like `--help`, it binds no arguments and runs nothing, so a required parameter that is missing is no error. A program without tags prints nothing. `--help` and `--version` come first: with one of them, `--list-tags` prints nothing.
+- The command line is not valid, with the status 2, if a list is empty, if it has an empty place before, between or after its commas, if it holds a text that is no symbol, or if `--list-tags` has a value or is given twice.
+
+Before its first step, a program checks the selection of its command line. Each of these ends it with the status 2:
+
+| Situation | What the program reports |
+|---|---|
+| `--tags` or `--skip-tags` names a tag that the program does not have | The tag. `--skip-tags` is as strict as `--tags`: a misspelled tag would perform the step that it was meant to leave out |
+| The command line has `--tags` or `--skip-tags`, and the selection holds no operation | That nothing is selected |
+| A step of the run reads a step that the run leaves out (execution.md, section 11.5) | `RCL2012`, with the position of the read as `file:line:column`, and the position of the step that is left out in the same form |
+
+These are errors of the command line. Nothing runs: no step, no session, and no record of a run.
+
+A selection whose output reads a step that is left out writes no output (execution.md, section 11.5). The program says so in a warning.
+
+The record of a run names its selection (section "The record of a run"), and so does the event `end` ([events.md](events.md), section 6). A dry run takes the same options ([dry-run.md](dry-run.md), section 1), and so does a run over an inventory ([inventory.md](inventory.md), section 7.4).
 
 ## The record of a run
 
@@ -398,7 +433,7 @@ Every line has the field `record`, which names its kind. The directory [history/
 
 | `record` | Written | Fields |
 |---|---|---|
-| `start` | First, when the run starts | `version`, the version of this format, `1`; `id`; `started`; `program`; `args`; `user`; `machine` |
+| `start` | First, when the run starts | `version`, the version of this format, `1`; `id`; `started`; `program`; `args`; `tags`; `skipTags`; `user`; `machine` |
 | `step` | When a step ends that failed, or whose result has `changed` other than `false` | `time`; `at`; `depth`; `operation`; `title`; `module`, `group`, `index`, `key` and `machine` as in events; `status`; `changed`; `error` |
 | `handler` | When the scope of a handler that was notified and did not run ends | `time`; `at`, the position of the name of the handler in its declaration; `name`; `machine`, the machine of the target of its scope |
 | `host` | In a run over an inventory, when the outcome of a host is known | `time`; `name`, the name of the host; `outcome`; `error` |
@@ -407,6 +442,7 @@ Every line has the field `record`, which names its kind. The directory [history/
 - `started`, `ended` and `time` are times in RFC 3339 with the fraction of the second, in UTC, as `time` of an event. `time` is when the line was known.
 - `program` has `entry`, the path of the entry file, and `files`, which maps the path of every file of the project that the program was built from to the SHA-256 of its bytes, in lower-case hexadecimal. These files are the entry file, every module that it imports directly or through another module, every external template and static resource that they name, and the files of the packages below `.runcil/packages/` that they import ([project.md](project.md)). A path is relative to the root of the project. The prelude and the standard packages come with the tool and are not listed.
 - `args` holds the values that the command line and the argument file gave, by the names of the parameters. A parameter that took its default is not listed.
+- `tags` and `skipTags` hold the tags that `--tags` and `--skip-tags` gave, each tag once, in ascending order of the bytes of the names (section "Tags"). A run without the option has no such field.
 - `user` is the name of the user that runs the program, or its id as a string if the user has no name. `machine` is the host name of the machine that runs the program.
 - A step is a step of [events.md](events.md), section 3: an operation, a module invocation, a group, or an iteration of a repeated step. A step that was skipped, or that succeeded with `changed: false`, has no line. `status` is `"success"` or `"failed"`, and `changed` is that of the result. A failed step has `error`, with the `code` and the `message` of its failure, also when `allowFail` let the run go on.
 - `outcome` is `"changed"`, `"unchanged"`, `"failed"`, `"notReached"` or `"notStarted"` ([inventory.md](inventory.md), section 7.1). A host that failed or was not reached has `error`, with the `code` of its failure. The steps of the wrapper itself have no line ([inventory.md](inventory.md), section 5). The steps of the entry scenario on each host have lines as in every run.
@@ -463,7 +499,7 @@ In a run over an inventory, where the session of `db01` could not be opened and 
 |---|---|
 | 0 | The run succeeded, the check found no error, all tests passed, the reference was written, or the formatter is done. Help, a version or the history was printed. A dry run came to its end |
 | 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled. `convert` did not convert something |
-| 2 | The command line or the arguments are not valid, a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
+| 2 | The command line or the arguments are not valid, the selection of `--tags` and `--skip-tags` cannot run (section "Tags"), a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
 | 4 | A dry run with `--exit-code` came to its end, and work is left: at least one step is planned or unknown ([dry-run.md](dry-run.md), section 4) |
 

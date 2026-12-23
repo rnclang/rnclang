@@ -125,7 +125,8 @@ EQUIVALENT = {
                     "and an OUT"),
     "Field/1.0:required-to-opt": ("a Field follows an IN or the end of a Field, an NL, an OUT or a BLOCK, and "
                                   "the scanner makes no NL right after any of them"),
-    **dict.fromkeys(["UnitDirective/1:required-to-opt", "Build/1:required-to-opt", "NoLint/1:required-to-opt"],
+    **dict.fromkeys(["UnitDirective/0.1:required-to-opt", "UnitDirective/1.1:required-to-opt",
+                     "Build/1:required-to-opt", "NoLint/1:required-to-opt", "Tags/1:required-to-opt"],
                     'the scanner rejects "@" before a character that is no letter or "[" (rule 13), and the '
                     'token after the word is ".", "(" or ":"'),
 }

@@ -1066,5 +1066,96 @@
   },
   "typed-records.yaml:no directive before a field": {
     "stage": "grammar"
+  },
+  "tags.yaml:a tag in quotes": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags with a payload": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags as a payload": {
+    "stage": "grammar"
+  },
+  "tags.yaml:an empty list of tags": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags without a list": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags on the line of the step": {
+    "stage": "grammar"
+  },
+  "tags.yaml:two tags without a comma": {
+    "stage": "grammar"
+  },
+  "tags.yaml:a number after the hyphen of a tag": {
+    "stage": "grammar"
+  },
+  "tags.yaml:a tag that starts with a digit": {
+    "stage": "scanner"
+  },
+  "tags.yaml:a dot in a tag": {
+    "stage": "grammar"
+  },
+  "tags.yaml:spaces around the hyphen of a tag": {
+    "stage": "source-space"
+  },
+  "tags.yaml:a selector after tags": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags after a prefix property": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before an import": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before a parameter": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before a values block": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before a binding of a values block": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before a handler": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before a case of a match step": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before an output": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags before an element of a list": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags in the block of an invocation": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags without an owner": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags of a file after an import": {
+    "stage": "grammar"
+  },
+  "tags.yaml:tags of a file with a payload": {
+    "stage": "grammar"
+  },
+  "tags.yaml:a second list of tags before one owner": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "tags.yaml:a tag twice in one list": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "tags.yaml:a second list of tags of a file": {
+    "stage": "postparse",
+    "check": "directive_payloads"
+  },
+  "tags.yaml:an empty line after tags": {
+    "stage": "postparse",
+    "check": "prefix_attachment"
   }
 }

@@ -1,0 +1,932 @@
+# Tags (execution.md, section 11; language.md, section 40.8; tool.md,
+# section "Tags"): which steps a run with --tags and --skip-tags performs.
+# A selection that cannot run ends the program before its first step, so
+# those cases are tool cases (conformance/tool/tags.yaml).
+cases:
+  # The selection
+  - name: a run without options performs every step that is not on request
+    source: |
+      @tags(always)
+      message "always"
+
+      @tags(patch)
+      message "patch"
+
+      message "plain"
+
+      @tags(never, rollback)
+      message "rollback"
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "always"}
+      - operation: message
+        args: {text: "patch"}
+      - operation: message
+        args: {text: "plain"}
+  - name: tags selects the steps with the tag
+    source: |
+      @tags(always)
+      message "always"
+
+      @tags(patch)
+      message "patch"
+
+      message "plain"
+
+      @tags(never, rollback)
+      message "rollback"
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "always"}
+      - operation: message
+        args: {text: "patch"}
+  - name: several tags select with OR
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(deploy)
+      message "deploy"
+
+      @tags(config)
+      message "config"
+
+      @tags(config, deploy)
+      message "both"
+    options: ["--tags=patch,deploy"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+      - operation: message
+        args: {text: "deploy"}
+      - operation: message
+        args: {text: "both"}
+  - name: the lists of an option that is given twice are joined
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(deploy)
+      message "deploy"
+
+      @tags(config)
+      message "config"
+    options: ["--tags=patch", "--tags=config"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+      - operation: message
+        args: {text: "config"}
+  - name: skip-tags leaves out the steps with the tag
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(patch, security)
+      message "security"
+
+      message "plain"
+    options: ["--skip-tags=security"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+      - operation: message
+        args: {text: "plain"}
+  - name: skip-tags wins over tags
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(patch, reboot)
+      message "reboot"
+    options: ["--tags=patch", "--skip-tags=reboot"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+  - name: skip-tags leaves out a step with the tag always
+    source: |
+      @tags(always)
+      message "always"
+
+      @tags(always, banner)
+      message "banner"
+
+      @tags(patch)
+      message "patch"
+    options: ["--tags=patch", "--skip-tags=banner"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "always"}
+      - operation: message
+        args: {text: "patch"}
+  - name: a step that is left out evaluates no guard
+    source: |
+      param zero: int = 0
+
+      message "other" when 10 % zero == 1
+
+      @tags(patch)
+      message "patch"
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+  - name: a selected step evaluates its guard
+    source: |
+      param enabled: bool = false
+
+      @tags(patch)
+      message "patch" when enabled
+
+      @tags(patch)
+      message "always patch"
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "always patch"}
+
+  # Inheritance
+  - name: a group passes its tags to its steps
+    source: |
+      @tags(patch)
+      group "Patch":
+          steps:
+              message "one"
+
+              group "Inner":
+                  steps:
+                      message "two"
+
+      message "other"
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "one"}
+      - operation: message
+        args: {text: "two"}
+  - name: a group without tags is entered for a step with a tag
+    source: |
+      param enabled: bool = true
+
+      group "Web":
+          when: enabled
+
+          values:
+              prefix: "web"
+
+          steps:
+              message "$prefix install"
+
+              @tags(config)
+              message "$prefix config"
+    options: ["--tags=config"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "web config"}
+  - name: the guard of an entered group decides
+    source: |
+      param enabled: bool = true
+
+      group "Web":
+          when: enabled
+
+          steps:
+              @tags(config)
+              message "config"
+
+      @tags(config)
+      message "end"
+    args: {enabled: false}
+    options: ["--tags=config"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "end"}
+  - name: a group without a selected step is left out with its guard
+    source: |
+      param zero: int = 0
+
+      group "Other":
+          when: 10 % zero == 1
+
+          steps:
+              message "other"
+
+      @tags(patch)
+      message "patch"
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+  - name: a match step passes its tags to its cases
+    source: |
+      param family: string = "debian"
+
+      @tags(install)
+      match family:
+          "debian":
+              message "apt"
+          else:
+              message "dnf"
+
+      match family:
+          "debian":
+              message "debian one"
+
+              @tags(install)
+              message "debian two"
+          else:
+              @tags(install)
+              message "other"
+    options: ["--tags=install"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "apt"}
+      - operation: message
+        args: {text: "debian two"}
+  - name: the chosen case of an entered match step holds no selected step
+    source: |
+      param family: string = "debian"
+
+      match family:
+          "debian":
+              message "debian"
+          else:
+              @tags(install)
+              message "other"
+
+      @tags(install)
+      message "end"
+    options: ["--tags=install"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "end"}
+  - name: a module invocation passes its tags to the steps of the module
+    files:
+      main.rcl: |
+        import "./web.rcl"
+
+        @tags(site)
+        web "example.com"
+
+        message "other"
+      web.rcl: |
+        primary param domain: string
+
+        message "install $domain"
+
+        @tags(configure)
+        message "configure $domain"
+    options: ["--tags=site"]
+    world: []
+    status: success
+    calls:
+      - module: web.rcl
+        args: {domain: "example.com"}
+      - operation: message
+        args: {text: "install example.com"}
+        file: web.rcl
+      - operation: message
+        args: {text: "configure example.com"}
+        file: web.rcl
+  - name: the tags of a module select its steps
+    files:
+      main.rcl: |
+        import "./web.rcl"
+
+        web "example.com"
+
+        message "other"
+      web.rcl: |
+        primary param domain: string
+
+        message "install $domain"
+
+        @tags(configure)
+        message "configure $domain"
+    options: ["--tags=configure"]
+    world: []
+    status: success
+    calls:
+      - module: web.rcl
+        args: {domain: "example.com"}
+      - operation: message
+        args: {text: "configure example.com"}
+        file: web.rcl
+  - name: a module without a selected step is not entered
+    files:
+      main.rcl: |
+        import "./web.rcl"
+
+        web "example.com"
+
+        @tags(other)
+        message "other"
+      web.rcl: |
+        primary param domain: string
+
+        message "install $domain"
+
+        @tags(configure)
+        message "configure $domain"
+    options: ["--tags=other"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "other"}
+  - name: the tags of a file mark every step of the file
+    files:
+      main.rcl: |
+        import "./web.rcl"
+
+        web "example.com"
+
+        message "other"
+      web.rcl: |
+        @unit.tags(web)
+
+        primary param domain: string
+
+        message "install $domain"
+
+        group "Configure":
+            steps:
+                message "configure $domain"
+    options: ["--tags=web"]
+    world: []
+    status: success
+    calls:
+      - module: web.rcl
+        args: {domain: "example.com"}
+      - operation: message
+        args: {text: "install example.com"}
+        file: web.rcl
+      - operation: message
+        args: {text: "configure example.com"}
+        file: web.rcl
+  - name: an operation that is a module is selected as a whole
+    source: |
+      import "std/fixture"
+
+      @tags(greet)
+      fixture.greet "web"
+
+      @tags(other)
+      message "other"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          greet:
+            module: ./greet.rcl
+      fixture/greet.rcl: |
+        primary param name: string
+
+        exec ["hello", name]
+
+        @tags(other)
+        exec ["bye", name]
+    options: ["--tags=greet"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hello", "web"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["bye", "web"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: fixture.greet
+        args: {name: "web"}
+  - name: a repeated step is selected as a whole
+    source: |
+      @tags(hosts)
+      message "host $h":
+          each: h in ["a", "b"]
+
+      message "other"
+    options: ["--tags=hosts"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "host a"}
+      - operation: message
+        args: {text: "host b"}
+  - name: an entered group enters every iteration
+    source: |
+      group "Hosts":
+          each: h in ["a", "b"]
+
+          steps:
+              message "prepare $h"
+
+              @tags(deploy)
+              message "deploy $h"
+    options: ["--tags=deploy"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "deploy a"}
+      - operation: message
+        args: {text: "deploy b"}
+
+  # always and never
+  - name: a tag of its list opens the gate of a step on request
+    source: |
+      @tags(never, rollback)
+      message "rollback"
+
+      message "plain"
+    options: ["--tags=rollback"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "rollback"}
+  - name: the tag never opens every gate
+    source: |
+      @tags(never, rollback)
+      message "rollback"
+
+      @tags(never, debug)
+      message "debug"
+
+      message "plain"
+    options: ["--tags=never"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "rollback"}
+      - operation: message
+        args: {text: "debug"}
+  - name: an inherited tag does not open a gate
+    source: |
+      @tags(deploy)
+      group "Deploy":
+          steps:
+              message "install"
+
+              @tags(never, rollback)
+              message "rollback"
+    options: ["--tags=deploy"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "install"}
+  - name: an inherited tag and a tag of the list select both steps
+    source: |
+      @tags(deploy)
+      group "Deploy":
+          steps:
+              message "install"
+
+              @tags(never, rollback)
+              message "rollback"
+    options: ["--tags=deploy,rollback"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "install"}
+      - operation: message
+        args: {text: "rollback"}
+  - name: always does not open a gate
+    source: |
+      @tags(never, always, audit)
+      message "audit"
+
+      @tags(never, debug)
+      group "Debug":
+          steps:
+              @tags(always)
+              message "dump"
+
+      @tags(patch)
+      message "patch"
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+  - name: an open gate of a group selects everything below it
+    source: |
+      @tags(never, debug)
+      group "Debug":
+          steps:
+              message "state"
+
+              @tags(always)
+              message "dump"
+
+              @tags(never, trace)
+              message "trace"
+
+      @tags(patch)
+      message "patch"
+    options: ["--tags=debug"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "state"}
+      - operation: message
+        args: {text: "dump"}
+  - name: the tags of a file with never are a gate for the file
+    files:
+      main.rcl: |
+        import "./remove.rcl"
+
+        remove "example.com"
+
+        message "kept"
+      remove.rcl: |
+        @unit.tags(never, remove)
+
+        primary param domain: string
+
+        message "remove $domain"
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "kept"}
+  - name: a tag of the tags of a file opens its gate
+    files:
+      main.rcl: |
+        import "./remove.rcl"
+
+        remove "example.com"
+
+        message "kept"
+      remove.rcl: |
+        @unit.tags(never, remove)
+
+        primary param domain: string
+
+        message "remove $domain"
+    options: ["--tags=remove"]
+    world: []
+    status: success
+    calls:
+      - module: remove.rcl
+        args: {domain: "example.com"}
+      - operation: message
+        args: {text: "remove example.com"}
+        file: remove.rcl
+
+  # Handlers and hooks
+  - name: a handler runs for a selected step with all its steps
+    source: |
+      handler restart:
+          message "check"
+          message "restart"
+
+      @tags(config)
+      exec "write-config":
+          notify: restart
+          policy.changedWhen: true
+
+      @tags(patch)
+      exec "upgrade":
+          notify: restart
+          policy.changedWhen: true
+    options: ["--tags=config"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - operation: message
+        args: {text: "check"}
+      - operation: message
+        args: {text: "restart"}
+  - name: a step that is left out notifies no handler
+    source: |
+      handler restart:
+          message "restart"
+
+      @tags(config)
+      exec "write-config":
+          notify: restart
+          policy.changedWhen: true
+
+      @tags(other)
+      message "other"
+    options: ["--tags=other"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "other"}
+  - name: run-handlers counts the handlers of the scopes that the run enters
+    source: |
+      handler restart:
+          message "restart"
+
+      group "Web":
+          handler reload:
+              message "reload"
+
+          steps:
+              @tags(config)
+              exec "write-config", notify: [reload, restart]
+
+      @tags(other)
+      message "other"
+    options: ["--tags=other", "--run-handlers"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "other"}
+      - operation: message
+        args: {text: "restart"}
+  - name: the hooks of a selected step run with all their steps
+    source: |
+      @tags(build)
+      exec "make":
+          policy.allowFail: true
+
+          on failure:
+              message "failed"
+
+          always:
+              message "cleanup"
+
+      message "other"
+    options: ["--tags=build"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+      - operation: message
+        args: {text: "failed"}
+      - operation: message
+        args: {text: "cleanup"}
+  - name: the hooks of an entered group run
+    source: |
+      group "Build":
+          steps:
+              message "prepare"
+
+              @tags(build)
+              message "make"
+
+          always:
+              message "cleanup"
+    options: ["--tags=build"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "make"}
+      - operation: message
+        args: {text: "cleanup"}
+
+  # What a run with a selection reads and leaves alone
+  - name: a step of the run reads a step of the run
+    source: |
+      @tags(always)
+      exec.read "uname -r" as kernel
+
+      @tags(patch)
+      message "patch on $(kernel.text)"
+
+      message "other"
+    options: ["--tags=patch"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-r"]}
+        result: {exitCode: 0, stdout: "6.1.0\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-r"]}
+      - operation: message
+        args: {text: "patch on 6.1.0"}
+  - name: a value that reads a step that is left out is not evaluated
+    source: |
+      @tags(dump)
+      exec.read "app dump" as dump
+
+      values:
+          size: len(dump.text)
+          label: "report"
+
+      @tags(dump)
+      message "$size"
+
+      @tags(report)
+      message label
+    options: ["--tags=report"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "report"}
+  - name: the result of an entered group counts what ran
+    source: |
+      group "Web" as web:
+          steps:
+              @tags(config)
+              exec "write-config":
+                  policy.changedWhen: true
+
+              @tags(probe)
+              exec.read "true"
+
+      @tags(probe)
+      message "unchanged" when web.changed == false
+    options: ["--tags=probe"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["true"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["true"]}
+      - operation: message
+        args: {text: "unchanged"}
+  - name: the output of a selection that performed what it reads
+    source: |
+      @tags(version)
+      exec.read "app version" as version
+
+      @tags(patch)
+      message "patch"
+
+      output: version.text
+    options: ["--tags=version"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app", "version"]}
+        result: {exitCode: 0, stdout: "1.2\n", stderr: ""}
+    status: success
+    output: "1.2"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["app", "version"]}
+  - name: a selection that leaves out what the output reads writes no output
+    source: |
+      @tags(version)
+      exec.read "app version" as version
+
+      @tags(patch)
+      message "patch"
+
+      output: version.text
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+    events:
+      - {event: warning}
+  - name: a session that only steps that are left out use is not opened
+    source: |
+      @tags(root)
+      sudo.exec "id"
+
+      @tags(plain)
+      message "plain"
+    options: ["--tags=plain"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "plain"}
+
+  # Events, dry runs and inventories
+  - name: a step that is left out has no event, and the end names the selection
+    source: |
+      @tags(patch, reboot)
+      message "reboot"
+
+      @tags(patch)
+      message "patch"
+
+      message "other" when false
+    options: ["--tags=patch,patch", "--skip-tags=reboot"]
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "patch"}
+    events:
+      - {event: finished, operation: message, at: "main.rcl:5:1"}
+      - {event: end, status: success, tags: [patch], skipTags: [reboot]}
+  - name: a dry run goes through the steps that the selection kept
+    dryRun: true
+    source: |
+      @tags(config)
+      file "/etc/app.conf":
+          content: "x"
+
+      @tags(patch)
+      exec "upgrade"
+    options: ["--tags=patch"]
+    world: []
+    status: success
+    calls:
+      - operation: exec
+        args: {cmd: ["upgrade"]}
+        state: planned
+        changed: null
+  - name: the steps of the wrapper are outside the selection
+    source: |
+      @tags(config)
+      file "/etc/motd", content: "managed\n"
+
+      @tags(patch)
+      exec "upgrade"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {address: 10.0.0.11}
+    options: ["--inventory=hosts.yaml", "--tags=config"]
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        result: {changed: true}
+    status: success
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web1

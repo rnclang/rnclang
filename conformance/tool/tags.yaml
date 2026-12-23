@@ -1,0 +1,463 @@
+# The options of tags (tool.md, section "Tags"; execution.md, section 11):
+# --tags, --skip-tags and --list-tags, and the selections that cannot run.
+# A selection that cannot run ends the program with the status 2 before its
+# first step.
+cases:
+  - name: tags binds no parameter
+    source: |
+      param name: string
+
+      @tags(patch)
+      message "patch $name"
+
+      @tags(deploy)
+      message "deploy $name"
+    argv: ["--tags=patch", "--name=web"]
+    args: {name: web}
+  - name: tags with its list as the next argument
+    source: |
+      param name: string
+
+      @tags(patch)
+      message "patch $name"
+
+      @tags(deploy)
+      message "deploy $name"
+    argv: ["--name", "web", "--tags", "patch,deploy"]
+    args: {name: web}
+  - name: tags given twice
+    source: |
+      param name: string
+
+      @tags(patch)
+      message "patch $name"
+
+      @tags(deploy)
+      message "deploy $name"
+    argv: ["--tags=patch", "--tags", "deploy", "--name=web"]
+    args: {name: web}
+  - name: a tag twice in the lists of one option
+    source: |
+      param name: string
+
+      @tags(patch)
+      message "patch $name"
+    argv: ["--tags=patch,patch", "--tags=patch", "--name=web"]
+    args: {name: web}
+  - name: skip-tags binds no parameter
+    source: |
+      param name: string
+
+      @tags(patch)
+      message "patch $name"
+
+      @tags(deploy)
+      message "deploy $name"
+    argv: ["--skip-tags", "deploy", "--name=web"]
+    args: {name: web}
+  - name: tags and skip-tags together
+    source: |
+      primary param name: string
+
+      @tags(patch)
+      message "patch $name"
+
+      @tags(patch, reboot)
+      message "reboot $name"
+    argv: ["--tags=patch", "--skip-tags=reboot", "web"]
+    args: {name: web}
+  - name: list-tags prints the tags in their order
+    source: |
+      @unit.tags(web)
+
+      param name: string
+
+      @tags(patch, security)
+      message "patch $name"
+
+      @tags(never, rollback)
+      message "rollback $name"
+
+      @tags(always)
+      message "always"
+    argv: ["--list-tags"]
+    status: 0
+    stdout: "always\nnever\npatch\nrollback\nsecurity\nweb\n"
+  - name: list-tags orders the tags by their bytes
+    source: |
+      @tags(db_migrate, alpha, Zeta)
+      message "one"
+
+      @tags(_x, db-migrate, alpha)
+      message "two"
+    argv: ["--list-tags"]
+    status: 0
+    stdout: "Zeta\n_x\nalpha\ndb-migrate\ndb_migrate\n"
+  - name: list-tags of a scenario without tags
+    source: |
+      message "one"
+    argv: ["--list-tags"]
+    status: 0
+    stdout: ""
+  - name: list-tags runs nothing and selects nothing
+    source: |
+      @tags(patch)
+      fail "This step does not run"
+    argv: ["--list-tags", "--tags=patch"]
+    status: 0
+    stdout: "patch\n"
+  - name: list-tags with a value
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--list-tags=true"]
+    status: 2
+  - name: list-tags twice
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--list-tags", "--list-tags"]
+    status: 2
+  - name: help comes before list-tags
+    source: |
+      param name: string
+
+      @tags(patch)
+      message "patch $name"
+    argv: ["--list-tags", "--help"]
+    status: 0
+  - name: a tag that no step has
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--tags=pach"]
+    status: 2
+  - name: a tag that no step has, among tags that steps have
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(deploy)
+      message "deploy"
+    argv: ["--tags=patch,deplo"]
+    status: 2
+  - name: skip-tags with a tag that no step has
+    source: |
+      @tags(reboot)
+      message "reboot"
+
+      message "other"
+    argv: ["--skip-tags=rebot"]
+    status: 2
+  - name: tags for a scenario without tags
+    source: |
+      message "one"
+    argv: ["--tags=patch"]
+    status: 2
+  - name: always is no tag of a scenario that does not write it
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--tags=always"]
+    status: 2
+  - name: a tag in another case
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--tags=Patch"]
+    status: 2
+  - name: tags without a value
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--tags"]
+    status: 2
+  - name: tags with an empty list
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--tags="]
+    status: 2
+  - name: an empty place between two commas
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(deploy)
+      message "deploy"
+    argv: ["--tags=patch,,deploy"]
+    status: 2
+  - name: an empty place after the last comma
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--skip-tags=patch,"]
+    status: 2
+  - name: an empty place before the first comma
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--tags=,patch"]
+    status: 2
+  - name: a list with a space
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(deploy)
+      message "deploy"
+    argv: ["--tags=patch, deploy"]
+    status: 2
+  - name: a text that is no symbol
+    source: |
+      @tags(fa)
+      message "two factors"
+    argv: ["--tags=2fa"]
+    status: 2
+  - name: a selection without an operation
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(patch, reboot)
+      message "reboot"
+
+      message "other"
+    argv: ["--tags=patch", "--skip-tags=patch"]
+    status: 2
+  - name: a selection that only steps on request could fill
+    source: |
+      @tags(patch)
+      message "patch"
+
+      @tags(never, rollback)
+      message "rollback"
+    argv: ["--skip-tags=patch"]
+    status: 2
+  - name: a run without options of steps on request
+    source: |
+      param name: string
+
+      @tags(never, rollback)
+      message "rollback $name"
+    argv: ["--name=web"]
+    args: {name: web}
+  - name: a step of the run reads a step that is left out
+    source: |
+      param config: string = "x"
+
+      @tags(config)
+      file "/etc/app.conf" as conf:
+          content: config
+
+      @tags(restart)
+      message "restart" when conf.changed == true
+    argv: ["--tags=restart"]
+    status: 2
+    error: {code: RCL2012, at: "8:24", leftOut: "4:1"}
+  - name: the same steps with both tags
+    source: |
+      param config: string = "x"
+
+      @tags(config)
+      file "/etc/app.conf" as conf:
+          content: config
+
+      @tags(restart)
+      message "restart" when conf.changed == true
+    argv: ["--tags=config,restart", "--config=y"]
+    args: {config: y}
+  - name: a read through a value
+    source: |
+      param config: string = "x"
+
+      @tags(config)
+      file "/etc/app.conf" as conf:
+          content: config
+
+      values:
+          restart: conf.changed == true
+
+      @tags(restart)
+      message "restart" when restart
+    argv: ["--tags=restart"]
+    status: 2
+    error: {code: RCL2012, at: "11:24", leftOut: "4:1"}
+  - name: skip-tags leaves out a step that is read
+    source: |
+      @tags(slow)
+      exec.read "du -s /data" as usage
+
+      message usage.text
+    argv: ["--skip-tags=slow"]
+    status: 2
+    error: {code: RCL2012, at: "4:9", leftOut: "2:1"}
+  - name: a step without tags is left out and read
+    source: |
+      exec.read "uname -r" as kernel
+
+      @tags(patch)
+      message "patch $(kernel.text)"
+    argv: ["--tags=patch"]
+    status: 2
+    error: {code: RCL2012, at: "4:18", leftOut: "1:1"}
+  - name: always keeps a step that is read
+    source: |
+      param name: string
+
+      @tags(always)
+      exec.read "uname -r" as kernel
+
+      @tags(patch)
+      message "patch $name $(kernel.text)"
+    argv: ["--tags=patch", "--name=web"]
+    args: {name: web}
+  - name: skip-tags leaves out an always step that is read
+    source: |
+      @tags(always)
+      exec.read "uname -r" as kernel
+
+      @tags(patch)
+      message "patch $(kernel.text)"
+    argv: ["--tags=patch", "--skip-tags=always"]
+    status: 2
+    error: {code: RCL2012, at: "5:18", leftOut: "2:1"}
+  - name: the first of two reads is reported
+    source: |
+      exec.read "uname -r" as kernel
+
+      exec.read "uname -m" as machine
+
+      @tags(patch)
+      message "patch $(machine.text) $(kernel.text)"
+    argv: ["--tags=patch"]
+    status: 2
+    error: {code: RCL2012, at: "6:18", leftOut: "3:1"}
+  - name: a handler of a selected step reads a step that is left out
+    source: |
+      handler report:
+          message "written on $(kernel.text)"
+
+      exec.read "uname -r" as kernel
+
+      @tags(config)
+      exec "write-config", notify: report
+    argv: ["--tags=config"]
+    status: 2
+    error: {code: RCL2012, at: "2:27", leftOut: "4:1"}
+  - name: a hook of a selected step reads a step that is left out
+    source: |
+      exec.read "uname -r" as kernel
+
+      @tags(config)
+      exec "write-config":
+          on failure:
+              message "failed on $(kernel.text)"
+    argv: ["--tags=config"]
+    status: 2
+    error: {code: RCL2012, at: "6:30", leftOut: "1:1"}
+  - name: the guard of an entered group reads a step that is left out
+    source: |
+      exec.read "uname -r" as kernel
+
+      group "Patch":
+          when: kernel.text != ""
+
+          steps:
+              @tags(patch)
+              message "patch"
+    argv: ["--tags=patch"]
+    status: 2
+    error: {code: RCL2012, at: "4:11", leftOut: "1:1"}
+  - name: a step reads the output of a group that reads a step that is left out
+    source: |
+      group "Collect" as collected:
+          steps:
+              @tags(dump)
+              exec.read "app dump" as dump
+
+              @tags(version)
+              exec.read "app version" as version
+          output: dump.text
+
+      @tags(version)
+      message collected.output
+    argv: ["--tags=version"]
+    status: 2
+    error: {code: RCL2012, at: "11:9", leftOut: "4:9"}
+  - name: a common field of an entered group reads no output
+    source: |
+      param name: string
+
+      group "Collect" as collected:
+          steps:
+              @tags(dump)
+              exec.read "app dump" as dump
+
+              @tags(version)
+              exec.read "app version" as version
+          output: dump.text
+
+      @tags(version)
+      message "collected for $name" when collected.succeeded
+    argv: ["--tags=version", "--name=web"]
+    args: {name: web}
+  - name: a step reads a group that is left out
+    source: |
+      @tags(dump)
+      group "Collect" as collected:
+          steps:
+              exec.read "app dump" as dump
+
+      @tags(report)
+      message "collected" when collected.succeeded
+    argv: ["--tags=report"]
+    status: 2
+    error: {code: RCL2012, at: "7:26", leftOut: "2:1"}
+  - name: a value that no step of the run reads is left alone
+    source: |
+      param name: string
+
+      @tags(dump)
+      exec.read "app dump" as dump
+
+      values:
+          text: dump.text
+
+      @tags(dump)
+      message text
+
+      @tags(report)
+      message "report for $name"
+    argv: ["--tags=report", "--name=web"]
+    args: {name: web}
+  - name: a step on request reads a step of another gate
+    source: |
+      @tags(never, dump)
+      exec.read "app dump" as dump
+
+      @tags(never, show)
+      message dump.text
+    argv: ["--tags=show"]
+    status: 2
+    error: {code: RCL2012, at: "5:9", leftOut: "2:1"}
+  - name: a setting of a session reads a step that is left out
+    source: |
+      @tags(provision)
+      exec.read "create-host" as created
+
+      @tags(deploy)
+      group "Deploy":
+          sessions:
+              remote: ssh:
+                  host: created.text
+                  user: "deploy"
+                  agent: true
+
+          on: remote
+
+          steps:
+              exec "app deploy"
+    argv: ["--tags=deploy"]
+    status: 2
+    error: {code: RCL2012, at: "8:19", leftOut: "2:1"}

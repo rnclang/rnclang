@@ -413,6 +413,16 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 
 `--dry-run` makes a dry run of the wrapper ([dry-run.md](dry-run.md)). The check is performed, because `fs.stat` only reads: the sessions are opened, the system of every host is verified, and the parameters are bound as in a run. The entry scenario then runs as a dry run on every host that passed.
 
+## 7.4. Tags
+
+`--tags` and `--skip-tags` select steps of the entry scenario ([execution.md](execution.md), section 11). They are options of a program, so they stand before or after the path ([tool.md](tool.md), section "Tags").
+
+- The steps of the wrapper are outside the selection. The check of the hosts is always performed, and so is the step that fails the run for a host that failed the check.
+- The selection starts in the entry scenario and is the same on every host. The tags of the run are those of the entry scenario and of the modules that it invokes.
+- A selection that cannot run ends the run before the check: no host is contacted (execution.md, section 11.6).
+- `--list-tags` prints the tags of the entry scenario. It reads no inventory and contacts no host.
+- If the output of the entry scenario reads a step that the selection leaves out, the entry scenario has no output, and neither has the run (execution.md, section 11.5).
+
 ---
 
 # 8. Diagnostics

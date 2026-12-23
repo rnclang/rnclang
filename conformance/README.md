@@ -482,6 +482,8 @@ which arguments the command line binds, not what the scenario does.
 | `inventory` | A file for `--inventory`, with the same keys. `argv` names it (inventory.md, section 9) |
 | `args` | The arguments that the command line binds, by the names of the parameters, in the notation of values.md, section 16 |
 | `status` | The exit status |
+| `stdout` | With `status`: the text that the tool writes to standard output. Without the key, that text is not compared |
+| `error` | With the status 2, for an error that has a code: `code`, and `at`, the position as `line:column`. For `RCL2012` also `leftOut`, the position of the step that the selection leaves out (execution.md, section 11.5). The text on standard error holds the code, and each position after the path of the scenario and a colon |
 
 A case has `args` or `status`, never both.
 
@@ -489,8 +491,8 @@ A case has `args` or `status`, never both.
   these arguments: what `args` holds in the scenario (language.md, section
   6.4). A parameter that the command line does not give is not listed.
 - With `status`, the tool runs nothing and ends with this status: 2 for a
-  command line or arguments that are not valid, 0 for `--help` and
-  `--version`.
+  command line or arguments that are not valid, 0 for `--help`,
+  `--version` and `--list-tags`.
 
 A case gives the same result with `run` on the source and with a program that
 a tool builds from the source. How an implementation observes the arguments is

@@ -240,7 +240,7 @@ cases:
     source: |
       @build(os, arch): ["linux", "arm64"]
       exec "make"
-    error: {code: RCL1101, at: "1:10"}
+    error: {code: RCL1101, at: "1:12"}
   - name: an empty list of rules
     source: |
       @nolint(): "Legacy installation procedure"

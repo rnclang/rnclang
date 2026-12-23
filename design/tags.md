@@ -163,6 +163,8 @@ The grammar gives the rest: `RCL1101` for quotes, a payload, an empty list, a se
 
 A candidate and a probe are lists of replacements in the text of the grammar. The kinds of evidence and what each shows are those of [grammar-study.md](grammar-study.md), section 2.2.
 
+The measurements were made before the specification took the form. #334 adopted `tags-directive`, together with a comma after the selector of `@build` ([#342](https://github.com/rnclang/rnclang/issues/342)). Since then `spec/grammar.ebnf` is no longer the pinned grammar, so on master the script checks the facts only: `readings` by the grammar after the change, and `before` by the pinned grammar where the two differ. The experiments need the tree of the baseline.
+
 ```sh
 python3 -m pip install --requirement tools/requirements.txt
 python3 tools/grammar_study.py --study design/tags                        # facts and witnesses

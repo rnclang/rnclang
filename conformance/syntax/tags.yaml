@@ -1,0 +1,327 @@
+# Tags (language.md, sections 33.15, 40.1, 40.2 and 40.8): the directives
+# @tags and @unit.tags, their form, their owners, and what the syntax stage
+# rejects. The check rejects a reserved name and a tag inside a hook or a
+# handler.
+cases:
+  - name: tags before an invocation
+    source: |
+      @tags(patch, security)
+      package.upgrade
+    formatted: |
+      @tags(patch, security)
+      package.upgrade
+  - name: one tag with a hyphen and an underscore
+    source: |
+      @tags(db-migrate)
+      exec "migrate"
+
+      @tags(phase_2)
+      exec "finish"
+  - name: words of the language are symbols
+    source: |
+      @tags(when, match, each, always, never)
+      exec "x"
+  - name: tags are written on one line
+    source: |
+      @tags( patch ,security, )
+      package.upgrade
+    formatted: |
+      @tags(patch, security)
+      package.upgrade
+  - name: a list of tags on several lines keeps its form
+    source: |
+      @tags(
+        patch,
+            security)
+      package.upgrade
+    formatted: |
+      @tags(
+          patch,
+          security,
+      )
+      package.upgrade
+  - name: tags keep their order
+    source: |
+      @tags(security, patch, always)
+      package.upgrade
+    formatted: |
+      @tags(security, patch, always)
+      package.upgrade
+  - name: tags with the other directives and the prefix properties
+    source: |
+      ## Upgrades every package.
+      @build(os): "linux"
+      @tags(patch)
+      @nolint(exec-prefer-native): "Vendor script"
+      @[title]: "Upgrade"
+      exec "vendor-upgrade"
+
+      @nolint(exec-prefer-native): "Vendor script"
+      @tags(patch)
+      @build(os): "linux"
+      exec "vendor-check"
+    formatted: |
+      ## Upgrades every package.
+      @build(os): "linux"
+      @tags(patch)
+      @nolint(exec-prefer-native): "Vendor script"
+      @[title]: "Upgrade"
+      exec "vendor-upgrade"
+
+      @nolint(exec-prefer-native): "Vendor script"
+      @tags(patch)
+      @build(os): "linux"
+      exec "vendor-check"
+  - name: tags before a group and its steps
+    source: |
+      @tags(patch)
+      @[when]: enabled
+      group "Patch the system":
+          steps:
+              package.upgrade
+
+              @tags(reboot)
+              reboot
+  - name: tags before a match step and in a case
+    source: |
+      @build(os): "linux"
+      @tags(install)
+      match family as install:
+          "debian":
+              @tags(debian)
+              exec "apt-get install --yes nginx"
+          else:
+              exec "dnf install --assumeyes nginx"
+  - name: tags before a module invocation on a session
+    source: |
+      @tags(deploy)
+      sudo.deploy "web", release: release
+  - name: tags of a file
+    source: |
+      @unit.build(os): "linux"
+      @unit.tags(web, patch)
+
+      import "./a.rcl"
+
+      exec "x"
+    formatted: |
+      @unit.build(os): "linux"
+      @unit.tags(web, patch)
+
+      import "./a.rcl"
+
+      exec "x"
+  - name: tags of a file before its build condition
+    source: |
+      @unit.tags(web)
+      @unit.build(os): "linux"
+      exec "x"
+  - name: tags is a name where no directive stands
+    source: |
+      values:
+          tags: ["a", "b"]
+
+      @[tags]: tags
+      label "web"
+
+      exec.read "git tag" as listed, tags: tags
+  - name: a comma after the selector of a build condition
+    source: |
+      @build(os,): "linux"
+      exec "make"
+    formatted: |
+      @build(os): "linux"
+      exec "make"
+  - name: a selector on a line of its own
+    source: |
+      @build(
+          os): "linux"
+      exec "make"
+
+      @build(
+          arch,
+      ): "arm64"
+      exec "make"
+    formatted: |
+      @build(
+          os,
+      ): "linux"
+      exec "make"
+
+      @build(
+          arch,
+      ): "arm64"
+      exec "make"
+  - name: a comment before a selector
+    source: |
+      @unit.build(
+        # The system of the program.
+        os): "linux"
+      exec "make"
+    formatted: |
+      @unit.build(
+          # The system of the program.
+          os,
+      ): "linux"
+      exec "make"
+  - name: a tag in quotes
+    source: |
+      @tags("patch", "security")
+      package.upgrade
+    error: {code: RCL1101, at: "1:7"}
+  - name: tags with a payload
+    source: |
+      @tags(patch): "Monthly"
+      package.upgrade
+    error: {code: RCL1101, at: "1:13"}
+  - name: tags as a payload
+    source: |
+      @tags: ["patch"]
+      package.upgrade
+    error: {code: RCL1101, at: "1:6"}
+  - name: an empty list of tags
+    source: |
+      @tags()
+      package.upgrade
+    error: {code: RCL1101, at: "1:7"}
+  - name: tags without a list
+    source: |
+      @tags
+      package.upgrade
+    error: {code: RCL1101, at: "1:6"}
+  - name: tags on the line of the step
+    source: |
+      @tags(patch) package.upgrade
+    error: {code: RCL1101, at: "1:14"}
+  - name: two tags without a comma
+    source: |
+      @tags(patch security)
+      package.upgrade
+    error: {code: RCL1101, at: "1:13"}
+  - name: a number after the hyphen of a tag
+    source: |
+      @tags(phase-2)
+      package.upgrade
+    error: {code: RCL1101, at: "1:13"}
+  - name: a tag that starts with a digit
+    source: |
+      @tags(2fa)
+      package.upgrade
+    error: {code: RCL1003, at: "1:7"}
+  - name: a dot in a tag
+    source: |
+      @tags(web.config)
+      package.upgrade
+    error: {code: RCL1101, at: "1:10"}
+  - name: spaces around the hyphen of a tag
+    source: |
+      @tags(db - migrate)
+      exec "migrate"
+    error: {code: RCL1101, at: "1:10"}
+  - name: a selector after tags
+    source: |
+      @tags(patch)[cmd]
+      exec "x"
+    error: {code: RCL1101, at: "1:13"}
+  - name: tags after a prefix property
+    source: |
+      @[title]: "Upgrade"
+      @tags(patch)
+      exec "vendor-upgrade"
+    error: {code: RCL1101, at: "2:2"}
+  - name: tags before an import
+    source: |
+      @tags(patch)
+      import "./patch.rcl" as patch
+    error: {code: RCL1101, at: "2:1"}
+  - name: tags before a parameter
+    source: |
+      @tags(patch)
+      param release: string
+    error: {code: RCL1101, at: "2:1"}
+  - name: tags before a values block
+    source: |
+      @tags(patch)
+      values:
+          root: "/opt"
+    error: {code: RCL1101, at: "2:1"}
+  - name: tags before a binding of a values block
+    source: |
+      values:
+          @tags(patch)
+          root: "/opt"
+    error: {code: RCL1101, at: "2:6"}
+  - name: tags before a handler
+    source: |
+      @tags(reload)
+      handler reload:
+          exec "systemctl reload nginx"
+    error: {code: RCL1101, at: "2:1"}
+  - name: tags before a case of a match step
+    source: |
+      match family:
+          @tags(debian)
+          "debian":
+              exec "a"
+    error: {code: RCL1101, at: "2:5"}
+  - name: tags before an output
+    source: |
+      exec "x"
+
+      @tags(patch)
+      output: 1
+    error: {code: RCL1101, at: "4:1"}
+  - name: tags before an element of a list
+    source: |
+      values:
+          items:
+              @tags(patch)
+              - 1
+    error: {code: RCL1101, at: "3:10"}
+  - name: tags in the block of an invocation
+    source: |
+      exec "x":
+          @tags(patch)
+          workdir: "/"
+    error: {code: RCL1101, at: "2:5"}
+  - name: tags without an owner
+    source: |
+      exec "x"
+      @tags(patch)
+    error: {code: RCL1101, at: "3:1"}
+  - name: tags of a file after an import
+    source: |
+      import "./a.rcl"
+
+      @unit.tags(patch)
+      exec "x"
+    error: {code: RCL1101, at: "3:2"}
+  - name: tags of a file with a payload
+    source: |
+      @unit.tags(patch): "x"
+      exec "x"
+    error: {code: RCL1101, at: "1:18"}
+  - name: a second list of tags before one owner
+    source: |
+      @tags(patch)
+      @build(os): "linux"
+      @tags(security)
+      exec "x"
+    error: {code: RCL1201, at: "3:1"}
+  - name: a tag twice in one list
+    source: |
+      @tags(patch, security, patch)
+      exec "x"
+    error: {code: RCL1201, at: "1:24"}
+  - name: a second list of tags of a file
+    source: |
+      @unit.tags(web)
+      @unit.tags(patch)
+      exec "x"
+    error: {code: RCL1201, at: "2:1"}
+  - name: an empty line after tags
+    source: |
+      @tags(patch)
+
+      exec "x"
+    error: {code: RCL1202, at: "1:1"}

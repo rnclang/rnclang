@@ -59,6 +59,26 @@
       "description": "The values that the command line and the argument file gave, by the names of the parameters, in the notation of values.md, section 16.",
       "type": "object"
     },
+    "tags": {
+      "description": "The tags that --tags gave, each once, in ascending order of the bytes of the names. Absent without the option.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(-[A-Za-z_][A-Za-z0-9_]*)*$"
+      }
+    },
+    "skipTags": {
+      "description": "The tags that --skip-tags gave, each once, in ascending order of the bytes of the names. Absent without the option.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(-[A-Za-z_][A-Za-z0-9_]*)*$"
+      }
+    },
     "user": {
       "description": "The name of the user that runs the program, or its id.",
       "type": "string",

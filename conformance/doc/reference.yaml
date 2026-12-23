@@ -355,3 +355,46 @@ cases:
           imports: []
           output: {type: HostFacts}
       templates: []
+
+  - name: an entry lists the tags that its file writes
+    files:
+      main.rcl: |
+        ## Maintain the web server.
+
+        @unit.tags(web)
+
+        import "./remove.rcl"
+
+        @tags(patch, security)
+        message "patch"
+
+        @tags(always)
+        group "Report":
+            steps:
+                @tags(patch)
+                message "report"
+
+        remove "example.com"
+      remove.rcl: |
+        @unit.tags(never, remove)
+
+        primary param domain: string
+
+        message "remove $domain"
+    paths: [main.rcl]
+    showDefaults: false
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-main_2Ercl
+          path: main.rcl
+          doc: Maintain the web server.
+          usage: true
+          params: []
+          imports:
+            - alias: remove
+              path: remove.rcl
+              refs: []
+          tags: [always, patch, security, web]
+      templates: []

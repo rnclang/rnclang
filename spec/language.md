@@ -105,12 +105,13 @@ There is no continuation with a backslash.
 
 ## 3.6. Directives and prefix properties
 
-A line that starts with `@` is a prefix of the construct after it, its owner. A directive, such as `@build(os): "linux"`, controls tooling or the selection of source (chapter 40). A prefix property, such as `@[policy.timeout]: 30s`, gives a property of its owner (section 39.12).
+A line that starts with `@` is a prefix of the construct after it, its owner. A directive, such as `@build(os): "linux"` or `@tags(install)`, is a static statement about its owner: it selects source, controls tooling, or marks a step for the selection of a run (chapter 40). A prefix property, such as `@[policy.timeout]: 30s`, gives a property of its owner (section 39.12).
 
 ```rcl
 param enabled: bool
 
 @build(os): "linux"
+@tags(install)
 @nolint(exec-prefer-native): "Legacy installation procedure"
 @[policy.timeout]: 30s
 @[policy.attempts]: 3
@@ -2957,7 +2958,7 @@ The guard `when` is evaluated first, before the title, the policies and the argu
 
 The guard is checked like every expression, also when a run never evaluates it. [execution.md](execution.md), section 2, gives the steps of one execution.
 
-A guard decides during the run. A directive `@build` decides before the check, by the build target, and a step that it removes has no result and no event (section 40.5).
+A guard decides during the run. A directive `@build` decides before the check, by the build target, and a step that it removes has no result and no event (section 40.5). A directive `@tags` decides when a run starts, by the options `--tags` and `--skip-tags`: a step that the selection leaves out evaluates no guard, and has no result and no event either (section 40.8).
 
 ## 14.2. Repeated operations
 
@@ -4982,6 +4983,7 @@ The syntax stage checks these constraints after the grammar.
 | Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | `StaticString`: the path of an import, of a resource or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
 | Directive `@nolint` | No two entries of one owner have the same rule and the same selector (section 40.6) | `RCL1201`, at the second symbol |
+| Directive `@tags`, `@unit.tags` | At most one `@tags` before an owner and one `@unit.tags` in a file, and no symbol twice in one list (section 40.8) | `RCL1201`, at the `@` of the second directive, and at the second symbol |
 | Reason of `@nolint` | The string is not blank (section 40.6) | `RCL1202`, at the string |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 | Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
@@ -5332,7 +5334,16 @@ The name of a session type of the prelude whose settings all have defaults stand
 
 # 40. Directives
 
-A directive controls tooling or the selection of source. It is not a property of its owner: it reaches neither the plan nor the events nor a result nor the help of a program, and no expression reads it.
+A directive is a static statement about its owner or about its file. Its content is fixed in the source: it holds no expression of the scenario, it reads no name, and no expression reads it. It is not a property of its owner: it has no contract and no default, `defaults` and `forward` do not give it, and it is never evaluated.
+
+There are two kinds of directives:
+
+| Kind | Directives | Acts | Reaches |
+|---|---|---|---|
+| A directive of the source | `@build`, `@unit.build`, `@nolint` | Before the check, and in the linter | Nothing after the check: neither the plan nor the program, neither the events nor a result nor the help of a program |
+| A directive of the run | `@tags`, `@unit.tags` | When a run starts | The plan and the program: the tags decide which steps a run performs (section 40.8). No result holds a tag |
+
+A directive is not a prefix property, the other construct that starts with `@` (section 3.6). `@name(...)` is fixed in the source and has no counterpart in the block of its owner. `@[key]: value` is a property: the run evaluates its value, and the same key stands in the block (section 39.12).
 
 ```rcl
 @unit.build(os): ["linux", "darwin"]
@@ -5351,17 +5362,18 @@ param package: string
 ): "Upstream compatibility requirement"
 exec "make install"
 
+@tags(install)
 install package
 ```
 
 ## 40.1. Form
 
-- A directive is `@`, its name, an optional list of arguments in parentheses, a colon and a payload, on a line of its own. The name touches the `@` (section 33.14, rule 13).
+- A directive is `@`, its name, an optional list of arguments in parentheses, and, for a directive that has one, a colon and a payload, on a line of its own. The name touches the `@` (section 33.14, rule 13). `@build`, `@unit.build` and `@nolint` have a payload. `@tags` and `@unit.tags` have none, and end after their arguments.
 - The arguments are static symbols, separated by commas, with an optional comma after the last. A symbol is an identifier, or identifiers joined by single hyphens with no space: `os`, `exec-prefer-native` (section 33.14, rule 15). An argument is never a string or an expression.
 - After its arguments, `@nolint` can have a selector: the path of a property in square brackets, `[env.PATH]` (section 40.6).
-- The directive decides its arguments, its payload and its owners (section 40.2), and the grammar lists them. An unknown name, an argument list of another form and a payload of another form are the error `RCL1101`, at the first token that does not fit. `@requires`, `@cfg`, `@when`, `@desc` and `@unit.nolint` are not directives of the language.
+- The directive decides its arguments, its payload and its owners (section 40.2), and the grammar lists them. An unknown name, an argument list of another form, a payload of another form, a payload after a directive that has none, and a directive without the payload that it needs are the error `RCL1101`, at the first token that does not fit: `@tags(patch): "x"` at the colon, and `@nolint(unused)` at the end of its line. `@requires`, `@cfg`, `@when`, `@desc` and `@unit.nolint` are not directives of the language.
 - A directive whose name starts with `unit.` holds for the whole file and has no owner. It stands at the start of the file, before the first import and the first declaration. After them it is the error `RCL1101`, at `unit`. Every other directive stands before its owner (section 3.6).
-- Several directives can stand before one owner. Their order has no effect, and the formatter keeps it. The examples put `@build` before `@nolint`.
+- Several directives can stand before one owner. Their order has no effect, and the formatter keeps it. The examples put `@build` first, then `@tags`, then `@nolint`.
 
 ## 40.2. The directives of this part
 
@@ -5370,10 +5382,13 @@ install package
 | `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a record type, `resources`, a template, a test, `defaults` and a handler; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
 | `@unit.build` | As for `@build` | As for `@build` | The whole file |
 | `@nolint` | One or more symbols: the names of lint rules; then an optional selector | A string literal: the reason | An import; a parameter, also of a `params` block; a binding of a `values` block; an invocation; a group; the `output` and the `outputs` of a file and of a case of a `match` step; an element of a list block |
+| `@tags` | One or more symbols: the tags | None | An invocation; a group; a `match` step |
+| `@unit.tags` | As for `@tags` | None | The whole file |
 
 - `@build` keeps its owner only in a program for a build target that its condition selects, and `@unit.build` does the same for the whole file (sections 40.3 to 40.5).
 - `@nolint` keeps the named lint rules from reporting advice about its owner, and the string says why (section 40.6).
-- A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`, and `@build` before an `output` is `RCL1101` at the word `output`. Before an element of a list, where a lint directive can stand, another directive is `RCL1101` at its name: `@build` there is the error at the word `build`.
+- `@tags` gives its owner tags, and `@unit.tags` gives them to every step of the file. The options `--tags` and `--skip-tags` of a program select the steps of a run by them (section 40.8).
+- A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`, and `@build` before an `output` is `RCL1101` at the word `output`. Before an element of a list, where a lint directive can stand, another directive is `RCL1101` at its name: `@build` there is the error at the word `build`. `@tags` follows the same rule: before an import it is `RCL1101` at `import`, and before a binding of a `values` block, where other directives can stand, at the word `tags`.
 - The `output` and the `outputs` of an invocation and of a group are properties of their owner, and a directive before the owner names them with a selector: `@nolint(rule)[output]`. A directive inside the block of an invocation or of a group does not match the grammar.
 - A directive before an element of a list block stands on a line of its own, in the column of the dash. It does not stand after the dash, and an element follows it. A list in square brackets has no place for a directive.
 
@@ -5412,7 +5427,7 @@ The grammar gives a condition its form ([grammar.ebnf](grammar.ebnf), `BuildCond
 
 - With a selector, the payload is a string literal or a nonempty list of string literals. `@build(os): "linux"` means `@build: build.os == "linux"`. A list is a choice: `@build(os): ["linux", "darwin"]` means `@build: build.os in ["linux", "darwin"]`.
 - Without a selector, the payload is an expression of a small static form. It holds `build.os` and `build.arch`, string literals, `true` and `false`, the operators `==`, `!=`, `in`, `not in`, `not`, `and` and `or`, and parentheses. The right operand of `in` and `not in` is a list of string literals. The operators have their meaning and their precedence of chapter 8.
-- Another construct does not match the grammar: `RCL1101`, at its first token. So a name of the scenario, a call, an index, another operator, an expression after a selector and an empty list are errors: `@build: package == "demo"` is `RCL1101` at `package`, `@build(os): []` is `RCL1101` at `]`. A selector in quotes and two selectors are errors too: `@build("os"): "linux"` is `RCL1101` at `"os"`, and `@build(os, arch): ["linux", "arm64"]` is `RCL1101` at `,`.
+- Another construct does not match the grammar: `RCL1101`, at its first token. So a name of the scenario, a call, an index, another operator, an expression after a selector and an empty list are errors: `@build: package == "demo"` is `RCL1101` at `package`, `@build(os): []` is `RCL1101` at `]`. A selector in quotes and two selectors are errors too: `@build("os"): "linux"` is `RCL1101` at `"os"`, and `@build(os, arch): ["linux", "arm64"]` is `RCL1101` at `arch`. A comma can follow the selector, as it can follow the last argument of every directive (section 40.1): `@build(os,): "linux"` is valid, and so is a selector on a line of its own with a comma after it.
 - A string literal of a condition has no insertion: `@build(os): "$targetOS"` is the error `RCL1204`, at the opening quote (section 33.15). In a raw string literal `$` is a character.
 
 The check takes a condition as an expression of chapter 8 in a static context of its own. Its only name is `build`, a record with the fields `os` and `arch` of the type `string`. In a condition `build` is always the target: `exec "make" as build` is a valid step, and its result is not visible in a condition.
@@ -5449,6 +5464,7 @@ So:
 - Two declarations of one name conflict only when both are kept (`RCL2006`, at the second). Two imports with the alias `install` for disjoint targets are valid, and so are two bindings of one name in a `values` block.
 - An import that the target does not select plays no part: neither its file, nor its syntax, nor its operations, nor its own imports, also in a cycle.
 - An operation that the profile of its target does not provide is the error `RCL2104` only in a step that is kept (section 12.12).
+- The tags of a removed owner are no tags of the program (section 40.8).
 - The formatter keeps every branch ([format.md](format.md), section 10).
 
 | Situation | Code | Position |
@@ -5573,6 +5589,49 @@ The rule is a heuristic. Its advice does not make a command read-only or prove t
 `RCL7018` is about a reader, not about the grammar. Every source that it reports has one reading, which section 4.4 gives: a name alone reads a value, and an identifier before a colon is a key. The check accepts these sources with every set of declared types, because a declaration must not make a valid source invalid. The rule only points at a name that also names a type, where a person can expect a typed record. A type in scope is here a record type that the file declares: the types of the prelude, such as `Host`, and the other names of section 28.8, such as `host`, do not count, because a key with such a name is ordinary in data. The name of an imported type starts with an alias, as in `lib.Server`, so a name alone is never one. The advice stands at the name. For a reference it says that the name reads a value, and that a typed record is written with braces, `Server {}`. For a key it says that the name is a field here, and that quotes around the key make this explicit: `- "Server": "foo"` gets no advice, and the formatter keeps the quotes ([format.md](format.md), section 1). `@nolint(misleading-type-reference)` before the binding, before the invocation with the path of the property, before the output or before one element of a list silences it (section 40.6).
 
 `RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the parameter, the secret, the binding, the step or the group silences it. A record type and a session take no lint directive (section 40.2), so a project that hides such a name on purpose gives the rule the level `off` ([project.md](project.md), section 2.4).
+
+## 40.8. Tags
+
+```rcl
+@unit.tags(web)
+
+param release: string
+
+@tags(always)
+facts as system
+
+@tags(install, upgrade)
+package "nginx"
+
+@tags(deploy)
+group "Deploy the site":
+    steps:
+        exec ["site", "install", release]
+
+        @tags(never, rollback)
+        exec "site rollback"
+```
+
+A tag marks steps, and a run can perform the steps of some tags only. `@tags` gives its owner the tags of its list, and `@unit.tags` gives its tags to every step of its file. [execution.md](execution.md), section 11, defines the selection: which steps a run performs, what `always` and `never` mean, and what happens when a step of the run reads a step that is left out. [tool.md](tool.md), section "Tags", defines the options `--tags`, `--skip-tags` and `--list-tags`.
+
+- A tag is a symbol (section 40.1): `patch`, `db-migrate`, `phase_2`. It is never a string and never an expression, and no expression reads the tags of a step or the selection of a run. Two tags are the same if their texts are the same: `Patch` is not `patch`, and `db_migrate` is not `db-migrate`.
+- `@tags` stands before an invocation, a group and a `match` step. Its tags pass to every step below its owner, at any depth: the steps of a group, the steps of every case, and the steps of the module that an invocation enters. No tag passes upward.
+- `@unit.tags` stands at the start of a file, in any order with `@unit.build`. Its tags pass to every step of the file, wherever the file is invoked.
+- The tags of a program are one set, also across its modules: `--tags configure` selects the steps with that tag in every file. The tags of an owner that the build target removes are not among them (section 40.5).
+- `always` and `never` are tags with a meaning of their own (execution.md, section 11.3). `all`, `tagged` and `untagged` are reserved and have no meaning: a list that holds one of them is the error `RCL2011`, at the symbol.
+- An owner has at most one `@tags`, and a file at most one `@unit.tags`. A second one is the error `RCL1201`, at its `@`. A list names a tag once, and a second occurrence is `RCL1201` at that symbol. Both are errors of the syntax (section 33.15).
+- A handler and a hook follow the step that notified them or that owns them, and a selection does not reach into them (execution.md, section 11.4). So `@tags` before a step of a hook or of a handler, at any depth, is the error `RCL2011`, at the word `tags`. Before a handler, a case of a `match` step, an import, a parameter, a binding of `values`, an output and an element of a list, the directive does not match the grammar (section 40.2).
+- A step that a run without options performs cannot read a step that such a run leaves out: `RCL2012`, at the name (execution.md, section 11.5).
+
+| Situation | Code | Position |
+|---|---|---|
+| A second `@tags` before one owner, or a second `@unit.tags` in a file | `RCL1201` | The `@` of the second directive |
+| A tag twice in one list | `RCL1201` | The second symbol |
+| `all`, `tagged` or `untagged` in a list | `RCL2011` | The symbol |
+| `@tags` before a step of a hook or of a handler | `RCL2011` | The word `tags` |
+| A step of a run without options reads a step that the run leaves out | `RCL2012` | The name that is read |
+
+Formatter: [format.md](format.md), section 10.
 
 ---
 
@@ -5785,6 +5844,8 @@ exec "make install"
 ```
 
 The parentheses of a directive hold symbols, never an expression, so `exec-prefer-native` is one name and not a subtraction. Rule 15 of section 33.14 requires its parts to touch.
+
+A directive without a payload, such as `@tags(db-migrate)`, ends at the end of its line. Nothing can follow its closing parenthesis there, so the owner on the next line is never read as a part of the directive, and a colon after the parenthesis is an error and no payload.
 
 ## A.19. A marker against the name of a parameter
 
