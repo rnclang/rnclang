@@ -401,7 +401,7 @@ The order of steps 3 to 6 is a security rule. A new file gets its group from the
 *The client.*
 
 - A body with a known length has `Content-Length`. A stream of unknown length is sent in chunks. The client asks for no compression.
-- A redirection is followed as `network.md`, section 4.3, says. The login, the headers `Authorization`, `Cookie` and `Host`, and every header whose value is not public go only to the scheme, host and port of the first address.
+- A redirection is followed as `network.md`, section 4.3, says, and never from `https` to `http`. The login, the headers `Authorization`, `Cookie` and `Host`, and every header whose value is not public go only to the scheme, host and port of the first address.
 - `connectTimeout` limits `connect`, the tunnel of a proxy and the TLS handshake together. The deadline of the operation and a cancellation end the channel.
 - The address, the headers, the body and the credentials go to the server and nowhere else. No process gets them.
 
