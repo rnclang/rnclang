@@ -1856,7 +1856,7 @@ Without an expected type, `{}` does not say whether it is a map or a record. It 
 
 That type is then its expected type, and the table says what `{}` is. Where nothing gives a type, `{}` is the error `RCL2307`, at the opening brace: `param labels = {}`, a binding `labels: {}` of `values`, and `len({})`. The author writes the type: `param labels: map[string] = {}`, or `map[string] {}`.
 
-Braces with at least one field never wait for a type in this way: without an expected type they are an anonymous record.
+Braces with at least one field never wait for a type in this way: without an expected type they are an anonymous record. So `labels == {tier: "web"}` compares a map with a record and is the error `RCL2306` (section 8.8), and the author writes `labels == map[string] {tier: "web"}`.
 
 ### Braces on several lines
 
