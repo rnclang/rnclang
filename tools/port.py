@@ -413,7 +413,9 @@ def edit_diagnostics(text, read):
         "#\n"
         "# A block below a type without the word new is GDX1002, at the first\n"
         "# character of the block (language.md, section 4.4). A message can say\n"
-        "# there that a typed construction starts with new.\n",
+        "# there that a typed construction starts with new. So is a block below the\n"
+        "# type of a session without a colon (section 25.2), and a message can name\n"
+        "# the colon.\n",
     )
     # An argument that only a module of std/ can bind, such as code of fail,
     # is unknown elsewhere (operations.md, section 5).
@@ -3374,7 +3376,7 @@ is the short form of
 
 ```gdx
 sessions:
-    admin: sudo
+    admin: sudo:
         via: target
 
 admin.exec "systemctl restart app"
@@ -3683,7 +3685,7 @@ def edit_sessions(text, read):
                    "            steps:\n                deploy as done:\n                    using:\n"
                    "                        target: admin\n\n                    policy:\n"
                    "                        allowFail: true\n",
-                   "                admin: sudo\n                    via: remote\n\n"
+                   "                admin: sudo:\n                    via: remote\n\n"
                    "            on: admin\n\n"
                    "            steps:\n                deploy as done:\n                    policy:\n"
                    "                        allowFail: true\n")
@@ -4090,7 +4092,7 @@ CASE_EDITS = {
         # section 3), so the case declares the session.
         ("      session target: host\n\n      target.http.check \"http://localhost:8080/health\"\n"
          "    sessions: {target: web01}\n",
-         "      secret key: ssh.identity\n\n      sessions:\n          web: ssh\n              host: \"web01\"\n"
+         "      secret key: ssh.identity\n\n      sessions:\n          web: ssh:\n              host: \"web01\"\n"
          "              user: \"deploy\"\n              identity: key\n\n"
          "      web.http.check \"http://localhost:8080/health\"\n"
          "    secrets: {key: \"PRIVATE KEY\"}\n"
@@ -4236,7 +4238,7 @@ CASE_EDITS = {
          "    source: |\n"
          "      secret key: ssh.identity\n\n"
          "      sessions:\n"
-         "          remote: ssh\n"
+         "          remote: ssh:\n"
          "              host: \"web01\"\n"
          "              user: \"deploy\"\n"
          "              identity: key\n\n"
@@ -4944,7 +4946,7 @@ STREAM_BYTES_CASES = """\
       secret key: ssh.identity
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -5152,6 +5154,54 @@ def new_constructions(text, lines, positions):
     return text
 
 
+# The block of settings of a session follows a colon after its type
+# (language.md, section 25.2; rnclang/rnclang#279). For each file: the
+# number of such entries that come from the source without the colon. The
+# text of this script has it.
+SESSION_BLOCKS = {
+    "conformance/syntax/accepted.yaml": 1,
+    "conformance/check/sessions.yaml": 12,
+    "conformance/check/streams.yaml": 3,
+    "conformance/run/commands.yaml": 2,
+    "conformance/run/dry-run.yaml": 1,
+    "conformance/run/network.yaml": 4,
+    "conformance/run/sessions.yaml": 12,
+    "conformance/run/streams.yaml": 10,
+    "spec/sessions.md": 1,
+}
+SESSION_ENTRY_LINE = re.compile(r"( *)[A-Za-z_]\w*: [A-Za-z_][\w.]*")
+
+
+def session_blocks(text, count):
+    """Write a colon after the type of every entry of a sessions block that
+    a block of settings follows. An entry with its settings on its line, or
+    without settings, stays."""
+    out = text.split("\n")
+    found = 0
+    # The indentation of the sessions block that the line stands in.
+    block = None
+    for number, line in enumerate(out):
+        bare = line.lstrip(" ")
+        if not bare:
+            continue
+        indent = len(line) - len(bare)
+        if block is not None and indent <= block:
+            block = None
+        if bare == "sessions:":
+            block = indent
+            continue
+        entry = SESSION_ENTRY_LINE.fullmatch(line)
+        if block is None or not entry:
+            continue
+        following = next((other for other in out[number + 1:] if other.strip()), "")
+        if len(following) - len(following.lstrip(" ")) > indent:
+            out[number] = line + ":"
+            found += 1
+    if found != count:
+        raise PortError(f"expected {count} sessions with a block of settings, found {found}")
+    return "\n".join(out)
+
+
 def port(godexer):
     def read(path):
         return subprocess.run(
@@ -5167,6 +5217,8 @@ def port(godexer):
         text = header(destination) + rename(text)
         if destination in NEW_CONSTRUCTIONS:
             text = new_constructions(text, *NEW_CONSTRUCTIONS[destination])
+        if destination in SESSION_BLOCKS:
+            text = session_blocks(text, SESSION_BLOCKS[destination])
         left = LEFTOVER.search(text)
         if left:
             line = text.count("\n", 0, left.start()) + 1

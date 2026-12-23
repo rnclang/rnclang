@@ -395,13 +395,13 @@ cases:
       param unit: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
 
       sessions:
-          admin: sudo
+          admin: sudo:
               via: remote
 
       admin.sh "systemctl restart $unit"

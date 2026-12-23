@@ -63,7 +63,7 @@ Secret
     = "secret" ID ":" Type NL
 
 (* Sessions: language.md, chapter 25. The settings of a session stand on
-   the line of its type or in a block below it. *)
+   the line of its type, or in a block after a colon. *)
 
 Session
     = "session" ID ":" Type NL
@@ -72,7 +72,7 @@ Sessions
     = "sessions" ":" NL IN SessionEntry+ OUT
 
 SessionEntry
-    = ID ":" Type (Fields | NL)
+    = ID ":" Type (":" NL IN Field+ OUT | LineFields | NL)
 
 ParamEntry
     = "embed" Type NL

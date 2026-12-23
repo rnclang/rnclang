@@ -221,7 +221,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -253,7 +253,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -282,7 +282,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key

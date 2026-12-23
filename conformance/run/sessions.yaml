@@ -95,7 +95,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -133,7 +133,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -151,13 +151,13 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
 
       sessions:
-          admin: sudo
+          admin: sudo:
               via: remote
 
       admin.exec ["id"]
@@ -182,7 +182,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -216,7 +216,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -245,7 +245,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -265,7 +265,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -297,7 +297,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -337,7 +337,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -385,7 +385,7 @@ cases:
             each: server in servers
 
             sessions:
-                remote: ssh
+                remote: ssh:
                     host: server
                     user: "deploy"
                     identity: key
@@ -434,7 +434,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key

@@ -65,7 +65,7 @@ is the short form of
 
 ```rcl
 sessions:
-    admin: sudo
+    admin: sudo:
         via: target
 
 admin.exec "systemctl restart app"
@@ -418,12 +418,12 @@ group "Rollout":
             concurrency: 2
 
             sessions:
-                remote: ssh
+                remote: ssh:
                     host: server
                     user: "deploy"
                     identity: deployKey
 
-                admin: sudo
+                admin: sudo:
                     via: remote
 
             on: admin

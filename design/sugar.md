@@ -78,7 +78,7 @@ exec "systemctl daemon-reload", when: unit.changed
 - `output` with a type, `output: string = x`, is written in a block. On the line it is a syntax error (`RCL1101`), at the `=`.
 - A property whose value is a block (`policy`, `env`, `using`, `args`, `outputs`, a hook, a block literal) does not fit on the line. A step that has one is written as a block. The parts of a block can still be short themselves.
 - A block of fields under a key can stand on the line of the key, with the colon of the key and a comma between its entries: `policy: attempts: 3, delay: 5s`, `values: revision: git.text`, `using: source: backup`. The comma is not optional there. One level only: a block of fields on a line cannot hold another one.
-- A session definition takes the same form: `root: sudo via: remote`.
+- A session definition takes the same form: `root: sudo via: remote`. A block of settings stands after a colon, as a block of properties does: `root: sudo:`.
 - The fields of a typed construction take the same form after the colon of `new T:`, as in `web: new Server: host: "a", port: 80`. This is the rule for a block of fields on the line of its key, with the same required comma and the same single level, and no short form of its own. The line holds the fields to its end, so the form stands only where a value stands. Inside a line a construction is written with braces, `new Server {host: "a"}`. Braces are an expression and no short form: the formatter keeps them ([new-construction.md](new-construction.md)).
 - Canonical form: one property on each line, in the order of the source.
 
@@ -133,7 +133,7 @@ group "Web servers":
     concurrency: 5
 
     sessions:
-        remote: ssh
+        remote: ssh:
             host: h.address ?? h.name
             user: "deploy"
             identity: deployKey
@@ -156,7 +156,7 @@ Need: one step as root, one step on the controller.
 ```rcl
 # Canonical
 sessions:
-    admin: sudo
+    admin: sudo:
         via: target
 
 admin.exec "systemctl restart app"

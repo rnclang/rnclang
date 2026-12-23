@@ -8,11 +8,11 @@ cases:
   - name: machines with the system of their profile
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -47,7 +47,7 @@ cases:
   - name: a machine of another system fails the operation that needs the session
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -69,7 +69,7 @@ cases:
   - name: a Linux machine behind a session with os darwin
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -86,7 +86,7 @@ cases:
   - name: a tolerated mismatch leaves the session closed and the next operation opens it again
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -114,7 +114,7 @@ cases:
   - name: sudo is not opened through a machine of another system
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -132,7 +132,7 @@ cases:
   - name: sudo has the profile of its session and reads no system
     source: |
       sessions:
-          mac: ssh
+          mac: ssh:
               host: "mini01"
               user: "admin"
               agent: true
@@ -163,7 +163,7 @@ cases:
     dryRun: true
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true
@@ -180,7 +180,7 @@ cases:
     dryRun: true
     source: |
       sessions:
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               agent: true

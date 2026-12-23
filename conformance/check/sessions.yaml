@@ -116,7 +116,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -131,7 +131,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -144,7 +144,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               identity: key
 
@@ -153,7 +153,7 @@ cases:
   - name: ssh without a way to log in
     source: |
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
 
@@ -164,7 +164,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -177,7 +177,7 @@ cases:
       secret token: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: token
               user: "deploy"
               password: token
@@ -189,7 +189,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -201,7 +201,7 @@ cases:
       secret key: string
 
       sessions:
-          remote: ssh
+          remote: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -232,7 +232,7 @@ cases:
         secret key: string
 
         sessions:
-            remote: ssh
+            remote: ssh:
                 host: "web01"
                 user: "deploy"
                 identity: key
@@ -240,7 +240,7 @@ cases:
         sessions:
             here: local
 
-            admin: sudo
+            admin: sudo:
                 via: remote
 
         lib:
@@ -269,7 +269,7 @@ cases:
   - name: session through a session that is declared later
     source: |
       sessions:
-          admin: sudo
+          admin: sudo:
               via: here
 
           here: local
@@ -301,6 +301,6 @@ cases:
   - name: unknown type of a session
     source: |
       sessions:
-          box: ftp
+          box: ftp:
               host: "a"
     error: {code: RCL2005, at: "2:10"}

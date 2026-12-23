@@ -100,12 +100,12 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
 
-          web: ssh
+          web: ssh:
               host: "web01"
               user: "deploy"
               identity: key
@@ -146,7 +146,7 @@ cases:
       secret key: string
 
       sessions:
-          db: ssh
+          db: ssh:
               host: "db01"
               user: "backup"
               identity: key
@@ -181,7 +181,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -221,7 +221,7 @@ cases:
       secret key: string
 
       sessions:
-          db: ssh
+          db: ssh:
               host: "db01"
               user: "backup"
               identity: key
@@ -256,7 +256,7 @@ cases:
       secret key: string
 
       sessions:
-          db: ssh
+          db: ssh:
               host: "db01"
               user: "backup"
               identity: key
@@ -293,7 +293,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -320,7 +320,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -366,7 +366,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -401,7 +401,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
@@ -435,7 +435,7 @@ cases:
       secret key: string
 
       sessions:
-          build: ssh
+          build: ssh:
               host: "build01"
               user: "ci"
               identity: key
