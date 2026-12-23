@@ -30,17 +30,45 @@ cases:
       param target: string
     error: {code: RCL2006, at: "1:7"}
   - name: a required session named local
+    source: |
+      session local: host
+    error: {code: RCL2006, at: "1:9"}
+  - name: a result named sudo hides the session before the step that binds it
+    source: |
+      sudo.exec ["true"]
+      exec ["id"] as sudo
+    error: {code: RCL2004, at: "1:1"}
+  - name: an alias named sudo before a head
     files:
       main.rcl: |
-        import "./lib.rcl"
+        import "./sudo.rcl"
 
-        lib:
-            using:
-                local: sudo
-      lib.rcl: |
-        session local: host
+        sudo.exec ["true"]
+      sudo.rcl: |
+        exec ["true"]
+    error: {code: RCL2004, at: "3:6"}
+  - name: a value named sudo is no session for on
+    source: |
+      values:
+          sudo: "root"
 
-        local.exec ["true"]
+      group "Restart the service":
+          on: sudo
+
+          steps:
+              exec ["true"]
+    error: {code: RCL2301, at: "5:9"}
+  - name: a group that declares a session named sudo
+    source: |
+      group "Deploy as the user of the application":
+          sessions:
+              sudo: sudo user: "deploy"
+
+          on: sudo
+
+          steps:
+              exec ["true"]
+              sudo.exec ["id"]
     ok: true
   - name: a managed session named target
     source: |

@@ -682,22 +682,34 @@ cases:
       - {rule: hides-prelude-name, at: "1:8"}
       - {rule: hides-prelude-name, at: "2:23"}
       - {rule: hides-prelude-name, at: "5:5"}
-  - name: declared names that hide the sessions local and sudo
+  - name: declared names that hide the names sudo and ssh
     source: |
-      param local: string
+      param hosts: list[string]
 
-      values:
-          sudo: 1
+      secret ssh: string
 
-      exec ["echo", local, "$sudo"] as ssh
+      exec ["ping", "-c", "1", sudo], each: sudo in hosts
 
-      output: ssh.stdout
+      output: len(hosts)
     rules:
       hides-prelude-name: {}
     advice:
-      - {rule: hides-prelude-name, at: "1:7"}
-      - {rule: hides-prelude-name, at: "4:5"}
-      - {rule: hides-prelude-name, at: "6:34"}
+      - {rule: hides-prelude-name, at: "3:8"}
+      - {rule: hides-prelude-name, at: "5:39"}
+  - name: a variable of collect with the name of a session type gets no advice
+    source: |
+      param hosts: list[string]
+
+      values:
+          names: collect
+              each: sudo in hosts
+              item: upper(sudo)
+          again: [upper(ssh) for ssh in hosts]
+
+      output: [len(names), len(again)]
+    rules:
+      hides-prelude-name: {}
+    advice: []
   - name: a lint directive before the import that hides an operation
     files:
       main.rcl: |
@@ -729,7 +741,7 @@ cases:
       param files: list[FileInfo]
       param boxes: list[ssh]
       param first: p.Host
-      param exec: string = "make"
+      param exec: list[string] = ["make"]
       param fs: string = "/srv"
 
       p.exec exec, workdir: fs

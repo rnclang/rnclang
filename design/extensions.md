@@ -213,7 +213,7 @@ packages:
 3. **Code needs a name on a list.** A package with an LLVM extension is used only if `allow.native` in `runcil.yaml` names it. Otherwise its `import` is the error `RCL2109 PackageNotAllowed`. This is a code of its own: `RCL2104` means that a target lacks an operation, and a caller must be able to tell the two apart. A package of Runcil modules needs no entry.
 4. **A module gets what it is given.** A module of a package sees its arguments, the target, and the sessions and secrets that the caller binds with `using`. It cannot read a value, a secret or a session of the caller in another way. This is the isolation of every module.
 5. **Secrets flow by the rules of the language.** A parameter of a package operation is a public sink, so a secret cannot reach it by accident. A package that needs a secret declares one, and the caller binds it in plain sight.
-6. **No new names at the top level.** Everything of a package stands behind its alias. A package cannot replace an operation of the prelude.
+6. **No new names at the top level.** Everything of a package stands behind its alias. A package cannot replace an operation of the prelude. An alias with the first name of such an operation hides it in the file that declares the alias and nowhere else (language.md, section 13.10).
 7. **The engine stays in control.** An operation of an extension performs one operation at a time. It cannot start steps, skip a guard, or write events of other steps.
 8. **Signatures are optional, digests are not.** A later version can verify a signature of a publisher when a package is fetched. The pin by digest is what a build relies on.
 

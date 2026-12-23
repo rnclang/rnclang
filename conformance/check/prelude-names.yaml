@@ -121,7 +121,7 @@ cases:
     error: {code: RCL2004, at: "6:4"}
   - name: a parameter with the name of an operation hides nothing
     source: |
-      param exec: string = "make"
+      param exec: list[string] = ["make"]
 
       exec exec
     ok: true
@@ -155,3 +155,24 @@ cases:
 
         message job
     error: {code: RCL2004, at: "3:14"}
+  - name: a name after the alias of the prelude in defaults that starts no operation
+    source: |
+      import "std/prelude" as p
+
+      defaults for p.nothing:
+          policy:
+              timeout: 30s
+    error: {code: RCL2004, at: "3:16"}
+  - name: a session hides no operation after defaults for
+    source: |
+      sessions:
+          fs: ssh:
+              host: "store01"
+              agent: true
+
+      defaults for fs.read:
+          policy:
+              timeout: 30s
+
+      fs.fs.read "/etc/hosts"
+    ok: true

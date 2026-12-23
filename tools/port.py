@@ -3547,7 +3547,7 @@ def edit_dry_run(text, read):
 SESSION_NAMES = """\
 An operation of `host` that is written without a session works on the target (section 1.1).
 
-`local`, `sudo` and `ssh` are the session types of the prelude ([gdx.md](gdx.md), section 25.8). A scenario uses them without an import. A name that a file declares comes before them: a parameter, a value, a result, a session, an alias and a variable can have the name `local`, `sudo` or `ssh`, and where it is visible, the name means what the file declares ([gdx.md](gdx.md), sections 25.12 and 28.8). The session type keeps its name where the type of a session stands. A value, a session or an alias with the name `target` is the error `GDX2006`, at the name, and `GDX2007` in an inner scope.
+`local`, `sudo` and `ssh` are the session types of the prelude ([gdx.md](gdx.md), section 25.8). A scenario uses them without an import. A name that a file declares comes before `sudo` and `ssh`: a parameter, a secret, a value, a result, a session, an alias and a name of `each` can have such a name, and in the scope that declares it the name means what the file declares ([gdx.md](gdx.md), sections 25.12 and 28.8). The session type keeps its name where the type of a session stands. `local` and `target` are names of the language: a value, a session or an alias with one of these names is the error `GDX2006`, at the name, and `GDX2007` in an inner scope.
 
 ## 1.1. The target
 
@@ -3588,7 +3588,7 @@ admin.exec "systemctl restart app"
 
 - The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
 - In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends.
-- In the `sessions` block of a group and in `on` of a group, the name is the session of the sequence that holds the group, as `target` there is the target around the group (section 1.1). So `on: sudo` works through the target around the group, and the later steps of the sequence that holds the group use the same session.
+- In the `sessions` block of a group and in `on` of a group, the name is the session of the sequence that holds the group, as `target` there is the target around the group (section 1.1). So `on: sudo` works through the target around the group, and the later steps of the sequence that holds the group use the same session. A group that declares a session with the name `sudo` hides that session, and `on: sudo` then names the session of the group.
 - It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them. A session that a setting names, as in `via: sudo`, counts as declared just before the first session that names it instead. It is therefore closed after the sessions that work through it (section 2.4).
 - `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `GDX2203`, at `ssh`.
 - A `sudo` with a password, with another user or through another session than the target needs a declaration.
@@ -3913,13 +3913,14 @@ def edit_sessions(text, read):
                    "| An operation that the type of the session does not have | `GDX2004` | The first part "
                    "of the head after the session |\n"
                    "| An operation that the profile of its target lacks (section 1.3) | `GDX2104` | The first "
-                   "part of the head after the session; without a session, the first word of the head |\n")
+                   "part of the head after the session and after the alias of the prelude; without them, "
+                   "the first word of the head |\n")
     text = replace(text, "| A session used outside the scope that declares it | `GDX2009` | The name |\n",
                    "| A session used outside the scope that declares it | `GDX2009` | The name |\n"
-                   "| A value, a session or an alias with the name `target` | "
+                   "| A value, a session or an alias with the name `local` or `target` | "
                    "`GDX2006`; `GDX2007` in an inner scope | The name |\n"
-                   "| A session before the head whose name the file declares as something that is no session, "
-                   "such as `sudo` after `values: sudo: 1` | `GDX2004` | The name |\n"
+                   "| A name before the head that the file declares as something that is neither a session "
+                   "nor an alias, such as `sudo` after `values: sudo: 1` | `GDX2004` | The name |\n"
                    "| `ssh`, or another session type with a setting without a default, used as a session | "
                    "`GDX2203` | The name |\n"
                    "| `on` with a value that is no session, or a session whose type does not implement `host` | "
