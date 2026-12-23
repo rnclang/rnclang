@@ -256,17 +256,16 @@ cases:
               host: "a-host-with-a-long-name.example.com"
               description: "The first web server of the site"
           }
-  - name: a line of braces without a type that is too long goes over several lines
+  - name: a line of braces without a type that is too long becomes a block of fields
     source: |
       values:
           web: {host: "a-host-with-a-long-name.example.com", description: "The first web server of the whole site"}
     formatted: |
       values:
-          web: {
+          web:
               host: "a-host-with-a-long-name.example.com"
               description: "The first web server of the whole site"
-          }
-  - name: braces without a type never become a block
+  - name: braces without a type over several lines become a block of fields
     source: |
       values:
           web: {
@@ -275,11 +274,10 @@ cases:
           }
     formatted: |
       values:
-          web: {
+          web:
               host: "a"
               port: 1
-          }
-  - name: braces after a map type stay braces
+  - name: braces after a map type over several lines become a typed block
     source: |
       values:
           ports: map[int] {
@@ -287,9 +285,8 @@ cases:
           }
     formatted: |
       values:
-          ports: map[int] {
+          ports: map[int]:
               http: 80
-          }
   - name: braces without a field stay braces
     source: |
       values:

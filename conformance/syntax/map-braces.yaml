@@ -1,0 +1,306 @@
+# Braces without a type and braces after a map type (language.md, sections
+# 4.4 and 11.2). A block of fields and braces mean the same, so braces over
+# several lines become the block where one can stand (format.md, section
+# 9.13). typed-records.yaml has the cases of braces after a record type.
+cases:
+  # One line
+  - name: a map between braces on the line of a head
+    source: |
+      exec "make",env:{MODE:"test","JOBS":"4"}
+    formatted: |
+      exec "make", env: {MODE: "test", "JOBS": "4"}
+  - name: braces after a map type on one line
+    source: |
+      values:
+          ports: map[int]{http:80,https:443}
+          none: map[string] { }
+    formatted: |
+      values:
+          ports: map[int] {http: 80, https: 443}
+          none: map[string] {}
+  - name: the keys of a map between braces keep their spelling
+    source: |
+      values:
+          labels: map[string] {tier: "web", 'zone': "a", "stage_$stage": "1", "$name": "x",}
+    formatted: |
+      values:
+          labels: map[string] {tier: "web", 'zone': "a", "stage_$stage": "1", "$name": "x"}
+
+  # Several lines: where a block can stand
+  - name: braces of an argument become a block of fields
+    source: |
+      exec "make":
+          env: {
+              MODE: "test"
+              "JOBS": "4"
+          }
+          workdir: "/srv"
+    formatted: |
+      exec "make":
+          env:
+              MODE: "test"
+              "JOBS": "4"
+          workdir: "/srv"
+  - name: an invocation with four properties becomes a block, and its braces a block of fields
+    source: |
+      deploy "x", env: {
+          MODE: "test"
+      }, a: 1, b: 2, c: 3
+    formatted: |
+      deploy "x":
+          env:
+              MODE: "test"
+          a: 1
+          b: 2
+          c: 3
+  - name: braces after output and after the type of an output become a block
+    source: |
+      match kind:
+          "a":
+              output: {
+                  host: "a"
+              }
+          "b":
+              output: map[string] {
+                  host: "b"
+              }
+          else:
+              output: Server = {
+                  host: "c"
+              }
+    formatted: |
+      match kind:
+          "a":
+              output:
+                  host: "a"
+          "b":
+              output: map[string]:
+                  host: "b"
+          else:
+              output: Server =
+                  host: "c"
+  - name: braces in match and collect values become a block
+    source: |
+      values:
+          env: match stage
+              "test": {
+                  MODE: "test"
+              }
+              else: map[string] {
+                  MODE: "prod"
+              }
+          all: collect
+              each: name in names
+              item: {
+                  host: name
+              }
+    formatted: |
+      values:
+          env: match stage
+              "test":
+                  MODE: "test"
+              else: map[string]:
+                  MODE: "prod"
+          all: collect
+              each: name in names
+              item:
+                  host: name
+  - name: braces after a prefix property become a block of fields
+    source: |
+      @[env]: {
+          MODE: "test"
+      }
+      exec "make"
+    formatted: |
+      @[env]:
+          MODE: "test"
+      exec "make"
+  - name: braces in each other become blocks from the outside in
+    source: |
+      values:
+          web: {
+              disk: Disk {
+                  size: 1
+              }
+              labels: map[string] {
+                  tier: "web"
+              }
+              limits: {max: 1}
+              tags: [
+                  {
+                      name: "a"
+                  },
+              ]
+          }
+    formatted: |
+      values:
+          web:
+              disk: Disk:
+                  size: 1
+              labels: map[string]:
+                  tier: "web"
+              limits: {max: 1}
+              tags: [
+                  {
+                      name: "a"
+                  },
+              ]
+  - name: a line of braces after a map type that is too long becomes a typed block
+    source: |
+      values:
+          labels: map[string] {tier: "a-tier-with-a-long-name.example.com", description: "The first web tier of the site"}
+    formatted: |
+      values:
+          labels: map[string]:
+              tier: "a-tier-with-a-long-name.example.com"
+              description: "The first web tier of the site"
+  - name: the comments of braces without a type that become a block
+    source: |
+      values:
+          env: {    # For the build.
+              # The mode.
+              MODE: "test"  # default
+
+              JOBS: "4"
+          }  # Checked every night.
+    formatted: |
+      values:
+          env:    # For the build.
+              # The mode.
+              MODE: "test"    # default
+
+              JOBS: "4"
+              # Checked every night.
+  - name: one shorthand field in braces without a type that become a block gets its value
+    source: |
+      values:
+          web: {
+              host
+          }
+    formatted: |
+      values:
+          web:
+              host: host
+  - name: a shorthand field in braces without a type over several lines
+    source: |
+      values:
+          web: {
+              host
+              port: 80
+          }
+    formatted: |
+      values:
+          web:
+              host
+              port: 80
+
+  # Several lines: where the braces stay
+  - name: braces after a dash stay braces, with a map type and without a type
+    source: |
+      output:
+          - {
+              host: "a",
+          }
+          - map[string] {
+              host: "b"
+          }
+    formatted: |
+      output:
+          - {
+              host: "a"
+          }
+          - map[string] {
+              host: "b"
+          }
+  - name: braces without a type in a line of arguments stay braces
+    source: |
+      exec "make", env: {
+          MODE: "test"
+          JOBS: "4"
+      }, workdir: "/srv"
+    formatted: |
+      exec "make", env: {
+          MODE: "test"
+          JOBS: "4"
+      }, workdir: "/srv"
+  - name: braces without a type stay where a key takes an expression only
+    source: |
+      deploy "x":
+          title: {
+              text: "a"
+          }
+    formatted: |
+      deploy "x":
+          title: {
+              text: "a"
+          }
+  - name: braces as a default stay braces
+    source: |
+      param env: map[string] = {
+          MODE: "test"
+      }
+
+      type Site:
+          labels: map[string] = map[string] {
+              tier: "web"
+          }
+    formatted: |
+      param env: map[string] = {
+          MODE: "test"
+      }
+
+      type Site:
+          labels: map[string] = map[string] {
+              tier: "web"
+          }
+  - name: braces in a list in brackets stay braces
+    source: |
+      values:
+          all: [
+              {
+                  tier: "web",
+              },
+              map[string] {
+                  tier: "db"
+              },
+          ]
+    formatted: |
+      values:
+          all: [
+              {
+                  tier: "web"
+              },
+              map[string] {
+                  tier: "db"
+              },
+          ]
+  - name: braces without a type and without a field stay braces
+    source: |
+      values:
+          web: {
+              # No field yet.
+          }
+    formatted: |
+      values:
+          web: {
+              # No field yet.
+          }
+  - name: a block of a map never becomes braces
+    source: |
+      exec "make":
+          env:
+              MODE: "test"
+    formatted: |
+      exec "make":
+          env:
+              MODE: "test"
+
+  # Errors
+  - name: no dotted key between braces
+    source: |
+      exec "make", env: {app.MODE: "test"}
+    error: {code: RCL1101, at: "1:23"}
+  - name: no parenthesized key between braces after a map type
+    source: |
+      output: map[int] {(name): 1}
+    error: {code: RCL1101, at: "1:19"}

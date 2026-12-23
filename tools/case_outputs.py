@@ -58,7 +58,7 @@ FUNCTIONS = {
     "sort": "first", "take": "first", "drop": "first", "flatten": "element",
     "first": "element", "last": "element", "at": "element", "min": "common", "max": "common",
     "floor": "int", "ceil": "int", "round": "int", "parse": "typearg", "convert": "typearg",
-    "json.decode": "typearg", "yaml.decode": "typearg", "emptyMap": "map",
+    "json.decode": "typearg", "yaml.decode": "typearg",
     "default": "common",
 }
 
@@ -69,7 +69,7 @@ TOKEN = re.compile(r"""
   | (?P<int>0o[0-7]+|\d+)
   | (?P<string>'(?:''|[^'])*')
   | (?P<name>[A-Za-z_]\w*)
-  | (?P<op>\?\?|==|!=|<=|>=|\|>|[-+*/%<>()\[\],.:=?])
+  | (?P<op>\?\?|==|!=|<=|>=|\|>|[-+*/%<>()\[\]{},.:=?])
 """, re.VERBOSE)
 
 KEYWORDS = {"and", "or", "not", "in", "is", "has", "if", "else", "for", "when", "null",
@@ -305,7 +305,12 @@ class Parser:
             return ("paren", tree)
         if value == "[":
             return self.list_literal()
+        if value == "{":
+            return self.braces(None)
         if kind == "name":
+            typed = self.typed_braces(value)
+            if typed is not None:
+                return typed
             name = value
             while self.at(".") and self.peek(1)[0] == "name" and (
                     self.peek(2)[1] in ("(", "[") and self.is_call_ahead()):
@@ -334,6 +339,44 @@ class Parser:
                 raise Unknown("a type argument without a call")
             return ("name", name)
         raise Unknown(f"unexpected {value!r}")
+
+    def typed_braces(self, first):
+        """After the first name of a type: the braces that follow the type
+        (language.md, section 4.4), or None if no brace follows it."""
+        j = self.i
+        while self.toks[j][1] == "." and self.toks[j + 1][0] == "name":
+            j += 2
+        if self.toks[j][1] == "[":
+            depth = 0
+            while j < len(self.toks):
+                depth += {"[": 1, "]": -1}.get(self.toks[j][1], 0)
+                j += 1
+                if depth == 0:
+                    break
+        if self.toks[j][1] == "?":
+            j += 1
+        if self.toks[j][1] != "{":
+            return None
+        parts = [first]
+        while self.i < j:
+            parts.append(self.take()[1])
+        self.take("{")
+        return self.braces("".join(p if p != "," else ", " for p in parts))
+
+    def braces(self, typ):
+        """The rest of braces after "{". Braces without a type and without
+        a field have no type of their own (section 11.2)."""
+        entries = 0
+        while not self.at("}"):
+            if self.peek(1)[1] == ":":
+                self.take()
+                self.take(":")
+            self.conditional()
+            entries += 1
+            if not self.at("}"):
+                self.take(",")
+        self.take("}")
+        return ("braces", typ, entries)
 
     def is_call_ahead(self):
         """At "[" or a dotted name: whether a call with "(" follows."""
@@ -412,6 +455,10 @@ def common(a, b):
         return b if b.startswith("list[") else None
     if b == "list[]":
         return a if a.startswith("list[") else None
+    if a == "{}":
+        return b if b == "{}" or b.startswith("map[") else None
+    if b == "{}":
+        return a if a.startswith("map[") else None
     if a.startswith("list[") and b.startswith("list["):
         inner = common(a[5:-1], b[5:-1])
         return None if inner is None else f"list[{inner}]"
@@ -565,6 +612,12 @@ class Scope:
             return result
         if kind == "list":
             return list_type([self.type_of(item, local) for item in tree[1]])
+        if kind == "braces":
+            if tree[1] is not None:
+                return tree[1]
+            if tree[2] == 0:
+                return "{}"
+            raise Unknown("braces without a type")
         if kind == "comp":
             source = strip_nullable(self.type_of(tree[3], local))
             inner = dict(local)
@@ -609,8 +662,6 @@ class Scope:
             return args[0]
         if rule == "element":
             return element(args[0])
-        if rule == "map":
-            return f"map[{typearg}]" if typearg else "map[]"
         if rule == "common":
             result = args[0]
             for arg in args[1:]:

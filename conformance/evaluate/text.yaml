@@ -94,7 +94,7 @@ cases:
           back: convert[string](bytes)
           size: len(bytes)
           list: convert[list[float]]([i, 2])
-          map: convert[map[string]](merge(emptyMap[int](), emptyMap()))
+          map: convert[map[string]](merge(map[int] {}, {}))
           same: convert[int](i)
     output:
       float: {$float: "42.0"}

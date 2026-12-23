@@ -110,7 +110,7 @@ cases:
   - name: empty collections
     source: |
       param a: list[int] = []
-      output: [json(a), yaml(a), json(a, indent: 4), json(emptyMap[int](), indent: 1), yaml([a]), json([a], indent: 1)]
+      output: [json(a), yaml(a), json(a, indent: 4), json(map[int] {}, indent: 1), yaml([a]), json([a], indent: 1)]
     output: ["[]", "[]\n", "[]", "{}", "- []\n", "[\n []\n]"]
   - name: json.decode
     args: {"text": " {\"name\": \"\\u00e9\\ud83d\\ude00\", \"labels\": {\"k\": \"v\"}, \"weight\": 1, \"checks\": [{\"path\": \"/\", \"interval\": \"1m\"}]}\n"}

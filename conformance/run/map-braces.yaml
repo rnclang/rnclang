@@ -1,0 +1,86 @@
+# Braces that hold a map in an argument (language.md, sections 11.2 and
+# 12.6): env of exec on the line of its head, with literal and computed keys.
+cases:
+  - name: env between braces on the line of the head
+    source: |
+      exec "make", env: {MODE: "test"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {MODE: "test"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], env: {$map: {MODE: "test"}}}
+  - name: keys of env between braces in every form
+    source: |
+      param stage: string
+      param variable: string
+
+      exec "make install", env: {PREFIX: "/opt/app", 'JOBS': "4", "APP_$stage": "1", "$variable": "2"}
+    args: {stage: "prod", variable: "OWNER"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app", JOBS: "4", APP_prod: "1", OWNER: "2"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app", JOBS: "4", APP_prod: "1", OWNER: "2"}}}
+  - name: empty braces and a typed map literal as env
+    source: |
+      values:
+          variables: map[string] {MODE: "test"}
+
+      exec "first", env: {}
+      exec "second", env: variables
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"], env: {$map: {}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["second"], env: {$map: {MODE: "test"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first"], env: {$map: {}}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["second"], env: {$map: {MODE: "test"}}}
+  - name: a secret between braces is redacted and its key is shown
+    source: |
+      secret token: string
+
+      exec "deploy", env: {MODE: "test", TOKEN: token}
+    secrets: {token: "s3cr3t"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy"], env: {$map: {MODE: "test", TOKEN: "s3cr3t"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["deploy"], env: {$map: {MODE: "test", TOKEN: {$redacted: true}}}}
+  - name: two keys of env between braces that are equal when the scenario runs
+    source: |
+      param first: string
+      param second: string
+
+      exec "make install", env: {"$first": "1", "$second": "2"}
+
+      message "after"
+    args: {first: "PREFIX", second: "PREFIX"}
+    world: []
+    status: failed
+    error: {code: RCL4007, at: "4:43"}
+    calls: []

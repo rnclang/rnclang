@@ -351,8 +351,9 @@ RCL2301:
     for a block of fields in a place of another type, its first key; for a
     template with a text whose declared result is not a string, the type
     after "returns"; for a marker of a parameter of another type, the
-    marker; for a typed record literal of a type that is no record, and
-    for a typed block of a type that its block does not fit, the type
+    marker; for braces after a type that is neither a record type nor a
+    map type, and for a typed block of a type that its block does not fit,
+    the type
 
 RCL2302:
   name: IncompatiblePipelineStage
@@ -396,9 +397,10 @@ RCL2307:
   name: CannotInferType
   title: The type of an expression or of a type parameter cannot be determined
   at: >-
-    the innermost unresolved expression, such as an empty list, a null
-    default or the name of a function with an unknown type argument.
-    For a cycle of inferred types, the first parameter name in the cycle
+    the innermost unresolved expression, such as an empty list, empty
+    braces, a null default or the name of a function with an unknown type
+    argument. For a cycle of inferred types, the first parameter name in
+    the cycle
 
 RCL2308:
   name: ConstantOutOfRange

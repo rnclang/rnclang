@@ -99,7 +99,7 @@ cases:
     source: |
       values:
           a: convert[float, int](1)
-          b: emptyMap[string]()
+          b: map[string] {}
           c: parse[int]("1")
     ok: true
   - name: empty list with an expected type

@@ -244,9 +244,9 @@ cases:
           when: not (a == -1)
   - name: types
     source: |
-      param a : map [ list[ string ] ? ] = emptyMap ( )
+      param a : map [ list[ string ] ? ] = { }
     formatted: |
-      param a: map[list[string]?] = emptyMap()
+      param a: map[list[string]?] = {}
   - name: optional field
     source: |
       type T [ A ] :
@@ -1008,15 +1008,25 @@ cases:
       deploy "x":
           first: {name: "a-host-with-a-long-name.example.com", port: 1}
           second: {name: "b", limits: {max: 1}}
-  - name: braces on a line that is too long go over several lines, from the outside in
+  - name: braces on a line that is too long become a block, from the outside in
     source: |
       output: {name: "a-host-with-a-long-name.example.com", limits: {max: 1}, description: "The first web server"}
     formatted: |
-      output: {
+      output:
           name: "a-host-with-a-long-name.example.com"
           limits: {max: 1}
           description: "The first web server"
-      }
+  - name: braces on a line that is too long go over several lines where no block can stand
+    source: |
+      output:
+          - {name: "a-host-with-a-long-name.example.com", limits: {max: 1}, description: "The first web server"}
+    formatted: |
+      output:
+          - {
+              name: "a-host-with-a-long-name.example.com"
+              limits: {max: 1}
+              description: "The first web server"
+          }
   - name: a comment after an operator between braces keeps the line break
     source: |
       output: {
@@ -1036,7 +1046,40 @@ cases:
               b
       }
 
-  # 9.13. Typed records: braces and a block
+  # 9.13. Braces and a block
+  - name: braces without a type and after a map type become a block where one can stand
+    source: |
+      values:
+          labels: {
+              tier: "web"
+              zone: "a"
+          }
+          ports: map[int] {
+              http: 80
+          }
+          short: {tier: "db"}
+      deploy "x", labels: {
+          tier: "web"
+      }
+      output:
+          - {
+              tier: "cache"
+          }
+    formatted: |
+      values:
+          labels:
+              tier: "web"
+              zone: "a"
+          ports: map[int]:
+              http: 80
+          short: {tier: "db"}
+      deploy "x", labels: {
+          tier: "web"
+      }
+      output:
+          - {
+              tier: "cache"
+          }
   - name: typed braces over several lines become a typed block where one can stand
     source: |
       values:
