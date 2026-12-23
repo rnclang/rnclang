@@ -2408,7 +2408,7 @@ pg_dump "${rcl_1}" | gzip > "${rcl_2}"
 Three things follow.
 
 - The text of the script is known before the run, and it is the same in every run. It is part of the plan. No value is ever a part of it.
-- The shell receives each value in a variable. During normal expansion a semicolon, a quote or `$(...)` in a value stays data.
+- The shell receives each value in a variable. During normal expansion a semicolon, a quote or `$(...)` in a value stays data. Some places of a script are an exception: a shell evaluates the text of a value there, and can run a command in it. Only an `int` can be inserted in such a place (section "Values that a shell evaluates").
 - The operation receives the variables in its argument `env`, after the entries that the invocation gives. A variable replaces an entry with the same name. The names `rcl_` with digits behind them belong to scripts.
 
 [operations.md](operations.md), section 3.7, defines the operation `sh` and its shell. `sh` has the arguments `env`, `stdin`, `workdir`, `readOnly` and `okCodes` of `exec`, and its result.
@@ -2426,14 +2426,25 @@ It reads the text of the literal from its start and keeps a list of open context
 | `plain` | `"` | Opens `double` |
 | `plain` or `double` | `${` | Opens a parameter expansion with the current quoting context |
 | `plain` | `#` at the start of a word outside a parameter expansion | Opens `comment` |
+| `plain`, `double` or `arithmetic` | `$((` | Opens `plain`, and `arithmetic` in it |
+| `plain` | `((`, but not between `[[` and `]]` | The same |
+| `plain`, `double` or `arithmetic` | `$[` | Opens `arithmetic`, up to its `]` |
 | `plain` | `(` | Opens `plain` |
 | `plain` | `)` | Closes the current context, unless it is the only one or this ends a pattern in `case` |
 | `plain` | `<<` | A here-document follows: see below |
 | `single` | `'` | Closes `single` |
 | `double` | `\` and the character after it | Both are passed over |
 | `double` | `"` | Closes `double` |
-| `double` | `$(` | Opens `plain` |
+| `double` or `arithmetic` | `$(` | Opens `plain` |
+| `arithmetic` | `\` and the character after it | Both are passed over |
+| `arithmetic` | `${` | Opens a parameter expansion as in `double` |
+| `arithmetic` | `(`, and `[` in `$[...]` | Opens `arithmetic` |
+| `arithmetic` | `)`, or `]` in `$[...]` | Closes the current context |
 | `comment` | A line feed | Closes `comment` |
+
+The quotes `'` and `"`, `#` and `<<` have no effect in `arithmetic`, as a shell gives them none there. `$[...]` is an old form of `$((...))` that `bash` and `zsh` still read. The literal has it as `$$[...]`.
+
+Two parentheses side by side are arithmetic for the rule, whatever stands behind them. A subshell at the start of another subshell or of a command substitution has a space between the two, as POSIX asks for: `$( (cd /tmp && ls) | wc -l)`.
 
 For a parameter expansion, the checker follows the matching `}`, including nested expansions, quotes and escapes. In the word of an expansion such as `${name:-word}`, a `#` after a space is data. An insertion in that word follows the surrounding quotes. A command substitution inside the word starts a new `plain` context with its own words and comments.
 
@@ -2448,7 +2459,11 @@ A character that is passed over has no effect of this table. It is not the `$` o
 | `plain` | `"${rcl_n}"` | Takes the value as one word, or as a part of the word that the text around it forms |
 | `double` | `${rcl_n}` | Takes the value as a part of the quoted text |
 | `single` | `'"${rcl_n}"'` | The same: the quotes end before the value and begin again after it |
+| `arithmetic` | `(${rcl_n})` | Computes with the number |
+| The offset, the length or the index in a parameter expansion | `${rcl_n}`; between quotes, as those quotes say | The same |
 | `comment` | `${rcl_n}` | Reads nothing |
+
+The parentheses of `arithmetic` are needed for a negative number. `$((5-$n))` with the value `-3` would read `5--3`, and `--` is an operator that `ksh` and `zsh` do not accept there.
 
 In the first three contexts the result is one and the same. The value becomes a part of the word of the shell in which the insertion stands, exactly as it is. The shell does not split it and expands no pattern in it.
 
@@ -2469,6 +2484,47 @@ sh "echo \"$$(date +%F): backup of $database done\" >> $$HOME/backup.log"
 ```text
 echo "$(date +%F): backup of ${rcl_1} done" >> $HOME/backup.log
 ```
+
+### Values that a shell evaluates
+
+In some places `bash`, `zsh` and most versions of `ksh` read the text of a value as an expression after they expanded it. An expression can hold the index of an array, and an index can hold a command substitution. So `$((n + 1))` runs `id` if the value of `n` is `a[$(id)]`. Quotes do not help. `bash` is `/bin/sh` on macOS and on the Red Hat family. `dash` and BusyBox do not evaluate a value like this, but a script does not know which shell a machine has.
+
+An insertion in one of these places has the type `int`: its text is a decimal number and nothing else. An insertion of another type is the error `RCL2503`.
+
+| Place | Examples, with `$n` as the insertion |
+|---|---|
+| The context `arithmetic` | `$((n + $n))`, `((i = $n))`, `for ((i = 0; i < $n; i++))`, `$[1 + $n]` |
+| The offset and the length of an expansion: after a `:` behind the name or the index that no `-`, `=`, `?` or `+` follows | `${v:$n}`, `${v:0:$n}` |
+| The index of an array: in an expansion, in the name of an assignment, and before the `=` of an element in `name=(...)` | `${v[$n]}`, `v[$n]=x`, `v=([$n]=x)` |
+| An operand of `-eq`, `-ne`, `-lt`, `-le`, `-gt` or `-ge` between `[[` and `]]` | `[[ $n -gt 3 ]]` |
+| An argument of `let` | `let i=$n`, `let "i = $n + 1"` |
+| An argument of `declare`, `typeset` or `local` after an option with `i`, `a`, `A` or `n`. For the elements of `name=(...)` only `i` counts | `declare -i i=$n` |
+| The name of a variable: every argument of `read` or `unset`, also that of an option; the text before the `=` in an argument of `declare`, `typeset` or `local`; the word after `-v` in `printf`, `test`, `[` and `[[` | `read $n`, `unset "v[$n]"`, `declare "$n=x"`, `printf -v $n x` |
+| The word after `>&` or `<&`, which `bash` up to 5.2 expands twice | `echo x >&$n` |
+
+The insertion can stand between quotes, or in the word of an expansion such as `${v:-$n}`, in such a place. A command substitution there has its own words, and an insertion in it is judged by them: the argument of `wc` in `$(($(wc -l < $file) + 1))` takes every text.
+
+The rule finds a command by its name, a word that starts a command, also after assignments and after `command` or `builtin`. It knows such a name, an option and an operator only without quotes. The target of a redirection belongs to no command: `read line < $file` is accepted. In `name[...]=` at the start of a command, white space does not end the word.
+
+A string that holds a number is converted first. `parse[int]` fails if the text is anything else, and then the script does not start:
+
+```rcl
+param count: string
+
+sh "echo $$(($(parse[int](count)) + 1))"
+```
+
+```text
+echo $(((${rcl_1}) + 1))
+```
+
+The shell computes with integers of its own. `mksh` has 32 bits, and `dash` and `zsh` do not read the smallest `int`.
+
+The check looks only at the place of the insertion. It does not follow a value, and it does not know every place of every shell. The shell evaluates a text also in these cases, and the author answers for them:
+
+- The value comes through `env`, a variable of the script or the output of a command: `$((COUNT + 1))` with `COUNT` from `env`, `i=$text; echo $((i + 1))`, `$(($(cat $file) + 1))`. Give the variable a number: `i=$(parse[int](text))`.
+- The variable is an integer or a reference, because of an earlier `declare -i` or `declare -n`, in `zsh` also because of an earlier `let` or `((...))`, or by itself, such as `OPTIND`. `${!name}` evaluates the content of `name` as the name of a variable.
+- `ksh` and `zsh` evaluate more arguments, which depends on the version: the operands of `-eq` in `test` and `[`, the argument of `%d` in `printf`, those of `shift`, `exit` and `return`, and the names in `export`. A script with such a `shell` inserts an `int` there.
 
 ### The forms of the literal
 
@@ -2509,10 +2565,9 @@ The rule knows the quotes, the backslash, comments, parameter expansions, `case`
 
 - **Fragments.** `$[...]` has no meaning in a script. On a line of a block literal it is the error `RCL2503`. In a string in quotes it is an error of syntax, as in every such string (`RCL1005`).
 - **Here-documents.** After the two characters `<<` in the context `plain`, the rule cannot tell the script from the text of the document. An insertion after them is the error `RCL2503`. A script with a here-document gets its values through `env`.
-- **A backslash before an insertion.** In the contexts `plain` and `double` a backslash would take the first character of the reference. An insertion directly after a backslash is the error `RCL2503`.
-- **Backticks.** A command substitution in backticks is not followed. An insertion inside it has the context around the backticks.
-- **Arithmetic.** Inside `$((...))` an insertion is in the context `plain`, and a shell does not accept the quotes of the reference there. Give the value to a variable of the script first: `n=$count; echo $$((n + 1))`.
-- **Other languages.** Text that the script hands to another interpreter is a script of that interpreter: an `awk` program, the argument of `eval`, a command for `ssh`. A value that is inserted there is one word for the shell and still text of the other language.
+- **A backslash before an insertion.** In the contexts `plain`, `double` and `arithmetic` a backslash would take the first character of the reference. An insertion directly after a backslash is the error `RCL2503`.
+- **Backticks.** A command substitution in backticks is not followed. An insertion inside it has the context around the backticks, and a command inside it, such as `let`, is not found.
+- **Other languages.** Text that the script hands to another interpreter is a script of that interpreter: an `awk` program, the argument of `eval` or `trap`, the text after `sh -c`, the value of `PS4`, a command for `ssh`. A value that is inserted there is one word for the shell and still text of the other language.
 
 The checker fixes the text of the outer script. A command in that script can still interpret its arguments as source code.
 
@@ -2526,8 +2581,9 @@ An author can pass a sensitive value directly through `env` or `stdin`, which ne
 
 | Situation | Code | Position |
 |---|---|---|
-| An insertion directly after a backslash, in the contexts `plain` and `double` | `RCL2503` | The dollar sign of the insertion |
+| An insertion directly after a backslash, in the contexts `plain`, `double` and `arithmetic` | `RCL2503` | The dollar sign of the insertion |
 | An insertion after a here-document operator | `RCL2503` | The dollar sign of the insertion |
+| An insertion that is not an `int`, in a place that a shell evaluates | `RCL2503` | The dollar sign of the insertion |
 | `$[...]` | `RCL2503` | The dollar sign of the insertion |
 | An insertion whose type is not a scalar, or whose value can be null or missing | As in every string (section 10.4) | The expression |
 | A sensitive insertion without `expose` | `RCL2401` | The expression of the insertion |

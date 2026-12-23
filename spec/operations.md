@@ -217,6 +217,7 @@ The check looks at the path only. It does not look at what the file holds, and a
 - `shell` is `"sh"` unless it is given. The program is found like every program (section 3.1), so the shell is that of the machine of the session. It must read the syntax of the POSIX shell, as `bash`, `dash`, `ksh` and `zsh` do: the references of a script need that. An empty `shell` is the error `RCL4005`.
 - The shell applies its rules for `-e`. A failing command normally ends the script with its exit code. Exceptions include the condition of an `if`. A script turns this off with `set +e`. Of a pipeline only the last command counts, unless the script says otherwise, for example with `set -o pipefail` in a shell that has it.
 - The script is an argument of the shell, not its input. `stdin` is the input of the script.
+- The shell receives an entry of `env` as data, but a script can make it evaluate the text: in `$((COUNT + 1))`, `bash` runs a command that stands in `COUNT`. The checker does not see this. Section 12.11 of language.md names the places. Such an entry holds the text of a number, as `"$(parse[int](text))"` does.
 - Sections 3.1 to 3.5 define everything else: the environment, the working directory, the output, the result with its fields, cancellation and the deadline.
 
 The plan holds the `exec`, and an engine performs nothing else. The events and the result are those of the `exec`. An engine or a compilation target that has `exec` therefore has `sh`.

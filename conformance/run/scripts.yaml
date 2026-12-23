@@ -1,0 +1,104 @@
+# The text of a script for an int in the places that a shell evaluates
+# (language.md, section 12.11).
+cases:
+  - name: negative int after a minus in arithmetic
+    source: |
+      param n: int
+
+      sh:
+          script: f|
+              echo $$((5-$n)) "$$((-$n))"
+    args: {n: -3}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "echo $((5-(${rcl_1}))) \"$((-(${rcl_2})))\"\n"]
+          env: {"$map": {rcl_1: "-3", rcl_2: "-3"}}
+        result: {exitCode: 0, stdout: "8 3\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "echo $((5-(${rcl_1}))) \"$((-(${rcl_2})))\"\n"]
+          env: {"$map": {rcl_1: "-3", rcl_2: "-3"}}
+  - name: int in the forms of arithmetic
+    source: |
+      param n: int
+
+      sh:
+          script: f|
+              ((i = $n * (2 + $n)))
+              echo $$[i - $n] $$(($$(echo $n) + $n))
+    args: {n: -3}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "((i = (${rcl_1}) * (2 + (${rcl_2}))))\necho $[i - (${rcl_3})] $(($(echo \"${rcl_4}\") + (${rcl_5})))\n"]
+          env: {"$map": {rcl_1: "-3", rcl_2: "-3", rcl_3: "-3", rcl_4: "-3", rcl_5: "-3"}}
+        result: {exitCode: 0, stdout: "6 -6\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "((i = (${rcl_1}) * (2 + (${rcl_2}))))\necho $[i - (${rcl_3})] $(($(echo \"${rcl_4}\") + (${rcl_5})))\n"]
+          env: {"$map": {rcl_1: "-3", rcl_2: "-3", rcl_3: "-3", rcl_4: "-3", rcl_5: "-3"}}
+  - name: int in expansions and commands of the shell
+    source: |
+      param n: int
+
+      sh:
+          script: f|
+              v[$n]=$n
+              echo "$${v[$n]}" $${v[$n]} $${PATH:$n:$n}
+              let "i = $n" || [[ $n -eq 0 ]]
+    args: {n: 2}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "v[\"${rcl_1}\"]=\"${rcl_2}\"\necho \"${v[${rcl_3}]}\" ${v[${rcl_4}]} ${PATH:${rcl_5}:${rcl_6}}\nlet \"i = ${rcl_7}\" || [[ \"${rcl_8}\" -eq 0 ]]\n"]
+          env: {"$map": {rcl_1: "2", rcl_2: "2", rcl_3: "2", rcl_4: "2", rcl_5: "2", rcl_6: "2", rcl_7: "2", rcl_8: "2"}}
+        result: {exitCode: 0, stdout: "2 2 sr\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "v[\"${rcl_1}\"]=\"${rcl_2}\"\necho \"${v[${rcl_3}]}\" ${v[${rcl_4}]} ${PATH:${rcl_5}:${rcl_6}}\nlet \"i = ${rcl_7}\" || [[ \"${rcl_8}\" -eq 0 ]]\n"]
+          env: {"$map": {rcl_1: "2", rcl_2: "2", rcl_3: "2", rcl_4: "2", rcl_5: "2", rcl_6: "2", rcl_7: "2", rcl_8: "2"}}
+  - name: string that is converted in arithmetic
+    source: |
+      param text: string
+
+      sh "echo $$(($(parse[int](text)) + 1))"
+    args: {text: "-3"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "echo $(((${rcl_1}) + 1))"]
+          env: {"$map": {rcl_1: "-3"}}
+        result: {exitCode: 0, stdout: "-2\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-e", "-c", "echo $(((${rcl_1}) + 1))"]
+          env: {"$map": {rcl_1: "-3"}}
+  - name: string that is no number in arithmetic
+    source: |
+      param text: string
+
+      sh "echo $$(($(parse[int](text)) + 1))"
+
+      message "after"
+    args: {text: "a[$(id)]"}
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "3:16"}
+    calls: []

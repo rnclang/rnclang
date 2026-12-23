@@ -483,7 +483,9 @@ RCL2503:
   title: >-
     An insertion stands where a command line or a script cannot take it: a
     list that is not a word by itself, an insertion directly after a
-    backslash or after a here-document operator of a script, or $[...]
+    backslash or after a here-document operator of a script, an insertion
+    that is not an int in a place of a script whose text a shell
+    evaluates, such as $((...)), or $[...]
   at: the dollar sign of the insertion
 
 # ---------------------------------------------------------------------------
