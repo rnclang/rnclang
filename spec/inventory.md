@@ -34,7 +34,7 @@ type Inventory:
 |---|---|
 | `name` | The name of the host in the file |
 | `address` | The name or the address to connect to. Without it, the wrapper connects to `name` |
-| `port` | The port of the SSH server, from 1 to 65535 |
+| `port` | The port of the SSH server, from 1 to 65535. Another number does not fit the type: in the inventory file (section 2), and in data that a scenario decodes or binds to a `Host` ([values.md](values.md), section 12.3) |
 | `user` | The user to log in as |
 | `groups` | The names of the groups of the host |
 | `vars` | Values for the host: its own, and those of its groups (section 2.3) |
@@ -390,13 +390,13 @@ At its end, a run through the wrapper lists the selected hosts by outcome, on st
 |---|---|
 | changed | Ran the entry scenario, which succeeded with `changed` other than `false` |
 | unchanged | Ran the entry scenario, which succeeded with `changed: false` |
-| failed | Failed the check with a value that does not fit, or because its system is not that of the profile of the hosts (`RCL5307`, section 5.5), or failed in the entry scenario |
+| failed | Failed the check with a value that does not fit, or because its system is not that of the profile of the hosts (`RCL5307`, section 5.5), or failed in the entry scenario. That is so with `RCL5004` if the run is canceled while the entry scenario runs on the host, after an operation of it started. A host on which the entry scenario had ended keeps its outcome |
 | not reached | Failed the check because its session could not be opened: `RCL5301`, `RCL5302`, `RCL5303` or `RCL5305` |
-| not started | Passed the check and did not start, because of `--max-failures` or because the run was canceled |
+| not started | No operation of the entry scenario started there, because of `--max-failures` or because the run was canceled. The cancellation can come before the check of the host, during it or after it, and also before the first operation of the entry scenario on the host |
 
 A failed or unreached host is listed with the code of its failure. For the hosts that failed, were not reached or did not start, the run prints the value for `--limit` that selects exactly them: their names in the order of section 2.3, separated by commas. A second run with it works on these hosts only. The layout of the list is the choice of the tool.
 
-The record of the run has a line for the outcome of each host ([tool.md](tool.md), section "The record of a run").
+The record of the run has a line for the outcome of each host ([tool.md](tool.md), section "The record of a run"), and `--events json` reports it as an event ([events.md](events.md), section 8).
 
 ## 7.2. The error of the run
 
@@ -406,6 +406,8 @@ The error of a run that failed is the error of the first host that failed, in th
 
 - A failure in the entry scenario has its position there, as in a run of the entry scenario alone. The invocation by the wrapper is not one of its frames.
 - A failure of the check has its position in the inventory file: a value of `vars` that does not fit, at that value, where the file writes it, in the host or in a group; every other failure of the check, at the name of the host under `hosts`.
+
+If the run was canceled and no host failed, the error is `RCL5004`. Its position is the step that [execution.md](execution.md), section 8, names, if this is a step of the entry scenario. Otherwise it is the name of the first host that did not start, or of the first selected host if every host had come to its end.
 
 The wrapper itself has no positions. The error of its `fail` step is never reported: that step only makes the run fail when a host failed the check.
 

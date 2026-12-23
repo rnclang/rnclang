@@ -31,9 +31,9 @@ The format has a version of its own. This is version 1.
 | Field | Value |
 |---|---|
 | `version` | `1` |
-| `event` | `"started"`, `"waiting"`, `"output"`, `"finished"`, `"opening"`, `"closed"`, `"handler"`, `"warning"` or `"end"` |
+| `event` | `"started"`, `"waiting"`, `"output"`, `"finished"`, `"opening"`, `"closed"`, `"handler"`, `"warning"`, `"host"` or `"end"` |
 | `time` | When the event happened, in RFC 3339 with the fraction of the second, in UTC. Tests do not compare it |
-| `at` | The position of the head of the step, as `file:line:column`. Absent in `closed`, `warning` and `end` |
+| `at` | The position of the head of the step, as `file:line:column`. Absent in `closed`, `warning`, `host` and `end` |
 
 ## 3. Events of a step
 
@@ -102,7 +102,21 @@ A tool writes a warning when something goes wrong that does not change the resul
 - A warning comes before the event `end`, which stays the last event. A warning that comes up when the run ends, such as an old record that cannot be removed, comes before it.
 - A warning never changes the status of the run.
 
-## 8. Example
+## 8. The hosts of an inventory
+
+A run over an inventory through the wrapper (inventory.md, section 5) reports the outcome of every selected host in an event `host`. The record of the run has the same facts in a line ([tool.md](tool.md), section "The record of a run").
+
+| Field | Value |
+|---|---|
+| `name` | The name of the host |
+| `outcome` | `"changed"`, `"unchanged"`, `"failed"`, `"notReached"` or `"notStarted"` (inventory.md, section 7.1) |
+| `error` | The failure of a host that failed or was not reached, with its `code`. Absent otherwise |
+
+- Each selected host has one event `host`, as soon as its outcome is known: after the events of its check if that failed, and otherwise after the events of the entry scenario on it. The events of the hosts that did not start come at the end of the run, in the order of inventory.md, section 2.3, and before the event `end`.
+- An event `host` belongs to no step. It has no `at` and none of the fields of section 3.
+- A scenario with a parameter of the type `Inventory` goes over the hosts in steps of its own, and its run has no event `host`.
+
+## 9. Example
 
 The scenario `site.rcl`:
 

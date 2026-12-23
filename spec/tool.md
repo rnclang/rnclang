@@ -437,7 +437,7 @@ Every line has the field `record`, which names its kind. The directory [history/
 | `start` | First, when the run starts | `version`, the version of this format, `1`; `id`; `started`; `program`; `args`; `tags`; `skipTags`; `user`; `machine` |
 | `step` | When a step ends that failed, or whose result has `changed` other than `false` | `time`; `at`; `depth`; `operation`; `title`; `module`, `group`, `index`, `key` and `machine` as in events; `status`; `changed`; `error` |
 | `handler` | When the scope of a handler that was notified and did not run ends | `time`; `at`, the position of the name of the handler in its declaration; `name`; `machine`, the machine of the target of its scope |
-| `host` | In a run over an inventory, when the outcome of a host is known | `time`; `name`, the name of the host; `outcome`; `error` |
+| `host` | In a run over an inventory, when the outcome of a host is known. For a host that did not start, this is the end of the run | `time`; `name`, the name of the host; `outcome`; `error` |
 | `end` | Last, when the run ends | `ended`; `status`; `exitStatus`; `steps`; `error` |
 
 - `started`, `ended` and `time` are times in RFC 3339 with the fraction of the second, in UTC, as `time` of an event. `time` is when the line was known.

@@ -98,6 +98,22 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["./list-hosts"]}
+  - name: a host from a program whose port is outside its range
+    source: |
+      exec ["./list-hosts"] as listed:
+          readOnly: true
+          output: json.decode[list[Host]](result.stdout)
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["./list-hosts"]}
+        result: {exitCode: 0, stdout: "[{\"name\": \"a\", \"port\": 70000}]", stderr: ""}
+    status: failed
+    error: {code: RCL6103, at: "3:13"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["./list-hosts"]}
 
   # The wrapper
   - name: one of three hosts cannot be reached and no host changes
@@ -514,3 +530,245 @@ cases:
         args: {cmd: ["systemctl", "restart", "nginx"]}
       - close: web1-root
       - close: web1
+
+  # The outcome of each host (section 7.1), as an event (events.md, section 8)
+  - name: every host has an event with its outcome
+    source: |
+      file "/etc/motd", content: "managed\n"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          db1: {}
+          web1: {}
+          web2: {}
+          web3: {}
+          web4: {}
+    options: ["--inventory=hosts.yaml", "--forks=1", "--max-failures=2"]
+    machines:
+      db1: {type: "ssh", settings: {host: "db1", user: "deploy"}, open: [{failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "web2", user: "deploy"}}
+      web3: {type: "ssh", settings: {host: "web3", user: "deploy"}}
+      web4: {type: "ssh", settings: {host: "web4", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web4
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        result: {changed: true}
+      - machine: web2
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        result: {changed: false}
+      - machine: web3
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+        failure: {code: RCL5202}
+    status: failed
+    error: {code: RCL5301, at: "4:3", file: hosts.yaml}
+    calls:
+      - open: db1
+      - wait: {"$duration": "1s"}
+      - open: db1
+      - wait: {"$duration": "3s"}
+      - open: db1
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web2
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web2
+      - open: web3
+      - machine: web3
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web3
+      - open: web4
+      - machine: web4
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web4
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - machine: web1
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web1
+      - module: main.rcl
+        args: {}
+      - open: web2
+      - machine: web2
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web2
+      - module: main.rcl
+        args: {}
+      - open: web3
+      - machine: web3
+        operation: file
+        args: {path: "/etc/motd", content: "managed\n"}
+      - close: web3
+    events:
+      - {event: host, name: db1, outcome: notReached, error: {code: RCL5301}}
+      - {event: host, name: web1, outcome: changed}
+      - {event: host, name: web2, outcome: unchanged}
+      - {event: host, name: web3, outcome: failed, error: {code: RCL5202}}
+      - {event: host, name: web4, outcome: notStarted}
+      - {event: end, status: failed}
+  - name: a host whose check is cut off by a cancellation is not started
+    source: |
+      exec "deploy"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {}
+          web2: {}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "web2", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+        duration: {"$duration": "9s"}
+    cancelAt: {"$duration": "3s"}
+    status: failed
+    error: {code: RCL5004, at: "4:3", file: hosts.yaml}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+    events:
+      - {event: host, name: web1, outcome: notStarted}
+      - {event: host, name: web2, outcome: notStarted}
+      - {event: end, status: failed}
+  - name: a host where the run is canceled before its first operation is not started
+    source: |
+      exec "deploy"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {}
+          web2: {}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}]}
+      web2: {type: "ssh", settings: {host: "web2", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    cancelAt: {"$duration": "500ms"}
+    status: failed
+    error: {code: RCL5004, at: "1:1"}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web2
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web2
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - wait: {"$duration": "1s"}
+    events:
+      - {event: host, name: web1, outcome: notStarted}
+      - {event: host, name: web2, outcome: notStarted}
+      - {event: end, status: failed}
+  - name: a host where the run is canceled during an operation failed
+    source: |
+      exec "deploy"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {}
+          web2: {}
+    options: ["--inventory=hosts.yaml", "--forks=1"]
+    machines:
+      web1: {type: "ssh", settings: {host: "web1", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "web2", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web1
+        operation: exec
+        args: {cmd: ["deploy"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "9s"}
+    cancelAt: {"$duration": "3s"}
+    status: failed
+    error: {code: RCL5004, at: "1:1"}
+    calls:
+      - open: web1
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web1
+      - open: web2
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+      - close: web2
+      - module: main.rcl
+        args: {}
+      - open: web1
+      - machine: web1
+        operation: exec
+        args: {cmd: ["deploy"]}
+      - close: web1
+    events:
+      - {event: host, name: web1, outcome: failed, error: {code: RCL5004}}
+      - {event: host, name: web2, outcome: notStarted}
+      - {event: end, status: failed}
