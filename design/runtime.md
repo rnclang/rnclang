@@ -518,7 +518,7 @@ The budget. The first column is what CI enforces. The second is the aim.
 
 | Program | Limit in CI | Aim |
 |---|---|---|
-| One `message` | 0.95 MB for 0.1. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
+| One `message` | 1.0 MB for 0.1. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
 | A local installer: processes, files, templates, regular expressions, JSON, `package`, `service`, `user` | 1.5 MB | 1.0 MB |
 | The local installer with `http.get` and `net.download` | 2.7 MB | 2.2 MB |
 | The local installer with `ssh` and `sudo` | 3.5 MB | 2.8 MB |
@@ -526,7 +526,18 @@ The budget. The first column is what CI enforces. The second is the aim.
 
 The aims are estimates. The limits are generous on purpose and are lowered as numbers arrive.
 
-The program with one `message` reached 1,000,824 bytes on `linux/amd64` with the ssh sessions in the engine (rnclang/runtime#177). Since then two parts are linked only with the operations that need them: the difference of a file in a dry run (rnclang/runtime#184) and the machine of the program (rnclang/runtime#196). It has 914,744 bytes now, and the limit is a little above that. It still holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it.
+The program with one `message` reached 1,000,824 bytes on `linux/amd64` with the ssh sessions in the engine (rnclang/runtime#177). Since then two parts are linked only with the operations that need them: the difference of a file in a dry run (rnclang/runtime#184) and the machine of the program (rnclang/runtime#196). It had 914,744 bytes then, and the limit was 0.95 MB. With tags (rnclang/runtime#267) it has 954,256 bytes, so the limit for 0.1 is 1.0 MB again. This is what made it larger, on `linux/amd64`:
+
+| Change | Bytes | What every program holds of it |
+|---|---|---|
+| Parameters from an inventory (rnclang/runtime#211) | about 7,700 | The options of a run over hosts and their errors. The reader of the file is linked only with a scenario that takes an inventory |
+| The outcome of each host (rnclang/runtime#221) | about 6,800 | The place from which each parameter comes, and the progress of every running step |
+| Messages that quote no secret (rnclang/runtime#240) | about 9,000 | Each message keeps its quotes apart, and the engine applies the level of the step |
+| The outcome of modules and the wait of `once` (rnclang/runtime#256) | 3,232 | The change is in the engine |
+| Limits for every call to a machine (rnclang/runtime#263) | about 6,000 | Each call of the machine of the program checks them |
+| Tags (rnclang/runtime#267) | 7,072 | The options, their errors and the fields of the events. The pass, 16,600 bytes more, is linked only with a program that has tags |
+
+The numbers come from different commits, so they do not add up exactly. The program still holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it. Until then the test of the runtime has a limit of its own, about 10,000 bytes above the measured size, so that a change that makes every program larger shows.
 
 The limits and the aims are for programs as `runcil build` writes them: without debug sections and without local symbols. A panic backtrace of such a program shows no function names. With the runtime of rnclang/runtime 03bba59 the program for one `message` is 1,101,280 bytes with its symbol table and 849,176 bytes without it on `linux/amd64` (rnclang/runcil#355, rnclang/runtime#147).
 
