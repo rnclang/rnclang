@@ -136,7 +136,13 @@ python3 tools/port.py --godexer ../godexer --check
   `--self-test` checks the application of a change and the check of the
   study file.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
-  a unique name, and errors with a known code and a position. A list that a
+  a unique name, and errors with a known code and a position. In every stage
+  but `syntax`, a token or an insertion starts at the position of an expected
+  error and of its `frames`. Three kinds of positions are exceptions: that
+  of `RCL2501` and `RCL2502` is a character of a command line, that in a file
+  that is no source, such as an inventory, is a character that is no space,
+  and that of a syntax error (`RCL1xxx`) is not checked.
+  A list that a
   scenario of a run or evaluate case publishes without a written type has
   elements with a common type (`spec/language.md`, section 4.11).
   `case_outputs.py` types the elements; an element that it cannot type needs

@@ -2961,11 +2961,16 @@ def edit_conformance_readme(text, read):
                    "exactly one such text. A YAML value with the tag `!!binary` is not part of the\n"
                    "notation.\n\n"
                    "A string stands for its UTF-8 bytes only where the value is a stream, which an\n"
-                   "operation reads as bytes: `stdin` and `content` of the operations of `host`,\n"
-                   "`body` of a network operation, and `content` of the result of `fs.open`. There\n"
-                   "`\"abc\"` and `{$bytes: \"YWJj\"}` are the same value, and a harness compares the\n"
-                   "bytes. Everywhere else a string is a string: an argument, a result or an output\n"
-                   "of the type `bytes` is written with `$bytes`, and a string is never equal to\n"
+                   "operation reads as bytes. These are the arguments with the type `stream` in their\n"
+                   "contract (network.md, section 10.2), and two results of `world`:\n\n"
+                   "- `stdin` of `exec`, `sh` and `probe`;\n"
+                   "- `content` of `file`;\n"
+                   "- `body` of `http.post`, `http.put` and `http.patch`;\n"
+                   "- in a `result`, `body` of a network operation and `content` of `fs.open`.\n\n"
+                   "There `\"abc\"` and `{$bytes: \"YWJj\"}` are the same value, and a harness compares\n"
+                   "the bytes. Everywhere else a string is a string: an argument, a result or an\n"
+                   "output of the type `bytes` is written with `$bytes`, also for a parameter with\n"
+                   "the marker `utf8` (language.md, section 6.7), and a string is never equal to\n"
                    "bytes.\n")
 
     # net.upload speaks http and https only (network.md, section 4.1).
@@ -3055,8 +3060,9 @@ def edit_conformance_readme(text, read):
                   "A command line is the list of its words.\n"
                   "- A `probe` also uses `exec` in `world` and `calls`. The engine accepts "
                   "every exit code and computes `ok` (operations.md, section 3.8).\n"
-                  "- A process receives `stdin` as bytes. The case writes UTF-8 input as a "
-                  "string or with `$bytes`, and other input with `$bytes` (section \"Files\").\n"
+                  "- A machine receives `stdin` of a process, `content` of `file` and `body` of a "
+                  "request as bytes. The case writes UTF-8 text as a string or with `$bytes`, and "
+                  "other bytes with `$bytes` (section \"Files\").\n"
                   "- The path checks of `creates` and `removes` use `fs.stat` in `world`. "
                   "The checks are absent from `calls`, even when they skip the process.\n"
                   "- `file` with `backup` checks `path` and `backup` with `fs.stat` in `world` (operations.md, "
@@ -4287,6 +4293,8 @@ CASE_EDITS = {
          "              attempts: 3\n", 1),
         ("              attempts: 2\n              recovery: \"reconcile\"\n",
          "              attempts: 2\n", 1),
+        # A map is {$map: ...} (values.md, section 16; rnclang/rnclang#288).
+        ("    args: {ports: {web: 80, api: 81}}\n", "    args: {ports: {$map: {web: 80, api: 81}}}\n", 1),
     ],
     "run/recovery.yaml": [
         # A lost connection needs a session other than local.

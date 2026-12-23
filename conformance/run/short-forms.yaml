@@ -46,7 +46,8 @@ cases:
       - {event: finished, operation: exec}
       - {event: finished, operation: group, title: "Deploying web"}
 
-  # S3: dotted keys
+  # S3: dotted keys. The key is the text "name", not the value of the variable
+  # with that name (section 11.2).
   - name: dotted key and nested block
     source: |
       values: name: "PREFIX"
@@ -60,20 +61,20 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {name: "/opt/app"}}, workdir: "/src"}
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {name: "/opt/app"}}, workdir: "/src"}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     calls:
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {name: "/opt/app"}}, workdir: "/src"}
       - machine: local
         operation: exec
-        args: {cmd: ["make", "install"], env: {$map: {PREFIX: "/opt/app"}}, workdir: "/src"}
+        args: {cmd: ["make", "install"], env: {$map: {name: "/opt/app"}}, workdir: "/src"}
 
   # S6: defaults
   - name: arguments from defaults

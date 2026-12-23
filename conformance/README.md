@@ -36,11 +36,18 @@ exactly one such text. A YAML value with the tag `!!binary` is not part of the
 notation.
 
 A string stands for its UTF-8 bytes only where the value is a stream, which an
-operation reads as bytes: `stdin` and `content` of the operations of `host`,
-`body` of a network operation, and `content` of the result of `fs.open`. There
-`"abc"` and `{$bytes: "YWJj"}` are the same value, and a harness compares the
-bytes. Everywhere else a string is a string: an argument, a result or an output
-of the type `bytes` is written with `$bytes`, and a string is never equal to
+operation reads as bytes. These are the arguments with the type `stream` in their
+contract (network.md, section 10.2), and two results of `world`:
+
+- `stdin` of `exec`, `sh` and `probe`;
+- `content` of `file`;
+- `body` of `http.post`, `http.put` and `http.patch`;
+- in a `result`, `body` of a network operation and `content` of `fs.open`.
+
+There `"abc"` and `{$bytes: "YWJj"}` are the same value, and a harness compares
+the bytes. Everywhere else a string is a string: an argument, a result or an
+output of the type `bytes` is written with `$bytes`, also for a parameter with
+the marker `utf8` (language.md, section 6.7), and a string is never equal to
 bytes.
 
 ## Cases of the `syntax` stage
@@ -204,7 +211,7 @@ Rules:
 - A composed operation, such as `facts` or `package`, has one entry in `calls`. The calls of `host` that it makes are answered by entries of `world` and are not listed in `calls`. Its failure has the position of the invocation, without `file` and `frames` (language.md, section 13.16).
 - An invocation of `sh` is an `exec` (operations.md, section 3.7). In `world` and in `calls` it is an entry of `exec`, with the `cmd` and the `env` of that section. A command line is the list of its words.
 - A `probe` also uses `exec` in `world` and `calls`. The engine accepts every exit code and computes `ok` (operations.md, section 3.8).
-- A process receives `stdin` as bytes. The case writes UTF-8 input as a string or with `$bytes`, and other input with `$bytes` (section "Files").
+- A machine receives `stdin` of a process, `content` of `file` and `body` of a request as bytes. The case writes UTF-8 text as a string or with `$bytes`, and other bytes with `$bytes` (section "Files").
 - The path checks of `creates` and `removes` use `fs.stat` in `world`. The checks are absent from `calls`, even when they skip the process.
 - `file` with `backup` checks `path` and `backup` with `fs.stat` in `world` (operations.md, section 4.2). The copy is a step of the write of `path`: the entry of `file` in `world` has `backup` among its `args`, and a copy that cannot be written is the `failure` of that entry.
 - The `duration` of a result is never part of a case.

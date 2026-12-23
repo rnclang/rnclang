@@ -469,7 +469,7 @@ cases:
         args: {path: "/"}
       - close: web1
       - module: main.rcl
-        args: {host: {name: "web1", address: "10.0.0.11", port: 22, user: "deploy", groups: [], vars: {}}}
+        args: {host: {name: "web1", address: "10.0.0.11", port: 22, user: "deploy", groups: [], vars: {$map: {}}}}
       - open: web1
       - machine: web1
         operation: file

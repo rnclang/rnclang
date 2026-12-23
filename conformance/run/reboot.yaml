@@ -132,7 +132,7 @@ cases:
         operation: reboot
         args: {}
     status: failed
-    error: {code: RCL5003, at: "8:1"}
+    error: {code: RCL5003, at: "9:1"}
     calls:
       - open: web01
       - machine: web01
@@ -165,7 +165,7 @@ cases:
         operation: reboot
         args: {}
     status: failed
-    error: {code: RCL5003, at: "8:1"}
+    error: {code: RCL5003, at: "9:1"}
     calls:
       - open: web01
       - machine: web01
