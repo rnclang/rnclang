@@ -211,6 +211,24 @@ RCL2010:
     the symbol of the rule; for a selector, the first part of the path that
     the owner does not have
 
+RCL2011:
+  name: InvalidTag
+  title: >-
+    A directive @tags or @unit.tags holds a reserved name, or @tags stands
+    before a step of a hook or of a handler
+  at: >-
+    the symbol; for a step of a hook or of a handler, the word "tags"
+
+RCL2012:
+  name: UnselectedRead
+  title: >-
+    A step that a run performs reads a step that the selection of the run
+    leaves out
+  at: >-
+    the name where the chain of reads starts: in an expression of the step
+    that the run performs, of a step of its hooks or handlers, or of a
+    setting of a session that it uses
+
 # ---------------------------------------------------------------------------
 # Checking: modules, extensions and targets
 

@@ -1658,10 +1658,10 @@ The run cases of `conformance/run/session-lifetime.yaml` show points 1, 2, 3, 5 
 
 | # | Decision |
 |---|---|
-| 1 | The selection is a pass over the tables before the run starts. It evaluates nothing and opens nothing, so a selection that cannot run ends the program with the status 2 before the first step |
-| 2 | A program without `@tags` has no table of this section: one zero word in each sequence, and four in the program. The engine then makes no pass |
+| 1 | The selection is a pass over the tables before the run starts. It evaluates nothing and opens nothing, so a selection that cannot run ends the program with the status 2 before the first step. The pass makes the program of the run: a copy of the loaded program without the steps that are left out. The engine runs that copy and has no code for tags |
+| 2 | A program without `@tags` has no table of this section: one zero word in each sequence, and five in the program. It does not hold the code of the pass either: a program with tags names the pass by a symbol, `rcl_selection`, as it names its operations (section 1, decision 6) |
 | 3 | The data of the selection stands beside the steps, in a table of its own with one row for each step. `rcl_step` and `rcl_prop` do not grow ([architecture.md](architecture.md), section 5.6) |
-| 4 | A row holds the tags that its own directive writes. Inherited tags are known only in the run, because a module is one table for all its invocations, so the control carries them down |
+| 4 | A row holds the tags that its own directive writes. Inherited tags are known only when the program starts, because a module is one table for all its invocations, so the pass carries them down |
 | 5 | A row lists what the functions of its step read. The pass needs it for the refusal now, and the modes that add steps (`--with-read-deps`, `--with-deps`) need nothing more from the generator |
 | 6 | The interface gets no new function, and its number stays 1: the new tables and fields are optional |
 
@@ -1704,26 +1704,30 @@ struct rcl_sel {
 |---|---|---|
 | `rcl_seq`, `rcl_program` | `sel` | The address of the `rcl_sel` of the sequence. Optional |
 | `rcl_program` | `tags`, `tag_count` | The tags of the program, in ascending order of their names by bytes. Optional |
+| `rcl_program` | `selection` | The address of `rcl_selection`, the data symbol of the pass. It is written exactly when `tags` is written. Optional |
 | `rcl_program` | `select` | The address of the `rcl_module` where the selection starts. Optional: without it the selection starts at the program |
 
-- A program has these tables if a file of it holds `@tags` or `@unit.tags` after the selection of source ([language.md](../spec/language.md), section 40.5). Then every sequence has an `rcl_sel`, also the sequence of a hook and of a handler: the selection does not reach into them, but the pass reads what their steps read. A program without a tag leaves `sel`, `tags` and `select` zero.
+- A program has these tables if a file of it holds `@tags` or `@unit.tags` after the selection of source ([language.md](../spec/language.md), section 40.5). Then every sequence has an `rcl_sel`, also the sequence of a hook and of a handler: the selection does not reach into them, but the pass reads what their steps read. A program without a tag leaves `sel`, `tags` and `selection` zero.
 - `tags` of the program holds every symbol of a `@tags` or `@unit.tags` of the program once, `always` and `never` only if a directive writes them. The engine finds the two special tags by their names.
 - `tags` of a row holds the symbols of the directive before that step, in the order of the source. The generator does not add the tags of the steps around it, of the file or of an invocation.
 - `unit_tags` is written for the sequence of a scenario: `rcl_program` for the entry file, and the `seq` of an `rcl_module`. The sequence of a group, a case, a hook and a handler leaves it zero.
 - `reads` of a row lists every name of a step or of a `values` binding that an expression of the row reads: the guard, the title, the policies, the arguments, `each` and the limits, the subject of a `match` step, `output` and `outputs` of an invocation, the expression of a `value` row, and the settings of a row of the kind `session`. A name that is read several times stands once, with the position of its first read in the order of the source; `output` is 1 if one of the reads needs the output. A parameter, a name of `each`, `result`, a secret and a static resource are no reads: no step binds them.
 - `step` of a read is the address of a row of `steps` of a sequence around the place, the sequence of the row included. It never names a row of another module: a module sees no name of its caller.
 - `output` of a read is 1 unless the expression only reads common fields that are no output: `status`, `outcome`, `succeeded`, `failed`, `skipped`, `changed`, `attempts`, `duration` and `error`. A read of `output`, of `items`, of `iterations`, of a result field of a contract, of a field through the result ([language.md](../spec/language.md), section 39.8) and of the result as a whole needs the output. For a `value` row the flag means nothing and is 0.
-- `read_only` is written for an invocation of an operation whose contract has `planning: conditional`. It is 1 when the checker knows that the argument `readOnly` is `true`: a literal, `exec.read`, `probe`, or a constant from `defaults`. The engine already knows from the constant of an operation whether its contract only reads (section 3.3). So the pass can tell three kinds of operations apart: one that only reads by its contract, one that only reads by the word of its author, and every other. Rule A does not use the field.
-- `select` is for a program that a tool writes around an entry scenario, the wrapper of [inventory.md](../spec/inventory.md), section 5. The steps of such a program are outside the selection, and the selection starts in the sequence of the named module, the entry scenario. The tags of the program are then the tags below that module.
+- `read_only` is written for an invocation of an operation whose contract has `planning: conditional`. It is 1 when the checker knows that the argument `readOnly` is `true`: a literal, `exec.read`, `probe`, or a constant from `defaults`. The engine already knows from the constant of an operation whether its contract only reads (section 3.3). So the pass can tell three kinds of operations apart: one that only reads by its contract, one that only reads by the word of its author, and every other. Rule A does not use the field, and the engine does not load it yet.
+- `select` is for a program that a tool writes around an entry scenario, the wrapper of [inventory.md](../spec/inventory.md), section 5. The steps of such a program are outside the selection, and the selection starts in the sequence of the named module, the entry scenario. The tags of the program are then the tags below that module. A wrapper can always write `select`: in a program without tags the loader accepts and ignores it.
+- `selection` is the address of a data symbol of the runtime, as `op` of a step is (section 3.3). Generated code takes the address and never reads the symbol. It is what links the pass into the program, so a program without tags does not pay for it: measured, the pass is about 24 KB of a program for `linux/amd64` (rnclang/runtime#254).
 - The sessions that a step uses are already in the tables: `on`, `target` and `using` rows, and `via` of a session row (section 13.15). The settings of a managed session are the arguments of its row of the kind `session`, and that row has its `reads`.
 
-**The loader** resolves `step` of every read once, as it resolves a `notify` row: it looks for the row among the steps of the sequences around the place, from the innermost outward, and stops at the sequence of the module. The result is a number of sequences outward and an index. It refuses a table that the generator does not write: an `rcl_sel` whose sequence has steps and no `steps` rows; a tag index outside `tags` of the program; `tags` on a `value` or a `session` row; `unit_tags` on a sequence that is no scenario; a read that names no row around its place, a row that binds no name, or a row after its own in the same sequence; `sel` without `tags` of the program; and `select` that names no module that a step of the program invokes.
+**The loader** resolves `step` of every read once, as it resolves a `notify` row: it looks for the row among the steps of the sequences around the place, from the innermost outward, and stops at the sequence of the module. The result is a number of sequences outward and an index. It refuses a table that the generator does not write: an `rcl_sel` whose sequence has steps and no `steps` rows; a tag index outside `tags` of the program; `tags` on a `value` or a `session` row; `unit_tags` on a sequence that is no scenario; a read that names no row around its place, a row that binds no name, or a row after its own in the same sequence; `sel` without `tags` of the program; `tags` without `selection`, and `selection` without `tags`; `tags` of the program that are not in ascending order, because `--list-tags` prints them as they stand; and `select` that names no module that a step of the program invokes.
 
 **`abi.json`.**
 
 | Key | New content |
 |---|---|
 | `tables` | `rcl_tag`, `rcl_read`, `rcl_sel_step`, `rcl_sel`, and the new fields of `rcl_seq` and `rcl_program` |
+
+`abi.ll` declares `rcl_selection`, as it declares the symbols of operations. `abi.json` has no key of its own for it.
 
 **What the generator writes.** The rows are shown as text, as in section 13.4.
 
@@ -1750,46 +1754,53 @@ sel.main     rcl_sel    steps   { tags [0] }
                                 { reads { step main[1] } }
                                 { tags [2], reads { step main[2] } }
 
-program      rcl_program  steps main, sel sel.main, tags tags, tag_count 3
+program      rcl_program  steps main, sel sel.main, tags tags, tag_count 3, selection rcl_selection
 ```
 
-**The control** (section 13.8) gets three fields.
+**The state of a sequence.** The selection is worked out in the pass before the run. The control of section 13.8 does not change. The pass goes down through the sequences with one of five states:
 
-| Field | Holds | Changes |
+| State | Holds for | Its steps |
 |---|---|---|
-| `tags` | The tags that a step inherits, as a set of indexes | A group, a `match` step and a module invocation add the tags of their row for their sequences. The sequence of a scenario adds its `unit_tags` |
-| `closed` | A list with `never` around the step is not asked for | Set by a row, or by `unit_tags`, whose list holds `never` and no tag of `--tags` |
-| `free` | The selection does not apply | Set for a hook, a handler and the sequence of an operation that is a module. Set for the program until the sequence of `select` starts |
+| outside | The program that `select` names a module of, until the sequence of that module starts | All are performed |
+| whole | A hook, a handler, and the sequence of an operation that is a module | All are performed |
+| barred | A sequence below a closed gate, or below a tag of `--skip-tags` | None is selected |
+| not wanted | A sequence below no tag of `--tags` and no `always` | One is selected if its own tags make it wanted |
+| wanted | A sequence below a tag of `--tags` or `always`, and every other sequence of a run without `--tags` | One is selected unless its own tags bar it |
 
-**The selection of a step.** `T` is the set of `--tags`, `S` that of `--skip-tags`. A row has the tags `L` of its `rcl_sel_step`, and the control gives `tags` and `closed`.
+`T` is the set of `--tags`, `S` that of `--skip-tags`. A list `L` of tags changes the state of what stands below it:
 
-1. The tags of the step are `tags` with `L`. Its gate is closed if `closed` is set, or if `L` holds `never` and no tag of `T`.
-2. An invocation of an operation, also of an operation that is a module, is selected if the control is `free`; or if its gate is open, none of its tags is in `S`, and one of these holds: there is no `--tags`; one of its tags is in `T`; it has the tag `always`.
-3. A group, a `match` step and an invocation of a module that is no operation are entered if a step of their sequences is selected or entered, with the control that those sequences get. The sequences of hooks do not count.
+1. The states outside, whole and barred stay.
+2. If `L` holds a tag of `S`, or holds `never` and no tag of `T`, the state is barred.
+3. Otherwise, if `L` holds a tag of `T` or `always`, the state is wanted. Otherwise it stays.
 
-These are functions of the tables and of the two sets. The engine calls them in the pass and again in the run, with the same control, so both agree. A module that many steps invoke is walked once for each control that reaches it.
+The selection starts at the entry scenario, or at the module of `select`, with the state wanted without `--tags` and not wanted with it. The list `unit_tags` of a scenario acts at the start of its sequence, and the `tags` of a row act on the row and on its sequences. So five values take the place of the set of inherited tags.
+
+- An invocation of an operation, also of an operation that is a module, is selected in the state wanted. In the states outside and whole it is performed like every step there.
+- A group, a `match` step and an invocation of a module that is no operation are entered if a step of their sequences is selected or entered. The sequences of hooks do not count.
 
 **The pass before the run.** It runs after the arguments are bound and before the record starts, the secrets are asked for or a session is opened. It runs only if the program has `tags` and the command line has `--tags` or `--skip-tags`, or a list of the program holds `never`.
 
 1. Every symbol of `T` and `S` is a tag of the program. Otherwise the command line is not valid.
-2. At least one operation is selected. Otherwise the command line is not valid.
+2. With `--tags` or `--skip-tags`, at least one operation is selected. Otherwise the command line is not valid. A run without the two options can select nothing: it performs nothing and succeeds.
 3. The reads are checked, from the roots: every selected operation and every entered step, with the hooks of each and the handlers that each can notify. With `--run-handlers`, every handler of an entered sequence is a root. Inside a hook, a handler and an operation that is a module, every step is a root.
 4. A read of a root is followed to its row. A `value` row is followed to its own reads. A row of the kind `session` is reached from the session rows that a root uses, also through `via`, and followed to its reads. A step that is selected or entered has a result. If the read needs its output and the step holds a sequence with an output, `output_reads` of that sequence are followed: of the `steps` of a group, of every case of a `match` step, and of the module of an invocation.
-5. A read that ends at a step that is neither selected nor entered is the refusal: `RCL2012`, at `pos` of the first read of the chain, with the position of that step. The first in the order of the roots is reported.
+5. A read that ends at a step that is neither selected nor entered is the refusal: `RCL2012`, at `pos` of the first read of the chain, with the position of that step. For a session that a root uses, the chain starts at the read of the setting. Of several refusals, the one with the first position is reported: by the bytes of the path of the file, then by the line, then by the column.
 
-The pass also marks what the run leaves alone: a `value` row, a row of the kind `session` and an output whose reads end at a step without a result. No root reads them, or the pass has refused.
+**The program of the run.** The pass makes a copy of the loaded program, and the engine runs the copy. The engine has no code for tags, and the pass and the run cannot disagree.
 
-**The run.**
+- A step that is neither selected nor entered is not in the copy. The pass gives a list of these steps beside the copy: the position, the tags and the reason of each, for a report and for the modes that add steps.
+- A `value` row whose reads end at a step without a result stays as a row that gives Missing. It still separates two batches of a group with `concurrency` ([execution.md](../spec/execution.md), section 6.1).
+- A row of the kind `session` whose reads end there stays without its settings. No step of the run uses that session, or the pass has refused.
+- An output whose reads end there is absent, so the result of its owner has no output. If it is the output of the program, the run writes none, and the program says so in a warning.
+- Handlers and the rows of the table of sessions stay in their places, so a `notify` and an address of a session name the same row as before.
+- An operation that is a module is shared with the loaded program and not copied, so `once: session` finds its kept result. Another module is copied once for each state that reaches it, not once for each path.
+- The settings of the sessions that a module declares at its top belong to the binding of its invocation (section 13.6). The copy keeps this boundary where the loaded sequence has it. A row never moves into the binding because the step before it is left out: a `value` row that follows such a step still fails as a part of the module, which `allowFail` of the invocation covers.
 
-- A step that is neither selected nor entered is passed over: no frame, no function, no event, no slot written.
-- An entered step runs as section 13.6 says. Its sequences get the control with its tags.
-- A marked `value` row is not evaluated, a marked session gets no settings, and a marked output is not evaluated: the result of its owner has no output. The output of the program is then Missing, and the entry writes none.
-- Handlers, hooks, deadlines, cancellation and sessions need no change: they only see the steps that ran.
-- In a dry run the mode decides for every step that the selection kept, as before (section 3.2).
+A run without a selection makes no copy: the program has no `tags`, or the command line has neither option and no list holds `never`. Handlers, hooks, deadlines, cancellation, sessions and the mode of a dry run need no change. They only see the steps of the copy.
 
-**Events and the record.** A step that the selection leaves out reports nothing. The `start` line of the record and the event `end` name `tags` and `skipTags` as the command line gave them ([tool.md](../spec/tool.md), [events.md](../spec/events.md)).
+**Events and the record.** A step that the selection leaves out reports nothing. The `start` line of the record and the event `end` have `tags` and `skipTags`: the tags that the option gave, each once, in ascending order of the bytes of the names ([tool.md](../spec/tool.md), [events.md](../spec/events.md)). An output that is not written gives an event `warning`.
 
-**The options.** `--tags`, `--skip-tags` and `--list-tags` are options of a program ([tool.md](../spec/tool.md)). `--list-tags` prints `tags` of the program, one name on a line, and runs nothing. A program without tags prints nothing. `--tags` or `--skip-tags` with a symbol that the program does not have is an error of the command line, so in a program without tags every use of them is.
+**The options.** `--tags`, `--skip-tags` and `--list-tags` are options of a program ([tool.md](../spec/tool.md)). `--list-tags` prints `tags` of the program, one name on a line, and runs nothing. A program without tags prints nothing. `--tags` or `--skip-tags` with a symbol that the program does not have is an error of the command line, so in a program without tags every use of them is. Such a program needs no pass for this: the options and their errors are a part of the command line of every program.
 
 **Not built now.** The owner decided that two modes follow, with provisional names: `--with-read-deps` adds the steps that a root reads and that only read, and `--with-deps` adds every step that a root reads. The tables above are enough for both: the pass already follows every read, `read_only` and the constant of an operation say what only reads, and a step that `--skip-tags` names is never added. A mode then turns a refusal of step 5 into a step that is performed, and its event says which read added it. Nothing of this is in the first version.
 
@@ -1797,13 +1808,12 @@ The pass also marks what the run leaves alone: a `value` row, a row of the kind 
 
 *The engine.*
 
-- Add `rcl_tag`, `rcl_read`, `rcl_sel_step` and `rcl_sel`; `sel` in `rcl_seq` and `rcl_program`; `tags`, `tag_count` and `select` in `rcl_program`. Update `abi.json` and `docs/abi.md`.
+- Add `rcl_tag`, `rcl_read`, `rcl_sel_step` and `rcl_sel`; `sel` in `rcl_seq` and `rcl_program`; `tags`, `tag_count`, `selection` and `select` in `rcl_program`. Export `rcl_selection`, and reach the pass only through it. Update `abi.json`, `abi.ll` and `docs/abi.md`.
 - Load the tables with their sequences, resolve every read, and refuse the tables that this section lists.
 - Add `--tags`, `--skip-tags` and `--list-tags` to the options of a program: lists with commas, repeated options, and the errors of [tool.md](../spec/tool.md).
-- Add `tags`, `closed` and `free` to the control, and the two functions of the selection.
-- Make the pass before the run, with the three errors and the marks. Report `RCL2012` with both positions and end with the status 2.
-- Pass over the steps that the selection leaves out, and leave the marked rows and outputs alone.
-- Write `tags` and `skipTags` to the record and to the event `end`.
+- Make the pass before the run, with the five states and the three errors. Report `RCL2012` with both positions and end with the status 2.
+- Make the program of the run in the pass: without the steps that the selection leaves out, with the marked rows and outputs emptied, and with each module copied once for each state. Give the list of the steps that are left out.
+- Write `tags` and `skipTags` to the record and to the event `end`, and report a warning for an output that is not written.
 - Test each of these with tables that a test builds by hand. Pass the run cases and the tool cases of `tags.yaml`.
 
 *The checker and the generator.*
@@ -1811,6 +1821,6 @@ The pass also marks what the run leaves alone: a `value` row, a row of the kind 
 - Parse `@tags` and `@unit.tags`, check them (`RCL1201`, `RCL2011`), and keep them in the canonical text.
 - Put into the plan: the tags of the program; the symbols of each directive, with their positions; `unit` tags of each file; for each step, each `values` binding, each managed session and each output, the names of steps and bindings that its expressions read, with the position and the flag `output`; and the constant `readOnly` of an invocation.
 - Report `RCL2012` for the selection of a run without options.
-- Write the tables of this section for a program that has a tag, and none for a program without one. Mark the entry scenario in the wrapper of a run over an inventory with `select`.
+- Write the tables of this section for a program that has a tag, with `selection`, and none for a program without one. Mark the entry scenario in the wrapper of a run over an inventory with `select`.
 - Add `--tags`, `--skip-tags` and `--list-tags` to the options that a parameter cannot take (`RCL2210`), and list the tags of a scenario in `doc`.
 - Pass the syntax, check and tool cases of tags, and the run cases as built programs.

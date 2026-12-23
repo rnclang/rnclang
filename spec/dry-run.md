@@ -21,6 +21,8 @@ A dry run is a run in which the engine leaves out everything that could change a
 - The engine never changes a file, a directory or a link of a machine. It runs a process only if the process has `readOnly: true`, as `exec.read` and `probe` give it.
 - It sends a network request only if the request cannot change anything ([network.md](network.md), section 9.3).
 
+A dry run takes `--tags` and `--skip-tags` as a run does ([execution.md](execution.md), section 11). The selection and its errors are those of a run, and they come before the first step. The dry run then goes through the steps that the selection kept. A step that the selection leaves out has no state: it is neither planned nor unknown, and the report has no line for it.
+
 A dry run answers one question: what does a run do, if every step that was left out succeeds? It follows this path only. It does not show what a run does after a step that was left out has failed.
 
 Two rules keep the answer honest:
@@ -282,6 +284,7 @@ A tool that shows a dry run to a person reports at least:
 - Every failure that section 6 let pass, with its code.
 - The handlers that would run, as their steps, and the handlers that may run.
 - A last line that says how many operations are planned and how many steps are unknown.
+- The tags of `--tags` and of `--skip-tags`, if the dry run has a selection.
 
 The layout and the wording are the choice of the tool. It can show a diff in the unified format, and it can shorten a long one. A report never shows a value that is not public ([secrets.md](secrets.md), section 7).
 

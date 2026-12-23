@@ -163,6 +163,8 @@ The grammar gives the rest: `RCL1101` for quotes, a payload, an empty list, a se
 
 A candidate and a probe are lists of replacements in the text of the grammar. The kinds of evidence and what each shows are those of [grammar-study.md](grammar-study.md), section 2.2.
 
+The measurements were made before the specification took the form. #334 adopted `tags-directive`, together with a comma after the selector of `@build` ([#342](https://github.com/rnclang/rnclang/issues/342)). Since then `spec/grammar.ebnf` is no longer the pinned grammar, so on master the script checks the facts only: `readings` by the grammar after the change, and `before` by the pinned grammar where the two differ. The experiments need the tree of the baseline.
+
 ```sh
 python3 -m pip install --requirement tools/requirements.txt
 python3 tools/grammar_study.py --study design/tags                        # facts and witnesses
@@ -300,7 +302,7 @@ This is the decision of the owner, and it differs from Ansible in this one corne
 | Situation | What happens |
 |---|---|
 | `--tags` or `--skip-tags` names a tag that no step of the program has | An error of the command line: the status 2. The message names the tag and lists the tags of the program |
-| The selection holds no operation | The same status |
+| The command line has `--tags` or `--skip-tags`, and the selection holds no operation | The same status. A run without the two options never fails for this: a scenario whose steps are all on request does nothing |
 | A performed step reads a step that is left out | `RCL2012`, the status 2 (section 5) |
 
 All three are found before the first step, the first session and the record. `--skip-tags` is as strict as `--tags`: a misspelled `--skip-tags rebot` would otherwise perform the reboot that it was meant to leave out.
@@ -341,7 +343,7 @@ Rule A in full:
 - **What reads.** Every expression of a performed operation and of an entered step: the guard, the title, the policies, the arguments, `each` and its limits, the subject of a `match` step, and `output` or `outputs` of an invocation. The steps of the hooks of such a step read too, and the steps of every handler that it can notify. With `--run-handlers` every handler of an entered scope counts.
 - **What is read.** The name that `as` gives a step, and the name of a binding of `values`. A binding passes its reads on. A session that a step uses passes on what its settings read. A parameter, a name of `each`, `result`, a secret and a static resource are bound by no step.
 - **A result exists** for a selected operation and for an entered step. Its common fields are those of what ran. A read of the output of a group, a `match` step or a module invocation also reads what that output reads.
-- **The refusal.** A read that ends at a step that is left out is `RCL2012`, at the name that the performed step reads. The diagnostic names the position of the step that is left out. The program reports the first such read and ends with the status 2.
+- **The refusal.** A read that ends at a step that is left out is `RCL2012`, at the name where the chain of reads starts: in an expression of the performed step, of a step of its hooks or handlers, or of a setting of a session that it uses. The diagnostic names the position of the step that is left out. The program reports the read with the first position, by the path of the file, then the line, then the column, and ends with the status 2.
 - **What is left alone.** A binding of `values`, a setting of a session and an output of a group, of a case, of a module and of the scenario that read a step that is left out are not evaluated. No performed step reads them, or the program has refused. So a partial run of a scenario whose output reads a step that is left out writes no output.
 - **Without options.** A run without `--tags` leaves out the steps on request. The check knows this selection, and reports `RCL2012` for it: a step that reads the result of a step on request is an error of the source, unless the same gate holds both.
 - **Static.** The reads are those that the source writes, whichever branch of an expression a run takes. `a.text if ready else ""` reads `a`.
@@ -366,9 +368,9 @@ For the user this is one sentence: a partial run performs exactly the selected s
 | `concurrency` | Unchanged. A batch holds the steps that the selection kept |
 | `--dry-run` | The selection and its errors are those of a run. The dry run goes through the steps that the selection kept, and its report names the selection. A step that is left out has no state and no line |
 | An inventory | The steps of the wrapper are outside the selection: the check of the hosts always runs. The selection starts in the entry scenario, on every host. Its errors end the run before a host is contacted. `--list-tags` contacts no host |
-| Events | A step that is left out has no event. The event `end` has `tags` and `skipTags` as the command line gave them |
-| The record | Its `start` line has `tags` and `skipTags`. `runcil history` shows them |
-| The output of the scenario | Written unless it reads a step that is left out (section 5) |
+| Events | A step that is left out has no event. The event `end` has `tags` and `skipTags`: the tags that the option gave, each once, in ascending order of the bytes |
+| The record | Its `start` line has `tags` and `skipTags`, in the same form. `runcil history` shows them |
+| The output of the scenario | Written unless it reads a step that is left out (section 5). The program then reports a warning |
 | The exit status | 2 for a selection that cannot run. Otherwise that of the run |
 | `@build` | It selects the source first. The tags of a step that it removes are no tags of the program |
 | `doc` | An entry lists the tags that its file writes |
@@ -382,7 +384,7 @@ For the user this is one sentence: a partial run performs exactly the selected s
 | Tags on a block, on a role in `roles`, on `import_tasks`, `import_role` and `import_playbook` | `@tags` before the group or the module invocation: inherited as in Ansible |
 | Tags on a play | `@unit.tags` of the file of the play |
 | Tags on `include_tasks` and `include_role`, which Ansible does not pass down | The converter reports it: `@tags` on an invocation always passes down. `apply: tags:` passes down in Ansible too and converts |
-| `always`, `never` | The same tags. For a task with `never`, the converter writes the tags that the task inherits into the list, so that the gate opens as in Ansible (section 4.4). It reports a task that has `always` and `never` together, where Ansible lets `always` win |
+| `always`, `never` | The same tags. A task that has `never`, of its own or from a block, gets every tag that Ansible gives it in its own list, and the group of the block gets no `never`, so that the gate opens as in Ansible (section 4.4). `never` on a role, an import or a play is a gate on the invocation or on the file; the converter reports it if a task below has a tag of its own, because a module is one text for all its invocations. It also reports a task that has `always` and `never` together, where Ansible lets `always` win |
 | Fact gathering, which Ansible tags `always` | `@tags(always)` before the `facts` step that the converter writes |
 | `--tags all`, `--tags tagged`, `--tags untagged` | Not in the first version. The three names are reserved (section 2.2) |
 | `--tags`, `--skip-tags` with several tags, and skip before tags | The same |
@@ -406,7 +408,7 @@ The converter no longer writes a parameter for a tag, and no `when` ([ansible.md
 
 **The other modes.** `--with-read-deps` and `--with-deps`, whose names are provisional, need nothing more from the checker and the generator: the pass of the engine already follows every read to its step. What only reads is known in two grades, as the owner asked: an operation whose contract only reads (`fs.stat`, `fs.read`, `facts`), and a process with `readOnly: true`, which is the word of its author. A mode adds a step in the place of the refusal, never one that `--skip-tags` names, and its event says which read added it. None of this is in the first version.
 
-**Size.** A program without `@tags` has no table of the selection: one zero word for each sequence and four for the program. The code of the selection is in every program, because the engine finds its features through tables (runtime.md, section 10). The estimate is 4 to 8 KB, to be measured with the implementation.
+**Size.** A program without `@tags` has no table of the selection: one zero word for each sequence and five for the program. It does not hold the pass either. A program with tags names the pass by a symbol, as it names its operations, and only then the pass is linked: measured, about 24 KB for `linux/amd64` (rnclang/runtime#254). Every program has the three options and their errors.
 
 **Work**, as pull requests:
 
@@ -417,7 +419,7 @@ The converter no longer writes a parameter for a tag, and no `when` ([ansible.md
 | rnclang/runtime | The tables and the options. The pass and the filter, with the events and the record |
 | rnclang/runcil | The converter: tags in the place of parameters |
 
-**Risk: medium.** The hard part is not the filter but the reads. They pass through bindings, sessions and the outputs of modules, and a module is one table for all its invocations, so the engine has to walk the invocations with the tags that each one inherits. The pass and the run must agree on every step, which is why both call the same functions. The cases have to cover every row of section 6.
+**Risk: medium.** The hard part is not the filter but the reads. They pass through bindings, sessions and the outputs of modules, and a module is one table for all its invocations, so the pass has to walk the invocations with the state that each one inherits. The pass and the run cannot disagree on a step: the pass makes the program of the run, a copy without the steps that are left out, and the engine runs that copy. The cases have to cover every row of section 6.
 
 ## 9. Rejected
 

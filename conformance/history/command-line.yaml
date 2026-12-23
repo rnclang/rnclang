@@ -38,6 +38,15 @@ cases:
     argv: ["--history", "other"]
     status: 0
     runs: [run-tue]
+  - name: record of a run with a selection
+    files:
+      records/20261222T080000Z-run-tue.jsonl: |
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"tags":["patch","security"],"skipTags":["reboot"],"user":"deploy","machine":"build01"}
+        {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:5:1","depth":0,"operation":"package.upgrade","title":"Upgrading","machine":"local","status":"success","changed":true}
+        {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
+    argv: ["run-tue"]
+    status: 0
+    runs: [run-tue]
   - name: id of a run
     files:
       records/20261222T080000Z-run-tue.jsonl: |

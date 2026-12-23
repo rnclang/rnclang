@@ -458,7 +458,26 @@ def edit_diagnostics(text, read):
         "    unused-nolint, or selects a property that its owner does not have\n"
         "  at: >-\n"
         "    the symbol of the rule; for a selector, the first part of the path that\n"
-        "    the owner does not have\n",
+        "    the owner does not have\n"
+        "\n"
+        # Tags (language.md, section 40.8; execution.md, section 11.5).
+        "GDX2011:\n"
+        "  name: InvalidTag\n"
+        "  title: >-\n"
+        "    A directive @tags or @unit.tags holds a reserved name, or @tags stands\n"
+        "    before a step of a hook or of a handler\n"
+        "  at: >-\n"
+        "    the symbol; for a step of a hook or of a handler, the word \"tags\"\n"
+        "\n"
+        "GDX2012:\n"
+        "  name: UnselectedRead\n"
+        "  title: >-\n"
+        "    A step that a run performs reads a step that the selection of the run\n"
+        "    leaves out\n"
+        "  at: >-\n"
+        "    the name where the chain of reads starts: in an expression of the step\n"
+        "    that the run performs, of a step of its hooks or handlers, or of a\n"
+        "    setting of a session that it uses\n",
     )
     text = replace(
         text,
@@ -2337,7 +2356,145 @@ def edit_execution(text, read):
                    "in a group, are errors of syntax (gdx.md, section 33).",
                    "`concurrency` and `maxFailures` on an operation without `each` are errors of "
                    "syntax (gdx.md, section 33.15).")
-    return text
+
+    # 11. Tags (rnclang/rnclang#334).
+    text = replace(text, "repetition, groups, selection, policies, hooks, deadlines and cancellation.",
+                   "repetition, groups, selection, policies, hooks, deadlines, cancellation, and the "
+                   "steps that a run with `--tags` or `--skip-tags` performs.")
+    return text.rstrip("\n") + "\n" + EXECUTION_TAGS
+
+
+# The selection of a run by tags (design/tags.md; rnclang/rnclang#334).
+EXECUTION_TAGS = """\
+
+---
+
+# 11. Tags
+
+A run can perform a part of a scenario. A step carries tags, which the directives `@tags` and `@unit.tags` write ([language.md](language.md), section 40.8), and the options `--tags` and `--skip-tags` of a program select by them ([tool.md](tool.md), section "Tags"). The selection is made once, before the first step, from the tags of the program and the two options. Nothing that a run computes changes it, and no expression reads it.
+
+## 11.1. The tags of a step
+
+The tags of a step are:
+
+- the symbols of the `@tags` before it;
+- the tags of every group and `match` step that holds it;
+- the symbols of `@unit.tags` of its file;
+- for a step of a module, the tags of the invocation that entered the module.
+
+A tag passes down to every step below its owner, at any depth, and never upward. The tags of a program are the symbols of the directives of its files, after the selection of source (language.md, section 40.5).
+
+## 11.2. The selection
+
+`--tags` gives a set of tags, and `--skip-tags` a second one. An invocation of an operation is selected if all of this holds:
+
+1. None of its tags is a tag of `--skip-tags`.
+2. No gate around it is closed (section 11.3).
+3. The command line has no `--tags`; or one of the tags of the step is a tag of `--tags`; or the step has the tag `always`.
+
+So several tags of `--tags` select with OR, and `--skip-tags` wins over `--tags` and over `always`.
+
+- An operation that is a module (language.md, section 13.16) is one operation. It is selected as a whole by the tags of its invocation, and a directive inside its module plays no part.
+- A group, a `match` step and an invocation of a module hold steps. Such a step is entered if it holds a selected operation, at any depth: among its steps, in a case, or in the module. The steps of hooks and of handlers do not count.
+- A run performs the selected operations and enters the entered steps. Every other step is left out.
+
+In a run without `--tags` and `--skip-tags` of a program without a list with `never`, every step is selected, and nothing of this chapter applies.
+
+## 11.3. always and never
+
+`always` and `never` are tags with a meaning of their own.
+
+- A step with the tag `always` is selected with every `--tags` (rule 3). `--skip-tags` leaves it out, by `always` or by another of its tags.
+- A list of `@tags` or of `@unit.tags` that holds `never` is a gate. The gate is open if `--tags` names a symbol of that list, `never` included. Otherwise it is closed, also in a run without `--tags`. A closed gate leaves out its owner with everything below it; for `@unit.tags` that is every step of the file.
+
+Only a symbol of its own list opens a gate. A tag that the owner inherits does not open it, and neither does `always`, in the list or below it.
+
+```rcl
+param release: string
+
+@tags(deploy)
+group "Deploy":
+    steps:
+        exec ["app", "install", release]
+
+        @tags(never, rollback)
+        exec "app rollback"
+```
+
+| Command line | The run performs |
+|---|---|
+| No option | The installation |
+| `--tags deploy` | The installation. The rollback has the tag `deploy` too, which does not open its gate |
+| `--tags rollback`, `--tags never` | The rollback |
+| `--tags deploy,rollback` | Both |
+| `--tags rollback --skip-tags deploy` | Nothing: both steps have the tag `deploy` |
+
+## 11.4. A run with a selection
+
+- **A step that is left out** is no part of the run. Nothing of it is evaluated, also not its guard. It opens no session and notifies no handler, its hooks do not run, and it has no result and no event. A step whose guard is false is different: it exists, and it has a skipped result (section 2).
+- **A selected operation** is executed as section 2 says, starting with its guard. A repeated operation is selected or left out as a whole.
+- **An entered step** runs as sections 2, 5, 6 and 7 say, with the steps that the selection kept. What is its own happens as always: the guard, the title and the policies, `each` with its limits, the subject of a `match` step, the arguments and the defaults of a module, the `values` blocks and the sessions, the handlers, the output and the hooks. A `match` step runs the selected steps of the chosen case, which can be none.
+- **A handler** is not selected. A performed operation notifies as always, and a handler that was notified runs at the end of its scope with all its steps (language.md, section 27.2). With `--run-handlers`, the handlers of the scopes that the run enters count as notified.
+- **A hook** is not selected. The hooks of a selected operation and of an entered step run as section 4 says, with all their steps.
+- Inside a hook, a handler and an operation that is a module, every step is performed.
+- **The result** of an entered step follows the rules of its kind, computed from what ran. A group that performed one of its three steps has the `changed` of that one.
+
+## 11.5. Reads
+
+A step that a run performs can read the result of a step that the run leaves out, which has none. A run never starts with such a read.
+
+A step of the run is a selected operation or an entered step. It reads a name if one of its expressions names it: its guard, its title, a policy, an argument, the collection of `each`, a limit, the subject of a `match` step, or `output` or `outputs` of an invocation. It also reads what the steps of its hooks read, and what the steps of every handler read that it names in `notify`. With `--run-handlers`, the steps of every handler of an entered scope read too.
+
+A read is followed to what binds the name:
+
+| The name | The read goes on to |
+|---|---|
+| The result of a step, bound with `as` | That step. If the expression reads the output of the result: also what `output` or `outputs` of a group, of every case of a `match` step, or of the module of an invocation reads |
+| A binding of `values` | What the expression of the binding reads |
+| A session that the step uses: before its head, in `on`, in `using`, or through a setting of such a session | What the settings of the session read |
+| A parameter, a name of `each`, `result`, a secret, a static resource | Nothing: no step binds it |
+
+- An expression reads the output of a result unless it reads only common fields that are no output: `status`, `outcome`, `succeeded`, `failed`, `skipped`, `changed`, `attempts`, `duration` and `error`.
+- The reads are those that the source writes, whichever operand a run evaluates: `a.text if ready else ""` reads `a`.
+
+A read that ends at a step that the run leaves out is the error `RCL2012`. Its position is the name where the chain of reads starts: in an expression of the step of the run, of a step of its hooks or of its handlers, or of a setting of a session that it uses. The diagnostic also names the position of the step that is left out, as `file:line:column`. Of several such reads, the one with the first position is reported: by the bytes of the path of its file, then by the line, then by the column.
+
+```rcl
+param config: string
+
+@tags(config)
+file "/etc/app.conf" as conf:
+    content: config
+
+values:
+    restart: conf.changed == true
+
+@tags(restart)
+service.restart "app" when restart
+```
+
+With `--tags restart`, the last step reads `restart`, which reads `conf`. The step that binds `conf` is left out, so the program reports `RCL2012` at `restart` in the last line, names the position of the `file` step, and performs nothing. With `--tags config,restart` both steps run.
+
+- A program reports the error before its first step and ends with the status 2 (tool.md, section "Tags").
+- The check reports it for the selection of a run without options. Only a list with `never` leaves a step out there, so a step that reads the result of a step on request, from outside its gate, is an error of the source.
+
+What no step of the run reads is left alone. A binding of `values`, a setting of a session, and the output of a group, of a case, of a module or of the scenario are not evaluated if they read a step that the run leaves out, directly or through one another. The result of the owner of such an output has no output, and the run of such a scenario writes none.
+
+The rules of section 9 do not change with a selection: where a step runs, every step that it reads was performed or entered.
+
+## 11.6. A selection that cannot run
+
+| Situation | Reported by | Result |
+|---|---|---|
+| `--tags` or `--skip-tags` names a tag that the program does not have | The program, before its first step | An error of the command line, the status 2 |
+| The command line has `--tags` or `--skip-tags`, and the selection holds no operation | The program, before its first step | An error of the command line, the status 2 |
+| A step of the run reads a step that the run leaves out | The program, before its first step | `RCL2012`, the status 2 |
+| The same, for the selection of a run without options | The check | `RCL2012` |
+
+Nothing runs after one of these errors: no step, no session and no record of a run.
+
+A run without the two options is never such an error. If every step of a scenario is a step on request, the run performs nothing and succeeds, as the run of a scenario without steps does.
+"""
 
 
 OUTPUT_RULES = """\
@@ -2416,7 +2573,9 @@ def edit_events(text, read):
         "section 2). If that is not public, `key` is `{\"$redacted\": true}`. It is not left out, so "
         "that a reader can tell such an iteration from one over a list.\n"
         "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n"
-        "- A step that the build target removes has no event ([language.md](language.md), section 40.5).\n",
+        "- A step that the build target removes has no event ([language.md](language.md), section 40.5).\n"
+        "- A step that the selection of a run leaves out has no event either "
+        "([execution.md](execution.md), section 11.4).\n",
     )
     readme = read("spec/README.md")
     requirements = between(readme, "A run reports events.", "\n## Extensions in a separate process")
@@ -2473,7 +2632,10 @@ def edit_events(text, read):
     text = replace(text, "and for a failed run `error` with `code`, `message` and `at`.",
                    "and for a failed run `error` with `code`, `message` and `at`. For a failure inside a "
                    "module, `error` also has `frames`: the module invocations that led to the failure, from "
-                   "the innermost to the one in the entry file, each as `file:line:column`.")
+                   "the innermost to the one in the entry file, each as `file:line:column`. "
+                   "A run with `--tags` has `tags`, and a run with `--skip-tags` has `skipTags`: the tags "
+                   "that the option gave, each once, in ascending order of the bytes of the names "
+                   "([command-line.md](command-line.md), section \"Tags\").")
     text = text[:text.index("## 6. Example\n")] + WARNING_EVENT + EVENTS_EXAMPLE
 
     # 4. Every try to open a session reports its machine (sessions.md,
@@ -3075,6 +3237,8 @@ which arguments the command line binds, not what the scenario does.
 | `inventory` | A file for `--inventory`, with the same keys. `argv` names it (inventory.md, section 9) |
 | `args` | The arguments that the command line binds, by the names of the parameters, in the notation of values.md, section 16 |
 | `status` | The exit status |
+| `stdout` | With `status`: the text that the tool writes to standard output. Without the key, that text is not compared |
+| `error` | With the status 2, for an error that has a code: `code`, and `at`, the position as `line:column`. For `RCL2012` also `leftOut`, the position of the step that the selection leaves out (execution.md, section 11.5). The text on standard error holds the code, and each position after the path of the scenario and a colon |
 
 A case has `args` or `status`, never both.
 
@@ -3082,8 +3246,8 @@ A case has `args` or `status`, never both.
   these arguments: what `args` holds in the scenario (language.md, section
   6.4). A parameter that the command line does not give is not listed.
 - With `status`, the tool runs nothing and ends with this status: 2 for a
-  command line or arguments that are not valid, 0 for `--help` and
-  `--version`.
+  command line or arguments that are not valid, 0 for `--help`,
+  `--version` and `--list-tags`.
 
 A case gives the same result with `run` on the source and with a program that
 a tool builds from the source. How an implementation observes the arguments is
@@ -3658,6 +3822,18 @@ def edit_dry_run(text, read):
                    "- A format of the report for programs. Programs read the events, which carry everything "
                    "that the report shows.\n")
     text = replace(text, "- A setting that does not trust `readOnly: true` (gdx.md, section 12.7).\n", "")
+
+    # A dry run with a selection (execution.md, section 11).
+    text = replace(text, "A dry run answers one question:",
+                   "A dry run takes `--tags` and `--skip-tags` as a run does "
+                   "([execution.md](execution.md), section 11). The selection and its errors are those "
+                   "of a run, and they come before the first step. The dry run then goes through the "
+                   "steps that the selection kept. A step that the selection leaves out has no state: "
+                   "it is neither planned nor unknown, and the report has no line for it.\n\n"
+                   "A dry run answers one question:")
+    text = replace(text, "- A last line that says how many operations are planned and how many steps are unknown.\n",
+                   "- A last line that says how many operations are planned and how many steps are unknown.\n"
+                   "- The tags of `--tags` and of `--skip-tags`, if the dry run has a selection.\n")
     return text
 
 

@@ -1,0 +1,238 @@
+# Tags in the check (language.md, section 40.8; execution.md, section 11.5;
+# tool.md, section "Options"): the reserved names, the places that a
+# selection does not reach, and a step that reads a step on request. A run
+# without options is the only selection that the check knows; a program
+# checks the selection of its command line (conformance/tool/tags.yaml).
+cases:
+  - name: tags on the steps of a scenario
+    source: |
+      @unit.tags(web)
+
+      param release: string
+
+      @tags(always)
+      facts as system
+
+      @tags(install, upgrade)
+      package "nginx"
+
+      @tags(deploy)
+      group "Deploy the site":
+          steps:
+              exec ["site", "install", release]
+
+              @tags(never, rollback)
+              exec "site rollback"
+
+      message system.output.os.family
+    ok: true
+  - name: always and never in one list
+    source: |
+      @tags(always, never, audit)
+      message "audit"
+    ok: true
+  - name: a step reads a step with other tags
+    source: |
+      @tags(config)
+      exec.read "cat /etc/app.conf" as conf
+
+      @tags(restart)
+      message conf.text
+    ok: true
+  - name: tags of a module and of its invocation
+    files:
+      main.rcl: |
+        import "./web.rcl"
+
+        @tags(site)
+        web "example.com"
+      web.rcl: |
+        @unit.tags(web)
+
+        primary param domain: string
+
+        @tags(configure)
+        message "Configuring $domain"
+
+        @tags(never, remove)
+        message "Removing $domain"
+    ok: true
+  - name: all is reserved
+    source: |
+      @tags(all)
+      message "x"
+    error: {code: RCL2011, at: "1:7"}
+  - name: tagged is reserved
+    source: |
+      @tags(patch, tagged)
+      message "x"
+    error: {code: RCL2011, at: "1:14"}
+  - name: untagged is reserved in the tags of a file
+    source: |
+      @unit.tags(untagged)
+
+      message "x"
+    error: {code: RCL2011, at: "1:12"}
+  - name: tags before a step of a hook
+    source: |
+      exec "make" as built:
+          on failure:
+              @tags(cleanup)
+              exec "make clean"
+    error: {code: RCL2011, at: "3:10"}
+  - name: tags before a step of a hook of a group
+    source: |
+      group "Build":
+          steps:
+              exec "make"
+          always:
+              @tags(cleanup)
+              exec "make clean"
+    error: {code: RCL2011, at: "5:10"}
+  - name: tags inside a group of a hook
+    source: |
+      exec "make":
+          always:
+              group "Clean":
+                  steps:
+                      @tags(cleanup)
+                      exec "make clean"
+    error: {code: RCL2011, at: "5:18"}
+  - name: tags before a step of a handler
+    source: |
+      handler reload:
+          @tags(reload)
+          exec "systemctl reload nginx"
+
+      exec "write-config", notify: reload
+    error: {code: RCL2011, at: "2:6"}
+  - name: a step reads a step on request
+    source: |
+      @tags(never, debug)
+      exec.read "app dump" as dump
+
+      message dump.text
+    error: {code: RCL2012, at: "4:9"}
+  - name: a step reads a step on request through a value
+    source: |
+      @tags(never, debug)
+      exec.read "app dump" as dump
+
+      values:
+          text: dump.text
+
+      message text
+    error: {code: RCL2012, at: "7:9"}
+  - name: a guard reads a step on request
+    source: |
+      @tags(never, check)
+      exec.read "app check" as checked:
+          okCodes: [0, 1]
+
+      exec "app repair" when checked.exitCode == 1
+    error: {code: RCL2012, at: "5:24"}
+  - name: a handler of a step of the run reads a step on request
+    source: |
+      handler report:
+          message dump.text
+
+      @tags(never, debug)
+      exec.read "app dump" as dump
+
+      exec "write-config", notify: report
+    error: {code: RCL2012, at: "2:13"}
+  - name: a hook of a step of the run reads a step on request
+    source: |
+      @tags(never, debug)
+      exec.read "app dump" as dump
+
+      exec "app repair":
+          on failure:
+              message dump.text
+    error: {code: RCL2012, at: "6:17"}
+  - name: a step reads the output of a group that reads a step on request
+    source: |
+      group "Collect" as collected:
+          steps:
+              @tags(never, debug)
+              exec.read "app dump" as dump
+
+              exec.read "app version" as version
+          output: dump.text
+
+      message collected.output
+    error: {code: RCL2012, at: "9:9"}
+  - name: a step reads a common field of such a group
+    source: |
+      group "Collect" as collected:
+          steps:
+              @tags(never, debug)
+              exec.read "app dump" as dump
+
+              exec.read "app version" as version
+          output: dump.text
+
+      message "collected" when collected.succeeded
+    ok: true
+  - name: a step reads a group on request
+    source: |
+      @tags(never, debug)
+      group "Collect" as collected:
+          steps:
+              exec.read "app dump" as dump
+
+      message "collected" when collected.succeeded
+    error: {code: RCL2012, at: "6:26"}
+  - name: the steps of one gate read each other
+    source: |
+      @tags(never, debug)
+      group "Dump":
+          steps:
+              exec.read "app dump" as dump
+              message dump.text
+    ok: true
+  - name: a step on request reads a step of every run
+    source: |
+      exec.read "app version" as version
+
+      @tags(never, debug)
+      message version.text
+    ok: true
+  - name: a step on request reads a step of another gate
+    source: |
+      @tags(never, dump)
+      exec.read "app dump" as dump
+
+      @tags(never, show)
+      message dump.text
+    ok: true
+  - name: a value and the output read a step on request
+    source: |
+      @tags(never, debug)
+      exec.read "app dump" as dump
+
+      values:
+          text: dump.text
+
+      message "done"
+
+      output: text
+    ok: true
+  - name: a parameter with the option tags
+    source: |
+      param tags: string = ""
+
+      message tags
+    error: {code: RCL2210, at: "1:7"}
+  - name: a parameter with the option skip-tags
+    source: |
+      param skipTags: bool = false
+
+      message "x" when skipTags
+    error: {code: RCL2210, at: "1:7"}
+  - name: a parameter with the option list-tags
+    source: |
+      param list_tags: bool = false
+
+      message "x" when list_tags
+    error: {code: RCL2210, at: "1:7"}

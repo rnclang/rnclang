@@ -86,8 +86,8 @@ STAGES = {
         "error": {"code", "at", "file"},
     },
     "tool": {
-        "case": {"name", "source", "argv", "argsFile", "inventory", "args", "status"},
-        "error": set(),
+        "case": {"name", "source", "argv", "argsFile", "inventory", "args", "status", "stdout", "error"},
+        "error": {"code", "at", "leftOut"},
     },
     "lint": {
         "case": {"name", "source", "files", "target", "contracts", "rules", "advice", "error"},
@@ -571,6 +571,24 @@ def check_tool(case):
         status = case["status"]
         if isinstance(status, bool) or status not in TOOL_STATUS:
             errors.append(f"status must be one of {sorted(TOOL_STATUS)}")
+    if "stdout" in case and ("status" not in case or not isinstance(case["stdout"], str)):
+        errors.append("stdout must be a text, in a case with status")
+    if "error" in case:
+        error = case["error"]
+        if case.get("status") != 2:
+            errors.append("error needs the status 2")
+        if not isinstance(error, dict) or "code" not in error or "at" not in error:
+            errors.append("error must have code and at")
+        elif ("leftOut" in error) != (error["code"] == "RCL2012"):
+            errors.append("leftOut stands in the error RCL2012, and only there")
+        elif "leftOut" in error:
+            at = error["leftOut"]
+            if not isinstance(at, str) or not POSITION.fullmatch(at):
+                errors.append(f"the position {at!r} of leftOut is not line:column")
+            elif isinstance(case.get("source"), str):
+                row, column = (int(n) for n in at.split(":"))
+                if not in_source(case["source"], at) or not starts_token("main.rcl", case["source"], row, column):
+                    errors.append(f"no token starts at leftOut, {at}")
     return errors
 
 

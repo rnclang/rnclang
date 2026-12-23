@@ -61,6 +61,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 - The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), section 2). If that is not public, `key` is `{"$redacted": true}`. It is not left out, so that a reader can tell such an iteration from one over a list.
 - A step whose guard is false has only the event `finished`, with the status `skipped`.
 - A step that the build target removes has no event (language.md, section 40.5).
+- A step that the selection of a run leaves out has no event either ([execution.md](execution.md), section 11.4).
 - A step that runs more than once has a `started` for every try, and one `finished`.
 - The fields of a dry run ([dry-run.md](dry-run.md), section 9.1): `state` is `"planned"` or `"unknown"`. `diff` has `before` (null for a new file) and `after`. `diffs`, of an operation that is a module, lists the diffs of the `file` operations inside it, each with `path`, `before` and `after`. `failure` has the `code`, `message` and `at` of a failure that the dry run let pass. `handler` names a handler in the state `unknown`.
 - A process of `exec`, `sh` or `probe` reports its output in `output` events only when the tool is asked for it, with `--verbose` ([tool.md](tool.md)). Without the option, a run has no `output` event.
@@ -86,7 +87,7 @@ A handler that was notified and did not run is pending ([language.md](language.m
 
 ## 6. The end
 
-The last event is `end`. It has `status`, `"success"` or `"failed"`, `duration` as a duration literal, and for a failed run `error` with `code`, `message` and `at`. For a failure inside a module, `error` also has `frames`: the module invocations that led to the failure, from the innermost to the one in the entry file, each as `file:line:column`.
+The last event is `end`. It has `status`, `"success"` or `"failed"`, `duration` as a duration literal, and for a failed run `error` with `code`, `message` and `at`. For a failure inside a module, `error` also has `frames`: the module invocations that led to the failure, from the innermost to the one in the entry file, each as `file:line:column`. A run with `--tags` has `tags`, and a run with `--skip-tags` has `skipTags`: the tags that the option gave, each once, in ascending order of the bytes of the names ([tool.md](tool.md), section "Tags").
 
 ## 7. Warnings
 

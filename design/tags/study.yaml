@@ -11,36 +11,41 @@ baselines:
     sha256: 1f356e9988f6fe0d2fe80df715119694f743d7c2a8014fa4b3dbcf61d8869df2
 
 # Sources with the number of readings that the grammar gives them. The
-# grammar of master has no directive `@tags`, so the forms of issue 334
-# have no reading yet. The witnesses of the candidates give their readings
-# with the directive.
+# pinned grammar has no directive `@tags`. The specification took the
+# candidate tags-directive with issue 334, so a fact whose reading changed
+# has two counts: "before" by the pinned grammar, and "readings" by the
+# grammar after the change.
 facts:
   # The form of the owner (issue 334) and the forms near it.
   - id: tags-before-an-invocation
     source: |
       @tags(patch, security)
       package.upgrade
-    readings: 0
+    before: 0
+    readings: 1
   - id: tags-before-a-group
     source: |
       @tags(patch)
       group "Patch the system":
           steps:
               package.upgrade
-    readings: 0
+    before: 0
+    readings: 1
   - id: tags-before-a-match-step
     source: |
       @tags(install)
       match family:
           "debian":
               exec "apt-get install --yes nginx"
-    readings: 0
+    before: 0
+    readings: 1
   - id: tags-of-a-file
     source: |
       @unit.tags(patch)
 
       package.upgrade
-    readings: 0
+    before: 0
+    readings: 1
   - id: tags-in-quotes
     source: |
       @tags("patch", "security")

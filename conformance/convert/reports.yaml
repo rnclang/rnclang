@@ -109,3 +109,23 @@ cases:
           tasks: []
     paths: [missing.yml]
     status: 2
+
+  - name: the tags of a play convert
+    files:
+      site.yml: |
+        - hosts: all
+          tags: [web, patch]
+          tasks: []
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a tag that an expression gives is reported at its key
+    files:
+      site.yml: |
+        - hosts: all
+          tags: "{{ play_tags }}"
+          tasks: []
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]

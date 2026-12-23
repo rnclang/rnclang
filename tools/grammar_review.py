@@ -1432,7 +1432,7 @@ def prefix_attachment(grammar, source):
     tokens = chart.tokens
     errors = []
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Directive", "NoLint", "Prefix", "GroupPrefix"})})
+                    in tree_nodes(chart, {"Directive", "NoLint", "Tags", "Prefix", "GroupPrefix"})})
     for first, last in spans:
         end = max(token.end_line for token in tokens[first:last]
                   if token.kind not in ("NL", "IN", "OUT"))
@@ -1481,16 +1481,59 @@ def is_blank(token):
     return not body.strip(" \t\r\n")
 
 
+def tag_lists(chart):
+    """The lists of @tags and @unit.tags: language.md, sections 33.15 and
+    40.8. An owner has one @tags and a file one @unit.tags, and a list
+    names a tag once."""
+    tokens = chart.tokens
+    errors = []
+    previous_end = None
+    tagged = False
+    units = 0
+    spans = sorted({(first, last) for _, first, last
+                    in tree_nodes(chart, {"Directive", "Build", "NoLint", "Tags", "UnitDirective"})})
+    for first, last in spans:
+        if first != previous_end:
+            tagged = False
+        previous_end = last
+        unit = tokens[first + 1].text == "unit"
+        name = first + 3 if unit else first + 1
+        if tokens[name].text != "tags":
+            continue
+        if unit:
+            units += 1
+        if (units > 1) if unit else tagged:
+            errors.append(("RCL1201", f"{tokens[first].line}:{tokens[first].column}"))
+        tagged = tagged or not unit
+        close = next(index for index in range(name, last) if tokens[index].text == ")")
+        seen = set()
+        symbol, start = "", None
+        for index in range(name + 2, close + 1):
+            text = tokens[index].text
+            if text in (",", ")"):
+                if symbol:
+                    if symbol in seen:
+                        errors.append(("RCL1201", f"{tokens[start].line}:{tokens[start].column}"))
+                    seen.add(symbol)
+                symbol, start = "", None
+            elif tokens[index].kind != "NL":
+                start = index if start is None else start
+                symbol += text
+    return errors
+
+
 def directive_payloads(grammar, source):
     """The static payloads of directives: language.md, sections 33.15, 40.4
     and 40.6. A string of a condition and a reason have no insertion, a
     reason is not blank, and no two entries of @nolint before one owner
-    have the same rule and the same selector."""
+    have the same rule and the same selector. The lists of @tags and
+    @unit.tags name a tag once, and an owner has one such list (section
+    40.8)."""
     chart = unique_chart(grammar, source)
     if chart is None:
         return []
     tokens = chart.tokens
-    errors = []
+    errors = tag_lists(chart)
     for _, first, last in tree_nodes(chart, {"BuildCondition"}):
         for token in tokens[first:last]:
             if token.kind == "STR" and has_insertion(token.text):

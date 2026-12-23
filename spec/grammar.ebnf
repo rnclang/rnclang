@@ -31,8 +31,8 @@ Item
     | Step
 
 Step
-    = Directive* (Prefix* Invoke | GroupPrefix* Group)
-    | Build* MatchStep
+    = StepDirective* (Prefix* Invoke | GroupPrefix* Group)
+    | (Build | Tags)* MatchStep
 
 Suite
     = NL IN Item+ OUT
@@ -378,14 +378,23 @@ GroupPart
 (* Directives: language.md, section 3.6 and chapter 40. A directive
    names the owners that it takes. A directive of the unit stands before
    the first import and declaration, and has no owner. The parts of a
-   Symbol touch: section 33.14, rule 15. *)
+   Symbol touch: section 33.14, rule 15. A step also takes tags, which
+   have no payload: section 40.8. *)
 
 UnitDirective
     = "@" "unit" "." "build" BuildCondition NL
+    | "@" "unit" "." "tags" "(" Symbols ")" NL
 
 Directive
     = Build
     | NoLint
+
+StepDirective
+    = Directive
+    | Tags
+
+Tags
+    = "@" "tags" "(" Symbols ")" NL
 
 Build
     = "@" "build" BuildCondition NL
@@ -399,7 +408,7 @@ BuildCondition
     | ":" BuildOr
 
 Selector
-    = "(" ID ")"
+    = "(" ID ","? ")"
 
 BuildValues
     = StaticString

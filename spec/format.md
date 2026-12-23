@@ -339,9 +339,11 @@ The formatter needs no build target. It formats the owners that a target removes
 - Write `@`, the name and `(` with no space between them. The arguments take one of the two forms of section 6: on one line with a comma and a space between two arguments and no comma after the last, or one argument on each line with a comma after each, when a line break follows `(` in the source or the list holds a comment. No space stands inside a symbol.
 - The selector of `@nolint` touches the `)` before it, and no space stands inside its brackets or around a `.`: `@nolint(hardcoded-path)[env.PATH]`.
 - No space stands before the colon, and one space follows it. The payload follows the rules of expressions, and a string literal keeps its text (section 7).
+- A directive without a payload, `@tags` and `@unit.tags`, ends with its `)`. Keep its symbols in the order of the source.
 
 ```rcl
 @build(os): ["linux", "darwin"]
+@tags(install, upgrade)
 @nolint(
     exec-prefer-native,
     hardcoded-path,
