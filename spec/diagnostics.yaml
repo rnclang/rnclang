@@ -550,7 +550,11 @@ RCL4011:
 RCL4012:
   name: LimitExceeded
   title: A value or a computation exceeds a limit of the implementation
-  at: the operator or the name of the function
+  at: >-
+    the operator or the name of the function; for too many record types from
+    generic types, the name of the generic type in the reference that the
+    check cannot expand. A reference inside a generic type belongs to the one
+    that expands this type
 
 # ---------------------------------------------------------------------------
 # Execution of operations
