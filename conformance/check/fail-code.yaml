@@ -101,3 +101,55 @@ cases:
       fail "Not supported":
           code: "RCL5007"
     error: {code: RCL2202, at: "2:5"}
+
+  - name: a module of std that forwards a code
+    source: |
+      import "std/fixture"
+
+      fixture.name "nginx"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          name:
+            module: ./name.rcl
+      fixture/name.rcl: |
+        primary param name: string
+        param code: string = "RCL4005"
+
+        fail "A name that starts with - is an option: $name":
+            forward params
+            when: startsWith(name, "-")
+    error: {code: RCL2208, at: "5:13", file: "std/fixture/name.rcl"}
+
+  # A project has no argument code
+  - name: a project that forwards a field code
+    source: |
+      param code: int = 7
+
+      fail "stop" forward params
+    ok: true
+
+  - name: a project that forwards only the field code
+    source: |
+      param code: string = "RCL5101"
+
+      fail "stop" forward params only [code]
+    error: {code: RCL2202, at: "3:34"}
+
+  - name: a default for the code of fail in a project
+    source: |
+      defaults for fail: args.code: "RCL5101"
+
+      fail "stop"
+    error: {code: RCL2202, at: "1:25"}
+
+  - name: the code of fail in the block args of a default
+    source: |
+      defaults for fail:
+          args:
+              code: "RCL5101"
+
+      fail "stop"
+    error: {code: RCL2202, at: "3:9"}

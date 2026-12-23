@@ -706,7 +706,7 @@ fail "Two lines match the pattern: 3 and 7":
 
 - `code` names a code of [diagnostics.yaml](diagnostics.yaml) in the range `RCL4xxx` or `RCL5xxx`. Another string is the error `RCL4005`, at the value.
 - The value is a constant expression (language.md, section 8.10). Another expression is the error `RCL2208`, at the first name or call that is not constant. The checker reports both errors.
-- Outside a module of `std/`, `fail` has no argument `code`: the name is the error `RCL2202`. The contract marks the argument with `std: true`.
+- Outside a module of `std/`, `fail` has no argument `code`: the name is the error `RCL2202`, also in `defaults for fail` and in `only` of a `forward`. A `forward` without `only` ignores a field `code` of its source (language.md, section 18.5). The contract marks the argument with `std: true`.
 - The error has the code, its name from diagnostics.yaml, and the text as its message. Its outcome is `completed`, as without `code`. When the module is an operation, the invocation of the operation fails with this error, at the position of the invocation.
 
 ## 5.1. prompt and prompt.secret
