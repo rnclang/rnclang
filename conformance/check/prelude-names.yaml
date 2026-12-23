@@ -105,6 +105,7 @@ cases:
       sessions:
           fs: ssh:
               host: "store01"
+              user: "backup"
               agent: true
 
       fs.exec ["true"]
@@ -115,10 +116,11 @@ cases:
       sessions:
           fs: ssh:
               host: "store01"
+              user: "backup"
               agent: true
 
       fs.read "/etc/hosts"
-    error: {code: RCL2004, at: "6:4"}
+    error: {code: RCL2004, at: "7:4"}
   - name: a parameter with the name of an operation hides nothing
     source: |
       param exec: list[string] = ["make"]
@@ -168,6 +170,7 @@ cases:
       sessions:
           fs: ssh:
               host: "store01"
+              user: "backup"
               agent: true
 
       defaults for fs.read:
