@@ -19,6 +19,7 @@ stages runs only their directories.
 | `tool` | The command line of a scenario | The arguments that it binds, or the exit status |
 | `test` | The tests of selected files | The exit status and the tests that failed |
 | `doc` | The reference for the selected files | The public document or an error |
+| `history` | The command that shows the records of runs | The runs that it shows, or the exit status |
 | `lint` | Lint rules and directives | The advice that is reported, or an error |
 
 ## Files
@@ -524,6 +525,30 @@ On failure standard output must be empty. Compare objects without regard
 to property order. Compare arrays in order. Additional properties count
 as differences so that a case can check that a value stays private.
 
+## Cases of the `history` stage
+
+A case runs `history` (tool.md, section "history") in a
+new working directory with the files of the case, as `history argv...`. The
+environment variable `RUNCIL_HISTORY` has the value `records`, so a command
+line without `--history` reads the directory `records`.
+
+| Key | Meaning |
+|---|---|
+| `name` | Unique within the file |
+| `files` | A mapping from paths relative to the working directory to their texts: the records of runs, and other files |
+| `argv` | The arguments after the command name, a list of strings |
+| `status` | The exit status: 0 or 2 |
+| `runs` | For the status 0, the ids of the runs that the command shows, in their order |
+
+- With the status 0, standard output names the ids of `runs` in this order
+  and the id of no other record of `files`. The layout is the choice of the
+  tool, so compare nothing else.
+- The id of a run stands only in its record and in the name of that file, so
+  a harness can search the output for it.
+
+The files use `/` as a separator. No path in the case can leave the working
+directory.
+
 ## Cases of the `lint` stage
 
 A case runs a linter on the entry file of the case, with the rules that
@@ -592,6 +617,7 @@ leave the working directory.
 | Checker | Syntax, Check |
 | Built-in test command | Test |
 | Built-in doc command | Doc |
+| Built-in history command | History |
 | Converter of Ansible input (`convert`) | Convert |
 | Linter | Syntax, Check, Lint |
 | Engine that reads source | All but Lint |
