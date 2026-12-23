@@ -408,7 +408,7 @@ The converter no longer writes a parameter for a tag, and no `when` ([ansible.md
 
 **The other modes.** `--with-read-deps` and `--with-deps`, whose names are provisional, need nothing more from the checker and the generator: the pass of the engine already follows every read to its step. What only reads is known in two grades, as the owner asked: an operation whose contract only reads (`fs.stat`, `fs.read`, `facts`), and a process with `readOnly: true`, which is the word of its author. A mode adds a step in the place of the refusal, never one that `--skip-tags` names, and its event says which read added it. None of this is in the first version.
 
-**Size.** A program without `@tags` has no table of the selection: one zero word for each sequence and four for the program. The code of the selection is in every program, because the engine finds its features through tables (runtime.md, section 10). The estimate is 4 to 8 KB, to be measured with the implementation.
+**Size.** A program without `@tags` has no table of the selection: one zero word for each sequence and five for the program. It does not hold the pass either. A program with tags names the pass by a symbol, as it names its operations, and only then the pass is linked: measured, about 24 KB for `linux/amd64` (rnclang/runtime#254). Every program has the three options and their errors.
 
 **Work**, as pull requests:
 
