@@ -298,7 +298,7 @@ The option can be given once. A file that is empty gives no arguments.
 
 An option or a positional argument wins over the file for the same parameter. It replaces the value as a whole: a list or a map from the command line is not merged with the one in the file.
 
-After that, the parameters are bound (language.md, chapter 6): a parameter that got no argument takes its default, and a required parameter without an argument is an error. A session that the entry scenario requires is an error too, because nothing binds it ([sessions.md](sessions.md), section 3). All errors of the arguments are reported together, and nothing runs.
+After that, the parameters are bound (language.md, chapter 6): a parameter that got no argument takes its default, and a required parameter without an argument is an error. A session that the entry scenario requires is an error too, because nothing binds it ([sessions.md](sessions.md), section 3). All errors of the arguments are reported together, and nothing runs. A parameter whose argument has an error has an argument, so it is not reported as missing. If the file as a whole cannot be read, its parameters are not known, and only the other errors are reported with it.
 
 ### Help
 
@@ -329,7 +329,8 @@ A tool keeps the result of a scenario apart from what it tells a person.
 
 - After a run that succeeded, the output of the scenario is written as the text of `json(output)` ([values.md](values.md), section 12.1) and a line feed. Nothing else is ever written to standard output during a run, so the output can be piped into another program. A scenario without an output writes nothing there.
 - The text of `message` is written with a line feed after it, in the order of the run.
-- The error of a failed run names its code and its position as `file:line:column`. The rest of that line, and the form of the progress, are the choice of the tool.
+- The error of a failed run names its code and its position as `file:line:column`. The rest of that line, and the form of the progress, are the choice of the tool. A summary that counts the steps counts them as the record of the run does (`steps`, section "The lines"): a step that succeeded without `changed: false` may have changed something and counts as changed.
+- An output that cannot be written, as on a full disk, is an error of the program and not of the run. The tool writes the output after the last step, so the hooks have run. It says on standard error that the output is lost, and ends with the status 1, also after a run that succeeded. With `--events json` the text is an event `warning` before the event `end`, whose `status` is that of the run. This holds for the report of a dry run, the help, the version and the tags of `--list-tags` too. An output that nobody reads any more is no error (section "Cancellation").
 - `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive. With `--events json`, the output is in the stream instead, as `output` events ([events.md](events.md), section 3).
 - `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, every warning that the tool writes during the run is an event `warning` ([events.md](events.md), section 7), and the error of a failed run is its last event; no text follows it. [events.md](events.md) defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
 
@@ -498,7 +499,7 @@ In a run over an inventory, where the session of `db01` could not be opened and 
 | Status | Meaning |
 |---|---|
 | 0 | The run succeeded, the check found no error, all tests passed, the reference was written, or the formatter is done. Help, a version or the history was printed. A dry run came to its end |
-| 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled. `convert` did not convert something |
+| 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled. The output of a program, or the report of a dry run, could not be written. `convert` did not convert something |
 | 2 | The command line or the arguments are not valid, the selection of `--tags` and `--skip-tags` cannot run (section "Tags"), a file that the command needs cannot be read, or the tool cannot write the documentation. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
 | 4 | A dry run with `--exit-code` came to its end, and work is left: at least one step is planned or unknown ([dry-run.md](dry-run.md), section 4) |
