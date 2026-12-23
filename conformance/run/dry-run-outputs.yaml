@@ -109,7 +109,7 @@ cases:
               code: result.exitCode
               name: service
 
-      message "$(len(restarted.items)) services, the first is $(restarted.items[0].name)"
+      message "The first service is $(restarted.items[0].name)"
 
       output: restarted.items[1].name
     args: {services: ["app", "web"]}
@@ -126,7 +126,7 @@ cases:
         state: planned
         changed: null
       - operation: message
-        args: {text: "2 services, the first is app"}
+        args: {text: "The first service is app"}
   - name: an entry after an unknown one fails as in a run
     dryRun: true
     source: |
