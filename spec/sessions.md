@@ -319,7 +319,7 @@ The operations on files follow operations.md, section 4, with these additions:
 
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `dd`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); and `uname` to name its system when the session opens (section 4.2) |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); and `uname` to name its system when the session opens (section 4.2) |
 | `sudo` | The program `sudo`; `sh`; and the same tools as `ssh`, without `uname` |
 
 `setsid` is the one tool that a machine can lack. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1).
