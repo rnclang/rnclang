@@ -153,7 +153,7 @@ tool convert path... -o dir
 - It writes one line on standard error for each place that it did not convert: `file:line: not converted: reason`, with the path of the input file, which starts with the path of the command line. The line is the first line of a task that became a `fail` step, and else the line of the key of the construct. A note about the result, such as a variable that became a parameter, has the form `file:line: note: text`. The text of the reason and of a note is the choice of the tool.
 - An input that cannot be read, that is not valid YAML, or that is neither a playbook, nor a role, nor an inventory, is an error of the command line. The tool reports it with its place and writes nothing.
 
-The exit status is 0 if everything was converted, 1 if a line reports something that was not converted, and 2 for an error of the command line or if the result cannot be written.
+The exit status is 0 if everything was converted, 1 if a line reports something that was not converted, and 2 for an error of the command line. It is also 2 if the result cannot be written, whatever the lines report.
 
 ## The project
 
