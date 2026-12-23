@@ -50,7 +50,24 @@
       "minimum": 0
     },
     "key": {
-      "type": "string"
+      "description": "The key of an iteration over a map. It is redacted if the collection is not public.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "$redacted"
+          ],
+          "properties": {
+            "$redacted": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     },
     "machine": {
       "description": "The machine, as in events.",

@@ -46,7 +46,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 | `group` | `true` for a group. Absent otherwise |
 | `depth` | The number of groups, module invocations and hooks around the step. `0` for a step of the entry scenario |
 | `title` | The title of the step, if it has one. A group always has one |
-| `index`, `key` | For an iteration: its place in the collection, from 0, and its key if the collection is a map |
+| `index`, `key` | For an iteration: its place in the collection, from 0, and its key if the collection is a map. See below for a collection that is not public |
 | `attempt` | The number of the try, from 1 |
 | `machine` | The machine of an operation of `host` |
 
@@ -58,6 +58,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 | `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |
 
 - The text of `message` is the argument `text` of its event `started`.
+- The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), section 2). If that is not public, `key` is `{"$redacted": true}`. It is not left out, so that a reader can tell such an iteration from one over a list.
 - A step whose guard is false has only the event `finished`, with the status `skipped`.
 - A step that the build target removes has no event (language.md, section 40.5).
 - A step that runs more than once has a `started` for every try, and one `finished`.

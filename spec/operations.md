@@ -133,7 +133,7 @@ No program found is the failure `RCL5102`. A program that was found and cannot b
 
 ## 3.2. Environment, working directory and input
 
-- The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` ([secrets.md](secrets.md), section 8), and with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`).
+- The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` and without a variable that gave a secret ([secrets.md](secrets.md), section 8), and with the entries of `env` added. An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`).
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
 - The standard input of the process is `stdin`, encoded as UTF-8, and then the end of the input. `stdin` can also be `bytes`, given as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
 - A process that ends without reading all of its input is not a failure for that reason.
@@ -356,8 +356,9 @@ file "/etc/sudoers.d/app":
     validate: "visudo -cf"
 ```
 
-- The command runs at step 6, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment and the working directory of the engine, and no input.
+- The command runs at step 6, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment that a process without `env` gets (section 3.2), the working directory of the engine, and no input.
 - The command fails if it cannot be found or started, ends with an exit code other than 0, or is ended by a signal. The operation then fails with `RCL5206`, and the message of the error holds the end of the standard error of the command. The target is as it was.
+- The message quotes nothing of the standard error if the value of `content` or a word of `validate` is not public, or if the operation has `sensitive: true`: a command can print what it got, and a checker often quotes the line that it refuses. The failure still reports the program, its exit code and its machine ([secrets.md](secrets.md), section 7). `sensitive: true` of `file.line` and of `file.block` counts for the `file` inside them.
 - Only a new file is checked. A file with the same content is not, and neither is one whose owner, group or mode alone change.
 - A dry run does not run the command.
 
