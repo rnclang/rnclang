@@ -4529,7 +4529,8 @@ NETWORK_REDIRECTIONS = """\
 `http.get` and `net.download` follow redirections. An answer with the status 301, 302, 303, 307 or 308 is a redirection, and the next request is a `GET` with the same headers to the URL that its header `Location` names. A relative `Location` is resolved against the URL of the request that it answers.
 
 - A redirection is not followed if as many as `redirects` were followed before it, or if its `Location` is missing or cannot be used: it is not a URL of `http` or `https`, or it holds a user name or a password. A server must not send a login there, and a client treats one as an error (RFC 9110, section 4.2.4).
-- A redirection that is not followed is the answer. Its status is judged like every other: it is `GDX5503`, unless `expect` names it. `expect` does not stop a redirection. A scenario that wants the redirection itself writes `redirects: 0`.
+- A redirection from `https` to `http` is not followed. The certificate of an `https` server is always verified (section 3.1), and nobody verifies what comes over `http`. An author who wants the `http` address writes it. A redirection from `http` to `https` is followed.
+- A redirection that is not followed is the answer. Its status is judged like every other: it is `GDX5503`, unless `expect` names it, and the message says why the redirection was not followed. `expect` does not stop a redirection. A scenario that wants the redirection itself writes `redirects: 0`.
 - These parts of a request belong to the server of the first URL: the login, the headers `Authorization`, `Cookie` and `Host`, and every header whose value is not public (section 9.4). They are sent only to the scheme, host and port of the first URL. A request to another place goes without them.
 """
 
