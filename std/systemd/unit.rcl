@@ -27,4 +27,4 @@ file "/etc/systemd/system/$name" as removed:
     state: "absent"
 
 exec ["systemctl", "daemon-reload"]:
-    when: written.changed or removed.changed
+    when: written.changed == true or removed.changed == true

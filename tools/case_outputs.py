@@ -11,8 +11,13 @@ A value that can be null, such as the `error` of a result or the output of
 (language.md, sections 5.7 and 8.7): `conf.error.code` alone is `RCL2304`,
 `conf.error.code if conf.failed else ""` is not. `nullable_read_errors`
 finds such reads on the names that the model can type. It knows the tests of
-section 8.7 on one line, in a conditional or after `and`, and in the `when`
-of an operation, a group or a comprehension around the read.
+section 8.7 on one line, in a conditional or after `and` or `or`, and in the
+`when` of an operation, a group or a comprehension around the read.
+
+Such a value is no operand of an operator such as `or`, no condition and no
+insertion `$(...)` either: `when: written.changed or removed.changed` is
+`RCL2304` twice, because `changed` is a `bool?`. `nullable_operand_errors`
+finds these places in the parse of the source, and uses the same tests.
 
 The check types the elements of such a list with a small model of the
 checker: literals, operators, the standard functions, parameters, the entries
@@ -25,6 +30,7 @@ with its type, as in `output: list[any] = [...]`.
 import re
 
 from check_yaml import load
+from grammar_review import Chart, ScanError, parts, scan, tree_nodes
 
 # The fields that every result has (operations.md, section 1).
 COMMON_FIELDS = {
@@ -792,8 +798,10 @@ def narrowed_inline(code, start, end, ref):
     """Whether the expression on one line narrows ref where it is read, from
     start to end: in the first branch of a conditional whose condition
     narrows it, in the second branch of one whose condition is "ref == null",
-    or after "and" whose left operand narrows it. The other elements of a
-    list or of the arguments of a call are skipped."""
+    after "and" whose left operand narrows it, or after "or" whose left
+    operand is "ref == null". The other elements of a list or of the
+    arguments of a call are skipped."""
+    null = r"\(?\s*" + re.escape(ref) + r"\s*(?:==\s*null|is\s+null)\s*\)?"
     depth = 0
     sibling = False
     for i in range(end, len(code)):
@@ -813,13 +821,14 @@ def narrowed_inline(code, start, end, ref):
             break
     depth = 0
     sibling = False
+    disjunct = False
     for i in range(start - 1, -1, -1):
         c = code[i]
         if c in CLOSE:
             depth += 1
         elif c in OPEN:
             if depth == 0:
-                sibling = False
+                sibling = disjunct = False
             depth = max(depth - 1, 0)
         elif depth == 0 and c == ",":
             sibling = True
@@ -827,13 +836,17 @@ def narrowed_inline(code, start, end, ref):
             continue
         elif keyword_at(code, i, "and"):
             left = re.split(r"[,:(\[]|\b(?:or|if|else)\b", code[:i])[-1]
-            if narrows(left, ref):
+            if not disjunct and narrows(left, ref):
                 return True
         elif keyword_at(code, i, "else"):
             m = re.search(r"\bif\s+(.*?)\s+else$", code[:i + 4])
-            null = re.escape(ref) + r"\s*(?:==\s*null|is\s+null)"
-            return bool(m and re.fullmatch(r"\(?\s*" + null + r"\s*\)?", m.group(1).strip()))
-        elif keyword_at(code, i, "or", "if"):
+            return bool(m and re.fullmatch(null, m.group(1).strip()))
+        elif keyword_at(code, i, "or"):
+            left = re.split(r"[,:(\[]|\b(?:or|if|else)\b", code[:i])[-1]
+            if re.fullmatch(null, left.strip()):
+                return True
+            disjunct = True
+        elif keyword_at(code, i, "if"):
             break
     return False
 
@@ -887,3 +900,69 @@ def nullable_read_errors(source, contracts, types):
                     break
                 prefix += segment
     return errors
+
+
+# A reference: a name, or a chain of field reads and indexes.
+REFERENCE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[[^\[\]]*\])*")
+# The productions of spec/grammar.ebnf whose operators take no null on either
+# side, and those that can hold "when" and a condition as their last part.
+OPERATORS = {"Or", "And", "Not", "Sum", "Product", "Unary"}
+GUARDS = {"Guard", "HeaderGuard", "LinePart", "GroupPrefix", "Comprehension"}
+
+
+def present_operands(chart):
+    """Yield (first, last) for the expressions of a chart that must not be
+    null (language.md, section 5.7): the operands of the operators but "??",
+    "==", "!=", "is" and "has value", and the conditions."""
+    for name, first, last in tree_nodes(chart, OPERATORS | GUARDS | {"Test", "Conditional"}):
+        symbols = list(parts(chart, name, first, last))
+        inner = [(start, end) for symbol, start, end in symbols if isinstance(symbol, str)]
+        if len(symbols) == 1:
+            continue
+        if name in OPERATORS:
+            yield from inner
+        elif name == "Test":
+            if symbols[1][0] == "Compare" and chart.tokens[symbols[1][1]].text not in ("==", "!="):
+                yield inner[0]
+                yield inner[2]
+        elif name == "Conditional":
+            yield inner[1]
+        elif any(symbol == ("lit", "when") for symbol, _, _ in symbols):
+            yield inner[-1]
+
+
+def nullable_operand_errors(grammar, source, contracts, types):
+    """Return the references that can be null, that no test narrows, and that
+    stand where a value is required: an operand, a condition or an insertion
+    (language.md, sections 5.7 and 8.7: RCL2304). Only the names that the
+    model can type are checked."""
+    try:
+        tokens, insertions = scan(source)
+    except ScanError:
+        return []
+    scope = Scope(source, contracts, types)
+    lines = source.split("\n")
+    codes = [code_only(line) for line in lines]
+    errors = set()
+    for start, part in [("File", tokens), *(("Expr", insertion) for insertion in insertions)]:
+        chart = Chart(grammar, part, start)
+        if not chart.accepted:
+            continue
+        spans = list(present_operands(chart))
+        if start == "Expr":
+            spans.append((0, len(part)))
+        for first, last in spans:
+            head, tail = part[first], part[last - 1]
+            row, column, end = head.line - 1, head.column - 1, tail.column - 1 + len(tail.text)
+            ref = lines[row][column:end]
+            if tail.line != head.line or not REFERENCE.fullmatch(ref):
+                continue
+            try:
+                nullable = scope.type_of(Parser(ref).parse(), {}).endswith("?")
+            except (Unknown, MixedList, IndexError):
+                continue
+            if nullable and not narrowed_inline(codes[row], column, end, ref) \
+                    and not narrowed_by_block(codes, row, ref):
+                errors.add((row + 1, column + 1, ref))
+    return [f"line {row}: {ref} can be null and is RCL2304 at column {column}; "
+            "test it first, or compare it, such as with \"== true\"" for row, column, ref in sorted(errors)]

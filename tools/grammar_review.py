@@ -1396,6 +1396,20 @@ def tree_nodes(chart, names):
     return out
 
 
+def parts(chart, name, first, last):
+    """Yield (symbol, first, last) for the symbols of a production in the
+    reading of a node, those of a group such as ("," ID)? included."""
+    for rule in chart.grammar.by_lhs[name]:
+        if not chart.count_seq(rule, 0, first, last):
+            continue
+        for symbol, start, end in chart.readings(rule, 0, first, last, limit=1)[0]:
+            if isinstance(symbol, str) and symbol not in chart.grammar.definitions:
+                yield from parts(chart, symbol, start, end)
+            else:
+                yield symbol, start, end
+        return
+
+
 def unique_chart(grammar, source):
     """The chart of a source with exactly one reading, or None."""
     tokens, _ = scan(source)
