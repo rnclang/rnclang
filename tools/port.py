@@ -3906,6 +3906,29 @@ def edit_dry_run(text, read):
                    "argument,",
                    "- Nothing of a step in the state unknown is evaluated or performed: no title, no argument,")
 
+    # Each entry of outputs is judged on its own (rnclang/rnclang#393).
+    text = replace(text, "| `output` or `outputs` | The output is unknown |\n",
+                   "| `output` | The output is unknown as a whole |\n"
+                   "| An entry of `outputs` | The entry is unknown. The other entries are evaluated and "
+                   "keep their values, so the output is a record |\n")
+    text = replace(text, "| The `output` of the scenario | The dry run reports the output as unknown |\n",
+                   "| `output` or an entry of `outputs` of the scenario | The dry run reports the output, "
+                   "or the entry, as unknown |\n")
+    text = replace(text, "| `output` | `output` or `outputs` of the invocation, evaluated with this result. "
+                   "Without them, the output of the contract: unknown |\n",
+                   "| `output` | `output` or `outputs` of the invocation, evaluated with this result "
+                   "(section 3.3). Without them, the output of the contract: unknown |\n")
+    text = replace(text, "- `output` is evaluated as in a run. It is unknown if it reads an unknown value.\n",
+                   "- `output` and `outputs` are evaluated as in a run. Section 3.3 says what is unknown if "
+                   "they read an unknown value.\n")
+    text = replace(text, "- `items` is unknown if the output of an iteration is unknown.\n",
+                   "- `items` is unknown if the output of an iteration is unknown as a whole.\n")
+    text = replace(text, "- the output of the scenario, which can be unknown.\n",
+                   "- the output of the scenario, which can be unknown as a whole or in entries of `outputs`.\n")
+    text = replace(text, "| `output` | `{$unknown: true}` if the output is unknown |\n",
+                   "| `output` | `{$unknown: true}` if the output is unknown. An unknown entry of `outputs` "
+                   "has this form in its place |\n")
+
     # 5. The contract key changed (operations.md, section 2.1).
     text = replace(text, "3. Null for `exec`, `http.post`, `http.put`, `http.patch`, `http.delete` and "
                    "`http.upload`: that is what these operations give after every success.",

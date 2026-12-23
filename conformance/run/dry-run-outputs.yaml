@@ -1,0 +1,145 @@
+# Entries of outputs in a dry run (dry-run.md, section 3.3): an entry that
+# reads an unknown value is unknown, and the others keep their values. An
+# output that is one expression is unknown as a whole.
+cases:
+  - name: an entry that reads an unknown value leaves the other entries known
+    dryRun: true
+    source: |
+      exec.read "hostname" as host
+      exec "make install" as build
+
+      outputs:
+          code: build.exitCode
+          both: [host.text, build.text]
+          host: host.text
+          changed: build.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"], readOnly: true}
+        result: {exitCode: 0, stdout: "web1\n", stderr: ""}
+    status: success
+    output: {code: {"$unknown": true}, both: {"$unknown": true}, host: "web1", changed: null}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"], readOnly: true}
+      - operation: exec
+        args: {cmd: ["make", "install"]}
+        state: planned
+        changed: null
+  - name: an output with the same values is unknown as a whole
+    dryRun: true
+    source: |
+      exec.read "hostname" as host
+      exec "make install" as build
+
+      output: [host.text, build.text]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"], readOnly: true}
+        result: {exitCode: 0, stdout: "web1\n", stderr: ""}
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["hostname"], readOnly: true}
+      - operation: exec
+        args: {cmd: ["make", "install"]}
+        state: planned
+        changed: null
+  - name: a later step reads the known entries of an operation and of a group
+    dryRun: true
+    source: |
+      exec "make" as build, outputs: {code: result.exitCode, name: "app"}
+
+      group "Release" as release:
+          steps:
+              exec.read "cat VERSION" as version
+              exec "make dist" as dist
+
+          outputs:
+              file: dist.text
+              version: version.text
+
+      message "$(build.output.name) $(release.output.version)"
+      message "$(build.output.name) $(release.output.file)"
+
+      outputs:
+          build: build.output
+          version: release.output.version
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "VERSION"], readOnly: true}
+        result: {exitCode: 0, stdout: "1.4.0\n", stderr: ""}
+    status: success
+    output: {build: {"$unknown": true}, version: "1.4.0"}
+    calls:
+      - operation: exec
+        args: {cmd: ["make"]}
+        state: planned
+        changed: null
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "VERSION"], readOnly: true}
+      - operation: exec
+        args: {cmd: ["make", "dist"]}
+        state: planned
+        changed: null
+      - operation: message
+        args: {text: "app 1.4.0"}
+      - operation: message
+        args: {text: {"$unknown": true}}
+        state: planned
+  - name: the items of a repeated step keep the known entries
+    dryRun: true
+    source: |
+      param services: list[string]
+
+      exec ["systemctl", "restart", service] as restarted:
+          each: service in services
+
+          outputs:
+              code: result.exitCode
+              name: service
+
+      message "$(len(restarted.items)) services, the first is $(restarted.items[0].name)"
+
+      output: restarted.items[1].name
+    args: {services: ["app", "web"]}
+    world: []
+    status: success
+    output: "web"
+    calls:
+      - operation: exec
+        args: {cmd: ["systemctl", "restart", "app"]}
+        state: planned
+        changed: null
+      - operation: exec
+        args: {cmd: ["systemctl", "restart", "web"]}
+        state: planned
+        changed: null
+      - operation: message
+        args: {text: "2 services, the first is app"}
+  - name: an entry after an unknown one fails as in a run
+    dryRun: true
+    source: |
+      param parts: int
+
+      exec "make" as build
+
+      outputs:
+          code: build.exitCode
+          size: 100 / parts
+    args: {parts: 0}
+    world: []
+    status: failed
+    error: {code: RCL4002, at: "7:15"}
+    calls:
+      - operation: exec
+        args: {cmd: ["make"]}
+        state: planned
+        changed: null

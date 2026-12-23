@@ -106,9 +106,10 @@ A name that `values` binds to an unknown expression is unknown. So is a paramete
 | The title of a step or of a group | The step goes on. Its event has no title |
 | `changedWhen` | `changed` of the result is unknown |
 | `failedWhen` of an operation that is performed | The judgment of the operation stands |
-| `output` or `outputs` | The output is unknown |
+| `output` | The output is unknown as a whole |
+| An entry of `outputs` | The entry is unknown. The other entries are evaluated and keep their values, so the output is a record |
 | A setting of a session | The session is not opened. An operation that names it is left out |
-| The `output` of the scenario | The dry run reports the output as unknown |
+| `output` or an entry of `outputs` of the scenario | The dry run reports the output, or the entry, as unknown |
 
 The limits of a contract are tested on the arguments that are known, as in a run (`RCL4005`).
 
@@ -149,7 +150,7 @@ An operation that was left out publishes the result of a success, with unknown v
 | `error` | null |
 | `changed` | See below |
 | The result fields of the contract | Unknown |
-| `output` | `output` or `outputs` of the invocation, evaluated with this result. Without them, the output of the contract: unknown |
+| `output` | `output` or `outputs` of the invocation, evaluated with this result (section 3.3). Without them, the output of the contract: unknown |
 
 `changed` is the first of these that applies:
 
@@ -169,7 +170,7 @@ An operation that was left out publishes the result of a success, with unknown v
 The result of a group, a module invocation, a `match` step or a repeated step follows the rules of a run, computed from the results that its steps have in the dry run.
 
 - A planned step counts as a success. A step in the state unknown counts as no failure.
-- `output` is evaluated as in a run. It is unknown if it reads an unknown value.
+- `output` and `outputs` are evaluated as in a run. Section 3.3 says what is unknown if they read an unknown value.
 - `changed` is the aggregate of language.md, section 16.3, with one more state. It is the first of these that applies:
 
 | `changed` | When |
@@ -182,7 +183,7 @@ The result of a group, a module invocation, a `match` step or a repeated step fo
 For a repeated step:
 
 - An element of `iterations` is the result of its iteration. The element of an iteration in the state unknown is unknown.
-- `items` is unknown if the output of an iteration is unknown.
+- `items` is unknown if the output of an iteration is unknown as a whole.
 - If an iteration is in the state unknown, the fields `status`, `outcome`, `succeeded`, `skipped`, `attempts` and `items` of the repeated step are unknown: the iteration may be skipped or not.
 
 ---
@@ -273,7 +274,7 @@ A dry run reports the events of a run ([events.md](events.md)), with these addit
 A dry run ends like a run, with a status and an error (operations.md, section 6). In addition it says:
 
 - whether work is left (section 4); and
-- the output of the scenario, which can be unknown.
+- the output of the scenario, which can be unknown as a whole or in entries of `outputs`.
 
 ## 9.3. The report for a person
 
@@ -298,7 +299,7 @@ A run case with `dryRun: true` makes a dry run. Its keys are those of a run case
 |---|---|
 | `world` | Holds the calls that a dry run makes: the operations that only read, the calls that an operation with a form for a dry run makes, and the processes with `readOnly: true`. A call that changes something has no entry, so an engine that makes one fails the case |
 | `calls` | Lists every operation that was performed or planned, and every step in the state unknown |
-| `output` | `{$unknown: true}` if the output is unknown |
+| `output` | `{$unknown: true}` if the output is unknown. An unknown entry of `outputs` has this form in its place |
 
 An entry of `calls` can have these keys in addition.
 
