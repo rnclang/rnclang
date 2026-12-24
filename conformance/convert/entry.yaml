@@ -116,6 +116,34 @@ cases:
     errors:
       - RCL2110 site.yml:1:1
 
+  - name: a play without hosts cannot be accepted
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [site.yml]
+      site.yml: |
+        - tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:1:1
+
+  - name: an accepted entry can have no place without a form
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [site.yml]
+      site.yml: |
+        - hosts: web
+          tasks: []
+    check: site.yml
+    status: 0
+
   - name: a file of YAML that is neither a playbook nor a list of tasks
     files:
       site.yml: |
