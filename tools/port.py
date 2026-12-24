@@ -3938,7 +3938,7 @@ def edit_secrets(text, read):
     text = replace(text, "1. An option of the command line: `--secret-env name=VARIABLE` or "
                    "`--secret-file name=path`.",
                    "1. An option of the command line: `--secret-env name=VARIABLE`, "
-                   "`--secret-file name=path` or `--secret-fd name=N`.")
+                   "`--secret-file name=path` or `--secret-fd name=N`. For a secret that none of them names, `--secrets-fd N`.")
     text = replace(text, "2. The entry for the name under `secrets` in `godexer.yaml`, the manifest of the project.",
                    "2. The entry for the name under `secrets` in `godexer.yaml`, the manifest of the "
                    "project ([project.md](project.md), section 2). A built program has no project "
@@ -3953,6 +3953,11 @@ def edit_secrets(text, read):
     text = replace(text, "| `command` | The standard output of the program,",
                    "| `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` "
                    "until the end. A descriptor that is not open is an error |\n"
+                   "| `--secrets-fd` | The value of the name in a JSON object ([values.md](values.md), "
+                   "section 12.2) that the tool reads from its open file descriptor `N` until the end. "
+                   "A value is a string, or `{\"$bytes\": \"…\"}` in base64 for a secret of the type "
+                   "`bytes`. A name that is no secret of the scenario, and a text that is not one "
+                   "complete object, are errors |\n"
                    "| `command` | The standard output of the program,")
     text = replace(text, "- For the type `string` and for a scalar type of an extension, the value must be "
                    "valid UTF-8. From a file and from a command,",

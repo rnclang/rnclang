@@ -438,3 +438,40 @@ cases:
       param name: string
     argv: ["--name=web", "--reconnect-timeout=1m", "--reconnect-timeout=2m"]
     status: 2
+  # The form of the progress (section "What a tool writes")
+  - name: --progress for a terminal
+    source: |
+      param name: string
+    argv: ["--name=web", "--progress=terminal"]
+    args: {name: web}
+  - name: --progress as lines
+    source: |
+      param name: string
+    argv: ["--name=web", "--progress", "lines"]
+    args: {name: web}
+  - name: --progress with the events as JSON
+    source: |
+      param name: string
+    argv: ["--name=web", "--progress=auto", "--events=json"]
+    args: {name: web}
+  - name: --progress with another word
+    source: |
+      param name: string
+    argv: ["--name=web", "--progress=color"]
+    status: 2
+  - name: --progress twice
+    source: |
+      param name: string
+    argv: ["--name=web", "--progress=lines", "--progress=lines"]
+    status: 2
+  # The values of several secrets (secrets.md, section 8)
+  - name: --secrets-fd without a number
+    source: |
+      param name: string
+    argv: ["--name=web", "--secrets-fd=keys"]
+    status: 2
+  - name: --secrets-fd twice
+    source: |
+      param name: string
+    argv: ["--name=web", "--secrets-fd=0", "--secrets-fd=0"]
+    status: 2
