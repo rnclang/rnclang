@@ -187,7 +187,7 @@ A module invocation that is entered has an entry of its own in `calls`. In the p
 
 `frames` of an error lists the invocations that led to the failure, from the innermost to the entry file, each as `name:line:column`.
 
-`secrets` gives the values of the secrets of the entry scenario, by name. In `calls`, a value that is not public is `{$redacted: true}`. In the `args` of an entry of `world` the real value stands, because the machine receives it (secrets.md, section 10).
+`secrets` gives the values of the secrets of the entry scenario, by name. In `calls`, a value that is not public is `{$redacted: true}`, and so is every argument of a step with `sensitive: true`. In the `args` of an entry of `world` the real value stands, because the machine receives it (secrets.md, section 10).
 
 A run case has a clock of its own. It starts at zero and moves only when something takes time: `sleep`, a wait between two tries, and an operation whose entry has `duration`. Nothing waits in real time. A deadline and `cancelAt` are moments on this clock. An operation that is ended before its `duration` is over returns nothing: for `exec`, `stdout` and `stderr` are empty and `exitCode` is null.
 

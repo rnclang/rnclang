@@ -75,7 +75,7 @@ An engine cannot know what an operation returns. The fields of a result are publ
 | `items` of a repeated step | The level of `output` |
 | An element of `iterations` | The same fields with the same levels |
 
-The property `sensitive` (language.md, section 24.3) covers every result field of the contract and `output` if it is `true`, and the fields that it names if it is a list. `false` covers nothing. On a process it says that the output holds no secret: `stdout`, `stderr` and `text` are then public, even if the process got a value that is not public. A field that the contract marks stays sensitive.
+The property `sensitive` (language.md, section 24.3) covers every result field of the contract and `output` if it is `true`, and the fields that it names if it is a list. `false` covers nothing. On a process it says that the output holds no secret: `stdout`, `stderr` and `text` are then public, even if the process got a value that is not public. A field that the contract marks stays sensitive. `true` also hides the arguments (section 7.1), which has no effect on the level of a field.
 
 A result that is used as a whole value is sensitive if one of its fields is.
 
@@ -224,13 +224,13 @@ An engine never shows the value of an expression that is not public. In events, 
 
 | Where | Rule |
 |---|---|
-| The arguments of an operation in an event | A value that is not public is redacted. A list, a block or braces that are written in place are redacted part by part; the keys of a map stay |
+| The arguments of an operation in an event | Every value is redacted if the operation has `sensitive: true`. Otherwise a value that is not public is redacted. A list, a block or braces that are written in place are redacted part by part; the keys of a map stay |
 | A command line | It is the list of its words. A word with an insertion that is not public is redacted as a whole word. If the line also inserts a list, the number of its words is known only during the run, and an engine may redact the whole list instead |
 | A script | Its text is shown: it holds no value. A variable whose insertion is not public is redacted, like every such entry of `env`. If the `env` of the invocation is redacted as a whole, so is the `env` with the variables |
 | The pieces of the output of a process | None are reported for a stream whose result field is sensitive |
 | The message of an error | It never contains the value of an expression that is not public. An evaluation error that would quote such a value quotes nothing |
 | The message of an error of `validate` (operations.md, section 4.2) | It quotes nothing of the standard error of the command if the new content or a word of the command is not public, or if the operation has `sensitive: true` |
-| The key of an iteration ([events.md](events.md), section 3) | It is redacted if the collection of `each` is not public. The index is shown |
+| The key of an iteration ([events.md](events.md), section 3) | It is redacted if the collection of `each` is not public, or if the operation has `sensitive: true`. The index is shown |
 | The diff of a file in a dry run | None is reported if the new content is not public, or if the operation has `sensitive: true`. Only the fact of a change is reported (operations.md, section 4.5) |
 | An unknown value in a dry run | It is redacted like a known one, if its expression is not public |
 | The output of the scenario | It is never sensitive (section 4) |
@@ -239,7 +239,24 @@ An engine never shows the value of an expression that is not public. In events, 
 
 The text that a tool prints in the place of a redacted value is its own choice.
 
-Redaction follows the level of the expression in the source, as the checker computes it. An engine does not search values for secrets.
+Redaction follows the level of the expression in the source, as the checker computes it, and the property `sensitive`. An engine does not search values for secrets.
+
+## 7.1. A step with `sensitive: true`
+
+An invocation with `sensitive: true` (language.md, section 24.3) shows nothing of what it got and of what it returned. The rows of the table hold for it as if no argument were public:
+
+- Every argument in an event is redacted as a whole. The names of the arguments stay, also of those that have the default of the contract.
+- The key of an iteration is redacted. The index is shown. The same holds for the key in the `path` of the events of the steps inside ([events.md](events.md), section 2).
+- The message of a failure, and that of an error in the evaluation of an argument, quotes no value. It can name the path or the program that the failure is about.
+- There are no `output` events and there is no diff.
+
+The title, the name of the operation, its position, its machine, its status and the code of a failure are shown. So the title must not hold the private value.
+
+On an invocation of a module, the rules hold for every step inside the module too, at any depth, and for its hooks and handlers. The caller knows that a parameter is private, and the module does not. A title inside the module is shown.
+
+A hook of the step itself is a step of its own, and the rules do not hold for it.
+
+`sensitive: true` changes nothing but what is shown. An argument is still public for the checker: a value that is not public in it is the same error `RCL2401`, and a new file does not get another mode (language.md, section 24.4). A list of fields and `false` leave the arguments visible.
 
 ---
 

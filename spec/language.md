@@ -4450,10 +4450,27 @@ exec "generate-credentials" as credentials:
 `sensitive` is a structural property of an invocation of an operation or of a module (section 12.5). It is not an argument of the operation.
 
 - The value is `true`, `false`, or a list of strings that name fields of the result. It must be a constant (`RCL2208`). A value of another type is the error `RCL2301`.
-- `true` marks every field of the result, including `output`.
+- `true` marks every field of the result, including `output`. It also hides the arguments: no event, report or record shows their values, and none shows the key of an iteration of the step ([secrets.md](secrets.md), section 7.1).
 - `false` marks nothing. On a process it says that the output holds no secret, so `stdout`, `stderr` and `text` are public even if the process got a secret.
 - A name in the list that is not a field of the result is the error `RCL2002`, at the name.
 - A marked field is sensitive wherever it is read, also through `result`.
+
+`true` suits a step whose arguments hold a private value that is not a secret of the scenario, such as the password in a record of a list:
+
+```rcl
+type Account = {name: string, password: string}
+
+param accounts: list[Account]
+
+exec ["add-account", account.name]:
+    title: "Creating an account"
+    each: account in accounts
+    env:
+        ACCOUNT_PASSWORD: account.password
+    sensitive: true
+```
+
+A `secret` is the better form where it is possible: the checker follows it through the whole scenario. `sensitive: true` hides the arguments of this one step. It does not change what an argument accepts, and it does not make the values sensitive in another step. To hide the output and to show the command, name the fields: `sensitive: ["stdout", "stderr", "text"]`.
 
 ```rcl
 secret token: string
