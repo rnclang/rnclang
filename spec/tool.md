@@ -8,7 +8,7 @@ A scenario declares its parameters with a name, a written or inferred type, an o
 
 ## Scope of this part
 
-The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt`, `version` and `history`, the optional command `convert`, the project, the command line of a scenario, what a tool writes, dry runs, tags, the record of a run, the exit statuses, cancellation and the handlers that a run left. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts can add further commands.
+The text is written in parts. This part has the commands `run`, `check`, `test`, `doc`, `fmt`, `version` and `history`, the optional command `convert`, the project, the command line of a scenario, what a tool writes, dry runs, tags, the record of a run, the exit statuses, cancellation, the handlers that a run left, and as an optional part runs on a remote machine. [secrets.md](secrets.md), section 8, says where a tool and a program get the values of secrets, and [inventory.md](inventory.md) defines runs over the hosts of an inventory. Later parts can add further commands.
 
 ## Commands
 
@@ -320,8 +320,10 @@ A program has these options next to the options of its parameters. An option of 
 | `--version` | Prints the version of the program. The form of the text is the choice of the tool that built it | This section |
 | `--args-file` | Reads arguments from a file | Section "Argument file" |
 | `--events` | `text` or `json`: what the run reports on standard error | Section "What a tool writes" |
+| `--progress` | `auto`, `terminal` or `lines`: the form of the progress for a person | Section "What a tool writes" |
 | `--verbose` | Shows the output of processes | Section "What a tool writes" |
 | `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret. The processes of the scenario do not get the variable that `--secret-env` names | [secrets.md](secrets.md), section 8 |
+| `--secrets-fd` | Gives the values of several secrets at once | [secrets.md](secrets.md), section 8 |
 | `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | Section "Dry run" |
 | `--inventory`, `--limit` | Name the hosts of a run | [inventory.md](inventory.md), section 3 |
 | `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
@@ -395,6 +397,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 - An output that cannot be written, as on a full disk, is an error of the program and not of the run. The tool writes the output after the last step, so the hooks have run. It says on standard error that the output is lost, and ends with the status 1, also after a run that succeeded. With `--events json` the text is an event `warning` before the event `end`, whose `status` is that of the run. This holds for the report of a dry run, the help, the version and the tags of `--list-tags` too. An output that nobody reads any more is no error (section "Cancellation").
 - `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive. With `--events json`, the output is in the stream instead, as `output` events ([events.md](events.md), section 3).
 - `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, every warning that the tool writes during the run is an event `warning` ([events.md](events.md), section 7), and the error of a failed run is its last event; no text follows it. [events.md](events.md) defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
+- `--progress` says whether the progress is written for a terminal, which can show the step that runs and rewrite its line, or as finished lines without an escape sequence. `auto`, the default, decides by standard error. `terminal` and `lines` do not look at it, for a program whose report goes through a file to a terminal somewhere else. The option can be given once. With `--events json` it changes nothing.
 
 ## Dry run
 
@@ -418,6 +421,88 @@ A tool keeps the result of a scenario apart from what it tells a person.
 A dry run without `--exit-code` ends with 0 also when work is left. With the option, 0 means that a run would change nothing: the machines have the state that the scenario describes.
 
 A diff during a run, without `--dry-run`, is left out for now.
+
+## A run on a remote machine
+
+A tool can run a scenario on another machine and show here what it does. The run then belongs to that machine: a lost connection, a closed terminal or a computer that sleeps does not end it. This part is optional. A tool that has `--remote` has `attach` and `cancel` too, and all three do what this section says.
+
+```text
+tool run --remote=host [--remote-dir=dir] [options of run] scenario.rcl [arguments of the scenario]
+tool attach [--remote-dir=dir] host [id]
+tool cancel [--remote-dir=dir] host id
+```
+
+`run --remote` builds the scenario for the machine `host`, copies the program there, starts it, and shows its report until the run ends. `attach` shows a run that was started before, from its beginning, on this computer or on another one. `cancel` asks a run to end.
+
+It is one run on one machine. `local` is the machine `host`, and the sessions of the scenario start there. So a scenario can reach further machines from there, also with `--inventory`. Such a session finds the keys and the known hosts of that machine, and not those of this computer.
+
+### The connection
+
+The tool calls the program `ssh` of this computer. `host` is a destination as `ssh` takes it, such as `app1`, `deploy@app1` or `ssh://deploy@app1:2222`. The configuration of the user, the keys, the agent and the known hosts work as in a call by hand. A `host` that is empty or starts with a hyphen is an error of the command line.
+
+- Every call makes a connection of its own, also if the configuration shares one (`ControlPath`): the loss of a shared connection shows late or never.
+- The machine needs a POSIX shell with the name `sh` and the tools `cat`, `chmod`, `cksum`, `dd`, `find`, `id`, `ls`, `mkdir`, `mv`, `rm`, `sleep`, `uname` and `wc`, and on macOS `ps`. It needs no tool of Runcil.
+- Until the start, a connection that fails ends the command. Only the copy of the program is continued a few times.
+- After that, the tool connects again as often as it is needed, without a limit, and waits at most ten seconds between two tries. It says on standard error that the connection is lost, and when the last part of the report came. It says nothing if the report is a stream of events (`--events json`), which has no place for such a line.
+
+### The start
+
+The build target is the system and the processor of the machine (section "The build target"). A machine for which the tool cannot build is an error before anything is copied.
+
+1. The tool chooses the id of the run ([language.md](language.md), section 6.4). The record of the run on the machine has this id too.
+2. It copies the program, unless the machine has it already. A copy that a lost connection cut off is continued. The program gets its name only when it is complete.
+3. It lets the program check its command line there, and run nothing. So an invalid argument, a directory whose programs may not run, and a program that does not fit the machine are errors before the start.
+4. It obtains the values of the secrets and sends them in one line. For a program without secrets the line is empty, and the machine waits for it too. A line that is not complete starts nothing.
+5. The machine makes the file `report` of the run and starts the program.
+
+The machine makes this file only if it is not there (`set -C` of the shell), and only one call can do that. So the program starts at most once, also if a connection is lost during the start and the tool has to ask again.
+
+- The program has no terminal, and it ignores `SIGHUP`. Its standard input is empty, and its working directory is the home directory of the user. So a secret that asks a person in the program itself, such as `--ask-password`, is an error of the command line.
+- The options of the program and the arguments after the path go to the program as they are. A path in them is a path on the machine. There are two exceptions. The tool reads the files that `--args-file` and `--inventory` name on this computer, and copies them into the directory of the run. The options that name sources of secrets (`--secret-env`, `--secret-file`, `--secret-fd` and `--secrets-fd`) are for the tool, and the run on the machine does not get them.
+- The tool obtains the values of the secrets on this computer, from the sources of [secrets.md](secrets.md), section 8, and gives them to the program with `--secrets-fd`. No value is in a file, in an argument or in a variable of the environment of the machine.
+- Where the login manager of the machine ends the processes of a user with the login, as systemd does with `KillUserProcesses=yes`, a run would not outlive its connection. The tool says so and starts nothing.
+
+### The directory of a run
+
+The tool keeps its files on the machine below `runcil/remote`, next to the directory of the records that the user has there without an option (section "The directory", entries 3 to 5). `--remote-dir` names another directory. The directory has the mode `0o700` and every file `0o600`, and a program `0o700`. A directory that belongs to another user, or that others can enter, is an error.
+
+| Path | Content |
+|---|---|
+| `programs/DIGEST` | A program. `DIGEST` is the SHA-256 of its bytes, in lower-case hexadecimal |
+| `runs/ID/files/` | The files of `--args-file` and `--inventory` |
+| `runs/ID/report` | What the program writes to standard error: the progress, or with `--events json` the events |
+| `runs/ID/output` | What the program writes to standard output: the output of the scenario |
+| `runs/ID/process` | The id of the process that runs the program, and what tells it from a later process with this id |
+| `runs/ID/status` | The exit status of the program. The file appears when the run has ended |
+
+From these files the tool knows the state of a run:
+
+| The machine has | The state |
+|---|---|
+| No `report` | It did not start |
+| `report`, and no `process` yet | It is starting |
+| No `status`, and the process lives | It runs |
+| `status` | It ended |
+| No `status`, and no such process | Something ended the program, or the machine was restarted. Nobody knows how far it came |
+
+- A start that finds `report` starts nothing and follows the run.
+- `process` appears a moment after `report`, and `status` a moment after the end of the process. A tool waits for each of them for some seconds. If one does not appear, something ended the start or the program, and the run is in the last state of the table.
+
+When a run starts, the machine removes the programs that no run used for 7 days, and the directories of runs that ended more than 30 days ago.
+
+### What the tool shows
+
+The tool writes the bytes of `report` to its standard error, in their order, each byte once. It counts them. After a lost connection it goes on behind the last one, so everything that happened in the meantime follows at once, and then the report is live again. `attach` starts with the first byte.
+
+- If the standard error of the tool is a terminal, the program reports as on a terminal (`--progress=terminal`), unless the command line gives `--progress`. A tool whose standard error is no terminal leaves the escape sequences of such a report out.
+- After the end of the run the tool writes `output` to its standard output, and ends with the exit status of the run.
+- A run whose program a signal ended, or that is not there any more, has no exit status of its own. The tool says so and ends with the status 1.
+- An error of the connection or of the machine before the start, and an id that the machine does not know, end the command with the status 2. A scenario that does not pass the check gives the status 3, as without `--remote`.
+- `SIGINT`, `SIGTERM` and `SIGHUP` end the tool and not the run. The tool says that the run goes on, and names the commands that show it and that cancel it. It ends with the status 1.
+
+`attach` without an id takes the run that started last. If the machine has no run, that is an error with the status 2.
+
+`cancel` sends `SIGTERM` to the program, which cancels the run in order (section "Cancellation"). It does not wait for the end, which `attach` shows. A run that has ended already is no error.
 
 ## Handlers that did not run
 

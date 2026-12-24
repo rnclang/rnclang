@@ -264,7 +264,7 @@ A hook of the step itself is a step of its own, and the rules do not hold for it
 
 A secret is never an option, a positional argument or part of the argument file (tool.md). For every secret of the entry scenario, `runcil run` and a built program use the first source that applies.
 
-1. An option of the command line: `--secret-env name=VARIABLE`, `--secret-file name=path` or `--secret-fd name=N`.
+1. An option of the command line: `--secret-env name=VARIABLE`, `--secret-file name=path` or `--secret-fd name=N`. For a secret that none of them names, `--secrets-fd N`.
 2. The entry for the name under `secrets` in `runcil.yaml`, the manifest of the project (project.md, section 2). A built program has no project and skips this source.
 3. The environment variable `RUNCIL_SECRET_` followed by the name, if it is set.
 4. A prompt, if the tool runs on a terminal. The input is not shown.
@@ -288,6 +288,7 @@ secrets:
 | `env` | The value of the environment variable. A variable that is not set is an error |
 | `file` | The content of the file. A path in the manifest is relative to the root of the project; a path of an option is relative to the working directory |
 | `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` until the end. A descriptor that is not open is an error |
+| `--secrets-fd` | The value of the name in a JSON object (values.md, section 12.2) that the tool reads from its open file descriptor `N` until the end. A value is a string, or `{"$bytes": "…"}` in base64 for a secret of the type `bytes`. A name that is no secret of the scenario, and a text that is not one complete object, are errors |
 | `command` | The standard output of the program, which runs on the machine of the tool, in the root of the project, with an empty input. An exit code other than 0 is an error, and so is an output above the limit of the tool: a secret is a token or a key, and no document. The error names the secret. Its standard error is not shown |
 | `vault` | A field of a secret that a server of HashiCorp Vault keeps (section 8.1) |
 | Prompt | The line that was typed, without its end |

@@ -33,6 +33,14 @@ cases:
     source: |
       param forks: int = 5
     error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option progress
+    source: |
+      param progress: bool = false
+    error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option secrets-fd
+    source: |
+      param secretsFd: int = 5
+    error: {code: RCL2210, at: "1:7"}
   - name: parameter with the option max-failures
     source: |
       param maxFailures: int = 1
