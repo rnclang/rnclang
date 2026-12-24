@@ -1,0 +1,493 @@
+# An ssh session that lost its connection waits for its machine, and the
+# operation that was running gets a further try (sessions.md, section 6.3;
+# execution.md, sections 3.2 and 3.5; rnclang/rnclang#442).
+cases:
+  # The step has no policy. The first try could have written the file, so
+  # changed is unknown.
+  - name: a file is written after the machine was away
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.file "/etc/motd" as motd:
+          content: "hi\n"
+
+      outputs:
+          attempts: motd.attempts
+          changed: motd.changed
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        result: {changed: false}
+    status: success
+    output: {attempts: 2, changed: null}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+      - close: web01
+    events:
+      - {event: waiting, session: web, wait: "1s", remaining: "5m"}
+      - {event: waiting, session: web, wait: "3s", remaining: "4m59s"}
+      - {event: waiting, session: web, wait: "10s", remaining: "4m56s"}
+      - {event: waiting, session: web, wait: "10s", remaining: "4m46s"}
+
+  # The step after it waits for the machine.
+  - name: a process that can have changed something is not repeated
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate, policy.allowFail: true
+      web.exec ["status"]
+
+      outputs:
+          outcome: migrate.outcome
+          attempts: migrate.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {outcome: "unknown", attempts: 1}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - close: web01
+
+  # The fourth try is 14s after the first one. A further wait would end after
+  # the 20s. The step after that makes three tries, as for a first opening.
+  - name: a machine that does not come back
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              reconnectTimeout: 20s
+
+      web.exec ["a"], policy.allowFail: true
+      web.exec ["b"] as second, policy.allowFail: true
+      web.exec ["c"] as third, policy.allowFail: true
+
+      outputs:
+          second: "$(second.error.code if second.failed else "") $(second.outcome)"
+          third: "$(third.error.code if third.failed else "") $(third.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: {second: "RCL5301 notStarted", third: "RCL5301 notStarted"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+
+  - name: without a wait the machine is tried three times
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              reconnectTimeout: 0s
+
+      web.exec ["a"], policy.allowFail: true
+      web.exec ["b"] as second, policy.allowFail: true
+
+      output: second.error.code if second.failed else ""
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: "RCL5301"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+
+  # With 0s the loss gives no further try.
+  - name: the option of the run takes the place of the setting
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              reconnectTimeout: 20m
+
+      web.file "/etc/motd":
+          content: "hi\n"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}]}
+    world:
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        failure: {code: "RCL5304"}
+    options: ["--reconnect-timeout=0s"]
+    status: failed
+    error: {code: RCL5304, at: "8:1"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+
+  - name: a connection that breaks each time
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.file "/etc/motd" as motd:
+          content: "hi\n"
+          policy:
+              allowFail: true
+
+      outputs:
+          code: motd.error.code if motd.failed else ""
+          attempts: motd.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}, {}, {}]}
+    world:
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        failure: {code: "RCL5304"}
+    status: success
+    output: {code: "RCL5304", attempts: 4}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+      - open: web01
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+
+  # The delay of the policy stands before the try that the policy gives.
+  - name: the tries for a lost connection are not those of the policy
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["status"] as status:
+          readOnly: true
+          policy:
+              attempts: 2
+              delay: 5s
+
+      output: status.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 3
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - wait: {"$duration": "5s"}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - close: web01
+
+  - name: the timeout of an operation stands still while it waits for the machine
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["a"], policy.allowFail: true
+      web.exec ["b"] as second, policy.timeout: 2s
+
+      output: second.status
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {"$duration": "1s"}
+    status: success
+    output: "success"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["b"]}
+      - close: web01
+
+  # It passes 5s after the start of the group, during the wait of 10s.
+  - name: the timeout of a group ends the wait
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["a"], policy.allowFail: true
+
+      group "Check" as check:
+          policy:
+              timeout: 5s
+              allowFail: true
+
+          steps:
+              web.exec ["b"]
+
+      output: check.error.code if check.failed else ""
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: "RCL5003"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+
+  # The gate is back after 14s. The third try of web01 is 4s later, and a wait
+  # of 10s would end after the 20s of both.
+  - name: the times of two sessions do not add up
+    source: |
+      sessions:
+          gate: ssh:
+              host: "gate"
+              user: "deploy"
+              agent: true
+              reconnectTimeout: 20s
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              via: gate
+              reconnectTimeout: 20s
+
+      web.exec ["a"]
+      gate.exec ["b"], policy.allowFail: true
+      web.exec ["c"] as third, policy.allowFail: true
+
+      output: third.error.code if third.failed else ""
+    machines:
+      gate: {type: "ssh", settings: {host: "gate", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, via: gate, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: gate
+        operation: exec
+        args: {cmd: ["b"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: "RCL5301"
+    calls:
+      - open: gate
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["a"]}
+      - machine: gate
+        operation: exec
+        args: {cmd: ["b"]}
+      - open: gate
+      - wait: {"$duration": "1s"}
+      - open: gate
+      - wait: {"$duration": "3s"}
+      - open: gate
+      - wait: {"$duration": "10s"}
+      - open: gate
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - close: gate
+
+  - name: sudo through a machine that was away
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+          root: sudo via: web
+
+      root.exec ["status"] as status, readOnly: true
+
+      output: status.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {}]}
+      root: {type: "sudo", via: web01}
+    world:
+      - machine: root
+        operation: exec
+        args: {cmd: ["status"]}
+        failure: {code: "RCL5304"}
+      - machine: root
+        operation: exec
+        args: {cmd: ["status"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - open: web01
+      - open: root
+      - machine: root
+        operation: exec
+        args: {cmd: ["status"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - open: root
+      - machine: root
+        operation: exec
+        args: {cmd: ["status"]}
+      - close: root
+      - close: web01

@@ -192,6 +192,7 @@ cases:
               host: "web01"
               user: "deploy"
               identity: key
+              reconnectTimeout: 0s
 
       remote.file "/etc/app.conf" as conf:
           content: "b"

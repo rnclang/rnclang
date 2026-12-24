@@ -216,6 +216,7 @@ A `local` session is always available. It is not opened or closed, so no event r
 | `hostKey` | `string` | None | The public key of the machine, as a key type and the key in base64 |
 | `via` | `session[ssh]` | None | A session to connect through |
 | `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each try to reach the machine, log in and read its system (section 6.3) |
+| `reconnectTimeout` | `duration` | `5m` | Not negative. How long the session waits for its machine after its connection was lost (section 6.3) |
 | `keepAlive` | `duration` | `30s` | Not negative. The time between two checks of an idle connection; `0s` turns them off |
 
 `identity`, `passphrase` and `password` accept a sensitive value and keep it protected ([secrets.md](secrets.md)).
@@ -382,13 +383,25 @@ A session that works through another session fails with the failure of that sess
 | While no operation runs | Nothing yet. The next operation that needs the session opens it again first. If that fails, the operation fails with the code of section 6.1 and the outcome `notStarted` |
 | While an operation runs | Every operation that runs on the session fails with `RCL5304` and the outcome `unknown`. For `exec`, `stdout` and `stderr` hold what arrived, `exitCode` is null, and `changed` is null, or `false` with `readOnly` |
 
-The engine cannot say whether an operation with the outcome `unknown` did its work. Whether it is tried again follows [execution.md](execution.md), section 3.2: only if tries are left and the operation is safe to repeat. Of the operations of `host`, `fs.read`, `fs.bytes`, `fs.stat`, `fs.list`, `file`, `directory` and `link` are safe to repeat, and so are a process with `readOnly: true`, a `probe`, and a process with `creates` or `removes`. Before the next try, the session is opened again (section 6.3).
+The engine cannot say whether an operation with the outcome `unknown` did its work. Whether it is tried again follows [execution.md](execution.md), section 3.2: only if the operation is safe to repeat, and if tries are left or the loss of the connection gives a further one. Of the operations of `host`, `fs.read`, `fs.bytes`, `fs.stat`, `fs.list`, `file`, `directory` and `link` are safe to repeat, and so are a process with `readOnly: true`, a `probe`, and a process with `creates` or `removes`. Before the next try, the session is opened again (section 6.3).
 
 After a try with an unknown outcome, `changed` of the result is not `false`, whatever the later tries report (execution.md, section 3.2).
 
 ## 6.3. Opening again
 
-Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `RCL5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
+Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries, and after a loss more (below). It waits one second before the second try, and three seconds before the third. Only `RCL5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
+
+**After a loss.** A machine whose connection was lost is often back a moment later: a laptop changes its network, or a router starts again. So an `ssh` session that lost its connection waits longer for its machine than one that was never open. After the third try it goes on, with a wait of ten seconds before each further try, until the time `reconnectTimeout` of the session is over.
+
+- The time starts with the first try after the loss. After the third try, a wait that would end later than this time does not start, and the opening has failed.
+- Every other rule is that of a first opening. A machine that refuses the login or has another key, such as one that was installed again, fails at once.
+- The opening does not count toward the timeout of the operation that needs the session ([execution.md](execution.md), section 3.5). The deadline of a group or a module around it, and a cancellation, end it as section 6.4 says.
+- Each of these waits is a `waiting` event with `remaining`, so that a person sees how long the run still waits.
+- After an opening that failed, the engine no longer expects the machine. Until the session is open again, an opening makes up to three tries, as a first one does. So the steps of a cleanup do not wait that long one after the other.
+- If the session works through another `ssh` session that lost its connection too, the time of both starts with the first try that the operation makes for one of them. The times do not add up.
+- `reconnectTimeout: 0s` leaves the three tries. The option `--reconnect-timeout` of a run takes the place of the setting in every `ssh` session (tool.md, section "Options of a program").
+
+A connection that `reboot` ended is not lost: `reboot` waits for the machine itself ([operations.md](operations.md), section 5.3).
 
 `sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session.
 
@@ -405,7 +418,7 @@ Operations that wait for the same session share one opening. They do not each op
 
 A session is opened again after a loss because its type has the capability `reconnect` ([operations.md](operations.md), section 2.1). `ssh` and `sudo` have it. `local` loses no connection.
 
-These tries are separate from the tries of an operation. With `attempts: 2` in the policy of an operation, the machine is contacted up to six times before the operation fails.
+These tries are separate from the tries of an operation. With `attempts: 2` in the policy of an operation, a machine that was never reached is contacted up to six times before the operation fails.
 
 ## 6.4. A stop while a session opens
 
