@@ -23,7 +23,7 @@ The compiler reads the YAML files with the converter, in memory, and then checks
 
 > A YAML file means exactly the source that `runcil convert` writes for it.
 
-So there is one translation and not two. `runcil convert` shows what a role means, the tests of the converter are the tests of this feature, and a person who outgrows it converts the role, changes one path, and goes on.
+So there is one translation and not two. `runcil convert` takes no file of tasks as its input today, only one that a playbook or a role names. It learns that first. `runcil convert` shows what a role means, the tests of the converter are the tests of this feature, and a person who outgrows it converts the role, changes one path, and goes on.
 
 The program has no Jinja2 engine, no YAML of the playbook and no precedence rules of Ansible. `--dry-run`, the events, the record and `--tags` work as in every scenario.
 
@@ -74,7 +74,7 @@ A difference that changes what happens on a machine is not a note. It is a gap, 
 | A variable that the role reads and does not define | A required parameter. Its type comes from its use, as in the converter |
 | `vars` of a play | Values of the scenario |
 | `group_vars`, `host_vars` and variables of the inventory | Only for a playbook, through the inventory (section 6) |
-| Extra variables, `-e` | The arguments of the scenario: `--web_port 9090`, `--args-file` |
+| Extra variables, `-e` | The arguments of the scenario: `--web-port 9090`, `--args-file` |
 | `set_fact` and `register` inside a role | Not visible to the caller |
 
 A module keeps its names. A role that reads a fact which another role sets has it as a required parameter here, and the caller has to give it.
@@ -83,8 +83,8 @@ A module keeps its names. A role that reads a fact which another role sets has i
 
 - One play is one scenario. The hosts of the play select from the inventory, and `--limit` selects from these.
 - `--inventory` takes a Runcil inventory. If the entry is a playbook, it also takes an inventory of Ansible in the INI or YAML form, with the `group_vars` and `host_vars` next to it and next to the playbook. A program that writes an inventory is not run.
-- `become: true` of a play is part of the playbook, so `--become` is not needed. The connection takes the options of a run over an inventory.
-- A value under `!vault` is a secret without a value. The run takes it from the sources of secrets like every other secret. Runcil does not decrypt a vault in the first version.
+- `become: true` of a play is part of the playbook, so `--become` is not needed. It counts as `--become` for the options that need it, `--become-user` and `--ask-become-password`. The connection takes the options of a run over an inventory.
+- A value under `!vault` is a secret without a value. The run takes it from the sources of secrets like every other secret. Runcil does not decrypt a vault in the first version. The converter declares the secret already, and reports the value because it is lost. Here the value has another source, so this line is a note and not a gap, and the run fails before its first step if no source has the secret.
 - Several plays run in their order, each over its own hosts. A host that failed in one play takes no part in the later ones. This needs a wrapper with more than one entry, so it is a stage of its own (section 9). Until then a playbook with several plays is an error that names `runcil convert`.
 
 ## 7. The edge of an imported role
@@ -116,7 +116,7 @@ The measurement in the issue decides the order. The converter was run on 33 publ
 | Stage | Content |
 |---|---|
 | 1 | The most common gaps: fields of a result, a `src` that is not literal, `enablerepo`, `ansible_check_mode`, `ansible_service_mgr`, the test `version`, `no_log`. Measure again |
-| 2 | `import` of a role and of a file of tasks, with positions, the strict rule and `ansible.accept` |
+| 2 | `runcil convert` of a file of tasks. `import` of a role and of a file of tasks, with positions, the strict rule and `ansible.accept` |
 | 3 | `run`, `build` and `check` of a playbook with one play, with an inventory of Ansible |
 | 4 | Several plays in one run |
 
