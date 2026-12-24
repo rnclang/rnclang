@@ -757,6 +757,180 @@ cases:
       - operation: package
         args: {names: ["apk-tools"], state: "latest", manager: "apk"}
 
+  # pacman. Its output is that of version 7.1.0 of Arch Linux.
+  - name: package installs with pacman on a relative of Arch Linux
+    source: |
+      package ["bash", "jq", "tree"] as pkg:
+          refresh: true
+
+      output: pkg.output.installed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-s", "-n", "-r", "-m"]}
+        result: {exitCode: 0, stdout: "Linux web1 7.3.10-arch1-1 x86_64\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/os-release"}
+        result: {output: {name: "os-release", path: "/etc/os-release", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/os-release"}
+        result: {output: "ID=manjaro\nID_LIKE=arch\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "bash"]}
+        result: {exitCode: 0, stdout: "bash 5.3.20-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "jq"]}
+        result: {exitCode: 1, stdout: "", stderr: "error: package 'jq' was not found\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "tree"]}
+        result: {exitCode: 1, stdout: "", stderr: "error: package 'tree' was not found\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--refresh"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--noconfirm", "--needed", "jq", "tree"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ["jq", "tree"]
+    calls:
+      - operation: package
+        args: {names: ["bash", "jq", "tree"], refresh: true}
+
+  - name: package with pacman and a version installs that version
+    source: |
+      package "tree" as pkg:
+          version: "2.3.2-1"
+          manager: "pacman"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "tree=2.3.2-1"]}
+        result: {exitCode: 1, stdout: "", stderr: "error: package 'tree=2.3.2-1' was not found\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--noconfirm", "--needed", "tree=2.3.2-1"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["tree"], version: "2.3.2-1", manager: "pacman"}
+
+  # The package bash provides the name sh, and pacman does not remove it by
+  # that name.
+  - name: package with pacman removes only a package with the name
+    source: |
+      package ["sh", "tree"] as pkg:
+          state: "absent"
+          manager: "pacman"
+
+      output: pkg.output.removed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "sh"]}
+        result: {exitCode: 0, stdout: "bash 5.3.20-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "tree"]}
+        result: {exitCode: 0, stdout: "tree 2.3.2-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--remove", "--noconfirm", "tree"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ["tree"]
+    calls:
+      - operation: package
+        args: {names: ["sh", "tree"], state: "absent", manager: "pacman"}
+
+  # A held package stays, and bash is not named, because the index has an older
+  # version of it.
+  - name: latest with pacman upgrades the packages of its list
+    source: |
+      package ["bash", "jq", "tree"] as pkg:
+          state: "latest"
+          manager: "pacman"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "bash"]}
+        result: {exitCode: 0, stdout: "bash 5.3.20-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "jq"]}
+        result: {exitCode: 0, stdout: "jq 1.8.1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "tree"]}
+        result: {exitCode: 0, stdout: "tree 2.2.1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "--upgrades", "bash", "jq", "tree"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "jq 1.8.1-1 -> 1.8.2-1\ntree 2.2.1-1 -> 2.3.2-1 [ignored]\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--noconfirm", "jq"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["bash", "jq", "tree"], state: "latest", manager: "pacman"}
+
+  - name: latest with pacman and no newer version upgrades nothing
+    source: |
+      package "bash" as pkg:
+          state: "latest"
+          manager: "pacman"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "bash"]}
+        result: {exitCode: 0, stdout: "bash 5.3.20-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "--upgrades", "bash"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 1, stdout: "", stderr: "warning: database file for 'extra' does not exist (use '-Sy' to download)\n"}
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["bash"], state: "latest", manager: "pacman"}
+
+  - name: latest with pacman fails with its error
+    source: |
+      package "bash":
+          state: "latest"
+          manager: "pacman"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "bash"]}
+        result: {exitCode: 0, stdout: "bash 5.3.20-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query", "--upgrades", "bash"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 1, stdout: "", stderr: "error: failed to initialize alpm library:\n(root: /, dbpath: /var/lib/pacman/)\nPermission denied\n"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["bash"], state: "latest", manager: "pacman"}
+
   - name: latest upgrades without a known plan and cannot tell the change
     source: |
       package "curl" as pkg:
@@ -872,7 +1046,7 @@ cases:
       - machine: local
         operation: fs.read
         args: {path: "/etc/os-release"}
-        result: {output: "ID=arch\n"}
+        result: {output: "ID=void\n"}
     status: failed
     error: {code: RCL5007, at: "1:1"}
     calls:
@@ -1052,7 +1226,7 @@ cases:
       - machine: local
         operation: fs.read
         args: {path: "/etc/os-release"}
-        result: {output: "ID=arch\n"}
+        result: {output: "ID=void\n"}
     status: failed
     error: {code: RCL5007, at: "1:1"}
     calls:

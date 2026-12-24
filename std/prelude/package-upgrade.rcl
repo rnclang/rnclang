@@ -7,12 +7,13 @@ param refresh: bool = false
 ## true: the upgrade may remove an installed package.
 param allowRemove: bool = false
 
-## The tool: apt, dnf, yum, zypper or apk. Without it, the system decides.
+## The tool: apt, dnf, yum, zypper, apk or pacman. Without it, the system
+## decides.
 param manager: string? = null
 
-fail "package.upgrade: the manager is not apt, dnf, yum, zypper or apk":
+fail "package.upgrade: the manager is not apt, dnf, yum, zypper, apk or pacman":
     code: "RCL4005"
-    when: manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk"]
+    when: manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk", "pacman"]
 
 facts as machine:
     when: manager == null
@@ -25,6 +26,7 @@ values:
         "redhat": "dnf" if major >= 8 else "yum"
         "suse": "zypper"
         "alpine": "apk"
+        "arch": "pacman"
         else: ""
     tool: manager ?? chosen
 
@@ -60,6 +62,11 @@ values:
             list: rpm
             plan: concat(["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"], force)
             upgrade: concat(["zypper", "--non-interactive", "update"], force)
+        "pacman":
+            refresh: ["pacman", "--sync", "--refresh"]
+            list: ["pacman", "--query"]
+            plan: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"]
+            upgrade: ["pacman", "--sync", "--sysupgrade", "--noconfirm"]
         else:
             refresh: ["apk", "update"]
             list: ["apk", "info", "--verbose"]
@@ -71,12 +78,15 @@ values:
         "apt": ["sh", "-c", "if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi"]
         "dnf": ["dnf", "needs-restarting", "-r"]
         "yum": ["needs-restarting", "-r"]
+        # An upgrade of the kernel removes the files of the one that runs.
+        "pacman": ["sh", "-c", 'if pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" >/dev/null 2>&1; then echo no; elif [ -n "$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)" ]; then echo yes; fi']
         else: ["zypper", "--non-interactive", "needs-rebooting"]
     # A line of the list: the name, the version and the architecture. rpm also
     # lists keys, as gpg-pubkey with the architecture (none).
     package: match tool
         "apt": '(?m)^installed (\S+) (\S+) (\S+)$'
         "apk": '(?m)^(\S+?)-(\d[^-\s]*-r\d+)$'
+        "pacman": '(?m)^(\S+) (\S+)$'
         else: '(?m)^(\S+) (?:0:)?(\S+) ([^\s(]+)$'
     # The calls of apt-get get this environment.
     envs: map[map[string]]:
@@ -95,7 +105,23 @@ exec.read commands.plan as plan:
     env.LC_ALL: "C"
     okCodes: [0, 1] if tool in ["dnf", "yum"] else [0]
 
+# pacman: "name version arch replaced...". A name in the last part is replaced
+# only if it meets its condition, as in name<3.
 values:
+    steps: regex.findAll(plan.stdout, '(?m)^(\S+) (\S+) (\S+) ?(.*)$') if tool == "pacman" else []
+    coming: [m[1] for m in steps]
+    conditions: unique([w for w in flatten([regex.split(m[4], '\s+') for m in steps]) when w != ""])
+    installed: [m[1] for m in regex.findAll(before.stdout, package) when m[1] not in coming]
+    doubtful: [w for w in conditions when regex.matches(w, '[<>=]') and regex.replace(w, '[<>=].*$', "") in installed]
+
+# It prints the conditions that no installed package meets.
+exec.read concat(["pacman", "--deptest"], doubtful) as unmet:
+    when: len(doubtful) > 0
+    env.LC_ALL: "C"
+    okCodes: [0, 127]
+
+values:
+    obsolete: [regex.replace(w, '[<>=].*$', "") for w in conditions when w not in lines(unmet.stdout ?? "")]
     owned: [{
         name: m[1]
         version: m[2]
@@ -132,6 +158,18 @@ values:
         version: m[2]
         arch: m[3]
     } for m in regex.findAll(s[2], '<solvable type="package" name="([^"]*)" edition="([^"]*)" arch="([^"]*)"')] for s in regex.findAll(plan.stdout, '(?s)<to-(install|upgrade|downgrade|remove)>(.*?)</to-')])
+    pacman: [{
+        kind: "upgrade" if len([p for p in owned when p.name == m[1]]) > 0 else "install"
+        name: m[1]
+        version: m[2]
+        arch: m[3]
+    } for m in steps]
+    pacmanOut: [{
+        kind: "remove"
+        name: p.name
+        version: p.version
+        arch: ""
+    } for p in owned when p.name in obsolete and p.name not in coming]
     # dnf and yum: a table with a section for each kind, and "replacing" below a
     # package that takes the place of another one. A row that is too long goes
     # on in the next line. After the table comes the number of each kind.
@@ -149,13 +187,15 @@ values:
         version: m[3]
         arch: m[2]
     } for m in concat(regex.findAll(parts[1], '(?m)^ +replacing +(\S+)\.(\S+) (\S+)$'), regex.findAll(parts[1], '(?m)^ +replacing +(\S+) +(\S+) +(\S+) +\S'))]
-    planned: concat(aptIn, aptOut, apk, zypper, rows)
-    # Every tool says how many packages it changes. If the plan has another
-    # number of them, or no old version for an upgrade, it was not read in full.
+    planned: concat(aptIn, aptOut, apk, zypper, pacman, rows)
+    # Every tool says how many packages it changes, and pacman writes a line for
+    # each. If the plan has another number of them, or no old version for an
+    # upgrade, it was not read in full.
     numbers: match tool
         "apt": [parse[int](n) if n != "" else 0 for n in drop(regex.find(plan.stdout, '(?m)^(\d+) upgraded, (\d+) newly installed, (?:(\d+) downgraded, )?(\d+) to remove and \d+ not upgraded') ?? [], 1)]
         "apk": [parse[int](n) for n in drop(regex.find(plan.stdout, '(?m)^\( *\d+/(\d+)\) ') ?? ["", "0"], 1)]
         "zypper": [parse[int](n) for n in drop(regex.find(plan.stdout, '<install-summary [^>]*packages-to-change="(\d+)"') ?? [], 1)]
+        "pacman": [len(regex.findAll(plan.stdout, '(?m)^.+$'))]
         else: [0 for m in regex.findAll(plan.stdout, '(?m)^(?:Nothing to do\.|No packages marked for update)$')] if plan.exitCode == 0 else [parse[int](m[1]) + (parse[int](m[2]) if m[2] != "" else 0) for m in regex.findAll(parts[2], '(?m)^ ?(?:Install|Upgrad|Downgrad|Remov)[^\d\n]+(\d+)(?:[^\d\n]+(\d+))?[^\d\n]*$')]
     total: (at(numbers, 0) ?? 0) + (at(numbers, 1) ?? 0) + (at(numbers, 2) ?? 0) + (at(numbers, 3) ?? 0)
     # The same name is the same package, unless both have an architecture and
@@ -163,7 +203,7 @@ values:
     any: ["", "noarch", "all"]
     orphans: [p for p in planned when p.kind in ["upgrade", "downgrade"] and len([q for q in owned when q.name == p.name and (q.arch == p.arch or q.arch in any or p.arch in any)]) == 0]
     known: len(numbers) > 0 and total == len(planned) and len(orphans) == 0 and len(replaced) == len(regex.findAll(parts[1], '(?m)^ +replacing '))
-    moves: concat(planned, replaced)
+    moves: concat(planned, replaced, pacmanOut)
     removals: ["$(p.name) $(p.version)" for p in moves when p.kind == "remove" and len([q for q in moves when q.kind != "remove" and q.name == p.name and (q.arch == p.arch or q.arch in any or p.arch in any)]) == 0]
 
 # dnf and yum end with 1 for an error too, and then print no table.
@@ -244,7 +284,7 @@ outputs:
         version: c.version
     } for c in changes when c.kind == "remove" and len([a for a in arrivals when a.name == c.name and (a.arch == c.arch or a.arch in any or c.arch in any)]) == 0])
     rebootRequired: match tool
-        "apt": true if said == "yes\n" else false if said == "no\n" else null
+        "apt", "pacman": true if said == "yes\n" else false if said == "no\n" else null
         "zypper": true if code == 102 else false if code == 0 else null
         "apk": null
         else: true if code == 1 and contains(said, "Reboot is required") else false if code == 0 else null

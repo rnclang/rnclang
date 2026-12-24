@@ -99,7 +99,7 @@ values:
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| `package`, `apt`, `dnf`, `yum`, `zypper`, `apk` | Prelude | MVP | `package ["nginx", "curl"], refresh: true`; `state: "absent"` | One contract for every system. It finds the tool from `/etc/os-release` |
+| `package`, `apt`, `dnf`, `yum`, `zypper`, `apk`, `pacman` | Prelude | MVP | `package ["nginx", "curl"], refresh: true`; `state: "absent"` | One contract for every system. It finds the tool from `/etc/os-release` |
 | A version, the newest version | Prelude | MVP | `package "nginx", version: "1.26.*"`; `state: "latest"` | GDX left versions out. The tasks pin versions |
 | Every installed package: `name: "*"` with `state: latest`, `upgrade: dist` | Prelude | MVP | `package.upgrade refresh: true`; `allowRemove: true` for `dist` | An ordinary task of an administrator. The operation asks for the plan of the package manager first, so a dry run knows what changes, and an upgrade removes no package without `allowRemove` |
 | Hold a package | Standard package | later | `apt.hold`, `yum.versionlock` | Differs by system |

@@ -119,6 +119,7 @@ cases:
       exec "curl -sS -o /tmp/app.tgz https://example.com/app.tgz"
       exec "sed -i.bak s/8080/9090/ /etc/app.conf"
       sh "echo 'port = 9090' >> /etc/app.conf"
+      exec "pacman --sync --noconfirm nginx"
     rules:
       process-for-operation: {}
     advice:
@@ -127,6 +128,7 @@ cases:
       - {rule: process-for-operation, at: "3:1"}
       - {rule: process-for-operation, at: "4:1"}
       - {rule: process-for-operation, at: "5:1"}
+      - {rule: process-for-operation, at: "6:1"}
   - name: processes that no operation replaces
     source: |
       exec "make install"

@@ -44,6 +44,7 @@ values:
         suse: "suse"
         opensuse: "suse"
         alpine: "alpine"
+        arch: "arch"
     known: [f for f in [families[s] ?? "" for s in concat([id], like)] when f != ""]
     arch: match fields[3]
         "x86_64": "amd64"

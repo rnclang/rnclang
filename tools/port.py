@@ -1628,7 +1628,7 @@ package "nginx", version: "1.26.0-1~noble"
 | `state` | `string` | `"present"` | `"present"`: the packages are installed. `"latest"`: they are installed in the newest version that the package manager knows. `"absent"`: they are not installed |
 | `version` | `string?` | Any version | The version of the one package of `names`, as the package manager writes it. Only with one name and `state: "present"` |
 | `refresh` | `bool` | `false` | Refresh the index of the package manager before an installation or an upgrade |
-| `manager` | `string?` | Chosen by section 9.2 | `"apt"`, `"dnf"`, `"yum"`, `"zypper"` or `"apk"` |
+| `manager` | `string?` | Chosen by section 9.2 | `"apt"`, `"dnf"`, `"yum"`, `"zypper"`, `"apk"` or `"pacman"` |
 | `enableRepositories` | `list[string]` | `[]` | Repositories of `dnf` or `yum` that are switched off in their configuration and that this step uses too, such as `"epel"` |
 
 The operation fails with `GDX4005` if a name breaks the rule of section 9.1, or if a value is not one that this table allows. A name in `enableRepositories` is not empty and has no comma and no white space. If the list is not empty and the tool is not `dnf` or `yum`, the operation fails with `GDX4005` before the first probe. The manifest of the prelude gives it the default deadline of 30 minutes, `timeout: 30m` (gdx.md, section 13.16): a package manager can take long.
@@ -1653,6 +1653,7 @@ A probe is an `exec` call with `readOnly: true` that accepts the exit codes 0 an
 | `apt` | `dpkg-query` `--show` `--showformat=${db:Status-Status} ${Version}\\n` *name* | The exit code is 0, and a line of the standard output is `installed`, a space and the version; with `version`, that version |
 | `dnf`, `yum`, `zypper` | `rpm` `--query` `--quiet` `--whatprovides` *name*; with `version`, `rpm` `--query` `--quiet` *name*`-`*version* | The exit code is 0 |
 | `apk` | `apk` `info` `--installed` *name*; with `version`, *name*`=`*version* in the place of *name* | The exit code is 0 |
+| `pacman` | `pacman` `--query` *name*; with `version`, *name*`=`*version* in the place of *name* | The exit code is 0; with `"absent"`, the standard output also starts with *name* and a space |
 
 In the format of `dpkg-query`, `\\n` stands for two characters, a backslash and the letter `n`. It is not a line feed.
 
@@ -1662,6 +1663,7 @@ In the format of `dpkg-query`, `\\n` stands for two characters, a backslash and 
 | `dnf`, `yum` | *tool* `makecache` | *tool* `install` `--assumeyes` *names* | *tool* `upgrade` `--assumeyes` *names* | *tool* `remove` `--assumeyes` *names* |
 | `zypper` | `zypper` `--non-interactive` `refresh` | `zypper` `--non-interactive` `install` *names* | `zypper` `--non-interactive` `update` *names* | `zypper` `--non-interactive` `remove` *names* |
 | `apk` | `apk` `update` | `apk` `add` *names* | `apk` `upgrade` *names* | `apk` `del` *names* |
+| `pacman` | `pacman` `--sync` `--refresh` | `pacman` `--sync` `--noconfirm` `--needed` *names* | `pacman` `--sync` `--noconfirm` and the names from the plan | `pacman` `--remove` `--noconfirm` *names* |
 
 The plan is an `exec` call with `readOnly: true` and the `env` entry `LC_ALL` with the value `C`.
 
@@ -1671,14 +1673,20 @@ The plan is an `exec` call with `readOnly: true` and the `env` entry `LC_ALL` wi
 | `dnf`, `yum` | *tool* `upgrade` `--assumeno` *names* |
 | `zypper` | `zypper` `--xmlout` `--non-interactive` `update` `--dry-run` *names* |
 | `apk` | `apk` `upgrade` `--simulate` *names* |
+| `pacman` | `pacman` `--query` `--upgrades` *names* |
 
 Of the plan the operation reads only how many packages the tool changes, as the last column of the table of plans in section 9.8 says. The plan is known if the tool gives this number. `dnf` and `yum` end their plan with 0 or 1, as in section 9.8, and an error of theirs, which has the code 1 and no table, fails the operation with `GDX5101`.
 
 - Every word of a cell is one element of `cmd`. *names* stands for the names that the call is for, in the order of `names`, each as one element. *tool* is `dnf` or `yum`.
 - With `enableRepositories`, every call of `dnf` and `yum` in these two tables except the removal has the option `--enablerepo=`*repository* for each of its names, in their order, before *names*.
-- With `version`, the name in the installation is *name*`=`*version* for `apt` and `apk`, and *name*`-`*version* for the others. Before it, the installation of `apt` has the option `--allow-downgrades`, and that of `zypper` the option `--oldpackage`, so that a version lower than the installed one is installed too, as in a rollback.
+- With `version`, the name in the installation is *name*`=`*version* for `apt`, `apk` and `pacman`, and *name*`-`*version* for the others. Before it, the installation of `apt` has the option `--allow-downgrades`, and that of `zypper` the option `--oldpackage`, so that a version lower than the installed one is installed too, as in a rollback.
 - Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`: it waits up to 300 seconds for the lock of the package manager, which a timer of the system can hold, and does not fail at once. No call has an option that overrides a held package: such a package stays as it is, and a change that needs another version of it fails.
 - The calls of `apt-get` that change something have the `env` entry `DEBIAN_FRONTEND` with the value `noninteractive`. No other call than these and the plan has an `env`.
+- `pacman` has no plan that counts packages. Its call lists each of the names that has a newer version, as in `jq 1.8.1-1 -> 1.8.2-1`. The operation upgrades these packages, by the names in the list, so the plan is always known. A line that ends with `[ignored]` is a held package and does not count. The call ends with 1 if nothing is newer, and also after an error, which it writes as a line that starts with `error: `: the operation then fails with `GDX5101`. A call of `--sync` with all names would be no plan: it gives a package an older version if the index is older than the machine.
+- `pacman --query` also finds a package that provides *name*, as `bash` provides `sh`. For `"absent"` only a package with this name counts, because `pacman` removes no other one. A group, such as `xorg-apps`, is no package: its name is never installed, so the operation changes something in every run.
+- `pacman` keeps one version of a package in its index, so `version` can only name that one.
+- `pacman` removes no package that another one needs, and the operation then fails with `GDX5101`. It also fails at once if another call of `pacman` holds the lock.
+- Arch Linux supports an upgrade of the whole system only. After `refresh: true` an installed package can be older than the index, and a new package can need the newer one. `package.upgrade` with `refresh: true` before the installation avoids that.
 - With these options `apt-get` keeps a configuration file that exists on the machine when a package brings its own.
 - The refresh call is a change, but it does not count for `changed` (section 9.1). An installation, a removal and an upgrade with a known plan give `true`. Without a known plan the upgrade runs all the same and gives null, so it alone notifies no handler (gdx.md, section 27.1).
 - An upgrade of the named packages can change packages that they need. The plan counts them, so `changed` is `true` also if only such a package gets another version.
@@ -1878,8 +1886,9 @@ Calls 3 and 4 are `exec` calls with `readOnly: true`. Call 7 has it if nothing w
 | `yum` | As for `dnf` | `yum` `upgrade` `--assumeno` | `yum` `upgrade` `--assumeyes` |
 | `zypper` | As for `dnf` | `zypper` `--xmlout` `--non-interactive` `update` `--dry-run` | `zypper` `--non-interactive` `update` |
 | `apk` | `apk` `info` `--verbose` | The upgrade, then `--simulate` | `apk` `upgrade` `--no-self-upgrade` |
+| `pacman` | `pacman` `--query` | `pacman` `--sync` `--sysupgrade` `--print` `--print-format` `%n %v %a %R` | `pacman` `--sync` `--sysupgrade` `--noconfirm` |
 
-- With `allowRemove: true`, the plan and the upgrade have `dist-upgrade` in the place of `upgrade` `--with-new-pkgs` for `apt`, and in addition `--allowerasing` for `dnf` and `--force-resolution` for `zypper`, as the last word. `yum` and `apk` have no such option: only the test of the plan is left out.
+- With `allowRemove: true`, the plan and the upgrade have `dist-upgrade` in the place of `upgrade` `--with-new-pkgs` for `apt`, and in addition `--allowerasing` for `dnf` and `--force-resolution` for `zypper`, as the last word. `yum`, `apk` and `pacman` have no such option: only the test of the plan is left out.
 - In the format of a list, `\\n` stands for two characters, as in section 9.3.
 - An upgrade can install new packages, also without `allowRemove`: a new kernel of Debian and Ubuntu is a package of its own.
 - Without `--no-self-upgrade`, `apk` would upgrade itself first and then make another plan.
@@ -1894,16 +1903,18 @@ Calls 3 and 4 are `exec` calls with `readOnly: true`. Call 7 has it if nothing w
 | `dnf`, `yum` | A row of the table below `Installing`, `Upgrading`, `Updating`, `Downgrading` or `Removing`, and a line with `replacing`, which names a package that goes | The lines after `Transaction Summary`. With the exit code 0, the line `Nothing to do.` or `No packages marked for update` stands for 0 |
 | `zypper` | An element `solvable` of the type `package` in `to-install`, `to-upgrade`, `to-downgrade` or `to-remove` | `packages-to-change` of `install-summary` |
 | `apk` | A line such as `(2/9) Upgrading musl (1.2.5-r0 -> 1.2.5-r4)`, also with `Installing`, `Purging`, `Downgrading` or `Replacing` | The number after the `/`; without such a line, 0 |
+| `pacman` | A line with the name, the version, the architecture and the names that the package replaces. An installed package with such a name goes, unless the plan has a line for it too. A name can have a condition for the version, as in `aa<3`: see below | The number of the lines |
 
 - The plan is known if it has as many changes as the tool says, and if every package that it upgrades is in the list of the installed packages. Otherwise the plan is unknown: a tool with another version can print something that these rules do not cover.
 - `dnf` and `yum` end their plan with 1, because the question whether they go on gets the answer no. An error has the same code, but no table: the operation then fails with `GDX5101`, and its message has the standard error of the tool.
+- A package can go on naming what it replaced long ago, with a condition such as `aa<3`. If an installed package has the name and no line of its own, the operation asks with an `exec` call of `pacman` `--deptest` and all these conditions, with `readOnly: true`, the `env` entry `LC_ALL` with the value `C` and the exit codes 0 and 127. It prints the conditions that are not met, and their packages stay.
 - `yum` also saves its plan in a file in `/tmp`, for its command `load-transaction`. Nothing uses the file.
 
 **What counts as a removal.** A package is removed if the plan takes it away and brings no package with the same name. So these are removals:
 
 - A package that a package with another name replaces, as `Obsoletes` of an RPM does. Its files can come back under the new name, but a scenario or a person knows it by the old one.
 - A dependency that `apk` purges because nothing needs it any more.
-- A package that stands in the way of an upgrade.
+- A package that stands in the way of an upgrade. `pacman` does not name it in its plan and does not remove it: the upgrade fails with `GDX5101` and changes nothing.
 
 An old kernel is no removal if `dnf` takes it away for a new one with the same name: it is an element of `upgraded`. If both packages have an architecture and it is another one, they are not the same package.
 
@@ -1915,14 +1926,19 @@ With `allowRemove: true` and an unknown plan, the upgrade runs. `changed` and th
 
 | Tool | The question | `true` | `false` |
 |---|---|---|---|
-| `apt` | `sh` `-c` with the script below: `/run/reboot-required` and the files of the programs that write it | The file exists | It does not exist, but a program that would write it does: `/usr/share/update-notifier/notify-reboot-required` of the package `update-notifier-common`, or `/etc/kernel/postinst.d/unattended-upgrades` of the package `unattended-upgrades`, which notices a new kernel only |
+| `apt` | `sh` `-c` with the first script below: `/run/reboot-required` and the files of the programs that write it | The file exists | It does not exist, but a program that would write it does: `/usr/share/update-notifier/notify-reboot-required` of the package `update-notifier-common`, or `/etc/kernel/postinst.d/unattended-upgrades` of the package `unattended-upgrades`, which notices a new kernel only |
 | `dnf` | `dnf` `needs-restarting` `-r` | Exit code 1, and `Reboot is required` in the standard output | Exit code 0 |
 | `yum` | `needs-restarting` `-r`, of the package `yum-utils` | As for `dnf` | Exit code 0 |
 | `zypper` | `zypper` `--non-interactive` `needs-rebooting` | Exit code 102 | Exit code 0 |
 | `apk` | None | | |
+| `pacman` | `sh` `-c` with the second script below: whether a package owns the kernel that runs | No package owns it, and one owns another kernel. An upgrade of the kernel removes the files of the old one | A package owns it |
 
 ```sh
 if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notifier/notify-reboot-required ] || [ -e /etc/kernel/postinst.d/unattended-upgrades ]; then echo no; fi
+```
+
+```sh
+if pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" >/dev/null 2>&1; then echo no; elif [ -n "$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)" ]; then echo yes; fi
 ```
 
 - Everything else is null, never `false`: a program that is not installed, or an answer that the table does not have. `dnf` without its plugin ends with 1 too, so the exit code alone does not count.
@@ -1994,6 +2010,10 @@ def state_operations(text):
     rules += between(old, "The operation is planned if a change was left out", "## 9.2.")
 
     system = between(old, "The identifiers of the system are", "The major version is")
+    system = replace(system, "| `alpine` | `alpine` |\n",
+                     "| `alpine` | `alpine` |\n| `arch` | `arch` |\n")
+    system = replace(system, "| `alpine` | `apk` | `openrc` |\n",
+                     "| `alpine` | `apk` | `openrc` |\n| `arch` | `pacman` | `systemd` |\n")
     package = between(old, "The output is a `PackageChanges` record.", "The calls, in this order:")
     package = replace(package, "The output is a `PackageChanges` record.", "The output is a record.")
     service = ("| Argument | Type | Without it | Meaning |\n|---|---|---|---|\n"

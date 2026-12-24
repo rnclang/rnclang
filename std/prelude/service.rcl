@@ -30,7 +30,7 @@ facts as machine:
 
 values:
     family: machine.output.os.family if machine.succeeded else ""
-    tool: manager ?? ("openrc" if family == "alpine" else ("systemd" if family in ["debian", "redhat", "suse"] else ""))
+    tool: manager ?? ("openrc" if family == "alpine" else ("systemd" if family in ["debian", "redhat", "suse", "arch"] else ""))
 
 fail "service: no service manager is known for the system $family":
     code: "RCL5007"

@@ -13,7 +13,8 @@ param version: string? = null
 ## true: refresh the index of the package manager before a change.
 param refresh: bool = false
 
-## The tool: apt, dnf, yum, zypper or apk. Without it, the system decides.
+## The tool: apt, dnf, yum, zypper, apk or pacman. Without it, the system
+## decides.
 param manager: string? = null
 
 ## Repositories of dnf or yum that are switched off, and that this step uses too.
@@ -27,7 +28,7 @@ values:
         "the state $state is not present, latest or absent" if state not in ["present", "latest", "absent"] else null,
         "version needs exactly one name and the state present" if version != null and (len(wanted) != 1 or state != "present") else null,
         "a name in enableRepositories is empty or has a comma or white space" if len([r for r in enableRepositories when not regex.matches(r, '^[^\s,]+$')]) > 0 else null,
-        "the manager is not apt, dnf, yum, zypper or apk" if manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk"] else null,
+        "the manager is not apt, dnf, yum, zypper, apk or pacman" if manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk", "pacman"] else null,
     ] when p != null]
 
 fail "package: $(join(problems, '; '))":
@@ -45,12 +46,14 @@ values:
         "redhat": "dnf" if major >= 8 else "yum"
         "suse": "zypper"
         "alpine": "apk"
+        "arch": "pacman"
         else: ""
     tool: manager ?? chosen
-    joiner: "=" if tool in ["apt", "apk"] else "-"
+    joiner: "=" if tool in ["apt", "apk", "pacman"] else "-"
     query: match tool
         "apt": ["dpkg-query", "--show", '--showformat=${db:Status-Status} ${Version}\n']
         "apk": ["apk", "info", "--installed"]
+        "pacman": ["pacman", "--query"]
         else: ["rpm", "--query", "--quiet"] if version != null else ["rpm", "--query", "--quiet", "--whatprovides"]
     line: '(?m)^installed ' + (regex.escape(version ?? "") + '$' if version != null else '')
 
@@ -68,7 +71,9 @@ exec.read concat(query, [n if tool == "apt" or version == null else "$n$joiner$(
 
     outputs:
         name: n
-        installed: result.exitCode == 0 and (tool != "apt" or regex.matches(result.stdout, line))
+        # pacman also finds a package that provides the name, and removes only
+        # one that has it.
+        installed: result.exitCode == 0 and (tool != "apt" or regex.matches(result.stdout, line)) and (tool != "pacman" or state != "absent" or startsWith(result.stdout, "$n "))
 
 values:
     toInstall: [p.name for p in probes.items when not p.installed and state != "absent"]
@@ -98,6 +103,12 @@ values:
             plan: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"]
             upgrade: ["zypper", "--non-interactive", "update"]
             remove: ["zypper", "--non-interactive", "remove"]
+        "pacman":
+            refresh: ["pacman", "--sync", "--refresh"]
+            install: ["pacman", "--sync", "--noconfirm", "--needed"]
+            plan: ["pacman", "--query", "--upgrades"]
+            upgrade: ["pacman", "--sync", "--noconfirm"]
+            remove: ["pacman", "--remove", "--noconfirm"]
         else:
             refresh: ["apk", "update"]
             install: ["apk", "add"]
@@ -115,38 +126,45 @@ exec commands.refresh:
     policy.changedWhen: false
 
 # What an upgrade would do. The call only reads, so a dry run makes it too.
-# dnf and yum answer their question with no, and then end with 1.
+# dnf and yum answer their question with no, and then end with 1. pacman ends
+# with 1 if nothing is newer.
 exec.read concat(commands.plan, toUpgrade) as plan:
     when: len(toUpgrade) > 0
     env.LC_ALL: "C"
-    okCodes: [0, 1] if tool in ["dnf", "yum"] else [0]
+    okCodes: [0, 1] if tool in ["dnf", "yum", "pacman"] else [0]
 
 values:
     said: plan.stdout ?? ""
     ended: plan.exitCode ?? 0
     # The part of the text of dnf and yum with the numbers.
     summary: regex.find(said, '(?ms)^Transaction Summary:?$(.*)') ?? ["", ""]
-    # Every tool says how many packages it changes. Without a number the plan
-    # is unknown.
+    # pacman names each package that has a newer version, and marks one that
+    # is held. A call with the name of a held package would upgrade it, and one
+    # with the name of a package that is not older can bring an older version.
+    newest: [m[1] for m in regex.findAll(said, '(?m)^(\S+) \S+ -> \S+$')] if tool == "pacman" else toUpgrade
+    # Every other tool says how many packages it changes. Without a number the
+    # plan is unknown.
     numbers: match tool
         "apt": [parse[int](n) if n != "" else 0 for n in drop(regex.find(said, '(?m)^(\d+) upgraded, (\d+) newly installed, (?:(\d+) downgraded, )?(\d+) to remove and \d+ not upgraded') ?? [], 1)]
         "apk": [parse[int](n) for n in drop(regex.find(said, '(?m)^\( *\d+/(\d+)\) ') ?? ["", "0"], 1)]
         "zypper": [parse[int](n) for n in drop(regex.find(said, '<install-summary [^>]*packages-to-change="(\d+)"') ?? [], 1)]
+        "pacman": [len(newest)]
         else: [0 for m in regex.findAll(said, '(?m)^(?:Nothing to do\.|No packages marked for update)$')] if ended == 0 else [parse[int](m[1]) + (parse[int](m[2]) if m[2] != "" else 0) for m in regex.findAll(summary[1], '(?m)^ ?(?:Install|Upgrad|Downgrad|Remov)[^\d\n]+(\d+)(?:[^\d\n]+(\d+))?[^\d\n]*$')]
     known: len(numbers) > 0
     newer: len([n for n in numbers when n > 0]) > 0
 
-# dnf and yum end with 1 for an error too, and then print no table.
+# dnf and yum end with 1 for an error too, and then print no table. pacman
+# writes a line with the error.
 fail "package: $tool cannot plan the upgrade: $(trim(plan.stderr ?? ''))":
     code: "RCL5101"
-    when: ended == 1 and summary[0] == ""
+    when: ended == 1 and (regex.matches(plan.stderr ?? "", '(?m)^error: ') if tool == "pacman" else summary[0] == "")
 
 exec concat(commands.install, allow, specs):
     when: len(toInstall) > 0
     env: envs[tool]
     policy.changedWhen: true
 
-exec concat(commands.upgrade, toUpgrade):
+exec concat(commands.upgrade, newest):
     when: known and newer
     env: envs[tool]
     policy.changedWhen: true
