@@ -56,10 +56,7 @@ cases:
     world: []
     status: failed
     error: {code: RCL4005, at: "3:11"}
-    calls:
-      - machine: local
-        operation: net.check
-        args: {host: "", port: 5432}
+    calls: []
   - name: net.check on the machine of a session that refuses the connection
     source: |
       secret key: string
