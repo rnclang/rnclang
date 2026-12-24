@@ -263,6 +263,9 @@ cases:
       - operation: package
         args: {names: ["nginx", "--force-yes"]}
 
+  # The text of the package managers was recorded in containers of Debian 12,
+  # Rocky Linux 9, Amazon Linux 2, openSUSE Leap 15.6 and Alpine 3.22, and then
+  # shortened: some names and numbers are not those of a real upgrade.
   - name: latest installs what is missing and upgrades what is installed
     source: |
       package ["nginx", "curl"] as pkg:
@@ -280,7 +283,24 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "curl"]}
-        result: {exitCode: 0, stdout: "installed 8.5.0-2ubuntu10.6\n", stderr: ""}
+        result: {exitCode: 0, stdout: "installed 7.88.1-10+deb12u5\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--only-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate", "curl"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            The following packages will be upgraded:
+              curl libcurl4
+            2 upgraded, 0 newly installed, 0 to remove and 43 not upgraded.
+            Inst curl [7.88.1-10+deb12u5] (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64]) []
+            Inst libcurl4 [7.88.1-10+deb12u5] (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64])
+            Conf libcurl4 (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64])
+            Conf curl (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64])
+          stderr: ""
       - machine: local
         operation: exec
         args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "nginx"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
@@ -295,49 +315,465 @@ cases:
       - operation: package
         args: {names: ["nginx", "curl"], state: "latest", manager: "apt"}
 
-  - name: latest on installed packages upgrades them and cannot tell the change
+  - name: latest with apt refreshes before the plan, and an upgrade notifies a handler
     source: |
-      package "nginx" as pkg:
-          state: "latest"
-          manager: "zypper"
+      handler restart:
+          exec "app-restart"
 
-      outputs:
-          changed: pkg.changed
-          installed: pkg.output.installed
+      package "curl" as pkg:
+          state: "latest"
+          refresh: true
+          manager: "apt"
+          notify: restart
+
+      output: pkg.changed
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "nginx"]}
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "curl"]}
+        result: {exitCode: 0, stdout: "installed 7.88.1-10+deb12u5\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["zypper", "--non-interactive", "update", "nginx"]}
+        args: {cmd: ["apt-get", "install", "--only-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate", "curl"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            The following packages will be upgraded:
+              curl libcurl4
+            2 upgraded, 0 newly installed, 0 to remove and 43 not upgraded.
+            Inst curl [7.88.1-10+deb12u5] (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64]) []
+            Inst libcurl4 [7.88.1-10+deb12u5] (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64])
+            Conf libcurl4 (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64])
+            Conf curl (7.88.1-10+deb12u14 Debian:12.15/oldstable [amd64])
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--only-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "curl"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-restart"]}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
-    output: {changed: null, installed: []}
+    output: true
     calls:
       - operation: package
-        args: {names: ["nginx"], state: "latest", manager: "zypper"}
+        args: {names: ["curl"], state: "latest", refresh: true, manager: "apt"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["app-restart"]}
+
+  - name: latest with apt and no newer version upgrades nothing
+    source: |
+      package "curl" as pkg:
+          state: "latest"
+          manager: "apt"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "curl"]}
+        result: {exitCode: 0, stdout: "installed 7.88.1-10+deb12u14\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--only-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate", "curl"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Reading package lists...
+            Building dependency tree...
+            Reading state information...
+            curl is already the newest version (7.88.1-10+deb12u14).
+            0 upgraded, 0 newly installed, 0 to remove and 43 not upgraded.
+          stderr: ""
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["curl"], state: "latest", manager: "apt"}
+
+  - name: latest with dnf upgrades by its plan
+    source: |
+      package "curl-minimal" as pkg:
+          state: "latest"
+          manager: "dnf"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "curl-minimal"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno", "curl-minimal"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Last metadata expiration check: 0:00:01 ago on Thu Dec 24 00:35:55 2026.
+            Dependencies resolved.
+            ================================================================================
+             Package               Architecture Version                  Repository    Size
+            ================================================================================
+            Upgrading:
+             curl-minimal          x86_64       7.76.1-44.el9_9.1        baseos       127 k
+             libcurl-minimal       x86_64       7.76.1-44.el9_9.1        baseos       227 k
+
+            Transaction Summary
+            ================================================================================
+            Upgrade  2 Packages
+
+            Total download size: 354 k
+          stderr: "Operation aborted.\n"
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeyes", "curl-minimal"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["curl-minimal"], state: "latest", manager: "dnf"}
+
+  - name: latest with dnf and no newer version upgrades nothing
+    source: |
+      package "curl-minimal" as pkg:
+          state: "latest"
+          manager: "dnf"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "curl-minimal"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno", "curl-minimal"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Last metadata expiration check: 0:00:02 ago on Thu Dec 24 00:35:55 2026.
+            Dependencies resolved.
+            Nothing to do.
+            Complete!
+          stderr: ""
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["curl-minimal"], state: "latest", manager: "dnf"}
+
+  - name: latest with yum upgrades by its plan
+    source: |
+      package "expat" as pkg:
+          state: "latest"
+          manager: "yum"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "expat"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeno", "expat"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Loaded plugins: ovl, priorities
+            Resolving Dependencies
+            --> Running transaction check
+            ---> Package expat.x86_64 0:2.1.0-15.amzn2.0.10 will be updated
+            ---> Package expat.x86_64 0:2.1.0-15.amzn2.0.11 will be an update
+            --> Finished Dependency Resolution
+
+            Dependencies Resolved
+
+            ================================================================================
+             Package      Arch          Version                     Repository         Size
+            ================================================================================
+            Updating:
+             expat        x86_64        2.1.0-15.amzn2.0.11         amzn2-core         90 k
+
+            Transaction Summary
+            ================================================================================
+            Upgrade  1 Package
+
+            Total download size: 90 k
+            Exiting on user command
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeyes", "expat"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["expat"], state: "latest", manager: "yum"}
+
+  - name: latest with yum and no newer version upgrades nothing
+    source: |
+      package "expat" as pkg:
+          state: "latest"
+          manager: "yum"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "expat"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "upgrade", "--assumeno", "expat"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Loaded plugins: ovl, priorities
+            No packages marked for update
+          stderr: ""
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["expat"], state: "latest", manager: "yum"}
+
+  - name: latest with zypper upgrades by its plan
+    source: |
+      package "bash" as pkg:
+          state: "latest"
+          manager: "zypper"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "bash"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run", "bash"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            <?xml version='1.0'?>
+            <stream>
+            <message type="info">Loading repository data...</message>
+            <message type="info">Reading installed packages...</message>
+            <message type="info">Resolving package dependencies...</message>
+            <install-summary download-size="0" space-usage-diff="0" space-usage-installed="0" space-usage-removed="0" packages-to-change="12" need-restart="0" need-reboot="0">
+            </install-summary>
+            </stream>
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--non-interactive", "update", "bash"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["bash"], state: "latest", manager: "zypper"}
+
+  - name: latest with zypper and no newer version upgrades nothing
+    source: |
+      package "bash" as pkg:
+          state: "latest"
+          manager: "zypper"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "bash"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run", "bash"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            <?xml version='1.0'?>
+            <stream>
+            <message type="info">Loading repository data...</message>
+            <message type="info">Reading installed packages...</message>
+            <message type="info">No update candidate for &apos;bash-4.4-150400.27.6.1.x86_64&apos;. The highest available version is already installed.</message>
+            <message type="info">Resolving package dependencies...</message>
+            <install-summary download-size="0" space-usage-diff="0" space-usage-installed="0" space-usage-removed="0" packages-to-change="0" need-restart="0" need-reboot="0">
+            </install-summary>
+            </stream>
+          stderr: ""
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["bash"], state: "latest", manager: "zypper"}
+
+  - name: latest with apk upgrades by its plan
+    source: |
+      package "apk-tools" as pkg:
+          state: "latest"
+          manager: "apk"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--installed", "apk-tools"]}
+        result: {exitCode: 0, stdout: "apk-tools\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--simulate", "apk-tools"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            (1/3) Upgrading alpine-release (3.22.0-r0 -> 3.22.8-r0)
+            (2/3) Upgrading libapk2 (2.14.9-r2 -> 2.14.15-r0)
+            (3/3) Upgrading apk-tools (2.14.9-r2 -> 2.14.15-r0)
+            OK: 7 MiB in 16 packages
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "apk-tools"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["apk-tools"], state: "latest", manager: "apk"}
+
+  - name: latest with apk and no newer version upgrades nothing
+    source: |
+      package "apk-tools" as pkg:
+          state: "latest"
+          manager: "apk"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "info", "--installed", "apk-tools"]}
+        result: {exitCode: 0, stdout: "apk-tools\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apk", "upgrade", "--simulate", "apk-tools"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "OK: 7 MiB in 16 packages\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["apk-tools"], state: "latest", manager: "apk"}
+
+  - name: latest upgrades without a known plan and cannot tell the change
+    source: |
+      package "curl" as pkg:
+          state: "latest"
+          manager: "apt"
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "curl"]}
+        result: {exitCode: 0, stdout: "installed 7.88.1-10+deb12u5\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--only-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--simulate", "curl"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 0
+          stdout: |
+            Upgrading:
+              curl
+
+            Summary:
+              1 package
+          stderr: ""
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--only-upgrade", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "curl"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: null
+    calls:
+      - operation: package
+        args: {names: ["curl"], state: "latest", manager: "apt"}
+
+  - name: latest fails if the package manager cannot plan
+    source: |
+      package "curl" as pkg:
+          state: "latest"
+          manager: "dnf"
+          policy.allowFail: true
+
+      outputs:
+          changed: pkg.changed
+          code: pkg.error.code if pkg.error != null else null
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "curl"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno", "curl"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 1, stdout: "", stderr: "Error: Failed to download metadata for repo 'baseos'\n"}
+    status: success
+    output: {changed: false, code: "RCL5101"}
+    calls:
+      - operation: package
+        args: {names: ["curl"], state: "latest", manager: "dnf"}
 
   - name: an upgrade that fails
     source: |
-      package "nginx":
+      package "curl-minimal":
           state: "latest"
           manager: "dnf"
     world:
       - machine: local
         operation: exec
-        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "nginx"]}
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "curl-minimal"]}
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["dnf", "upgrade", "--assumeyes", "nginx"]}
-        result: {exitCode: 1, stdout: "", stderr: "Error: Failed to download metadata\n"}
+        args: {cmd: ["dnf", "upgrade", "--assumeno", "curl-minimal"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result:
+          exitCode: 1
+          stdout: |
+            Last metadata expiration check: 0:00:01 ago on Thu Dec 24 00:35:55 2026.
+            Dependencies resolved.
+            ================================================================================
+             Package               Architecture Version                  Repository    Size
+            ================================================================================
+            Upgrading:
+             curl-minimal          x86_64       7.76.1-44.el9_9.1        baseos       127 k
+             libcurl-minimal       x86_64       7.76.1-44.el9_9.1        baseos       227 k
+
+            Transaction Summary
+            ================================================================================
+            Upgrade  2 Packages
+
+            Total download size: 354 k
+          stderr: "Operation aborted.\n"
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeyes", "curl-minimal"]}
+        result: {exitCode: 1, stdout: "", stderr: "Error: Transaction failed\n"}
     status: failed
     error: {code: RCL5101, at: "1:1"}
     calls:
       - operation: package
-        args: {names: ["nginx"], state: "latest", manager: "dnf"}
+        args: {names: ["curl-minimal"], state: "latest", manager: "dnf"}
 
   - name: package on a system without a known tool
     source: |

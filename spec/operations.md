@@ -972,15 +972,15 @@ They work with the tools of Linux, so only the profile `linux` lists them (profi
 
 **Probe, compare, change.** The operation looks at the machine first and changes only what differs. On a machine that already has the wanted state it makes its probes and nothing else.
 
-Performed again on a machine that nothing else has changed, a state operation therefore changes nothing and reports `changed: false`. `service.restart`, `service.reload` and `package` with `state: "latest"` are the exceptions: they act every time.
+Performed again on a machine that nothing else has changed, a state operation therefore changes nothing and reports `changed: false`. `service.restart` and `service.reload` are the exceptions: they act every time.
 
-**changed.** A change that succeeded gives `changed: true`, with two exceptions: the refresh of `package` and of `package.upgrade` does not count, and an upgrade of `package` gives null (section 9.3). `changed` is the aggregate over the calls (language.md, section 16.3), which gives this table.
+**changed.** A change that succeeded gives `changed: true`, with two exceptions: the refresh of `package` and of `package.upgrade` does not count, and an upgrade of `package` without a known plan gives null (section 9.3). `changed` is the aggregate over the calls (language.md, section 16.3), which gives this table.
 
 | The operation | `changed` |
 |---|---|
 | Made no change | `false` |
 | Made at least one change that counts, and no call failed | `true` |
-| Made an upgrade of `package` and no other change that counts, and no call failed | Null |
+| Made an upgrade of `package` without a known plan and no other change that counts, and no call failed | Null |
 | Failed after a change that succeeded | `true` |
 | Failed in a change that started, and no change succeeded before | Null |
 | Failed in another way | `false` |
@@ -997,12 +997,12 @@ Performed again on a machine that nothing else has changed, a state operation th
 
 **Privileges.** The calls run as the user of the session. An operation that changes the system needs a session with the rights for that, for example a `sudo` session.
 
-**In a dry run** ([dry-run.md](dry-run.md)) the operation goes through its module. It makes its probes and leaves out its changes. No probe of these operations depends on a change of the same operation, except the plan of `package.upgrade`, which is as old as the index of the package manager (section 9.8).
+**In a dry run** ([dry-run.md](dry-run.md)) the operation goes through its module. It makes its probes and leaves out its changes. No probe of these operations depends on a change of the same operation, except the plan of `package` and of `package.upgrade`, which is as old as the index of the package manager (sections 9.3 and 9.8).
 
 | Field | Value |
 |---|---|
 | `status` | `"success"`, with one try |
-| `changed` | `true` if a change was left out; null if only an upgrade of `package` was; `false` otherwise |
+| `changed` | `true` if a change was left out; null if only an upgrade of `package` without a known plan was; `false` otherwise |
 | `output` | What a run does: the value that a run publishes after it made the changes that were left out |
 
 The operation is planned if a change was left out, and performed otherwise (dry-run.md, section 4). A probe that fails is a failure of the operation; dry-run.md, section 6, says when it fails the dry run.
@@ -1072,9 +1072,10 @@ The calls, in this order:
 1. `facts`, if `manager` is not given (section 9.2).
 2. One probe for each name, in the order of `names`.
 3. With `refresh: true`, the refresh, if one of the next two steps has a call.
-4. For `"present"` and `"latest"`: the names that are not installed are installed with one call.
-5. For `"latest"`: the names that were installed are upgraded with one call.
-6. For `"absent"`: the names that are installed are removed with one call. `refresh` plays no part.
+4. For `"latest"`: the plan of the upgrade of the names that are installed.
+5. For `"present"` and `"latest"`: the names that are not installed are installed with one call.
+6. For `"latest"`: the names that were installed are upgraded with one call, unless the plan is known and has no change.
+7. For `"absent"`: the names that are installed are removed with one call. `refresh` plays no part.
 
 A probe is an `exec` call with `readOnly: true` that accepts the exit codes 0 and 1.
 
@@ -1093,12 +1094,25 @@ In the format of `dpkg-query`, `\n` stands for two characters, a backslash and t
 | `zypper` | `zypper` `--non-interactive` `refresh` | `zypper` `--non-interactive` `install` *names* | `zypper` `--non-interactive` `update` *names* | `zypper` `--non-interactive` `remove` *names* |
 | `apk` | `apk` `update` | `apk` `add` *names* | `apk` `upgrade` *names* | `apk` `del` *names* |
 
+The plan is an `exec` call with `readOnly: true` and the `env` entry `LC_ALL` with the value `C`.
+
+| Tool | Plan |
+|---|---|
+| `apt` | The upgrade, with `--simulate` before *names* |
+| `dnf`, `yum` | *tool* `upgrade` `--assumeno` *names* |
+| `zypper` | `zypper` `--xmlout` `--non-interactive` `update` `--dry-run` *names* |
+| `apk` | `apk` `upgrade` `--simulate` *names* |
+
+Of the plan the operation reads only how many packages the tool changes, as the last column of the table of plans in section 9.8 says. The plan is known if the tool gives this number. `dnf` and `yum` end their plan with 0 or 1, as in section 9.8, and an error of theirs, which has the code 1 and no table, fails the operation with `RCL5101`.
+
 - Every word of a cell is one element of `cmd`. *names* stands for the names that the call is for, in the order of `names`, each as one element. *tool* is `dnf` or `yum`.
 - With `version`, the name in the installation is *name*`=`*version* for `apt` and `apk`, and *name*`-`*version* for the others. Before it, the installation of `apt` has the option `--allow-downgrades`, and that of `zypper` the option `--oldpackage`, so that a version lower than the installed one is installed too, as in a rollback.
 - Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`: it waits up to 300 seconds for the lock of the package manager, which a timer of the system can hold, and does not fail at once. No call has an option that overrides a held package: such a package stays as it is, and a change that needs another version of it fails.
-- The calls of `apt-get` have the `env` entry `DEBIAN_FRONTEND` with the value `noninteractive`. No other call has an `env`.
+- The calls of `apt-get` that change something have the `env` entry `DEBIAN_FRONTEND` with the value `noninteractive`. No other call than these and the plan has an `env`.
 - With these options `apt-get` keeps a configuration file that exists on the machine when a package brings its own.
-- The refresh call is a change, but it does not count for `changed` (section 9.1). An installation and a removal give `true`. An upgrade gives null: the operation does not ask the package manager whether it has a newer version. So an upgrade alone notifies no handler (language.md, section 27.1). `package.upgrade` upgrades every package and can tell (section 9.8).
+- The refresh call is a change, but it does not count for `changed` (section 9.1). An installation, a removal and an upgrade with a known plan give `true`. Without a known plan the upgrade runs all the same and gives null, so it alone notifies no handler (language.md, section 27.1).
+- An upgrade of the named packages can change packages that they need. The plan counts them, so `changed` is `true` also if only such a package gets another version.
+- In a dry run the plan is made, because it only reads, and `changed` is known. The refresh is left out, so the plan is as old as the index of the package manager.
 
 The operation trusts the exit code of the package manager. It does not probe again after a change.
 
@@ -1106,10 +1120,13 @@ The operation trusts the exit code of the package manager. It does not probe aga
 |---|---|
 | Have the state, with `"present"` or `"absent"` | `success`, `changed: false`, without a change |
 | Some are not installed, with `"present"` or `"latest"` | `success`, `changed: true`. `installed` names them |
-| Are all installed, with `"latest"` | `success`, `changed: null`, after the upgrade |
+| Are all installed, with `"latest"`, and the plan has a change | `success`, `changed: true`, after the upgrade |
+| Are all installed, with `"latest"`, and the plan has no change | `success`, `changed: false`, without an upgrade |
+| Are all installed, with `"latest"`, and the plan is unknown | `success`, `changed: null`, after the upgrade |
 | Some are installed, with `"absent"` | `success`, `changed: true`. `removed` names them |
 | A value is not valid | `RCL4005` |
 | The system has no tool | `RCL5007` |
+| The package manager cannot plan the upgrade | `RCL5101`, `changed: false` |
 | A change ends with another code than 0 | `RCL5101`, `changed: null` |
 
 ## 9.4. service
@@ -1397,7 +1414,6 @@ if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notif
 
 - Repositories and their keys. The standard packages `std/apt` and `std/yum` add them (std.md).
 - A hold of a package, the removal of the configuration files of a package, and a version lower than the installed one with `yum`, which does not install it.
-- Asking the package manager whether it has a newer version, so that `"latest"` could tell whether it changed something.
 - Other package managers and service managers.
 - Masked units, units of a user, and unit files. The standard package `std/systemd` keeps unit files and reloads the service manager.
 - A password of a user, the removal of its home directory, and a change of the group ID of a group.
