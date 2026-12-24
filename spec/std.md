@@ -265,3 +265,56 @@ So with `"present"` a file that does not exist is created with the one line, a l
 | Has two lines with the key, with `"present"` | `RCL5006` |
 | The user does not exist | `RCL5006` |
 | A value is not valid | `RCL4005` |
+
+---
+
+# 5. std/cron
+
+The package `std/cron` keeps jobs in the tables of cron.
+
+## 5.1. cron.job
+
+`cron.job` keeps one job in the table of a user. The other lines of the table stay.
+
+```rcl
+import "std/cron" as cron
+
+cron.job "backup":
+    schedule: "0 3 * * *"
+    command: "/opt/app/backup"
+    user: "app"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the job |
+| `schedule` | `string?` | `RCL4005` with `"present"` | When the job runs: five fields, or a word such as `@daily` |
+| `command` | `string?` | `RCL4005` with `"present"` | The command of the entry |
+| `user` | `string?` | The user of the session | The user whose table has the job. With `user`, `crontab` works only for root |
+| `state` | `string` | `"present"` | `"present"`: the table has the job. `"absent"`: it has no such job |
+| `marker` | `string` | `"# Runcil: "` | The start of the comment line above the entry |
+
+A job is two lines of the table: the comment line, which is `marker` and then `name`, and the entry, which is `schedule`, a space and `command`. The operation finds the job by the comment line, and the line after it is the entry, whatever it holds. With `marker: "#Ansible: "` it finds the jobs that the module `cron` of Ansible has made.
+
+`command` is written as it is. cron ends a command at the first `%` that has no `\` before it, and gives the rest to the command as its input.
+
+The operation fails with `RCL4005` if:
+
+- `state` is neither `"present"` nor `"absent"`.
+- `name` is empty, `name` or `marker` holds a line feed, or `marker` does not start with `#`.
+- With `"present"`, `schedule` is neither a word of `@` and lowercase letters nor five fields with spaces between them, where a field has letters, digits, `*`, `/`, `,`, `~` and `-`; or `command` is empty or holds a line feed. `crontab` tests the values of the fields.
+
+The calls of `host`, in this order. `crontab` stands for `crontab -u <user>` if `user` is given:
+
+1. `probe` of `crontab -l`. The code 0 gives the table, and 1 says that the user has none. Another code fails the operation with `RCL5006`, and so does a table with two jobs of the name.
+2. If the table with the job, or without it for `"absent"`, differs from the old one: `exec` of `crontab -` with the new table as its input. A new job goes after the last line.
+
+| The table | Result |
+|---|---|
+| Has the job with the entry; or has no such job, with `"absent"` | `success`, `changed: false`, and one call of `crontab` |
+| Has no such job, or has it with another entry; or has it, with `"absent"` | `success`, `changed: true` |
+| Has two jobs with the name | `RCL5006` |
+| `crontab` refuses the new table | `RCL5101`; the old table stays |
+| A value is not valid | `RCL4005` |
+
+A dry run reads the table and leaves the second call out ([dry-run.md](dry-run.md), section 2).

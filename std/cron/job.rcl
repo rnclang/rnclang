@@ -1,0 +1,75 @@
+## Keeps one job in the table of a user (std.md, section 5.1).
+
+## The name of the job. It stands in the comment line above the entry.
+primary param name: string
+
+## When the job runs: five fields, or a word such as @daily. The state
+## "present" needs it.
+param schedule: string? = null
+
+## The command of the entry, on one line. The state "present" needs it.
+param command: string? = null
+
+## The user whose table has the job. Without it, the user of the session.
+param user: string? = null
+
+## "present": the table has the job. "absent": it has no such job.
+param state: string = "present"
+
+## The start of the comment line above the entry.
+param marker: string = "# Runcil: "
+
+values:
+    title: marker + name
+    entry: "$(schedule ?? "") $(command ?? "")"
+
+fail "cron.job: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "cron.job: the name and the marker are one line, and the marker starts with #":
+    code: "RCL4005"
+    when: name == "" or contains(title, "\n") or not startsWith(marker, "#")
+
+fail "cron.job: the schedule is neither five fields nor a word such as @daily":
+    code: "RCL4005"
+    when: state == "present" and not regex.matches(schedule ?? "", '^(@[a-z_]+|[0-9A-Za-z*/,~-]+([ \t]+[0-9A-Za-z*/,~-]+){4})$')
+
+fail "cron.job: the command is not one line":
+    code: "RCL4005"
+    when: state == "present" and (trim(command ?? "") == "" or contains(command ?? "", "\n"))
+
+values:
+    # Only root can name a user, so the option is there only for one.
+    crontab: ["crontab", "-u", user] if user != null else ["crontab"]
+
+probe concat(crontab, ["-l"]) as current
+
+# 1 is the code for a user without a table.
+fail "cron.job: crontab -l ended with the code $(current.exitCode ?? -1)":
+    code: "RCL5006"
+    when: (current.exitCode ?? -1) not in [0, 1]
+
+values:
+    text: current.stdout ?? "" if current.exitCode == 0 else ""
+    parts: split(text, "\n")
+    old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
+    found: collect
+        each: i, l in old
+        when: l == title
+        item: i
+
+fail "cron.job: the table has $(len(found)) jobs with the comment line $title":
+    code: "RCL5006"
+    when: len(found) > 1
+
+values:
+    at: found[0] if len(found) == 1 else len(old)
+    lines: [title, entry] if state == "present" else []
+    next: concat(take(old, at), lines, drop(old, at + 2))
+
+exec concat(crontab, ["-"]):
+    when: next != old
+    stdin: join([l + "\n" for l in next], "")
+    policy:
+        changedWhen: true
