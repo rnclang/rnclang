@@ -348,4 +348,5 @@ Ansible is a way into Runcil, not a second language of it. [ansible.md](ansible.
 - Runcil runs no Python and no part of Ansible, on no machine. This is the owner's decision.
 - The most common scenarios of Ansible have operations of Runcil itself. [ansible.md](ansible.md), section 2, lists this basic subset. It was chosen by how common a task is, not to be complete.
 - `runcil convert` reads playbooks and roles of that subset and writes `.rcl` files. What is outside the subset is reported with its place, and never run. It comes after the MVP.
+- Later a scenario can import a role as it is, and `runcil run` can take a playbook. The compiler translates them with the converter at build time, so the program is the same as after `runcil convert`. [ansible-direct.md](ansible-direct.md) has the design.
 - What the core does not cover is a package: Runcil modules today, and an LLVM extension later.
