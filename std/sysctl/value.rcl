@@ -88,7 +88,7 @@ exec ["sysctl", "-w", "$name=$(value ?? "")"] as written:
 # refuses a value.
 fail "sysctl.value: the kernel does not take the value: $(trim(written.stderr ?? ""))":
     code: "RCL5006"
-    when: regex.matches(written.stderr ?? "", '(?m)^sysctl: (error )?(setting key|permission denied|cannot)')
+    when: regex.matches(written.stderr ?? "", '(?m)^sysctl: ((error )?(setting key|permission denied|cannot)|\S+ is deprecated)')
 
 file path:
     when: exists or state == "present"

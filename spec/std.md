@@ -18,6 +18,7 @@ These rules hold for every operation of this document:
 - The checker binds the arguments by the parameters of the module. The operation tests their values when it runs, before its first call of `host`, and fails with the code that its section names. Such a failure has the position of the invocation.
 - The operations write files with `file` ([operations.md](operations.md), section 4.2), which writes only what differs. `changed` is the aggregate over the operations inside ([language.md](language.md), section 16.3). A dry run compares and writes nothing, and reports the diffs ([dry-run.md](dry-run.md), section 9.1).
 - A call of `host` that fails fails the operation with its code. A directory of a path that does not exist is `RCL5201`.
+- An operation that changes a part of a file or of a table reads all of it and writes all of it. Two of them must not work on one file at the same time, as in a group with `concurrency` above 1 or in two runs: the later one can undo the change of the other.
 - An operation has no output.
 
 ---
@@ -320,8 +321,6 @@ The calls of `host`, in this order. `crontab` stands for `crontab -u <user>` if 
 | `crontab` ends with the code 0 and cannot write the table | `RCL5006` |
 | A value is not valid | `RCL4005` |
 
-The operation writes the whole table that it has read. Two of them must not work on the table of one user at the same time, as in a group with `concurrency` above 1: the later one can remove the job of the other.
-
 A dry run reads the table and leaves the second call out ([dry-run.md](dry-run.md), section 2).
 
 ---
@@ -549,7 +548,7 @@ The calls of `host`, in this order:
 
 1. With `"present"` and `apply`: `probe` of `sysctl -n <name>`, with the `env` entry `LC_ALL` with the value `C`. A code other than 0 fails the operation with `RCL5006`: the kernel has no such parameter, or the user may not read it.
 2. `fs.stat` of `path`, and `fs.read` if it exists.
-3. If the running kernel has another value: `exec` of `sysctl -w <name>=<value>`, with the same `env` entry. If the kernel refuses the value, the file stays as it was. `sysctl` of many systems, such as Debian 11 and Rocky Linux 9, ends with the code 0 then. So the operation fails with `RCL5006` if the standard error says that the key cannot be set.
+3. If the running kernel has another value: `exec` of `sysctl -w <name>=<value>`, with the same `env` entry. If the kernel refuses the value, the file stays as it was. `sysctl` of many systems, such as Debian 11 and Rocky Linux 9, ends with the code 0 then. So the operation fails with `RCL5006` if the standard error says that the key cannot be set, or that it is deprecated and was not set.
 4. `file` of `path` with the new content. There is no such call if the file does not exist and `state` is `"absent"`.
 
 | The machine | Result |

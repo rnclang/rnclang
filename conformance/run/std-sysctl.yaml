@@ -394,6 +394,33 @@ cases:
       - operation: sysctl.value
         args: {name: "net.ipv4.ip_forward", value: "1"}
 
+  - name: sysctl.value sees that sysctl leaves out a deprecated parameter
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.neigh.default.retrans_time" as done:
+          value: "200"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.neigh.default.retrans_time"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "100\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-w", "net.ipv4.neigh.default.retrans_time=200"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: "sysctl: net.ipv4.neigh.default.retrans_time is deprecated, value not set\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.neigh.default.retrans_time", value: "200"}
+
   - name: sysctl.value fails if the file cannot be written
     source: |
       import "std/sysctl" as sysctl
