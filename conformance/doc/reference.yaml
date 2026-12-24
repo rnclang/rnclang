@@ -172,6 +172,57 @@ cases:
           output: {type: string}
       templates: []
 
+  - name: the operations that a file declares
+    files:
+      tools.rcl: |
+        ## Tools for archives.
+
+        ## Unpacks an archive.
+        operation unpack:
+            ## The path of the archive.
+            primary param archive: string
+            param folder: string = "/opt/app"
+
+            exec ["tar", "-xzf", archive, "-C", folder]
+
+            output: folder
+
+        operation announce:
+            message "done"
+    paths: [tools.rcl]
+    showDefaults: true
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-tools_2Ercl
+          path: tools.rcl
+          doc: Tools for archives.
+          params: []
+          imports: []
+          operations:
+            - id: d-tools_2Ercl--operation--unpack
+              name: unpack
+              doc: Unpacks an archive.
+              params:
+                - id: d-tools_2Ercl--operation--unpack--param--archive
+                  name: archive
+                  type: string
+                  required: true
+                  positional: true
+                  doc: The path of the archive.
+                - id: d-tools_2Ercl--operation--unpack--param--folder
+                  name: folder
+                  type: string
+                  required: false
+                  positional: false
+                  defaultSource: '"/opt/app"'
+              output: {type: string}
+            - id: d-tools_2Ercl--operation--announce
+              name: announce
+              params: []
+      templates: []
+
   - name: similar paths stay distinct and a library has no usage
     files:
       a_b.rcl: |

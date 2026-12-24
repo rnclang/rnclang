@@ -184,7 +184,8 @@ RCL2008:
   name: DependencyCycle
   title: >-
     Declarations depend on each other in a cycle: values, defaults of
-    parameters, record types, templates, handlers or modules
+    parameters, record types, templates, handlers, operations of a file
+    or modules
   at: >-
     the name of the first declaration in the source that is part of the
     cycle; for a cycle of files, the path of every reference that is part of
@@ -197,9 +198,10 @@ RCL2009:
     scope or in the same concurrent batch, it is "result" outside a
     post-execution expression, it is a value, a result, a secret or a
     session in the default of a parameter, it is a name of the module inside
-    a template or its test, it is a value or a section of a template in the
-    default of a parameter of that template, it is the alias of a module
-    where a value is needed, or it is the type "Output" inside its own module
+    a template, its test or an operation that the file declares, it is a
+    value or a section of a template in the default of a parameter of that
+    template, it is the alias of a module or a declared operation where a
+    value is needed, or it is the type "Output" inside its own module
   at: the name
 
 RCL2010:

@@ -1292,5 +1292,47 @@
   "tags.yaml:a second list of tags before a match step": {
     "stage": "postparse",
     "check": "directive_payloads"
+  },
+  "operations.yaml:an operation without a name": {
+    "stage": "grammar"
+  },
+  "operations.yaml:an operation without a block": {
+    "stage": "grammar"
+  },
+  "operations.yaml:a line after the colon": {
+    "stage": "grammar"
+  },
+  "operations.yaml:a type inside an operation": {
+    "stage": "grammar"
+  },
+  "operations.yaml:an operation inside an operation": {
+    "stage": "grammar"
+  },
+  "operations.yaml:a template inside an operation": {
+    "stage": "grammar"
+  },
+  "operations.yaml:a parameter after a step": {
+    "stage": "grammar"
+  },
+  "operations.yaml:an operation after a step of the file": {
+    "stage": "grammar"
+  },
+  "operations.yaml:an operation in a group": {
+    "stage": "grammar"
+  },
+  "operations.yaml:tags before an operation": {
+    "stage": "grammar"
+  },
+  "operations.yaml:an operation without a step and an output": {
+    "stage": "postparse",
+    "deferred": "Attachment and required-content check is not modeled yet."
+  },
+  "operations.yaml:two primary parameters in one operation": {
+    "stage": "postparse",
+    "deferred": "Owner-specific duplicate and normalization check is not modeled yet."
+  },
+  "operations.yaml:a reserved name": {
+    "stage": "postparse",
+    "deferred": "Reserved-name validation is not modeled yet."
   }
 }

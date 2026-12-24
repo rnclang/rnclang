@@ -1,0 +1,159 @@
+# Operations that a file declares (language.md, section 13.17).
+cases:
+  - name: an operation with parameters, a value, steps and an output
+    source: |
+      ## Unpacks an archive.
+      operation unpack:
+          ## The archive.
+          primary param archive: string
+          param folder: string = "/opt/app"
+
+          values:
+              marker: "$folder/bin"
+
+          directory folder
+          exec ["tar", "-xzf", archive, "-C", folder]:
+              creates: marker
+
+          output: marker
+
+      unpack "app.tar.gz"
+  - name: an operation with a params block, a secret, sessions, defaults and a handler
+    source: |
+      operation install:
+          params:
+              primary name: string
+              utf8 key: bytes
+
+          secret token: string
+          session web: ssh
+          sessions:
+              root: sudo via: web
+
+          defaults for exec:
+              policy.timeout: 1m
+
+          handler reload:
+              root.exec "systemctl reload app"
+
+          web.exec ["install", name]:
+              notify: reload
+  - name: an operation with an output only
+    source: |
+      operation address:
+          param host: string
+
+          outputs:
+              url: "https://$host"
+  - name: directives before an operation and inside it
+    source: |
+      @build(os): "linux"
+      @nolint(hides-prelude-name): "The file replaces the operation."
+      operation package:
+          @build(os): "linux"
+          param root: string = "/"
+
+          @tags(install)
+          @nolint(unconditional-process): "The program knows if it is installed."
+          exec ["install-app", root]
+  - name: operation is an ordinary name outside the start of a statement
+    source: |
+      param operation: string = "a"
+
+      values:
+          names: {operation: operation}
+
+      message operation
+  - name: an operation without a name
+    source: |
+      operation:
+          message "a"
+    error: {code: RCL1101, at: "1:10"}
+  - name: an operation without a block
+    source: |
+      operation unpack
+    error: {code: RCL1101, at: "1:17"}
+  - name: a line after the colon
+    source: |
+      operation unpack: message "a"
+    error: {code: RCL1101, at: "1:19"}
+  - name: an operation without a step and an output
+    source: |
+      operation unpack:
+          param archive: string
+    error: {code: RCL1202, at: "1:11"}
+  - name: a reserved name
+    source: |
+      operation use:
+          message "a"
+    error: {code: RCL1205, at: "1:11"}
+  - name: two primary parameters in one operation
+    source: |
+      operation copy:
+          primary param source: string
+          primary param target: string
+
+          message "$source $target"
+    error: {code: RCL1201, at: "3:5"}
+  - name: one primary parameter in the file and one in an operation
+    source: |
+      primary param release: string
+
+      operation unpack:
+          primary param archive: string
+
+          message archive
+
+      unpack release
+  - name: a type inside an operation
+    source: |
+      operation unpack:
+          type Archive:
+              path: string
+
+          message "a"
+    error: {code: RCL1101, at: "2:5"}
+  - name: an operation inside an operation
+    source: |
+      operation unpack:
+          operation check:
+              message "a"
+
+          message "b"
+    error: {code: RCL1101, at: "2:5"}
+  - name: a template inside an operation
+    source: |
+      operation unpack:
+          template line:
+              text: "a"
+
+          message "b"
+    error: {code: RCL1101, at: "2:5"}
+  - name: a parameter after a step
+    source: |
+      operation unpack:
+          message "a"
+          param archive: string
+    error: {code: RCL1101, at: "3:5"}
+  - name: an operation after a step of the file
+    source: |
+      message "a"
+
+      operation unpack:
+          message "b"
+    error: {code: RCL1101, at: "3:1"}
+  - name: an operation in a group
+    source: |
+      group "Install":
+          operation unpack:
+              message "a"
+
+          steps:
+              message "b"
+    error: {code: RCL1101, at: "2:5"}
+  - name: tags before an operation
+    source: |
+      @tags(install)
+      operation unpack:
+          message "a"
+    error: {code: RCL1101, at: "2:1"}
