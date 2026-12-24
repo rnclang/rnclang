@@ -1,0 +1,567 @@
+# The standard package std/sysctl (std.md, section 8). world answers the calls
+# of host that its module makes.
+cases:
+  # 8.1. sysctl.value
+  - name: sysctl.value sets the kernel and makes the file
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.ip_forward"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-w", "net.ipv4.ip_forward=1"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "net.ipv4.ip_forward = 1\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "net.ipv4.ip_forward = 1\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "1"}
+
+  - name: sysctl.value with the value in both places changes nothing
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.ip_forward"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "1\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 32, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "# routing\nnet.ipv4.ip_forward=1\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "# routing\nnet.ipv4.ip_forward=1\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "1"}
+
+  - name: sysctl.value takes tabs and spaces between the parts of a value as equal
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.tcp_rmem" as done:
+          value: "4096 87380 6291456"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.tcp_rmem"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "4096\t87380\t6291456\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 41, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "net.ipv4.tcp_rmem = 4096   87380\t6291456\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "net.ipv4.tcp_rmem = 4096   87380\t6291456\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.tcp_rmem", value: "4096 87380 6291456"}
+
+  - name: sysctl.value replaces the last line of the parameter, because it counts
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "vm.swappiness" as done:
+          value: "10"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "vm.swappiness"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "10\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 99, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "vm.swappiness = 60\nnet.ipv4.ip_forward = 1\nvm.swappiness = 30\n# vm.swappiness = 5\nkernel.panic = 10"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "vm.swappiness = 60\nnet.ipv4.ip_forward = 1\nvm.swappiness = 10\n# vm.swappiness = 5\nkernel.panic = 10\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: sysctl.value
+        args: {name: "vm.swappiness", value: "10"}
+
+  - name: sysctl.value sets a kernel that has another value than the file
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.ip_forward"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 24, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "net.ipv4.ip_forward = 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-w", "net.ipv4.ip_forward=1"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "net.ipv4.ip_forward = 1\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "net.ipv4.ip_forward = 1\n"}
+        result: {changed: false}
+    status: success
+    output: true
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "1"}
+
+  - name: sysctl.value finds a line with another form of the name and with a - before it
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.conf.eth0/100.forwarding" as done:
+          value: "1"
+          path: "/etc/sysctl.conf"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.conf.eth0/100.forwarding"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "1\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.conf"}
+        result: {output: {name: "sysctl.conf", path: "/etc/sysctl.conf", kind: "file", size: 39, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.conf"}
+        result: {output: "-net/ipv4/conf/eth0.100/forwarding = 1\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.conf", content: "-net/ipv4/conf/eth0.100/forwarding = 1\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.conf.eth0/100.forwarding", value: "1", path: "/etc/sysctl.conf"}
+
+  - name: sysctl.value takes a pattern and a longer name as other parameters
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.conf.all.rp_filter" as done:
+          value: "2"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.conf.all.rp_filter"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "2\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "net.ipv4.conf.*.rp_filter = 1\nnet.ipv4.conf.all.rp_filter_x = 1\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "net.ipv4.conf.*.rp_filter = 1\nnet.ipv4.conf.all.rp_filter_x = 1\nnet.ipv4.conf.all.rp_filter = 2\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.conf.all.rp_filter", value: "2"}
+
+  - name: sysctl.value without apply only writes the file
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "1"
+          apply: false
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "net.ipv4.ip_forward = 1\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "1", apply: false}
+
+  - name: sysctl.value with the state absent removes every line and leaves the kernel
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 64, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "net.ipv4.ip_forward = 0\nkernel.panic = 10\nnet/ipv4/ip_forward=1\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/sysctl.d/99-runcil.conf", content: "kernel.panic = 10\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", state: "absent"}
+
+  - name: sysctl.value with the state absent and without a file has nothing to do
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: null}
+    status: success
+    output: false
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", state: "absent"}
+
+  - name: sysctl.value fails for a parameter that the kernel does not have
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.none" as done:
+          value: "1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.none"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "sysctl: cannot stat /proc/sys/net/none: No such file or directory\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.none", value: "1"}
+
+  - name: sysctl.value leaves the file as it was if the kernel refuses the value
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "x"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.ip_forward"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-w", "net.ipv4.ip_forward=x"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "sysctl: setting key \"net.ipv4.ip_forward\": Invalid argument\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "x"}
+
+  - name: sysctl.value sees a value that the kernel refuses also if sysctl ends with the code 0
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "x"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.ip_forward"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-w", "net.ipv4.ip_forward=x"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: "sysctl: setting key \"net.ipv4.ip_forward\": Invalid argument\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "x"}
+
+  - name: sysctl.value sees that the kernel takes no value in a container
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.ip_forward"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-w", "net.ipv4.ip_forward=1"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "", stderr: "sysctl: setting key \"net.ipv4.ip_forward\", ignoring: Read-only file system\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "1"}
+
+  - name: sysctl.value fails if the file cannot be written
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "kernel.panic" as done:
+          value: "10"
+          path: "/etc/none/a.conf"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "kernel.panic"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "10\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/none/a.conf"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/none/a.conf", content: "kernel.panic = 10\n"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "kernel.panic", value: "10", path: "/etc/none/a.conf"}
+
+  - name: sysctl.value in a dry run reads the kernel and the file and writes nothing
+    dryRun: true
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.ip_forward" as done:
+          value: "1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sysctl", "-n", "net.ipv4.ip_forward"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 22, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "net.ipv4.ip_forward=0\n"}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: {name: "99-runcil.conf", path: "/etc/sysctl.d/99-runcil.conf", kind: "file", size: 22, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/sysctl.d/99-runcil.conf"}
+        result: {output: "net.ipv4.ip_forward=0\n"}
+    status: success
+    output: true
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.ip_forward", value: "1"}
+        state: planned
+        changed: true
+        diffs: [{path: "/etc/sysctl.d/99-runcil.conf", before: "net.ipv4.ip_forward=0\n", after: "net.ipv4.ip_forward = 1\n"}]
+
+  - name: sysctl.value needs a value
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "kernel.panic" as done
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "kernel.panic"}
+
+  - name: sysctl.value refuses an empty value
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "kernel.panic" as done:
+          value: ""
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "kernel.panic", value: ""}
+
+  - name: sysctl.value refuses a value of two lines
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "kernel.panic" as done:
+          value: "1\nkernel.sysrq = 1"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "kernel.panic", value: "1\nkernel.sysrq = 1"}
+
+  - name: sysctl.value refuses a pattern as the name
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "net.ipv4.conf.*.rp_filter" as done:
+          value: "1"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "net.ipv4.conf.*.rp_filter", value: "1"}
+
+  - name: sysctl.value refuses a name that starts with -
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "-w" as done:
+          value: "1"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "-w", value: "1"}
+
+  - name: sysctl.value refuses a name with =
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "kernel.panic=1" as done:
+          value: "1"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "kernel.panic=1", value: "1"}
+
+  - name: sysctl.value refuses another state
+    source: |
+      import "std/sysctl" as sysctl
+
+      sysctl.value "kernel.panic" as done:
+          value: "1"
+          state: "file"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: sysctl.value
+        args: {name: "kernel.panic", value: "1", state: "file"}

@@ -1,0 +1,95 @@
+## Keeps one parameter of the Linux kernel (std.md, section 8.1).
+
+## The name, such as net.ipv4.ip_forward.
+primary param name: string
+
+## The value, on one line. The state "present" needs it.
+param value: string? = null
+
+## "present": the file has the parameter with this value, and so has the
+## running kernel. "absent": the file does not have the parameter.
+param state: string = "present"
+
+## false: the running kernel is left alone.
+param apply: bool = true
+
+## The file that sets the parameter when the machine starts.
+param path: string = "/etc/sysctl.d/99-runcil.conf"
+
+fail "sysctl.value: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "sysctl.value: $name is not the name of one parameter":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[^\s=*?\[#;./-][^\s=*?\[]*$')
+
+fail "sysctl.value: the value is not one line with text and without spaces around it":
+    code: "RCL4005"
+    when: state == "present" and not regex.matches(value ?? "", '^\S([^\r\n]*\S)?$')
+
+values:
+    apart: '^[^./]*\.'
+    # The path below /proc/sys. In a name whose first separator is a dot, the
+    # dots are slashes and the slashes are dots.
+    key: join([replace(p, ".", "/") for p in split(name, "/")], ".") if regex.matches(name, apart) else name
+    wanted: regex.replace(value ?? "", '\s+', " ")
+
+probe ["sysctl", "-n", name] as running:
+    when: state == "present" and apply
+    env.LC_ALL: "C"
+
+fail "sysctl.value: the kernel does not give $name: $(trim(running.stderr ?? ""))":
+    code: "RCL5006"
+    when: (running.exitCode ?? 0) != 0
+
+fs.stat path as found
+
+values:
+    exists: found.output has value
+
+fs.read path as current:
+    when: exists
+
+values:
+    text: current.output ?? ""
+    parts: split(text, "\n")
+    old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
+    # The name in each line, or an empty text for a line that sets nothing. A
+    # - before the name lets sysctl ignore an error.
+    names: collect
+        each: l in old
+        item: regex.replace(l, '^\s*-?|\s*=.*$', "") if regex.matches(l, '^\s*[^\s#;=][^=]*=') else ""
+    keys: collect
+        each: n in names
+        item: join([replace(p, ".", "/") for p in split(n, "/")], ".") if regex.matches(n, apart) else n
+    hits: collect
+        each: i, k in keys
+        when: k == key
+        item: i
+    # The last line counts, so the ones before it can stay.
+    at: hits[len(hits) - 1] if len(hits) > 0 else len(old)
+    now: join([trim(regex.replace(l, '^[^=]*=|\s+', " ")) for l in take(drop(old, at), 1)], "")
+    line: "$name = $(value ?? "")"
+    kept: collect
+        each: i, l in old
+        when: i not in hits
+        item: l
+    set: old if len(hits) > 0 and now == wanted else concat(take(old, at), [line], drop(old, at + 1))
+    next: kept if state == "absent" else set
+
+exec ["sysctl", "-w", "$name=$(value ?? "")"] as written:
+    when: state == "present" and apply and regex.replace(trim(running.stdout ?? ""), '\s+', " ") != wanted
+    env.LC_ALL: "C"
+    policy:
+        changedWhen: true
+
+# sysctl of Debian 11 and of Rocky Linux 9 ends with the code 0 if the kernel
+# refuses a value.
+fail "sysctl.value: the kernel does not take the value: $(trim(written.stderr ?? ""))":
+    code: "RCL5006"
+    when: regex.matches(written.stderr ?? "", '(?m)^sysctl: (error )?(setting key|permission denied|cannot)')
+
+file path:
+    when: exists or state == "present"
+    content: text if next == old else join([l + "\n" for l in next], "")
