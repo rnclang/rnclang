@@ -446,7 +446,8 @@ def check_run(case, codes):
         if failure is not None and (not isinstance(failure, dict) or failure.get("code") not in codes):
             errors.append(f"world entry {number}: the failure has no code of spec/diagnostics.yaml")
         if "state" in entry:
-            if entry["operation"] != "exec.resume" or entry["state"] not in STATES:
+            state = entry["state"]
+            if entry["operation"] != "exec.resume" or not isinstance(state, str) or state not in STATES:
                 errors.append(f"world entry {number}: state is one of {sorted(STATES)}, for exec.resume only")
             for key in sorted(entry.keys() & {"result", "failure", "duration"}):
                 errors.append(f"world entry {number}: {key} does not stand next to state")

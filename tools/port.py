@@ -2301,7 +2301,7 @@ A group and a module invocation have a timeout only if they have the policy `tim
 
 The deadline of an execution is the moment when its guard was found true, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
 
-One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move. A process that its machine keeps goes on during the wait, and so does its timeout ([sessions.md](sessions.md), section 5.4). If it turns out that it did not start, the wait is not covered.
+One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move. A process that its machine keeps goes on during the wait, and so does its timeout. When this timeout passes, the wait for the machine still goes on, because only the machine knows whether the process has ended ([sessions.md](sessions.md), section 5.4). If the machine says that the process did not start, the deadline moves by the time of the wait, as for every other operation.
 
 """
 
@@ -2414,9 +2414,14 @@ def edit_execution(text, read):
                    "position of the head of the group or of the invocation.")
     text = replace(text, "Its outcome is `unknown` if a try was running, and the outcome of the last try otherwise.",
                    "Its outcome is `unknown` if a try was running, and the outcome of the last try "
-                   "otherwise. If the try that was running was still opening its session, it had certainly "
-                   "not sent its operation, and the outcome is `notStarted` ([sessions.md](sessions.md), "
+                   "otherwise. If the try that was running had not sent its operation yet, because it was "
+                   "still opening its session, the outcome is `notStarted` ([sessions.md](sessions.md), "
                    "section 6.4).")
+    text = replace(text, "- A try that is running is ended (operations.md, section 3.5). A wait is cut short.\n",
+                   "- A try that is running is ended (operations.md, section 3.5). A wait is cut short. The "
+                   "wait for the machine of a kept process is cut short by the deadline of a group or of a "
+                   "module around it, and not by that of the operation ([sessions.md](sessions.md), "
+                   "section 5.4).\n")
     text = replace(text, "An operation has the earliest deadline of its own policy and of the invocations "
                    "around it.",
                    "An operation has the earliest of its own deadline and the deadlines of the groups "
@@ -2437,8 +2442,8 @@ def edit_execution(text, read):
     # 8. Cancellation: handlers, the deadline of a group, and a session that
     # opens (rnclang/rnclang#269, point 6).
     text = replace(text, "A wait between two tries ends with the same failure.\n",
-                   "A wait between two tries ends with the same failure. An operation that was still "
-                   "opening its session was certainly not sent: its outcome is `notStarted`, as for a "
+                   "A wait between two tries ends with the same failure. An operation that was not sent "
+                   "yet, because its session was still opening, has the outcome `notStarted`, as for a "
                    "deadline (section 3.5).\n")
     text = replace(text, "- The run ends with the status `failed` and the error `GDX5004`.\n",
                    "- The run ends with the status `failed` and the error `GDX5004`, unless a failure "
@@ -4349,7 +4354,7 @@ On macOS, the processes of a group do not get a signal at the same moment. This 
 SESSION_TOOLS = """\
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); `cat`, `mkdir`, `rm`, `sleep`, `tail`, `tee` and `wc`, and on macOS `ps` and `sysctl`, to keep a process whose connection is lost (section 5.4); and `uname` to name its system when the session opens (section 4.2) |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); `cat`, `dd`, `mkdir`, `rm`, `sleep`, `tee` and `wc`, and on macOS `ps` and `sysctl`, to keep a process whose connection is lost (section 5.4); and `uname` to name its system when the session opens (section 4.2) |
 | `sudo` | The program `sudo`; `sh`; and the same tools as `ssh`, without `uname` |
 
 A machine can lack `setsid`. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1). It can also lack the tools that keep a process: the process then ends as section 6.2 says when its connection is lost.
@@ -4380,12 +4385,14 @@ After a loss the engine waits for the machine (section 6.3) and asks for the dir
 
 | The machine has | What happens |
 |---|---|
-| No directory, and its system did not start again since the call | The program did not start and cannot start any more. The operation fails with `GDX5304` and the outcome `notStarted`, and gets a further try ([execution.md](execution.md), section 3.2) |
+| No directory. Its system did not start again since the call, and the call was sent less than `reconnectTimeout` plus one minute ago | The program did not start and cannot start any more. The operation fails with `GDX5304` and the outcome `notStarted`, and gets a further try ([execution.md](execution.md), section 3.2) |
 | The process, which runs | The engine reads on from the byte after the last one that it has. What came in the meantime follows at once |
 | The exit code | The engine reads the rest of the output, and the operation has the result of the process |
-| Neither the process nor an exit code | Something ended the process, or the system started again. `GDX5304` with the outcome `unknown` |
+| No directory, and the row above does not hold, or the engine heard that the program started | The program can have run, and its result is gone. `GDX5304` with the outcome `unknown` |
+| A directory with neither the process nor an exit code | Something ended the process, or the system started again. `GDX5304` with the outcome `unknown` |
 | An output that is not complete, because a disk was full | `GDX5304` with the outcome `unknown`. The process itself does not see this |
 
+- A missing directory proves only for a while that nothing started, because the machine removes the directory of a process that nobody asks for (below). The engine measures the time since the call with a clock that also goes on while its computer sleeps. Otherwise a laptop that slept for an hour would run a command again that had ended long ago.
 - All of this is one try. `attempts` counts it once, and there is no limit for the number of losses that the engine bridges.
 - The process does not stop while the machine is away, so the timeout of the operation goes on too. (One that prints a lot can wait until the machine notices the loss or the engine is back.) If the timeout passes meanwhile, the engine still waits for the machine: a process that ended counts with its result, and one that still runs is ended then, with `GDX5003`.
 - A deadline of a group or a module around the operation, and a cancellation, end the wait. The operation fails with `GDX5003` or `GDX5004` and the outcome `unknown`.

@@ -335,7 +335,7 @@ The operations on files follow operations.md, section 4, with these additions:
 
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); `cat`, `mkdir`, `rm`, `sleep`, `tail`, `tee` and `wc`, and on macOS `ps` and `sysctl`, to keep a process whose connection is lost (section 5.4); and `uname` to name its system when the session opens (section 4.2) |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); `cat`, `dd`, `mkdir`, `rm`, `sleep`, `tee` and `wc`, and on macOS `ps` and `sysctl`, to keep a process whose connection is lost (section 5.4); and `uname` to name its system when the session opens (section 4.2) |
 | `sudo` | The program `sudo`; `sh`; and the same tools as `ssh`, without `uname` |
 
 A machine can lack `setsid`. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1). It can also lack the tools that keep a process: the process then ends as section 6.2 says when its connection is lost.
@@ -373,12 +373,14 @@ After a loss the engine waits for the machine (section 6.3) and asks for the dir
 
 | The machine has | What happens |
 |---|---|
-| No directory, and its system did not start again since the call | The program did not start and cannot start any more. The operation fails with `RCL5304` and the outcome `notStarted`, and gets a further try ([execution.md](execution.md), section 3.2) |
+| No directory. Its system did not start again since the call, and the call was sent less than `reconnectTimeout` plus one minute ago | The program did not start and cannot start any more. The operation fails with `RCL5304` and the outcome `notStarted`, and gets a further try ([execution.md](execution.md), section 3.2) |
 | The process, which runs | The engine reads on from the byte after the last one that it has. What came in the meantime follows at once |
 | The exit code | The engine reads the rest of the output, and the operation has the result of the process |
-| Neither the process nor an exit code | Something ended the process, or the system started again. `RCL5304` with the outcome `unknown` |
+| No directory, and the row above does not hold, or the engine heard that the program started | The program can have run, and its result is gone. `RCL5304` with the outcome `unknown` |
+| A directory with neither the process nor an exit code | Something ended the process, or the system started again. `RCL5304` with the outcome `unknown` |
 | An output that is not complete, because a disk was full | `RCL5304` with the outcome `unknown`. The process itself does not see this |
 
+- A missing directory proves only for a while that nothing started, because the machine removes the directory of a process that nobody asks for (below). The engine measures the time since the call with a clock that also goes on while its computer sleeps. Otherwise a laptop that slept for an hour would run a command again that had ended long ago.
 - All of this is one try. `attempts` counts it once, and there is no limit for the number of losses that the engine bridges.
 - The process does not stop while the machine is away, so the timeout of the operation goes on too. (One that prints a lot can wait until the machine notices the loss or the engine is back.) If the timeout passes meanwhile, the engine still waits for the machine: a process that ended counts with its result, and one that still runs is ended then, with `RCL5003`.
 - A deadline of a group or a module around the operation, and a cancellation, end the wait. The operation fails with `RCL5003` or `RCL5004` and the outcome `unknown`.

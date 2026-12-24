@@ -169,12 +169,12 @@ A group and a module invocation have a timeout only if they have the policy `tim
 
 The deadline of an execution is the moment when its guard was found true, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
 
-One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move. A process that its machine keeps goes on during the wait, and so does its timeout ([sessions.md](sessions.md), section 5.4). If it turns out that it did not start, the wait is not covered.
+One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move. A process that its machine keeps goes on during the wait, and so does its timeout. When this timeout passes, the wait for the machine still goes on, because only the machine knows whether the process has ended ([sessions.md](sessions.md), section 5.4). If the machine says that the process did not start, the deadline moves by the time of the wait, as for every other operation.
 
 When the deadline passes:
 
-- A try that is running is ended (operations.md, section 3.5). A wait is cut short.
-- The execution fails with `RCL5003`. Its outcome is `unknown` if a try was running, and the outcome of the last try otherwise. If the try that was running was still opening its session, it had certainly not sent its operation, and the outcome is `notStarted` ([sessions.md](sessions.md), section 6.4).
+- A try that is running is ended (operations.md, section 3.5). A wait is cut short. The wait for the machine of a kept process is cut short by the deadline of a group or of a module around it, and not by that of the operation ([sessions.md](sessions.md), section 5.4).
+- The execution fails with `RCL5003`. Its outcome is `unknown` if a try was running, and the outcome of the last try otherwise. If the try that was running had not sent its operation yet, because it was still opening its session, the outcome is `notStarted` ([sessions.md](sessions.md), section 6.4).
 - No further try is made.
 
 This failure is a failure of the operation. `allowFail` covers it.
@@ -330,7 +330,7 @@ A `match` step runs the steps of one case (language.md, section 14.9).
 A run can be canceled from outside, for example by a signal to the tool. From that moment:
 
 - No step, no iteration and no try starts.
-- Every operation that is running is ended and fails with `RCL5004` (operations.md, section 3.5). A wait between two tries ends with the same failure. An operation that was still opening its session was certainly not sent: its outcome is `notStarted`, as for a deadline (section 3.5).
+- Every operation that is running is ended and fails with `RCL5004` (operations.md, section 3.5). A wait between two tries ends with the same failure. An operation that was not sent yet, because its session was still opening, has the outcome `notStarted`, as for a deadline (section 3.5).
 - An operation that had already done its work when the request came keeps its result. The run ends at the next step.
 - `RCL5004` is never tolerated and never tried again.
 - The hooks of the executions that were ended, and of the groups and invocations around them, still run. This is the cleanup.
