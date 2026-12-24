@@ -18,6 +18,7 @@ These rules hold for every operation of this document:
 - The checker binds the arguments by the parameters of the module. The operation tests their values when it runs, before its first call of `host`, and fails with the code that its section names. Such a failure has the position of the invocation.
 - The operations write files with `file` ([operations.md](operations.md), section 4.2), which writes only what differs. `changed` is the aggregate over the operations inside ([language.md](language.md), section 16.3). A dry run compares and writes nothing, and reports the diffs ([dry-run.md](dry-run.md), section 9.1).
 - A call of `host` that fails fails the operation with its code. A directory of a path that does not exist is `RCL5201`.
+- An operation that changes a part of a file or of a table reads all of it and writes all of it. Two of them must not work on one file at the same time, as in a group with `concurrency` above 1 or in two runs: the later one can undo the change of the other.
 - An operation has no output.
 
 ---
@@ -320,8 +321,6 @@ The calls of `host`, in this order. `crontab` stands for `crontab -u <user>` if 
 | `crontab` ends with the code 0 and cannot write the table | `RCL5006` |
 | A value is not valid | `RCL4005` |
 
-The operation writes the whole table that it has read. Two of them must not work on the table of one user at the same time, as in a group with `concurrency` above 1: the later one can remove the job of the other.
-
 A dry run reads the table and leaves the second call out ([dry-run.md](dry-run.md), section 2).
 
 ---
@@ -507,3 +506,57 @@ The operation also fails with `RCL5006` if git cannot read the repository or the
 - The operation is not one step for a program that reads the files: during a checkout the directory has files of both commits.
 
 A dry run makes the calls of the steps 1 to 3 and leaves the others out ([dry-run.md](dry-run.md), section 2). So it says whether the operation changes something.
+
+---
+
+# 8. std/sysctl
+
+The package `std/sysctl` keeps parameters of the Linux kernel. It needs the program `sysctl` on the machine.
+
+## 8.1. sysctl.value
+
+`sysctl.value` keeps one parameter, in the running kernel and in a file that sets it when the machine starts.
+
+```rcl
+import "std/sysctl" as sysctl
+
+sysctl.value "net.ipv4.ip_forward":
+    value: "1"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the parameter |
+| `value` | `string?` | `RCL4005` with `"present"` | The value |
+| `state` | `string` | `"present"` | `"present"`: the file sets the parameter to this value, and the running kernel has it. `"absent"`: the file does not set the parameter. The running kernel keeps its value, because nothing says which one it had before |
+| `apply` | `bool` | `true` | `false`: the running kernel is neither read nor changed. For an image, a container, or a module of the kernel that is not loaded |
+| `path` | `string` | `"/etc/sysctl.d/99-runcil.conf"` | The file |
+
+- A name has dots between its parts, or slashes. If the first separator is a dot, a slash stands for a dot in a part, as in `net.ipv4.conf.eth0/100.forwarding`. If it is a slash, the name is the path below `/proc/sys`. Two names of one path are equal.
+- Values are compared with one space in the place of each run of white space, because the kernel puts tabs between the parts of a value.
+- A line of the file sets the parameter if it is the name, a `=` and a value. White space around them and a `-` right before the name do not matter. A line that starts with `#` or `;` is a comment. A name with a pattern, such as `net.ipv4.conf.*.rp_filter`, is another name.
+- `sysctl` takes the last line of a parameter. So with `"present"` the last one counts: it stays if it has the value, and the line `<name> = <value>` replaces it otherwise. The ones before it stay. A parameter that the file does not have goes after the last line. With `"absent"` every line of the parameter is removed.
+- Only `path` is read. Another file that the machine reads later can set another value when it starts.
+
+The operation fails with `RCL4005` if:
+
+- `state` is neither `"present"` nor `"absent"`.
+- `name` is empty, holds white space, `=`, `*`, `?` or `[`, or starts with `#`, `;`, `.`, `/` or `-`.
+- With `"present"`, `value` is empty, holds a line end, or has white space around it.
+
+The calls of `host`, in this order:
+
+1. With `"present"` and `apply`: `probe` of `sysctl -n <name>`, with the `env` entry `LC_ALL` with the value `C`. A code other than 0 fails the operation with `RCL5006`: the kernel has no such parameter, or the user may not read it.
+2. `fs.stat` of `path`, and `fs.read` if it exists.
+3. If the running kernel has another value: `exec` of `sysctl -w <name>=<value>`, with the same `env` entry. If the kernel refuses the value, the file stays as it was. `sysctl` of many systems, such as Debian 11 and Rocky Linux 9, ends with the code 0 then. So the operation fails with `RCL5006` if the standard error says that the key cannot be set, or that it is deprecated and was not set.
+4. `file` of `path` with the new content. There is no such call if the file does not exist and `state` is `"absent"`.
+
+| The machine | Result |
+|---|---|
+| Has the value in the kernel and in the file; or the file does not set the parameter, with `"absent"` | `success`, `changed: false` |
+| Has another value in one of the two; or the file sets the parameter, with `"absent"` | `success`, `changed: true` |
+| Has no such parameter | `RCL5006`, and nothing is written |
+| Refuses the value | `RCL5101`, or `RCL5006` if `sysctl` ends with the code 0; the file stays |
+| A value is not valid | `RCL4005` |
+
+A dry run makes the first two calls, leaves the third out, and compares the file.

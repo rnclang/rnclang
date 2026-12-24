@@ -1,0 +1,10 @@
+# The standard package std/sysctl: parameters of the Linux kernel (std.md,
+# section 8). README.md in std/ defines the keys.
+
+package: std/sysctl
+language: 1
+description: Parameters of the Linux kernel.
+
+operations:
+  value:
+    module: ./value.rcl
