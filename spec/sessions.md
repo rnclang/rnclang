@@ -335,10 +335,10 @@ The operations on files follow operations.md, section 4, with these additions:
 
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); and `uname` to name its system when the session opens (section 4.2) |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); `cat`, `dd`, `mkdir`, `rm`, `sleep`, `tee` and `wc`, and on macOS `ps` and `sysctl`, to keep a process whose connection is lost (section 5.4); and `uname` to name its system when the session opens (section 4.2) |
 | `sudo` | The program `sudo`; `sh`; and the same tools as `ssh`, without `uname` |
 
-`setsid` is the one tool that a machine can lack. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1).
+A machine can lack `setsid`. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1). It can also lack the tools that keep a process: the process then ends as section 6.2 says when its connection is lost.
 
 No interpreter, no agent and nothing that a scenario would have to install first.
 
@@ -353,6 +353,43 @@ An implementation can support more machines, for example one without `sh`. The r
 An operation that is a module ([language.md](language.md), section 13.16) works through the operations that it invokes. It needs what they need, and the programs that its processes run.
 
 `reboot` ([operations.md](operations.md), section 5.3) needs `systemctl`, or `shutdown` on a machine without `systemctl`. It reads the boot id from the file `/proc/sys/kernel/random/boot_id` on Linux, and with `sysctl` on macOS.
+
+## 5.4. A process that outlives its connection
+
+A process that `exec` or `sh` runs over `ssh` does not end with the connection. The engine picks it up again when the machine is back: the step has the real result of the process, and its output has no gap. The machine is said to keep the process.
+
+This holds for a session of the type `ssh`, and for a `sudo` session that works through one, if all of these are true:
+
+- `reconnectTimeout` of the `ssh` session is above `0s`.
+- The process has neither `readOnly: true` nor `stdin`, and it is no `probe`. A process that only reads runs again after a loss ([execution.md](execution.md), section 3.2). An input that the loss cut off would look complete to the program.
+- The machine has the tools for it (section 5.3) and a place for the output that takes a new directory. The place is `/tmp`. If the output of the process is not public ([secrets.md](secrets.md), section 4), as after a process that got a secret, it is `/dev/shm`, which Linux keeps in memory. A machine without it, such as macOS, has no place for such an output.
+- The shell of the call leads a process group (section 5.1).
+
+Otherwise the process is as section 6.2 says. Nothing tells the difference before a connection is lost. The message of `RCL5304` does.
+
+The engine gives the call a new name that nobody can guess. On the machine, the shell of the call makes a directory with this name, which only the user of the session can enter, and then starts the program. The output goes to the engine and into files of this directory. The exit code goes there too.
+
+After a loss the engine waits for the machine (section 6.3) and asks for the directory. The request makes the directory if the machine does not have it, and a directory is made only once. So the first request cannot start the program any more, also if it is still on its way:
+
+| The machine has | What happens |
+|---|---|
+| No directory. Its system did not start again since the call, and the call was sent less than `reconnectTimeout` plus one minute ago | The program did not start and cannot start any more. The operation fails with `RCL5304` and the outcome `notStarted`, and gets a further try ([execution.md](execution.md), section 3.2) |
+| The process, which runs | The engine reads on from the byte after the last one that it has. What came in the meantime follows at once |
+| The exit code | The engine reads the rest of the output, and the operation has the result of the process |
+| No directory, and the row above does not hold, or the engine heard that the program started | The program can have run, and its result is gone. `RCL5304` with the outcome `unknown` |
+| A directory with neither the process nor an exit code | Something ended the process, or the system started again. `RCL5304` with the outcome `unknown` |
+| An output that is not complete, because a disk was full | `RCL5304` with the outcome `unknown`. The process itself does not see this |
+
+- A missing directory proves only for a while that nothing started, because the machine removes the directory of a process that nobody asks for (below). The engine measures the time since the call with a clock that also goes on while its computer sleeps. Otherwise a laptop that slept for an hour would run a command again that had ended long ago.
+- All of this is one try. `attempts` counts it once, and there is no limit for the number of losses that the engine bridges.
+- The process does not stop while the machine is away, so the timeout of the operation goes on too. (One that prints a lot can wait until the machine notices the loss or the engine is back.) If the timeout passes meanwhile, the engine still waits for the machine: a process that ended counts with its result, and one that still runs is ended then, with `RCL5003`.
+- A deadline of a group or a module around the operation, and a cancellation, end the wait. The operation fails with `RCL5003` or `RCL5004` and the outcome `unknown`.
+- If the machine does not come back in time, the operation fails with `RCL5304` and the outcome `unknown`. If it is back but the session cannot be opened, for example because it refuses the login, the code is that of the opening (section 6.1), and the outcome is `unknown` too. In all these cases the process can go on, and the message says so.
+- When the engine has the result, the machine removes the directory. If the engine does not come back, the machine removes it by itself: when the process has ended and the machine has noticed the loss, it waits one minute more than `reconnectTimeout`. After a restart of the system the directory can stay until the system cleans its temporary files.
+- A value of `env` or of the command is in none of these files, and no output that is not public is on a disk.
+- With `KillUserProcesses=yes` of systemd, the end of a connection ends the processes of its login. Such a process is gone when the engine asks.
+
+The shell of the call waits for the program, and not the SSH server. A shell reports a program that a signal ended with an exit code above 128. For most signals it also says so, and then the operation fails with `RCL5104` as on every machine. `INT`, `PIPE` and `TERM` are the exceptions: some shells give nothing but the exit codes 130, 141 and 143, and so does the operation.
 
 ---
 
@@ -382,6 +419,8 @@ A session that works through another session fails with the failure of that sess
 |---|---|
 | While no operation runs | Nothing yet. The next operation that needs the session opens it again first. If that fails, the operation fails with the code of section 6.1 and the outcome `notStarted` |
 | While an operation runs | Every operation that runs on the session fails with `RCL5304` and the outcome `unknown`. For `exec`, `stdout` and `stderr` hold what arrived, `exitCode` is null, and `changed` is null, or `false` with `readOnly` |
+
+A process that its machine keeps is the exception to the second row: the operation waits for the machine and goes on with the process (section 5.4).
 
 The engine cannot say whether an operation with the outcome `unknown` did its work. Whether it is tried again follows [execution.md](execution.md), section 3.2: only if the operation is safe to repeat, and if tries are left or the loss of the connection gives a further one. Of the operations of `host`, `fs.read`, `fs.bytes`, `fs.stat`, `fs.list`, `file`, `directory` and `link` are safe to repeat, and so are a process with `readOnly: true`, a `probe`, and a process with `creates` or `removes`. Before the next try, the session is opened again (section 6.3).
 
@@ -538,6 +577,8 @@ In `calls`:
 - A wait between two tries to open is a `wait` entry.
 
 In `world`, an entry with `failure` and the code `RCL5304` also closes the connection of its machine. The next operation there must open the session again. An entry of `open` with this code does the same to the machine that the session works through.
+
+An entry `exec` with this failure is a process that lost its connection. If the machine keeps the process (section 5.4), the engine opens the session again and asks for it with the operation `exec.resume`, whose `args` are those of the `exec`. This entry of `world` says what the machine has then (conformance/README.md). It is a part of the try and has no entry in `calls`.
 
 `reboot` is an entry of `world` with its machine and no `result`. A read of the boot id is no entry: the harness answers it from `boots`, with the id of the current start of the system. After the entry of `reboot`, every connection to that system is closed: of the machine, of the machine that a `sudo` among them works through, and of every `sudo` that works through one of them. The first try after it that opens a session there starts the next boot id of `boots`, or keeps the last one if no other follows. So a machine whose `boots` has one id comes back with its old boot id.
 

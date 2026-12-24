@@ -1,0 +1,848 @@
+# A process that outlives its connection: the machine keeps it, and the
+# engine picks it up again with exec.resume (sessions.md, section 5.4;
+# rnclang/rnclang#443).
+cases:
+  # The machine is back after 4s. The step has one try, and its output has no gap.
+  - name: a process goes on while its machine is away
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate
+
+      outputs:
+          attempts: migrate.attempts
+          changed: migrate.changed
+          stdout: migrate.stdout
+          stderr: migrate.stderr
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        result: {stdout: "one\n", stderr: "a\n"}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "two\n", stderr: "b\n"}
+    options: ["--verbose"]
+    status: success
+    output: {attempts: 1, changed: null, stdout: "one\ntwo\n", stderr: "a\nb\n"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - close: web01
+    events:
+      - {event: output, operation: exec, attempt: 1, machine: web01, stream: stdout, text: "one\ntwo\n"}
+      - {event: output, operation: exec, attempt: 1, machine: web01, stream: stderr, text: "a\nb\n"}
+
+  # A further try after a loss is limited to three. This is one try.
+  - name: no number of losses ends the operation
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate
+
+      output: "$(migrate.attempts) $(migrate.stdout)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}, {}, {}, {}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        result: {stdout: "1", stderr: ""}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {stdout: "2", stderr: ""}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {stdout: "3", stderr: ""}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {stdout: "4", stderr: ""}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {stdout: "5", stderr: ""}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "6", stderr: ""}
+    status: success
+    output: "1 123456"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - open: web01
+      - open: web01
+      - open: web01
+      - open: web01
+      - close: web01
+
+  # The engine judges it as every other one.
+  - name: the exit code of a kept process
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate:
+          okCodes: [0, 3]
+
+      web.exec ["migrate", "again"] as again:
+          policy.allowFail: true
+
+      outputs:
+          first: migrate.exitCode
+          second: "$(again.error.code if again.failed else "") $(again.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 3, stdout: "", stderr: ""}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate", "again"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate", "again"]}
+        result: {exitCode: 3, stdout: "", stderr: ""}
+    status: success
+    output: {first: 3, second: "RCL5101 completed"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate", "again"]}
+      - open: web01
+      - close: web01
+
+  - name: a signal ended a kept process
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate, policy.allowFail: true
+
+      output: "$(migrate.error.code if migrate.failed else "") $(migrate.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {stdout: "", stderr: ""}
+        failure: {code: "RCL5104"}
+    status: success
+    output: "RCL5104 completed"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - close: web01
+
+  # The loss came before the machine had the call. The policy gives one try.
+  - name: a process that did not start gets a further try
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate
+
+      output: migrate.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: absent
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - close: web01
+
+  - name: at most three further tries for a process that does not start
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate, policy.allowFail: true
+
+      output: "$(migrate.attempts) $(migrate.error.code if migrate.failed else "") $(migrate.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}, {}, {}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: absent
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: absent
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: absent
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: absent
+    status: success
+    output: "4 RCL5304 notStarted"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - close: web01
+
+  # It can have done its work, so nothing runs it again, also with creates.
+  - name: a process that is gone
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate:
+          creates: "/srv/done"
+          policy.allowFail: true
+
+      outputs:
+          attempts: migrate.attempts
+          code: migrate.error.code if migrate.failed else ""
+          outcome: migrate.outcome
+          stdout: migrate.stdout
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}]}
+    world:
+      - machine: web01
+        operation: fs.stat
+        args: {path: "/srv/done"}
+        result: {output: null}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        result: {stdout: "one\n", stderr: ""}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: gone
+    status: success
+    output: {attempts: 1, code: "RCL5304", outcome: "unknown", stdout: "one\n"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - close: web01
+
+  - name: a machine that could not keep the whole output
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"]
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: short
+    status: failed
+    error: {code: RCL5304, at: "7:1"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - close: web01
+
+  # The fourth try is 14s after the first one. A further wait would end after
+  # the 20s. The step after that makes three tries, as for a first opening.
+  - name: the machine of a kept process does not come back
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              reconnectTimeout: 20s
+
+      web.exec ["migrate"] as migrate, policy.allowFail: true
+      web.exec ["status"] as status, policy.allowFail: true
+
+      outputs:
+          migrate: "$(migrate.error.code if migrate.failed else "") $(migrate.outcome) $(migrate.attempts)"
+          status: "$(status.error.code if status.failed else "") $(status.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: {migrate: "RCL5304 unknown 1", status: "RCL5301 notStarted"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+
+  # The process can still run there.
+  - name: a machine that refuses the login after the loss
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate, policy.allowFail: true
+
+      output: "$(migrate.error.code if migrate.failed else "") $(migrate.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5303"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: "RCL5303 unknown"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+
+  # The machine is back after 14s. The process has ended, so its result counts.
+  - name: a process that ended after its timeout while the machine was away
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate, policy.timeout: 10s
+
+      output: migrate.stdout
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "done", stderr: ""}
+    status: success
+    output: "done"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - close: web01
+
+  # It is ended as soon as the machine is back.
+  - name: a process that still runs after its timeout while the machine was away
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate:
+          policy:
+              timeout: 10s
+              allowFail: true
+
+      sleep 1s
+
+      output: "$(migrate.error.code if migrate.failed else "") $(migrate.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "1h"}
+    status: success
+    output: "RCL5003 unknown"
+    cancelAt: {"$duration": "20s"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - operation: sleep
+        args: {duration: {"$duration": "1s"}}
+      - close: web01
+
+  # The loss is at 5s, and the machine is back at 9s. The process would end at
+  # 39s, and its timeout is over at 30s. The run is canceled at 31s, too late.
+  - name: the timeout of a kept process goes on while the machine is away
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate:
+          policy:
+              timeout: 30s
+              allowFail: true
+
+      output: "$(migrate.error.code if migrate.failed else "") $(migrate.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+        duration: {$duration: "5s"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "30s"}
+    status: success
+    output: "RCL5003 unknown"
+    cancelAt: {"$duration": "31s"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - close: web01
+
+  # The machine is back after 14s. The second try takes 8s of the 10s.
+  - name: the wait for a process that did not start is not in its timeout
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"] as migrate, policy.timeout: 10s
+
+      output: migrate.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        state: absent
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "8s"}
+    status: success
+    output: 2
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - close: web01
+
+  # The group ends 5s after its start, during the wait of 10s.
+  - name: the timeout of a group ends the wait for a kept process
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      group "Migrate" as job:
+          policy:
+              timeout: 5s
+              allowFail: true
+
+          steps:
+              web.exec ["migrate"]
+
+      output: "$(job.error.code if job.failed else "") $(job.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: "RCL5003 unknown"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+
+  - name: a cancellation ends the wait for a kept process
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["migrate"]
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+    status: failed
+    error: {code: RCL5004, at: "7:1"}
+    cancelAt: {"$duration": "5s"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+
+  # It runs again.
+  - name: a process that only reads is not kept
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["status"] as status, readOnly: true
+      web.probe ["status"] as probe
+
+      output: "$(status.attempts) $(probe.attempts)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}, {}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: "2 2"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["status"]}
+      - close: web01
+
+  - name: a process with an input is not kept
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["load"] as load:
+          stdin: "a"
+          policy.allowFail: true
+
+      output: "$(load.error.code if load.failed else "") $(load.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["load"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: "RCL5304 unknown"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["load"]}
+
+  - name: without reconnectTimeout no process is kept
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+              reconnectTimeout: 0s
+
+      web.exec ["migrate"] as migrate, policy.allowFail: true
+
+      output: "$(migrate.error.code if migrate.failed else "") $(migrate.outcome)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}]}
+    world:
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+    status: success
+    output: "RCL5304 unknown"
+    calls:
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["migrate"]}
+
+  - name: a kept process of sudo and of sh
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+          root: sudo via: web
+
+      root.exec ["migrate"] as migrate
+      root.sh "status" as status
+
+      output: "$(migrate.stdout) $(status.stdout)"
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}, {}]}
+      root: {type: "sudo", via: web01}
+    world:
+      - machine: root
+        operation: exec
+        args: {cmd: ["migrate"]}
+        failure: {code: "RCL5304"}
+      - machine: root
+        operation: exec.resume
+        args: {cmd: ["migrate"]}
+        result: {exitCode: 0, stdout: "a", stderr: ""}
+      - machine: root
+        operation: exec
+        failure: {code: "RCL5304"}
+      - machine: root
+        operation: exec.resume
+        result: {exitCode: 0, stdout: "b", stderr: ""}
+    status: success
+    output: "a b"
+    calls:
+      - open: web01
+      - open: root
+      - machine: root
+        operation: exec
+        args: {cmd: ["migrate"]}
+      - open: web01
+      - open: root
+      - machine: root
+        operation: exec
+      - open: web01
+      - open: root
+      - close: root
+      - close: web01

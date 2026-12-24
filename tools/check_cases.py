@@ -108,7 +108,9 @@ POSITION = re.compile(r"^[1-9]\d*:[1-9]\d*$")
 STD_FILE = re.compile(r"^[a-z][a-z0-9-]*/([A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+$")
 
 # The keys of the entries of "world" and "calls" of a run case.
-WORLD = {"machine", "operation", "args", "result", "failure", "duration"}
+WORLD = {"machine", "operation", "args", "result", "failure", "duration", "state"}
+# What exec.resume can find in the place of a process and of its result.
+STATES = {"absent", "gone", "short"}
 CALL = {"machine", "operation", "module", "args", "title", "file"}
 # The keys that an entry of "calls" has in addition in a dry run, and the
 # handler that stands in the place of an operation (dry-run.md, section 10).
@@ -443,6 +445,12 @@ def check_run(case, codes):
         failure = entry.get("failure")
         if failure is not None and (not isinstance(failure, dict) or failure.get("code") not in codes):
             errors.append(f"world entry {number}: the failure has no code of spec/diagnostics.yaml")
+        if "state" in entry:
+            state = entry["state"]
+            if entry["operation"] != "exec.resume" or not isinstance(state, str) or state not in STATES:
+                errors.append(f"world entry {number}: state is one of {sorted(STATES)}, for exec.resume only")
+            for key in sorted(entry.keys() & {"result", "failure", "duration"}):
+                errors.append(f"world entry {number}: {key} does not stand next to state")
         for key in ("args", "result"):
             errors += value_errors(entry.get(key), f"world entry {number}: {key}")
         result = entry.get("result")

@@ -175,11 +175,12 @@ An entry of `world`:
 | Key | Meaning |
 |---|---|
 | `machine` | `local` for the machine that runs the engine, or the name of a machine of `machines` |
-| `operation` | An operation of `host`: `exec`, `fs.read`, `fs.bytes`, `file`, `directory`, `link`, `fs.stat`, `fs.list`, or `random.string` with `path`; `fs.open`, the read of a stream from a file of the machine; or a network operation by its name, such as `http.get` (network.md) |
+| `operation` | An operation of `host`: `exec`, `fs.read`, `fs.bytes`, `file`, `directory`, `link`, `fs.stat`, `fs.list`, or `random.string` with `path`; `fs.open`, the read of a stream from a file of the machine; `exec.resume`, which picks up a process whose connection was lost; or a network operation by its name, such as `http.get` (network.md) |
 | `args` | Arguments that the operation must have, in the notation of values.md, section 16. An argument that is not listed is not compared |
 | `result` | The result fields that the machine returns: `exitCode`, `stdout` and `stderr` for `exec`; `output` for `fs.read`, `fs.bytes`, `fs.stat` and `fs.list`; `changed` for `file`, `directory` and `link`; `output` and `changed` for `random.string`; `content` for `fs.open`, a string or `bytes`; for a network operation, see below |
 | `failure` | The failure that the machine reports: `code`, and optionally `message`. It can stand next to `result`, for a process that was ended by a signal, and for `fs.open`, whose read then fails after the content |
 | `duration` | How long the operation takes on the clock of the case. Without it, no time |
+| `state` | For `exec.resume` that finds neither the process nor its result: `absent`, `gone` or `short`. See below |
 
 An entry of `calls` has `operation` and `args` with the same meaning, `machine` for an operation of `host`, and `title` if the case compares it.
 
@@ -210,6 +211,7 @@ Rules:
 - `calls` lists every operation that started, also those that the engine performs. An operation that was skipped is not listed. Neither is one that a resumed run took from the record.
 - A composed operation, such as `facts` or `package`, has one entry in `calls`. The calls of `host` that it makes are answered by entries of `world` and are not listed in `calls`. Its failure has the position of the invocation, without `file` and `frames` (language.md, section 13.16).
 - An invocation of `sh` is an `exec` (operations.md, section 3.7). In `world` and in `calls` it is an entry of `exec`, with the `cmd` and the `env` of that section. A command line is the list of its words.
+- An `exec` with the `failure` `RCL5304` is a process that lost its connection. Its `result` can have the `stdout` and `stderr` that arrived before. If the machine keeps the process (sessions.md, section 5.4), the engine opens the session again and picks the process up with `exec.resume`, which has the `args` of the `exec` and is absent from `calls`. Its entry in `world` has what an `exec` has: `result`, whose `stdout` and `stderr` are what the engine does not have yet, and `failure` for a process that a signal ended or whose connection was lost once more. `duration` is how long the process still runs. Without it, the process has ended, so its result counts also after its timeout. `state` stands in the place of all of them: `absent` for a process that did not start, `gone` for one that left no exit code, and `short` for one whose output is not complete.
 - A `probe` also uses `exec` in `world` and `calls`. The engine accepts every exit code and computes `ok` (operations.md, section 3.8).
 - A machine receives `stdin` of a process, `content` of `file` and `body` of a request as bytes. The case writes UTF-8 text as a string or with `$bytes`, and other bytes with `$bytes` (section "Files").
 - The path checks of `creates` and `removes` use `fs.stat` in `world`. The checks are absent from `calls`, even when they skip the process.
@@ -317,7 +319,7 @@ request has one answer.
 | Request | Fields | Answer |
 |---|---|---|
 | `open` | `type`, the session type; `settings`, its settings; `via`, the name of the machine that the session works through | `machine`, the name of the machine that the session reaches; for an `ssh` machine whose try succeeds, `kernel`, the name of the kernel that the machine reports; and for a try that fails, `failure` with `code`, and `message` if the case gives one |
-| `call` | `machine`, the name of the machine; `operation`; `args`, the arguments of the operation, a secret with its real value | `result`, `failure` and `duration` of the entry of `world` that answers the call, those that the entry has |
+| `call` | `machine`, the name of the machine; `operation`; `args`, the arguments of the operation, a secret with its real value | `result`, `failure`, `duration` and `state` of the entry of `world` that answers the call, those that the entry has |
 | `close` | `machine` | An empty object |
 | `sleep` | `duration`, above `0s` | `clock`, the time on the clock of the case after the sleep; `canceled` with the value `true` if the case cancels the run during the sleep |
 | `secret` | `name` | `value`, the value from `secrets` of the case, or `{"$missing": true}` if the case gives none |

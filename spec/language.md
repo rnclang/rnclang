@@ -3574,7 +3574,7 @@ The result of a module invocation has the common fields and the output that the 
 | A process ended with an accepted code | `success` | `completed` | The code | As the operation says |
 | A process ended with another code | `failed` | `completed` | The code | As the operation says |
 | A process could not start | `failed` | `notStarted` | null | `false` |
-| The connection was lost after the process was started | `failed` | `unknown` | null | null, unless something else tells |
+| The connection was lost after the process was started, and the process could not be picked up again (section 26.3) | `failed` | `unknown` | null | null, unless something else tells |
 | The guard is false | `skipped` | `notStarted` | Missing | `false` |
 | The output cannot be evaluated | `failed` | `completed` | As the process gave it | As the operation gave it |
 
@@ -4908,6 +4908,22 @@ A session that was never opened, or whose connection was lost and not opened aga
 ## 26.3. Operations after a lost connection
 
 An operation that runs when the connection is lost fails with `RCL5304` and the outcome `unknown`: the engine cannot tell how far it got. It is tried again only if it is safe to repeat, and if tries are left or the loss gives a further one ([execution.md](execution.md), section 3.2). An operation is safe to repeat if its contract has the capability `reconciliation`, it has `readOnly: true`, it is a `probe`, or it has `creates` or `removes`. Before the next try the session is opened again. An unknown outcome is never reported as a success.
+
+A process of `exec` or `sh` is different. The machine keeps it: the program runs on, and what it prints and its exit code wait on the machine. When the session is open again, the operation goes on where it was, as one try, and its result has no gap. So a long migration that runs from a laptop survives a change of the network:
+
+```rcl
+sessions:
+    web: ssh:
+        host: "web01"
+        user: "deploy"
+        agent: true
+
+web.exec ["/opt/app/bin/migrate"]:
+    policy:
+        timeout: 2h
+```
+
+The timeout goes on while the machine is away. A process with `stdin` is not kept, and one with `readOnly: true` simply runs again. If the machine does not come back within `reconnectTimeout`, the operation fails with `RCL5304` and the outcome `unknown`, and the program can go on. [sessions.md](sessions.md), section 5.4, has the exact rules and what the machine needs.
 
 ---
 

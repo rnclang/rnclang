@@ -55,7 +55,8 @@ cases:
       - {event: waiting, session: web, wait: "10s", remaining: "4m56s"}
       - {event: waiting, session: web, wait: "10s", remaining: "4m46s"}
 
-  # The step after it waits for the machine.
+  # The machine does not keep a process with an input (kept.yaml). The step
+  # after it waits for the machine.
   - name: a process that can have changed something is not repeated
     source: |
       sessions:
@@ -64,7 +65,7 @@ cases:
               user: "deploy"
               agent: true
 
-      web.exec ["migrate"] as migrate, policy.allowFail: true
+      web.exec ["migrate"] as migrate, stdin: "x", policy.allowFail: true
       web.exec ["status"]
 
       outputs:
@@ -111,7 +112,7 @@ cases:
               agent: true
               reconnectTimeout: 20s
 
-      web.exec ["a"], policy.allowFail: true
+      web.exec ["a"], stdin: "x", policy.allowFail: true
       web.exec ["b"] as second, policy.allowFail: true
       web.exec ["c"] as third, policy.allowFail: true
 
@@ -154,7 +155,7 @@ cases:
               agent: true
               reconnectTimeout: 0s
 
-      web.exec ["a"], policy.allowFail: true
+      web.exec ["a"], stdin: "x", policy.allowFail: true
       web.exec ["b"] as second, policy.allowFail: true
 
       output: second.error.code if second.failed else ""
@@ -355,7 +356,7 @@ cases:
               user: "deploy"
               agent: true
 
-      web.exec ["a"], policy.allowFail: true
+      web.exec ["a"], stdin: "x", policy.allowFail: true
       web.exec ["b"] as second, policy.timeout: 2s
 
       output: second.status
@@ -398,7 +399,7 @@ cases:
               user: "deploy"
               agent: true
 
-      web.exec ["a"], policy.allowFail: true
+      web.exec ["a"], stdin: "x", policy.allowFail: true
 
       group "Check" as check:
           policy:
@@ -465,7 +466,7 @@ cases:
               reconnectTimeout: 20s
 
       web.exec ["a"]
-      gate.exec ["b"], policy.allowFail: true
+      gate.exec ["b"], stdin: "x", policy.allowFail: true
       web.exec ["c"] as third, policy.allowFail: true
 
       output: third.error.code if third.failed else ""
