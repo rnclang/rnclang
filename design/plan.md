@@ -88,7 +88,7 @@ A release of `runcil` names one tag of the runtime and one commit of the specifi
 | `run` and `build` behave differently | Both link the same runtime code from one pack; only the optimization across the boundary differs. The cases run with `objects` on every pull request and with `merged` every night, and the end-to-end test compares the two. The one place where `runcil` computes a value, the folding of constants, uses the functions of the runtime and is tested against generated code |
 | A host without a kit cannot run scenarios: Linux with musl | Every built program runs there. The issue "A kit of our own" removes the limit |
 | Programs grow | Size limits in CI from milestone 1 |
-| A program with a network step grows by a megabyte | **Measured**: 1.0 MB for TLS and the client. A program without such a step does not grow. A size limit in CI |
+| A program with a network step grows by a megabyte | **Measured**: 1.0 MB for TLS and the client. Every program has them since `--otlp` ([runtime.md](runtime.md), section 10). A size limit in CI |
 | `rustls` drops its provider for `ring` | It marks the provider as deprecated today. `ring` serves `ssh` and TLS, so a change is one decision for both |
 | An SSH server forbids forwarded connections | The step fails with `RCL5306` and says why. A program of the host can still be run with `exec` |
 | The forge is down when a new clone builds | The archive of the pinned commit is in the cache of the user after the first download, and `RUNCIL_SPEC_DIR` takes a checkout |

@@ -164,6 +164,7 @@ A run case replaces the machines with a script.
 | `cancelAt` | The time on the clock of the case at which the run is canceled |
 | `options` | Options of the program for the run, a list of strings, such as `--run-handlers` (tool.md) |
 | `events` | Events that the run must report, in their order. See below |
+| `collector` | What a collector of OpenTelemetry gets from the run (otlp.md). See below |
 | `terminal` | The lines that a person types on the terminal of the program, in their order. Without it, the program has no terminal (operations.md, section 5.1) |
 | `machines` | The scripted machines of the case by name (sessions.md, section 9) |
 | `inventory` | The inventory file: `name` and `text`. `options` names it with `--inventory=name`. Without a parameter of the type `Inventory` the case runs through the wrapper (inventory.md, section 9) |
@@ -202,6 +203,27 @@ The steps of a hook are entries like all others.
 An entry of `events` is an event of the run, as `--events json` writes it ([events.md](../spec/events.md)), with `event` and the fields that the case compares. Only the events of the kinds that `events` names are compared: the run reports exactly these, in this order. A field that an entry does not have is not compared.
 
 The size of a piece of output is not defined (events.md, section 3), so `output` events are compared after their pieces are joined. The pieces of one stream of one try count as one event, at the place of the first piece, whose `text` holds their texts in their order. If a try has pieces of both streams, the event of `stdout` comes first. A run case that compares `output` events has `--verbose` in `options`.
+
+A case with `collector` has `--otlp` in `options` ([otlp.md](../spec/otlp.md)). The harness starts a collector on a free port of `127.0.0.1`, which takes OTLP over HTTP as JSON, and gives the program the variables `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL` and no other one that OpenTelemetry defines. `collector` has these keys:
+
+| Key | Meaning |
+|---|---|
+| `root` | The root span: all spans of the run as a tree |
+| `logs` | The log records in the order of their times |
+| `answer` | The HTTP status that the collector answers to every request. Without it, 200 |
+
+A span has `name`, and can have `attributes`, `error`, `message`, `events` and `children`:
+
+- `attributes` maps names to values: a string, an integer, a boolean, or a list of strings. One that is `null` must be absent. One that the case does not have is not compared.
+- `error` is the code of the failure of a span with the status `Error`: its attribute `error.type`. A span without the key must have neither. `message` is the message of the status, if the case compares it.
+- `events` lists all events of the span in their order, each with `name` and `attributes`.
+- `children` lists all spans whose parent it is, in the order of their positions in the source, then of `runcil.index`, and then of their start. A span without the key must have none.
+
+A log record has `severity`, the number, `body`, `span`, the name of its span, and can have `attributes`. The records with the attribute `log.iostream` are compared after their pieces are joined, as the events `output` are: the records of one stream of one span count as one, at the place of the first, whose `body` holds their texts in their order. If a span has records of both streams, that of `stdout` comes first.
+
+A case with `collector` can leave out `calls`. They are then not compared.
+
+The harness also checks that every id is valid, that all spans and log records have the trace of the root, that a span lies in the time of its parent, and that no request holds the value of a secret of the case.
 
 Rules:
 

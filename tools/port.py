@@ -58,6 +58,7 @@ PATHS = {
     "spec/resume.md": "spec/resume.md",
     "spec/secrets.md": "spec/secrets.md",
     "spec/sessions.md": "spec/sessions.md",
+    "spec/otlp.md": "spec/otlp.md",
     "spec/events.md": "spec/events.md",
     "spec/network.md": "spec/network.md",
     "spec/diagnostics.yaml": "spec/diagnostics.yaml",
@@ -136,6 +137,33 @@ def outside_code(text, function):
 
 class PortError(Exception):
     """An edit no longer matches its source."""
+
+
+COLLECTOR_CASES = """\
+A case with `collector` has `--otlp` in `options` ([otlp.md](../otlp.md)). The harness starts a \
+collector on a free port of `127.0.0.1`, which takes OTLP over HTTP as JSON, and gives the \
+program the variables `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL` and no \
+other one that OpenTelemetry defines. `collector` has these keys:
+
+| Key | Meaning |
+|---|---|
+| `root` | The root span: all spans of the run as a tree |
+| `logs` | The log records in the order of their times |
+| `answer` | The HTTP status that the collector answers to every request. Without it, 200 |
+
+A span has `name`, and can have `attributes`, `error`, `message`, `events` and `children`:
+
+- `attributes` maps names to values: a string, an integer, a boolean, or a list of strings. One that is `null` must be absent. One that the case does not have is not compared.
+- `error` is the code of the failure of a span with the status `Error`: its attribute `error.type`. A span without the key must have neither. `message` is the message of the status, if the case compares it.
+- `events` lists all events of the span in their order, each with `name` and `attributes`.
+- `children` lists all spans whose parent it is, in the order of their positions in the source, then of `runcil.index`, and then of their start. A span without the key must have none.
+
+A log record has `severity`, the number, `body`, `span`, the name of its span, and can have `attributes`. The records with the attribute `log.iostream` are compared after their pieces are joined, as the events `output` are: the records of one stream of one span count as one, at the place of the first, whose `body` holds their texts in their order. If a span has records of both streams, that of `stdout` comes first.
+
+A case with `collector` can leave out `calls`. They are then not compared.
+
+The harness also checks that every id is valid, that all spans and log records have the trace of the root, that a span lies in the time of its parent, and that no request holds the value of a secret of the case.
+"""
 
 
 def replace(text, old, new, count=1):
@@ -2100,7 +2128,9 @@ def edit_operations(text, read):
     text = replace(text, "The process gets the environment of the engine, with the entries of `env` added.",
                    "The process gets the environment of the engine without the variables "
                    "`RUNCIL_SECRET_…` and without a variable that gave a secret "
-                   "([secrets.md](secrets.md), section 8), and with the entries of `env` added.")
+                   "([secrets.md](secrets.md), section 8), and with the entries of `env` added. "
+                   "With `--otlp`, the variables with the headers for the collector are left out "
+                   "too ([otlp.md](otlp.md), section 1).")
     text = replace(text, "as events (README.md)", "as `output` events, when the tool is asked for them "
                    "([events.md](events.md), section 3)")
     text = replace(text, "| The process | `status` | `outcome` | `exitCode` | `stdout`, `stderr` |",
@@ -3686,6 +3716,8 @@ def edit_conformance_readme(text, read):
                   "| `options` | Options of the program for the run, a list of strings, such as "
                   "`--run-handlers` (command-line.md) |\n"
                   "| `events` | Events that the run must report, in their order. See below |\n"
+                  "| `collector` | What a collector of OpenTelemetry gets from the run (otlp.md). "
+                  "See below |\n"
                   "| `terminal` | The lines that a person types on the terminal of the program, in "
                   "their order. Without it, the program has no terminal (operations.md, section 5.1) |\n")
     run = replace(run, "The steps of a hook are entries like all others.\n",
@@ -3699,7 +3731,7 @@ def edit_conformance_readme(text, read):
                   "try count as one event, at the place of the first piece, whose `text` holds their "
                   "texts in their order. If a try has pieces of both streams, the event of `stdout` "
                   "comes first. A run case that compares `output` events has `--verbose` in "
-                  "`options`.\n")
+                  "`options`.\n\n" + COLLECTOR_CASES)
     text = replace(
         text,
         "A script stands for the machines that a scenario works on. [The overview of\n"

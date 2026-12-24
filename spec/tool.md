@@ -322,6 +322,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--events` | `text` or `json`: what the run reports on standard error | Section "What a tool writes" |
 | `--progress` | `auto`, `terminal` or `lines`: the form of the progress for a person | Section "What a tool writes" |
 | `--verbose` | Shows the output of processes | Section "What a tool writes" |
+| `--otlp` | Sends the run to a collector of OpenTelemetry | [otlp.md](otlp.md) |
 | `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret. The processes of the scenario do not get the variable that `--secret-env` names | [secrets.md](secrets.md), section 8 |
 | `--secrets-fd` | Gives the values of several secrets at once | [secrets.md](secrets.md), section 8 |
 | `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | Section "Dry run" |
@@ -457,9 +458,9 @@ The build target is the system and the processor of the machine (section "The bu
 
 The machine makes this file only if it is not there (`set -C` of the shell), and only one call can do that. So the program starts at most once, also if a connection is lost during the start and the tool has to ask again.
 
-- The program has no terminal, and it ignores `SIGHUP`. Its standard input is empty, and its working directory is the home directory of the user. So a secret that asks a person in the program itself, such as `--ask-password`, is an error of the command line.
-- The options of the program and the arguments after the path go to the program as they are. A path in them is a path on the machine. There are two exceptions. The tool reads the files that `--args-file` and `--inventory` name on this computer, and copies them into the directory of the run. The options that name sources of secrets (`--secret-env`, `--secret-file`, `--secret-fd` and `--secrets-fd`) are for the tool, and the run on the machine does not get them.
-- The tool obtains the values of the secrets on this computer, from the sources of [secrets.md](secrets.md), section 8, and gives them to the program with `--secrets-fd`. No value is in a file, in an argument or in a variable of the environment of the machine.
+- The program has no terminal, and it ignores `SIGHUP`. Its standard input is empty, and its working directory is the home directory of the user. So it cannot ask a person: a `prompt` in the scenario fails there.
+- The options of the program and the arguments after the path go to the program as they are. A path in them is a path on the machine. There are two exceptions. The tool reads the files that `--args-file` and `--inventory` name on this computer, and copies them into the directory of the run. The options that name sources of secrets (`--secret-env`, `--secret-file`, `--secret-fd`, `--secrets-fd` and `--identity-file`) are for the tool, and the run on the machine does not get them.
+- The tool obtains the values of the secrets on this computer, from the sources of [secrets.md](secrets.md), section 8, and gives them to the program with `--secrets-fd`. In a run over an inventory these are also the secrets of the wrapper ([inventory.md](inventory.md), section 5). So the tool asks here for the passwords of `--ask-password` and `--ask-become-password`. No value is in a file, in an argument or in a variable of the environment of the machine.
 - Where the login manager of the machine ends the processes of a user with the login, as systemd does with `KillUserProcesses=yes`, a run would not outlive its connection. The tool says so and starts nothing.
 
 ### The directory of a run

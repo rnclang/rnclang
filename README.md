@@ -319,6 +319,7 @@ still change before the release.
 | [spec/std.md](spec/std.md) | The standard packages: APT and YUM repositories, systemd units, SSH keys |
 | [spec/secrets.md](spec/secrets.md) | Secrets |
 | [spec/sessions.md](spec/sessions.md), [spec/inventory.md](spec/inventory.md) | Remote machines and inventories |
+| [spec/events.md](spec/events.md), [spec/otlp.md](spec/otlp.md) | The events of a run, as JSON and for OpenTelemetry |
 | [spec/tool.md](spec/tool.md) | The `runcil` command |
 
 ## About this repository
