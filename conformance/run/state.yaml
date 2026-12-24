@@ -472,6 +472,88 @@ cases:
       - operation: package
         args: {names: ["curl-minimal"], state: "latest", manager: "dnf"}
 
+  - name: dnf uses repositories that are switched off
+    source: |
+      package ["htop", "curl"] as pkg:
+          state: "latest"
+          refresh: true
+          manager: "dnf"
+          enableRepositories: ["epel", "crb"]
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "htop"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "curl"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "makecache", "--enablerepo=epel", "--enablerepo=crb"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "upgrade", "--assumeno", "--enablerepo=epel", "--enablerepo=crb", "curl"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "Dependencies resolved.\nNothing to do.\nComplete!\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dnf", "install", "--assumeyes", "--enablerepo=epel", "--enablerepo=crb", "htop"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["htop", "curl"], state: "latest", refresh: true, manager: "dnf", enableRepositories: ["epel", "crb"]}
+
+  - name: a removal needs no repository
+    source: |
+      package "htop" as pkg:
+          state: "absent"
+          manager: "yum"
+          enableRepositories: ["epel"]
+
+      output: pkg.output.removed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["rpm", "--query", "--quiet", "--whatprovides", "htop"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["yum", "remove", "--assumeyes", "htop"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: ["htop"]
+    calls:
+      - operation: package
+        args: {names: ["htop"], state: "absent", manager: "yum", enableRepositories: ["epel"]}
+
+  - name: repositories with a tool that has no such option fail before the probe
+    source: |
+      package "htop":
+          manager: "apt"
+          enableRepositories: ["epel"]
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["htop"], manager: "apt", enableRepositories: ["epel"]}
+
+  - name: two repositories in one name fail before the first call
+    source: |
+      package "htop":
+          enableRepositories: ["epel,crb"]
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["htop"], enableRepositories: ["epel,crb"]}
+
   - name: latest with yum upgrades by its plan
     source: |
       package "expat" as pkg:
