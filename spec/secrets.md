@@ -279,6 +279,8 @@ secrets:
     file: keys/deploy
   vaultToken:
     command: ["pass", "show", "infrastructure/vault"]
+  dbPassword:
+    vault: {mount: secret, path: app/db, field: password}
 ```
 
 | Source | The value |
@@ -287,9 +289,10 @@ secrets:
 | `file` | The content of the file. A path in the manifest is relative to the root of the project; a path of an option is relative to the working directory |
 | `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` until the end. A descriptor that is not open is an error |
 | `command` | The standard output of the program, which runs on the machine of the tool, in the root of the project, with an empty input. An exit code other than 0 is an error, and so is an output above the limit of the tool: a secret is a token or a key, and no document. The error names the secret. Its standard error is not shown |
+| `vault` | A field of a secret that a server of HashiCorp Vault keeps (section 8.1) |
 | Prompt | The line that was typed, without its end |
 
-- For the type `string`, the value must be valid UTF-8. From a file, a file descriptor and a command, one line feed at the end is removed, with a carriage return before it.
+- For the type `string`, the value must be valid UTF-8. From a file, a file descriptor, a command and Vault, one line feed at the end is removed, with a carriage return before it.
 - For the type `bytes`, a file, a file descriptor and a command give their bytes unchanged. A variable and a prompt give the UTF-8 encoding of their text.
 - An empty value is a value.
 - The variables `RUNCIL_SECRET_…` are not passed on to the processes of the scenario ([operations.md](operations.md), section 3.2). Neither is a variable that gave the value of a secret because `--secret-env` or the key `env` of the manifest names it.
@@ -306,11 +309,54 @@ exec "gh release list":
 
 With `--secret-env token=GITHUB_TOKEN`, the process gets the value under its old name. It got a secret from the scenario, so `stdout`, `stderr` and `text` of its result are not public (section 3).
 
-The arguments are bound, and the selection of `--tags` and `--skip-tags` is checked (tool.md, sections "Argument file" and "Tags"), before the first secret is obtained. A command line that is not valid therefore asks for no secret and starts no `command`. There is one exception: if the argument file or the inventory can be read only once, as a pipe can, `run` may obtain the secrets before it reads it.
+The arguments are bound, and the selection of `--tags` and `--skip-tags` is checked (tool.md, sections "Argument file" and "Tags"), before the first secret is obtained. A command line that is not valid therefore asks for no secret, starts no `command` and connects to no `vault`. There is one exception: if the argument file or the inventory can be read only once, as a pipe can, `run` may obtain the secrets before it reads it.
 
 All secrets are obtained before the first step, in the order of their declarations. If one cannot be obtained, nothing runs, all such secrets are reported together, and the tool ends with the status 2.
 
 Left out for now: sources that fetch a value when it is first needed, values that expire, and providers that are extensions.
+
+## 8.1. Vault
+
+The source `vault` reads one field of a secret from an engine of the type KV of a server of HashiCorp Vault, or of a server with the same HTTP API. The tool sends the requests itself and needs no other program.
+
+```yaml
+secrets:
+  dbPassword:
+    vault:
+      mount: secret
+      path: app/db
+      field: password
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `mount` | Yes | The path where the engine is mounted |
+| `path` | Yes | The path of the secret in the engine, without the part `data/` that the API adds |
+| `field` | Yes | The name of the field |
+| `kv` | No | The version of the engine: `2`, which is the value without it, or `1` |
+
+`mount` and `path` have no `/` at their start or end, no empty part, and no part `.` or `..`.
+
+These variables of the environment are those of the client of Vault:
+
+| Variable | Meaning |
+|---|---|
+| `VAULT_ADDR` | The URL of the server, with the scheme `https` or `http`. Required |
+| `VAULT_TOKEN` | The token. Without it the tool reads the file `.vault-token` in the directory that `HOME` names, without the white space around its content. Without both, the source is an error |
+| `VAULT_NAMESPACE` | The namespace. Without it the request names none |
+| `VAULT_CACERT` | A file with certificates in PEM. The certificate of the server has to lead to one of them. The usual authorities do not count then |
+
+A variable with an empty value counts as one that is not set.
+
+- The request is `GET` of `/v1/<mount>/data/<path>` for the version 2, and of `/v1/<mount>/<path>` for the version 1, below the path of `VAULT_ADDR`. It has the headers `X-Vault-Token`, `X-Vault-Request` with the value `true`, and `X-Vault-Namespace` if there is a namespace. Entries with the same engine, path and version need one request.
+- The proxy comes from the variables of [network.md](network.md), section 3.2, in the environment of the tool.
+- A server can send the tool to another one with the status 307 or 308. The tool follows once, and never from `https` to `http`.
+- The answer has the status 200 and the field in `data.data` for the version 2, and in `data` for the version 1. A field that is no string is an error. The type `bytes` gets the UTF-8 encoding of the string.
+- Every other status, a server that cannot be reached, a certificate that is not trusted, and a server that does not answer in 30 seconds are errors. The error names the secret, the path of the request and the status, and the messages that the server gives in `errors`. It never holds a value or the token.
+- `VAULT_TOKEN` is no secret of the scenario. The processes of the scenario get it, as every other variable of the tool.
+- A lease is neither renewed nor revoked. An engine that makes a new secret for every request, such as the one for databases, is no source.
+
+The tool connects to the server when it obtains the secrets, so `check`, `test`, `fmt` and `doc` never do. A built program reads no manifest. It gets such a secret from its caller, for example with `--secret-fd`.
 
 ---
 
