@@ -1,0 +1,732 @@
+# The standard package std/postgres (std.md, section 11). world answers the
+# calls of host that its modules make. The names are hexadecimal digits in the
+# statements: 617070 is app.
+cases:
+  # 11.1. postgres.role
+  - name: postgres.role makes a role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app" as done:
+          createDatabase: true
+          superuser: false
+          connectionLimit: 5
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : null, \"superuser\" : null, \"createDatabase\" : null, \"createRole\" : null, \"replication\" : null, \"bypassRowSecurity\" : null, \"inherit\" : null, \"connectionLimit\" : null}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER CREATEDB CONNECTION LIMIT 5', convert_from(decode('617070', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.role
+        args: {name: "app", createDatabase: true, superuser: false, connectionLimit: 5}
+
+  - name: postgres.role with the attributes of the role changes nothing
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app" as done:
+          superuser: false
+          connectionLimit: -1
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : true, \"superuser\" : false, \"createDatabase\" : false, \"createRole\" : false, \"replication\" : false, \"bypassRowSecurity\" : false, \"inherit\" : true, \"connectionLimit\" : -1}\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: postgres.role
+        args: {name: "app", superuser: false, connectionLimit: -1}
+
+  - name: postgres.role changes only what differs
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app" as done:
+          login: false
+          superuser: false
+          createRole: true
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : true, \"superuser\" : false, \"createDatabase\" : false, \"createRole\" : false, \"replication\" : false, \"bypassRowSecurity\" : false, \"inherit\" : true, \"connectionLimit\" : -1}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('ALTER ROLE %I NOLOGIN CREATEROLE', convert_from(decode('617070', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.role
+        args: {name: "app", login: false, superuser: false, createRole: true}
+
+  - name: postgres.role takes a name with a quote, a space and letters of any script
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "O'Neil Ж", login: false
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('4f274e65696c20d096', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : null, \"superuser\" : null, \"createDatabase\" : null, \"createRole\" : null, \"replication\" : null, \"bypassRowSecurity\" : null, \"inherit\" : null, \"connectionLimit\" : null}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('CREATE ROLE %I NOLOGIN', convert_from(decode('4f274e65696c20d096', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: postgres.role
+        args: {name: "O'Neil Ж", login: false}
+
+  - name: postgres.role connects to the server that is given
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app":
+          host: "db.example.com"
+          port: 5433
+          user: "admin"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-h", "db.example.com", "-p", "5433", "-U", "admin"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : true, \"superuser\" : false, \"createDatabase\" : false, \"createRole\" : false, \"replication\" : false, \"bypassRowSecurity\" : false, \"inherit\" : true, \"connectionLimit\" : -1}\n", stderr: ""}
+    status: success
+    calls:
+      - operation: postgres.role
+        args: {name: "app", host: "db.example.com", port: 5433, user: "admin"}
+
+  - name: postgres.role removes a role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app" as done, state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : true, \"superuser\" : false, \"createDatabase\" : false, \"createRole\" : false, \"replication\" : false, \"bypassRowSecurity\" : false, \"inherit\" : true, \"connectionLimit\" : -1}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('DROP ROLE %I', convert_from(decode('617070', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.role
+        args: {name: "app", state: "absent"}
+
+  - name: postgres.role has nothing to remove
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app" as done, state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : null, \"superuser\" : null, \"createDatabase\" : null, \"createRole\" : null, \"replication\" : null, \"bypassRowSecurity\" : null, \"inherit\" : null, \"connectionLimit\" : null}\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: postgres.role
+        args: {name: "app", state: "absent"}
+
+  - name: postgres.role fails if the server refuses the connection
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 2, stdout: "", stderr: "psql: error: connection refused\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: postgres.role
+        args: {name: "app"}
+
+  - name: a dry run of postgres.role asks and changes nothing
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app"
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : null, \"superuser\" : null, \"createDatabase\" : null, \"createRole\" : null, \"replication\" : null, \"bypassRowSecurity\" : null, \"inherit\" : null, \"connectionLimit\" : null}\n", stderr: ""}
+    status: success
+    calls:
+      - operation: postgres.role
+        args: {name: "app"}
+        state: planned
+        changed: true
+
+  - name: postgres.role does not take a name with more than 63 bytes
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.role
+        args: {name: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+
+  - name: postgres.role does not take a name that is empty
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role ""
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.role
+        args: {name: ""}
+
+  - name: postgres.role does not take another state
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app", state: "gone"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.role
+        args: {name: "app", state: "gone"}
+
+  - name: postgres.role does not take a connection limit below -1
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app", connectionLimit: -2
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.role
+        args: {name: "app", connectionLimit: -2}
+
+
+  # 11.2. postgres.password
+  - name: postgres.password sets another password
+    source: |
+      import "std/postgres" as postgres
+
+      secret password: string
+
+      postgres.password "app" as done:
+          using:
+              password: password
+
+      output: done.changed
+    secrets: {password: "s3cr3t"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: &compare |
+            SET search_path = pg_catalog;
+            SET track_activities = off;
+            SET log_statement = 'none';
+            SET log_min_duration_statement = -1;
+            SET log_min_duration_sample = -1;
+            SET log_transaction_sample_rate = 0;
+            SET log_min_error_statement = 'panic';
+            SET pg_stat_statements.track = 'none';
+            CREATE TEMP TABLE runcil_given (role text, password text);
+            COPY runcil_given FROM STDIN (DELIMITER ' ');
+            617070 733363723374
+            \.
+            WITH RECURSIVE given AS (
+              SELECT decode(role, 'hex') AS role, decode(password, 'hex') AS pw FROM runcil_given
+            ), found AS (
+              SELECT a.*, regexp_match(a.rolpassword, '^SCRAM-SHA-256\$([0-9]+):([^$]+)\$([^:]+):(.+)$') AS s, g.pw
+              FROM given g JOIN pg_authid a ON a.oid = quote_ident(convert_from(g.role, 'UTF8'))::regrole
+            ), keys AS (
+              SELECT f.s[1]::int AS n, decode(f.s[2], 'base64') AS salt,
+                ('x' || rpad(encode(CASE WHEN length(f.pw) > 64 THEN sha256(f.pw) ELSE f.pw END, 'hex'), 128, '0'))::bit(512) AS k
+              FROM found f WHERE f.s IS NOT NULL
+            ), pads AS (
+              SELECT n, salt,
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('36', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ik,
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('5c', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ok
+              FROM keys
+            ), rounds AS (
+              SELECT 1 AS i, n, ik, ok, sha256(ok || sha256(ik || salt || '\x00000001'::bytea)) AS u,
+                ('x' || encode(sha256(ok || sha256(ik || salt || '\x00000001'::bytea)), 'hex'))::bit(256)::varbit AS x
+              FROM pads
+              UNION ALL
+              SELECT r.i + 1, r.n, r.ik, r.ok, v.u, (r.x # ('x' || encode(v.u, 'hex'))::bit(256))::varbit
+              FROM rounds r CROSS JOIN LATERAL (SELECT sha256(r.ok || sha256(r.ik || r.u)) AS u) v
+              WHERE r.i < r.n
+            ), salted AS (
+              SELECT (x::bit(512)) AS k FROM rounds WHERE i = n
+            ), last AS (
+              SELECT
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('36', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ik,
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('5c', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ok
+              FROM salted
+            )
+            SELECT
+              CASE
+                WHEN f.rolpassword = convert_from(f.pw, 'UTF8') THEN 'same'
+                WHEN f.s IS NOT NULL THEN CASE WHEN (SELECT encode(sha256(ok || sha256(ik || convert_to('Server Key', 'UTF8'))), 'base64') FROM last) = f.s[4] THEN 'same' ELSE 'other' END
+                WHEN f.rolpassword = 'md5' || md5(f.pw || convert_to(f.rolname, 'UTF8')) THEN 'same'
+                ELSE 'other'
+              END
+            FROM found f;
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "other\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: &change |
+            SET search_path = pg_catalog;
+            SET track_activities = off;
+            SET log_statement = 'none';
+            SET log_min_duration_statement = -1;
+            SET log_min_duration_sample = -1;
+            SET log_transaction_sample_rate = 0;
+            SET log_min_error_statement = 'panic';
+            SET pg_stat_statements.track = 'none';
+            CREATE TEMP TABLE runcil_given (role text, password text);
+            COPY runcil_given FROM STDIN (DELIMITER ' ');
+            617070 733363723374
+            \.
+            SELECT format('ALTER ROLE %I PASSWORD %L', convert_from(decode(role, 'hex'), 'UTF8'), convert_from(decode(password, 'hex'), 'UTF8')) FROM runcil_given \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: postgres.password with the password of the role changes nothing
+    source: |
+      import "std/postgres" as postgres
+
+      secret password: string
+
+      postgres.password "app" as done:
+          using:
+              password: password
+
+      output: done.changed
+    secrets: {password: "s3cr3t"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: *compare
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: postgres.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: postgres.password fails without the role
+    source: |
+      import "std/postgres" as postgres
+
+      secret password: string
+
+      postgres.password "app" as done:
+          using:
+              password: password
+
+      output: done.changed
+    secrets: {password: "s3cr3t"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: *compare
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 3, stdout: "", stderr: "ERROR:  role \"app\" does not exist\n"}
+    status: failed
+    error: {code: RCL5101, at: "5:1"}
+    calls:
+      - operation: postgres.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: postgres.password does not take an empty password
+    source: |
+      import "std/postgres" as postgres
+
+      secret password: string
+
+      postgres.password "app" as done:
+          using:
+              password: password
+
+      output: done.changed
+    secrets: {password: ""}
+    status: failed
+    error: {code: RCL4005, at: "5:1"}
+    calls:
+      - operation: postgres.password
+        args: {name: "app", password: {"$redacted": true}}
+
+
+  # 11.3. postgres.database
+  - name: postgres.database makes a database
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app" as done:
+          owner: "app"
+          encoding: "UTF8"
+          collate: "de_DE.UTF-8"
+          ctype: "C"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+              'collate', datcollate, 'ctype', datctype,
+              'sameOwner', pg_get_userbyid(datdba) = convert_from(decode('617070', 'hex'), 'UTF8'),
+              'sameEncoding', encoding = pg_char_to_encoding(convert_from(decode('55544638', 'hex'), 'UTF8')))
+            FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"encoding\" : null, \"collate\" : null, \"ctype\" : null, \"sameOwner\" : null, \"sameEncoding\" : null}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('CREATE DATABASE %I OWNER %I ENCODING %L LC_COLLATE %L LC_CTYPE %L TEMPLATE %I', convert_from(decode('617070', 'hex'), 'UTF8'), convert_from(decode('617070', 'hex'), 'UTF8'), convert_from(decode('55544638', 'hex'), 'UTF8'), convert_from(decode('64655f44452e5554462d38', 'hex'), 'UTF8'), convert_from(decode('43', 'hex'), 'UTF8'), 'template0') \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.database
+        args: {name: "app", owner: "app", encoding: "UTF8", collate: "de_DE.UTF-8", ctype: "C"}
+
+  - name: postgres.database leaves the template to the server without an encoding and a locale
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+              'collate', datcollate, 'ctype', datctype,
+              'sameOwner', pg_get_userbyid(datdba) = convert_from(decode('', 'hex'), 'UTF8'),
+              'sameEncoding', encoding = pg_char_to_encoding(convert_from(decode('', 'hex'), 'UTF8')))
+            FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"encoding\" : null, \"collate\" : null, \"ctype\" : null, \"sameOwner\" : null, \"sameEncoding\" : null}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('CREATE DATABASE %I', convert_from(decode('617070', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: postgres.database
+        args: {name: "app"}
+
+  - name: postgres.database takes two names of one locale as equal
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app" as done:
+          owner: "app"
+          encoding: "utf-8"
+          collate: "en_US.UTF-8"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+              'collate', datcollate, 'ctype', datctype,
+              'sameOwner', pg_get_userbyid(datdba) = convert_from(decode('617070', 'hex'), 'UTF8'),
+              'sameEncoding', encoding = pg_char_to_encoding(convert_from(decode('7574662d38', 'hex'), 'UTF8')))
+            FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"encoding\" : \"UTF8\", \"collate\" : \"en_US.utf8\", \"ctype\" : \"en_US.utf8\", \"sameOwner\" : true, \"sameEncoding\" : true}\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: postgres.database
+        args: {name: "app", owner: "app", encoding: "utf-8", collate: "en_US.UTF-8"}
+
+  - name: postgres.database gives the database to another role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app" as done, owner: "app"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+              'collate', datcollate, 'ctype', datctype,
+              'sameOwner', pg_get_userbyid(datdba) = convert_from(decode('617070', 'hex'), 'UTF8'),
+              'sameEncoding', encoding = pg_char_to_encoding(convert_from(decode('', 'hex'), 'UTF8')))
+            FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"encoding\" : \"UTF8\", \"collate\" : \"C\", \"ctype\" : \"C\", \"sameOwner\" : false, \"sameEncoding\" : false}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('ALTER DATABASE %I OWNER TO %I', convert_from(decode('617070', 'hex'), 'UTF8'), convert_from(decode('617070', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.database
+        args: {name: "app", owner: "app"}
+
+  - name: postgres.database cannot change the encoding or a locale
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app":
+          owner: "app"
+          encoding: "UTF8"
+          collate: "C"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+              'collate', datcollate, 'ctype', datctype,
+              'sameOwner', pg_get_userbyid(datdba) = convert_from(decode('617070', 'hex'), 'UTF8'),
+              'sameEncoding', encoding = pg_char_to_encoding(convert_from(decode('55544638', 'hex'), 'UTF8')))
+            FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"encoding\" : \"LATIN1\", \"collate\" : \"de_DE\", \"ctype\" : \"de_DE\", \"sameOwner\" : false, \"sameEncoding\" : false}\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: postgres.database
+        args: {name: "app", owner: "app", encoding: "UTF8", collate: "C"}
+
+  - name: postgres.database removes a database
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app" as done, state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+              'collate', datcollate, 'ctype', datctype,
+              'sameOwner', pg_get_userbyid(datdba) = convert_from(decode('', 'hex'), 'UTF8'),
+              'sameEncoding', encoding = pg_char_to_encoding(convert_from(decode('', 'hex'), 'UTF8')))
+            FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"encoding\" : \"UTF8\", \"collate\" : \"C\", \"ctype\" : \"C\", \"sameOwner\" : false, \"sameEncoding\" : false}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('DROP DATABASE %I', convert_from(decode('617070', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.database
+        args: {name: "app", state: "absent"}
+
+  - name: postgres.database does not take another state
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app", state: "gone"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.database
+        args: {name: "app", state: "gone"}

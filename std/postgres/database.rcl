@@ -103,7 +103,7 @@ values:
         [["LC_CTYPE %L", given[4]]] if ctype has value else [],
         [["TEMPLATE %I", given[5] if template has value else "'template0'"]] if base has value else [],
     )
-    create: "SELECT format('CREATE DATABASE %I $(join([x[0] for x in parts], " "))', $(join(concat([given[0]], [x[1] for x in parts]), ", ")))"
+    create: "SELECT format('$(join(concat(["CREATE DATABASE %I"], [x[0] for x in parts]), " "))', $(join(concat([given[0]], [x[1] for x in parts]), ", ")))"
     move: "SELECT format('ALTER DATABASE %I OWNER TO %I', $(given[0]), $(given[1]))"
     drop: "SELECT format('DROP DATABASE %I', $(given[0]))"
 

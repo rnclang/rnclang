@@ -319,9 +319,10 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | `mount` | Standard package | later | `mount.point "/data", source: dev, type: "ext4"` | |
 | `sysctl` | Standard package | later | `sysctl.value "vm.swappiness", value: "10"` | |
 | `git` | Standard package | later | `git.checkout url, to: "/opt/app", ref: tag` | The operation compares the commit that the name has in the repository with the one of the directory, so a dry run can say whether it changes something. Changed files fail it, unless `force: true` |
+| `postgresql_user`, `postgresql_db` | Standard package | later | `postgres.role "app"`, `postgres.database "app", owner: "app"` | `postgres.password` is an operation of its own, with the password as a secret. Only `psql` is needed, no Python package. Rights (`postgresql_privs`) are `exec` of `psql` |
 | `hostname`, `timezone`, `locale` | Standard package | later | `std/system` | |
 | `selinux`, `seboolean`, AppArmor | Standard package | later | `std/selinux`, `std/apparmor` | |
-| Cloud, containers, databases, Kubernetes | Extension | | A package of Runcil modules around the client programs (`psql`, `docker`, `kubectl`), and later LLVM extensions | Outside the base of a system. A database client with a password in the environment is `exec` with `env` today |
+| Cloud, containers, other databases, Kubernetes | Extension | | A package of Runcil modules around the client programs (`mysql`, `docker`, `kubectl`), and later LLVM extensions | Outside the base of a system. A database client with a password in the environment is `exec` with `env` today |
 | Windows, network devices | Out of scope | | | |
 
 ## 15. What Runcil has that a playbook has not
