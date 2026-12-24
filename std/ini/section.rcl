@@ -40,7 +40,7 @@ values:
     text: current.output ?? ""
     parts: split(text, "\n")
     old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
-    title: '^\[[ \t]*' + regex.escape(name) + '[ \t]*\]'
+    title: '^\[\s*' + regex.escape(name) + '\s*\]'
     titles: collect
         each: i, l in old
         when: regex.matches(l, title)

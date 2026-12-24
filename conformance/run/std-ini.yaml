@@ -321,6 +321,78 @@ cases:
       - operation: ini.option
         args: {path: "/etc/app.ini", name: "level", value: "2"}
 
+  - name: ini.option finds an option in lines that end with a carriage return
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/my.cnf" as done:
+          section: "mysqld"
+          name: "skip-name-resolve"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/my.cnf"}
+        result: {output: "[mysqld]\r\nskip-name-resolve\r\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/my.cnf", content: "[mysqld]\r\nskip-name-resolve\r\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/my.cnf", section: "mysqld", name: "skip-name-resolve"}
+
+  - name: ini.option adds an option before an empty line with a carriage return
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/my.cnf" as done:
+          section: "mysqld"
+          name: "port"
+          value: "1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/my.cnf"}
+        result: {output: "[mysqld]\r\nlog\r\n\r\n[client]\r\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/my.cnf", content: "[mysqld]\r\nlog\r\nport = 1\n\r\n[client]\r\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/my.cnf", section: "mysqld", name: "port", value: "1"}
+
+  - name: ini.option with create fails for a link to nothing
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          name: "level"
+          value: "2"
+          create: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.ini"}
+        result: {output: {name: "app.ini", path: "/etc/app.ini", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 511}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.ini"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "level", value: "2", create: true}
+
   - name: ini.option fails for a section that stands twice
     source: |
       import "std/ini" as ini
@@ -473,6 +545,34 @@ cases:
     calls:
       - operation: ini.section
         args: {path: "/etc/yum.repos.d/docker-ce.repo", name: "nightly", state: "absent"}
+
+  - name: ini.section finds a name with white space around it
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/app.ini" as done:
+          name: "main"
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.ini"}
+        result: {output: {name: "app.ini", path: "/etc/app.ini", kind: "file", size: 13, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.ini"}
+        result: {output: "[\fmain\t]\nx=1\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.ini", content: ""}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/app.ini", name: "main", state: "absent"}
 
   - name: ini.section with absent changes nothing without the section
     source: |

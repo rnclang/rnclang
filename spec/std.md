@@ -335,7 +335,7 @@ These rules hold for both operations:
 - A line is a line of `file.line` ([operations.md](operations.md), section 4.9). The new content is the lines, each followed by a line feed. If the lines stay as they were, the content stays as it was, also without a line feed at its end.
 - A section starts with a line whose first character is `[`, and goes on to the next such line or to the end of the file. Its name is the text between the brackets without the white space around it, and what follows the `]` does not matter. Names of sections and options are compared with their case.
 - The two operations take `create`, `owner`, `group`, `mode` and `validate` as `file.line` does.
-- The file must exist (`RCL5201`), unless `create` is true or `state` is `"absent"`. With `"present"`, a file that does not exist counts as empty, and `file` creates it. With `"absent"` there is nothing to do.
+- The file must exist (`RCL5201`), unless `create` is true or `state` is `"absent"`. With `"present"`, a file that does not exist counts as empty, and `file` creates it. With `"absent"` there is nothing to do. `fs.stat` does not follow a symbolic link, so a link to nothing is a path that exists, and `fs.read` fails with `RCL5201`.
 - A section that the file has more than once fails the operation with `RCL5006`, and nothing is written. The message names the numbers of the lines, counted from 1. Some programs take all of such sections together and others the last one, so the operation does not choose one.
 
 The calls of `host`, in this order:
@@ -367,6 +367,8 @@ ini.option "/etc/php.ini":
 | `separator` | `string` | `" = "` | What stands between the name and the value in a line that the operation writes: `=`, with spaces and tabs around it |
 | `create` | `bool` | `false` | `true`: a file that does not exist counts as empty |
 | `owner`, `group`, `mode`, `validate` | As for `file.line` | Not passed on | Passed on to `file`, as for `file.line` |
+
+White space is that of [values.md](values.md), section 2.3, so a carriage return at the end of a line is no part of a value. A line that the operation writes ends with a line feed alone.
 
 A line of the option is the name, with white space or nothing before it, and then the end of the line or a `=`. White space can stand around the `=`. The value is the text after the first `=`, without the white space around it. A line that starts with `#` or `;` is a comment, also if it holds an option.
 

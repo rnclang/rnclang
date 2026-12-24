@@ -60,7 +60,7 @@ values:
     text: current.output ?? ""
     parts: split(text, "\n")
     old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
-    title: '^\[[ \t]*' + regex.escape(section ?? "") + '[ \t]*\]'
+    title: '^\[\s*' + regex.escape(section ?? "") + '\s*\]'
     titles: collect
         each: i, l in old
         when: section != null and regex.matches(l, title)
@@ -80,7 +80,7 @@ values:
         when: i >= start and startsWith(l, "[")
         item: i
     end: nexts[0] if len(nexts) > 0 else len(old)
-    option: '^[ \t]*' + regex.escape(name) + '[ \t]*(=.*)?$'
+    option: '^\s*' + regex.escape(name) + '\s*(=.*)?$'
     hits: collect
         each: i, l in old
         when: known and i >= start and i < end and regex.matches(l, option)
@@ -100,7 +100,7 @@ values:
     equal: len(hits) == 1 and now[0] == value
     used: collect
         each: i, l in old
-        when: i >= start and i < end and not regex.matches(l, '^[ \t]*([#;].*)?$')
+        when: i >= start and i < end and not regex.matches(l, '^\s*([#;].*)?$')
         item: i + 1
     # A new option goes after the last line that is no comment.
     place: used[len(used) - 1] if len(used) > 0 else start
