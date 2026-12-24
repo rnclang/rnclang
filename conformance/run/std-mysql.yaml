@@ -1,0 +1,1130 @@
+# The standard package std/mysql (std.md, section 12). world answers the calls
+# of host that its modules make. The names are hexadecimal digits in the
+# statements: 617070 is app, and 6c6f63616c686f7374 is localhost.
+cases:
+  # 12.1. mysql.user
+  - name: mysql.user makes an account of MySQL with its rights
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done:
+          grants:
+              "my_app.*": ["select", "INSERT"]
+              "*.*": ["PROCESS"]
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=0 mariadb=0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            CREATE USER `app`@`localhost` IDENTIFIED WITH caching_sha2_password AS '$A$005$NobodyHasThisHash123...........................................';
+            GRANT PROCESS ON *.* TO `app`@`localhost`;
+            GRANT SELECT, INSERT ON `my\_app`.* TO `app`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"my_app.*": ["select", "INSERT"], "*.*": ["PROCESS"]}}}
+
+  - name: mysql.user makes an account of MariaDB without rights
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=0 mariadb=1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            CREATE USER `app`@`localhost` IDENTIFIED VIA mysql_native_password USING 'invalid';
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app"}
+
+  - name: mysql.user with the rights of the account changes nothing
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done:
+          grants:
+              "my_app.*": ["ALL", "GRANT OPTION"]
+              "app.log": ["insert"]
+              "*.*": ["replication client"]
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=1\nGRANT `reader` TO `app`@`localhost`\nGRANT BINLOG MONITOR ON *.* TO `app`@`localhost` IDENTIFIED BY PASSWORD '*85CF96EFC508ED69F5581D1F0DF8C73EE96B86A0'\nGRANT ALL PRIVILEGES ON `my\\_app`.* TO `app`@`localhost` WITH GRANT OPTION\nGRANT DELETE ON `other`.* TO `app`@`localhost`\nGRANT SELECT (`a`, `b`), INSERT ON `app`.`log` TO `app`@`localhost`\nGRANT EXECUTE ON PROCEDURE `my_app`.`p` TO `app`@`localhost`\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"my_app.*": ["ALL", "GRANT OPTION"], "app.log": ["insert"], "*.*": ["replication client"]}}}
+
+  - name: mysql.user gives what is missing and takes away the rest
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done:
+          grants:
+              "app.*": ["SELECT", "UPDATE"]
+              "app.log": ["ALL"]
+              "app.old": []
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT USAGE ON *.* TO `app`@`localhost`\nGRANT SELECT, INSERT, DELETE ON `app`.* TO `app`@`localhost` WITH GRANT OPTION\nGRANT SELECT ON `app`.`old` TO `app`@`localhost`\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            REVOKE INSERT, DELETE ON `app`.* FROM `app`@`localhost`;
+            GRANT UPDATE ON `app`.* TO `app`@`localhost`;
+            REVOKE GRANT OPTION ON `app`.* FROM `app`@`localhost`;
+            GRANT ALL ON `app`.`log` TO `app`@`localhost`;
+            REVOKE SELECT ON `app`.`old` FROM `app`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"app.*": ["SELECT", "UPDATE"], "app.log": ["ALL"], "app.old": []}}}
+
+  - name: mysql.user takes single rights from ALL
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done, grants: {"app.*": ["SELECT"]}
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT USAGE ON *.* TO `app`@`localhost`\nGRANT ALL PRIVILEGES ON `app`.* TO `app`@`localhost`\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            REVOKE ALL ON `app`.* FROM `app`@`localhost`;
+            GRANT SELECT ON `app`.* TO `app`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"app.*": ["SELECT"]}}}
+
+  - name: mysql.user knows ALL on the whole server, which MySQL lists one by one
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done, grants: {"*.*": ["ALL"]}
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SHOW PRIVILEGES;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT SELECT, PROCESS ON *.* TO `app`@`localhost`\nGRANT BACKUP_ADMIN ON *.* TO `app`@`localhost`\nSelect\tTables\tTo retrieve rows from table\nGrant option\tDatabases,Tables,Functions,Procedures\tTo give to other users those privileges you possess\nProcess\tServer Admin\tTo view the plain text of currently executing queries\nProxy\tServer Admin\tTo make proxy user possible\nUsage\tServer Admin\tNo privileges - allow connect only\nBACKUP_ADMIN\tServer Admin\t\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"*.*": ["ALL"]}}}
+
+  - name: mysql.user gives ALL if one right of the server is missing
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done, grants: {"*.*": ["ALL"]}
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SHOW PRIVILEGES;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT SELECT, PROCESS ON *.* TO `app`@`localhost`\nSelect\tTables\tTo retrieve rows from table\nGrant option\tDatabases,Tables,Functions,Procedures\tTo give to other users those privileges you possess\nProcess\tServer Admin\tTo view the plain text of currently executing queries\nProxy\tServer Admin\tTo make proxy user possible\nUsage\tServer Admin\tNo privileges - allow connect only\nBACKUP_ADMIN\tServer Admin\t\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            GRANT ALL ON *.* TO `app`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"*.*": ["ALL"]}}}
+
+  - name: mysql.user takes names with quotes, a space and letters of any script
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "O'Neil `Ж`":
+          host: "%.Example.com"
+          grants: {"a`b.c.d": ["SELECT"]}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'4f274e65696c2060d09660' USING utf8mb4);
+            SET @h = CONVERT(x'252e6578616d706c652e636f6d' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=0 mariadb=0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            CREATE USER `O'Neil ``Ж```@`%.example.com` IDENTIFIED WITH caching_sha2_password AS '$A$005$NobodyHasThisHash123...........................................';
+            GRANT SELECT ON `a``b`.`c.d` TO `O'Neil ``Ж```@`%.example.com`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: mysql.user
+        args: {name: "O'Neil `Ж`", host: "%.Example.com", grants: {"$map": {"a`b.c.d": ["SELECT"]}}}
+
+  - name: mysql.user connects to the server that is given
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app":
+          server: "db.example.com"
+          port: 3307
+          login: "admin"
+          optionFile: "/root/admin.cnf"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--defaults-extra-file=/root/admin.cnf", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql", "--host=db.example.com", "--port=3307", "--user=admin"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT USAGE ON *.* TO `app`@`localhost`\n", stderr: ""}
+    status: success
+    calls:
+      - operation: mysql.user
+        args: {name: "app", server: "db.example.com", port: 3307, login: "admin", optionFile: "/root/admin.cnf"}
+
+  - name: mysql.user removes an account
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done, state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT USAGE ON *.* TO `app`@`localhost`\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            DROP USER `app`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app", state: "absent"}
+
+  - name: mysql.user removes the anonymous account
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "", state: "absent"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=1\nGRANT USAGE ON *.* TO ``@`localhost`\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            DROP USER ''@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: mysql.user
+        args: {name: "", state: "absent"}
+
+  - name: mysql.user has nothing to remove
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done, state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=0 mariadb=0\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: mysql.user
+        args: {name: "app", state: "absent"}
+
+  - name: mysql.user fails if the server refuses the connection
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 1, stdout: "", stderr: "ERROR 1698 (28000): Access denied for user 'root'@'localhost'\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: "app"}
+
+  - name: a dry run of mysql.user asks and changes nothing
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app"
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=0 mariadb=0\n", stderr: ""}
+    status: success
+    calls:
+      - operation: mysql.user
+        args: {name: "app"}
+        state: planned
+        changed: true
+
+  - name: mysql.user does not take a name that is empty
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user ""
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: ""}
+
+  - name: mysql.user does not take a host with a line feed
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app", host: "a\nb"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: "app", host: "a\nb"}
+
+  - name: mysql.user does not take another state
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app", state: "gone"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: "app", state: "gone"}
+
+  - name: mysql.user does not take the name of a database as an object
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app", grants: {"app": ["ALL"]}
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"app": ["ALL"]}}}
+
+  - name: mysql.user does not take a table of every database as an object
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app", grants: {"*.log": ["ALL"]}
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"*.log": ["ALL"]}}}
+
+  - name: mysql.user does not take a right on columns
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app", grants: {"app.log": ["SELECT (a)"]}
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"app.log": ["SELECT (a)"]}}}
+
+  # 12.2. mysql.password
+  - name: mysql.password sets another password
+    source: |
+      import "std/mysql" as mysql
+
+      secret appPassword: string
+
+      mysql.password "app" as done:
+          using:
+              password: appPassword
+
+      output: done.changed
+    secrets: {appPassword: "pa'ss"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
+            UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @p = CONVERT(x'7061277373' USING utf8mb4);
+            SET @maria = VERSION() LIKE '%MariaDB%', @hash = '';
+            SET @s = IF(EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h), 'DO 0', CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)));
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SELECT CASE
+              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN CONCAT('kept by ', plugin)
+              ELSE 'other' END
+            FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
+            SET @s = IF(@maria, 'SET SESSION max_recursive_iterations = 1000000', 'SET SESSION cte_max_recursion_depth = 1000000');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET SESSION group_concat_max_len = 1000000;
+            WITH RECURSIVE given AS (
+              SELECT CAST(@p AS BINARY) AS p, LENGTH(@p) AS n,
+                CAST(SUBSTR(authentication_string, 8, 20) AS BINARY) AS s,
+                CONV(SUBSTR(authentication_string, 4, 3), 16, 10) * 1000 AS rounds,
+                CAST(SUBSTR(authentication_string, 28) AS BINARY) AS want
+              FROM mysql.user WHERE User = @u AND Host = @h AND plugin = 'caching_sha2_password'
+            ), bits AS (
+              SELECT 0 AS i UNION ALL SELECT i + 1 FROM bits WHERE i < 15
+            ), b AS (
+              SELECT g.*, UNHEX(SHA2(CONCAT(p, s, p), 256)) AS b FROM given g
+            ), a AS (
+              SELECT b.*, UNHEX(SHA2(CONCAT(p, s, LEFT(REPEAT(b, n DIV 32 + 1), n),
+                UNHEX((SELECT GROUP_CONCAT(HEX(IF((n >> i) & 1, b, p)) ORDER BY i SEPARATOR '') FROM bits WHERE (n >> i) > 0))), 256)) AS a
+              FROM b
+            ), ps AS (
+              SELECT rounds, want, a,
+                LEFT(REPEAT(UNHEX(SHA2(REPEAT(p, n), 256)), n DIV 32 + 1), n) AS p,
+                LEFT(UNHEX(SHA2(REPEAT(s, 16 + ORD(LEFT(a, 1))), 256)), 20) AS s
+              FROM a
+            ), r AS (
+              SELECT 0 AS i, rounds, want, p, s, CAST(a AS BINARY(32)) AS c FROM ps
+              UNION ALL
+              SELECT i + 1, rounds, want, p, s,
+                UNHEX(SHA2(CONCAT(IF(i % 2, p, c), IF(i % 3, s, ''), IF(i % 7, p, ''), IF(i % 2, c, p)), 256))
+              FROM r WHERE i < rounds
+            ), w AS (
+              SELECT want, i, IF(i < 10,
+                (ORD(SUBSTR(c, (i * 21) % 30 + 1, 1)) << 16) | (ORD(SUBSTR(c, (i * 21 + 10) % 30 + 1, 1)) << 8) | ORD(SUBSTR(c, (i * 21 + 20) % 30 + 1, 1)),
+                (ORD(SUBSTR(c, 32, 1)) << 8) | ORD(SUBSTR(c, 31, 1))) AS v
+              FROM (SELECT want, c FROM r WHERE i = rounds) e CROSS JOIN bits WHERE i <= 10
+            )
+            SELECT IF(CONVERT(GROUP_CONCAT(CONCAT(
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', (v & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 6) & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 12) & 63) + 1, 1),
+                IF(i < 10, SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 18) & 63) + 1, 1), ''))
+              ORDER BY i SEPARATOR '') USING binary) = MAX(want), 'same', 'other') AS answer FROM w HAVING COUNT(*) > 0;
+          readOnly: true
+        result: {exitCode: 0, stdout: "other\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
+            UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @p = CONVERT(x'7061277373' USING utf8mb4);
+            SET @maria = VERSION() LIKE '%MariaDB%', @hash = '';
+            SET @s = IF(EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h), 'DO 0', CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)));
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET @s = IF(@maria,
+              CONCAT('PASSWORD ', QUOTE(@hash)),
+              CONCAT('BY ', QUOTE(@p)));
+            SET @s = CONCAT('ALTER USER ', QUOTE(@u), '@', QUOTE(@h), ' IDENTIFIED ', IF(@maria, 'BY ', IF(EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h AND plugin = 'mysql_native_password'), 'WITH mysql_native_password ', 'WITH caching_sha2_password ')), @s);
+            PREPARE s FROM @s;
+            EXECUTE s;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: mysql.password with the password of the account changes nothing
+    source: |
+      import "std/mysql" as mysql
+
+      secret appPassword: string
+
+      mysql.password "app" as done:
+          using:
+              password: appPassword
+
+      output: done.changed
+    secrets: {appPassword: "pa'ss"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
+            UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @p = CONVERT(x'7061277373' USING utf8mb4);
+            SET @maria = VERSION() LIKE '%MariaDB%', @hash = '';
+            SET @s = IF(EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h), 'DO 0', CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)));
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SELECT CASE
+              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN CONCAT('kept by ', plugin)
+              ELSE 'other' END
+            FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
+            SET @s = IF(@maria, 'SET SESSION max_recursive_iterations = 1000000', 'SET SESSION cte_max_recursion_depth = 1000000');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET SESSION group_concat_max_len = 1000000;
+            WITH RECURSIVE given AS (
+              SELECT CAST(@p AS BINARY) AS p, LENGTH(@p) AS n,
+                CAST(SUBSTR(authentication_string, 8, 20) AS BINARY) AS s,
+                CONV(SUBSTR(authentication_string, 4, 3), 16, 10) * 1000 AS rounds,
+                CAST(SUBSTR(authentication_string, 28) AS BINARY) AS want
+              FROM mysql.user WHERE User = @u AND Host = @h AND plugin = 'caching_sha2_password'
+            ), bits AS (
+              SELECT 0 AS i UNION ALL SELECT i + 1 FROM bits WHERE i < 15
+            ), b AS (
+              SELECT g.*, UNHEX(SHA2(CONCAT(p, s, p), 256)) AS b FROM given g
+            ), a AS (
+              SELECT b.*, UNHEX(SHA2(CONCAT(p, s, LEFT(REPEAT(b, n DIV 32 + 1), n),
+                UNHEX((SELECT GROUP_CONCAT(HEX(IF((n >> i) & 1, b, p)) ORDER BY i SEPARATOR '') FROM bits WHERE (n >> i) > 0))), 256)) AS a
+              FROM b
+            ), ps AS (
+              SELECT rounds, want, a,
+                LEFT(REPEAT(UNHEX(SHA2(REPEAT(p, n), 256)), n DIV 32 + 1), n) AS p,
+                LEFT(UNHEX(SHA2(REPEAT(s, 16 + ORD(LEFT(a, 1))), 256)), 20) AS s
+              FROM a
+            ), r AS (
+              SELECT 0 AS i, rounds, want, p, s, CAST(a AS BINARY(32)) AS c FROM ps
+              UNION ALL
+              SELECT i + 1, rounds, want, p, s,
+                UNHEX(SHA2(CONCAT(IF(i % 2, p, c), IF(i % 3, s, ''), IF(i % 7, p, ''), IF(i % 2, c, p)), 256))
+              FROM r WHERE i < rounds
+            ), w AS (
+              SELECT want, i, IF(i < 10,
+                (ORD(SUBSTR(c, (i * 21) % 30 + 1, 1)) << 16) | (ORD(SUBSTR(c, (i * 21 + 10) % 30 + 1, 1)) << 8) | ORD(SUBSTR(c, (i * 21 + 20) % 30 + 1, 1)),
+                (ORD(SUBSTR(c, 32, 1)) << 8) | ORD(SUBSTR(c, 31, 1))) AS v
+              FROM (SELECT want, c FROM r WHERE i = rounds) e CROSS JOIN bits WHERE i <= 10
+            )
+            SELECT IF(CONVERT(GROUP_CONCAT(CONCAT(
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', (v & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 6) & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 12) & 63) + 1, 1),
+                IF(i < 10, SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 18) & 63) + 1, 1), ''))
+              ORDER BY i SEPARATOR '') USING binary) = MAX(want), 'same', 'other') AS answer FROM w HAVING COUNT(*) > 0;
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: mysql.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: mysql.password fails without the account
+    source: |
+      import "std/mysql" as mysql
+
+      secret appPassword: string
+
+      mysql.password "app" as done:
+          using:
+              password: appPassword
+    secrets: {appPassword: "pa'ss"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
+            UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @p = CONVERT(x'7061277373' USING utf8mb4);
+            SET @maria = VERSION() LIKE '%MariaDB%', @hash = '';
+            SET @s = IF(EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h), 'DO 0', CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)));
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SELECT CASE
+              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN CONCAT('kept by ', plugin)
+              ELSE 'other' END
+            FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
+            SET @s = IF(@maria, 'SET SESSION max_recursive_iterations = 1000000', 'SET SESSION cte_max_recursion_depth = 1000000');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET SESSION group_concat_max_len = 1000000;
+            WITH RECURSIVE given AS (
+              SELECT CAST(@p AS BINARY) AS p, LENGTH(@p) AS n,
+                CAST(SUBSTR(authentication_string, 8, 20) AS BINARY) AS s,
+                CONV(SUBSTR(authentication_string, 4, 3), 16, 10) * 1000 AS rounds,
+                CAST(SUBSTR(authentication_string, 28) AS BINARY) AS want
+              FROM mysql.user WHERE User = @u AND Host = @h AND plugin = 'caching_sha2_password'
+            ), bits AS (
+              SELECT 0 AS i UNION ALL SELECT i + 1 FROM bits WHERE i < 15
+            ), b AS (
+              SELECT g.*, UNHEX(SHA2(CONCAT(p, s, p), 256)) AS b FROM given g
+            ), a AS (
+              SELECT b.*, UNHEX(SHA2(CONCAT(p, s, LEFT(REPEAT(b, n DIV 32 + 1), n),
+                UNHEX((SELECT GROUP_CONCAT(HEX(IF((n >> i) & 1, b, p)) ORDER BY i SEPARATOR '') FROM bits WHERE (n >> i) > 0))), 256)) AS a
+              FROM b
+            ), ps AS (
+              SELECT rounds, want, a,
+                LEFT(REPEAT(UNHEX(SHA2(REPEAT(p, n), 256)), n DIV 32 + 1), n) AS p,
+                LEFT(UNHEX(SHA2(REPEAT(s, 16 + ORD(LEFT(a, 1))), 256)), 20) AS s
+              FROM a
+            ), r AS (
+              SELECT 0 AS i, rounds, want, p, s, CAST(a AS BINARY(32)) AS c FROM ps
+              UNION ALL
+              SELECT i + 1, rounds, want, p, s,
+                UNHEX(SHA2(CONCAT(IF(i % 2, p, c), IF(i % 3, s, ''), IF(i % 7, p, ''), IF(i % 2, c, p)), 256))
+              FROM r WHERE i < rounds
+            ), w AS (
+              SELECT want, i, IF(i < 10,
+                (ORD(SUBSTR(c, (i * 21) % 30 + 1, 1)) << 16) | (ORD(SUBSTR(c, (i * 21 + 10) % 30 + 1, 1)) << 8) | ORD(SUBSTR(c, (i * 21 + 20) % 30 + 1, 1)),
+                (ORD(SUBSTR(c, 32, 1)) << 8) | ORD(SUBSTR(c, 31, 1))) AS v
+              FROM (SELECT want, c FROM r WHERE i = rounds) e CROSS JOIN bits WHERE i <= 10
+            )
+            SELECT IF(CONVERT(GROUP_CONCAT(CONCAT(
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', (v & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 6) & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 12) & 63) + 1, 1),
+                IF(i < 10, SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 18) & 63) + 1, 1), ''))
+              ORDER BY i SEPARATOR '') USING binary) = MAX(want), 'same', 'other') AS answer FROM w HAVING COUNT(*) > 0;
+          readOnly: true
+        result: {exitCode: 1, stdout: "", stderr: "ERROR 1141 (42000) at line 9: There is no such grant defined for user 'app' on host 'localhost'\n"}
+    status: failed
+    error: {code: RCL5101, at: "5:1"}
+    calls:
+      - operation: mysql.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: mysql.password does not change a password that the server cannot compare
+    source: |
+      import "std/mysql" as mysql
+
+      secret appPassword: string
+
+      mysql.password "app" as done:
+          using:
+              password: appPassword
+    secrets: {appPassword: "pa'ss"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
+            UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @p = CONVERT(x'7061277373' USING utf8mb4);
+            SET @maria = VERSION() LIKE '%MariaDB%', @hash = '';
+            SET @s = IF(EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h), 'DO 0', CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)));
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SELECT CASE
+              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN CONCAT('kept by ', plugin)
+              ELSE 'other' END
+            FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
+            SET @s = IF(@maria, 'SET SESSION max_recursive_iterations = 1000000', 'SET SESSION cte_max_recursion_depth = 1000000');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET SESSION group_concat_max_len = 1000000;
+            WITH RECURSIVE given AS (
+              SELECT CAST(@p AS BINARY) AS p, LENGTH(@p) AS n,
+                CAST(SUBSTR(authentication_string, 8, 20) AS BINARY) AS s,
+                CONV(SUBSTR(authentication_string, 4, 3), 16, 10) * 1000 AS rounds,
+                CAST(SUBSTR(authentication_string, 28) AS BINARY) AS want
+              FROM mysql.user WHERE User = @u AND Host = @h AND plugin = 'caching_sha2_password'
+            ), bits AS (
+              SELECT 0 AS i UNION ALL SELECT i + 1 FROM bits WHERE i < 15
+            ), b AS (
+              SELECT g.*, UNHEX(SHA2(CONCAT(p, s, p), 256)) AS b FROM given g
+            ), a AS (
+              SELECT b.*, UNHEX(SHA2(CONCAT(p, s, LEFT(REPEAT(b, n DIV 32 + 1), n),
+                UNHEX((SELECT GROUP_CONCAT(HEX(IF((n >> i) & 1, b, p)) ORDER BY i SEPARATOR '') FROM bits WHERE (n >> i) > 0))), 256)) AS a
+              FROM b
+            ), ps AS (
+              SELECT rounds, want, a,
+                LEFT(REPEAT(UNHEX(SHA2(REPEAT(p, n), 256)), n DIV 32 + 1), n) AS p,
+                LEFT(UNHEX(SHA2(REPEAT(s, 16 + ORD(LEFT(a, 1))), 256)), 20) AS s
+              FROM a
+            ), r AS (
+              SELECT 0 AS i, rounds, want, p, s, CAST(a AS BINARY(32)) AS c FROM ps
+              UNION ALL
+              SELECT i + 1, rounds, want, p, s,
+                UNHEX(SHA2(CONCAT(IF(i % 2, p, c), IF(i % 3, s, ''), IF(i % 7, p, ''), IF(i % 2, c, p)), 256))
+              FROM r WHERE i < rounds
+            ), w AS (
+              SELECT want, i, IF(i < 10,
+                (ORD(SUBSTR(c, (i * 21) % 30 + 1, 1)) << 16) | (ORD(SUBSTR(c, (i * 21 + 10) % 30 + 1, 1)) << 8) | ORD(SUBSTR(c, (i * 21 + 20) % 30 + 1, 1)),
+                (ORD(SUBSTR(c, 32, 1)) << 8) | ORD(SUBSTR(c, 31, 1))) AS v
+              FROM (SELECT want, c FROM r WHERE i = rounds) e CROSS JOIN bits WHERE i <= 10
+            )
+            SELECT IF(CONVERT(GROUP_CONCAT(CONCAT(
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', (v & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 6) & 63) + 1, 1),
+                SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 12) & 63) + 1, 1),
+                IF(i < 10, SUBSTR('./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', ((v >> 18) & 63) + 1, 1), ''))
+              ORDER BY i SEPARATOR '') USING binary) = MAX(want), 'same', 'other') AS answer FROM w HAVING COUNT(*) > 0;
+          readOnly: true
+        result: {exitCode: 0, stdout: "kept by ed25519\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "5:1"}
+    calls:
+      - operation: mysql.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: mysql.password does not take an empty password
+    source: |
+      import "std/mysql" as mysql
+
+      secret appPassword: string
+
+      mysql.password "app" as done:
+          using:
+              password: appPassword
+    secrets: {appPassword: ""}
+    status: failed
+    error: {code: RCL4005, at: "5:1"}
+    calls:
+      - operation: mysql.password
+        args: {name: "app", password: {"$redacted": true}}
+
+  - name: mysql.password does not take an empty name
+    source: |
+      import "std/mysql" as mysql
+
+      secret appPassword: string
+
+      mysql.password "" as done:
+          using:
+              password: appPassword
+    secrets: {appPassword: "pa'ss"}
+    status: failed
+    error: {code: RCL4005, at: "5:1"}
+    calls:
+      - operation: mysql.password
+        args: {name: "", password: {"$redacted": true}}
+
+  # 12.3. mysql.database
+  - name: mysql.database makes a database
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "my_`app" as done:
+          characterSet: "utf8mb4"
+          collation: "utf8mb4_bin"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
+            FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'6d795f60617070' USING utf8mb4);
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"characterSet\": null, \"collation\": null}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            CREATE DATABASE `my_``app` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.database
+        args: {name: "my_`app", characterSet: "utf8mb4", collation: "utf8mb4_bin"}
+
+  - name: mysql.database takes utf8 of an older server as utf8mb3
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "app" as done:
+          characterSet: "UTF8MB3"
+          collation: "utf8mb3_general_ci"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
+            FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"characterSet\": \"utf8\", \"collation\": \"utf8_general_ci\"}\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: mysql.database
+        args: {name: "app", characterSet: "UTF8MB3", collation: "utf8mb3_general_ci"}
+
+  - name: mysql.database changes only what differs
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "app" as done:
+          characterSet: "utf8mb4"
+          collation: "utf8mb4_bin"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
+            FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"characterSet\": \"utf8mb4\", \"collation\": \"utf8mb4_general_ci\"}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            ALTER DATABASE `app` COLLATE utf8mb4_bin;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.database
+        args: {name: "app", characterSet: "utf8mb4", collation: "utf8mb4_bin"}
+
+  - name: mysql.database leaves the settings of a database that are not given
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "app" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
+            FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"characterSet\": \"latin1\", \"collation\": \"latin1_swedish_ci\"}\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: mysql.database
+        args: {name: "app"}
+
+  - name: mysql.database removes a database
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "app" as done, state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
+            FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"characterSet\": \"utf8mb4\", \"collation\": \"utf8mb4_bin\"}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            DROP DATABASE `app`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.database
+        args: {name: "app", state: "absent"}
+
+  - name: mysql.database does not take utf8, which two servers read in two ways
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "app", characterSet: "utf8"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.database
+        args: {name: "app", characterSet: "utf8"}
+
+  - name: mysql.database does not take a collation that is no name
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "app", collation: "utf8mb4_bin; DROP"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.database
+        args: {name: "app", collation: "utf8mb4_bin; DROP"}
+
+  - name: mysql.database does not take another state
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database "app", state: "gone"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.database
+        args: {name: "app", state: "gone"}
+
+  - name: mysql.database does not take a name that is empty
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.database ""
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mysql.database
+        args: {name: ""}

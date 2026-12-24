@@ -79,9 +79,10 @@ param login: string? = null
 ## A file with options for the client, such as the password of the account.
 param optionFile: string? = null
 
+# The account without a name lets everybody in. It can only be removed.
 fail "mysql.user: the name or the host is empty or holds a control character":
     code: "RCL4005"
-    when: name == "" or host == "" or regex.matches(name + host, '[\x00-\x1f\x7f]')
+    when: (name == "" and state != "absent") or host == "" or regex.matches(name + host, '[\x00-\x1f\x7f]')
 
 fail "mysql.user: the state $state is neither present nor absent":
     code: "RCL4005"
@@ -106,7 +107,8 @@ values:
         ["--port=$port"] if port has value else [],
         ["--user=$login"] if login has value else [],
     )
-    account: "`$(replace(name, "`", "``"))`@`$(replace(lower(host), "`", "``"))`"
+    # SQL has no empty name in backquotes.
+    account: "$("''" if name == "" else "`$(replace(name, "`", "``"))`")@`$(replace(lower(host), "`", "``"))`"
     everything: "ALL" in render(rights, join(grants["*.*"] ?? [], ","))
     objects: collect
         each: object, wanted in grants
@@ -125,7 +127,7 @@ exec client as asked:
         SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
         PREPARE s FROM @s;
         EXECUTE s;
-        $("SHOW PRIVILEGES;" if everything else "")
+        $[["SHOW PRIVILEGES;"] if everything else []]
     # MariaDB shows the hash of the password with the rights.
     sensitive: ["stdout"]
 
