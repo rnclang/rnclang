@@ -2098,8 +2098,9 @@ def edit_operations(text, read):
     # every machine (rnclang/rnclang#463).
     text = replace(text, "It never reads from the terminal of the engine.\n",
                    "It never reads from the terminal of the engine.\n"
-                   "- The process has no terminal, on no machine. A program that asks a question on `/dev/tty`, such as "
-                   "`ssh` for a passphrase, cannot open it and fails. It does not wait for an answer.\n")
+                   "- The process has no terminal, on no machine. A program that wants to ask a question on `/dev/tty`, "
+                   "such as `ssh` for a passphrase, cannot open it. What it does then is its own matter: most "
+                   "programs fail with a message.\n")
     # Arguments that do not go together: when they fail, with which result,
     # and whether a call is listed (rnclang/rnclang#285).
     text = replace(text, "In the last row it keeps the value that the operation gave it.\n",
