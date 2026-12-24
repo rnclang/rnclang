@@ -45,9 +45,13 @@ cases:
           each: number in [1, 2, 3]
 
       outputs:
-          numbers: [item.output for item in doubled.items]
+          numbers: doubled.items
     status: success
     output: {numbers: [2, 4, 6]}
+    calls:
+      - {module: main.rcl, args: {value: 1}}
+      - {module: main.rcl, args: {value: 2}}
+      - {module: main.rcl, args: {value: 3}}
   - name: a failure inside an operation names the declaration and the invocation
     source: |
       operation refuse:
@@ -59,6 +63,10 @@ cases:
       refuse "not today"
     status: failed
     error: {code: RCL5001, at: "4:5", message: "not today", frames: ["main.rcl:7:1"]}
+    calls:
+      - {operation: message, args: {text: a}}
+      - {module: main.rcl, args: {reason: not today}}
+      - {operation: fail, args: {text: not today}}
   - name: a handler of an operation runs at its end
     source: |
       operation configure:
