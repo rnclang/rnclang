@@ -16,6 +16,9 @@ param refresh: bool = false
 ## The tool: apt, dnf, yum, zypper or apk. Without it, the system decides.
 param manager: string? = null
 
+## Repositories of dnf or yum that are switched off, and that this step uses too.
+param enableRepositories: list[string] = []
+
 values:
     wanted: unique(names)
     problems: [p for p in [
@@ -23,6 +26,7 @@ values:
         "a name is empty or starts with -" if len([n for n in wanted when n == "" or startsWith(n, "-")]) > 0 else null,
         "the state $state is not present, latest or absent" if state not in ["present", "latest", "absent"] else null,
         "version needs exactly one name and the state present" if version != null and (len(wanted) != 1 or state != "present") else null,
+        "a name in enableRepositories is empty or has a comma or white space" if len([r for r in enableRepositories when not regex.matches(r, '^[^\s,]+$')]) > 0 else null,
         "the manager is not apt, dnf, yum, zypper or apk" if manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk"] else null,
     ] when p != null]
 
@@ -54,6 +58,10 @@ fail "package: no package manager is known for the system $family":
     code: "RCL5007"
     when: tool == ""
 
+fail "package: enableRepositories is for dnf and yum, and the tool is $tool":
+    code: "RCL4005"
+    when: len(enableRepositories) > 0 and tool not in ["dnf", "yum"]
+
 exec.read concat(query, [n if tool == "apt" or version == null else "$n$joiner$(version ?? '')"]) as probes:
     each: n in wanted
     okCodes: [0, 1]
@@ -70,6 +78,7 @@ values:
     lock: ["-o", "DPkg::Lock::Timeout=300"]
     keep: ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
     allow: [o for o in ["--allow-downgrades" if tool == "apt" else "--oldpackage"] when version != null and tool in ["apt", "zypper"]]
+    enable: ["--enablerepo=$r" for r in enableRepositories]
     commands: match tool
         "apt":
             refresh: concat(["apt-get", "update"], lock)
@@ -78,10 +87,10 @@ values:
             upgrade: concat(["apt-get", "install", "--only-upgrade", "--yes"], lock, keep)
             remove: concat(["apt-get", "remove", "--yes"], lock)
         "dnf", "yum":
-            refresh: [tool, "makecache"]
-            install: [tool, "install", "--assumeyes"]
-            plan: [tool, "upgrade", "--assumeno"]
-            upgrade: [tool, "upgrade", "--assumeyes"]
+            refresh: concat([tool, "makecache"], enable)
+            install: concat([tool, "install", "--assumeyes"], enable)
+            plan: concat([tool, "upgrade", "--assumeno"], enable)
+            upgrade: concat([tool, "upgrade", "--assumeyes"], enable)
             remove: [tool, "remove", "--assumeyes"]
         "zypper":
             refresh: ["zypper", "--non-interactive", "refresh"]

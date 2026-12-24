@@ -1589,8 +1589,9 @@ package "nginx", version: "1.26.0-1~noble"
 | `version` | `string?` | Any version | The version of the one package of `names`, as the package manager writes it. Only with one name and `state: "present"` |
 | `refresh` | `bool` | `false` | Refresh the index of the package manager before an installation or an upgrade |
 | `manager` | `string?` | Chosen by section 9.2 | `"apt"`, `"dnf"`, `"yum"`, `"zypper"` or `"apk"` |
+| `enableRepositories` | `list[string]` | `[]` | Repositories of `dnf` or `yum` that are switched off in their configuration and that this step uses too, such as `"epel"` |
 
-The operation fails with `GDX4005` if a name breaks the rule of section 9.1, or if a value is not one that this table allows. The manifest of the prelude gives it the default deadline of 30 minutes, `timeout: 30m` (gdx.md, section 13.16): a package manager can take long.
+The operation fails with `GDX4005` if a name breaks the rule of section 9.1, or if a value is not one that this table allows. A name in `enableRepositories` is not empty and has no comma and no white space. If the list is not empty and the tool is not `dnf` or `yum`, the operation fails with `GDX4005` before the first probe. The manifest of the prelude gives it the default deadline of 30 minutes, `timeout: 30m` (gdx.md, section 13.16): a package manager can take long.
 
 """
 
@@ -1634,6 +1635,7 @@ The plan is an `exec` call with `readOnly: true` and the `env` entry `LC_ALL` wi
 Of the plan the operation reads only how many packages the tool changes, as the last column of the table of plans in section 9.8 says. The plan is known if the tool gives this number. `dnf` and `yum` end their plan with 0 or 1, as in section 9.8, and an error of theirs, which has the code 1 and no table, fails the operation with `GDX5101`.
 
 - Every word of a cell is one element of `cmd`. *names* stands for the names that the call is for, in the order of `names`, each as one element. *tool* is `dnf` or `yum`.
+- With `enableRepositories`, every call of `dnf` and `yum` in these two tables except the removal has the option `--enablerepo=`*repository* for each of its names, in their order, before *names*.
 - With `version`, the name in the installation is *name*`=`*version* for `apt` and `apk`, and *name*`-`*version* for the others. Before it, the installation of `apt` has the option `--allow-downgrades`, and that of `zypper` the option `--oldpackage`, so that a version lower than the installed one is installed too, as in a rollback.
 - Every call of `apt-get` has `-o DPkg::Lock::Timeout=300`: it waits up to 300 seconds for the lock of the package manager, which a timer of the system can hold, and does not fail at once. No call has an option that overrides a held package: such a package stays as it is, and a change that needs another version of it fails.
 - The calls of `apt-get` that change something have the `env` entry `DEBIAN_FRONTEND` with the value `noninteractive`. No other call than these and the plan has an `env`.
