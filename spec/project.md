@@ -115,6 +115,7 @@ A tool can take a role of Ansible in an `import` ([tool.md](tool.md#files-of-ans
 
 - An entry is the path of a file, relative to the root, with `/` between its parts and without `./` in front. It is no pattern.
 - An entry without a file is an error of the project. So is an entry for a file that the tool read for the scenario and that has no such place.
+- The same holds for a file that is the entry of a command ([tool.md](tool.md#files-of-ansible-as-the-entry)), and for the files of an inventory of Ansible that lie in the project ([inventory.md](inventory.md), section 8.1).
 - A tool that takes no files of Ansible reads the key and does nothing with it.
 
 ---

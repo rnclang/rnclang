@@ -82,9 +82,11 @@ A module keeps its names. A role that reads a fact which another role sets has i
 ## 6. A playbook as the entry
 
 - One play is one scenario. The hosts of the play select from the inventory, and `--limit` selects from these.
+- Without `--inventory`, `run` performs only a play for `localhost` or with `connection: local`. A playbook for servers must not change the machine of a person who only forgot the option.
 - `--inventory` takes a Runcil inventory. If the entry is a playbook, it also takes an inventory of Ansible in the INI or YAML form, with the `group_vars` and `host_vars` next to it and next to the playbook. A program that writes an inventory is not run.
-- `become: true` of a play is part of the playbook, so `--become` is not needed. It counts as `--become` for the options that need it, `--become-user` and `--ask-become-password`. The connection takes the options of a run over an inventory.
-- A value under `!vault` is a secret without a value. The run takes it from the sources of secrets like every other secret. Runcil does not decrypt a vault in the first version. The converter declares the secret already, and reports the value because it is lost. Here the value has another source, so this line is a note and not a gap, and the run fails before its first step if no source has the secret.
+- `become: true` of a play is part of the playbook, so `--become` is not needed. The steps keep their `sudo`. `--ask-become-password` works for such a play too: the wrapper opens a session through `sudo` with the password, and the `sudo` of a step starts from root and needs none. The price is a second `sudo` for each session. The other way, a play that is converted for a target that is root already, gives two translations of one playbook. Two forms would work as another user than in Ansible, so they are errors: `--become` with a task that has `become: false`, and `--become-user` for a playbook that has `become`. The connection takes the options of a run over an inventory.
+- A value under `!vault` is a secret without a value. The run takes it from the sources of secrets like every other secret. Runcil does not decrypt a vault in the first version. The converter declares the secret already, and reports the value because it is lost. Here the value has another source, so this line is a note and not a gap, and the run fails before its first step if no source has the secret. The same holds for an imported role: the invocation binds the secret.
+- A local play has no inventory, and Ansible still gives it `group_vars/all` and `host_vars/localhost`. `run` reads them. `build` cannot: a program on another machine would have the values of this one.
 - Several plays run in their order, each over its own hosts. A host that failed in one play takes no part in the later ones. This needs a wrapper with more than one entry, so it is a stage of its own (section 9). Until then a playbook with several plays is an error that names `runcil convert`.
 
 ## 7. The edge of an imported role
@@ -104,7 +106,7 @@ In Ansible the handlers of all roles run once, after the last role. Here the han
 
 - **Positions.** The converter keeps the YAML file and line of each step, value and condition. Errors, events, frames and the record name these and never a generated line. An error of the check in generated source has the YAML line too, and the message says that it is about the source of `runcil convert`. If no person could have caused it, it is a defect of the converter.
 - **The record.** `program.files` has the digests of the YAML files, because they are what the program was built from.
-- **Commands.** `run`, `build`, `check`, `lint` and `doc` accept a role, a file of tasks or a playbook. `doc` shows the parameters of a role. `fmt` and `test` do not read YAML. A directory given to `check` still means the `.rcl` files below it, unless it is a role.
+- **Commands.** `run`, `build`, `check`, `lint` and `doc` accept a role, a file of tasks or a playbook. `doc` shows the parameters of a role. `fmt` and `test` do not read YAML. A directory given to `check` still means the `.rcl` files below it, unless it is a role. One rule for all commands is simpler than a table of commands and inputs, and a role alone is a scenario like every other.
 - **Versions.** A newer `runcil` can translate a role in another way. The project does not pin a version of the converter: that would keep old translations in the tool for ever. The release notes list each change of a translation, and a person who needs a fixed text converts the role.
 
 ## 9. Coverage and stages
@@ -117,7 +119,7 @@ The measurement in the issue decides the order. The converter was run on 33 publ
 |---|---|
 | 1 | The most common gaps: fields of a result, a `src` that is not literal, `enablerepo`, `ansible_check_mode`, `ansible_service_mgr`, the test `version`, `no_log`. Measure again |
 | 2 | `runcil convert` of a file of tasks. `import` of a role and of a file of tasks, with positions, the strict rule and `ansible.accept` |
-| 3 | `run`, `build` and `check` of a playbook with one play, with an inventory of Ansible. `check`, `lint` and `doc` of a role or a file of tasks by its own path |
+| 3 | A playbook with one play, a role and a file of tasks as the path of `run`, `build`, `check`, `lint` and `doc`, with an inventory of Ansible |
 | 4 | Several plays in one run |
 
 Modules outside the subset (`pip`, `sysctl`, `cron`, `mount`, `timezone`, `ini_file`, `unarchive`) need an operation or a package of Runcil. They follow the plan of [ansible-coverage.md](ansible-coverage.md), and this design does not wait for them.

@@ -685,8 +685,9 @@ IMPORT_ERROR = re.compile(r"(RCL\d{4}) (.+):([1-9]\d*:[1-9]\d*)")
 def check_ansible_import(case, files, codes):
     """Return the errors of the keys of a convert case that runs check."""
     errors = [f"{key} does not stand next to check" for key in ("paths", "reported") if key in case]
-    if not isinstance(case["check"], str) or case["check"] not in files:
-        errors.append("check must name a file of the case")
+    entry = case["check"]
+    if not isinstance(entry, str) or not any(f == entry or f.startswith(f"{entry}/") for f in files):
+        errors.append("check must name a file of the case or a directory that holds one")
     status = case.get("status")
     if type(status) is not int or status not in (0, 2, 3):
         errors.append("the status of a case with check must be one of (0, 2, 3)")

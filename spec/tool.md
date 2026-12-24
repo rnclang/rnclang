@@ -175,7 +175,39 @@ A tool need not have this. Without it, the path follows the rules of [language.m
 - A file that is not valid YAML is `RCL2110` at the line of the error. A YAML file that is not a list of tasks is `RCL2110` at the path of the import.
 - The notes of `convert` are no errors. A linter reports them as `convert` does. `run` and `check` report their number, if there are any.
 - A diagnostic, an event, a frame and the record name the file of Ansible and its line, never a line of the module. The column is 1. `program.files` of the record has the files of Ansible and not the modules.
+- A value under the tag `!vault` is no such place. It is a secret of the module, which the invocation binds like every other secret. A note says so.
 - `fmt` does not read these files, and `test` does not select them. A selected file that imports one is checked with it, as with every import.
+
+### Files of Ansible as the entry
+
+A tool that takes files of Ansible in an `import` can also take them as the path of `run`, `check` and `doc`, and of the commands of its own that build or lint a scenario:
+
+```text
+tool run site.yml --web-port 8080
+tool run --inventory hosts.ini --limit web site.yml
+tool doc roles/web
+```
+
+The entry scenario is the module that `convert` writes for the path. What section "Files of Ansible in an import" says about such a module holds here too. Its parameters have options, and its secrets have sources, as in every scenario.
+
+- The path names a role or a file of tasks, as in an import, or a playbook: a file that ends with `.yml` or `.yaml` and holds a list of plays.
+- A directory that is a role is one entry. Every other directory means the files with the extension `.rcl` below it, as before. A directory never selects a playbook or a file of tasks.
+- A YAML file of another kind is an error of the command line (status 2). A file that is not valid YAML is `RCL2110` at the line of the error.
+- The playbook has one play. Another play, and an `import_playbook`, are `RCL2110` at their line, and `ansible.accept` does not accept them.
+- In the record, `program.entry` is the path of the role or of the file.
+- The tool reads no `ansible.cfg` and no environment variable of Ansible.
+
+**Where a play runs.** `hosts` of the play, its `connection` and the option `--inventory` decide it. A play is local if `hosts` names only `localhost`, `127.0.0.1` or `::1`, or if its `connection` is `local`.
+
+| Play | `run` without `--inventory` | `run` with `--inventory` |
+|---|---|---|
+| Local | Works on the machine that runs the tool | An error of the command line (status 2) |
+| For other hosts | An error of the command line (status 2): a playbook for servers must not change the machine of the person who tries it | Runs over the hosts of the inventory that `hosts` and `--limit` select ([inventory.md](inventory.md), section 8) |
+
+- A role and a file of tasks name no hosts. They run like every scenario, with or without `--inventory`.
+- Only `run` uses `hosts`. A program that a tool builds from a playbook works on the machine where it runs.
+
+**Variables.** A parameter of a local play that the command line does not give gets the value of the variable with its name from the files `host_vars/localhost` and `group_vars/all` next to the playbook, in this order, and else its default. Only `run` reads these files. The other commands say in a note that they do not.
 
 ## The project
 
