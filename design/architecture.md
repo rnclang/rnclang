@@ -393,6 +393,7 @@ This is the binary interface of the LLVM target. It belongs to the implementatio
 - Every function has C linkage and a name that starts with `rcl_`.
 - A parameter is a pointer, a 32-bit integer, a 64-bit integer or a double. No structure is passed by value. The signatures are therefore the same on every target.
 - The interface has a number. The runtime defines the symbol `rcl_abi_N`, and every generated module refers to it. A module for another number does not link.
+- The layout has a symbol too, because an added field or operation keeps the number. The pack defines `rcl_layout_<digest>`, with the SHA-256 of `abi.json`, and `abi.ll` refers to it. A module that was made for a pack with other functions, tables or operations does not link, in either link mode. Without this check such a program can start and read wrong offsets.
 - `rcl-llvm` never hard-codes a signature. The pack holds `abi.ll`, the declarations, and `abi.json`, the same as data. Both are extracted from `rt.bc` when the pack is built, so they cannot disagree with the runtime. A call with wrong types fails in `llvm-as`.
 - Tables have fields of pointer size only. A layout is then a count of words, and it holds on 32-bit targets too.
 
@@ -607,7 +608,7 @@ with the profile `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic =
 - `libcompiler_builtins` is copied from the same place. It is native code; Rust keeps it out of link-time optimization.
 - The same build also writes a static library with the runtime as native objects. It goes into the pack as `rt.a`, for the link mode `objects`, which `run` uses (section 4.3).
 - Code that is not Rust, which is the C and assembly of `ring` for SSH and for TLS, is compiled by the C cross compiler of the CI and collected in `rt-native.a`. `lld` takes from it only what a program refers to. For `darwin` it is compiled for the system version of the pack (`MACOSX_DEPLOYMENT_TARGET=11.0`). **Measured**: without that, `lld` warns that the objects are newer than the target.
-- `abi.ll` and `abi.json` are extracted from `rt.bc`.
+- `abi.ll` and `abi.json` are extracted from `rt.bc`. The symbol of the layout (section 5.1) is not in `rt.bc`, because its name is known only after `abi.json` is written. The task then adds an object that defines it to `rt-native.a`, and the reference to it to the end of `abi.ll`.
 - For `darwin`, `libSystem.tbd` is written from the list of symbols that a link of the whole runtime imports. The list is made at every build and is never a file in git. **Measured**: a stub that was written for Rust 1.96 did not link with 1.100.1, whose standard library imports `readdir`.
 
 | File of a pack | Linux | macOS |
@@ -709,7 +710,7 @@ kit fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9 kit-aarch64
 
 - `toolchain verify` checks the files of every unpacked part against the digests in its `pack.json` or `kit.json`.
 - Trust therefore rests on the `runcil` binary alone. A release signs the binaries and the archives (a signature and a provenance attestation of the forge), and a user verifies the binary with the usual tools. `runcil` needs no key and no signature code.
-- At the link, the number of the interface is checked a second time: the symbol `rcl_abi_N` must resolve.
+- At the link, the number of the interface is checked a second time: the symbol `rcl_abi_N` must resolve. So must the symbol of the layout, `rcl_layout_<digest>`.
 - The pack records the Rust and LLVM versions that built it, and the kit records its LLVM version. `xtask` refuses to make a release in which they differ.
 - The pack records the contract files that the runtime was built from. `xtask` refuses to make a release in which they differ from the contract files that `runcil` has (section 2.3).
 
