@@ -338,7 +338,6 @@ cases:
       - operation: postgres.role
         args: {name: "app", connectionLimit: -2}
 
-
   # 11.2. postgres.password
   - name: postgres.password sets another password
     source: |
@@ -509,6 +508,23 @@ cases:
       - operation: postgres.password
         args: {name: "app", password: {"$redacted": true}}
 
+  - name: postgres.password does not take a name with more than 63 bytes
+    source: |
+      import "std/postgres" as postgres
+
+      secret password: string
+
+      postgres.password "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as done:
+          using:
+              password: password
+
+      output: done.changed
+    secrets: {password: "s3cr3t"}
+    status: failed
+    error: {code: RCL4005, at: "5:1"}
+    calls:
+      - operation: postgres.password
+        args: {name: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", password: {"$redacted": true}}
 
   # 11.3. postgres.database
   - name: postgres.database makes a database

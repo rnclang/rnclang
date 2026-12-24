@@ -760,7 +760,7 @@ A dry run asks and leaves the change out. If an earlier step was left out, such 
 | `inherit` | `bool?` | It stays | The attribute `INHERIT` |
 | `connectionLimit` | `int?` | It stays | How many connections the role can have at the same time. `-1` is any number |
 
-- An attribute that is not given has the default of the server in a new role.
+- In a new role, an attribute whose row says "It stays" has the default of the server if it is not given. `login` has a default of its own, unlike `CREATE ROLE`: a role that cannot log in needs `login: false`.
 - The operation neither sets nor reads a password. `postgres.password` does.
 - With `"absent"` the other arguments do not matter. The server refuses to remove a role that owns something or has rights, and says what depends on it. The operation does not give these things to another role.
 - Memberships and rights are not a part of this operation.
