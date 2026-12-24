@@ -125,6 +125,7 @@ values:
 | `lineinfile` | Prelude | MVP | `file.line "/etc/ssh/sshd_config", pattern: '^#?PermitRootLogin', line: "PermitRootLogin no"` | About 9% of the real commands are `echo >>` and `sed -i`. Two rules that `lineinfile` lacks: `pattern` must find `line`, so a second run cannot append it again; and a pattern that matches several lines is a failure, not a choice of one |
 | `validate` of `copy` and `template` | Prelude | MVP | `file "/etc/sudoers.d/app", content: text, validate: "visudo -cf"` | The command gets the path of the new file as its last argument. If it fails, the old file stays |
 | `blockinfile` | Prelude | MVP | `file.block "/etc/hosts", content: entries` | |
+| `ini_file` | Standard package | later | `ini.option "/etc/php.ini", section: "Session", name: "session.gc_maxlifetime", value: "3600"` | `ini.section` removes a whole section. An option that has the value stays as it is, whatever the spaces around its `=`. Ansible also puts the new line in the place of one that is commented out |
 | `stat` | Prelude | MVP | `fs.stat "/etc/app.conf" as info`, then `info.output != null` | |
 | `find` | Prelude | MVP | `fs.list "/opt/releases" as entries, kind: "directory"`, then a filter with `collect` | One directory. A search below it is `exec "find …"` |
 | `slurp`, `fetch` | Prelude | MVP | `fs.read path as conf` for text, `fs.bytes path as raw` for bytes; to the controller: `local.file "./copy", content: raw.output` | The file is held in memory, up to the limit of `fs.bytes` |
