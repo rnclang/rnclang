@@ -1,0 +1,10 @@
+# The standard package std/mount: the file systems of a machine (std.md,
+# section 9). README.md in std/ defines the keys.
+
+package: std/mount
+language: 1
+description: The mounted file systems of a machine and their table.
+
+operations:
+  point:
+    module: ./point.rcl

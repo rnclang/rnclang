@@ -560,3 +560,71 @@ The calls of `host`, in this order:
 | A value is not valid | `RCL4005` |
 
 A dry run makes the first two calls, leaves the third out, and compares the file.
+
+---
+
+# 9. std/mount
+
+The package `std/mount` keeps the file systems of a Linux machine mounted. It needs the programs `mount` and `umount` on the machine.
+
+## 9.1. mount.point
+
+`mount.point` keeps one directory mounted, now and in the table that the machine reads when it starts.
+
+```rcl
+import "std/mount" as mount
+
+mount.point "/srv/data":
+    source: "/dev/sdb1"
+    type: "ext4"
+    options: ["noatime", "nofail"]
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The directory |
+| `source` | `string?` | `RCL4005` with `"present"` | What is mounted: a device, `UUID=<id>` or `LABEL=<name>`, a share of another machine, or the directory of a bind mount |
+| `type` | `string?` | `RCL4005` with `"present"` | The type of the file system. `none` for a bind mount |
+| `options` | `list[string]` | `["defaults"]` | The options. A bind mount needs `bind` |
+| `dump` | `int` | `0` | The fifth field of the line: 1 for a file system that `dump` saves |
+| `pass` | `int` | `0` | The sixth field of the line: the order of the checks when the machine starts. 0: no check |
+| `state` | `string` | `"present"` | `"present"`: the table has the line, and the file system is mounted. `"absent"`: the table has no line for `path`, and nothing is mounted there. The directory stays |
+| `apply` | `bool` | `true` | `false`: only the table is read and changed. For an image, a container, or a file system that is mounted at the first use |
+| `table` | `string` | `"/etc/fstab"` | The table |
+
+- A line of the table belongs to `path` if its second field is `path`. A line that starts with `#` is a comment. Fields have white space between them, and the last two are 0 if they are missing. In a field `\040` stands for a space, `\011` for a tab and `\134` for a backslash. The operation writes them so.
+- A line with the same six fields stays as it is, whatever the white space. Another line of `path` is replaced where it stands, and a new one goes after the last line.
+- The mounted file systems are those of `/proc/self/mounts`. If several are mounted at `path`, the last one counts, because it hides the others.
+- The operation takes a mounted file system for the wanted one if the line has the same source and type, or if the machine names this source and this type for it. The machine names a device and not its UUID. So a file system that somebody mounted by hand and that has no line needs the device as its `source`.
+- The operation compares the options with those of the line and not with those of the mounted file system, because the kernel adds options and leaves others out. A new list is applied with `remount`. The kernel can keep an option that the new list no longer names, until the file system is mounted anew.
+- `systemd` reads the table when the machine starts or after `systemctl daemon-reload`, which the operation does not run.
+- Swap space has no directory, so it is not for this operation.
+
+The operation fails with `RCL4005` if:
+
+- `state` is neither `"present"` nor `"absent"`.
+- `path` does not start with `/`, has a `/` at its end or two in a row, or holds a line end. `/` alone is valid.
+- With `"present"`, `source` or `type` is empty, starts with `#`, or has white space around it, `source` holds a line end, or `type` holds white space.
+- `options` is empty, or an option is empty or holds white space or a comma.
+- `dump` or `pass` is negative.
+
+The calls of `host`, in this order. `<options>` stands for the options with a comma between them.
+
+1. `fs.stat` of `table`, and `fs.read` if it exists. Two lines for `path` fail the operation with `RCL5006`.
+2. With `apply`: `exec.read` of `cat /proc/self/mounts`. With `"present"` another file system at `path` fails the operation with `RCL5006`.
+3. With `"present"`, if nothing is mounted: `fs.stat` of `path`, `directory` of `path` if nothing has this path, and `exec` of `mount -t <type> -o <options> <source> <path>`.
+4. With `"present"`, if it is mounted and the line differs or is missing: `exec` of `mount -t <type> -o remount,<options> <source> <path>`.
+5. With `"absent"`: `exec` of `umount <path>`, once for each file system that is mounted there.
+6. `file` of `table` with the new content. There is no such call if the table does not exist and `state` is `"absent"`.
+
+The table is written last. So a file system that cannot be mounted leaves no line that could stop the next start of the machine, and one that is in use keeps its line.
+
+| The machine | Result |
+|---|---|
+| Has the line and the mount; or has neither, with `"absent"` | `success`, `changed: false` |
+| Lacks one of them or has another line; or has one of them, with `"absent"` | `success`, `changed: true` |
+| Has another file system at `path`, or two lines for it | `RCL5006`, and nothing is changed |
+| Cannot mount or unmount | `RCL5101`; the table stays |
+| A value is not valid | `RCL4005` |
+
+A dry run makes the calls of steps 1 and 2 and the `fs.stat` of step 3, leaves the commands out, and compares the directory and the table.

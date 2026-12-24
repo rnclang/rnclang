@@ -1,0 +1,134 @@
+## Keeps the file system of one directory mounted (std.md, section 9.1).
+
+## The directory, as an absolute path.
+primary param path: string
+
+## What is mounted there: a device, UUID=…, a directory for a bind mount, or a
+## share of another machine. The state "present" needs it.
+param source: string? = null
+
+## The type of the file system, such as ext4 or tmpfs. The state "present"
+## needs it.
+param type: string? = null
+
+## The options of the mount.
+param options: list[string] = ["defaults"]
+
+## The fifth field of the table: 1 for a file system that dump saves.
+param dump: int = 0
+
+## The sixth field of the table: the order of the checks at the start.
+param pass: int = 0
+
+## "present": the table has the file system, and it is mounted. "absent": the
+## table does not have it, and nothing is mounted there.
+param state: string = "present"
+
+## false: only the table is changed.
+param apply: bool = true
+
+## The table that the machine reads when it starts.
+param table: string = "/etc/fstab"
+
+fail "mount.point: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "mount.point: $path is not an absolute path without a slash at its end":
+    code: "RCL4005"
+    when: not regex.matches(path, '^(/|(/[^/\r\n]+)+)$')
+
+fail "mount.point: the source and the type are one line with text, and the type has no white space":
+    code: "RCL4005"
+    when: state == "present" and not (regex.matches(source ?? "", '^[^\s#]([^\r\n]*\S)?$') and regex.matches(type ?? "", '^[^\s#]\S*$'))
+
+fail "mount.point: an option is one word without a comma, and there is at least one":
+    code: "RCL4005"
+    when: len(options) == 0 or not regex.matches(join(options, "\n"), '^[^\s,]+(\n[^\s,]+)*$')
+
+fail "mount.point: dump and pass are not negative":
+    code: "RCL4005"
+    when: dump < 0 or pass < 0
+
+fs.stat table as found
+
+values:
+    exists: found.output has value
+
+fs.read table as current:
+    when: exists
+
+exec.read ["cat", "/proc/self/mounts"] as active:
+    when: apply
+
+values:
+    # White space and a backslash have a number in the two tables.
+    point: replace(replace(replace(path, "\\", "\\134"), " ", "\\040"), "\t", "\\011")
+    from: replace(replace(replace(source ?? "", "\\", "\\134"), " ", "\\040"), "\t", "\\011")
+    words: join(options, ",")
+    text: current.output ?? ""
+    parts: split(text, "\n")
+    old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
+    hits: collect
+        each: i, l in old
+        when: not regex.matches(l, '^\s*(#|$)') and (at(regex.split(l, '\s+'), 1) ?? "") == point
+        item: i
+    numbers: join(["$(i + 1)" for i in hits], ", ")
+
+fail "mount.point: $table has $path $(len(hits)) times, in the lines $numbers":
+    code: "RCL5006"
+    when: len(hits) > 1
+
+values:
+    before: regex.split(join([old[i] for i in hits], ""), '\s+')
+    same: len(hits) == 1 and (at(before, 0) ?? "") == from and (at(before, 2) ?? "") == type
+    equal: same and (at(before, 3) ?? "") == words and (at(before, 4) ?? "0") == "$dump" and (at(before, 5) ?? "0") == "$pass"
+    line: "$from $point $(type ?? "") $words $dump $pass"
+    kept: collect
+        each: i, l in old
+        when: i not in hits
+        item: l
+    replaced: collect
+        each: i, l in old
+        item: line if i in hits else l
+    set: old if equal else (replaced if len(hits) == 1 else concat(old, [line]))
+    next: kept if state == "absent" else set
+    # The file systems that are mounted there, the visible one last.
+    mounts: collect
+        each: l in split(active.text ?? "", "\n")
+        when: (at(split(replace(l, "\\043", "#"), " "), 1) ?? "") == point
+        item: split(l, " ")
+    mounted: len(mounts) > 0
+    top: mounts[len(mounts) - 1] if mounted else []
+    known: same or ((at(top, 0) ?? "") == from and (at(top, 2) ?? "") == type)
+
+fail "mount.point: another file system is mounted at $path: $(at(top, 0) ?? "") of the type $(at(top, 2) ?? "")":
+    code: "RCL5006"
+    when: state == "present" and mounted and not known
+
+group "Mount $path":
+    when: state == "present" and apply and not mounted
+    steps:
+        fs.stat path as place
+
+        directory path:
+            when: place.output == null
+
+        exec ["mount", "-t", type ?? "", "-o", words, source ?? "", path]:
+            policy:
+                changedWhen: true
+
+exec ["mount", "-t", type ?? "", "-o", "remount,$words", source ?? "", path]:
+    when: state == "present" and mounted and not equal
+    policy:
+        changedWhen: true
+
+exec ["umount", path]:
+    each: m in mounts
+    when: state == "absent"
+    policy:
+        changedWhen: true
+
+file table:
+    when: exists or state == "present"
+    content: text if next == old else join([l + "\n" for l in next], "")
