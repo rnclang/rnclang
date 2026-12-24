@@ -6,7 +6,7 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters with their markers and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, network operations and streams, hooks and handlers, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [network.md](network.md) defines the network operations and streams, and [contracts/net.yaml](contracts/net.yaml) holds the contracts of the network operations. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters with their markers and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, network operations and streams, hooks and handlers, operations that a file declares, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [network.md](network.md) defines the network operations and streams, and [contracts/net.yaml](contracts/net.yaml) holds the contracts of the network operations. [execution.md](execution.md) defines how the steps run.
 
 It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 24; 25; 26; 27; 28.8; 33; 39; 40; and appendix A.
 
@@ -2324,7 +2324,7 @@ An argument of type `bytes` with `utf8: true` also accepts a `string`, and so do
 
 The position of `RCL2004` is the first part of the head that cannot be resolved:
 
-- If the first name is the alias of a module, the alias of the prelude or a session, the parts after it name an operation behind it (sections 13.13, 25.8 and 28.8). The position is the first part after that name with which the rest of the head is no longer the beginning of such a name. A module exports no operation, so this is `run` in `lib.run "a"`, where `lib` is the alias of a module.
+- If the first name is the alias of a module, the alias of the prelude or a session, the parts after it name an operation behind it (sections 13.13, 25.8 and 28.8). The position is the first part after that name with which the rest of the head is no longer the beginning of such a name. A module exports the operations that it declares (section 13.17), so this is `run` in `lib.run "a"`, where `lib` is the alias of a module without an operation `run`.
 - Otherwise the position is the first part with which the head is no longer the beginning of the name of an operation: `foo` in `foo.bar`, in `fs.foo` and in `exec.foo`.
 - A head that is only the beginning of the name of an operation has the position of the first part of that name: `fs` in `fs` alone, in `sudo.fs` and in `p.fs`.
 
@@ -2669,7 +2669,7 @@ An invocation of an operation that the profile of its target does not provide is
 
 ## 13.1. Modules
 
-Every source file is a module. A module can hold record types (chapter 4), templates and their tests (chapter 22), static resources (chapter 23), handlers (chapter 27), and a scenario: its parameters, its steps and its output.
+Every source file is a module. A module can hold record types (chapter 4), templates and their tests (chapter 22), static resources (chapter 23), handlers (chapter 27), operations of its own (section 13.17), and a scenario: its parameters, its steps and its output.
 
 A module with at least one step or an output has a scenario, and another module can invoke it (section 13.3). A module without steps and without an output holds declarations only. It can be imported, and it cannot be invoked (section 13.9).
 
@@ -2861,7 +2861,7 @@ param server: types.Server
 message server.name
 ```
 
-`types.rcl` has no steps and no output, so it has no scenario. It can be imported for its types, its templates and its resources. An invocation of it, such as `types` alone on a line, is the error `RCL2103`, at the head.
+`types.rcl` has no steps and no output, so it has no scenario. It can be imported for its types, its templates and its resources. A file that only declares operations is such a file too (section 13.17). An invocation of it, such as `types` alone on a line, is the error `RCL2103`, at the head.
 
 ## 13.10. Name resolution
 
@@ -2871,8 +2871,10 @@ The parser reads the head of an invocation before it knows what the head names. 
 |---|---|
 | `exec` | An operation (section 12.1) |
 | `retention` | The scenario of an imported module (section 13.3) |
+| `unpack` | An operation that the file declares (section 13.17) |
+| `tools.unpack` | An operation that an imported module declares (section 13.17) |
 | `remote.exec` | An operation that works through a session (chapter 25) |
-| `sudo.webserver` | The scenario of an imported module, with the session as its target (section 25.10) |
+| `sudo.webserver`, `sudo.unpack` | The scenario of an imported module, or an operation that the file declares, with the session as its target (section 25.10) |
 | `apt.repository` | An operation or a module that an imported package provides |
 | `p.fs.read` | An operation of the prelude, after the alias of an import of `std/prelude` (section 28.8) |
 
@@ -2880,21 +2882,21 @@ If the first name is a session, the rest of the head names an operation of the t
 
 The check looks the first name of a head up among the names that the file declares before the names that the prelude gives:
 
-1. An alias of an import, or a session that a `session` declaration or a `sessions` block declares and that is visible at the step.
+1. An alias of an import, an operation that the file declares (section 13.17), or a session that a `session` declaration or a `sessions` block declares and that is visible at the step.
 2. `target`, `local`, and a session without a declaration of the prelude, such as `sudo`, unless a name that the file declares hides it (section 25.12).
 3. An operation of the prelude.
 
 The rest of a head after a session is resolved in the same way, without the sessions: `sudo.exec` is the module of an alias `exec` through `sudo` if the file declares that alias, and the operation `exec` otherwise.
 
-So what a file declares comes first, as it does for a type (section 28.8). An alias or a session with the first name of an operation is no error:
+So what a file declares comes first, as it does for a type (section 28.8). An alias, a declared operation or a session with the first name of an operation of the prelude is no error:
 
-- In its file, such a name hides every operation of the prelude that starts with it. With `import "./fs.rcl"`, the head `fs` invokes the module, and neither `fs.read` nor `fs.stat` names an operation: `fs.read "/etc/hosts"` is the error `RCL2004`, at `read`, because a module exports no operation (section 12.9). With a session `fs`, `fs.read` asks that session for an operation `read`, which no session type has, and the operation through it is `fs.fs.read`. The message of the error says that a name of the file hides the operations of the prelude that start with `fs`, and how the operation is written.
+- In its file, such a name hides every operation of the prelude that starts with it. With `import "./fs.rcl"`, the head `fs` invokes the module, and neither `fs.read` nor `fs.stat` names an operation: `fs.read "/etc/hosts"` is the error `RCL2004`, at `read`, if the module declares no operation `read` (section 12.9). With a session `fs`, `fs.read` asks that session for an operation `read`, which no session type has, and the operation through it is `fs.fs.read`. The message of the error says that a name of the file hides the operations of the prelude that start with `fs`, and how the operation is written.
 - A hidden operation is written after the alias of an import of `std/prelude`: `p.fs.read "/etc/hosts"`. The alias follows a session, `remote.p.fs.read "/etc/hosts"`, and stands after `defaults for` (section 39.5).
-- Only an alias and a session start a head, so no other name hides an operation: with `param exec: string`, the head `exec` is still the operation, because names of different name spaces do not collide (section 28.8).
+- Only an alias, a declared operation and a session start a head, so no other name hides an operation: with `param exec: string`, the head `exec` is still the operation, because names of different name spaces do not collide (section 28.8).
 - Every file resolves its names by its own declarations. A module that a file imports, the module of an operation of a package and a module of `std/` see no alias and no session of a file that invokes them. In `std/prelude/package.rcl`, `exec` and `facts` are the operations of the prelude, whatever a scenario declares.
-- A later version of the prelude can add an operation. That never makes a valid scenario invalid and never changes what it means: a head that names an alias or a session keeps naming it. `runcil lint` reports a declaration that hides an operation (rule `hides-prelude-name`, section 40.7).
+- A later version of the prelude can add an operation. That never makes a valid scenario invalid and never changes what it means: a head that names an alias, a declared operation or a session keeps naming it. `runcil lint` reports a declaration that hides an operation (rule `hides-prelude-name`, section 40.7).
 
-One name of a file has one of these meanings. An alias belongs to the value name space (section 28.8): an alias and a parameter, a value or a session with the same name are the error `RCL2006`, at the second declaration. A word of `RootWord` is never the first name of a head (section 33.12).
+One name of a file has one of these meanings. An alias and a declared operation belong to the value name space (section 28.8): one of them and a parameter, a value or a session with the same name are the error `RCL2006`, at the second declaration. A word of `RootWord` is never the first name of a head (section 33.12).
 
 Resolution never depends on the order of the declarations, on the number of arguments or on their types.
 
@@ -2942,6 +2944,7 @@ Through its alias, an importing file can use these parts of a module.
 | A generated type | `x.Args`, `x.Params`, `x.Output` | Where a type stands |
 | A template | `render(x.greeting, name: "Ada")` | As the first argument of `render`, and in the `template` field of a test |
 | The scenario | `x "/opt/releases"` | As an invocation |
+| A declared operation | `x.unpack "app.tar.gz"` | As an invocation (section 13.17) |
 
 Nothing else is exported: no parameter, value, result, resource, handler, session or secret, and no alias that the module declares. `a.b.Server` does not reach a module `b` that `a` imports. It is the error `RCL2005`, at `b`.
 
@@ -3056,7 +3059,59 @@ A manifest has two more keys for an operation:
 
 The operations that a module can reach are those that it invokes, also through the modules that it imports and the operations of the prelude that it invokes. A profile lists an operation of the prelude that is a module only if it lists all of these ([profiles/README.md](profiles/README.md)). So `RCL2104` is reported at the invocation in the scenario, never inside a module of the prelude. The invocation is checked as one operation, with the profile of its target (section 25.13): `package` on a session whose profile does not list it is this error, and the operations inside its module are not checked again. The module of an operation of a package is checked like every module, with the profiles that its invocations give it.
 
+An operation that a scenario declares itself, without a manifest, is a module that its caller enters (section 13.17). It is not one operation in this sense.
+
 In a run case of the conformance suite, an operation that is a module has one entry in `calls`. The calls of `host` that its module makes are answered by entries of `world` and are not listed in `calls` ([conformance/README.md](../conformance/README.md)).
+
+## 13.17. Operations declared in a file
+
+```rcl
+param release: string
+
+operation unpack:
+    primary param archive: string
+    param folder: string
+
+    directory folder
+
+    exec ["tar", "-xzf", archive, "-C", folder]:
+        creates: "$folder/bin"
+
+unpack "app-$release.tar.gz", folder: "/opt/app"
+unpack "tools-$release.tar.gz", folder: "/opt/tools"
+```
+
+`operation`, a name and a block declare an operation in the file that uses it. The declaration means a module whose file is the block. An invocation of it is a module invocation: sections 13.3 to 13.8, 13.12, 13.14 and 13.15 hold for its arguments, its scope, its policies, its result and its properties, and a run reports it as the invocation of a module, with the file of the declaration as the file of the module ([events.md](events.md), section 3). If the block moves to a file of its own, and an import with the name of the operation takes its place, no invocation changes.
+
+The block holds what the scenario of a file holds: parameters, secrets, sessions, `defaults` and handlers, then `values` blocks and steps, then `output` or `outputs`. It has at least one step or an output. Types, templates, tests, `resources`, imports and other operations stand at the top of the file, where the block can use them. In the block they are the error `RCL1101`, at their first word.
+
+An operation is closed, as a template is (section 22.7). Everything that it depends on is an argument or a declaration that a file can export:
+
+| Name inside the block | Meaning |
+|---|---|
+| A parameter, a secret, a session, a value or a result of the operation | Visible |
+| `args`, `params`; the types `Args` and `Params` | Those of the operation. `Output` is the error `RCL2009`, as in every file (section 6.5) |
+| `resources` | The resources of the file |
+| The alias of an import, an operation of the file, a type, a template, a function | As everywhere in the file |
+| A parameter, a secret, a session, a value or a result of the file | The error `RCL2009`, at the name |
+| A handler of the file, after `notify` | The error `RCL2001`, at the name, as in every module (section 27.1) |
+
+`defaults` of the file do not reach into the block. `@unit.tags` does, because the steps stand in the file (section 40.8).
+
+- The name of the operation belongs to the value name space, as the alias of an import does (section 28.8). A parameter, a value, an alias or another operation of the file with this name is the error `RCL2006`, at the second declaration, and a declaration with this name in the block of an operation is `RCL2007`. The name where a value is needed is the error `RCL2009`, at the name.
+- An operation can be invoked before its declaration, and an operation that nothing invokes is no error. It is checked like a module, with the profiles that its invocations give it (section 25.13).
+- An operation that invokes itself, also through other operations of the file, is the error `RCL2008`, at the name of the first operation in the source that is part of the cycle.
+- `unpack.Args`, `unpack.Params` and `unpack.Output` are the types of section 6.5 of the operation. Another name after `unpack` is the error `RCL2005` in a type and `RCL2004` in a head.
+
+Every operation at the top of a file is exported, as types and templates are (section 13.13):
+
+```rcl
+import "./tools.rcl" as tools
+
+tools.unpack "app.tar.gz", folder: "/opt/app"
+```
+
+`tools.unpack` can follow a session, as in `web.tools.unpack`, and stands before the name of a type, as in `tools.unpack.Args`. A file can hold several operations and no steps of its own. It is then a library: it can be imported, and it has no scenario (section 13.9). The operations of the entry file are no options of its program and no commands of a tool.
 
 ---
 
@@ -5000,11 +5055,11 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, secrets, sessions, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, the predeclared `args`, `params`, `resources`, `result`, `run` and `target`, and the session types of the prelude `local`, `sudo` and `ssh` | In expressions. An alias stands as the head of an invocation and as the first part of a qualified name (sections 13.10 and 13.13). A session stands where section 25.10 says |
+| Values | Parameters, secrets, sessions, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, the declared operations (section 13.17), the predeclared `args`, `params`, `resources`, `result`, `run` and `target`, and the session types of the prelude `local`, `sudo` and `ssh` | In expressions. An alias and a declared operation stand as the head of an invocation and as the first part of a qualified name (sections 13.10, 13.13 and 13.17). A session stands where section 25.10 says |
 | Types | Declared record types, type parameters, the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream`, and the record types `Host`, `Inventory`, `HostFacts` and `OsRelease` of the prelude | Where the grammar has `Type`, except as the type of a session |
 | Session types | The session types `local`, `sudo` and `ssh` of the prelude, and the interface `host` | As the type of a session: after the colon of a `session` declaration and of an entry of `sessions` (sections 25.1 and 25.2), and as the type argument of `session` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
-| Operations | The operations of the contracts | As the head of an invocation |
+| Operations | The operations of the contracts and of the prelude | As the head of an invocation |
 | Templates | Declared templates | As the first argument of `render`, and after `template:` in a test |
 | Handlers | Declared handlers | After `notify:` (section 27.1) |
 
@@ -5013,7 +5068,7 @@ Names in different name spaces do not collide. A value can be called `len`.
 Within one name space:
 
 - A name that is declared twice in one scope is the error `RCL2006`, at the second declaration.
-- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect`, a list comprehension, a section of a template, a repeated step, a group, a case of a `match` step, a hook and a handler are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7).
+- A name that is declared in an inner scope and is visible from an outer scope is the error `RCL2007`, at the inner declaration. In this part a `collect`, a list comprehension, a section of a template, a repeated step, a group, a case of a `match` step, a hook and a handler are such inner scopes. A template is a scope in which the values of the scenario are not visible (section 22.7), and so is a declared operation, which sees only the aliases and the operations of its file (section 13.17).
 - Two scopes that do not contain each other, such as two cases of a `match`, can declare the same name.
 
 The predeclared names and the built-in types belong to the scope of the scenario. `param args: string`, `type list:` and `values: local: 1` are `RCL2006`. A variable of `collect` with the name `result` is `RCL2007`. The generated types `Args`, `Params` and `Output` belong to the scope of the scenario as well (section 6.5).
@@ -5170,7 +5225,8 @@ The syntax stage checks these constraints after the grammar.
 | Directive `@tags`, `@unit.tags` | At most one `@tags` before an owner and one `@unit.tags` in a file, and no symbol twice in one list (section 40.8) | `RCL1201`, at the `@` of the second directive, and at the second symbol |
 | Reason of `@nolint` | The string is not blank (section 40.6) | `RCL1202`, at the string |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
-| Parameters | At most one primary parameter | `RCL1201`, at the word `primary` of the second |
+| Declared operation | At least one step or an output (section 13.17) | `RCL1202`, at the name of the operation |
+| Parameters of a file and of a declared operation | At most one primary parameter in each | `RCL1201`, at the word `primary` of the second |
 | Field of a record type | `?` and a default exclude each other | `RCL1203`, at the name of the field |
 | Call | Positional arguments come before named arguments | `RCL1203`, at the first positional argument after a named one |
 | Typed block, braces after a type, invocation | At most one `forward`, in the block, between the braces or on the line (section 18.5) | `RCL1201`, at the second |
@@ -5564,9 +5620,9 @@ install package
 
 | Directive | Arguments | Payload | Owners |
 |---|---|---|---|
-| `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a record type, `resources`, a template, a test, `defaults` and a handler; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
+| `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a record type, `resources`, a template, a test, `defaults`, a handler and an operation; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
 | `@unit.build` | As for `@build` | As for `@build` | The whole file |
-| `@nolint` | One or more symbols: the names of lint rules; then an optional selector | A string literal: the reason | An import; a parameter, also of a `params` block; a secret; a record type; a required session and an entry of a `sessions` block; a binding of a `values` block; an invocation; a group; the `output` and the `outputs` of a file and of a case of a `match` step; an element of a list block |
+| `@nolint` | One or more symbols: the names of lint rules; then an optional selector | A string literal: the reason | An import; a parameter, also of a `params` block; a secret; a record type; a declared operation; a required session and an entry of a `sessions` block; a binding of a `values` block; an invocation; a group; the `output` and the `outputs` of a file and of a case of a `match` step; an element of a list block |
 | `@tags` | One or more symbols: the tags | None | An invocation; a group; a `match` step |
 | `@unit.tags` | As for `@tags` | None | The whole file |
 
@@ -5639,7 +5695,7 @@ A removed owner is absent. It declares no name, and it is no step and no binding
 |---|---|
 | An import | The file is not loaded, and it need not exist. The alias is not declared |
 | A parameter, also of a `params` block | The parameter is not declared. The program has no option for it, and `args` and `params` have no field for it |
-| A `params` block, a record type, `resources`, a template, a test, `defaults`, a handler | The declaration is not made: its names are not declared, its test does not run, its defaults do not apply |
+| A `params` block, a record type, `resources`, a template, a test, `defaults`, a handler, an operation | The declaration is not made: its names are not declared, its test does not run, its defaults do not apply |
 | A binding of a `values` block | The name is not declared |
 | An invocation, a group, a `match` step | The step is not part of the program |
 
@@ -5656,7 +5712,7 @@ So:
 |---|---|---|
 | The entry file is excluded | `RCL2108` | The `@` of the first directive `@unit.build` of the file whose condition is false |
 | A kept import names a file that is excluded | `RCL2108` | The path of the import |
-| A block that needs an entry has none left: a `params` or `values` block, the `steps` of a group, a hook, the body of a handler, a case of a `match` step | `RCL1202` | The first token of the line that opens the block |
+| A block that needs an entry has none left: a `params` or `values` block, the `steps` of a group, a hook, the body of a handler, a case of a `match` step; or a declared operation has no step and no output left | `RCL1202` | The first token of the line that opens the block |
 
 A file can be empty after selection, as a file without steps can: it does nothing, or it is a library of declarations.
 
@@ -5706,8 +5762,8 @@ An entry matches advice of its rule about its owner:
 - An entry without a selector matches the advice about its owner as a whole and about each of its properties.
 - An entry with a selector matches only the advice about that one property. `[env.PATH]` matches neither advice about `env.HOME`, nor about the owner as a whole.
 - If an entry with a selector and an entry without one both match a piece of advice, the entry with the selector matches it.
-- An entry never matches advice about another owner: a sibling, a step of a group, a step of a hook, the body of a handler, a step of a module that an invocation enters, or a declaration of a file that an import loads. Each takes directives of its own.
-- An import, a parameter, a secret, a record type, a session, a binding, an output and an element have no properties. Advice about them is about them as a whole, and a selector on them is the error `RCL2010`, at its first part. The fields of a record type and the settings of a session are no properties either.
+- An entry never matches advice about another owner: a sibling, a step of a group, a step of a hook, the body of a handler, the block of a declared operation, a step of a module that an invocation enters, or a declaration of a file that an import loads. Each takes directives of its own.
+- An import, a parameter, a secret, a record type, a declared operation, a session, a binding, an output and an element have no properties. Advice about them is about them as a whole, and a selector on them is the error `RCL2010`, at its first part. The fields of a record type and the settings of a session are no properties either.
 - An entry before an element of a list block matches the advice at a position inside that element, of every rule that it names, and no advice inside another element. The owner of the advice does not change: the advice is still about the binding, the property or the output that holds the list, and an entry there matches it too. If an entry of an element and an entry of that owner both match a piece of advice, the entry of the element matches it, and of two nested elements the inner one. The other entry then matches nothing there.
 
 Advice that an entry matches is not reported, at every level of its rule.
@@ -5743,12 +5799,12 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7010` | `constant-guard` | Check | The guard of a step is a constant expression (section 8.10) | `when` |
 | `RCL7011` | `attempts-without-delay` | Syntax | The policy `attempts` of an operation is an integer literal above 1, and the operation has no `delay`: it gives none, and no `defaults` of its scope gives one | `policy.attempts` |
 | `RCL7012` | `local-in-group` | Check | The head of an invocation starts with `local`, the machine of the program, and the invocation is a step of a group that has `on` (chapter 25), at any depth | The invocation |
-| `RCL7013` | `camel-case` | Syntax | The name of a parameter, a value, a result, an import, a variable of `each`, a template or a handler has a `_` or starts with an uppercase letter, or the name of a type has a `_` or starts with a lowercase letter. The fields of a record type are left out, because they often follow the keys of a document | The declaration, or the step whose `as` or `each` gives the name |
+| `RCL7013` | `camel-case` | Syntax | The name of a parameter, a value, a result, an import, a variable of `each`, a template, a handler or a declared operation has a `_` or starts with an uppercase letter, or the name of a type has a `_` or starts with a lowercase letter. The fields of a record type are left out, because they often follow the keys of a document | The declaration, or the step whose `as` or `each` gives the name |
 | `RCL7014` | `deprecated` | Check | An invocation names an operation, or binds an argument, that its contract marks with `deprecated: true` ([contracts/README.md](contracts/README.md)) | The invocation, or the argument |
 | `RCL7015` | `unconditional-process` | Check | A process that can change a machine, as for `RCL7001`, has no `creates`, no `removes`, no guard and no policy `changedWhen`, also not from `defaults`. Every run performs it and reports a change | The invocation |
 | `RCL7017` | `suspicious-read-only` | Syntax | A process that is declared read-only runs an action of the table below: the command of `exec` with `readOnly: true`, also through `exec.read` or from `defaults`, or the command of `probe` | `readOnly`, where the invocation gives it; otherwise the invocation |
 | `RCL7018` | `misleading-type-reference` | Check | A name that a person can take for a reference to a type in scope, in the value of a binding of `values`, of a property of an invocation or of a group, or of an output. The source is not ambiguous: it has one reading, which is another one. Two spellings get the advice. A reference: the whole value after a key is one name, as in `web: Server`, and a type has the same name as the value that the name reads. A key: a key that is an identifier, directly after a list dash, or first on the line after another key, as in `- Server: "foo"`, `- Server:` with a block and `web: Server: 80`, has the name of a type, whatever its value is. A key in quotes gets no advice (section 4.4) | The binding, the property or the output whose value holds the name |
-| `RCL7019` | `hides-prelude-name` | Check | A declaration of the file hides a name that the prelude gives (section 28.8). Three kinds get the advice. A record type or a type parameter with the plain name of a record type of the prelude, such as `type Host:`; `Error` and `FileInfo` have no plain name and do not count. An alias of an import or a session with the first name of an operation of the prelude, such as `import "./fs.rcl"` (section 13.10). A parameter, a secret, a value, a result, a session, an alias, or a name of `each` of a step or of a group, with the name `sudo` or `ssh` (section 25.12) | The declaration: the type declaration, the import, the session, the parameter, the secret, the binding, or the step or the group whose `as` or `each` gives the name |
+| `RCL7019` | `hides-prelude-name` | Check | A declaration of the file hides a name that the prelude gives (section 28.8). Three kinds get the advice. A record type or a type parameter with the plain name of a record type of the prelude, such as `type Host:`; `Error` and `FileInfo` have no plain name and do not count. An alias of an import, a declared operation or a session with the first name of an operation of the prelude, such as `import "./fs.rcl"` (section 13.10). A parameter, a secret, a value, a result, a session, an alias, or a name of `each` of a step or of a group, with the name `sudo` or `ssh` (section 25.12) | The declaration: the type declaration, the import, the operation, the session, the parameter, the secret, the binding, or the step or the group whose `as` or `each` gives the name |
 
 A rule about an operation of the prelude, such as `exec`, `sh` and `probe`, means that operation: under its plain name in a file that does not hide it, and after the alias of an import of `std/prelude`. An invocation of a module or through a session that hides the name is no invocation of the operation. A rule that needs the syntax finds this in the tree, which has the imports and the sessions of the file.
 
@@ -5773,7 +5829,7 @@ The rule is a heuristic. Its advice does not make a command read-only or prove t
 
 `RCL7018` is about a reader, not about the grammar. Every source that it reports has one reading, which section 4.4 gives: a name alone reads a value, and an identifier before a colon is a key. The check accepts these sources with every set of declared types, because a declaration must not make a valid source invalid. The rule only points at a name that also names a type, where a person can expect a typed record. A type in scope is here a record type that the file declares: the types of the prelude, such as `Host`, and the other names of section 28.8, such as `host`, do not count, because a key with such a name is ordinary in data. The name of an imported type starts with an alias, as in `lib.Server`, so a name alone is never one. The advice stands at the name. For a reference it says that the name reads a value, and that a typed record is written with braces, `Server {}`. For a key it says that the name is a field here, and that quotes around the key make this explicit: `- "Server": "foo"` gets no advice, and the formatter keeps the quotes ([format.md](format.md), section 1). `@nolint(misleading-type-reference)` before the binding, before the invocation with the path of the property, before the output or before one element of a list silences it (section 40.6).
 
-`RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the record type, the session, the parameter, the secret, the binding, the step or the group silences it. The advice about a type parameter is about its record type, so a directive before the type silences it too. A project that hides such names on purpose in many files can give the rule the level `off` ([project.md](project.md), section 2.4).
+`RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the operation, the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the record type, the operation, the session, the parameter, the secret, the binding, the step or the group silences it. The advice about a type parameter is about its record type, so a directive before the type silences it too. A project that hides such names on purpose in many files can give the rule the level `off` ([project.md](project.md), section 2.4).
 
 ## 40.8. Tags
 
@@ -5805,7 +5861,7 @@ A tag marks steps, and a run can perform the steps of some tags only. `@tags` gi
 - The tags of a program are one set, also across its modules: `--tags configure` selects the steps with that tag in every file. The tags of an owner that the build target removes are not among them (section 40.5).
 - `always` and `never` are tags with a meaning of their own (execution.md, section 11.3). `all`, `tagged` and `untagged` are reserved and have no meaning: a list that holds one of them is the error `RCL2011`, at the symbol.
 - An owner has at most one `@tags`, and a file at most one `@unit.tags`. A second one is the error `RCL1201`, at its `@`. A list names a tag once, and a second occurrence is `RCL1201` at that symbol. Both are errors of the syntax (section 33.15).
-- A handler and a hook follow the step that notified them or that owns them, and a selection does not reach into them (execution.md, section 11.4). So `@tags` before a step of a hook or of a handler, at any depth, is the error `RCL2011`, at the word `tags`. Before a handler, a case of a `match` step, an import, a parameter, a binding of `values`, an output and an element of a list, the directive does not match the grammar (section 40.2).
+- A handler and a hook follow the step that notified them or that owns them, and a selection does not reach into them (execution.md, section 11.4). So `@tags` before a step of a hook or of a handler, at any depth, is the error `RCL2011`, at the word `tags`. Before a handler, a declared operation, a case of a `match` step, an import, a parameter, a binding of `values`, an output and an element of a list, the directive does not match the grammar (section 40.2).
 - A step that a run without options performs cannot read a step that such a run leaves out: `RCL2012`, at the name (execution.md, section 11.5).
 
 | Situation | Code | Position |
@@ -5841,7 +5897,7 @@ values:
     old: "a"
 ```
 
-Without a restriction, `values` could be the head of an invocation, and `old` one of its arguments. `ROOT` excludes the words of `RootWord` and `VarWord`, so the first word of the head of an invocation is never `values`, `param`, `type`, `template`, `defaults`, `output`, `match` or another word that starts a declaration, a block or a step. `match` is a word of `VarWord`. The list also holds the words of later parts and the reserved words of section 3.3.
+Without a restriction, `values` could be the head of an invocation, and `old` one of its arguments. `ROOT` excludes the words of `RootWord` and `VarWord`, so the first word of the head of an invocation is never `values`, `param`, `type`, `template`, `operation`, `defaults`, `output`, `match` or another word that starts a declaration, a block or a step. `match` is a word of `VarWord`. The list also holds the words of later parts and the reserved words of section 3.3.
 
 ## A.2. Literals and operators against names
 

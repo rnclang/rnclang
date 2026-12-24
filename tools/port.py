@@ -579,7 +579,19 @@ def edit_diagnostics(text, read):
         "    have\n",
     )
     text = replace(text, "parameters, record types, traits, templates, handlers or modules",
-                   "parameters, record types, templates, handlers or modules")
+                   "parameters, record types, templates, handlers, operations of a file\n"
+                   "    or modules")
+    # An operation that a file declares is closed (language.md, section 13.17).
+    text = replace(
+        text,
+        "    a template or its test, it is a value or a section of a template in the\n"
+        "    default of a parameter of that template, it is the alias of a module\n"
+        "    where a value is needed, or it is the type \"Output\" inside its own module\n",
+        "    a template, its test or an operation that the file declares, it is a\n"
+        "    value or a section of a template in the default of a parameter of that\n"
+        "    template, it is the alias of a module or a declared operation where a\n"
+        "    value is needed, or it is the type \"Output\" inside its own module\n",
+    )
     text = replace(text, "at: the head of the invocation, or the target of the include",
                    "at: the head of the invocation")
     text = replace(text, "title: An argument, a field of a block or a slot is bound twice",

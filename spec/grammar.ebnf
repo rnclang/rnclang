@@ -21,8 +21,19 @@ Import
     = Directive* "import" StaticString ("as" ID)? NL
 
 Decl
-    = Directive* (Input | Secret | Record)
+    = Directive* (Input | Secret | Record | Operation)
     | Build* (Params | Resources | Template | TestDecl | Defaults | Handler)
+    | NoLint* Session
+    | Sessions
+
+(* An operation of the file: language.md, section 13.17. *)
+
+Operation
+    = "operation" ID ":" NL IN OperationDecl* Item* OwnOutput? OUT
+
+OperationDecl
+    = Directive* (Input | Secret)
+    | Build* (Params | Defaults | Handler)
     | NoLint* Session
     | Sessions
 
@@ -753,7 +764,7 @@ VarWord
 RootWord
     = "import" | "primary" | "param" | "params" | "secret" | "session"
     | "type" | "values" | "resources" | "sessions" | "defaults"
-    | "handler" | "template" | "test" | "group" | "embed"
+    | "handler" | "template" | "test" | "operation" | "group" | "embed"
     | "output" | "outputs" | "include" | "slot" | "fill" | "trait"
     | "use"
 

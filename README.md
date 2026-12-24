@@ -231,6 +231,25 @@ deploy "2.4.1" as deployed:
 message "Now at $(deployed.output)"
 ```
 
+A step that only one file repeats needs no file of its own. `operation`
+declares it where it is used. It sees its own parameters, not those of the file.
+
+```rcl
+param release: string
+
+operation unpack:
+    primary param archive: string
+    param folder: string
+
+    directory folder
+
+    exec ["tar", "-xzf", archive, "-C", folder]:
+        creates: "$folder/bin"
+
+unpack "app-$release.tar.gz", folder: "/opt/app"
+unpack "tools-$release.tar.gz", folder: "/opt/tools"
+```
+
 ### Secrets
 
 A secret comes from the environment, a file or a question on the terminal. It

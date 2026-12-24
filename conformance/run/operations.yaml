@@ -1,0 +1,141 @@
+# Operations that a file declares (language.md, section 13.17).
+cases:
+  - name: an operation is entered once for each invocation
+    source: |
+      param release: string
+
+      operation unpack:
+          primary param archive: string
+          param folder: string = "/opt/app"
+
+          exec ["tar", "-xzf", archive, "-C", folder]
+
+      unpack "app-$release.tar.gz"
+      unpack "tools-$release.tar.gz", folder: "/opt/tools"
+    args: {release: "1.0"}
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "app-1.0.tar.gz", "-C", "/opt/app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "tools-1.0.tar.gz", "-C", "/opt/tools"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - module: main.rcl
+        args: {archive: "app-1.0.tar.gz", folder: "/opt/app"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "app-1.0.tar.gz", "-C", "/opt/app"]}
+      - module: main.rcl
+        args: {archive: "tools-1.0.tar.gz", folder: "/opt/tools"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["tar", "-xzf", "tools-1.0.tar.gz", "-C", "/opt/tools"]}
+  - name: the output of an operation in a repeated invocation
+    source: |
+      operation double:
+          primary param value: int
+
+          output: value * 2
+
+      double number as doubled:
+          each: number in [1, 2, 3]
+
+      outputs:
+          numbers: [item.output for item in doubled.items]
+    status: success
+    output: {numbers: [2, 4, 6]}
+  - name: a failure inside an operation names the declaration and the invocation
+    source: |
+      operation refuse:
+          primary param reason: string
+
+          fail reason
+
+      message "a"
+      refuse "not today"
+    status: failed
+    error: {code: RCL5001, at: "4:5", message: "not today", frames: ["main.rcl:7:1"]}
+  - name: a handler of an operation runs at its end
+    source: |
+      operation configure:
+          handler reload:
+              message "reload"
+
+          message "configured":
+              notify: reload
+              policy.changedWhen: true
+          message "last step"
+
+      configure
+      message "after"
+    status: success
+    calls:
+      - module: main.rcl
+        args: {}
+      - operation: message
+        args: {text: "configured"}
+      - operation: message
+        args: {text: "last step"}
+      - operation: message
+        args: {text: "reload"}
+      - operation: message
+        args: {text: "after"}
+  - name: defaults of the file do not reach into an operation
+    source: |
+      defaults for exec:
+          workdir: "/srv"
+
+      operation build:
+          exec "make"
+
+      build
+      exec "make"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/srv"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - module: main.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["make"], workdir: "/srv"}
+  - name: an operation of an imported file invokes another one of that file
+    files:
+      main.rcl: |
+        import "./tools.rcl" as tools
+
+        tools.greet "Ada"
+      tools.rcl: |
+        operation greet:
+            primary param name: string
+
+            say "Hello, $name"
+
+        operation say:
+            primary param text: string
+
+            message text
+    status: success
+    calls:
+      - module: tools.rcl
+        args: {name: "Ada"}
+      - module: tools.rcl
+        args: {text: "Hello, Ada"}
+        file: tools.rcl
+      - operation: message
+        args: {text: "Hello, Ada"}
+        file: tools.rcl

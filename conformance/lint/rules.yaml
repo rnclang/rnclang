@@ -432,6 +432,16 @@ cases:
       - {rule: camel-case, at: "3:6"}
       - {rule: camel-case, at: "7:5"}
       - {rule: camel-case, at: "9:24"}
+  - name: the name of a declared operation that is not in camel case
+    source: |
+      operation unpack_all:
+          message "a"
+
+      unpack_all
+    rules:
+      camel-case: {}
+    advice:
+      - {rule: camel-case, at: "1:11"}
   - name: names in camel case and a field of a document
     source: |
       param releaseTag: string
@@ -713,6 +723,30 @@ cases:
     advice:
       - {rule: hides-prelude-name, at: "1:6"}
       - {rule: hides-prelude-name, at: "4:11"}
+  - name: a declared operation that hides an operation of the prelude
+    source: |
+      operation directory:
+          primary param path: string
+
+          message path
+
+      directory "/srv"
+    rules:
+      hides-prelude-name: {}
+    advice:
+      - {rule: hides-prelude-name, at: "1:11"}
+  - name: a directive before a declared operation that hides an operation of the prelude
+    source: |
+      @nolint(hides-prelude-name): "Every directory of this file has the same mode."
+      operation directory:
+          primary param path: string
+
+          message path
+
+      directory "/srv"
+    rules:
+      hides-prelude-name: {}
+    advice: []
   - name: an alias and a session that hide operations of the prelude
     files:
       main.rcl: |

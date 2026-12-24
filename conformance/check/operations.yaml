@@ -1,0 +1,434 @@
+# Operations that a file declares (language.md, section 13.17).
+cases:
+  - name: an operation is invoked with a primary and a named argument
+    source: |
+      param release: string
+
+      operation unpack:
+          primary param archive: string
+          param folder: string
+
+          directory folder
+          exec ["tar", "-xzf", archive, "-C", folder]
+
+      unpack "app-$release.tar.gz", folder: "/opt/app"
+    ok: true
+  - name: an operation without a primary parameter gets one
+    source: |
+      operation greet:
+          param name: string
+
+          message name
+
+      greet "Ada"
+    error: {code: RCL2201, at: "6:7"}
+  - name: an argument that the operation does not have
+    source: |
+      operation greet:
+          primary param name: string
+
+          message name
+
+      greet "Ada", title: "Greeting", loud: true
+    error: {code: RCL2202, at: "6:33"}
+  - name: a required argument that is not given
+    source: |
+      operation greet:
+          primary param name: string
+
+          message name
+
+      greet
+    error: {code: RCL2203, at: "6:1"}
+  - name: an argument of another type
+    source: |
+      operation greet:
+          primary param name: string
+
+          message name
+
+      greet 5
+    error: {code: RCL2301, at: "6:7"}
+  - name: the output of an operation
+    source: |
+      operation double:
+          primary param value: int
+
+          output: value * 2
+
+      double 4 as eight
+
+      output: eight.output + 1
+    ok: true
+  - name: a result inside an operation is not visible to the file
+    source: |
+      operation probe:
+          exec.read "uname" as system
+
+      probe
+
+      message system.stdout
+    error: {code: RCL2001, at: "6:9"}
+  - name: a parameter of the file
+    source: |
+      param release: string
+
+      operation unpack:
+          message release
+
+      unpack
+    error: {code: RCL2009, at: "4:13"}
+  - name: a value of the file
+    source: |
+      operation unpack:
+          message folder
+
+      values:
+          folder: "/opt/app"
+
+      unpack
+    error: {code: RCL2009, at: "2:13"}
+  - name: a secret of the file
+    source: |
+      secret token: string
+
+      operation login:
+          exec "login":
+              stdin: token
+
+      login
+    error: {code: RCL2009, at: "5:16"}
+  - name: a session of the file
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+
+      operation restart:
+          web.exec "systemctl restart app"
+
+      restart
+    error: {code: RCL2009, at: "7:5"}
+  - name: a handler of the file
+    source: |
+      handler reload:
+          message "reload"
+
+      operation configure:
+          message "a":
+              notify: reload
+
+      configure
+    error: {code: RCL2001, at: "6:17"}
+  - name: names of the file and of an operation do not meet
+    source: |
+      param name: string
+      param folder: string = "/opt"
+
+      handler reload:
+          message "a"
+
+      operation configure:
+          param name: string
+          param folder: string
+
+          handler reload:
+              message "b"
+
+          message "$name $folder":
+              notify: reload
+
+      configure name: name, folder: folder
+    ok: true
+  - name: types, templates, resources, imports and other operations of the file
+    files:
+      main.rcl: |
+        import "./lib.rcl"
+
+        type Server:
+            name: string
+
+        template line:
+            param server: Server
+            text: "server $(server.name)"
+
+        operation report:
+            primary param text: string
+
+            lib text
+
+        operation configure:
+            primary param server: Server
+
+            report render(line, server)
+
+        configure Server {name: "web01"}
+      lib.rcl: |
+        primary param text: string
+
+        message text
+    ok: true
+  - name: an operation is invoked before its declaration
+    source: |
+      operation first:
+          second
+
+      operation second:
+          message "a"
+
+      first
+    ok: true
+  - name: an operation that nothing invokes is checked
+    source: |
+      operation greet:
+          message name
+    error: {code: RCL2001, at: "2:13"}
+  - name: an operation invokes itself
+    source: |
+      operation again:
+          again
+
+      again
+    error: {code: RCL2008, at: "1:11"}
+  - name: operations invoke each other
+    source: |
+      operation start:
+          first
+
+      operation first:
+          second
+
+      operation second:
+          group "Again":
+              steps:
+                  first
+
+      start
+    error: {code: RCL2008, at: "4:11"}
+  - name: two operations with one name
+    source: |
+      operation greet:
+          message "a"
+
+      operation greet:
+          message "b"
+    error: {code: RCL2006, at: "4:11"}
+  - name: an operation and a parameter with one name
+    source: |
+      param greet: string
+
+      operation greet:
+          message "a"
+    error: {code: RCL2006, at: "3:11"}
+  - name: an operation and an import with one name
+    files:
+      main.rcl: |
+        import "./greet.rcl"
+
+        operation greet:
+            message "a"
+      greet.rcl: |
+        message "b"
+    error: {code: RCL2006, at: "3:11"}
+  - name: a parameter with the name of an operation of the file
+    source: |
+      operation greet:
+          param greet: string
+
+          message greet
+
+      greet greet: "a"
+    error: {code: RCL2007, at: "2:11"}
+  - name: an operation where a value is needed
+    source: |
+      operation greet:
+          message "a"
+
+      message greet
+    error: {code: RCL2009, at: "4:9"}
+  - name: a part after the name of an operation
+    source: |
+      operation greet:
+          message "a"
+
+      greet.loud
+    error: {code: RCL2004, at: "4:7"}
+  - name: an operation with the name of an operation of the prelude
+    source: |
+      import "std/prelude" as p
+
+      operation directory:
+          primary param path: string
+
+          p.directory path, mode: "0750"
+
+      directory "/srv/app"
+    ok: true
+  - name: an operation of the prelude hidden by an operation of the file
+    source: |
+      operation fs:
+          message "a"
+
+      fs.read "/etc/hosts" as hosts
+    error: {code: RCL2004, at: "4:4"}
+  - name: Args and Params of an operation
+    source: |
+      operation greet:
+          param name: string
+          param loud: bool = false
+
+          show given: args, bound: params
+
+      operation show:
+          param given: greet.Args
+          param bound: greet.Params
+
+          message "$(given.name) $(bound.loud)"
+
+      values:
+          input: greet.Args {name: "Ada"}
+
+      greet:
+          forward input
+    ok: true
+  - name: Output of an operation
+    source: |
+      operation double:
+          primary param value: int
+
+          output: value * 2
+
+      operation show:
+          primary param number: double.Output
+
+          message "$(number + 1)"
+
+      double 4 as eight
+      show eight.output
+    ok: true
+  - name: a type that an operation does not have
+    source: |
+      operation greet:
+          message "a"
+
+      values:
+          input: greet.Input {name: "Ada"}
+    error: {code: RCL2005, at: "5:18"}
+  - name: defaults of the file do not reach into an operation
+    source: |
+      defaults for exec:
+          workdir: "/srv"
+
+      operation build:
+          exec "make" as made
+
+          output: made.exitCode
+
+      build
+    ok: true
+  - name: an operation of an imported file
+    files:
+      main.rcl: |
+        import "./tools.rcl" as tools
+
+        tools.unpack "app.tar.gz", folder: "/opt/app"
+
+        values:
+            input: tools.unpack.Args {archive: "a.tar.gz", folder: "/opt"}
+
+        tools.unpack:
+            forward input
+      tools.rcl: |
+        operation unpack:
+            primary param archive: string
+            param folder: string
+
+            check archive
+            exec ["tar", "-xzf", archive, "-C", folder]
+
+        operation check:
+            primary param path: string
+
+            exec ["test", "-e", path]
+    ok: true
+  - name: a library of operations has no scenario
+    files:
+      main.rcl: |
+        import "./tools.rcl" as tools
+
+        tools "app.tar.gz"
+      tools.rcl: |
+        operation unpack:
+            primary param archive: string
+
+            message archive
+    error: {code: RCL2103, at: "3:1"}
+  - name: an operation that the imported file does not declare
+    files:
+      main.rcl: |
+        import "./tools.rcl" as tools
+
+        tools.pack "app.tar.gz"
+      tools.rcl: |
+        operation unpack:
+            primary param archive: string
+
+            message archive
+    error: {code: RCL2004, at: "3:7"}
+  - name: an alias of an imported file is not exported
+    files:
+      main.rcl: |
+        import "./a.rcl"
+
+        a.b.greet
+      a.rcl: |
+        import "./b.rcl"
+
+        b.greet
+      b.rcl: |
+        operation greet:
+            message "a"
+    error: {code: RCL2004, at: "3:3"}
+  - name: an operation with a session as its target and a session in using
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+          db: ssh:
+              host: "db01"
+              user: "deploy"
+
+      operation copy:
+          session source: ssh
+
+          source.exec.read "cat /etc/motd" as motd
+          exec ["wall", motd.stdout]
+
+      web.copy:
+          using:
+              source: db
+    ok: true
+  - name: a session that an operation requires is not bound
+    source: |
+      operation copy:
+          session source: ssh
+
+          source.exec "true"
+
+      copy
+    error: {code: RCL2203, at: "6:1"}
+  - name: an operation that the build target removes
+    target: {os: darwin, arch: arm64}
+    source: |
+      @build(os): "linux"
+      operation install:
+          exec ["apt-get", "install", "app"]
+
+      @build(os): "darwin"
+      operation install:
+          exec ["brew", "install", "app"]
+
+      install
+    ok: true
