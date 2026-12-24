@@ -397,7 +397,7 @@ Each time a connection must be opened, for the first use or after a loss, `ssh` 
 - Every other rule is that of a first opening. A machine that refuses the login or has another key, such as one that was installed again, fails at once.
 - The opening does not count toward the timeout of the operation that needs the session ([execution.md](execution.md), section 3.5). The deadline of a group or a module around it, and a cancellation, end it as section 6.4 says.
 - Each of these waits is a `waiting` event with `remaining`, so that a person sees how long the run still waits.
-- After an opening that failed, the engine no longer expects the machine. Until the session is open again, an opening makes up to three tries, as a first one does. So the steps of a cleanup do not wait that long one after the other.
+- After an opening that failed, and that no deadline or cancellation ended, the engine no longer expects the machine. Until the session is open again, an opening makes up to three tries, as a first one does. So the steps of a cleanup do not wait that long one after the other.
 - If the session works through another `ssh` session that lost its connection too, the time of both starts with the first try that the operation makes for one of them. The times do not add up.
 - `reconnectTimeout: 0s` leaves the three tries. The option `--reconnect-timeout` of a run takes the place of the setting in every `ssh` session (tool.md, section "Options of a program").
 
@@ -410,7 +410,7 @@ A connection that `reboot` ended is not lost: `reboot` waits for the machine its
 | `sudo` ran and refused, or gave no answer within the limit | `RCL5305`. It is not tried again |
 | The machine below did not start the command of the test within the limit, or its connection was lost before the test ended | `RCL5304` and the outcome `notStarted`. `sudo` said nothing, and the connection below counts as lost |
 
-After `RCL5304` the operation is tried again if tries are left. The next try opens the lost session below first, and then tests `sudo` again.
+After `RCL5304` the operation is tried again if tries are left or the loss gives a further one ([execution.md](execution.md), section 3.2). The next try opens the lost session below first, and then tests `sudo` again.
 
 A try of `ssh` through `via` that reaches no machine can have two causes. If the session of `via` does not answer either, or its connection has ended, that connection is lost: the operation fails with `RCL5304` and the outcome `notStarted`, without a further try of the session, and the next try of the operation opens the session of `via` again first. Otherwise the failure is `RCL5301`.
 
@@ -422,7 +422,7 @@ These tries are separate from the tries of an operation. With `attempts: 2` in t
 
 ## 6.4. A stop while a session opens
 
-A deadline or a cancellation can end the opening of a session: a try to open it, the test of `sudo`, or a wait between two tries. The operation that needed the session then fails with `RCL5003` or `RCL5004` ([execution.md](execution.md), sections 3.5 and 8). The session stays closed.
+A deadline or a cancellation can end the opening of a session: a try to open it, the test of `sudo`, or a wait between two tries. The operation that needed the session then fails with `RCL5003` or `RCL5004` ([execution.md](execution.md), sections 3.5 and 8). The session stays closed. A stop says nothing about the machine: after a loss, the next opening waits for the machine again (section 6.3).
 
 The outcome of the operation says whether the operation reached the machine:
 

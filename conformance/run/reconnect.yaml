@@ -388,7 +388,8 @@ cases:
         args: {cmd: ["b"]}
       - close: web01
 
-  # It passes 5s after the start of the group, during the wait of 10s.
+  # It passes 5s after the start of the group, during the wait of 10s. The stop
+  # says nothing about the machine, so the step after the group waits again.
   - name: the timeout of a group ends the wait
     source: |
       sessions:
@@ -407,14 +408,20 @@ cases:
           steps:
               web.exec ["b"]
 
+      web.exec ["c"]
+
       output: check.error.code if check.failed else ""
     machines:
-      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}]}
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {failure: {code: "RCL5301"}}, {}]}
     world:
       - machine: web01
         operation: exec
         args: {cmd: ["a"]}
         failure: {code: "RCL5304"}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["c"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: "RCL5003"
     calls:
@@ -428,6 +435,17 @@ cases:
       - wait: {"$duration": "3s"}
       - open: web01
       - wait: {"$duration": "10s"}
+      - open: web01
+      - wait: {"$duration": "1s"}
+      - open: web01
+      - wait: {"$duration": "3s"}
+      - open: web01
+      - wait: {"$duration": "10s"}
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["c"]}
+      - close: web01
 
   # The gate is back after 14s. The third try of web01 is 4s later, and a wait
   # of 10s would end after the 20s of both.
