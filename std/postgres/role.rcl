@@ -54,25 +54,24 @@ fail "postgres.role: the connection limit is below -1":
 
 values:
     psql: concat(
-        ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
+        ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
         ["-h", host] if host has value else [],
         ["-p", "$port"] if port has value else [],
         ["-U", user] if user has value else [],
     )
+    # The name goes to the server as hexadecimal digits, so it needs no quote.
     text: "convert_from(decode('$(hex.encode(convert[bytes](name)))', 'hex'), 'UTF8')"
 
-probe psql as asked:
+exec psql as asked:
+    readOnly: true
     stdin: f|
+        SET search_path = pg_catalog;
         SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
           'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
           'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
           'inherit', rolinherit, 'connectionLimit', rolconnlimit)
         FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = $text;
     env.LC_ALL: "C"
-
-fail "postgres.role: the server does not answer: $(trim(asked.stderr ?? ""))":
-    code: "RCL5006"
-    when: (asked.exitCode ?? 0) != 0
 
 values:
     role: json.decode[Role](asked.stdout ?? "{}")
@@ -89,7 +88,7 @@ values:
 
 exec psql:
     when: role.login has value if state == "absent" else options != ""
-    stdin: "SELECT format('$verb ROLE %I$(" " + options if state == "present" else "")', $text) \\gexec\n"
+    stdin: "SET search_path = pg_catalog;\nSELECT format('$verb ROLE %I$(" " + options if state == "present" else "")', $text) \\gexec\n"
     env.LC_ALL: "C"
     policy:
         changedWhen: true
