@@ -141,9 +141,9 @@ The exit status is 0, or 2 if the command line is not valid, the directory that 
 tool convert path... -o dir
 ```
 
-`convert` turns Ansible playbooks, roles and inventories into source of this language. A person runs it once and then owns the result. A tool need not have the command. A tool that has it follows this section, and documents which modules and keywords of Ansible it converts.
+`convert` turns Ansible playbooks, roles, files of tasks and inventories into source of this language. A person runs it once and then owns the result. A tool need not have the command. A tool that has it follows this section, and documents which modules and keywords of Ansible it converts.
 
-- A path names a playbook, the directory of a role or an inventory. It reads them as data. It evaluates no expression of the input, runs no program and connects to no machine.
+- A path names a playbook, the directory of a role, a file with a list of tasks or an inventory. A role and a file of tasks become a module, and the variables that the module reads and does not set become its parameters. It reads the input as data. It evaluates no expression of the input, runs no program and connects to no machine.
 - It writes the files of the result below `dir`, and creates `dir` if it does not exist. It replaces no file: a file of the result that exists already is an error of the command line.
 - Every source file that it writes has its canonical text ([format.md](format.md)) and passes `check --os=linux` together with the files that it imports. An inventory that it writes is valid by [inventory.md](inventory.md), section 2.
 - What it does not convert is reported, never left out in silence. A step that it cannot convert becomes the step `fail "Not converted: reason (file:line)"`, with the text of the input as comments above it. So the scenario runs up to that place and stops there.
@@ -151,9 +151,31 @@ tool convert path... -o dir
 - It reports a tag that an expression gives, a tag on a dynamic include, which Ansible does not pass down, a tag inside `rescue` or `always` of a block, and a task that has `always` and `never` together. It also reports `never` on a role, on an import or on a play if a task below it has a tag of its own: the module or the file is one text for every place that uses it, so its steps cannot carry the tags of one of them.
 - It reports at least these, because the language has nothing that means the same: `async` and `poll`, `delegate_to` another host than `localhost`, `run_once`, `serial`, `strategy`, `add_host`, `group_by`, a lookup, and a value under the tag `!vault`.
 - It writes one line on standard error for each place that it did not convert: `file:line: not converted: reason`, with the path of the input file, which starts with the path of the command line. The line is the first line of a task that became a `fail` step, and else the line of the key of the construct. A note about the result, such as a variable that became a parameter, has the form `file:line: note: text`. The text of the reason and of a note is the choice of the tool.
-- An input that cannot be read, that is not valid YAML, or that is neither a playbook, nor a role, nor an inventory, is an error of the command line. The tool reports it with its place and writes nothing.
+- An input that cannot be read, that is not valid YAML, or that is neither a playbook, nor a role, nor a list of tasks, nor an inventory, is an error of the command line. So is a file that holds plays and tasks. The tool reports it with its place and writes nothing.
 
 The exit status is 0 if everything was converted, 1 if a line reports something that was not converted, and 2 for an error of the command line. It is also 2 if the result cannot be written, whatever the lines report.
+
+### Files of Ansible in an import
+
+A tool that has `convert` can also take files of Ansible in an `import`, so that a scenario uses a role as it is:
+
+```rcl
+import "./roles/web" as web
+
+web:
+    web_port: 8080
+```
+
+A tool need not have this. Without it, the path follows the rules of [language.md](language.md), section 13.2, like every other. A tool that has it follows this section.
+
+- A path names a role if it is a directory that holds `tasks/main.yml`, `tasks/main.yaml` or `tasks/main`. It names a file of tasks if it ends with `.yml` or `.yaml`. That file is a list of tasks, and not a playbook, which has hosts of its own.
+- The module is the one that `convert` writes for the role or for the file, with the modules, templates and resources that belong to it. The tool writes none of them to the disk. Everything that this specification says about a module holds: its parameters, its handlers, its tags, and the session that an invocation gives it.
+- The rules for local paths hold for the path, and for every file that the role or the file of tasks names. Every file that the tool reads counts toward the limits of size.
+- A place that `convert` reports as not converted is the error `RCL2110`, at its line. The tool reports all such places of all imported files together. `ansible.accept` of `runcil.yaml` accepts the places of a file ([project.md](project.md), section 2.5): there the step `fail` stays, and a run that reaches it stops with the reason.
+- A file that is not valid YAML is `RCL2110` at the line of the error. A YAML file that is not a list of tasks is `RCL2110` at the path of the import.
+- The notes of `convert` are no errors. A linter reports them as `convert` does. `run` and `check` report their number, if there are any.
+- A diagnostic, an event, a frame and the record name the file of Ansible and its line, never a line of the module. The column is 1. `program.files` of the record has the files of Ansible and not the modules.
+- `fmt` does not read these files, and `test` does not select them. A selected file that imports one is checked with it, as with every import.
 
 ## The project
 

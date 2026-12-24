@@ -1,6 +1,6 @@
 # Playbooks and roles without conversion
 
-This document answers [rnclang/rnclang#411](https://github.com/rnclang/rnclang/issues/411): how a person runs a playbook as it is, and imports a role into a scenario, without `runcil convert` and without generated files in the project. It is a design. Nothing in `spec/` has these forms yet, and section 9 says what comes first.
+This document answers [rnclang/rnclang#411](https://github.com/rnclang/rnclang/issues/411): how a person runs a playbook as it is, and imports a role into a scenario, without `runcil convert` and without generated files in the project. It is a design. The import of a role and of a file of tasks is in [spec/tool.md](../spec/tool.md#files-of-ansible-in-an-import). `spec/` has nothing for playbooks yet, and section 9 says what comes next.
 
 Decision 1 of [ansible.md](ansible.md) stays: no Python on any machine, and no module of Ansible is run.
 
@@ -23,7 +23,7 @@ The compiler reads the YAML files with the converter, in memory, and then checks
 
 > A YAML file means exactly the source that `runcil convert` writes for it.
 
-So there is one translation and not two. `runcil convert` takes no file of tasks as its input today, only one that a playbook or a role names. It learns that first. `runcil convert` shows what a role means, the tests of the converter are the tests of this feature, and a person who outgrows it converts the role, changes one path, and goes on.
+So there is one translation and not two. `runcil convert` takes a role, a file of tasks and a playbook, the same paths as here. `runcil convert` shows what a role means, the tests of the converter are the tests of this feature, and a person who outgrows it converts the role, changes one path, and goes on.
 
 The program has no Jinja2 engine, no YAML of the playbook and no precedence rules of Ansible. `--dry-run`, the events, the record and `--tags` work as in every scenario.
 
@@ -102,7 +102,7 @@ In Ansible the handlers of all roles run once, after the last role. Here the han
 
 ## 8. Positions, commands and versions
 
-- **Positions.** The converter keeps the YAML file and line of each step, value and condition. Errors, events, frames and the record name these and never a generated line. An error of the check in generated source that no person could have caused is a defect of the converter. The message says so and names the YAML line.
+- **Positions.** The converter keeps the YAML file and line of each step, value and condition. Errors, events, frames and the record name these and never a generated line. An error of the check in generated source has the YAML line too, and the message says that it is about the source of `runcil convert`. If no person could have caused it, it is a defect of the converter.
 - **The record.** `program.files` has the digests of the YAML files, because they are what the program was built from.
 - **Commands.** `run`, `build`, `check`, `lint` and `doc` accept a role, a file of tasks or a playbook. `doc` shows the parameters of a role. `fmt` and `test` do not read YAML. A directory given to `check` still means the `.rcl` files below it, unless it is a role.
 - **Versions.** A newer `runcil` can translate a role in another way. The project does not pin a version of the converter: that would keep old translations in the tool for ever. The release notes list each change of a translation, and a person who needs a fixed text converts the role.
@@ -117,7 +117,7 @@ The measurement in the issue decides the order. The converter was run on 33 publ
 |---|---|
 | 1 | The most common gaps: fields of a result, a `src` that is not literal, `enablerepo`, `ansible_check_mode`, `ansible_service_mgr`, the test `version`, `no_log`. Measure again |
 | 2 | `runcil convert` of a file of tasks. `import` of a role and of a file of tasks, with positions, the strict rule and `ansible.accept` |
-| 3 | `run`, `build` and `check` of a playbook with one play, with an inventory of Ansible |
+| 3 | `run`, `build` and `check` of a playbook with one play, with an inventory of Ansible. `check`, `lint` and `doc` of a role or a file of tasks by its own path |
 | 4 | Several plays in one run |
 
 Modules outside the subset (`pip`, `sysctl`, `cron`, `mount`, `timezone`, `ini_file`, `unarchive`) need an operation or a package of Runcil. They follow the plan of [ansible-coverage.md](ansible-coverage.md), and this design does not wait for them.

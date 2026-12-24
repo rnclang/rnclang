@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rnclang/rnclang/spec/project/runcil.schema.json",
   "title": "runcil.yaml, the manifest of a project of Runcil, language version 1",
-  "description": "The language version, the packages, what the project allows, the sources of secrets, the limits of size and the levels of lint rules. project.md, section 2, defines the meaning of the keys.",
+  "description": "The language version, the packages, what the project allows, the sources of secrets, the limits of size, the levels of lint rules and the accepted files of Ansible. project.md, section 2, defines the meaning of the keys.",
   "type": "object",
   "required": ["language"],
   "additionalProperties": false,
@@ -64,6 +64,19 @@
       "type": "object",
       "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
       "additionalProperties": {"enum": ["off", "advice", "error"]}
+    },
+    "ansible": {
+      "description": "The files of Ansible that an import names (tool.md, section \"Files of Ansible in an import\").",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accept": {
+          "description": "The files whose places that have no form in this language the project accepts, relative to the root.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^(?!\\.\\.?(/|$))[^/]+(/(?!\\.\\.?(/|$))[^/]+)*$"}
+        }
+      }
     }
   },
   "$defs": {
