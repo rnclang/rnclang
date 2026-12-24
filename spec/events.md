@@ -24,7 +24,7 @@ The format has a version of its own. This is version 1.
 - The stream is text in UTF-8. Each event is one JSON object on one line, followed by a line feed.
 - The events come in the order in which they happened. Events of steps that run at the same time can interleave.
 - A reader ignores a field it does not know. A later version of the format can add fields and events; it raises the version when it changes the meaning of a field.
-- A value of the scenario is written in the notation of data files ([values.md](values.md), section 16). A value that is not public is `{"$redacted": true}` ([secrets.md](secrets.md), section 7).
+- A value of the scenario is written in the notation of data files ([values.md](values.md), section 16). A value that is not public is `{"$redacted": true}`, and so is each argument of a step with `sensitive: true` ([secrets.md](secrets.md), section 7).
 
 ## 2. Common fields
 
@@ -65,7 +65,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 | `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |
 
 - The text of `message` is the argument `text` of its event `started`.
-- The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), section 2). If that is not public, `key` is `{"$redacted": true}`. It is not left out, so that a reader can tell such an iteration from one over a list.
+- The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), section 2). If that is not public, or if the step has `sensitive: true`, `key` is `{"$redacted": true}`. It is not left out, so that a reader can tell such an iteration from one over a list.
 - A step whose guard is false has only the event `finished`, with the status `skipped`.
 - A step that the build target removes has no event (language.md, section 40.5).
 - A step that the selection of a run leaves out has no event either ([execution.md](execution.md), section 11.4).
@@ -76,7 +76,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 - The `output` events of a try come after its `started`, and before the `waiting`, `started` or `finished` event that follows the try.
 - `text` is a piece of the output, decoded as [operations.md](operations.md), section 3.3, says.
 - The pieces of one stream of one try, in their order, join to the result field `stdout` or `stderr` of that try. The result in `finished` holds the complete text in any case.
-- A stream whose result field is not public has no `output` event (secrets.md).
+- A stream whose result field is not public has no `output` event, and neither has a process inside a module that was invoked with `sensitive: true` (secrets.md, section 7.1).
 
 ## 4. Events of a session
 

@@ -2623,12 +2623,32 @@ A run without the two options is never such an error. If every step of a scenari
 """
 
 
+SENSITIVE_STEP = """\
+## 7.1. A step with `sensitive: true`
+
+An invocation with `sensitive: true` (language.md, section 24.3) shows nothing of what it got and of what it returned. The rows of the table hold for it as if no argument were public:
+
+- Every argument in an event is redacted as a whole. The names of the arguments stay, also of those that have the default of the contract.
+- The key of an iteration is redacted. The index is shown. The same holds for the key in the `path` of the events of the steps inside ([events.md](events.md), section 2).
+- The message of a failure, and that of an error in the evaluation of an argument, quotes no value. It can name the path or the program that the failure is about.
+- There are no `output` events and there is no diff.
+
+The title, the name of the operation, its position, its machine, its status and the code of a failure are shown. So the title must not hold the private value.
+
+On an invocation of a module, the rules hold for every step inside the module too, at any depth, and for its hooks and handlers. The caller knows that a parameter is private, and the module does not. A title inside the module is shown.
+
+A hook of the step itself is a step of its own, and the rules do not hold for it.
+
+`sensitive: true` changes nothing but what is shown. An argument is still public for the checker: a value that is not public in it is the same error `GDX2401`, and a new file does not get another mode (language.md, section 24.4). A list of fields and `false` leave the arguments visible.
+"""
+
+
 OUTPUT_RULES = """\
 - A process of `exec`, `sh` or `probe` reports its output in `output` events only when the tool is asked for it, with `--verbose` ([command-line.md](command-line.md)). Without the option, a run has no `output` event.
 - The `output` events of a try come after its `started`, and before the `waiting`, `started` or `finished` event that follows the try.
 - `text` is a piece of the output, decoded as [operations.md](operations.md), section 3.3, says.
 - The pieces of one stream of one try, in their order, join to the result field `stdout` or `stderr` of that try. The result in `finished` holds the complete text in any case.
-- A stream whose result field is not public has no `output` event (secrets.md).
+- A stream whose result field is not public has no `output` event, and neither has a process inside a module that was invoked with `sensitive: true` (secrets.md, section 7.1).
 """
 
 HANDLER_EVENT = """\
@@ -2724,8 +2744,8 @@ def edit_events(text, read):
         text,
         "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n",
         "- The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), "
-        "section 2). If that is not public, `key` is `{\"$redacted\": true}`. It is not left out, so "
-        "that a reader can tell such an iteration from one over a list.\n"
+        "section 2). If that is not public, or if the step has `sensitive: true`, `key` is "
+        "`{\"$redacted\": true}`. It is not left out, so that a reader can tell such an iteration from one over a list.\n"
         "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n"
         "- A step that the build target removes has no event ([language.md](language.md), section 40.5).\n"
         "- A step that the selection of a run leaves out has no event either "
@@ -2817,6 +2837,10 @@ def edit_events(text, read):
                    "For a session without a declaration it is the name of its type, `sudo`, which is what the "
                    "scenario writes, as in the marker `$stream` ([network.md](network.md), section 10.5).\n\n"
                    "## 5. Handlers that did not run\n")
+    text = replace(text, "A value that is not public is `{\"$redacted\": true}` ([secrets.md](secrets.md), "
+                   "section 7).",
+                   "A value that is not public is `{\"$redacted\": true}`, and so is each argument of a "
+                   "step with `sensitive: true` ([secrets.md](secrets.md), section 7).")
     return text
 
 
@@ -3594,7 +3618,7 @@ def edit_conformance_readme(text, read):
                   "listed in `calls`. Its failure has the position of the invocation, without `file` "
                   "and `frames` (language.md, section 13.16).")
     run = replace(run, "In `calls` and in `output`, a value that is not public is `{$redacted: true}`.",
-                  "In `calls`, a value that is not public is `{$redacted: true}`.")
+                  "In `calls`, a value that is not public is `{$redacted: true}`, and so is every argument of a step with `sensitive: true`.")
     # Nothing binds a required session of the entry scenario (sessions.md,
     # section 3).
     run = replace(run, "| `machines`, `sessions` | The scripted machines of the case by name, and the machines "
@@ -3917,6 +3941,25 @@ def edit_secrets(text, read):
     # Redaction of messages is section 7.
     text = replace(text, "The message of an `error` never contains a sensitive value (section 5)",
                    "The message of an `error` never contains a sensitive value (section 7)")
+
+    # 7. The property `sensitive` hides the arguments too
+    # (rnclang/rnclang#418).
+    text = replace(text, "are then public, even if the process got a value that is not public. A field "
+                   "that the contract marks stays sensitive.",
+                   "are then public, even if the process got a value that is not public. A field "
+                   "that the contract marks stays sensitive. `true` also hides the arguments "
+                   "(section 7.1), which has no effect on the level of a field.")
+    text = replace(text, "| The arguments of an operation in an event | A value that is not public is redacted.",
+                   "| The arguments of an operation in an event | Every value is redacted if the "
+                   "operation has `sensitive: true`. Otherwise a value that is not public is redacted.")
+    text = replace(text, "It is redacted if the collection of `each` is not public. The index is shown |",
+                   "It is redacted if the collection of `each` is not public, or if the operation has "
+                   "`sensitive: true`. The index is shown |")
+    text = replace(text, "Redaction follows the level of the expression in the source, as the checker "
+                   "computes it. An engine does not search values for secrets.\n",
+                   "Redaction follows the level of the expression in the source, as the checker "
+                   "computes it, and the property `sensitive`. An engine does not search values for "
+                   "secrets.\n\n" + SENSITIVE_STEP)
     return text
 
 
