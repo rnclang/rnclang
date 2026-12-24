@@ -114,7 +114,7 @@ A key is the name of a lint rule, as [diagnostics.yaml](diagnostics.yaml) regist
 A tool can take a role of Ansible in an `import` ([tool.md](tool.md#files-of-ansible-in-an-import)). A task of it that has no form in this language is an error, `RCL2110`. Many such tasks stand in files for another system, and the runs of the project never reach them. `ansible.accept` lists files whose tasks of this kind the project accepts: each stays the step `fail`, and a run that reaches it stops there.
 
 - An entry is the path of a file, relative to the root, with `/` between its parts and without `./` in front. It is no pattern.
-- An entry without a file is an error of the project. So is an entry for a file that the tool read for the scenario and that has no such place.
+- An entry without a file is an error of the project. So is an entry for a file that the tool read for the scenario and that has no such place, except the file that is itself the entry of the command: a run reads the variables of its hosts and a check does not, so the two can find other places in it.
 - The same holds for a file that is the entry of a command ([tool.md](tool.md#files-of-ansible-as-the-entry)), and for the files of an inventory of Ansible that lie in the project ([inventory.md](inventory.md), section 8.1).
 - A tool that takes no files of Ansible reads the key and does nothing with it.
 

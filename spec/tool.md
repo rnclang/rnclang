@@ -193,7 +193,7 @@ The entry scenario is the module that `convert` writes for the path. What sectio
 - The path names a role or a file of tasks, as in an import, or a playbook: a file that ends with `.yml` or `.yaml` and holds a list of plays.
 - A directory that is a role is one entry. Every other directory means the files with the extension `.rcl` below it, as before. A directory never selects a playbook or a file of tasks.
 - A YAML file of another kind is an error of the command line (status 2). A file that is not valid YAML is `RCL2110` at the line of the error.
-- The playbook has one play. Another play, and an `import_playbook`, are `RCL2110` at their line, and `ansible.accept` does not accept them.
+- The playbook has one play. Another play, an `import_playbook`, and a play without `hosts` are `RCL2110` at their line, and `ansible.accept` does not accept them.
 - In the record, `program.entry` is the path of the role or of the file.
 - The tool reads no `ansible.cfg` and no environment variable of Ansible.
 
@@ -208,6 +208,9 @@ The entry scenario is the module that `convert` writes for the path. What sectio
 - Only `run` uses `hosts`. A program that a tool builds from a playbook works on the machine where it runs.
 
 **Variables.** A parameter of a local play that the command line does not give gets the value of the variable with its name from the files `host_vars/localhost` and `group_vars/all` next to the playbook, in this order, and else its default. Only `run` reads these files. The other commands say in a note that they do not.
+
+- If `hosts` names this machine `127.0.0.1` or `::1`, that name takes the place of `localhost` in the name of the file, as with Ansible.
+- A play with `connection: local` can name other hosts. It then gets `group_vars/all` only, and a file of `group_vars/` or `host_vars/` for a name in its `hosts` is an error of the command line (status 2), because Ansible reads it.
 
 ## The project
 
