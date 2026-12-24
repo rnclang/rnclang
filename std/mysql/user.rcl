@@ -8,7 +8,7 @@ template rights returns list[string]:
 
     values:
         plain: regex.replace(text, ' ?\((`([^`]|``)*`(, )?)+\)', " ()")
-        parts: [upper(trim(part)) for part in split(plain, ",")]
+        parts: [upper(trim(part)) for part in split(plain, ",") when trim(part) != ""]
 
     data: [regex.replace(regex.replace(part, '^ALL PRIVILEGES$', "ALL"), '^BINLOG MONITOR$', "REPLICATION CLIENT") for part in parts]
 

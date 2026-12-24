@@ -90,6 +90,7 @@ cases:
           grants:
               "my_app.*": ["ALL", "GRANT OPTION"]
               "app.log": ["insert"]
+              "app.none": []
               "*.*": ["replication client"]
 
       output: done.changed
@@ -113,7 +114,7 @@ cases:
     output: false
     calls:
       - operation: mysql.user
-        args: {name: "app", grants: {"$map": {"my_app.*": ["ALL", "GRANT OPTION"], "app.log": ["insert"], "*.*": ["replication client"]}}}
+        args: {name: "app", grants: {"$map": {"my_app.*": ["ALL", "GRANT OPTION"], "app.log": ["insert"], "app.none": [], "*.*": ["replication client"]}}}
 
   - name: mysql.user gives what is missing and takes away the rest
     source: |
