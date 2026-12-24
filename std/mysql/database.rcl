@@ -1,0 +1,82 @@
+## Keeps a database of a MySQL or MariaDB server (std.md, section 12.3).
+
+## What the server says about a database. Both are null without it.
+type Database:
+    characterSet: string?
+    collation: string?
+
+## The name of the database.
+primary param name: string
+
+## "present" or "absent".
+param state: string = "present"
+
+## The character set of new tables.
+param characterSet: string? = null
+
+## The collation of new tables.
+param collation: string? = null
+
+## The address of the server. "localhost" is its socket on this machine.
+param server: string? = null
+
+## The port of the server.
+param port: int? = null
+
+## The account that makes the changes.
+param login: string? = null
+
+## A file with options for the client, such as the password of the account.
+param optionFile: string? = null
+
+fail "mysql.database: the name is empty or holds a control character":
+    code: "RCL4005"
+    when: name == "" or regex.matches(name, '[\x00-\x1f\x7f]')
+
+fail "mysql.database: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+# Servers do not agree whether utf8 is utf8mb3 or utf8mb4.
+fail "mysql.database: a character set or a collation is no name, or it is one of utf8, which is utf8mb3 or utf8mb4":
+    code: "RCL4005"
+    when: len([x for x in [characterSet ?? "x", collation ?? "x"] when not regex.matches(x, '^[A-Za-z0-9_]+$') or regex.matches(x, '(?i)^utf8(_|$)')]) > 0
+
+values:
+    # A server of MariaDB can come without the name mysql for its client.
+    client: concat(
+        ["sh", "-c", 'command -v mariadb >/dev/null 2>&1 && exec mariadb "$@"; exec mysql "$@"', "sh"],
+        ["--defaults-extra-file=$optionFile"] if optionFile has value else [],
+        ["--batch", "--raw", "--skip-column-names", "--skip-reconnect"],
+        ["--default-character-set=utf8mb4", "--database=mysql"],
+        ["--host=$server"] if server has value else [],
+        ["--port=$port"] if port has value else [],
+        ["--user=$login"] if login has value else [],
+    )
+    # As an SQL name, and as an SQL text in hexadecimal digits.
+    quoted: "`$(replace(name, "`", "``"))`"
+    text: "CONVERT(x'$(hex.encode(convert[bytes](name)))' USING utf8mb4)"
+
+exec client as asked:
+    readOnly: true
+    stdin: f|
+        SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
+        FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = $text;
+
+values:
+    database: json.decode[Database](asked.stdout ?? "{}")
+    exists: database.characterSet has value
+    # An older server writes utf8 for utf8mb3.
+    there: [regex.replace(x ?? "", '^utf8(_|$)', 'utf8mb3$1') for x in [database.characterSet, database.collation]]
+    # A new character set brings its own collation.
+    options: join(concat(
+        [" CHARACTER SET $characterSet"] if characterSet has value and lower(characterSet) != there[0] else [],
+        [" COLLATE $collation"] if collation has value and lower(collation) != there[1] else [],
+    ), "")
+    verb: "DROP" if state == "absent" else ("ALTER" if exists else "CREATE")
+
+exec client:
+    when: exists if state == "absent" else (not exists or options != "")
+    stdin: "$verb DATABASE $quoted$(options if state == "present" else "");\n"
+    policy:
+        changedWhen: true

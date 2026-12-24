@@ -1,0 +1,149 @@
+## Keeps an account of a MySQL or MariaDB server and its rights (std.md,
+## section 12.1).
+
+## The names of rights in one form: a list as SQL writes it, or as a scenario
+## gives it. A right on columns ends with "()".
+template rights returns list[string]:
+    param text: string
+
+    values:
+        plain: regex.replace(text, ' ?\((`([^`]|``)*`(, )?)+\)', " ()")
+        parts: [upper(trim(part)) for part in split(plain, ",")]
+
+    data: [regex.replace(regex.replace(part, '^ALL PRIVILEGES$', "ALL"), '^BINLOG MONITOR$', "REPLICATION CLIENT") for part in parts]
+
+## An object as the server writes it. In the rights on a whole database, _ and
+## % of its name stand for other characters without a backslash.
+template quoted:
+    param object: string
+
+    values:
+        database: replace(regex.replace(object, '\..*$', ""), "`", "``")
+        table: replace(regex.replace(object, '^[^.]*\.', ""), "`", "``")
+        whole: "`$(replace(replace(database, "_", "\\_"), "%", "\\%"))`.*"
+
+    text: "*.*" if object == "*.*" else (whole if table == "*" else "`$database`.`$table`")
+
+## The statements that turn the rights on one object into the wanted ones.
+template statements:
+    ## The object and the account, as SQL.
+    param object: string
+    param account: string
+    ## The rights that the account should have, and those that it has.
+    param wanted: list[string]
+    param there: list[string]
+    ## Every right that exists, for an object whose rights the server never
+    ## calls ALL.
+    param every: list[string]
+
+    values:
+        apart: ["ALL", "GRANT OPTION", "USAGE"]
+        names: [r for r in wanted when r not in apart]
+        all: "ALL" in wanted
+        full: "ALL" in there or (len(every) > 0 and len([r for r in every when r not in there]) == 0)
+        # The server says ALL and names none, so single rights start from none.
+        anew: "ALL" in there and not all
+        less: ["ALL"] if anew else [r for r in there when not all and r not in apart and r not in names and not endsWith(r, "()")]
+        more: (["ALL"] if not full else []) if all else [r for r in names when anew or r not in there]
+        option: "GRANT OPTION" in wanted
+        passes: "GRANT OPTION" in there
+
+    text: join(concat(
+        ["REVOKE $(join(less, ", ")) ON $object FROM $account;\n"] if len(less) > 0 else [],
+        ["GRANT $(join(more, ", ")) ON $object TO $account;\n"] if len(more) > 0 else [],
+        ["REVOKE GRANT OPTION ON $object FROM $account;\n"] if passes and not option else [],
+        ["GRANT GRANT OPTION ON $object TO $account;\n"] if option and not passes else [],
+    ), "")
+
+## The name of the account.
+primary param name: string
+
+## The host that the account logs in from, as the server writes it.
+param host: string = "localhost"
+
+## "present" or "absent".
+param state: string = "present"
+
+## The rights on each object: "*.*", "database.*" or "database.table".
+param grants: map[list[string]] = {}
+
+## The address of the server. "localhost" is its socket on this machine.
+param server: string? = null
+
+## The port of the server.
+param port: int? = null
+
+## The account that makes the changes.
+param login: string? = null
+
+## A file with options for the client, such as the password of the account.
+param optionFile: string? = null
+
+fail "mysql.user: the name or the host is empty or holds a control character":
+    code: "RCL4005"
+    when: name == "" or host == "" or regex.matches(name + host, '[\x00-\x1f\x7f]')
+
+fail "mysql.user: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+values:
+    badObjects: [object for object in keys(grants) when not regex.matches(object, '^(\*\.\*|[^.*\x00-\x1f\x7f][^.\x00-\x1f\x7f]*\.(\*|[^*\x00-\x1f\x7f][^\x00-\x1f\x7f]*))$')]
+    badRights: [right for right in flatten(values(grants)) when not regex.matches(right, '^[A-Za-z_]+( [A-Za-z_]+)*$')]
+
+fail "mysql.user: $(join([json(x) for x in concat(badObjects, badRights)], ", ")) is neither an object nor a right":
+    code: "RCL4005"
+    when: len(badObjects) + len(badRights) > 0
+
+values:
+    # A server of MariaDB can come without the name mysql for its client.
+    client: concat(
+        ["sh", "-c", 'command -v mariadb >/dev/null 2>&1 && exec mariadb "$@"; exec mysql "$@"', "sh"],
+        ["--defaults-extra-file=$optionFile"] if optionFile has value else [],
+        ["--batch", "--raw", "--skip-column-names", "--skip-reconnect"],
+        ["--default-character-set=utf8mb4", "--database=mysql"],
+        ["--host=$server"] if server has value else [],
+        ["--port=$port"] if port has value else [],
+        ["--user=$login"] if login has value else [],
+    )
+    account: "`$(replace(name, "`", "``"))`@`$(replace(lower(host), "`", "``"))`"
+    everything: "ALL" in render(rights, join(grants["*.*"] ?? [], ","))
+    objects: collect
+        each: object, wanted in grants
+        item:
+            sql: render(quoted, object)
+            wanted: render(rights, join(wanted, ","))
+
+exec client as asked:
+    readOnly: true
+    stdin: f|
+        SET SESSION sql_mode = '';
+        SET @u = CONVERT(x'$(hex.encode(convert[bytes](name)))' USING utf8mb4);
+        SET @h = CONVERT(x'$(hex.encode(convert[bytes](lower(host))))' USING utf8mb4);
+        SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+        SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+        SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+        PREPARE s FROM @s;
+        EXECUTE s;
+        $("SHOW PRIVILEGES;" if everything else "")
+    # MariaDB shows the hash of the password with the rights.
+    sensitive: ["stdout"]
+
+values:
+    answer: asked.stdout ?? ""
+    exists: regex.matches(answer, '^account=1')
+    lines: regex.findAll(answer, '(?m)^GRANT (.+?) ON (\*\.\*|`(?:[^`]|``)+`\.(?:\*|`(?:[^`]|``)+`)) TO .*$')
+    known: [render(rights, line[1])[0] for line in regex.findAll(answer, '(?m)^([^\t\n]+)\t')]
+    # Nobody can log in to a new account: no password has this hash.
+    create: "CREATE USER $account IDENTIFIED $("VIA mysql_native_password USING 'invalid'" if regex.matches(answer, '^account=. mariadb=1') else "WITH caching_sha2_password AS '$$A$$005$$NobodyHasThisHash123...........................................'");\n"
+    changes: collect
+        each: object in objects
+        item: render(statements, object: object.sql, account: account, wanted: object.wanted, there: flatten([concat(render(rights, line[1]), ["GRANT OPTION"] if contains(line[0], " WITH GRANT OPTION") else []) for line in lines when line[2] == object.sql]), every: [r for r in known when object.sql == "*.*" and r not in ["GRANT OPTION", "PROXY", "USAGE"]])
+    update: ("" if exists else create) + join(changes, "")
+
+exec client:
+    when: exists if state == "absent" else update != ""
+    stdin: "DROP USER $account;\n" if state == "absent" else "SET SESSION sql_mode = '';\n" + update
+    sensitive: false
+    policy:
+        changedWhen: true
