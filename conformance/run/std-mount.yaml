@@ -1,0 +1,812 @@
+# The standard package std/mount (std.md, section 9). world answers the calls
+# of host that its module makes.
+cases:
+  # 9.1. mount.point
+  - name: mount.point makes the directory, mounts the file system and adds the line
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/data"}
+        result: {output: null}
+      - machine: local
+        operation: directory
+        args: {path: "/srv/data"}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mount", "-t", "ext4", "-o", "noatime,nofail", "/dev/sdb1", "/srv/data"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+
+  - name: mount.point uses a directory that is there
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/data"}
+        result: {output: {name: "data", path: "/srv/data", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mount", "-t", "ext4", "-o", "noatime,nofail", "/dev/sdb1", "/srv/data"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+
+  - name: mount.point with the line and the mount changes nothing, whatever the white space
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1\t/srv/data  ext4\tnoatime,nofail 0\t2\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /srv/data ext4 rw,noatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1\t/srv/data  ext4\tnoatime,nofail 0\t2\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+
+  - name: mount.point mounts what the table has and the machine has not
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/data"}
+        result: {output: {name: "data", path: "/srv/data", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mount", "-t", "ext4", "-o", "noatime,nofail", "/dev/sdb1", "/srv/data"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+        result: {changed: false}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+
+  - name: mount.point mounts again with other options and keeps the place of the line
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "/dev/sdb1 /srv/data ext4 defaults 0 2\n# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /srv/data ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mount", "-t", "ext4", "-o", "remount,noatime,nofail", "/dev/sdb1", "/srv/data"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+
+  - name: mount.point takes a file system that somebody has mounted by hand
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /srv/data ext4 rw,noatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mount", "-t", "ext4", "-o", "remount,noatime,nofail", "/dev/sdb1", "/srv/data"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+
+  - name: mount.point takes the missing last two fields of a line as 0
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "/dev/sdb1 /srv/data ext4 defaults\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /srv/data ext4 rw,noatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "/dev/sdb1 /srv/data ext4 defaults\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4"}
+
+  - name: mount.point does not mount over another file system
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "UUID=22"
+          type: "ext4"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdc1 /srv/data ext4 rw 0 0\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "UUID=22", type: "ext4"}
+
+  - name: mount.point leaves the table as it was if the file system cannot be mounted
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "UUID=22"
+          type: "ext4"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/data"}
+        result: {output: {name: "data", path: "/srv/data", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mount", "-t", "ext4", "-o", "defaults", "UUID=22", "/srv/data"]}
+        result: {exitCode: 1, stdout: "", stderr: "mount: /srv/data: can't find UUID=22.\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "UUID=22", type: "ext4"}
+
+  - name: mount.point writes a space of a path as a number
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/my files" as done:
+          source: "//nas/my files"
+          type: "cifs"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/my files"}
+        result: {output: {name: "my files", path: "/srv/my files", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mount", "-t", "cifs", "-o", "defaults", "//nas/my files", "/srv/my files"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n//nas/my\\040files /srv/my\\040files cifs defaults 0 0\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/my files", source: "//nas/my files", type: "cifs"}
+
+  - name: mount.point finds a path with a space in both tables
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/my files" as done:
+          source: "//nas/my files"
+          type: "cifs"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "//nas/my\\040files /srv/my\\040files cifs defaults 0 0\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n//nas/my\\040files /srv/my\\040files cifs rw 0 0\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "//nas/my\\040files /srv/my\\040files cifs defaults 0 0\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/my files", source: "//nas/my files", type: "cifs"}
+
+  - name: mount.point keeps a bind mount
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/opt/data"
+          type: "none"
+          options: ["bind"]
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "/opt/data /srv/data none bind 0 0\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sda1 /srv/data ext4 rw 0 0\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "/opt/data /srv/data none bind 0 0\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/opt/data", type: "none", options: ["bind"]}
+
+  - name: mount.point without apply only writes the table
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+          apply: false
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2, apply: false}
+
+  - name: mount.point makes a table that is not there
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+          apply: false
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2, apply: false}
+
+  - name: mount.point with the state absent unmounts everything there and removes the line
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\ntmpfs /srv/data2 tmpfs defaults 0 0\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /srv/data ext4 rw,noatime 0 0\ntmpfs /srv/data tmpfs rw 0 0\ntmpfs /srv/data2 tmpfs rw 0 0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["umount", "/srv/data"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["umount", "/srv/data"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\ntmpfs /srv/data2 tmpfs defaults 0 0\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", state: "absent"}
+
+  - name: mount.point with the state absent has nothing to do
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/fstab", content: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", state: "absent"}
+
+  - name: mount.point leaves the line of a file system that is in use
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /srv/data ext4 rw,noatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["umount", "/srv/data"]}
+        result: {exitCode: 32, stdout: "", stderr: "umount: /srv/data: target is busy.\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", state: "absent"}
+
+  - name: mount.point does not choose between two lines
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+
+  - name: mount.point in a dry run mounts and writes nothing
+    dryRun: true
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+          type: "ext4"
+          options: ["noatime", "nofail"]
+          pass: 2
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["cat", "/proc/self/mounts"], readOnly: true}
+        result: {exitCode: 0, stdout: "/dev/sda1 / ext4 rw,relatime 0 0\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/data"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/data"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/fstab"}
+        result: {output: {name: "fstab", path: "/etc/fstab", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/fstab"}
+        result: {output: "# the disks\nUUID=11 / ext4 defaults 0 1\n"}
+    status: success
+    output: true
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1", type: "ext4", options: ["noatime", "nofail"], pass: 2}
+        state: planned
+        changed: true
+        diffs: [{path: "/etc/fstab", before: "# the disks\nUUID=11 / ext4 defaults 0 1\n", after: "# the disks\nUUID=11 / ext4 defaults 0 1\n/dev/sdb1 /srv/data ext4 noatime,nofail 0 2\n"}]
+
+  - name: mount.point needs a source
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          type: "ext4"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", type: "ext4"}
+
+  - name: mount.point needs a type
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "/dev/sdb1"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "/dev/sdb1"}
+
+  - name: mount.point refuses a relative path
+    source: |
+      import "std/mount" as mount
+
+      mount.point "srv/data" as done:
+          source: "UUID=22"
+          type: "ext4"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "srv/data", source: "UUID=22", type: "ext4"}
+
+  - name: mount.point refuses a path with a slash at its end
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data/" as done:
+          source: "UUID=22"
+          type: "ext4"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data/", source: "UUID=22", type: "ext4"}
+
+  - name: mount.point refuses a path of two lines
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv\n/data" as done:
+          source: "UUID=22"
+          type: "ext4"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv\n/data", source: "UUID=22", type: "ext4"}
+
+  - name: mount.point refuses an option with a comma
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "UUID=22"
+          type: "ext4"
+          options: ["ro,nofail"]
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "UUID=22", type: "ext4", options: ["ro,nofail"]}
+
+  - name: mount.point refuses an empty list of options
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "UUID=22"
+          type: "ext4"
+          options: []
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "UUID=22", type: "ext4", options: []}
+
+  - name: mount.point refuses another state
+    source: |
+      import "std/mount" as mount
+
+      mount.point "/srv/data" as done:
+          source: "UUID=22"
+          type: "ext4"
+          state: "mounted"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: mount.point
+        args: {path: "/srv/data", source: "UUID=22", type: "ext4", state: "mounted"}
