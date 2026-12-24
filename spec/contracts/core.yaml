@@ -52,7 +52,7 @@ types:
         type: string        # VERSION_CODENAME
         optional: true
       family:
-        type: string        # debian, redhat, suse, alpine, or else the id
+        type: string        # debian, redhat, suse, alpine, arch, or else the id
       major:
         type: int           # the digits at the start of the version
         optional: true

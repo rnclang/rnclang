@@ -1420,6 +1420,169 @@ cases:
       - operation: package.upgrade
         args: {manager: "apk"}
 
+  # pacman. Its output is that of version 7.1.0 of Arch Linux. It gives no
+  # number of changes, and names in its plan what a package replaces.
+  - name: pacman upgrades, with a dependency that is new
+    source: |
+      package.upgrade as up:
+          refresh: true
+          manager: "pacman"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--refresh"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query"], readOnly: true}
+        result: {exitCode: 0, stdout: "aa 1-1\nbb 1-1\ncc 1-1\nee 2:1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "ff 1-1 any \nbb 2-1 any \nee 2:2-1 any gone\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--noconfirm"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "yes\n", stderr: ""}
+    status: success
+    output:
+      changed: true
+      upgraded: [{name: "bb", version: "2-1", oldVersion: "1-1"}, {name: "ee", version: "2:2-1", oldVersion: "2:1-1"}]
+      installed: [{name: "ff", version: "1-1"}]
+      removed: []
+      rebootRequired: true
+    calls:
+      - operation: package.upgrade
+        args: {refresh: true, manager: "pacman"}
+
+  - name: pacman would replace two packages by one with another name
+    source: |
+      package.upgrade manager: "pacman"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query"], readOnly: true}
+        result: {exitCode: 0, stdout: "aa 1-1\nbb 1-1\ncc 1-1\nee 2:1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "xx 1-1 any aa<3 cc\nee 2:2-1 any \n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "pacman"}
+
+  - name: pacman replaces two packages by one with another name with allowRemove
+    source: |
+      package.upgrade as up:
+          allowRemove: true
+          manager: "pacman"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query"], readOnly: true}
+        result: {exitCode: 0, stdout: "aa 1-1\nbb 1-1\ncc 1-1\nee 2:1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "xx 1-1 any aa<3 cc\nee 2:2-1 any \n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--noconfirm"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output:
+      changed: true
+      upgraded: [{name: "ee", version: "2:2-1", oldVersion: "2:1-1"}]
+      installed: [{name: "xx", version: "1-1"}]
+      removed: [{name: "aa", version: "1-1"}, {name: "cc", version: "1-1"}]
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {allowRemove: true, manager: "pacman"}
+
+  # The plan does not name a conflict, and pacman does not remove the other
+  # package.
+  - name: pacman fails with a conflict and changes nothing
+    source: |
+      package.upgrade manager: "pacman"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query"], readOnly: true}
+        result: {exitCode: 0, stdout: "aa 1-1\nbb 1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "aa 2-1 any \n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--noconfirm"]}
+        result: {exitCode: 1, stdout: ":: aa-2-1 and bb-1-1 are in conflict. Remove bb? [y/N] \n", stderr: "error: unresolvable package conflicts detected\nerror: failed to prepare transaction (conflicting dependencies)\n"}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: package.upgrade
+        args: {manager: "pacman"}
+
+  - name: pacman has nothing to upgrade
+    source: |
+      package.upgrade as up:
+          manager: "pacman"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query"], readOnly: true}
+        result: {exitCode: 0, stdout: "aa 1-1\nbb 1-1\ncc 1-1\nee 2:1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "no\n", stderr: ""}
+    status: success
+    output:
+      changed: false
+      upgraded: []
+      installed: []
+      removed: []
+      rebootRequired: false
+    calls:
+      - operation: package.upgrade
+        args: {manager: "pacman"}
+
   # A plan that names fewer packages than the tool counts
   - name: a plan with a line that is not known cannot exclude a removal
     source: |
@@ -1840,13 +2003,13 @@ cases:
 
   - name: a manager that is not known
     source: |
-      package.upgrade manager: "pacman"
+      package.upgrade manager: "emerge"
     world: []
     status: failed
     error: {code: RCL4005, at: "1:1"}
     calls:
       - operation: package.upgrade
-        args: {manager: "pacman"}
+        args: {manager: "emerge"}
 
   - name: a system without a known tool
     source: |
@@ -1863,7 +2026,7 @@ cases:
       - machine: local
         operation: fs.read
         args: {path: "/etc/os-release"}
-        result: {output: "ID=\"arch\"\n"}
+        result: {output: "ID=\"void\"\n"}
     status: failed
     error: {code: RCL5007, at: "1:1"}
     calls:
