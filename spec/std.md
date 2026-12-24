@@ -693,3 +693,131 @@ The calls of `host`, in this order:
 The operation also fails with `RCL5101`, and changes no file of `to`, if the machine lacks the program, if the program cannot read the archive, if nothing is left of it after `strip`, and if it does not bring `creates`. The directory `to` can exist after such a failure.
 
 A dry run makes the call of step 1 and leaves the script out. If `creates` is missing, the operation is planned with `changed: true`. Without `creates` a dry run does not know whether something changes ([dry-run.md](dry-run.md), section 2).
+
+---
+
+# 11. std/postgres
+
+The package `std/postgres` keeps roles and databases of a PostgreSQL server. It needs the program `psql` on the machine of the session and installs nothing. The server has the version 13 or later.
+
+```rcl
+import "std/postgres" as postgres
+
+secret appPassword: string
+
+sessions:
+    admin: sudo:
+        user: "postgres"
+
+group "The database of the application":
+    on: admin
+
+    steps:
+        postgres.role "app"
+
+        postgres.password "app":
+            using:
+                password: appPassword
+
+        postgres.database "app":
+            owner: "app"
+            encoding: "UTF8"
+```
+
+A package of a distribution lets the user `postgres` of the machine in without a password, as the superuser `postgres`. So the usual way is a session of the type `sudo` with this user.
+
+These arguments say how each operation connects. `psql` reads what is not given from its environment, such as `PGHOST`, and has its own defaults.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `host` | `string?` | The address of the server, or the directory of its socket |
+| `port` | `int?` | The port |
+| `user` | `string?` | The role that makes the changes |
+
+- The connection goes to the database `postgres`. The configuration files of `psql` are not read.
+- `psql` never asks for a password. If the server wants one, it comes from the password file of the user, `~/.pgpass`, or from `PGPASSWORD` in the environment of the session.
+- Every connection sets `search_path` to `pg_catalog` first. So no function that a user of the server made in another schema can run with the rights of the operation.
+- A name goes to the server as it is written, also with uppercase letters, spaces and quotes. A name that is empty, holds a NUL, or has more than 63 bytes is `RCL4005`. The server would cut a longer one.
+
+Each operation calls `exec` of `host` once to ask, with `readOnly: true`, and once more if something has to change. The command is `psql -XAtqw -v ON_ERROR_STOP=1 -d postgres`, then `-h <host>`, `-p <port>` and `-U <user>` as far as they are given. Its `env` has the entry `LC_ALL` with the value `C`, and its `stdin` has the statements, which are those of the module. If the machine has no `psql`, if the server refuses the connection, or if it refuses a statement, the failure is that of `exec` ([operations.md](operations.md), section 3.4), and the message of `psql` is in the event of the failure ([events.md](events.md), section 3).
+
+A dry run asks and leaves the change out. If an earlier step was left out, such as the installation of the server or the role that owns a database, a question that fails is no failure of the dry run ([dry-run.md](dry-run.md), section 6).
+
+## 11.1. postgres.role
+
+`postgres.role` keeps one role with its attributes.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the role |
+| `state` | `string` | `"present"` | `"present"` or `"absent"` |
+| `login` | `bool` | `true` | Whether the role can log in |
+| `superuser` | `bool?` | It stays | The attribute `SUPERUSER` |
+| `createDatabase` | `bool?` | It stays | The attribute `CREATEDB` |
+| `createRole` | `bool?` | It stays | The attribute `CREATEROLE` |
+| `replication` | `bool?` | It stays | The attribute `REPLICATION` |
+| `bypassRowSecurity` | `bool?` | It stays | The attribute `BYPASSRLS` |
+| `inherit` | `bool?` | It stays | The attribute `INHERIT` |
+| `connectionLimit` | `int?` | It stays | How many connections the role can have at the same time. `-1` is any number |
+
+- In a new role, an attribute whose row says "It stays" has the default of the server if it is not given. `login` has a default of its own, unlike `CREATE ROLE`: a role that cannot log in needs `login: false`.
+- The operation neither sets nor reads a password. `postgres.password` does.
+- With `"absent"` the other arguments do not matter. The server refuses to remove a role that owns something or has rights, and says what depends on it. The operation does not give these things to another role.
+- Memberships and rights are not a part of this operation.
+
+A `state` other than these two, and a `connectionLimit` below -1, are `RCL4005`.
+
+| The server | Result |
+|---|---|
+| Has the role with these attributes; or does not have it, with `"absent"` | `success`, `changed: false` |
+| Has no such role, or it has another attribute; or has it, with `"absent"` | `success`, `changed: true` |
+
+## 11.2. postgres.password
+
+`postgres.password` keeps the password of one role. It is an operation of its own because a secret of a module is always bound, and many roles have no password.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `name` | `string` | The name of the role. The primary argument |
+| `password` | Secret, `string` | The password |
+
+- The role has to exist. The connection needs a superuser: another role can neither read what the server keeps nor keep the statement out of the log. The server refuses one, and nothing is changed.
+- The server compares the password with what it keeps, SCRAM-SHA-256 or MD5, and nothing changes if it is the same. The method of an equal password does not matter: one with MD5 stays although `password_encryption` says SCRAM.
+- The secret can also be what the server itself would keep, such as a text that starts with `SCRAM-SHA-256$`. It is compared as a text.
+- The server stores a password of SCRAM after the normalization SASLprep. The comparison takes it as it is. So a password that the normalization changes, for example one with a no-break space, is set in every run.
+- The statements of the connection do not get into the log of the server, into `pg_stat_statements` or into `pg_stat_activity`. Only the statement `ALTER ROLE` has the password. Before it, the password goes to a temporary table of the connection, as data and not as a statement. A server that sends its statements to another place, with an extension, can show it there. `pgaudit` hides the password of an `ALTER ROLE` itself.
+
+A password that is empty or holds a NUL is `RCL4005`.
+
+| The server | Result |
+|---|---|
+| Keeps this password for the role | `success`, `changed: false` |
+| Keeps another one, or none | `success`, `changed: true` |
+| Has no such role | `RCL5101` |
+
+## 11.3. postgres.database
+
+`postgres.database` keeps one database and its owner.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the database |
+| `state` | `string` | `"present"` | `"present"` or `"absent"` |
+| `owner` | `string?` | The role of the connection owns a new one, and another one stays as it is | The role that owns the database |
+| `encoding` | `string?` | That of the template | The encoding, such as `UTF8`. The server knows several names of one encoding, and they are equal |
+| `collate` | `string?` | That of the template | The locale for the order of texts, such as `de_DE.UTF-8` or `C` |
+| `ctype` | `string?` | That of the template | The locale for the classes of letters |
+| `template` | `string?` | `template0` if the encoding or a locale is given, and the default of the server otherwise | The database that a new one is a copy of. It does not matter later |
+
+- The encoding and the locales of a database cannot change. If the server has the database with others, the operation fails with `RCL5006` and changes nothing.
+- Two locales are equal if they differ only in uppercase letters and in how they write `UTF-8`: `en_US.UTF-8` and `en_US.utf8` are one.
+- With `"absent"` the database and all of its data are removed. The other arguments do not matter. The server refuses while somebody is connected to it.
+- Schemas, extensions and rights are not a part of this operation.
+
+A `state` other than these two is `RCL4005`.
+
+| The server | Result |
+|---|---|
+| Has the database with this owner; or does not have it, with `"absent"` | `success`, `changed: false` |
+| Has no such database, or another role owns it; or has it, with `"absent"` | `success`, `changed: true` |
+| Has it with another encoding or locale | `RCL5006`, `changed: false` |

@@ -1,0 +1,115 @@
+## Keeps a database of a PostgreSQL server (std.md, section 11.3).
+
+## What the server says about a database. Every field is null without it.
+type Database:
+    encoding: string?
+    collate: string?
+    ctype: string?
+    ## Whether the owner and the encoding are the ones that are wanted.
+    sameOwner: bool?
+    sameEncoding: bool?
+
+## The name of the database.
+primary param name: string
+
+## "present" or "absent".
+param state: string = "present"
+
+## The role that owns the database.
+param owner: string? = null
+
+## The encoding, such as UTF8. It cannot change later.
+param encoding: string? = null
+
+## The locale for the order of texts, such as de_DE.UTF-8 or C. It cannot
+## change later.
+param collate: string? = null
+
+## The locale for upper and lower case. It cannot change later.
+param ctype: string? = null
+
+## The database that is copied. Without it, template0 if the encoding or a
+## locale is given, and the default of the server otherwise.
+param template: string? = null
+
+## The address of the server, or the directory of its socket.
+param host: string? = null
+
+## The port of the server.
+param port: int? = null
+
+## The role that makes the changes.
+param user: string? = null
+
+values:
+    name63: '^([0-9a-f]{2}){1,63}$'
+
+fail "postgres.database: a name is empty, has more than 63 bytes, or holds a NUL":
+    code: "RCL4005"
+    when: len([n for n in [name, owner ?? "x", template ?? "x"] when not regex.matches(hex.encode(convert[bytes](n)), name63) or contains(n, "\u0000")]) > 0
+
+fail "postgres.database: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+values:
+    psql: concat(
+        ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
+        ["-h", host] if host has value else [],
+        ["-p", "$port"] if port has value else [],
+        ["-U", user] if user has value else [],
+    )
+    # The texts go to the server as hexadecimal digits, so nothing needs a
+    # quote.
+    given: collect
+        each: x in [name, owner, encoding, collate, ctype, template]
+        item: "convert_from(decode('$(hex.encode(convert[bytes](x ?? "")))', 'hex'), 'UTF8')"
+
+exec psql as asked:
+    readOnly: true
+    stdin: f|
+        SET search_path = pg_catalog;
+        SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+          'collate', datcollate, 'ctype', datctype,
+          'sameOwner', pg_get_userbyid(datdba) = $(given[1]),
+          'sameEncoding', encoding = pg_char_to_encoding($(given[2])))
+        FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = $(given[0]);
+    env.LC_ALL: "C"
+
+values:
+    database: json.decode[Database](asked.stdout ?? "{}")
+    exists: database.encoding has value
+    utf8: '\.utf-?8$'
+    # The systems write one locale as en_US.UTF-8 and as en_US.utf8.
+    locales: collect
+        each: x in [collate, database.collate, ctype, database.ctype]
+        item: regex.replace(lower(x ?? ""), utf8, ".utf8")
+    fixed: concat(
+        ["the encoding $(database.encoding ?? "")"] if encoding has value and database.sameEncoding != true else [],
+        ["the order of $(database.collate ?? "")"] if collate has value and locales[0] != locales[1] else [],
+        ["the letters of $(database.ctype ?? "")"] if ctype has value and locales[2] != locales[3] else [],
+    )
+
+fail "postgres.database: $name has $(join(fixed, " and ")), and that cannot change":
+    code: "RCL5006"
+    when: state == "present" and exists and len(fixed) > 0
+
+values:
+    base: template ?? ("template0" if encoding has value or collate has value or ctype has value else null)
+    parts: concat(
+        [["OWNER %I", given[1]]] if owner has value else [],
+        [["ENCODING %L", given[2]]] if encoding has value else [],
+        [["LC_COLLATE %L", given[3]]] if collate has value else [],
+        [["LC_CTYPE %L", given[4]]] if ctype has value else [],
+        [["TEMPLATE %I", given[5] if template has value else "'template0'"]] if base has value else [],
+    )
+    create: "SELECT format('$(join(concat(["CREATE DATABASE %I"], [x[0] for x in parts]), " "))', $(join(concat([given[0]], [x[1] for x in parts]), ", ")))"
+    move: "SELECT format('ALTER DATABASE %I OWNER TO %I', $(given[0]), $(given[1]))"
+    drop: "SELECT format('DROP DATABASE %I', $(given[0]))"
+
+exec psql:
+    when: exists if state == "absent" else (not exists or (owner has value and database.sameOwner != true))
+    stdin: "SET search_path = pg_catalog;\n$(drop if state == "absent" else (move if exists else create)) \\gexec\n"
+    env.LC_ALL: "C"
+    policy:
+        changedWhen: true

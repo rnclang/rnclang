@@ -1,0 +1,14 @@
+# The standard package std/postgres: roles and databases of a PostgreSQL
+# server (std.md, section 11). README.md in std/ defines the keys.
+
+package: std/postgres
+language: 1
+description: Roles and databases of a PostgreSQL server.
+
+operations:
+  role:
+    module: ./role.rcl
+  password:
+    module: ./password.rcl
+  database:
+    module: ./database.rcl
