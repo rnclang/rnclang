@@ -273,7 +273,7 @@ group "Rolling update":
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| Vault variables | Language and the tool | MVP | `secret name: string`. `runcil run` takes the value from a source in `runcil.yaml`: `env`, `file` or `command`. A built program reads no manifest: see below | A scenario never holds a secret, not even encrypted |
+| Vault variables | Language and the tool | MVP | `secret name: string`. `runcil run` takes the value from a source in `runcil.yaml`: `env`, `file`, `command` or `vault`. A built program reads no manifest: see below | A scenario never holds a secret, not even encrypted |
 | An encrypted file | The tool | MVP | With `runcil run`: `command: ["sops", "--decrypt", "--extract", "[\"db\"]", "secrets.yaml"]` in `runcil.yaml`, or `age`, or `pass`. With a built program: whoever starts it decrypts, and passes the value in a variable or a file | Existing tools do the encryption. Runcil has no format of its own and no key management |
 | `--ask-vault-pass` | The tool | MVP | A secret without a source is asked for on the terminal, by `runcil run` and by a built program | |
 | `lookup('password', path)` | Prelude | MVP | `random.string 32 as pw, path: "/etc/app/db.password"` | The value is made once and kept in a file of the machine, so every run reads the same one |
