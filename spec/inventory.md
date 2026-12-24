@@ -458,10 +458,10 @@ An inventory file of section 2 has no `group_vars/` and no `host_vars/`. If one 
 
 A task with `become: true`, its own or that of its play, works through `sudo` over the session of its host. The options of section 6 mean this for such an entry:
 
-- `--ask-become-password` needs no `--become` if the play or one of its tasks has `become: true`. The run then has the `sudo` session of the wrapper as with `--become`, and it takes the password. The `sudo` of a task works through it, as root, and needs none. A task without `become: true` would work as root too, which is an error of the command line (status 2), with the line of the task.
+- `--ask-become-password` needs no `--become` if the play or one of its tasks has `become: true`. The run then has the `sudo` session of the wrapper as with `--become`, and it takes the password. The `sudo` of a task works through it, as root, and needs none. Without `--become`, a task without `become: true` would then work as root too, which is an error of the command line (status 2), with the line of the task.
 - With `--become`, a task with `become: false` would work as root. This is an error of the command line (status 2), with the line of the task.
 - `--become-user` with a playbook in which a play or a task has `become: true` is an error of the command line (status 2), because the `sudo` of the task would start from another user than root.
-- In an inventory of Ansible, `ansible_become`, `ansible_become_user` and a password win over the playbook, for one host. The run has one answer for all hosts, so such a variable is an error of the command line (status 2) with its line, unless the options of the run say the same.
+- In an inventory of Ansible, `ansible_become`, `ansible_become_user` and a password win over the playbook, for one host. The run has one answer for all hosts, so such a variable is an error of the command line (status 2) with its line, except where the options of the run say the same: `ansible_become` with a true value and `--become`, `ansible_become_user` with the user of `--become-user`, or `root` without that option, and a password with `--ask-password` or `--ask-become-password`. So `ansible_become` with a false value is always an error.
 
 - The steps of the wrapper are outside the selection. The check of the hosts is always performed, and so is the step that fails the run for a host that failed the check.
 - The selection starts in the entry scenario and is the same on every host. The tags of the run are those of the entry scenario and of the modules that it invokes.
