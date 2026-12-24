@@ -1,0 +1,345 @@
+# What a collector of OpenTelemetry gets from a run (otlp.md;
+# rnclang/rnclang#439). The key collector is described in README.md, cases of
+# the run stage.
+cases:
+  - name: the steps of a run are a tree of spans
+    source: |
+      group "Prepare":
+          steps:
+              exec ["make", "install"]:
+                  title: "Installing"
+
+              message "installed"
+
+      message "done"
+    options: ["--otlp"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"]}
+        result: {exitCode: 0, stdout: "secret detail\n", stderr: ""}
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        attributes: {runcil.dry_run: null, runcil.tags: null, runcil.skip_tags: null, runcil.status: null}
+        children:
+          - name: Prepare
+            attributes:
+              runcil.operation: group
+              runcil.module: null
+              runcil.host: null
+              runcil.machine: null
+              runcil.index: null
+              runcil.key: null
+              runcil.status: success
+              runcil.attempts: null
+              runcil.state: null
+              code.file.path: main.rcl
+              code.line.number: 1
+              code.column.number: 1
+            children:
+              - name: Installing
+                attributes: {runcil.operation: exec, runcil.machine: local, runcil.status: success, runcil.changed: null, code.line.number: 3, code.column.number: 9}
+              - name: message
+                attributes: {runcil.operation: message, runcil.machine: null, runcil.changed: false}
+          - name: message
+      logs:
+        - {severity: 9, body: "installed", span: message}
+        - {severity: 9, body: "done", span: message}
+
+  # The root has the failure too, and its log record.
+  - name: a failed step and the run have the status Error
+    source: |
+      fail "the disk is full"
+    options: ["--otlp"]
+    world: []
+    status: failed
+    error: {code: RCL5001, at: "1:1"}
+    collector:
+      root:
+        name: main.rcl
+        error: RCL5001
+        message: "the disk is full"
+        children:
+          - name: fail
+            error: RCL5001
+            message: "the disk is full"
+            attributes: {runcil.status: failed}
+      logs:
+        - {severity: 17, body: "the disk is full", attributes: {error.type: RCL5001}, span: main.rcl}
+
+  - name: a further try and the wait before it are events of the span
+    source: |
+      exec ["check-ready"]:
+          policy.attempts: 2
+          policy.delay: 1500ms
+    options: ["--otlp"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-ready"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check-ready"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        children:
+          - name: exec
+            attributes: {runcil.status: success, runcil.attempts: 2}
+            events:
+              - {name: runcil.waiting, attributes: {runcil.wait: "1s500ms", runcil.session: null}}
+              - {name: runcil.attempt, attributes: {runcil.attempt: 2}}
+
+  - name: every iteration has a span
+    source: |
+      param ports: map[int] = {"api": 8080, "web": 80}
+
+      message "$name on $port":
+          each: name, port in ports
+
+      message "never":
+          when: false
+    options: ["--otlp"]
+    world: []
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        children:
+          - name: message
+            attributes: {runcil.index: 0, runcil.key: '"api"'}
+          - name: message
+            attributes: {runcil.index: 1, runcil.key: '"web"'}
+      logs:
+        - {severity: 9, body: "api on 8080", span: message}
+        - {severity: 9, body: "web on 80", span: message}
+
+  # The step that failed is still open while its hooks run.
+  - name: a step of a module and one of a hook have the step around them as parent
+    files:
+      main.rcl: |
+        import "./check.rcl" as check
+
+        check "web"
+      check.rcl: |
+        primary param name: string
+
+        exec ["check", name]:
+            policy.allowFail: true
+
+            on failure:
+                message "$name is not ready"
+    options: ["--otlp"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "web"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        children:
+          - name: check
+            attributes: {runcil.operation: check, code.file.path: main.rcl}
+            children:
+              - name: exec
+                error: RCL5101
+                attributes: {code.file.path: check.rcl}
+                children:
+                  - name: message
+      logs:
+        - {severity: 9, body: "web is not ready", span: message}
+
+  - name: the output of a process is sent with verbose
+    source: |
+      exec ["make", "install"]
+    options: ["--otlp", "--verbose"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["make", "install"]}
+        result: {exitCode: 0, stdout: "", stderr: "old cache\n"}
+    status: success
+    collector:
+      logs:
+        - {severity: 9, body: "old cache\n", attributes: {log.iostream: stderr}, span: exec}
+
+  # The harness also looks for the secret in every request.
+  - name: a value that is not public is not sent
+    source: |
+      secret token: string
+
+      message "zq7Collector":
+          sensitive: true
+
+      exec ["login"]:
+          stdin: token
+    secrets: {token: "zq7Collector"}
+    options: ["--otlp", "--verbose"]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["login"]}
+        result: {exitCode: 0, stdout: "hello zq7Collector\n", stderr: ""}
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        children:
+          - name: message
+          - name: exec
+            attributes: {runcil.status: success}
+      logs: []
+
+  - name: a session that is opened is an event of the span around the step
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      group "Site":
+          steps:
+              web.file "/etc/motd":
+                  content: "hi\n"
+    options: ["--otlp"]
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}
+    world:
+      - machine: web01
+        operation: file
+        args: {path: "/etc/motd"}
+        result: {changed: true}
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        children:
+          - name: Site
+            events:
+              - {name: runcil.opening, attributes: {runcil.session: web, runcil.machine: web01}}
+            children:
+              - name: file
+                attributes: {runcil.machine: web01, runcil.changed: true}
+
+  - name: the steps of a host are below the span of the host
+    source: |
+      message "hello"
+    inventory:
+      name: hosts.yaml
+      text: |
+        defaults:
+          user: deploy
+        hosts:
+          web1: {address: 10.0.0.11}
+          web2: {address: 10.0.0.12}
+    options: ["--otlp", "--inventory=hosts.yaml"]
+    machines:
+      web1: {type: "ssh", settings: {host: "10.0.0.11", user: "deploy"}}
+      web2: {type: "ssh", settings: {host: "10.0.0.12", user: "deploy"}}
+    world:
+      - machine: web1
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: web2
+        operation: fs.stat
+        args: {path: "/"}
+        result: {output: {name: "/", path: "/", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        children:
+          - name: Check the hosts
+            attributes: {runcil.operation: group, runcil.host: web1}
+            events:
+              - {name: runcil.opening, attributes: {runcil.machine: web1}}
+            children:
+              - name: fs.stat
+                attributes: {runcil.host: null, runcil.machine: web1}
+          - name: Check the hosts
+            attributes: {runcil.operation: group, runcil.host: web2}
+            events:
+              - {name: runcil.opening, attributes: {runcil.machine: web2}}
+            children:
+              - name: fs.stat
+                attributes: {runcil.host: null, runcil.machine: web2}
+          - name: Run on the hosts
+            attributes: {runcil.operation: group, runcil.host: web1}
+            children:
+              - name: entry
+                attributes: {runcil.module: main.rcl, runcil.host: null}
+                children:
+                  - name: message
+                    attributes: {code.file.path: main.rcl}
+          - name: Run on the hosts
+            attributes: {runcil.operation: group, runcil.host: web2}
+            children:
+              - name: entry
+                attributes: {runcil.module: main.rcl, runcil.host: null}
+                children:
+                  - name: message
+                    attributes: {code.file.path: main.rcl}
+      logs:
+        - {severity: 9, body: "hello", span: message}
+        - {severity: 9, body: "hello", span: message}
+
+  - name: the root has the selection of the run
+    source: |
+      @tags(config)
+      message "configured"
+
+      @tags(patch)
+      message "patched"
+    options: ["--otlp", "--tags=config", "--skip-tags=patch"]
+    world: []
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        attributes: {runcil.dry_run: null, runcil.tags: [config], runcil.skip_tags: [patch]}
+        children:
+          - name: message
+      logs:
+        - {severity: 9, body: "configured", span: message}
+
+  - name: a dry run gives the state of a step that is left out
+    dryRun: true
+    source: |
+      exec ["make", "install"]
+    options: ["--otlp"]
+    world: []
+    status: success
+    collector:
+      root:
+        name: main.rcl
+        attributes: {runcil.dry_run: true, runcil.tags: null}
+        children:
+          - name: exec
+            attributes: {runcil.state: planned}
+
+  # The run has the same status and output as with a collector that works.
+  - name: a collector that refuses everything gives one warning
+    source: |
+      message "hello"
+
+      output: 1
+    options: ["--otlp"]
+    world: []
+    status: success
+    output: 1
+    collector:
+      answer: 400
+    events:
+      - {event: started, operation: message}
+      - {event: finished, operation: message}
+      - {event: warning}
+      - {event: end, status: success}

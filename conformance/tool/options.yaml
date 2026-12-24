@@ -475,3 +475,26 @@ cases:
       param name: string
     argv: ["--name=web", "--secrets-fd=0", "--secrets-fd=0"]
     status: 2
+
+  # Sending the run (otlp.md). The program reads the variables only with the
+  # option.
+  - name: otlp
+    source: |
+      param name: string
+    argv: ["--otlp", "--name", "web"]
+    args: {name: web}
+  - name: otlp after a primary parameter
+    source: |
+      primary param host: string
+    argv: ["web01", "--otlp"]
+    args: {host: web01}
+  - name: otlp with a value
+    source: |
+      param name: string = "web"
+    argv: ["--otlp=true"]
+    status: 2
+  - name: otlp twice
+    source: |
+      param name: string = "web"
+    argv: ["--otlp", "--otlp"]
+    status: 2

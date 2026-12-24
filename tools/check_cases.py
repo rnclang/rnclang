@@ -11,8 +11,8 @@ Outside the syntax stage, a token or an insertion starts at that position and
 at those of "frames", but for an error of the syntax and one at a character of
 a command line.
 For a run case it also checks the status, the keys of the entries of
-"world" and "calls", and the form of "options", "events", "terminal" and
-"inventory", and the "kernel" of a scripted machine. A check case with
+"world" and "calls", and the form of "options", "events", "collector",
+"terminal" and "inventory", and the "kernel" of a scripted machine. A check case with
 "profiles" has a target and no "profile", and only such a case has "os". For
 a tool case it checks the form of "argv", "argsFile",
 "inventory", "args" and "status". For a convert case it checks the
@@ -74,7 +74,7 @@ STAGES = {
         "case": {
             "name", "source", "files", "std", "args", "world", "status", "output", "error",
             "calls", "cancelAt", "machines", "dryRun", "earlier", "unknown",
-            "secrets", "options", "events", "target", "terminal", "inventory",
+            "secrets", "options", "events", "collector", "target", "terminal", "inventory",
         },
         "error": {"code", "at", "file", "frames", "message"},
     },
@@ -469,11 +469,44 @@ def check_run(case, codes):
     events = case.get("events", [])
     if not isinstance(events, list) or not all(isinstance(e, dict) and "event" in e for e in events):
         errors.append("events must be a list of mappings, each with the key event")
+    if "collector" in case:
+        errors += collector_errors(case["collector"], options if isinstance(options, list) else [])
     terminal = case.get("terminal", [])
     if not isinstance(terminal, list) or not all(isinstance(line, str) for line in terminal):
         errors.append("terminal must be a list of strings")
     if "inventory" in case:
         errors += inventory_errors(case["inventory"], options if isinstance(options, list) else [])
+    return errors
+
+
+def collector_errors(collector, options):
+    """Return the errors of what a collector of OpenTelemetry gets."""
+    if not isinstance(collector, dict) or not collector or collector.keys() - {"root", "logs", "answer"}:
+        return ["collector is a mapping of root, logs and answer"]
+    errors = []
+    if "--otlp" not in options:
+        errors.append("a case with collector has the option --otlp")
+    if not isinstance(collector.get("answer", 200), int):
+        errors.append("collector: answer is an HTTP status")
+
+    def mappings(items, what, required, optional):
+        if not isinstance(items, list):
+            errors.append(f"collector: {what} must be a list")
+            return []
+        for item in items:
+            if not isinstance(item, dict) or not required <= item.keys() <= required | optional:
+                errors.append(f"collector: an entry of {what} has the keys {sorted(required)}, "
+                              f"and can have {sorted(optional)}")
+            elif not isinstance(item.get("attributes", {}), dict):
+                errors.append(f"collector: attributes of {what} must be a mapping")
+        return [item for item in items if isinstance(item, dict)]
+
+    spans = [[collector["root"]]] if "root" in collector else []
+    while spans:
+        for span in mappings(spans.pop(), "spans", {"name"}, {"attributes", "error", "message", "events", "children"}):
+            mappings(span.get("events", []), "events", {"name"}, {"attributes"})
+            spans.append(span.get("children", []))
+    mappings(collector.get("logs", []), "logs", {"severity", "body", "span"}, {"attributes"})
     return errors
 
 

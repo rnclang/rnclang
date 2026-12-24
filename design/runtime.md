@@ -17,7 +17,7 @@ Facts that were measured are marked **Measured**.
 | 5 | Network operations use a client inside the program: `rustls` on `ring`, with the root certificates of Mozilla compiled in. The connection starts from the machine of the session; through `ssh` it is a forwarded connection. No machine needs `curl`. This is the owner's decision |
 | 6 | Operations, functions and session types are reached by symbol, never through a table of names. A program holds only what its scenario uses |
 | 7 | The composed operations are not in the runtime. They are Runcil modules in `std/` of the specification repository |
-| 8 | A local-only program stays below 1.5 MB, one with network steps below 2.7 MB, and one with SSH below 3.5 MB. CI enforces the limits. A program pays only for what its scenario uses |
+| 8 | A program with one `message` stays below 2.2 MB, one with network steps below 2.9 MB, and one with SSH below 4.2 MB. CI enforces the limits. Every program has the client for HTTPS, because every program has `--otlp` (section 10) |
 | 9 | Every run writes a record of what it did to a default place, line by line while it goes on. Nothing continues from a record: a run that failed is run again |
 | 10 | Nothing waits forever for a machine. Every operation has a deadline by default, except `sleep`, which ends by itself, and the two prompts, which wait for a person. A connection is opened with three tries of 30 seconds each, and a machine whose connection was lost is waited for up to `reconnectTimeout`, and a process on another machine is ended when its deadline passes |
 | 11 | Every sequence of steps is one kind of table, and one function of the engine runs it: the steps of a scenario, a group, a hook, a case, a handler and a module. A frame is written by one thread (section 13) |
@@ -50,6 +50,7 @@ Modules. The first four are the crate `rcl-value`; the others are `rcl-rt`.
 | `op` | The primitive operations: `message`, `sleep`, `fail`, `prompt`, `random.string`, `exec`, `file`, `fs.*`, `http.*`, `net.*` | `engine`, `host` |
 | `net` | The HTTP client: requests, redirections, proxies, TLS, trust (section 6) | `host`, `rustls` |
 | `event` | The events, the two sinks (text for a person, JSON lines), and the record of a run | `value` |
+| `otlp` | A third sink, only with `--otlp`: it makes spans and log records of the events and sends them ([otlp.md](../spec/otlp.md)) | `event`, `net` |
 | `secret` | Buffers that are wiped, the sources of secrets | |
 | `cli` | The command line of a scenario: options from the parameter table, the argument file, the inventory options, help, exit statuses | `value`, `secret` |
 | `abi` | The exported C functions. Thin wrappers around the modules above | all |
@@ -450,7 +451,7 @@ A new directory, those on the way included, a link and the file of `random.strin
 | That without the compiled-in roots | 1,352 KB |
 | The same request with `ureq` | 1,684 KB |
 
-A network step costs about 1.0 MB, of which the roots are 66 KB. A program without such a step pays nothing: the operations are reached by symbol. **Measured**: a scenario without the TLS operation had no symbol of `rustls`, `webpki` or `ring`, with merged bitcode and with native objects.
+A network step costs about 1.0 MB, of which the roots are 66 KB. Since `--otlp` every program holds the client, so the step itself costs little more. Before that a program without such a step paid nothing, because the operations are reached by symbol. **Measured** then: a scenario without the TLS operation had no symbol of `rustls`, `webpki` or `ring`, with merged bitcode and with native objects.
 
 Rejected:
 
@@ -524,6 +525,13 @@ The output of the scenario goes to standard output, as JSON, and nothing else of
 
 Both sinks are part of every built program. A program has the same options as `runcil run`.
 
+**OpenTelemetry**, with `--otlp`: the spans and the log records of [otlp.md](../spec/otlp.md). It stands beside the two sinks and gets the same events, so what is not public cannot reach it. These are its rules inside the runtime:
+
+- The sink only puts finished spans and records into a queue with a limit. Threads of its own encode and send them, one for each signal, so a slow collector never holds a step.
+- The two encodings are written by hand. The messages of OTLP that a run needs are few, and a library for Protobuf would bring a code generator. A test compares the bytes with a text that `protoc` decoded with the official schemas.
+- The connection is the HTTP client of section 6, from the machine of the program, also if the steps run elsewhere.
+- The variables whose names end with `HEADERS` often hold a token. The program removes them from the environment that its processes get.
+
 ## 10. Size
 
 **Measured**, for static programs on `x86_64` with musl, built with `opt-level = "z"`, fat LTO, one codegen unit, `panic = "abort"`, stripped:
@@ -549,15 +557,15 @@ The budget. The first column is what CI enforces. The second is the aim.
 
 | Program | Limit in CI | Aim |
 |---|---|---|
-| One `message` | 1.0 MB for 0.1. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
-| A local installer: processes, files, templates, regular expressions, JSON, `package`, `service`, `user` | 1.5 MB | 1.0 MB |
-| The local installer with `http.get` and `net.download` | 2.7 MB | 2.2 MB |
-| The local installer with `ssh` and `sudo` | 3.5 MB | 2.8 MB |
+| One `message` | 2.2 MB. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
+| A local installer: processes, files, templates, regular expressions, JSON, `package`, `service`, `user` | 2.7 MB | 1.0 MB |
+| The local installer with `http.get` and `net.download` | 2.9 MB | 2.2 MB |
+| The local installer with `ssh` and `sudo` | 4.2 MB | 2.8 MB |
 | With `ssh`, `sudo` and network steps. `ring` is counted once | 4.6 MB | 3.8 MB |
 
 The aims are estimates. The limits are generous on purpose and are lowered as numbers arrive.
 
-The program with one `message` reached 1,000,824 bytes on `linux/amd64` with the ssh sessions in the engine (rnclang/runtime#177). Since then two parts are linked only with the operations that need them: the difference of a file in a dry run (rnclang/runtime#184) and the machine of the program (rnclang/runtime#196). It had 914,744 bytes then, and the limit was 0.95 MB. With tags (rnclang/runtime#267) it has 954,256 bytes, so the limit for 0.1 is 1.0 MB again. This is what made it larger, on `linux/amd64`:
+The program with one `message` reached 1,000,824 bytes on `linux/amd64` with the ssh sessions in the engine (rnclang/runtime#177). Since then two parts are linked only with the operations that need them: the difference of a file in a dry run (rnclang/runtime#184) and the machine of the program (rnclang/runtime#196). It had 914,744 bytes then, and the limit was 0.95 MB. With tags (rnclang/runtime#267) it has 954,256 bytes, so the limit was 1.0 MB again. This is what made it larger, on `linux/amd64`:
 
 | Change | Bytes | What every program holds of it |
 |---|---|---|
@@ -567,8 +575,11 @@ The program with one `message` reached 1,000,824 bytes on `linux/amd64` with the
 | The outcome of modules and the wait of `once` (rnclang/runtime#256) | 3,232 | The change is in the engine |
 | Limits for every call to a machine (rnclang/runtime#263) | about 6,000 | Each call of the machine of the program checks them |
 | Tags (rnclang/runtime#267) | 7,072 | The options, their errors and the fields of the events. The pass, 16,600 bytes more, is linked only with a program that has tags |
+| The export to OpenTelemetry (rnclang/runtime#333) | about 1,122,000 | The client for HTTPS with its cryptography and root certificates, the two encodings and the queue |
 
-The numbers come from different commits, so they do not add up exactly. The program still holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it. Until then the test of the runtime has a limit of its own, about 10,000 bytes above the measured size, so that a change that makes every program larger shows.
+The last row is a decision and not an accident: `--otlp` is an option of every program, so that a run can be sent without a new build. It costs about as much as a network step: the program has 2,099,736 bytes with it, and the limit is 2.2 MB. The aims in the table are from the time before it. A build option that leaves the export out can follow with rnclang/runtime#150.
+
+The numbers come from different commits, so they do not add up exactly. The program still holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it.
 
 The limits and the aims are for programs as `runcil build` writes them: without debug sections and without local symbols. A panic backtrace of such a program shows no function names. With the runtime of rnclang/runtime 03bba59 the program for one `message` is 1,101,280 bytes with its symbol table and 849,176 bytes without it on `linux/amd64` (rnclang/runcil#355, rnclang/runtime#147).
 

@@ -37,6 +37,10 @@ cases:
     source: |
       param progress: bool = false
     error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option otlp
+    source: |
+      param otlp: bool = false
+    error: {code: RCL2210, at: "1:7"}
   - name: parameter with the option secrets-fd
     source: |
       param secretsFd: int = 5
