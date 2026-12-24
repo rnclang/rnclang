@@ -1,0 +1,434 @@
+# The standard package std/cron (std.md, section 5). world answers the calls
+# of host that its module makes.
+cases:
+  # 5.1. cron.job
+  - name: cron.job makes the table of a user who has none
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "no crontab for app\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-"], stdin: "# Runcil: backup\n0 3 * * * /opt/app/backup\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job adds a job after the other lines of the table of the user it names
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          schedule: "@daily"
+          command: "/opt/app/backup"
+          user: "app"
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-u", "app", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "MAILTO=ops\n\n5 4 * * 0 /opt/app/clean\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-u", "app", "-"], stdin: "MAILTO=ops\n\n5 4 * * 0 /opt/app/clean\n# Runcil: backup\n@daily /opt/app/backup\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: cron.job
+        args: {name: "backup", user: "app"}
+
+  - name: cron.job with an equal entry does not write the table
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "# Runcil: backup\n0 3 * * * /opt/app/backup\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job writes another schedule in the place of the old entry
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          schedule: "30 3 * * 1-5"
+          command: "/opt/app/backup"
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "# Runcil: backup\n0 3 * * * /opt/app/backup\n5 4 * * 0 /opt/app/clean\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-"], stdin: "# Runcil: backup\n30 3 * * 1-5 /opt/app/backup\n5 4 * * 0 /opt/app/clean\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job finds the entry of another tool by its marker
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+          marker: "#Ansible: "
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "#Ansible: backup\n0 3 * * * /opt/app/backup\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: cron.job
+        args: {name: "backup", marker: "#Ansible: "}
+
+  - name: cron.job removes the entry and its comment line
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          state: "absent"
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "MAILTO=ops\n# Runcil: backup\n0 3 * * * /opt/app/backup\n5 4 * * 0 /opt/app/clean\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-"], stdin: "MAILTO=ops\n5 4 * * 0 /opt/app/clean\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: cron.job
+        args: {name: "backup", state: "absent"}
+
+  - name: cron.job has nothing to remove from a user without a table
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          state: "absent"
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "no crontab for app\n"}
+    status: success
+    output: false
+    calls:
+      - operation: cron.job
+        args: {name: "backup", state: "absent"}
+
+  - name: cron.job with a schedule of four fields fails before the first call
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup":
+          schedule: "0 3 * *"
+          command: "/opt/app/backup"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job without a command fails before the first call
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup":
+          schedule: "0 3 * * *"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job fails if two jobs of the table have its name
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup":
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "# Runcil: backup\n0 3 * * * a\n# Runcil: backup\n0 4 * * * b\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job fails if crontab refuses the table
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup":
+          schedule: "0 99 * * *"
+          command: "/opt/app/backup"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "no crontab for app\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-"], stdin: "# Runcil: backup\n0 99 * * * /opt/app/backup\n"}
+        result: {exitCode: 1, stdout: "", stderr: "\"-\":1: bad hour\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job reads the message of BusyBox for a user without a table
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          state: "absent"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "crontab: can't open 'app': No such file or directory\n"}
+    status: success
+    output: false
+    calls:
+      - operation: cron.job
+        args: {name: "backup", state: "absent"}
+
+  - name: cron.job fails if the user may not use crontab
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          state: "absent"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "You (app) are not allowed to use this program (crontab)\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup", state: "absent"}
+
+  - name: cron.job replaces an entry that a person has commented out
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "# Runcil: backup\n#0 3 * * * /opt/app/backup\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-"], stdin: "# Runcil: backup\n0 3 * * * /opt/app/backup\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job fails if the comment line of another job is below its own
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          state: "absent"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "# Runcil: backup\n# Runcil: clean\n5 4 * * 0 /opt/app/clean\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup", state: "absent"}
+
+  - name: cron.job fails if a variable is below its comment line
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "# Runcil: backup\nMAILTO=ops\n0 3 * * * /opt/app/backup\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job writes the entry below a comment line at the end of the table
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "MAILTO=ops\n# Runcil: backup\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-"], stdin: "MAILTO=ops\n# Runcil: backup\n0 3 * * * /opt/app/backup\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job fails if the table has bytes that are not UTF-8
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "0 1 * * * /opt/caf\uFFFD/clean\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job fails if crontab ends with the code 0 and cannot write the table
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+      
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "MAILTO=ops\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-"], stdin: "MAILTO=ops\n# Runcil: backup\n0 3 * * * /opt/app/backup\n"}
+        result: {exitCode: 0, stdout: "", stderr: "crontab: can't create /var/spool/cron/crontabs/app.new: No space left on device\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job with an underscore for a schedule fails before the first call
+    source: |
+      import "std/cron" as cron
+      
+      cron.job "backup" as backup:
+          schedule: "@_"
+          command: "/opt/app/backup"
+      
+      output: backup.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+
+  - name: cron.job in a dry run reads the table and writes nothing
+    dryRun: true
+    source: |
+      import "std/cron" as cron
+
+      cron.job "backup" as backup:
+          schedule: "0 3 * * *"
+          command: "/opt/app/backup"
+
+      output: backup.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["crontab", "-l"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "MAILTO=ops\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: cron.job
+        args: {name: "backup"}
+        state: planned
+        changed: true

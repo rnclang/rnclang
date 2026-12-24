@@ -51,19 +51,19 @@ This scenario, `pages.rcl`, keeps two pages in a directory:
 ```rcl
 ## Keeps a small site in a directory.
 
-param directory: string = "site"
+param root: string = "site"
 param pages: list[string] = ["home", "about"]
 
 handler announce:
     message "The site has changed"
 
-directory directory
+directory root
 
 group "Pages":
     each: page in pages
 
     steps:
-        file "$directory/$page.html":
+        file "$root/$page.html":
             content: "<h1>$page</h1>\n"
             notify: announce
 ```
@@ -101,7 +101,7 @@ The same scenario as a program of its own:
 
 ```console
 $ runcil build -o site-setup pages.rcl
-$ ./site-setup --directory public --pages home --pages contact
+$ ./site-setup --root public --pages home --pages contact
 ```
 
 ## The language in short
@@ -207,17 +207,17 @@ and `output` is what it gives back.
 ```rcl
 ## Unpacks a release and makes it the current one.
 primary param release: string
-param directory: string = "/opt/app"
+param root: string = "/opt/app"
 
 values:
-    folder: "$directory/releases/$release"
+    folder: "$root/releases/$release"
 
 directory folder
 
 exec ["tar", "-xzf", "$release.tar.gz", "-C", folder]:
     creates: "$folder/bin"
 
-link "$directory/current", to: folder
+link "$root/current", to: folder
 
 output: folder
 ```
@@ -226,7 +226,7 @@ output: folder
 import "./deploy.rcl" as deploy
 
 deploy "2.4.1" as deployed:
-    directory: "/srv/shop"
+    root: "/srv/shop"
 
 message "Now at $(deployed.output)"
 ```

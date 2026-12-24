@@ -1016,10 +1016,10 @@ The first is `RCL1201`. In the two others `primary` cannot stand: `RCL1101`, at 
 ```rcl
 import "./retention.rcl" as retention
 
-primary param directory: string
+primary param releases: string
 param count: int = 5
 
-retention directory:
+retention releases:
     keep: count
 ```
 
@@ -2820,9 +2820,9 @@ message "Revision: $(current.output)"
 `inspect.rcl`:
 
 ```rcl
-primary param directory: string
+primary param path: string
 
-exec.read ["ls", directory] as listing
+exec.read ["ls", path] as listing
 
 outputs:
     files: split(listing.text, "\n")
@@ -2905,24 +2905,24 @@ An invocation and a function call have different syntax. A module is invoked as 
 ```rcl
 import "./retention.rcl" as retention
 
-param directory: string
+param releases: string
 
-retention directory
+retention releases
 
-message trim(directory)
+message trim(releases)
 ```
 
-- The head of an invocation is separated from its primary argument by at least one space (section 33.14, rule 6). `retention(directory)` as a step is the error `RCL1101`, at the parenthesis. `retention (directory)` is an invocation whose primary argument stands in parentheses.
-- A module cannot be invoked in an expression. `retention(directory)` in an expression is a call of a function with that name: `RCL2003`, at the name (section 8.6).
+- The head of an invocation is separated from its primary argument by at least one space (section 33.14, rule 6). `retention(releases)` as a step is the error `RCL1101`, at the parenthesis. `retention (releases)` is an invocation whose primary argument stands in parentheses.
+- A module cannot be invoked in an expression. `retention(releases)` in an expression is a call of a function with that name: `RCL2003`, at the name (section 8.6).
 
 ## 13.12. Policies of a module invocation
 
 ```rcl
 import "./retention.rcl" as retention
 
-param directory: string
+param releases: string
 
-retention directory:
+retention releases:
     policy:
         timeout: 5m
         allowFail: true

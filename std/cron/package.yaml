@@ -1,0 +1,10 @@
+# The standard package std/cron: jobs of cron (std.md, section 5). README.md
+# in std/ defines the keys.
+
+package: std/cron
+language: 1
+description: Jobs in the tables of cron.
+
+operations:
+  job:
+    module: ./job.rcl

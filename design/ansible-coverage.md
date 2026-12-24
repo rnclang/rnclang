@@ -142,7 +142,7 @@ values:
 | `group` | Prelude | MVP | `user.group "app", gid: 990` | `group` is the word for a group of steps |
 | `authorized_key` | Standard package | MVP | `openssh.authorizedKey "deploy", key: resources.deployKey` | Adding keys is the most common file edit of the real tasks |
 | Settings of the SSH server | Standard package | later | `openssh.serverOption "PermitRootLogin", value: "no"` | `file.line` does it until then |
-| `cron` | Standard package | later | `cron.job "backup", schedule: "0 3 * * *", command: "/opt/app/backup", user: "app"` | |
+| `cron` | Standard package | later | `cron.job "backup", schedule: "0 3 * * *", command: "/opt/app/backup", user: "app"` | It keeps the entry in the table of the user, as Ansible does. With `marker: "#Ansible: "` it finds the entries that Ansible has made |
 
 ## 8. Commands
 
