@@ -1,0 +1,152 @@
+# Cases of files of Ansible in an import (spec/tool.md, section "Files of
+# Ansible in an import"). A tool that does not take such files skips them. Which
+# modules a tool converts is its own choice, so the tasks here are those that
+# every converter reports.
+
+cases:
+  - name: a role whose places are accepted
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [roles/web/tasks/main.yml]
+      main.rcl: |
+        import "./roles/web" as web
+
+        web
+      roles/web/tasks/main.yml: |
+        - name: Start the export
+          command: /usr/local/bin/export
+          async: 600
+          poll: 0
+    check: main.rcl
+    status: 0
+
+  - name: the alias of a file of tasks has no extension
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [tasks/export.yml]
+      main.rcl: |
+        import "./tasks/export.yml"
+
+        export
+      tasks/export.yml: |
+        - command: /usr/local/bin/export
+          async: 600
+          poll: 0
+    check: main.rcl
+    status: 0
+
+  - name: all places without a form are reported at their lines
+    files:
+      main.rcl: |
+        import "./roles/web" as web
+        import "./roles/db" as db
+
+        web
+
+        db
+      roles/web/tasks/main.yml: |
+        - name: Start the export
+          command: /usr/local/bin/export
+          async: 600
+          poll: 0
+        - debug:
+            msg: "{{ lookup('file', '/etc/hostname') }}"
+      roles/db/tasks/main.yml: |
+        # The backup.
+        - command: /usr/local/bin/backup
+          async: 600
+          poll: 0
+    check: main.rcl
+    status: 3
+    errors:
+      - RCL2110 roles/web/tasks/main.yml:1:1
+      - RCL2110 roles/web/tasks/main.yml:5:1
+      - RCL2110 roles/db/tasks/main.yml:2:1
+
+  - name: only the places of an accepted file are accepted
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [roles/web/tasks/main.yml]
+      main.rcl: |
+        import "./roles/web" as web
+        import "./roles/db" as db
+
+        web
+
+        db
+      roles/web/tasks/main.yml: |
+        - command: /usr/local/bin/export
+          async: 600
+          poll: 0
+      roles/db/tasks/main.yml: |
+        - command: /usr/local/bin/backup
+          async: 600
+          poll: 0
+    check: main.rcl
+    status: 3
+    errors:
+      - RCL2110 roles/db/tasks/main.yml:1:1
+
+  - name: an accepted file that does not exist is an error of the project
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [roles/web/tasks/other.yml]
+      main.rcl: |
+        message "hello"
+    check: main.rcl
+    status: 2
+
+  - name: a playbook cannot be imported
+    files:
+      main.rcl: |
+        import "./site.yml" as site
+
+        site
+      site.yml: |
+        - hosts: all
+          tasks: []
+    check: main.rcl
+    status: 3
+    errors:
+      - RCL2110 main.rcl:1:8
+
+  - name: a directory without tasks is no role
+    files:
+      main.rcl: |
+        import "./roles/web" as web
+
+        web
+      roles/web/README.md: |
+        Nothing here.
+    check: main.rcl
+    status: 3
+    errors:
+      - RCL2101 main.rcl:1:8
+
+  - name: an argument that the role does not have
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [roles/web/tasks/main.yml]
+      main.rcl: |
+        import "./roles/web" as web
+
+        web:
+            shade: "red"
+      roles/web/tasks/main.yml: |
+        - command: /usr/local/bin/export
+          async: 600
+          poll: 0
+    check: main.rcl
+    status: 3
+    errors:
+      - RCL2202 main.rcl:4:5

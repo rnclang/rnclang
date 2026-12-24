@@ -54,6 +54,10 @@ limits:
 
 lint:
   missing-title: error
+
+ansible:
+  accept:
+    - roles/redis/tasks/setup-Archlinux.yml
 ```
 
 | Key | Required | Meaning |
@@ -64,6 +68,7 @@ lint:
 | `secrets` | No | The sources of the secrets of the entry scenario, by name. [secrets.md](secrets.md), section 8, defines the entries |
 | `limits` | No | `maxFileSize` and `maxProjectSize`: the limits of size of the project (section 2.3) |
 | `lint` | No | The level of a lint rule, by the name of the rule (section 2.4) |
+| `ansible` | No | `accept`: the files of Ansible whose places that have no form in this language the project accepts (section 2.5) |
 
 ## 2.1. Packages
 
@@ -103,6 +108,14 @@ A package whose `package.yaml` has the key `native` holds code that is not Runci
 ## 2.4. Levels of lint rules
 
 A key is the name of a lint rule, as [diagnostics.yaml](diagnostics.yaml) registers it and [language.md](language.md), section 40.7, defines it. The value is its level: `off`, `advice` (the default) or `error`. A name that no rule has is an error of the project. A level changes how a linter reports the advice of the rule, and not what a directive `@nolint` matches (language.md, section 40.6).
+
+## 2.5. Files of Ansible
+
+A tool can take a role of Ansible in an `import` ([tool.md](tool.md#files-of-ansible-in-an-import)). A task of it that has no form in this language is an error, `RCL2110`. Many such tasks stand in files for another system, and the runs of the project never reach them. `ansible.accept` lists files whose tasks of this kind the project accepts: each stays the step `fail`, and a run that reaches it stops there.
+
+- An entry is the path of a file, relative to the root, with `/` between its parts and without `./` in front. It is no pattern.
+- An entry without a file is an error of the project. So is an entry for a file that the tool read for the scenario and that has no such place.
+- A tool that takes no files of Ansible reads the key and does nothing with it.
 
 ---
 

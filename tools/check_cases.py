@@ -95,7 +95,7 @@ STAGES = {
         "error": {"code", "at", "file"},
     },
     "convert": {
-        "case": {"name", "files", "paths", "status", "reported"},
+        "case": {"name", "files", "paths", "check", "status", "reported", "errors"},
         "error": set(),
     },
     "history": {
@@ -652,6 +652,10 @@ def check_convert(case):
     if not isinstance(files, dict) or not all(relative_path(k) and isinstance(v, str) for k, v in files.items()):
         errors.append("files must map paths to texts")
         files = {}
+    if "check" in case:
+        return errors + check_ansible_import(case, files)
+    if "errors" in case:
+        errors.append("errors stands only next to check")
     paths = case.get("paths")
     if not isinstance(paths, list) or not paths or not all(relative_path(p) for p in paths):
         errors.append("paths must list one or more paths")
@@ -671,6 +675,28 @@ def check_convert(case):
             match = REPORTED.match(place) if isinstance(place, str) else None
             if not match or match.group(1) not in files:
                 errors.append(f"the place {place!r} is not file:line of a file of the case")
+    return errors
+
+
+# An error of a case with an import of files of Ansible.
+IMPORT_ERROR = re.compile(r"^RCL\d{4} (.+):[1-9]\d*:[1-9]\d*$")
+
+
+def check_ansible_import(case, files):
+    """Return the errors of the keys of a convert case that runs check."""
+    errors = [f"{key} does not stand next to check" for key in ("paths", "reported") if key in case]
+    if case["check"] not in files:
+        errors.append("check must name a file of the case")
+    status = case.get("status")
+    if type(status) is not int or status not in (0, 2, 3):
+        errors.append("the status of a case with check must be one of (0, 2, 3)")
+    places = case.get("errors")
+    if (status == 3) != isinstance(places, list) or (status == 3 and not places):
+        errors.append("a case with check has errors exactly when the status is 3")
+    for place in places or []:
+        match = IMPORT_ERROR.match(place) if isinstance(place, str) else None
+        if not match or match.group(1) not in files:
+            errors.append(f"the error {place!r} is not CODE file:line:column of a file of the case")
     return errors
 
 

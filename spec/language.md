@@ -2690,7 +2690,7 @@ The place of an alias decides what it means:
 | The first part of a qualified name | `retention.Args`, `greetings.hello` | A declaration of the module (section 13.13) |
 | The head of an invocation | `retention "/opt/releases"` | The scenario of the module (section 13.3) |
 
-A path that starts with `./` or `../` names a module file of the project. Every other path names a package: a standard package if it starts with `std/` ([std.md](std.md)), or a package that the project names ([project.md](project.md), section 7). The path `std/prelude` names the prelude. A scenario uses the prelude without an import, and an import of it gives the alias for the qualified name of a type or of an operation, such as `p.Host` and `p.fs.read` (section 28.8). A source file always has the syntax of this language, whatever its name.
+A path that starts with `./` or `../` names a module file of the project. Every other path names a package: a standard package if it starts with `std/` ([std.md](std.md)), or a package that the project names ([project.md](project.md), section 7). The path `std/prelude` names the prelude. A scenario uses the prelude without an import, and an import of it gives the alias for the qualified name of a type or of an operation, such as `p.Host` and `p.fs.read` (section 28.8). A source file always has the syntax of this language, whatever its name. The one exception is for a tool that takes files of Ansible: there a path can name a role, or a YAML file with a list of tasks, and the module is the one that `convert` writes for it ([tool.md](tool.md#files-of-ansible-in-an-import)).
 
 The alias is local to the importing file. Without `as` it follows section 39.7. Two imports cannot declare the same alias (`RCL2006`, at the second alias, or at the second path for an implicit alias). Several aliases can name one module.
 
@@ -5335,7 +5335,7 @@ import "./lib/retention.rcl"
 import "std/apt"
 ```
 
-- Without `as`, the alias is the last part of the path, without `.rcl`.
+- Without `as`, the alias is the last part of the path, without `.rcl`. For a file of tasks of Ansible (section 13.2) it is the last part without `.yml` or `.yaml`.
 - If that is not an identifier, or is a name that a declaration cannot have (section 33.15), the alias must be written: `RCL1202`, at the path.
 
 Canonical form: the import with `as` and the alias.

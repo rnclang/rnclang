@@ -434,7 +434,16 @@ def edit_diagnostics(text, read):
         "  title: >-\n"
         "    A package has code that is not Runcil, and allow.native of runcil.yaml\n"
         "    does not name it\n"
-        "  at: the path of the import\n",
+        "  at: the path of the import\n"
+        "\n"
+        "GDX2110:\n"
+        "  name: NotConverted\n"
+        "  title: >-\n"
+        "    A file of Ansible that an import names, or a place of it, has no form\n"
+        "    in this language\n"
+        "  at: >-\n"
+        "    the first column of the line in the file of Ansible; for a YAML file\n"
+        "    that is not a list of tasks, the path of the import\n",
     )
     text = replace(
         text,
@@ -3111,6 +3120,17 @@ new working directory with the files of the case, as
   `reported`, with their number, and not the reasons. Lines that are notes
   are not compared.
 - With the status 2, `out` holds no file.
+
+A case with the key `check` is for a tool that takes files of Ansible in an
+`import` (tool.md, section "Files of Ansible in an import"). It has no `paths`
+and no `reported`, and runs `check --os=linux` with the file that `check` names.
+The root of the project is the working directory.
+
+| Key | Meaning |
+|---|---|
+| `check` | The entry file of the scenario, a file of `files` |
+| `status` | The exit status: 0, 2 or 3 |
+| `errors` | For the status 3, every error, each `CODE file:line:column`, in any order |
 
 The files and the paths use `/` as a separator. No path in the case can
 leave the working directory.
