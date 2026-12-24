@@ -1,0 +1,135 @@
+# Cases of files of Ansible as the entry (spec/tool.md, section "Files of
+# Ansible as the entry"). A tool that does not take such files skips them. Which
+# modules a tool converts is its own choice, so the tasks here are those that
+# every converter reports.
+
+cases:
+  - name: a playbook with one play
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [site.yml]
+      site.yml: |
+        - hosts: web
+          tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
+    check: site.yml
+    status: 0
+
+  - name: a place of a playbook without a form
+    files:
+      site.yml: |
+        - hosts: web
+          tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:3:1
+
+  - name: a role
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [roles/web/tasks/main.yml]
+      roles/web/tasks/main.yml: |
+        - command: /usr/local/bin/export
+          async: 600
+          poll: 0
+    check: roles/web
+    status: 0
+
+  - name: a file of tasks
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [tasks/export.yml]
+      tasks/export.yml: |
+        - command: /usr/local/bin/export
+          async: 600
+          poll: 0
+    check: tasks/export.yml
+    status: 0
+
+  - name: a directory that is no role selects no file of Ansible
+    files:
+      runcil.yaml: |
+        language: 1
+      deploy/site.yml: |
+        - hosts: web
+          tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
+      deploy/main.rcl: |
+        message "hello"
+    check: deploy
+    status: 0
+
+  - name: a second play cannot be accepted
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [site.yml]
+      site.yml: |
+        - hosts: web
+          tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
+        - hosts: db
+          tasks: []
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:6:1
+
+  - name: two plays
+    files:
+      site.yml: |
+        - hosts: web
+          tasks: []
+        - hosts: db
+          tasks: []
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:3:1
+
+  - name: a playbook that imports another one
+    files:
+      site.yml: |
+        - import_playbook: web.yml
+      web.yml: |
+        - hosts: web
+          tasks: []
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:1:1
+
+  - name: a file of YAML that is neither a playbook nor a list of tasks
+    files:
+      site.yml: |
+        web:
+          port: 80
+    check: site.yml
+    status: 2
+
+  - name: a playbook that is not valid YAML
+    files:
+      site.yml: |
+        - hosts: web
+          tasks: [}
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:2:1

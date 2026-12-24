@@ -622,13 +622,14 @@ new working directory with the files of the case, as
 - With the status 2, `out` holds no file.
 
 A case with the key `check` is for a tool that takes files of Ansible in an
-`import` (tool.md, section "Files of Ansible in an import"). It has no `paths`
-and no `reported`, and runs `check --os=linux` with the file that `check` names.
-The root of the project is the working directory.
+`import` or as the entry (tool.md, sections "Files of Ansible in an import" and
+"Files of Ansible as the entry"). It has no `paths` and no `reported`, and runs
+`check --os=linux` with the path that `check` names. The root of the project is
+the working directory.
 
 | Key | Meaning |
 |---|---|
-| `check` | The entry file of the scenario, a file of `files` |
+| `check` | The entry: a file of `files`, or a directory that holds some of them |
 | `status` | The exit status: 0, 2 or 3 |
 | `errors` | For the status 3, every error, each `CODE file:line:column`, in any order |
 

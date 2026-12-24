@@ -294,8 +294,8 @@ RCL2109:
 RCL2110:
   name: NotConverted
   title: >-
-    A file of Ansible that an import names, or a place of it, has no form
-    in this language
+    A file of Ansible that an import or a command names, or a place of it,
+    has no form in this language
   at: >-
     the first column of the line in the file of Ansible; for a YAML file
     that is not a list of tasks, the path of the import

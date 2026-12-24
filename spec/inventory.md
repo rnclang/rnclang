@@ -419,6 +419,49 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 
 `--tags` and `--skip-tags` select steps of the entry scenario ([execution.md](execution.md), section 11). They are options of a program, so they stand before or after the path ([tool.md](tool.md), section "Tags").
 
+---
+
+# 8. Files of Ansible
+
+A tool can take a playbook, a role or a file of tasks of Ansible as the entry ([tool.md](tool.md#files-of-ansible-as-the-entry)). This section says what is different in a run of such an entry over an inventory. A tool that takes no such entry does not need it.
+
+## 8.1. An inventory of Ansible
+
+`--inventory` then also takes an inventory of Ansible. The run is the one with the inventory file that `convert` writes for it, together with the files of `group_vars/` and `host_vars/` next to the inventory and next to the playbook. The tool writes no file.
+
+- A file is an inventory of Ansible if its name does not end with `.yml`, `.yaml` or `.json`, or if it is a mapping of groups: a mapping without the key `hosts` in which a value has one of the keys `hosts`, `children` and `vars`. Every other file, and standard input, is an inventory file of section 2.
+- The variables of the hosts decide the types of the parameters, as in `convert`.
+- A place that `convert` reports as not converted is an error of the command line (status 2) with its line, and nothing runs. `ansible.accept` ([project.md](project.md), section 2.5) accepts the places of a file of the project.
+- A value under the tag `!vault` is a secret of the entry scenario. It has one value for all hosts, from the sources of [secrets.md](secrets.md), section 8.
+- A program that writes an inventory, and a directory of inventories, are errors of the command line (status 2).
+- Where section 7.2 gives an error the position of a value or of a host in the inventory file, it is the line of the value or of the host in the file of Ansible. The column is 1.
+
+An inventory file of section 2 has no `group_vars/` and no `host_vars/`. If one of these directories stands next to the playbook, such a run is an error of the command line (status 2), because it would leave out their values.
+
+## 8.2. The hosts of a play
+
+`hosts` of the play selects from the inventory before `--limit`, and `--limit` selects from these hosts. It is a list of entries that `,` or `:` separate:
+
+| Entry | Meaning |
+|---|---|
+| The name of a host or of a group | Selects that host, or every host of the group |
+| `all`, `*` | Selects every host |
+| `!name` | Excludes the host, or every host of the group |
+| `&name` | Keeps only hosts that are also this host, or in this group |
+
+- The order of the entries plays no part: the selected hosts are those of the entries that select, without those that an `&` does not keep and an `!` excludes. Without an entry that selects, the others apply to every host.
+- An entry whose name the inventory does not have selects, keeps or excludes no host. The tool says so on standard error, and the run goes on, as with Ansible.
+- An address with a port, a pattern with a wildcard in it, a regular expression, an index such as `web[0]` and an expression are errors of the command line of `run` (status 2), with the line of `hosts`.
+- A host that `hosts` does not select is not a host of the run. `--limit` can name it, and selects nothing with it.
+
+## 8.3. become
+
+A task with `become: true`, its own or that of its play, works through `sudo` over the session of its host. The options of section 6 mean this for such an entry:
+
+- `--ask-become-password` needs no `--become` if the play or one of its tasks has `become: true`. The run then has the `sudo` session of the wrapper as with `--become`, and it takes the password. The `sudo` of a task works through it, as root, and needs none.
+- With the `sudo` session of the wrapper, a task with `become: false` would work as root. This is an error of the command line (status 2), with the line of the task.
+- `--become-user` with a playbook in which a play or a task has `become: true` is an error of the command line (status 2), because the `sudo` of the task would start from another user than root.
+
 - The steps of the wrapper are outside the selection. The check of the hosts is always performed, and so is the step that fails the run for a host that failed the check.
 - The selection starts in the entry scenario and is the same on every host. The tags of the run are those of the entry scenario and of the modules that it invokes.
 - A selection that cannot run ends the run before the check: no host is contacted (execution.md, section 11.6).
