@@ -1,0 +1,158 @@
+## Keeps the files of one commit of a git repository in a directory (std.md,
+## section 7.1).
+
+## The URL of the repository.
+primary param url: string
+
+## The directory for the files.
+param to: string
+
+## A branch, a tag, the whole ID of a commit, or HEAD for the default branch.
+param ref: string = "HEAD"
+
+## false: a directory that has a repository stays as it is.
+param update: bool = true
+
+## true: changes in files of the repository are thrown away.
+param force: bool = false
+
+## The number of commits to get. 0: all of them.
+param depth: int = 0
+
+## true: the submodules of the commit are kept too.
+param submodules: bool = true
+
+## A file with the private key for SSH, on the machine of the session.
+param identityFile: string? = null
+
+## true: the key of a host that SSH does not know is accepted and kept.
+param acceptNewHostKey: bool = false
+
+# git asks no question, and its messages are those of the C locale.
+defaults for exec, probe:
+    env:
+        "LC_ALL": "C"
+        "GIT_TERMINAL_PROMPT": "0"
+
+fail "git.checkout: the URL is empty, starts with - or holds a line end":
+    code: "RCL4005"
+    when: not regex.matches(url, '^[^-\r\n][^\r\n]*$')
+
+fail "git.checkout: $to is not a whole path":
+    code: "RCL4005"
+    when: not startsWith(to, "/")
+
+fail "git.checkout: $ref is not the name of a branch or a tag, or the whole ID of a commit":
+    code: "RCL4005"
+    when: not regex.matches(ref, '^[^\s~\^:?*\[\\/.-][^\s~\^:?*\[\\]*$') or contains(ref, "..") or startsWith(ref, "refs/")
+
+fail "git.checkout: the depth is below 0":
+    code: "RCL4005"
+    when: depth < 0
+
+values:
+    sshOptions: concat(["-o", "BatchMode=yes"], ["-o", "StrictHostKeyChecking=accept-new"] if acceptNewHostKey else [], ["-i", quote.sh(identityFile), "-o", "IdentitiesOnly=yes"] if identityFile != null else [])
+    ssh: "core.sshCommand=ssh " + join(sshOptions, " ")
+    git: ["git", "-c", ssh] if acceptNewHostKey or identityFile != null else ["git"]
+    here: concat(git, ["-C", to])
+    limit: ["--depth", "$depth"] if depth > 0 else []
+    byId: regex.matches(ref, '^([0-9a-f]{40}|[0-9a-f]{64})$')
+
+fs.stat "$to/.git" as repository
+
+values:
+    new: repository.output == null
+    wanted: new or update
+
+# One line for each name: the ID, a tab and the name. A tag that is an object
+# of its own has a second line, with ^{}, for its commit.
+probe concat(git, ["ls-remote", "--", url], ["HEAD"] if ref == "HEAD" else ["refs/heads/$ref", "refs/tags/$ref", "refs/tags/$ref^{}"]) as remote:
+    when: wanted and not byId
+
+fail "git.checkout: git cannot read $url: $(trim(remote.stderr ?? ""))":
+    code: "RCL5006"
+    when: wanted and not byId and (remote.exitCode ?? -1) != 0
+
+values:
+    names: collect
+        each: l in split(remote.stdout ?? "", "\n")
+        when: contains(l, "\t")
+        item: split(l, "\t")
+    heads: [n[0] for n in names when n[1] in ["HEAD", "refs/heads/$ref"]]
+    tags: [n[0] for n in names when n[1] in ["refs/tags/$ref", "refs/tags/$ref^{}"]]
+
+fail "git.checkout: $url has no branch and no tag $ref":
+    code: "RCL5006"
+    when: wanted and not byId and len(heads) == 0 and len(tags) == 0
+
+fail "git.checkout: $url has a branch and a tag with the name $ref":
+    code: "RCL5006"
+    when: len(heads) > 0 and len(tags) > 0
+
+values:
+    commit: ref if byId else (last(tags) ?? first(heads) ?? "")
+
+# What the directory has.
+probe concat(here, ["status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"]) as status:
+    when: update and not new
+
+fail "git.checkout: git cannot read $to: $(trim(status.stderr ?? ""))":
+    code: "RCL5006"
+    when: update and not new and (status.exitCode ?? -1) != 0
+
+values:
+    edited: trim(status.stdout ?? "") != ""
+
+fail "git.checkout: files of the repository in $to have changes, and force is not true":
+    code: "RCL5006"
+    when: edited and not force
+
+probe concat(here, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]) as head:
+    when: update and not new
+
+probe concat(here, ["config", "--get", "remote.origin.url"]) as origin:
+    when: update and not new
+
+# A line starts with a space if the submodule has the commit that it should.
+probe concat(here, ["submodule", "status", "--recursive"]) as modules:
+    when: submodules and update and not new
+
+values:
+    behind: update and not new and trim(head.stdout ?? "") != commit
+    stale: modules.exitCode has value and (modules.exitCode != 0 or regex.matches(modules.stdout ?? "", '(?m)^[^ ]'))
+    # Only a server of git 2.26 or later gives a commit by its ID, so without
+    # a limit the ID is looked for in all branches and tags.
+    branch: "+refs/heads/$ref:refs/remotes/origin/$ref"
+    everything: ["--tags", "origin", "+refs/heads/*:refs/remotes/origin/*"]
+    named: ["origin", ("HEAD" if ref == "HEAD" else branch) if len(heads) > 0 else "+refs/tags/$ref:refs/tags/$ref"]
+    fetched: (["origin", ref] if depth > 0 else everything) if byId else named
+
+exec concat(git, ["clone"], limit, ["--branch", ref] if not byId and ref != "HEAD" else [], ["--", url, to]):
+    when: new
+    policy:
+        changedWhen: true
+
+exec concat(here, ["config", "remote.origin.url", url]):
+    when: update and not new and trim(origin.stdout ?? "") != url
+    policy:
+        changedWhen: true
+
+exec concat(here, ["fetch", "--force"], limit, fetched):
+    when: behind or (new and byId and depth > 0)
+    policy:
+        changedWhen: true
+
+exec concat(here, ["checkout", "--quiet"], ["--force"] if force else [], ["--detach", commit]):
+    when: behind or edited or (new and byId)
+    policy:
+        changedWhen: true
+
+exec concat(here, ["submodule", "sync", "--recursive"]):
+    when: submodules and (new or behind or stale)
+    policy:
+        changedWhen: false
+
+exec concat(here, ["submodule", "update", "--init", "--recursive"], ["--force"] if force else [], limit):
+    when: submodules and (new or behind or stale)
+    policy:
+        changedWhen: stale

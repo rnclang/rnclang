@@ -431,3 +431,79 @@ The operation fails with `RCL4005` if `state` is neither `"present"` nor `"absen
 | Has no such section; or has it, with `"absent"` | `success`, `changed: true` |
 | Has the section twice | `RCL5006` |
 | Does not exist | As for `ini.option` |
+
+---
+
+# 7. std/git
+
+The package `std/git` gets files from git repositories. It runs the program `git` of the machine and does not install it.
+
+## 7.1. git.checkout
+
+`git.checkout` keeps the files of one commit in a directory.
+
+```rcl
+import "std/git" as git
+
+git.checkout "https://github.com/certbot/certbot.git":
+    to: "/opt/certbot"
+    ref: "v2.11.0"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `url` | `string` | Required. The primary argument | The URL of the repository, in a form that `git clone` takes |
+| `to` | `string` | Required | The directory for the files, as a whole path |
+| `ref` | `string` | `"HEAD"` | A branch, a tag, or the whole ID of a commit in lowercase. `"HEAD"` is the default branch of the repository |
+| `update` | `bool` | `true` | `false`: a directory that has a repository stays as it is |
+| `force` | `bool` | `false` | `true`: changes in files of the repository are thrown away |
+| `depth` | `int` | `0` | The number of commits to get. 0: all of them |
+| `submodules` | `bool` | `true` | `true`: the submodules of the commit are kept too, at every level |
+| `identityFile` | `string?` | The keys that SSH finds | A file with the private key for SSH, on the machine of the session |
+| `acceptNewHostKey` | `bool` | `false` | `true`: SSH accepts the key of a host that it does not know, and keeps it. A key that differs from a known one is still refused |
+
+A branch and a tag name the commit that they have in the repository when the operation runs. An annotated tag names the commit behind it. After the operation `HEAD` of the directory is this commit. An update leaves `HEAD` detached, so it moves no branch, and commits that somebody made on a branch of the directory stay there.
+
+The operation fails with `RCL4005` if:
+
+- `url` is empty, starts with `-` or holds a line end.
+- `to` does not start with `/`.
+- `ref` is empty, starts with `-`, `.` or `/`, starts with `refs/`, or holds `..`, white space or one of `~ ^ : ? * [ \`.
+- `depth` is below 0.
+
+The calls of `host`, in this order. `git` stands for `git -c core.sshCommand=<command>` if `identityFile` or `acceptNewHostKey: true` is given, where the command is `ssh -o BatchMode=yes`, then `-o StrictHostKeyChecking=accept-new` for a new host, then `-i <file> -o IdentitiesOnly=yes` with the file quoted for `sh`. `in` stands for `git -C <to>`. Every call of `git` has the `env` entries `LC_ALL` with the value `C` and `GIT_TERMINAL_PROMPT` with the value `0`, so it asks no question.
+
+1. `fs.stat` of `<to>/.git`. If it finds something, the directory has a repository. With `update: false` the operation ends here for such a directory.
+2. Unless `ref` is an ID: `probe` of `git ls-remote -- <url>` with `HEAD`, or with `refs/heads/<ref>`, `refs/tags/<ref>` and `refs/tags/<ref>^{}`.
+3. In a directory with a repository, `probe` of each of these: `in status --porcelain --untracked-files=no --ignore-submodules=all`, `in rev-parse --verify --quiet HEAD^{commit}`, `in config --get remote.origin.url`, and with `submodules` `in submodule status --recursive`.
+4. Without a repository: `exec` of `git clone`, with `--depth <depth>` if it is not 0, with `--branch <ref>` for a branch or a tag, and with `-- <url> <to>`.
+5. In a repository whose URL of `origin` is not `url`: `exec` of `in config remote.origin.url <url>`.
+6. If `HEAD` is another commit, or after a clone for an ID with `depth`: `exec` of `in fetch --force`, with `--depth <depth>` if it is not 0, and with what the table below names.
+7. If `HEAD` is another commit, if files have changes, or after a clone for an ID: `exec` of `in checkout --quiet`, with `--force` for `force: true`, and with `--detach <commit>`.
+8. With `submodules`, after step 4 or 6, or if a line of `in submodule status` does not start with a space: `exec` of `in submodule sync --recursive`, and of `in submodule update --init --recursive`, with `--force` for `force: true` and with `--depth <depth>` if it is not 0.
+
+| `ref` | The end of the command `fetch` |
+|---|---|
+| `"HEAD"` | `origin HEAD` |
+| A branch | `origin +refs/heads/<ref>:refs/remotes/origin/<ref>` |
+| A tag | `origin +refs/tags/<ref>:refs/tags/<ref>` |
+| An ID, with `depth` | `origin <ref>`. The server has to give a commit by its ID |
+| An ID, without `depth` | `--tags origin +refs/heads/*:refs/remotes/origin/*` |
+
+| The directory | Result |
+|---|---|
+| Has the commit, with `url` as its `origin` and with its submodules | `success`, `changed: false` |
+| Has a repository, with `update: false` | `success`, `changed: false`, and no call of `git` |
+| Does not exist, is empty, or has another commit, another `origin` or a missing submodule | `success`, `changed: true` |
+| Has changes in files of the repository, with `force: true` | `success`, `changed: true` |
+| Has changes in files of the repository, without `force` | `RCL5006`, and nothing is written |
+| Has files and no repository | `RCL5101`: `git clone` refuses it |
+
+The operation also fails with `RCL5006` if git cannot read the repository or the directory, if the repository has neither a branch nor a tag `ref`, and if it has both. A command that changes something and fails is `RCL5101`.
+
+- Files that git does not know stay, also with `force: true`. A changed file inside of a submodule is not looked for.
+- git refuses a directory that belongs to another user. The operation runs as the user who owns the files.
+- A password in `url` stands in the arguments of a process and in the events. A key, or a credential helper of git, keeps it out of them.
+- The operation is not one step for a program that reads the files: during a checkout the directory has files of both commits.
+
+A dry run makes the calls of the steps 1 to 3 and leaves the others out ([dry-run.md](dry-run.md), section 2). So it says whether the operation changes something.

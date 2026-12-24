@@ -1,0 +1,743 @@
+# The standard package std/git (std.md, section 7). world answers the calls of
+# host that its module makes.
+cases:
+  # 7.1. git.checkout
+  - name: git.checkout clones a repository into a new directory
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "HEAD"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\tHEAD\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "clone", "--", "https://example.com/app.git", "/opt/app"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "sync", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "update", "--init", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app"}
+
+  - name: git.checkout clones a tag with one commit
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "v1"
+          depth: 1
+          submodules: false
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "clone", "--depth", "1", "--branch", "v1", "--", "https://example.com/app.git", "/opt/app"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1", depth: 1, submodules: false}
+
+  - name: git.checkout clones all branches for the ID of a commit
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "3333333333333333333333333333333333333333"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "clone", "--", "https://example.com/app.git", "/opt/app"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "checkout", "--quiet", "--detach", "3333333333333333333333333333333333333333"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "sync", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "update", "--init", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "3333333333333333333333333333333333333333"}
+
+  - name: git.checkout gets one commit by its ID
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "3333333333333333333333333333333333333333"
+          depth: 1
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "clone", "--depth", "1", "--", "https://example.com/app.git", "/opt/app"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "fetch", "--force", "--depth", "1", "origin", "3333333333333333333333333333333333333333"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "checkout", "--quiet", "--detach", "3333333333333333333333333333333333333333"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "sync", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "update", "--init", "--recursive", "--depth", "1"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "3333333333333333333333333333333333333333", depth: 1}
+
+  - name: git.checkout changes nothing at the commit of an annotated tag
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "v1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "--get", "remote.origin.url"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "https://example.com/app.git\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "status", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1"}
+
+  - name: git.checkout goes to the new commit of a branch
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "main"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/main", "refs/tags/main", "refs/tags/main^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "3333333333333333333333333333333333333333\trefs/heads/main\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "--get", "remote.origin.url"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "https://example.com/app.git\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "status", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "fetch", "--force", "origin", "+refs/heads/main:refs/remotes/origin/main"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "checkout", "--quiet", "--detach", "3333333333333333333333333333333333333333"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "sync", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "update", "--init", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "main"}
+
+  - name: git.checkout goes to the commit of a tag
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "v1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "3333333333333333333333333333333333333333\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "--get", "remote.origin.url"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "https://example.com/app.git\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "status", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "fetch", "--force", "origin", "+refs/tags/v1:refs/tags/v1"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "checkout", "--quiet", "--detach", "2222222222222222222222222222222222222222"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "sync", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "update", "--init", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1"}
+
+  - name: git.checkout looks for the ID of a commit in all branches and tags
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "3333333333333333333333333333333333333333"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "--get", "remote.origin.url"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "https://example.com/app.git\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "status", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "fetch", "--force", "--tags", "origin", "+refs/heads/*:refs/remotes/origin/*"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "checkout", "--quiet", "--detach", "3333333333333333333333333333333333333333"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "sync", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "update", "--init", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "3333333333333333333333333333333333333333"}
+
+  - name: git.checkout with update false leaves a repository as it is
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "v1"
+          update: false
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: success
+    output: false
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1", update: false}
+
+  - name: git.checkout fails for changed files and gets nothing
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+          ref: "v1"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: " M app.py\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1"}
+
+  - name: git.checkout with force throws changes away
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "v1"
+          force: true
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: " M app.py\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "--get", "remote.origin.url"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "https://example.com/app.git\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "status", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "checkout", "--quiet", "--force", "--detach", "2222222222222222222222222222222222222222"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1", force: true}
+
+  - name: git.checkout gets a submodule that is not there
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "v1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "--get", "remote.origin.url"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "https://example.com/app.git\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "status", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "-3333333333333333333333333333333333333333 lib\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "sync", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "submodule", "update", "--init", "--recursive"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1"}
+
+  - name: git.checkout writes another URL into the repository
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git" as done:
+          to: "/opt/app"
+          ref: "v1"
+          submodules: false
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "--get", "remote.origin.url"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "https://example.com/old.git\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "config", "remote.origin.url", "https://example.com/app.git"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1", submodules: false}
+
+  - name: git.checkout gives SSH the key and accepts a new host
+    source: |
+      import "std/git" as git
+
+      git.checkout "git@example.com:app.git" as done:
+          to: "/opt/app"
+          submodules: false
+          identityFile: "/etc/my key"
+          acceptNewHostKey: true
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-c", "core.sshCommand=ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i '/etc/my key' -o IdentitiesOnly=yes", "ls-remote", "--", "git@example.com:app.git", "HEAD"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\tHEAD\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-c", "core.sshCommand=ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i '/etc/my key' -o IdentitiesOnly=yes", "clone", "--", "git@example.com:app.git", "/opt/app"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: git.checkout
+        args: {url: "git@example.com:app.git", to: "/opt/app", submodules: false, identityFile: "/etc/my key", acceptNewHostKey: true}
+
+  - name: git.checkout fails for a name that the repository does not have
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+          ref: "v2"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v2", "refs/tags/v2", "refs/tags/v2^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v2"}
+
+  - name: git.checkout fails for a branch and a tag with one name
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+          ref: "v1"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "refs/heads/v1", "refs/tags/v1", "refs/tags/v1^{}"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "3333333333333333333333333333333333333333\trefs/heads/v1\n1111111111111111111111111111111111111111\trefs/tags/v1\n2222222222222222222222222222222222222222\trefs/tags/v1^{}\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "v1"}
+
+  - name: git.checkout fails for a repository that git cannot read
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "HEAD"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 128, stdout: "", stderr: "fatal: could not read Username\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app"}
+
+  - name: git.checkout fails where git cannot read the directory
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: {name: ".git", path: "/opt/app/.git", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "HEAD"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\tHEAD\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "-C", "/opt/app", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 128, stdout: "", stderr: "fatal: detected dubious ownership\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app"}
+
+  - name: git.checkout fails with the code of git clone
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/.git"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "ls-remote", "--", "https://example.com/app.git", "HEAD"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        result: {exitCode: 0, stdout: "2222222222222222222222222222222222222222\tHEAD\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["git", "clone", "--", "https://example.com/app.git", "/opt/app"], env: {"$map": {LC_ALL: "C", GIT_TERMINAL_PROMPT: "0"}}}
+        failure: {code: RCL5101}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app"}
+
+  - name: git.checkout refuses a path that is not whole before its first call
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "app"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "app"}
+
+  - name: git.checkout refuses a name that is an option before its first call
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+          ref: "--upload-pack=x"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "--upload-pack=x"}
+
+  - name: git.checkout refuses a name with refs/ before its first call
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+          ref: "refs/heads/main"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", ref: "refs/heads/main"}
+
+  - name: git.checkout refuses a depth below 0 before its first call
+    source: |
+      import "std/git" as git
+
+      git.checkout "https://example.com/app.git":
+          to: "/opt/app"
+          depth: -1
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "https://example.com/app.git", to: "/opt/app", depth: -1}
+
+  - name: git.checkout refuses a URL that is an option before its first call
+    source: |
+      import "std/git" as git
+
+      git.checkout "--upload-pack=x":
+          to: "/opt/app"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: git.checkout
+        args: {url: "--upload-pack=x", to: "/opt/app"}

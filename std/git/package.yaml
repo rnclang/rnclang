@@ -1,0 +1,10 @@
+# The standard package std/git: files from git repositories (std.md,
+# section 7). README.md in std/ defines the keys.
+
+package: std/git
+language: 1
+description: Files from git repositories.
+
+operations:
+  checkout:
+    module: ./checkout.rcl
