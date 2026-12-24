@@ -608,7 +608,7 @@ with the profile `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic =
 - `libcompiler_builtins` is copied from the same place. It is native code; Rust keeps it out of link-time optimization.
 - The same build also writes a static library with the runtime as native objects. It goes into the pack as `rt.a`, for the link mode `objects`, which `run` uses (section 4.3).
 - Code that is not Rust, which is the C and assembly of `ring` for SSH and for TLS, is compiled by the C cross compiler of the CI and collected in `rt-native.a`. `lld` takes from it only what a program refers to. For `darwin` it is compiled for the system version of the pack (`MACOSX_DEPLOYMENT_TARGET=11.0`). **Measured**: without that, `lld` warns that the objects are newer than the target.
-- `abi.ll` and `abi.json` are extracted from `rt.bc`. The symbol of the layout (section 5.1) is an object of its own in `rt-native.a`, because its name is known only after `abi.json` is written.
+- `abi.ll` and `abi.json` are extracted from `rt.bc`. The symbol of the layout (section 5.1) is not in `rt.bc`, because its name is known only after `abi.json` is written. The task then adds an object that defines it to `rt-native.a`, and the reference to it to the end of `abi.ll`.
 - For `darwin`, `libSystem.tbd` is written from the list of symbols that a link of the whole runtime imports. The list is made at every build and is never a file in git. **Measured**: a stub that was written for Rust 1.96 did not link with 1.100.1, whose standard library imports `readdir`.
 
 | File of a pack | Linux | macOS |
