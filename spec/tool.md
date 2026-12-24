@@ -326,6 +326,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--inventory`, `--limit` | Name the hosts of a run | [inventory.md](inventory.md), section 3 |
 | `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
 | `--max-failures` | After how many failed hosts of an inventory no new host starts | [inventory.md](inventory.md), section 6 |
+| `--reconnect-timeout` | How long the run waits for a machine whose connection was lost: a duration such as `15m`, not negative. It takes the place of the setting `reconnectTimeout` in every `ssh` session of the run | [sessions.md](sessions.md), section 6.3 |
 | `--run-handlers` | Makes every handler of the run count as notified | Section "Handlers that did not run" |
 | `--tags`, `--skip-tags`, `--list-tags` | Select the steps of a run by their tags, and print the tags | Section "Tags" |
 | `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | Section "The record of a run" |

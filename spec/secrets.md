@@ -344,7 +344,7 @@ These variables of the environment are those of the client of Vault:
 | `VAULT_ADDR` | The URL of the server, with the scheme `https` or `http`. Required |
 | `VAULT_TOKEN` | The token. Without it the tool reads the file `.vault-token` in the directory that `HOME` names, without the white space around its content. Without both, the source is an error |
 | `VAULT_NAMESPACE` | The namespace. Without it the request names none |
-| `VAULT_CACERT` | A file with certificates in PEM. The certificate of the server has to lead to one of them. The usual authorities do not count then |
+| `VAULT_CACERT` | A file with certificates in PEM. The certificate of the server has to lead to one of them, and no other authority counts then. Without the variable, the authorities of `http.get` on the machine of the tool count ([network.md](network.md), section 3.1) |
 
 A variable with an empty value counts as one that is not set.
 

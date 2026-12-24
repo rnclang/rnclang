@@ -60,7 +60,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 | Event | When | Fields of its own |
 |---|---|---|
 | `started` | A try of an operation starts, or a group or a module invocation starts. Every iteration of a repeated step has events of its own | `args`: the arguments, or the parameters of a module |
-| `waiting` | The engine waits before the next try of an operation, or of the opening of a session | `wait`: the time, as a duration literal; `session` if it is a session that failed |
+| `waiting` | The engine waits before the next try of an operation, or of the opening of a session | `wait`: the time, as a duration literal; `session` if it is a session that failed; `remaining`, a duration literal, if that session lost its connection and `reconnectTimeout` leaves more time: how long the engine still waits for the machine |
 | `output` | A process of the try wrote to its standard output or standard error, and the tool was asked for the output. See below | `stream`: `"stdout"` or `"stderr"`; `text`: a piece of the output |
 | `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |
 

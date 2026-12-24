@@ -119,6 +119,14 @@ These failures are never tried again:
 - `RCL5502`, a server that is not trusted, and `RCL5506`, fetched content that does not have the digest of `sha256` ([network.md](network.md), section 9.2).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 
+**A lost connection.** A try that failed because an `ssh` session lost its connection says nothing about the operation: the network failed. So an operation gets a further try after such a try even if `attempts` tries were made, if the rest of the list above holds. The engine does not wait for `delay` before it, because the opening of the session waits for the machine ([sessions.md](sessions.md), section 6.3).
+
+- The failure is `RCL5304`, for the session that the operation works on. The session is an `ssh` session, or works through one, and `reconnectTimeout` of that `ssh` session is above `0s`.
+- An execution gets at most three such tries, so that a connection that breaks each time ends the operation. Then `RCL5304` is a failure as every other one.
+- They do not count toward `attempts` of the policy. `attempts` of the result counts them.
+- A check of `creates` or `removes` that the loss ended is made again by the same rule. It is no try ([operations.md](operations.md), section 3.6).
+- The loss of the session of a stream that the operation reads gives no such try ([network.md](network.md), section 10). Neither does an operation that is a module get one: the operations inside it do.
+
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
 
 In the result, `attempts` is the number of tries that were made. `duration` covers all tries and the waits between them. `changed` is the aggregate of language.md, section 16.3, over the tries; a try with the outcome `unknown` counts as unknown, unless the operation certainly sent nothing that can change the machine: then it counts as `false`. A `file` whose connection is lost while it reads the target is such a try. The other fields are those of the last try.
@@ -159,6 +167,8 @@ The policy is always a duration. A scenario cannot write "no deadline": a long j
 A group and a module invocation have a timeout only if they have the policy `timeout`.
 
 The deadline of an execution is the moment when its guard was found true, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
+
+One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move.
 
 When the deadline passes:
 

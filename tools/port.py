@@ -2275,6 +2275,14 @@ These failures are never tried again:
 - `GDX5502`, a server that is not trusted, and `GDX5506`, fetched content that does not have the digest of `sha256` ([network.md](network.md), section 9.2).
 - `failedWhen`, `changedWhen`, `output` or `outputs` that cannot be evaluated.
 
+**A lost connection.** A try that failed because an `ssh` session lost its connection says nothing about the operation: the network failed. So an operation gets a further try after such a try even if `attempts` tries were made, if the rest of the list above holds. The engine does not wait for `delay` before it, because the opening of the session waits for the machine ([sessions.md](sessions.md), section 6.3).
+
+- The failure is `GDX5304`, for the session that the operation works on. The session is an `ssh` session, or works through one, and `reconnectTimeout` of that `ssh` session is above `0s`.
+- An execution gets at most three such tries, so that a connection that breaks each time ends the operation. Then `GDX5304` is a failure as every other one.
+- They do not count toward `attempts` of the policy. `attempts` of the result counts them.
+- A check of `creates` or `removes` that the loss ended is made again by the same rule. It is no try ([operations.md](operations.md), section 3.6).
+- The loss of the session of a stream that the operation reads gives no such try ([network.md](network.md), section 10). Neither does an operation that is a module get one: the operations inside it do.
+
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
 
 """
@@ -2291,6 +2299,8 @@ The policy is always a duration. A scenario cannot write "no deadline": a long j
 A group and a module invocation have a timeout only if they have the policy `timeout`.
 
 The deadline of an execution is the moment when its guard was found true, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
+
+One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move.
 
 """
 
@@ -2750,6 +2760,12 @@ def edit_events(text, read):
     text = replace(text, "from 0, and its key if the collection is a map |",
                    "from 0, and its key if the collection is a map. See below for a collection that "
                    "is not public |")
+    # The wait for a machine whose connection was lost (sessions.md, section
+    # 6.3; rnclang/rnclang#442).
+    text = replace(text, "`session` if it is a session that failed |",
+                   "`session` if it is a session that failed; `remaining`, a duration literal, if that session "
+                   "lost its connection and `reconnectTimeout` leaves more time: how long the engine still waits "
+                   "for the machine |")
     # A step that the build target removes does not exist in the program
     # (language.md, section 40.5).
     text = replace(
@@ -4019,7 +4035,7 @@ These variables of the environment are those of the client of Vault:
 | `VAULT_ADDR` | The URL of the server, with the scheme `https` or `http`. Required |
 | `VAULT_TOKEN` | The token. Without it the tool reads the file `.vault-token` in the directory that `HOME` names, without the white space around its content. Without both, the source is an error |
 | `VAULT_NAMESPACE` | The namespace. Without it the request names none |
-| `VAULT_CACERT` | A file with certificates in PEM. The certificate of the server has to lead to one of them. The usual authorities do not count then |
+| `VAULT_CACERT` | A file with certificates in PEM. The certificate of the server has to lead to one of them, and no other authority counts then. Without the variable, the authorities of `http.get` on the machine of the tool count ([network.md](network.md), section 3.1) |
 
 A variable with an empty value counts as one that is not set.
 
@@ -4336,13 +4352,25 @@ An operation that is a module ([gdx.md](gdx.md), section 13.16) works through th
 """
 
 SESSION_LOST = """\
-The engine cannot say whether an operation with the outcome `unknown` did its work. Whether it is tried again follows [execution.md](execution.md), section 3.2: only if tries are left and the operation is safe to repeat. Of the operations of `host`, `fs.read`, `fs.bytes`, `fs.stat`, `fs.list`, `file`, `directory` and `link` are safe to repeat, and so are a process with `readOnly: true`, a `probe`, and a process with `creates` or `removes`. Before the next try, the session is opened again (section 6.3).
+The engine cannot say whether an operation with the outcome `unknown` did its work. Whether it is tried again follows [execution.md](execution.md), section 3.2: only if the operation is safe to repeat, and if tries are left or the loss of the connection gives a further one. Of the operations of `host`, `fs.read`, `fs.bytes`, `fs.stat`, `fs.list`, `file`, `directory` and `link` are safe to repeat, and so are a process with `readOnly: true`, a `probe`, and a process with `creates` or `removes`. Before the next try, the session is opened again (section 6.3).
 
 After a try with an unknown outcome, `changed` of the result is not `false`, whatever the later tries report (execution.md, section 3.2).
 
 ## 6.3. Opening again
 
-Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries. It waits one second before the second try, and three seconds before the third. Only `GDX5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
+Each time a connection must be opened, for the first use or after a loss, `ssh` makes up to three tries, and after a loss more (below). It waits one second before the second try, and three seconds before the third. Only `GDX5301` leads to a further try: a failure before the login changed nothing, so a further try is always safe. A try that logs in ends with the check of the system of the machine (section 4.2). Each try has the limit `connectTimeout`. The waits are `waiting` events with `session` ([events.md](events.md), section 4), and the tries count toward the deadline of the operation that waits.
+
+**After a loss.** A machine whose connection was lost is often back a moment later: a laptop changes its network, or a router starts again. So an `ssh` session that lost its connection waits longer for its machine than one that was never open. After the third try it goes on, with a wait of ten seconds before each further try, until the time `reconnectTimeout` of the session is over.
+
+- The time starts with the first try after the loss. After the third try, a wait that would end later than this time does not start, and the opening has failed.
+- Every other rule is that of a first opening. A machine that refuses the login or has another key, such as one that was installed again, fails at once.
+- The opening does not count toward the timeout of the operation that needs the session ([execution.md](execution.md), section 3.5). The deadline of a group or a module around it, and a cancellation, end it as section 6.4 says.
+- Each of these waits is a `waiting` event with `remaining`, so that a person sees how long the run still waits.
+- After an opening that failed, and that no deadline or cancellation ended, the engine no longer expects the machine. Until the session is open again, an opening makes up to three tries, as a first one does. So the steps of a cleanup do not wait that long one after the other.
+- If the session works through another `ssh` session that lost its connection too, the time of both starts with the first try that the operation makes for one of them. The times do not add up.
+- `reconnectTimeout: 0s` leaves the three tries. The option `--reconnect-timeout` of a run takes the place of the setting in every `ssh` session ([tool.md](tool.md), section "Options of a program").
+
+A connection that `reboot` ended is not lost: `reboot` waits for the machine itself ([operations.md](operations.md), section 5.3).
 
 `sudo` tests `sudo` once when its session opens, after the session that it works through is open. The test has the limit `connectTimeout` of the `sudo` session.
 
@@ -4351,7 +4379,7 @@ Each time a connection must be opened, for the first use or after a loss, `ssh` 
 | `sudo` ran and refused, or gave no answer within the limit | `GDX5305`. It is not tried again |
 | The machine below did not start the command of the test within the limit, or its connection was lost before the test ended | `GDX5304` and the outcome `notStarted`. `sudo` said nothing, and the connection below counts as lost |
 
-After `GDX5304` the operation is tried again if tries are left. The next try opens the lost session below first, and then tests `sudo` again.
+After `GDX5304` the operation is tried again if tries are left or the loss gives a further one ([execution.md](execution.md), section 3.2). The next try opens the lost session below first, and then tests `sudo` again.
 
 A try of `ssh` through `via` that reaches no machine can have two causes. If the session of `via` does not answer either, or its connection has ended, that connection is lost: the operation fails with `GDX5304` and the outcome `notStarted`, without a further try of the session, and the next try of the operation opens the session of `via` again first. Otherwise the failure is `GDX5301`.
 
@@ -4359,11 +4387,11 @@ Operations that wait for the same session share one opening. They do not each op
 
 A session is opened again after a loss because its type has the capability `reconnect` ([operations.md](operations.md), section 2.1). `ssh` and `sudo` have it. `local` loses no connection.
 
-These tries are separate from the tries of an operation. With `attempts: 2` in the policy of an operation, the machine is contacted up to six times before the operation fails.
+These tries are separate from the tries of an operation. With `attempts: 2` in the policy of an operation, a machine that was never reached is contacted up to six times before the operation fails.
 
 ## 6.4. A stop while a session opens
 
-A deadline or a cancellation can end the opening of a session: a try to open it, the test of `sudo`, or a wait between two tries. The operation that needed the session then fails with `GDX5003` or `GDX5004` ([execution.md](execution.md), sections 3.5 and 8). The session stays closed.
+A deadline or a cancellation can end the opening of a session: a try to open it, the test of `sudo`, or a wait between two tries. The operation that needed the session then fails with `GDX5003` or `GDX5004` ([execution.md](execution.md), sections 3.5 and 8). The session stays closed. A stop says nothing about the machine: after a loss, the next opening waits for the machine again (section 6.3).
 
 The outcome of the operation says whether the operation reached the machine:
 
@@ -4520,7 +4548,9 @@ def edit_sessions(text, read):
     text = replace(text, "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit for reaching the machine "
                    "and logging in |",
                    "| `connectTimeout` | `duration` | `30s` | Above `0s`. The limit of each try to reach the "
-                   "machine, log in and read its system (section 6.3) |")
+                   "machine, log in and read its system (section 6.3) |\n"
+                   "| `reconnectTimeout` | `duration` | `5m` | Not negative. How long the session waits for its "
+                   "machine after its connection was lost (section 6.3) |")
     text = replace(text, "| `reconnect` | A record | One try | How often and how patiently a connection is opened: "
                    "see section 6.3 |\n", "")
     text = replace(text, "**Logging in.** At least one of",
@@ -4674,6 +4704,11 @@ def edit_ssh_contract(text, read):
                    "      user:\n        type: string\n        required: true\n\n"
                    "      os:                     # the profile of the machine; a constant\n"
                    "        type: string\n        default: linux\n        enum: [linux, darwin]\n")
+    # A session waits for a machine whose connection was lost (sessions.md,
+    # section 6.3; rnclang/rnclang#442).
+    text = replace(text, "      keepAlive:\n",
+                   "      reconnectTimeout:\n        type: duration\n        default: {$duration: 5m}\n"
+                   "        minimum: {$duration: 0s}\n\n      keepAlive:\n")
     return text
 
 
@@ -5934,6 +5969,9 @@ def edit_recovery(text, read):
     text = edit_cases("run/recovery.yaml")(text, read)
     for name, edits in RECOVERY_BACKUP_EDITS.items():
         text = edit_case(text, name, edits)
+    # One try is enough for this case (sessions.md, section 6.3).
+    text = edit_case(text, "lost connection before the backup leaves the file unchanged",
+                     [("              identity: key\n", "              identity: key\n              reconnectTimeout: 0s\n")])
     return replace(text, "  - name: rollback of a configuration when the restart fails\n",
                    RECOVERY_STREAM_CASES + "  - name: rollback of a configuration when the restart fails\n")
 

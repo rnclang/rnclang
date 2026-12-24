@@ -373,6 +373,7 @@ These options belong to a run through the wrapper. They stand before the path of
 | `--ask-become-password` | Asks on the terminal for the password that `sudo` asks for | No password |
 
 - `--forks` and `--max-failures` are also in the table of the options of a program in tool.md, so that no parameter of a scenario takes them. They can stand after the path too, and mean the same there.
+- A host whose connection was lost keeps its place among the `--forks` hosts while the run waits for it ([sessions.md](sessions.md), section 6.3).
 - `--become-user` and `--ask-become-password` without `--become` are an error of the command line (status 2). So is a value of `--forks`, `--max-failures`, `--verify` or `--os` outside the column "Value".
 - A prompt needs a terminal. Without one, `--ask-password` and `--ask-become-password` leave a secret that cannot be obtained, and nothing runs (secrets.md, section 8).
 - Each option can be given once.

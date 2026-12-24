@@ -4870,6 +4870,19 @@ A session type of a later part or of a package names its profile in its contract
 
 `ssh` opens a connection with up to three tries, one second and then three seconds apart. Only a machine that cannot be reached, `RCL5301`, leads to a further try: a failure before the login changed nothing. A key or a login that the machine refuses is not tried again. Neither is a machine whose system is not that of the profile of the session, `RCL5307` (section 25.13). `connectTimeout` limits each try, and for `sudo` the test of `sudo` when its session opens. Operations that wait for the same session share one opening.
 
+After a connection was lost, `ssh` goes on for longer, every ten seconds, until `reconnectTimeout` is over: five minutes, unless the session says otherwise. An operation that was running then, and that is safe to repeat, gets up to three further tries, which `attempts` does not count. With `reconnectTimeout: 0s` there are only the three tries to connect, and only the tries of `attempts`.
+
+```rcl
+sessions:
+    web: ssh:
+        host: "web01"
+        user: "deploy"
+        agent: true
+        reconnectTimeout: 15m
+
+web.file "/etc/motd", content: "Welcome\n"
+```
+
 The tries to open a connection are separate from the tries of an operation (section 21.3). [sessions.md](sessions.md), section 6, defines the failures and their codes.
 
 A deadline or a cancellation that ends the opening, before the operation was sent, gives the outcome `notStarted`, as every failure of an opening does. Once the operation may have been sent, the outcome is `unknown`. `notStarted` does not mean that opening the session had no side effects ([sessions.md](sessions.md), section 6.4).
@@ -4894,7 +4907,7 @@ A session that was never opened, or whose connection was lost and not opened aga
 
 ## 26.3. Operations after a lost connection
 
-An operation that runs when the connection is lost fails with `RCL5304` and the outcome `unknown`: the engine cannot tell how far it got. It is tried again only if tries are left and it is safe to repeat ([execution.md](execution.md), section 3.2): its contract has the capability `reconciliation`, it has `readOnly: true`, it is a `probe`, or it has `creates` or `removes`. Before the next try the session is opened again. An unknown outcome is never reported as a success.
+An operation that runs when the connection is lost fails with `RCL5304` and the outcome `unknown`: the engine cannot tell how far it got. It is tried again only if it is safe to repeat, and if tries are left or the loss gives a further one ([execution.md](execution.md), section 3.2). An operation is safe to repeat if its contract has the capability `reconciliation`, it has `readOnly: true`, it is a `probe`, or it has `creates` or `removes`. Before the next try the session is opened again. An unknown outcome is never reported as a success.
 
 ---
 

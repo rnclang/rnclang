@@ -71,6 +71,11 @@ sessions:
         default: {$duration: 30s}
         minimum: {$duration: 1ns}
 
+      reconnectTimeout:
+        type: duration
+        default: {$duration: 5m}
+        minimum: {$duration: 0s}
+
       keepAlive:
         type: duration
         default: {$duration: 30s}
