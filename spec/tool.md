@@ -458,7 +458,7 @@ The build target is the system and the processor of the machine (section "The bu
 The machine makes this file only if it is not there (`set -C` of the shell), and only one call can do that. So the program starts at most once, also if a connection is lost during the start and the tool has to ask again.
 
 - The program has no terminal, and it ignores `SIGHUP`. Its standard input is empty, and its working directory is the home directory of the user. So a secret that asks a person in the program itself, such as `--ask-password`, is an error of the command line.
-- The arguments after the path go to the program as they are. A path in them is a path on the machine. There are two exceptions: the tool reads the files that `--args-file` and `--inventory` name on this computer, and copies them into the directory of the run.
+- The options of the program and the arguments after the path go to the program as they are. A path in them is a path on the machine. There are two exceptions. The tool reads the files that `--args-file` and `--inventory` name on this computer, and copies them into the directory of the run. The options that name sources of secrets (`--secret-env`, `--secret-file`, `--secret-fd` and `--secrets-fd`) are for the tool, and the run on the machine does not get them.
 - The tool obtains the values of the secrets on this computer, from the sources of [secrets.md](secrets.md), section 8, and gives them to the program with `--secrets-fd`. No value is in a file, in an argument or in a variable of the environment of the machine.
 - Where the login manager of the machine ends the processes of a user with the login, as systemd does with `KillUserProcesses=yes`, a run would not outlive its connection. The tool says so and starts nothing.
 
@@ -480,9 +480,13 @@ From these files the tool knows the state of a run:
 | The machine has | The state |
 |---|---|
 | No `report` | It did not start |
+| `report`, and no `process` yet | It is starting |
 | No `status`, and the process lives | It runs |
 | `status` | It ended |
 | No `status`, and no such process | Something ended the program, or the machine was restarted. Nobody knows how far it came |
+
+- A start that finds `report` starts nothing and follows the run.
+- `process` appears a moment after `report`, and `status` a moment after the end of the process. A tool waits for each of them for some seconds. If one does not appear, something ended the start or the program, and the run is in the last state of the table.
 
 When a run starts, the machine removes the programs that no run used for 7 days, and the directories of runs that ended more than 30 days ago.
 
