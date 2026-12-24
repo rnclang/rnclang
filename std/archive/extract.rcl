@@ -1,0 +1,159 @@
+## Keeps the files of an archive in a directory (std.md, section 10.1).
+
+## The archive, as an absolute path on the machine.
+primary param path: string
+
+## The directory for the files. It is made if it does not exist.
+param to: string
+
+## A path in the directory that the archive brings. If it exists, there is
+## nothing to do. Without it, the files are compared with the archive.
+param creates: string? = null
+
+## The number of leading directories of the names in the archive that are left
+## out.
+param strip: int = 0
+
+## "tar" or "zip". Without it, the name of the archive decides.
+param format: string? = null
+
+## The owner of the files. Without it, they belong to the user of the session.
+param owner: string? = null
+
+## The group of the files.
+param group: string? = null
+
+values:
+    name: lower(path)
+    kind: format ?? ("zip" if endsWith(name, ".zip") else ("tar" if regex.matches(name, '\.(tar|tgz|tbz2?|txz|tzst)$|\.tar\.[a-z0-9]+$') else ""))
+    whole: '^(/[^/\r\n]+)+$'
+    dots: '/\.\.?(/|$)'
+
+fail "archive.extract: $path is not an absolute path of a file":
+    code: "RCL4005"
+    when: not regex.matches(path, whole)
+
+fail "archive.extract: $to is not an absolute path without a slash at its end":
+    code: "RCL4005"
+    when: (to != "/" and not regex.matches(to, whole)) or regex.matches(to, dots)
+
+fail "archive.extract: $(creates ?? "") is not a path in $to":
+    code: "RCL4005"
+    when: creates != null and (not regex.matches(creates ?? "", whole) or regex.matches(creates ?? "", dots) or not startsWith(creates ?? "", to if to == "/" else "$to/"))
+
+fail "archive.extract: strip is below 0":
+    code: "RCL4005"
+    when: strip < 0
+
+fail "archive.extract: the format is tar or zip, and $path does not say which one":
+    code: "RCL4005"
+    when: kind not in ["tar", "zip"]
+
+fail "archive.extract: an owner and a group are not empty and do not start with -":
+    code: "RCL4005"
+    when: not regex.matches(owner ?? "x", '^[^-:\s][^:\s]*$') or not regex.matches(group ?? "x", '^[^-:\s][^:\s]*$')
+
+values:
+    # The files are unpacked in a directory of their own in the target and
+    # moved to their places, so what breaks off leaves no half of a file and
+    # no $creates.
+    script: |
+        set -eu
+        archive=$1 to=${2%/} program=$3 strip=$4 last=$5 owner=$6
+        stop() { echo "$1" >&2; exit 1; }
+        there() { [ -e "$1" ] || [ -L "$1" ]; }
+
+        # Moves the entries of the directory $1 into the directory $2. The one that
+        # leads to $last is the last, so $last is there only if all the others are.
+        merge() {
+            held=
+            for from in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+                there "$from" || continue
+                case $last/ in
+                "$2/${from##*/}"/*) held=$from ;;
+                *) place "$from" "$2/${from##*/}" ;;
+                esac
+            done
+            [ -z "$held" ] || place "$held" "$2/${held##*/}"
+        }
+        place() {
+            if [ -d "$1" ] && [ ! -L "$1" ] && [ -d "$2" ]; then
+                (merge "$1" "$2")
+            else
+                # mv would follow a link to a directory.
+                [ ! -L "$2" ] || rm -f "$2"
+                mv -f "$1" "$2"
+            fi
+        }
+
+        # What the paths of the tree are in the directory $1. The working directory
+        # is the tree.
+        state() {
+            find . -type d -exec sh -c 'cd "$0" && for d do [ ! -d "$d" ] || echo "$d"; done' "$1" {} +
+            find . ! -type d -exec sh -c '
+                cd "$0" && owner=$1 && shift
+                ls -dln "$@" 2>/dev/null | while read -r mode links user group size rest; do
+                    case $mode in l*) rest=${rest#* -> } ;; *) rest= ;; esac
+                    [ -n "$owner" ] || user= group=
+                    echo "${mode%[.+@]} $user $group $size $rest"
+                done' "$1" "$owner" {} +
+            find . -type f -exec sh -c 'cd "$0" && cksum "$@" 2>/dev/null' "$1" {} + || true
+        }
+
+        command -v "$program" >/dev/null || stop "the machine has no $program"
+        mkdir -p "$to/"
+        new=$(mktemp -d "$to/.runcil-archive-XXXXXX")
+        trap 'rm -rf "$new"' EXIT
+        trap 'exit 1' HUP INT TERM
+        mkdir "$new/all" "$new/tree"
+        case $program in
+        tar) tar -x -o -f "$archive" -C "$new/all" ;;
+        unzip)
+            # Without a password it would ask for one. BusyBox knows none.
+            case $(unzip --help 2>&1) in *BusyBox*) set -- ;; *) set -- -P "" ;; esac
+            unzip -q "$@" "$archive" -d "$new/all" >&2
+            ;;
+        esac
+
+        # The directories whose entries go to the target.
+        set -- "$new/all"
+        while [ "$strip" -gt 0 ]; do
+            strip=$((strip - 1)) count=$#
+            for d do
+                for e in "$d"/* "$d"/.[!.]* "$d"/..?*; do
+                    if [ -d "$e" ] && [ ! -L "$e" ]; then set -- "$@" "$e"; fi
+                done
+            done
+            shift "$count"
+        done
+        wanted=$last last=
+        for d do merge "$d" "$new/tree"; done
+        last=$wanted
+        [ -n "$(ls -A "$new/tree")" ] || stop "$archive has nothing for $to/"
+        [ -z "$last" ] || there "$new/tree/${last#"$to/"}" || stop "$archive has nothing for $last"
+        [ -z "$owner" ] || chown -R -h "$owner" "$new/tree"
+
+        # A file and a directory do not replace each other.
+        cd "$new/tree"
+        find . ! -name . -type d -exec sh -c '
+            for d do
+                if [ -e "$0/$d" ] && [ ! -d "$0/$d" ]; then echo "$0/${d#./} is no directory" >&2; exit 1; fi
+            done' "$to" {} +
+        find . ! -type d -exec sh -c '
+            for f do
+                if [ -d "$0/$f" ] && [ ! -L "$0/$f" ]; then echo "$0/${f#./} is a directory" >&2; exit 1; fi
+            done' "$to" {} +
+
+        if [ -z "$last" ] && [ "$(state "$new/tree")" = "$(state "$to/")" ]; then exit 0; fi
+        merge "$new/tree" "$to"
+        echo changed
+
+fs.stat creates ?? "" as marker:
+    when: creates != null
+
+exec ["sh", "-c", script, "sh", path, to, "unzip" if kind == "zip" else "tar", "$strip", creates ?? "", (owner ?? "") + (":$group" if group != null else "")]:
+    title: "Unpack $path"
+    when: not marker.output has value
+    env.LC_ALL: "C"
+    policy:
+        changedWhen: creates != null or result.stdout != ""

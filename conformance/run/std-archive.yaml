@@ -1,0 +1,545 @@
+# The standard package std/archive (std.md, section 10). world answers the
+# calls of host that its module makes. The script is that of the module.
+cases:
+  # 10.1. archive.extract
+  - name: archive.extract unpacks an archive whose path is not there
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          creates: "/opt/app/bin/app"
+          strip: 1
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/bin/app"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - &unpack |
+              set -eu
+              archive=$1 to=${2%/} program=$3 strip=$4 last=$5 owner=$6
+              stop() { echo "$1" >&2; exit 1; }
+              there() { [ -e "$1" ] || [ -L "$1" ]; }
+
+              # Moves the entries of the directory $1 into the directory $2. The one that
+              # leads to $last is the last, so $last is there only if all the others are.
+              merge() {
+                  held=
+                  for from in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+                      there "$from" || continue
+                      case $last/ in
+                      "$2/${from##*/}"/*) held=$from ;;
+                      *) place "$from" "$2/${from##*/}" ;;
+                      esac
+                  done
+                  [ -z "$held" ] || place "$held" "$2/${held##*/}"
+              }
+              place() {
+                  if [ -d "$1" ] && [ ! -L "$1" ] && [ -d "$2" ]; then
+                      (merge "$1" "$2")
+                  else
+                      # mv would follow a link to a directory.
+                      [ ! -L "$2" ] || rm -f "$2"
+                      mv -f "$1" "$2"
+                  fi
+              }
+
+              # What the paths of the tree are in the directory $1. The working directory
+              # is the tree.
+              state() {
+                  find . -type d -exec sh -c 'cd "$0" && for d do [ ! -d "$d" ] || echo "$d"; done' "$1" {} +
+                  find . ! -type d -exec sh -c '
+                      cd "$0" && owner=$1 && shift
+                      ls -dln "$@" 2>/dev/null | while read -r mode links user group size rest; do
+                          case $mode in l*) rest=${rest#* -> } ;; *) rest= ;; esac
+                          [ -n "$owner" ] || user= group=
+                          echo "${mode%[.+@]} $user $group $size $rest"
+                      done' "$1" "$owner" {} +
+                  find . -type f -exec sh -c 'cd "$0" && cksum "$@" 2>/dev/null' "$1" {} + || true
+              }
+
+              command -v "$program" >/dev/null || stop "the machine has no $program"
+              mkdir -p "$to/"
+              new=$(mktemp -d "$to/.runcil-archive-XXXXXX")
+              trap 'rm -rf "$new"' EXIT
+              trap 'exit 1' HUP INT TERM
+              mkdir "$new/all" "$new/tree"
+              case $program in
+              tar) tar -x -o -f "$archive" -C "$new/all" ;;
+              unzip)
+                  # Without a password it would ask for one. BusyBox knows none.
+                  case $(unzip --help 2>&1) in *BusyBox*) set -- ;; *) set -- -P "" ;; esac
+                  unzip -q "$@" "$archive" -d "$new/all" >&2
+                  ;;
+              esac
+
+              # The directories whose entries go to the target.
+              set -- "$new/all"
+              while [ "$strip" -gt 0 ]; do
+                  strip=$((strip - 1)) count=$#
+                  for d do
+                      for e in "$d"/* "$d"/.[!.]* "$d"/..?*; do
+                          if [ -d "$e" ] && [ ! -L "$e" ]; then set -- "$@" "$e"; fi
+                      done
+                  done
+                  shift "$count"
+              done
+              wanted=$last last=
+              for d do merge "$d" "$new/tree"; done
+              last=$wanted
+              [ -n "$(ls -A "$new/tree")" ] || stop "$archive has nothing for $to/"
+              [ -z "$last" ] || there "$new/tree/${last#"$to/"}" || stop "$archive has nothing for $last"
+              [ -z "$owner" ] || chown -R -h "$owner" "$new/tree"
+
+              # A file and a directory do not replace each other.
+              cd "$new/tree"
+              find . ! -name . -type d -exec sh -c '
+                  for d do
+                      if [ -e "$0/$d" ] && [ ! -d "$0/$d" ]; then echo "$0/${d#./} is no directory" >&2; exit 1; fi
+                  done' "$to" {} +
+              find . ! -type d -exec sh -c '
+                  for f do
+                      if [ -d "$0/$f" ] && [ ! -L "$0/$f" ]; then echo "$0/${f#./} is a directory" >&2; exit 1; fi
+                  done' "$to" {} +
+
+              if [ -z "$last" ] && [ "$(state "$new/tree")" = "$(state "$to/")" ]; then exit 0; fi
+              merge "$new/tree" "$to"
+              echo changed
+            - "sh"
+            - "/tmp/app-1.2.tar.gz"
+            - "/opt/app"
+            - "tar"
+            - "1"
+            - "/opt/app/bin/app"
+            - ""
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", creates: "/opt/app/bin/app", strip: 1}
+
+  - name: archive.extract does nothing if the path is there
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          creates: "/opt/app/bin/app"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/bin/app"}
+        result: {output: {name: "app", path: "/opt/app/bin/app", kind: "file", size: 10, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 493}}
+    status: success
+    output: false
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", creates: "/opt/app/bin/app"}
+
+  - name: archive.extract without a path changes what differs
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - *unpack
+            - "sh"
+            - "/tmp/app-1.2.tar.gz"
+            - "/opt/app"
+            - "tar"
+            - "0"
+            - ""
+            - ""
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app"}
+
+  - name: archive.extract without a path finds the files of the archive
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - *unpack
+            - "sh"
+            - "/tmp/app-1.2.tar.gz"
+            - "/opt/app"
+            - "tar"
+            - "0"
+            - ""
+            - ""
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app"}
+
+  - name: archive.extract knows a zip by its name
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/APP.ZIP" as done:
+          to: "/opt/app"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - *unpack
+            - "sh"
+            - "/tmp/APP.ZIP"
+            - "/opt/app"
+            - "unzip"
+            - "0"
+            - ""
+            - ""
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/APP.ZIP", to: "/opt/app"}
+
+  - name: archive.extract takes the format that is given
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/download" as done:
+          to: "/"
+          format: "zip"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - *unpack
+            - "sh"
+            - "/tmp/download"
+            - "/"
+            - "unzip"
+            - "0"
+            - ""
+            - ""
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/download", to: "/", format: "zip"}
+
+  - name: archive.extract with an owner and a group
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          owner: "app"
+          group: "web"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - *unpack
+            - "sh"
+            - "/tmp/app-1.2.tar.gz"
+            - "/opt/app"
+            - "tar"
+            - "0"
+            - ""
+            - "app:web"
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", owner: "app", group: "web"}
+
+  - name: archive.extract with a group only
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          group: "web"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - *unpack
+            - "sh"
+            - "/tmp/app-1.2.tar.gz"
+            - "/opt/app"
+            - "tar"
+            - "0"
+            - ""
+            - ":web"
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", group: "web"}
+
+  - name: archive.extract fails as its program does
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd:
+            - sh
+            - -c
+            - *unpack
+            - "sh"
+            - "/tmp/app-1.2.tar.gz"
+            - "/opt/app"
+            - "tar"
+            - "0"
+            - ""
+            - ""
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 1, stdout: "", stderr: "the machine has no tar\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app"}
+
+  - name: archive.extract in a dry run knows that the path is missing
+    dryRun: true
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          creates: "/opt/app/bin/app"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/opt/app/bin/app"}
+        result: {output: null}
+    status: success
+    output: true
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", creates: "/opt/app/bin/app"}
+        state: planned
+        changed: true
+
+  - name: archive.extract in a dry run cannot compare
+    dryRun: true
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+
+      output: done.changed
+    world: []
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app"}
+        state: planned
+        changed: {"$unknown": true}
+
+  - name: archive.extract refuses a relative path
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "app.tar.gz" as done:
+          to: "/opt/app"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "app.tar.gz", to: "/opt/app"}
+
+  - name: archive.extract refuses a target with a slash at its end
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app/"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app/"}
+
+  - name: archive.extract refuses a target with two dots
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/../app"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/../app"}
+
+  - name: archive.extract refuses a path outside of the target
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          creates: "/opt/application"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", creates: "/opt/application"}
+
+  - name: archive.extract refuses a path that leaves the target
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          creates: "/opt/app/../bin"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", creates: "/opt/app/../bin"}
+
+  - name: archive.extract refuses a negative number of directories
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          strip: -1
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", strip: -1}
+
+  - name: archive.extract refuses a name that tells no format
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/download" as done:
+          to: "/opt/app"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/download", to: "/opt/app"}
+
+  - name: archive.extract refuses an unknown format
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          format: "rar"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", format: "rar"}
+
+  - name: archive.extract refuses an owner that is an option
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          owner: "-R"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", owner: "-R"}
+
+  - name: archive.extract refuses an empty group
+    source: |
+      import "std/archive" as archive
+
+      archive.extract "/tmp/app-1.2.tar.gz" as done:
+          to: "/opt/app"
+          group: ""
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: archive.extract
+        args: {path: "/tmp/app-1.2.tar.gz", to: "/opt/app", group: ""}
