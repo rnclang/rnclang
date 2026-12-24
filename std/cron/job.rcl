@@ -33,7 +33,7 @@ fail "cron.job: the name and the marker are one line, and the marker starts with
 
 fail "cron.job: the schedule is neither five fields nor a word such as @daily":
     code: "RCL4005"
-    when: state == "present" and not regex.matches(schedule ?? "", '^(@[a-z_]+|[0-9A-Za-z*/,~-]+([ \t]+[0-9A-Za-z*/,~-]+){4})$')
+    when: state == "present" and not regex.matches(schedule ?? "", '^(@[a-z]+(_[a-z]+)*|[0-9A-Za-z*/,~-]+([ \t]+[0-9A-Za-z*/,~-]+){4})$')
 
 fail "cron.job: the command is not one line":
     code: "RCL4005"
@@ -43,12 +43,23 @@ values:
     # Only root can name a user, so the option is there only for one.
     crontab: ["crontab", "-u", user] if user != null else ["crontab"]
 
-probe concat(crontab, ["-l"]) as current
+probe concat(crontab, ["-l"]) as current:
+    env.LC_ALL: "C"
 
-# 1 is the code for a user without a table.
-fail "cron.job: crontab -l ended with the code $(current.exitCode ?? -1)":
+# The code for a user without a table is 1, and so is the one for a table
+# that cannot be read. The message of cronie, Vixie cron and dcron starts
+# with "no crontab for", and BusyBox names the file that is not there.
+values:
+    message: trim(current.stderr ?? "")
+    none: current.exitCode == 1 and regex.matches(message, '(?i)no crontab for|no such file or directory')
+
+fail "cron.job: crontab cannot read the table (code $(current.exitCode ?? -1)): $message":
     code: "RCL5006"
-    when: (current.exitCode ?? -1) not in [0, 1]
+    when: current.exitCode != 0 and not none
+
+fail "cron.job: the table has bytes that are not UTF-8, and they would be lost":
+    code: "RCL5006"
+    when: contains(current.stdout ?? "", "\uFFFD")
 
 values:
     text: current.stdout ?? "" if current.exitCode == 0 else ""
@@ -65,11 +76,25 @@ fail "cron.job: the table has $(len(found)) jobs with the comment line $title":
 
 values:
     at: found[0] if len(found) == 1 else len(old)
+    below: join(take(drop(old, at + 1), 1), "")
+
+# Another line there belongs to somebody else. An entry that a person has
+# commented out is still the entry.
+fail "cron.job: the line below the comment line $title is no job":
+    code: "RCL5006"
+    when: at + 1 < len(old) and not regex.matches(below, '^#?[ \t]*(@[a-z]+(_[a-z]+)*|[0-9*~][0-9*/,~-]*([ \t]+[0-9*~][0-9*/,~-]*){2}([ \t]+[0-9A-Za-z*/,~-]+){2})[ \t]+[^ \t]')
+
+values:
     lines: [title, entry] if state == "present" else []
     next: concat(take(old, at), lines, drop(old, at + 2))
 
-exec concat(crontab, ["-"]):
+exec concat(crontab, ["-"]) as written:
     when: next != old
     stdin: join([l + "\n" for l in next], "")
     policy:
         changedWhen: true
+
+# crontab of BusyBox ends with the code 0 if it cannot write.
+fail "cron.job: crontab cannot write the table: $(trim(written.stderr ?? ""))":
+    code: "RCL5006"
+    when: regex.matches(written.stderr ?? "", "can't create|write error")

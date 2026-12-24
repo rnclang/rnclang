@@ -294,7 +294,7 @@ cron.job "backup":
 | `state` | `string` | `"present"` | `"present"`: the table has the job. `"absent"`: it has no such job |
 | `marker` | `string` | `"# Runcil: "` | The start of the comment line above the entry |
 
-A job is two lines of the table: the comment line, which is `marker` and then `name`, and the entry, which is `schedule`, a space and `command`. The operation finds the job by the comment line, and the line after it is the entry, whatever it holds. With `marker: "#Ansible: "` it finds the jobs that the module `cron` of Ansible has made.
+A job is two lines of the table: the comment line, which is `marker` and then `name`, and the entry, which is `schedule`, a space and `command`. The operation finds the job by the comment line, and the line after it is the entry, also if a person has put a `#` before it. If the line after it is no job, such as a variable or another comment, the operation fails and writes nothing. With `marker: "#Ansible: "` it finds the jobs that the module `cron` of Ansible has made.
 
 `command` is written as it is. cron ends a command at the first `%` that has no `\` before it, and gives the rest to the command as its input.
 
@@ -302,19 +302,24 @@ The operation fails with `RCL4005` if:
 
 - `state` is neither `"present"` nor `"absent"`.
 - `name` is empty, `name` or `marker` holds a line feed, or `marker` does not start with `#`.
-- With `"present"`, `schedule` is neither a word of `@` and lowercase letters nor five fields with spaces between them, where a field has letters, digits, `*`, `/`, `,`, `~` and `-`; or `command` is empty or holds a line feed. `crontab` tests the values of the fields.
+- With `"present"`, `schedule` is neither a word of `@` and lowercase letters nor five fields with spaces between them, where a field has letters, digits, `*`, `/`, `,`, `~` and `-`; or `command` is empty or holds a line feed. `crontab` tests the values of the fields. The one of BusyBox does not: it takes `0 99 * * *`, and the job never runs.
 
 The calls of `host`, in this order. `crontab` stands for `crontab -u <user>` if `user` is given:
 
-1. `probe` of `crontab -l`. The code 0 gives the table, and 1 says that the user has none. Another code fails the operation with `RCL5006`, and so does a table with two jobs of the name.
-2. If the table with the job, or without it for `"absent"`, differs from the old one: `exec` of `crontab -` with the new table as its input. A new job goes after the last line.
+1. `probe` of `crontab -l`, with the `env` entry `LC_ALL` with the value `C`. The code 0 gives the table. The code 1 with a message that has `no crontab for` or `No such file or directory` says that the user has none. Everything else fails the operation with `RCL5006`: a user who may not use `crontab` and a table that cannot be read end with the code 1 too.
+2. If the table with the job, or without it for `"absent"`, differs from the old one: `exec` of `crontab -` with the new table as its input. A new job goes after the last line. If `crontab` ends with the code 0 and says on the standard error that it `can't create` the table or has a `write error`, as the one of BusyBox does, the operation fails with `RCL5006`.
 
 | The table | Result |
 |---|---|
 | Has the job with the entry; or has no such job, with `"absent"` | `success`, `changed: false`, and one call of `crontab` |
 | Has no such job, or has it with another entry; or has it, with `"absent"` | `success`, `changed: true` |
 | Has two jobs with the name | `RCL5006` |
+| Has the comment line, and a line below it that is no job | `RCL5006` |
+| Has bytes that are not UTF-8 | `RCL5006`: the new table would not have them |
 | `crontab` refuses the new table | `RCL5101`; the old table stays |
+| `crontab` ends with the code 0 and cannot write the table | `RCL5006` |
 | A value is not valid | `RCL4005` |
+
+The operation writes the whole table that it has read. Two of them must not work on the table of one user at the same time, as in a group with `concurrency` above 1: the later one can remove the job of the other.
 
 A dry run reads the table and leaves the second call out ([dry-run.md](dry-run.md), section 2).
