@@ -14,6 +14,7 @@ them; the specification never does.
 | [backends.md](backends.md) | Other target languages (phase 2) |
 | [ansible-coverage.md](ansible-coverage.md) | The fundamental use cases of Ansible in Runcil |
 | [ansible.md](ansible.md) | Migration from Ansible: modules of collections as operations, and `runcil convert` |
+| [ansible-direct.md](ansible-direct.md) | Playbooks and roles without conversion: how the compiler reads them at build time (#411) |
 | [extensions.md](extensions.md) | Packages and extensions beyond the core |
 | [grammar-study.md](grammar-study.md) | Which rules of the grammar can become simpler, with the experiments in [grammar-study/](grammar-study/study.yaml) |
 | [new-construction.md](new-construction.md) | Typed construction with the word `new` (#262), with the experiments in [new-construction/](new-construction/study.yaml). [typed-records.md](typed-records.md) replaced the form |

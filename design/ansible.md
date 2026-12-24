@@ -11,7 +11,7 @@ Runcil does not use Ansible, and it runs no Python: not on the machine of the op
 | 1 | No Python, on no machine. A module of Ansible is never run, also not one of a collection |
 | 2 | The most common scenarios of Ansible are covered by operations of Runcil. Section 2 lists this basic subset. It was chosen by how common a task is, not to be complete |
 | 3 | `runcil convert` turns playbooks and roles of that subset into `.rcl` files. What is outside the subset is reported with its place. It is never run |
-| 4 | There is no playbook runtime: no Jinja2 engine in a program, and no variable precedence of Ansible. A playbook is converted once, and the result is a Runcil scenario that a person owns |
+| 4 | There is no playbook runtime: no Jinja2 engine in a program, and no variable precedence of Ansible. A playbook is converted once, and the result is a Runcil scenario that a person owns. A later way reads playbooks and roles at build time, with the same converter and without files in the project ([ansible-direct.md](ansible-direct.md)) |
 | 5 | What the subset does not cover is a package: Runcil modules around the programs of a machine today, and an LLVM extension later ([extensions.md](extensions.md)) |
 | 6 | The converter comes after the MVP, as three issues with the label `migration`. The operations of section 2 are part of the core plan |
 
