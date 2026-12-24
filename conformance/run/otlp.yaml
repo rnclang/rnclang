@@ -156,6 +156,34 @@ cases:
       logs:
         - {severity: 9, body: "web is not ready", span: message}
 
+  # The hook ends before the span of its step starts.
+  - name: the hook of a step that failed before its first try has the group as parent
+    source: |
+      param size: string = "large"
+
+      group "Install":
+          steps:
+              exec ["install", "$(parse[int](size))"]:
+                  on failure:
+                      message "not installed"
+    options: ["--otlp"]
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "5:29"}
+    collector:
+      root:
+        name: main.rcl
+        error: RCL4006
+        children:
+          - name: Install
+            error: RCL4006
+            children:
+              - name: exec
+                error: RCL4006
+                attributes: {runcil.status: failed, code.line.number: 5}
+              - name: message
+                attributes: {runcil.status: success, code.line.number: 7}
+
   - name: the output of a process is sent with verbose
     source: |
       exec ["make", "install"]

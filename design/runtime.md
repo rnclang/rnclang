@@ -530,7 +530,7 @@ Both sinks are part of every built program. A program has the same options as `r
 - The sink only puts finished spans and records into a queue with a limit. Threads of its own encode and send them, one for each signal, so a slow collector never holds a step.
 - The two encodings are written by hand. The messages of OTLP that a run needs are few, and a library for Protobuf would bring a code generator. A test compares the bytes with a text that `protoc` decoded with the official schemas.
 - The connection is the HTTP client of section 6, from the machine of the program, also if the steps run elsewhere.
-- The variables whose names end with `HEADERS` often hold a token. The program removes them from the environment that its processes get.
+- The three variables with the headers for the collector often hold a token. A program that runs with `--otlp` removes these three, and no other one, from the environment that its processes get.
 
 ## 10. Size
 

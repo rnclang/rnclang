@@ -40,7 +40,7 @@ The protocol is OTLP over HTTP, with a `POST` for each batch of spans and for ea
 
 # 2. Spans
 
-A run is one trace. With a valid `TRACEPARENT` ([W3C Trace Context](https://www.w3.org/TR/trace-context/)) the run belongs to that trace, and its root span is a child of the span that the variable names. `TRACESTATE` goes along. So a run in a pipeline is a part of the trace of the pipeline. Otherwise the id of the trace is the id of the run ([language.md](language.md), section 6.4) without its hyphens, so the trace of a record can be found. A `TRACEPARENT` that is not valid counts as one that is not set.
+A run is one trace. With a valid `TRACEPARENT` ([W3C Trace Context](https://www.w3.org/TR/trace-context/)) the run belongs to that trace, and its root span is a child of the span that the variable names. `TRACESTATE` goes along. So a run in a pipeline is a part of the trace of the pipeline. Otherwise the id of the trace is the id of the run ([language.md](language.md), section 6.4) without its hyphens, so the trace of a record can be found. If that is not a valid id, 32 hexadecimal digits that are not all zero, the program chooses a random one, and the attribute `runcil.run.id` of the root leads from the trace to the record. A `TRACEPARENT` that is not valid counts as one that is not set.
 
 `--otlp` is a decision to send this run. So the program sends it also if `TRACEPARENT` says that the span around it is not sampled.
 
@@ -51,7 +51,7 @@ A run is one trace. With a valid `TRACEPARENT` ([W3C Trace Context](https://www.
 
 - A step is a step of events.md, section 3: an operation, a module invocation, a group, or an iteration of a repeated step. A step that was skipped has no span.
 - A step can end without an event `started`: one that failed before its first try, and one that a dry run does not carry out. Its span starts and ends at its `finished`.
-- The parent of a span is the span of the innermost step around it, from the `path` of its events. A hook has no span: the parent of a step in a hook is the span of the step that the hook belongs to, or if that has ended, the parent of that span.
+- The parent of a span is the span of the innermost step around it, from the `path` of its events. A hook has no span: the parent of a step in a hook is the span of the step that the hook belongs to. If that span has ended, or if that step failed before its first try and has no span yet, the parent is the span of the innermost step around it that has one.
 - In a run over an inventory, the steps of the wrapper have spans like all others. So the steps of each host are below the span of its iteration, which has the name of the host in `runcil.host`.
 - The kind of every span is `INTERNAL`.
 - A step that failed has the status `Error` with the message of its failure. The root has it if the run failed. No other span sets a status.

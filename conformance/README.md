@@ -219,7 +219,7 @@ A span has `name`, and can have `attributes`, `error`, `message`, `events` and `
 - `events` lists all events of the span in their order, each with `name` and `attributes`.
 - `children` lists all spans whose parent it is, in the order of their positions in the source, then of `runcil.index`, and then of their start. A span without the key must have none.
 
-A log record has `severity`, the number, `body`, `span`, the name of its span, and can have `attributes`.
+A log record has `severity`, the number, `body`, `span`, the name of its span, and can have `attributes`. The records with the attribute `log.iostream` are compared after their pieces are joined, as the events `output` are: the records of one stream of one span count as one, at the place of the first, whose `body` holds their texts in their order. If a span has records of both streams, that of `stdout` comes first.
 
 A case with `collector` can leave out `calls`. They are then not compared.
 

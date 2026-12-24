@@ -486,7 +486,7 @@ def collector_errors(collector, options):
     errors = []
     if "--otlp" not in options:
         errors.append("a case with collector has the option --otlp")
-    if not isinstance(collector.get("answer", 200), int):
+    if type(collector.get("answer", 200)) is not int:
         errors.append("collector: answer is an HTTP status")
 
     def mappings(items, what, required, optional):
