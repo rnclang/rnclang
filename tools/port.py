@@ -2930,6 +2930,7 @@ def edit_events(text, read):
 
 INSIDE_FIELD = """\
 - An operation that is a module fails at its invocation ([gdx.md](gdx.md), section 13.16). If the failure happened inside the module, `error` in the `result` of the operation also has `inside`: the position where it happened, as `file:line:column`, such as `std/prelude/file-line.rcl:24:1`. If a step of the module is such an operation too, `inside` is the position in the innermost one. Every other failure has no such field, and neither have the steps around the operation that fail with it. `inside` belongs to the event: a scenario that reads `result.error` does not see it.
+- If an `exec`, `exec.read`, `sh` or `probe` failed there, `error` also has `process`, because the steps inside an operation have no events. It has `machine`, `cmd` with the words of the command, and `exitCode`, `stdout` and `stderr` of the result of the last try, as far as this result has them. No other event has `process`, and neither has the `failure` of a dry run. Values that are not public are redacted in it ([secrets.md](secrets.md), section 7).
 """
 
 
@@ -3974,6 +3975,10 @@ def edit_secrets(text, read):
                    "| The message of an error of `validate` (operations.md, section 4.2) | It quotes "
                    "nothing of the standard error of the command if the new content or a word of the "
                    "command is not public, or if the operation has `sensitive: true` |\n"
+                   "| The process that failed inside an operation, `process` ([events.md](events.md), "
+                   "section 3) | It is redacted like the arguments and the result of the step inside. If "
+                   "that step, or an operation or a module around it, has `sensitive: true`, there is no "
+                   "`process` |\n"
                    "| The key of an iteration ([events.md](events.md), section 3) | It is redacted if "
                    "the collection of `each` is not public. The index is shown |\n")
     text = replace(text, "| The output of the scenario | A sensitive output is given to a program as it is. "

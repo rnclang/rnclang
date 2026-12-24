@@ -230,6 +230,7 @@ An engine never shows the value of an expression that is not public. In events, 
 | The pieces of the output of a process | None are reported for a stream whose result field is sensitive |
 | The message of an error | It never contains the value of an expression that is not public. An evaluation error that would quote such a value quotes nothing |
 | The message of an error of `validate` (operations.md, section 4.2) | It quotes nothing of the standard error of the command if the new content or a word of the command is not public, or if the operation has `sensitive: true` |
+| The process that failed inside an operation, `process` ([events.md](events.md), section 3) | It is redacted like the arguments and the result of the step inside. If that step, or an operation or a module around it, has `sensitive: true`, there is no `process` |
 | The key of an iteration ([events.md](events.md), section 3) | It is redacted if the collection of `each` is not public, or if the operation has `sensitive: true`. The index is shown |
 | The diff of a file in a dry run | None is reported if the new content is not public, or if the operation has `sensitive: true`. Only the fact of a change is reported (operations.md, section 4.5) |
 | An unknown value in a dry run | It is redacted like a known one, if its expression is not public |
