@@ -314,7 +314,7 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 |---|---|---|---|---|
 | `uri` | Prelude | after the MVP | `http.get url as reply`, then `json.decode[Status](reply.body)` | A client inside the program. The request starts from the host, also through `ssh` |
 | `wait_for` on a URL | Prelude | after the MVP | `http.check url, policy.attempts: 30, policy.delay: 2s` | |
-| `wait_for` on a port | Standard package | later | `net.check "tcp://db01:5432"` | Until then: `probe` with a policy |
+| `wait_for` on a port | Prelude | after the MVP | `net.check "db01", port: 5432` with a policy | |
 | `firewalld`, `ufw`, `iptables` | Standard packages | later | `iptables.rules`, then `firewalld.rule`, `ufw.rule` | The real tasks use `iptables`. One package for each tool: their models differ too much for one contract |
 | `mount` | Standard package | later | `mount.point "/data", source: dev, type: "ext4"` | |
 | `sysctl` | Standard package | later | `sysctl.value "vm.swappiness", value: "10"` | |

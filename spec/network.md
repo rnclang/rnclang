@@ -12,7 +12,7 @@ This document defines two parts of the language.
 
 | Part | What it adds | Sections |
 |---|---|---|
-| The network operations | Requests with a typed answer: `http.get`, `http.post`, `http.put`, `http.patch` and `http.delete`. A check of a service: `http.check`. Transfers of a file: `net.download` and `net.upload` | 2 to 9 |
+| The network operations | Requests with a typed answer: `http.get`, `http.post`, `http.put`, `http.patch` and `http.delete`. A check of a service: `http.check`, or `net.check` for a port that speaks no HTTP. Transfers of a file: `net.download` and `net.upload` | 2 to 9 |
 | The type `stream` | A reference to bytes that an operation passes on without holding them | 10 |
 
 ```rcl
@@ -137,7 +137,7 @@ A runtime that provides the network operations has:
 
 ## 4.1. URLs
 
-- Every network operation speaks `http` and `https`. Another scheme is the error `RCL4005`, at the URL.
+- A URL has the scheme `http` or `https`. Another scheme is the error `RCL4005`, at the URL.
 - A URL is a protected sink (section 9.4). It often holds a token, and a URL that was signed is a secret as a whole.
 - A URL can hold a user name and a password. The arguments `user` and `password` are the better place for them: an event shows a public URL as it is, with its login (section 9.4).
 
@@ -227,7 +227,9 @@ http.get "https://api.example.com/v1/status" as status:
 
 ---
 
-# 6. http.check
+# 6. Checks
+
+## 6.1. http.check
 
 `http.check` tests once whether a service answers. It keeps nothing of the answer but the status.
 
@@ -237,6 +239,31 @@ It has the arguments `url`, which is primary, `headers`, `expect`, `user`, `pass
 - The result field `statusCode` is the status. It is an optional field, like those of a request.
 - `changed` is `false`, and the operation has the capability `reconciliation`.
 - A check is one try. To wait for a service, give the operation a policy: `attempts` and `delay`. A server that cannot be reached and a status that is not accepted are both tried again (section 9.2).
+
+## 6.2. net.check
+
+`net.check` tests once whether something accepts a TCP connection at a port. It is for a service that speaks no HTTP, such as a database.
+
+```rcl
+net.check "db01":
+    port: 5432
+
+    policy:
+        attempts: 30
+        delay: 2s
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `host` | `string` | Required, primary | The name or the address, as the machine of the session sees it. It is not empty (`RCL4005`). An IPv6 address has no brackets |
+| `port` | `int` | Required | From 1 to 65535 |
+| `connectTimeout` | `duration` | `30s` | Above `0s`. The time in which the connection must be ready |
+
+- The connection starts on the machine of the session (section 3). It never goes through a proxy.
+- The check succeeds when the connection is open. Nothing is sent or read, and the connection is closed at once. So the check says that the port is open, and not that the service behind it works.
+- A host that is not found, a connection that is refused and one that is not ready in time are `RCL5501`.
+- The operation has no result field of its own. `changed` is `false`, and it has the capability `reconciliation`.
+- A check is one try, as in section 6.1.
 
 ---
 
@@ -313,7 +340,7 @@ The position of each of them is the operation. A failure of the file on the mach
 The policies of execution.md, section 3, work as for every operation. The outcome of a try decides whether it is made again ([execution.md](execution.md), section 3.2).
 
 - A try that failed with the outcome `notStarted` or `completed` is made again while tries are left: a server that cannot be reached, or a status that is not accepted.
-- A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
+- A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check`, `net.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
 - `RCL5306`, `RCL5502` and `RCL5506` are never tried again, whatever their outcome ([execution.md](execution.md), section 3.2). The machine will not allow the connection at the next try either, the certificate of the server stays the same, and the server gives the same content.
 - The default deadline of a network operation is 10 minutes, and 30 minutes for `net.download` and `net.upload`: the key `timeout` of their contracts. The policy `timeout` replaces it. When the deadline passes, the operation is ended and fails with `RCL5003` (execution.md, section 3.5).
 - `connectTimeout` limits the connection for each request, and not the wait for the answer (section 3).
@@ -325,13 +352,13 @@ A dry run ([dry-run.md](dry-run.md)) never changes a server or a file. It perfor
 
 | Operation | In a dry run |
 |---|---|
-| `http.get`, `http.check` | Performed. `changed` is `false` |
+| `http.get`, `http.check`, `net.check` | Performed. `changed` is `false` |
 | `http.post`, `http.put`, `http.patch`, `http.delete` with `readOnly: true` | Performed. The author answers for the assertion, as for `exec` ([operations.md](operations.md), section 3). A body from a stream is read |
 | `http.post`, `http.put`, `http.patch`, `http.delete` without it | Left out. `changed` is null and the result fields are unknown (dry-run.md, section 5.1) |
 | `net.upload` | Left out. `changed` is null |
 | `net.download` | Compares, and fetches nothing |
 
-The capabilities in contracts/net.yaml say the same: `planning: true` for `http.get` and `http.check`, `planning: conditional` for the four requests, `planning: true` with `application: true` for `net.download`, and no `planning` for `net.upload`.
+The capabilities in contracts/net.yaml say the same: `planning: true` for `http.get`, `http.check` and `net.check`, `planning: conditional` for the four requests, `planning: true` with `application: true` for `net.download`, and no `planning` for `net.upload`.
 
 `net.download` in a dry run sends no request and makes no file, also no temporary one. It applies the rules of a run to the target (section 7, rule 1). Then it compares:
 
@@ -481,7 +508,7 @@ Left out, with the reasons:
 
 Open points:
 
-- A check of a port that speaks no HTTP, such as a database. It can come as an operation of a standard package.
+- A wait for a port that closes, or for the end of the connections that it has.
 - A check of freshness for `net.download` without `sha256`, with the headers `ETag` and `If-Modified-Since`, so that an unchanged file is not fetched again.
 - Progress of a long transfer as events.
 

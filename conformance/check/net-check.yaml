@@ -1,0 +1,18 @@
+# The arguments of net.check (network.md, section 6.2).
+cases:
+  - name: net.check with a constant port above the last one
+    source: |
+      net.check "db01":
+          port: 65536
+    error: {code: RCL4005, at: "2:11"}
+  - name: net.check without a port
+    source: |
+      net.check "db01"
+    error: {code: RCL2203, at: "1:1"}
+  - name: net.check has no result of its own
+    source: |
+      net.check "db01" as database:
+          port: 5432
+
+      output: database.statusCode
+    error: {code: RCL2002, at: "4:18"}

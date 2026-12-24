@@ -252,6 +252,7 @@ The script stands for the machine and the server together:
 |---|---|---|
 | `http.get`, `http.post`, `http.put`, `http.patch`, `http.delete` | `url`, `headers`, `body`, `user`, `password`, `ca`, `connectTimeout`, `redirects`, `maxBody` | `statusCode`, `headers` with names in lower case, and `body` |
 | `http.check` | `url`, `headers`, `user`, `password`, `ca`, `connectTimeout`, `redirects` | `statusCode` |
+| `net.check` | `host`, `port`, `connectTimeout` | None |
 | `net.download` | `url`, `to`, `sha256` in lower case, `mode`, `headers`, `user`, `password`, `ca`, `connectTimeout`, `redirects` | `changed` |
 | `net.upload` | `path`, `to`, `method`, `headers`, `user`, `password`, `ca`, `connectTimeout` | `statusCode` |
 

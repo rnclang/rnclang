@@ -57,7 +57,7 @@ For the operations of the prelude this gives:
 | `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
 | `reboot` | Left out. It reads no boot id and opens no session ([operations.md](operations.md), section 5.3) |
 | `fs.stream` | Performed. It reads nothing ([network.md](network.md), section 10.1) |
-| `http.get`, `http.check` | Performed ([network.md](network.md), section 9.3) |
+| `http.get`, `http.check`, `net.check` | Performed ([network.md](network.md), section 9.3) |
 | `http.post`, `http.put`, `http.patch`, `http.delete` | Performed with `readOnly: true`, and left out without it |
 | `net.download` | Compares, and fetches nothing ([network.md](network.md), section 9.3) |
 | `net.upload` | Left out |

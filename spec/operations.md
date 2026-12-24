@@ -138,6 +138,7 @@ No program found is the failure `RCL5102`. A program that was found and cannot b
 - The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` and without a variable that gave a secret ([secrets.md](secrets.md), section 8), and with the entries of `env` added. With `--otlp`, the variables with the headers for the collector are left out too ([otlp.md](otlp.md), section 1). An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`). A machine behind a shell takes fewer names ([sessions.md](sessions.md), section 5.1).
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
 - The standard input of the process is `stdin`, encoded as UTF-8, and then the end of the input. `stdin` can also be `bytes`, given as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
+- The process has no terminal, on no machine. A program that wants to ask a question on `/dev/tty`, such as `ssh` for a passphrase, cannot open it. What it does then is its own matter: most programs fail with a message.
 - A process that ends without reading all of its input is not a failure for that reason.
 
 ## 3.3. Output
