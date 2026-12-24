@@ -1714,7 +1714,7 @@ The operation fails with `GDX4005` if `name`, `group` or an element of `groups` 
 The calls, in this order:
 
 1. The probe `getent` `passwd` *name*, an `exec` call with `readOnly: true` that accepts the exit codes 0 and 2. The user exists if the code is 0. Its entry is the `text` of the call: seven fields separated by `:`, the name, the password, the user ID, the group ID, a comment, the home directory and the shell. An entry of another form is `GDX5006`.
-2. If the user exists, `state` is `"present"`, and `group` or `groups` is given: the probe `getent` `group`, which lists every group, one on each line. A line has four fields separated by `:`: the name, the password, the group ID and the members, separated by `,`.
+2. If the user exists, `state` is `"present"`, and `group` or `groups` is given: the probe `getent` `group`, which lists every group, one on each line. A line has four fields separated by `:`: the name, the password, the group ID and the members, separated by `,`. A line of three fields is a group without members: `getent` of Alpine Linux 3.20 leaves out the last colon.
 3. For `"present"`, if the user does not exist: `useradd`, the options of the table for which the second column holds, and *name*.
 4. For `"present"`, if the user exists and an option differs by the third column: `usermod`, the options that differ, and *name*.
 5. For `"absent"`, if the user exists: `userdel` *name*. It removes neither the home directory nor the other files of the user.

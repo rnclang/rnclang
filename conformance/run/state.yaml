@@ -1186,6 +1186,28 @@ cases:
       - operation: user
         args: {name: "app", uid: 990, group: "990", groups: ["docker", "adm"], shell: "/usr/sbin/nologin", home: "/srv/app"}
 
+  - name: a group without members can have a line of three fields
+    source: |
+      user "app" as account:
+          group: "team"
+          groups: "docker"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "app"]}
+        result: {exitCode: 0, stdout: "app:x:990:1990::/srv/app:/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "group"]}
+        result: {exitCode: 0, stdout: "root:x:0:root\nteam:x:1990\ndocker:x:998:app\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "app", group: "team", groups: ["docker"]}
+
   - name: user that differs is changed
     source: |
       user "app" as account:
