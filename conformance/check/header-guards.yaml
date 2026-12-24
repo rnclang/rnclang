@@ -21,3 +21,21 @@ cases:
       exec "check" as step when enabled
       output: step.text
     error: {code: RCL2303, at: "3:9"}
+  - name: a skipped invocation can lack the output that its contract declares
+    source: |
+      param enabled: bool
+      fs.read "/etc/hostname" as step when enabled
+      message "name: $(step.output)"
+    error: {code: RCL2303, at: "3:18"}
+  - name: a comparison with null needs the output of a skipped invocation
+    source: |
+      param enabled: bool
+      fs.stat "/etc/app" as step when enabled
+      message "new", when: step.output == null
+    error: {code: RCL2303, at: "3:22"}
+  - name: a test finds out whether a skipped invocation has an output
+    source: |
+      param enabled: bool
+      fs.stat "/etc/app" as step when enabled
+      message "new", when: not step.output has value
+    ok: true

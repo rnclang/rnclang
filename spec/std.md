@@ -628,3 +628,68 @@ The table is written last. So a file system that cannot be mounted leaves no lin
 | A value is not valid | `RCL4005` |
 
 A dry run makes the calls of steps 1 and 2 and the `fs.stat` of step 3, leaves the commands out, and compares the directory and the table.
+
+---
+
+# 10. std/archive
+
+The package `std/archive` keeps the files of an archive on the machine. It runs `tar` or `unzip` of the machine and does not install them.
+
+## 10.1. archive.extract
+
+`archive.extract` keeps the files of one archive in a directory.
+
+```rcl
+import "std/archive" as archive
+
+archive.extract "/var/cache/app-1.4.0.tar.gz":
+    to: "/opt/app-1.4.0"
+    creates: "/opt/app-1.4.0/bin/app"
+    strip: 1
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The archive, on the machine of the session |
+| `to` | `string` | Required | The directory for the files. It is made if it does not exist |
+| `creates` | `string?` | The files are compared | A path below `to` that the archive brings. If it exists, there is nothing to do |
+| `strip` | `int` | `0` | The number of leading directories that are left out of the names in the archive. An entry that is not that deep is left out |
+| `format` | `string?` | The name of the archive decides | `"tar"` or `"zip"` |
+| `owner` | `string?` | The user of the process | The owner of the files |
+| `group` | `string?` | The group of the process | The group of the files |
+
+- Without `format`, a name that ends with `.zip` is a zip. A name that ends with `.tar`, `.tgz`, `.tbz`, `.tbz2`, `.txz` or `.tzst`, or with `.tar.` and a word such as `gz`, is a tar. Uppercase letters count as lowercase ones. The program `tar` finds out how the archive is compressed, and the machine needs the program for it, such as `xz`.
+- With `creates` nothing is compared, so another archive with the same path does nothing. A path with the version in it, as in the example, is unpacked once for each version.
+- Without `creates` the archive is unpacked in every run, to compare the files. An entry differs if the type, the mode, the size, the content or the target of a link does. With `owner` or `group` the owner and the group count too. The time of a file does not count. Of a directory only its existence counts, and one that exists keeps its mode and its owner.
+- The owners that the archive names do not count. Its modes do, as far as the program keeps them: `tar` takes the umask away from them unless the user is root.
+- Files that the archive does not have stay. Files that it has are replaced.
+- The files are unpacked into a directory of their own in `to`, whose name starts with `.runcil-archive-`, and moved to their places after that. It is removed at the end, also if something fails. So a program never sees a half of a file, and an archive that is broken changes nothing.
+- `creates` is moved last. An operation that broke off is therefore done again in the next run.
+- A directory of the archive that is a link to a directory in `to` stays a link, and the files go to the directory behind it.
+- What stops an archive from writing outside of its directory, with a name such as `../x`, is the program of the machine. An archive from a source that is not trusted needs a check before this operation.
+- An archive with a password is not supported. The operation fails and asks no question.
+
+The operation fails with `RCL4005` if:
+
+- `path`, `to` or `creates` does not start with `/`, has a `/` at its end or two in a row, or holds a line end. `/` alone is valid for `to`.
+- `to` or `creates` has a part `.` or `..`, or `creates` is not below `to`.
+- `strip` is below 0.
+- `format` is neither `"tar"` nor `"zip"`, or it is not given and the name does not decide.
+- `owner` or `group` is empty, starts with `-`, or holds white space or a colon.
+
+The calls of `host`, in this order:
+
+1. With `creates`: `fs.stat` of `creates`. If it finds something, the operation ends here.
+2. `exec` of `sh -c <script> sh <path> <to> <program> <strip> <creates> <owner>`, with the `env` entry `LC_ALL` with the value `C`. The script is that of the module [std/archive/extract.rcl](../std/archive/extract.rcl). `<program>` is `tar` or `unzip`. `<creates>` is empty if it is not given. `<owner>` is `owner`, then `:` and `group` if a group is given, and empty without both. The script writes the line `changed` to its standard output if it changed something.
+
+| The directory | Result |
+|---|---|
+| Has `creates` | `success`, `changed: false`, and no `exec` |
+| Lacks `creates` | `success`, `changed: true` |
+| Has every entry of the archive as it is there, without `creates` | `success`, `changed: false` |
+| Lacks an entry or has another one, without `creates` | `success`, `changed: true` |
+| Has a file where the archive has a directory, or the reverse | `RCL5101`, and no file of `to` is changed |
+
+The operation also fails with `RCL5101`, and changes no file of `to`, if the machine lacks the program, if the program cannot read the archive, if nothing is left of it after `strip`, and if it does not bring `creates`. The directory `to` can exist after such a failure.
+
+A dry run makes the call of step 1 and leaves the script out. If `creates` is missing, the operation is planned with `changed: true`. Without `creates` a dry run does not know whether something changes ([dry-run.md](dry-run.md), section 2).

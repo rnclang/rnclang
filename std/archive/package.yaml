@@ -1,0 +1,10 @@
+# The standard package std/archive: the files of an archive (std.md, section
+# 10). README.md in std/ defines the keys.
+
+package: std/archive
+language: 1
+description: The files of an archive in a directory.
+
+operations:
+  extract:
+    module: ./extract.rcl

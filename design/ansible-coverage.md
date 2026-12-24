@@ -131,7 +131,7 @@ values:
 | `slurp`, `fetch` | Prelude | MVP | `fs.read path as conf` for text, `fs.bytes path as raw` for bytes; to the controller: `local.file "./copy", content: raw.output` | The file is held in memory, up to the limit of `fs.bytes` |
 | `fetch` of a large file | Prelude | later | `fs.stream path as remote`, then `local.file "./copy", content: remote.output` | Streams are milestone 8 |
 | `get_url` | Prelude | after the MVP | `net.download url, to: "/opt/app.tar.gz", sha256: digest` | Network operations are milestone 8. The client is in the program, so the host needs no `curl` |
-| `unarchive` | Standard package | later | `archive.extract "/opt/app.tar.gz", to: "/opt/app", creates: "/opt/app/bin"` | It runs `tar` or `unzip` on the machine |
+| `unarchive` | Standard package | later | `archive.extract "/opt/app.tar.gz", to: "/opt/app", creates: "/opt/app/bin"` | It runs `tar` or `unzip` on the machine. The archive is there already: `net.download` or `file` brings it. The owners in the archive do not count, and `strip` takes the place of an option of `tar` |
 | `synchronize` | Extension | | A package around `rsync` | |
 | `backup: true` | Prelude | MVP | `backup: "/etc/app.conf.bak"` on `file` | |
 
