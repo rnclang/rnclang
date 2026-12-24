@@ -253,6 +253,20 @@ The shell then reports its process id, and whether it leads a group, before the 
 - The machine waits until the script that sends the signals has started, not until it ends. If the deadline passes before the shell has reported, or the connection is lost, the machine can only close the channel.
 - Rejected: a walk through the tree of processes with `ps`. It misses a process whose parent has ended, and three of the six images above have no `ps`. Also rejected: a shell that stays as the parent of the program, which the job control of bash would need. The channel would then report the exit code of that shell, and a program that a signal ended would look like one that ended with a code.
 
+**A process that outlives its connection.** `sessions.md`, section 5.4, has the rules. The request of `exec` says that the machine keeps the process and for how long. The result then says what is known about a process that the engine lost, and `resume` picks it up through a new connection.
+
+- The program runs below the shell of the call, not in its place. Each output goes through `tee` into a file of the directory of the call, and through `cat` to the channel. The shell waits for the program, writes the exit code into a third file, and prints it with the mark of the call behind both outputs. So an output that ends without this line is not complete, and the exit code never comes from the channel.
+- The runtime takes that line out of the output, also if it arrives in pieces. Then it sends one word on the input of the shell, and the shell removes the directory. Without the word, the shell waits for the time that the request gave and then removes it.
+- The second call says how many bytes of each output the runtime has. It first tries to make the directory itself. `mkdir` succeeds for one of the two calls only, so either the program has started or it never will.
+- "No directory" can also mean that the system started again, because `/tmp` and `/dev/shm` are empty then. So the first call that keeps a process on a connection is preceded by one that reads what is new at each start of the system: the boot id and the start time of the first process on Linux, and `kern.bootsessionuuid` on macOS. If it differs after the loss, or if the machine has none, the outcome is `unknown`. **Rejected**: to take a missing directory as "did not start". `exec ["reboot"]` would run again.
+- A process is known by its id and the time of its start, so an id that the system gave to another process does no harm.
+- A machine need not notice that the connection is gone. `cat` then waits for a reader, the pipes fill, and the program stops at its next output. The second call ends this `cat`, the shell reads the rest of the pipe into nothing, and the program goes on. Its output is in the file.
+- `tee` ignores the signals that end the program, so what the program prints at its end is not lost. A `tee` that fails, as with a full disk, removes a file that stands for "complete". The program does not notice it.
+- The scripts are sent without their comments: a shell reads its input byte by byte.
+- **Measured** on macOS 27 with a local transport: a call of `true` takes 16 to 19 ms, and 30 to 42 ms with keeping. The difference is the cost of the processes around the program. It does not grow with the distance to the machine.
+- **Measured** with bash 3.2, the `sh` of macOS: a subshell whose program cannot start ends without its trap, so the script looks at the interpreter of a script file before it starts it. And a line that the shell could not write into a closed pipe stays in its buffer and lands in the next file, so the shell writes the word `go` from a subshell.
+- Rejected: `nohup` and `setsid` in the place of the shell that waits. Nobody would then write the exit code. Also rejected: `systemd-run`, which needs rights and is not on every machine.
+
 Not part of the MVP: one long-lived helper per session in the place of one `sh` for each call. The real remedy for many round trips is to compile the part of a scenario that concerns one host and run it there. `runcil build` makes that possible; the design is a later step.
 
 ### 4.4. `ssh`
@@ -1470,6 +1484,7 @@ A session of the type `ssh` with `via` has a connection of its own, and it works
 Rejected: to call the jump host lost after every `RCL5304` of a session behind it. The other sessions through the same jump host would lose their connections, and their results of `once: session`, because one machine was restarted.
 
 - Nothing happens at that moment. The calls that run on the session fail with `RCL5304` and the outcome `unknown`. The next operation that needs the session opens it again, by step 3, if its type has the capability `reconnect`. `ssh` and `sudo` have it, and `local` loses no connection, so `sessions.md` has no rule yet for a type without it.
+- An `exec` whose machine keeps the process is the exception (section 4.3). Its try does not end. The operation asks the engine for its session again, waits as step 3 says, and calls `resume` of the new machine. This repeats as often as the connection is lost. The time of these waits counts as time of the operation, unless the process did not start.
 - A lost session is not closed, and no `closed` event reports it.
 
 **Closed.** The engine closes the sessions of a run of a sequence in the reverse order of the rows. `via` names an earlier row or an outer one, so a session is closed before the session that it works through.

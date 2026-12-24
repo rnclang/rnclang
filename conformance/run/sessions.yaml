@@ -271,6 +271,7 @@ cases:
               identity: key
 
       remote.exec ["migrate"] as m:
+          stdin: "x"
           policy:
               allowFail: true
 

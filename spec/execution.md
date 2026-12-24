@@ -125,6 +125,7 @@ These failures are never tried again:
 - An execution gets at most three such tries, so that a connection that breaks each time ends the operation. Then `RCL5304` is a failure as every other one.
 - They do not count toward `attempts` of the policy. `attempts` of the result counts them.
 - A check of `creates` or `removes` that the loss ended is made again by the same rule. It is no try ([operations.md](operations.md), section 3.6).
+- A process that its machine kept ([sessions.md](sessions.md), section 5.4) gets such a try only if it did not start. After every other loss it can still run, so a second one beside it would be wrong, also with `creates` or `removes`. The wait for its machine counts as an opening.
 - The loss of the session of a stream that the operation reads gives no such try ([network.md](network.md), section 10). Neither does an operation that is a module get one: the operations inside it do.
 
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
@@ -168,7 +169,7 @@ A group and a module invocation have a timeout only if they have the policy `tim
 
 The deadline of an execution is the moment when its guard was found true, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
 
-One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move.
+One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move. A process that its machine keeps goes on during the wait, and so does its timeout ([sessions.md](sessions.md), section 5.4). If it turns out that it did not start, the wait is not covered.
 
 When the deadline passes:
 
