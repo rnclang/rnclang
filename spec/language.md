@@ -3100,8 +3100,9 @@ An operation is closed, as a template is (section 22.7). Everything that it depe
 
 - The name of the operation belongs to the value name space, as the alias of an import does (section 28.8). A parameter, a value, an alias or another operation of the file with this name is the error `RCL2006`, at the second declaration, and a declaration with this name in the block of an operation is `RCL2007`. The name where a value is needed is the error `RCL2009`, at the name.
 - An operation can be invoked before its declaration, and an operation that nothing invokes is no error. It is checked like a module, with the profiles that its invocations give it (section 25.13).
-- An operation that invokes itself, also through other operations of the file, is the error `RCL2008`, at the name of the first operation in the source that is part of the cycle.
-- `unpack.Args`, `unpack.Params` and `unpack.Output` are the types of section 6.5 of the operation. Another name after `unpack` is the error `RCL2005` in a type and `RCL2004` in a head.
+- An operation that depends on itself, also through other operations of the file, is the error `RCL2008`, at the name of the first operation in the source that is part of the cycle. An operation depends on those that it invokes and on those whose types it names.
+- `unpack.Args`, `unpack.Params` and `unpack.Output` are the types of section 6.5 of the operation. The scenario and the other operations of the file can name them. Another name after `unpack` is the error `RCL2005` in a type and `RCL2004` in a head.
+- The types, the templates and the tests of a file come before its operations, which use them. The type of an operation of the same file in one of them is the error `RCL2009`, at the name of the type.
 
 Every operation at the top of a file is exported, as types and templates are (section 13.13):
 

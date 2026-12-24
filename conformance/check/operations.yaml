@@ -16,7 +16,7 @@ cases:
   - name: an operation without a primary parameter gets one
     source: |
       operation greet:
-          param name: string
+          param name: string = "Bob"
 
           message name
 
@@ -100,16 +100,19 @@ cases:
     error: {code: RCL2009, at: "5:16"}
   - name: a session of the file
     source: |
+      secret key: string
+
       sessions:
           web: ssh:
               host: "web01"
               user: "deploy"
+              identity: key
 
       operation restart:
           web.exec "systemctl restart app"
 
       restart
-    error: {code: RCL2009, at: "7:5"}
+    error: {code: RCL2009, at: "10:5"}
   - name: a handler of the file
     source: |
       handler reload:
@@ -261,7 +264,7 @@ cases:
       operation directory:
           primary param path: string
 
-          p.directory path, mode: "0750"
+          p.directory path, mode: 0o750
 
       directory "/srv/app"
     ok: true
@@ -278,7 +281,7 @@ cases:
           param name: string
           param loud: bool = false
 
-          show given: args, bound: params
+          message "$(args.name) $(params.loud)"
 
       operation show:
           param given: greet.Args
@@ -291,6 +294,7 @@ cases:
 
       greet:
           forward input
+      show given: input, bound: greet.Params {name: "Ada", loud: true}
     ok: true
   - name: Output of an operation
     source: |
@@ -392,13 +396,17 @@ cases:
     error: {code: RCL2004, at: "3:3"}
   - name: an operation with a session as its target and a session in using
     source: |
+      secret key: string
+
       sessions:
           web: ssh:
               host: "web01"
               user: "deploy"
+              identity: key
           db: ssh:
               host: "db01"
               user: "deploy"
+              identity: key
 
       operation copy:
           session source: ssh
@@ -418,7 +426,7 @@ cases:
           source.exec "true"
 
       copy
-    error: {code: RCL2203, at: "6:1"}
+    error: {code: RCL2206, at: "6:1"}
   - name: an operation that the build target removes
     target: {os: darwin, arch: arm64}
     source: |
@@ -431,4 +439,60 @@ cases:
           exec ["brew", "install", "app"]
 
       install
+    ok: true
+
+  - name: a record type with a type of an operation of the same file
+    source: |
+      type Job:
+          input: greet.Args
+
+      operation greet:
+          primary param name: string
+
+          message name
+
+      greet "Ada"
+    error: {code: RCL2009, at: "2:12"}
+
+  - name: a template with a type of an operation of the same file
+    source: |
+      template line:
+          param input: greet.Args
+
+          text: input.name
+
+      operation greet:
+          primary param name: string
+
+          message name
+
+      greet "Ada"
+    error: {code: RCL2009, at: "2:18"}
+
+  - name: two operations that depend on each other through a type
+    source: |
+      operation first:
+          primary param name: string
+
+          second given: args
+
+      operation second:
+          param given: first.Args
+
+          message given.name
+
+      first "Ada"
+    error: {code: RCL2008, at: "1:11"}
+
+  - name: a parameter of the file with the type of an operation
+    source: |
+      param input: greet.Args = {name: "Ada"}
+
+      operation greet:
+          param name: string
+
+          message name
+
+      greet:
+          forward input
     ok: true
