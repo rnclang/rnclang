@@ -74,24 +74,28 @@ values:
         "apt":
             refresh: concat(["apt-get", "update"], lock)
             install: concat(["apt-get", "install", "--yes"], lock, keep)
+            plan: concat(["apt-get", "install", "--only-upgrade", "--yes"], lock, keep, ["--simulate"])
             upgrade: concat(["apt-get", "install", "--only-upgrade", "--yes"], lock, keep)
             remove: concat(["apt-get", "remove", "--yes"], lock)
         "dnf", "yum":
             refresh: [tool, "makecache"]
             install: [tool, "install", "--assumeyes"]
+            plan: [tool, "upgrade", "--assumeno"]
             upgrade: [tool, "upgrade", "--assumeyes"]
             remove: [tool, "remove", "--assumeyes"]
         "zypper":
             refresh: ["zypper", "--non-interactive", "refresh"]
             install: ["zypper", "--non-interactive", "install"]
+            plan: ["zypper", "--xmlout", "--non-interactive", "update", "--dry-run"]
             upgrade: ["zypper", "--non-interactive", "update"]
             remove: ["zypper", "--non-interactive", "remove"]
         else:
             refresh: ["apk", "update"]
             install: ["apk", "add"]
+            plan: ["apk", "upgrade", "--simulate"]
             upgrade: ["apk", "upgrade"]
             remove: ["apk", "del"]
-    # The calls of apt-get get this environment, and no other call gets one.
+    # The calls of apt-get that change something get this environment.
     envs: map[map[string]]:
         apt:
             DEBIAN_FRONTEND: "noninteractive"
@@ -101,13 +105,47 @@ exec commands.refresh:
     env: envs[tool]
     policy.changedWhen: false
 
+# What an upgrade would do. The call only reads, so a dry run makes it too.
+# dnf and yum answer their question with no, and then end with 1.
+exec.read concat(commands.plan, toUpgrade) as plan:
+    when: len(toUpgrade) > 0
+    env.LC_ALL: "C"
+    okCodes: [0, 1] if tool in ["dnf", "yum"] else [0]
+
+values:
+    said: plan.stdout ?? ""
+    ended: plan.exitCode ?? 0
+    # The part of the text of dnf and yum with the numbers.
+    summary: regex.find(said, '(?ms)^Transaction Summary:?$(.*)') ?? ["", ""]
+    # Every tool says how many packages it changes. Without a number the plan
+    # is unknown.
+    numbers: match tool
+        "apt": [parse[int](n) if n != "" else 0 for n in drop(regex.find(said, '(?m)^(\d+) upgraded, (\d+) newly installed, (?:(\d+) downgraded, )?(\d+) to remove and \d+ not upgraded') ?? [], 1)]
+        "apk": [parse[int](n) for n in drop(regex.find(said, '(?m)^\( *\d+/(\d+)\) ') ?? ["", "0"], 1)]
+        "zypper": [parse[int](n) for n in drop(regex.find(said, '<install-summary [^>]*packages-to-change="(\d+)"') ?? [], 1)]
+        else: [0 for m in regex.findAll(said, '(?m)^(?:Nothing to do\.|No packages marked for update)$')] if ended == 0 else [parse[int](m[1]) + (parse[int](m[2]) if m[2] != "" else 0) for m in regex.findAll(summary[1], '(?m)^ ?(?:Install|Upgrad|Downgrad|Remov)[^\d\n]+(\d+)(?:[^\d\n]+(\d+))?[^\d\n]*$')]
+    known: len(numbers) > 0
+    newer: len([n for n in numbers when n > 0]) > 0
+
+# dnf and yum end with 1 for an error too, and then print no table.
+fail "package: $tool cannot plan the upgrade: $(trim(plan.stderr ?? ''))":
+    code: "RCL5101"
+    when: ended == 1 and summary[0] == ""
+
 exec concat(commands.install, allow, specs):
     when: len(toInstall) > 0
     env: envs[tool]
     policy.changedWhen: true
 
 exec concat(commands.upgrade, toUpgrade):
-    when: len(toUpgrade) > 0
+    when: known and newer
+    env: envs[tool]
+    policy.changedWhen: true
+
+# Without a plan nobody can say whether the upgrade changes something, so
+# its changed is null.
+exec concat(commands.upgrade, toUpgrade):
+    when: len(toUpgrade) > 0 and not known
     env: envs[tool]
 
 exec concat(commands.remove, toRemove):

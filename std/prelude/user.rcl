@@ -56,9 +56,11 @@ exec.read ["getent", "group"] as table:
     when: exists and state == "present" and (group != null or groups != null)
 
 values:
-    rows: [split(r, ":") for r in lines(table.text ?? "") when len(split(r, ":")) == 4]
+    # getent of Alpine Linux 3.20 leaves out the last colon of a group without
+    # members, so such a line has three fields.
+    rows: [split(r, ":") for r in lines(table.text ?? "") when len(split(r, ":")) in [3, 4]]
     gids: [r[2] for r in rows when r[0] == (group ?? "") or r[2] == (group ?? "")]
-    current: [r[0] for r in rows when name in split(r[3], ",")]
+    current: [r[0] for r in rows when name in split(at(r, 3) ?? "", ",")]
     wanted: groups ?? []
     added: [g for g in wanted when g not in current]
     groupsDiffer: groups != null and (len(added) > 0 or (not append and len([g for g in current when g not in wanted]) > 0))
