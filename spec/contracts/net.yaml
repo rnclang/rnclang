@@ -395,6 +395,33 @@ commands:
       planning: true
       reconciliation: true
 
+  # Whether something accepts a TCP connection (network.md, section 6.2).
+  net.check:
+    receiver: host
+    primary: host
+    changed: false
+
+    arguments:
+      host:
+        type: string
+        required: true
+
+      port:
+        type: int
+        required: true
+        minimum: 1
+        maximum: 65535
+
+      connectTimeout:
+        type: duration
+        default: {$duration: 30s}
+        minimum: {$duration: 1ns}
+
+    capabilities:
+      cancellation: true
+      planning: true
+      reconciliation: true
+
   # A file of the machine with the content of a URL (network.md, section 7).
   net.download:
     receiver: host

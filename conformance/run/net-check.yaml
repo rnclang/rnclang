@@ -1,0 +1,108 @@
+# A check of a port that speaks no HTTP (network.md, section 6.2).
+cases:
+  - name: net.check waits for a port with attempts and delay
+    source: |
+      net.check "db01" as database:
+          port: 5432
+
+          policy:
+              attempts: 30
+              delay: 2s
+
+      output:
+          attempts: database.attempts
+          changed: database.changed
+    world:
+      - machine: local
+        operation: net.check
+        args: {host: "db01", port: 5432, connectTimeout: {"$duration": "30s"}}
+        failure: {code: RCL5501}
+      - machine: local
+        operation: net.check
+        args: {host: "db01", port: 5432}
+        result: {}
+    status: success
+    output: {attempts: 2, changed: false}
+    calls:
+      - machine: local
+        operation: net.check
+        args: {host: "db01", port: 5432}
+      - wait: {"$duration": "2s"}
+      - machine: local
+        operation: net.check
+        args: {host: "db01", port: 5432}
+  - name: net.check fails when nothing accepts the connection
+    source: |
+      net.check "::1":
+          port: 5432
+          connectTimeout: 5s
+    world:
+      - machine: local
+        operation: net.check
+        args: {host: "::1", port: 5432, connectTimeout: {"$duration": "5s"}}
+        failure: {code: RCL5501}
+    status: failed
+    error: {code: RCL5501, at: "1:1"}
+    calls:
+      - machine: local
+        operation: net.check
+        args: {host: "::1", port: 5432}
+  - name: net.check with an empty host
+    source: |
+      param server: string = ""
+
+      net.check server:
+          port: 5432
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:11"}
+    calls:
+      - machine: local
+        operation: net.check
+        args: {host: "", port: 5432}
+  - name: net.check on the machine of a session that refuses the connection
+    source: |
+      secret key: string
+
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              identity: key
+
+      web.net.check "db01":
+          port: 5432
+
+          policy:
+              attempts: 3
+    secrets: {key: "PRIVATE KEY"}
+    machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
+    world:
+      - machine: web01
+        operation: net.check
+        args: {host: "db01", port: 5432}
+        failure: {code: RCL5306}
+    status: failed
+    error: {code: RCL5306, at: "9:1"}
+    calls:
+      - open: web01
+      - machine: web01
+        operation: net.check
+        args: {host: "db01", port: 5432}
+      - close: web01
+  - name: a dry run performs net.check
+    dryRun: true
+    source: |
+      net.check "db01":
+          port: 5432
+    world:
+      - machine: local
+        operation: net.check
+        args: {host: "db01", port: 5432}
+        result: {}
+    status: success
+    calls:
+      - machine: local
+        operation: net.check
+        args: {host: "db01", port: 5432}
+        changed: false

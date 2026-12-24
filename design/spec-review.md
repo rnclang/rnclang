@@ -81,7 +81,7 @@ Each finding has a place, a problem and a decision. "Port" means the move of a t
 | K9 | (not present) | Nothing defines advice. A tool has no codes for it | Advice has codes of its own, `RCL7xxx`, in `diagnostics.yaml`. A tool need not report them |
 | K10 | README "Conformance" | A compilation target passes the run cases when "each case is compiled and the program is run". Nothing says how a compiled program meets the scripted machines of a case | The world protocol: a compiled program of any target language talks to the harness over a pipe ([backends.md](backends.md)) |
 | K11 | README "Compilation targets" | The services of a runtime library are a list of four lines | A new document, `runtime-contract.md`, is the index of everything that a runtime provides ([backends.md](backends.md)). It is written when phase 2 starts |
-| K12 | network.md 12 | A check of a port that speaks no HTTP, and a wait for a machine that restarts, are open | Standard package operations after the MVP: `net.check` and `machine.reboot` |
+| K12 | network.md 12 | A check of a port that speaks no HTTP, and a wait for a machine that restarts, are open | `net.check` is an operation of the network (network.md, section 6.2). `machine.reboot` is one of a standard package after the MVP |
 | K13 | dry-run.md 11 | A diff during a run, without a dry run | After the MVP: the option `--diff` of a tool |
 
 ### 3.3. Room for extension

@@ -15,7 +15,7 @@ contracts:
     sessions: [ssh]
   net:
     operations: [http.get, http.post, http.put, http.patch, http.delete, http.check,
-                 net.download, net.upload]
+                 net.check, net.download, net.upload]
 
 # package, package.upgrade, service, service.restart, service.reload, user and
 # user.group work with the tools of Linux (operations.md, section 9), so a Mac

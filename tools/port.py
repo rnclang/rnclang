@@ -2094,6 +2094,12 @@ def edit_operations(text, read):
                                  "The copy is replaced every time the content changes"), BACKUP_RULES)
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
+    # Behind ssh a process has no terminal, and the rule is the same for
+    # every machine (rnclang/rnclang#463).
+    text = replace(text, "It never reads from the terminal of the engine.\n",
+                   "It never reads from the terminal of the engine.\n"
+                   "- The process has no terminal, on no machine. A program that asks a question on `/dev/tty`, such as "
+                   "`ssh` for a passphrase, cannot open it and fails. It does not wait for an answer.\n")
     # Arguments that do not go together: when they fail, with which result,
     # and whether a call is listed (rnclang/rnclang#285).
     text = replace(text, "In the last row it keeps the value that the operation gave it.\n",
@@ -3631,6 +3637,10 @@ def edit_conformance_readme(text, read):
                    "the marker `utf8` (language.md, section 6.7), and a string is never equal to\n"
                    "bytes.\n")
 
+    # A port that speaks no HTTP (rnclang/rnclang#462).
+    row = "| `http.check` | `url`, `headers`, `user`, `password`, `ca`, `connectTimeout`, `redirects` | `statusCode` |\n"
+    text = replace(text, row, row + "| `net.check` | `host`, `port`, `connectTimeout` | None |\n")
+
     # net.upload speaks http and https only (network.md, section 4.1).
     text = replace(text, "| `statusCode`, missing for a scheme without a status |", "| `statusCode` |")
 
@@ -4147,7 +4157,7 @@ For the operations of the prelude this gives:
 | `file.line`, `file.block` | Read the file and compare with `file`: they write nothing, and their end reports the diff ([operations.md](operations.md), sections 4.9 and 4.10) |
 | `reboot` | Left out. It reads no boot id and opens no session ([operations.md](operations.md), section 5.3) |
 | `fs.stream` | Performed. It reads nothing ([network.md](network.md), section 10.1) |
-| `http.get`, `http.check` | Performed ([network.md](network.md), section 9.3) |
+| `http.get`, `http.check`, `net.check` | Performed ([network.md](network.md), section 9.3) |
 | `http.post`, `http.put`, `http.patch`, `http.delete` | Performed with `readOnly: true`, and left out without it |
 | `net.download` | Compares, and fetches nothing ([network.md](network.md), section 9.3) |
 | `net.upload` | Left out |
@@ -5453,7 +5463,7 @@ This document defines two parts of the language.
 
 | Part | What it adds | Sections |
 |---|---|---|
-| The network operations | Requests with a typed answer: `http.get`, `http.post`, `http.put`, `http.patch` and `http.delete`. A check of a service: `http.check`. Transfers of a file: `net.download` and `net.upload` | 2 to 9 |
+| The network operations | Requests with a typed answer: `http.get`, `http.post`, `http.put`, `http.patch` and `http.delete`. A check of a service: `http.check`, or `net.check` for a port that speaks no HTTP. Transfers of a file: `net.download` and `net.upload` | 2 to 9 |
 | The type `stream` | A reference to bytes that an operation passes on without holding them | 10 |
 
 ```gdx
@@ -5578,7 +5588,7 @@ A runtime that provides the network operations has:
 
 ## 4.1. URLs
 
-- Every network operation speaks `http` and `https`. Another scheme is the error `GDX4005`, at the URL.
+- A URL has the scheme `http` or `https`. Another scheme is the error `GDX4005`, at the URL.
 - A URL is a protected sink (section 9.4). It often holds a token, and a URL that was signed is a secret as a whole.
 - A URL can hold a user name and a password. The arguments `user` and `password` are the better place for them: an event shows a public URL as it is, with its login (section 9.4).
 
@@ -5596,6 +5606,33 @@ NETWORK_REDIRECTIONS = """\
 - A redirection from `https` to `http` is not followed. The certificate of an `https` server is always verified (section 3.1), and nobody verifies what comes over `http`. An author who wants the `http` address writes it. A redirection from `http` to `https` is followed.
 - A redirection that is not followed is the answer. Its status is judged like every other: it is `GDX5503`, unless `expect` names it, and the message says why the redirection was not followed. `expect` does not stop a redirection. A scenario that wants the redirection itself writes `redirects: 0`.
 - These parts of a request belong to the server of the first URL: the login, the headers `Authorization`, `Cookie` and `Host`, and every header whose value is not public (section 9.4). They are sent only to the scheme, host and port of the first URL. A request to another place goes without them.
+"""
+
+NET_CHECK = """\
+## 6.2. net.check
+
+`net.check` tests once whether something accepts a TCP connection at a port. It is for a service that speaks no HTTP, such as a database.
+
+```gdx
+net.check "db01":
+    port: 5432
+
+    policy:
+        attempts: 30
+        delay: 2s
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `host` | `string` | Required, primary | The name or the address, as the machine of the session sees it. It is not empty (`GDX4005`). An IPv6 address has no brackets |
+| `port` | `int` | Required | From 1 to 65535 |
+| `connectTimeout` | `duration` | `30s` | Above `0s`. The time in which the connection must be ready |
+
+- The connection starts on the machine of the session (section 3). It never goes through a proxy.
+- The check succeeds when the connection is open. Nothing is sent or read, and the connection is closed at once. So the check says that the port is open, and not that the service behind it works.
+- A host that is not found, a connection that is refused and one that is not ready in time are `GDX5501`.
+- The operation has no result field of its own. `changed` is `false`, and it has the capability `reconciliation`.
+- A check is one try, as in section 6.1.
 """
 
 NETWORK_FAILURES = """\
@@ -5620,7 +5657,7 @@ The position of each of them is the operation. A failure of the file on the mach
 The policies of execution.md, section 3, work as for every operation. The outcome of a try decides whether it is made again ([execution.md](execution.md), section 3.2).
 
 - A try that failed with the outcome `notStarted` or `completed` is made again while tries are left: a server that cannot be reached, or a status that is not accepted.
-- A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
+- A try with the outcome `unknown` is made again only if the operation is safe to repeat. `http.get`, `http.put`, `http.delete`, `http.check`, `net.check` and `net.download` have the capability `reconciliation`. `http.post`, `http.patch` and `net.upload` do not. A request with `readOnly: true` is safe to repeat as well.
 - `RCL5306`, `GDX5502` and `GDX5506` are never tried again, whatever their outcome ([execution.md](execution.md), section 3.2). The machine will not allow the connection at the next try either, the certificate of the server stays the same, and the server gives the same content.
 - The default deadline of a network operation is 10 minutes, and 30 minutes for `net.download` and `net.upload`: the key `timeout` of their contracts. The policy `timeout` replaces it. When the deadline passes, the operation is ended and fails with `GDX5003` (execution.md, section 3.5).
 - `connectTimeout` limits the connection for each request, and not the wait for the answer (section 3).
@@ -5650,7 +5687,7 @@ Left out, with the reasons:
 
 Open points:
 
-- A check of a port that speaks no HTTP, such as a database. It can come as an operation of a standard package.
+- A wait for a port that closes, or for the end of the connections that it has.
 - A check of freshness for `net.download` without `sha256`, with the headers `ETag` and `If-Modified-Since`, so that an unchanged file is not fetched again.
 - Progress of a long transfer as events.
 
@@ -5730,6 +5767,10 @@ def edit_network(text, read):
                    "`delay`. A server that cannot be reached and a status that is not accepted are both tried "
                    "again (section 9.2).")
 
+    # 6.2. A port that speaks no HTTP (rnclang/rnclang#462).
+    text = replace(text, "# 6. http.check\n\n", "# 6. Checks\n\n## 6.1. http.check\n\n")
+    text = replace(text, "---\n\n# 7. http.download\n", NET_CHECK + "\n---\n\n# 7. http.download\n")
+
     # 7. net.download has the argument mode of file.
     text = replace(text, "| `permissions` | `int` | As for `writefile` | The permissions of the file |",
                    "| `mode` | `int` | As for `writefile` | The mode of the file |")
@@ -5783,6 +5824,10 @@ def edit_network(text, read):
     # 9.3. A dry run needs no program on the machine; fs.bytes is an
     # operation of operations.md.
     text = replace(text, "| `read` | Performed. `changed` is `false` |\n", "")
+    text = replace(text, "| `http.get`, `http.check` | Performed. `changed` is `false` |",
+                   "| `http.get`, `http.check`, `net.check` | Performed. `changed` is `false` |")
+    text = replace(text, "`planning: true` for `http.get` and `http.check`,",
+                   "`planning: true` for `http.get`, `http.check` and `net.check`,")
     text = replace(text, " It applies the rules of a run to the target (section 7, rule 1), and fails as a run fails "
                    "when a program is missing (section 3). Then it compares:",
                    " It applies the rules of a run to the target (section 7, rule 1). Then it compares:")
@@ -5894,6 +5939,38 @@ NET_COMMANDS = [
 ]
 
 
+# A port that speaks no HTTP (rnclang/rnclang#462).
+NET_CHECK_CONTRACT = """\
+  # Whether something accepts a TCP connection (network.md, section 6.2).
+  net.check:
+    receiver: host
+    primary: host
+    changed: false
+
+    arguments:
+      host:
+        type: string
+        required: true
+
+      port:
+        type: int
+        required: true
+        minimum: 1
+        maximum: 65535
+
+      connectTimeout:
+        type: duration
+        default: {$duration: 30s}
+        minimum: {$duration: 1ns}
+
+    capabilities:
+      cancellation: true
+      planning: true
+      reconciliation: true
+
+"""
+
+
 def edit_net_contract(text, read):
     """contracts/http.yaml as contracts/net.yaml: the format of contract 1,
     the names of the prelude, changed and timeout, and no capability outside
@@ -5904,6 +5981,8 @@ def edit_net_contract(text, read):
         keys = f"    changed: {changed}\n" + (f"    timeout: {timeout}\n" if timeout else "")
         text = replace(text, f"  {old}:\n    receiver: host\n    primary: {primary}\n",
                        f"  {new}:\n    receiver: host\n    primary: {primary}\n{keys}")
+    before = "  # A file of the machine with the content of a URL (network.md, section 7).\n"
+    text = replace(text, before, NET_CHECK_CONTRACT + before)
     # A password is a string that accepts a sensitive value, as the
     # settings of ssh are (contracts/ssh.yaml).
     text = replace(text, "      password:\n        type: secret[string]\n",

@@ -15,7 +15,7 @@ contracts:
     sessions: [ssh]
   net:
     operations: [http.get, http.post, http.put, http.patch, http.delete, http.check,
-                 net.download, net.upload]
+                 net.check, net.download, net.upload]
 
 prelude: [facts, facts.user, package, package.upgrade, service, service.restart,
           service.reload, user, user.group, file.line, file.block]
