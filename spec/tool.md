@@ -175,7 +175,7 @@ A tool need not have this. Without it, the path follows the rules of [language.m
 - A file that is not valid YAML is `RCL2110` at the line of the error. A YAML file that is not a list of tasks is `RCL2110` at the path of the import.
 - The notes of `convert` are no errors. A linter reports them as `convert` does. `run` and `check` report their number, if there are any.
 - A diagnostic, an event, a frame and the record name the file of Ansible and its line, never a line of the module. The column is 1. `program.files` of the record has the files of Ansible and not the modules.
-- `fmt` and `test` do not read these files.
+- `fmt` does not read these files, and `test` does not select them. A selected file that imports one is checked with it, as with every import.
 
 ## The project
 
