@@ -1453,7 +1453,7 @@ cases:
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif [ -n \"$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)\" ]; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
         result: {exitCode: 0, stdout: "yes\n", stderr: ""}
     status: success
     output:
@@ -1478,6 +1478,10 @@ cases:
         operation: exec
         args: {cmd: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
         result: {exitCode: 0, stdout: "xx 1-1 any aa<3 cc\nee 2:2-1 any \n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--deptest", "aa<3"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "", stderr: ""}
     status: failed
     error: {code: RCL5006, at: "1:1"}
     calls:
@@ -1507,11 +1511,15 @@ cases:
         result: {exitCode: 0, stdout: "xx 1-1 any aa<3 cc\nee 2:2-1 any \n", stderr: ""}
       - machine: local
         operation: exec
+        args: {cmd: ["pacman", "--deptest", "aa<3"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
         args: {cmd: ["pacman", "--sync", "--sysupgrade", "--noconfirm"]}
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif [ -n \"$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)\" ]; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output:
@@ -1523,6 +1531,49 @@ cases:
     calls:
       - operation: package.upgrade
         args: {allowRemove: true, manager: "pacman"}
+
+  - name: pacman keeps a package that is newer than what another one replaces
+    source: |
+      package.upgrade as up:
+          manager: "pacman"
+
+      outputs:
+          changed: up.changed
+          upgraded: up.output.upgraded
+          installed: up.output.installed
+          removed: up.output.removed
+          rebootRequired: up.output.rebootRequired
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--query"], readOnly: true}
+        result: {exitCode: 0, stdout: "aa 4-1\nbb 1-1\nee 2:1-1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--print", "--print-format", "%n %v %a %R"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "xx 1-1 any aa<3 cc\nee 2:2-1 any \n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--deptest", "aa<3"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        result: {exitCode: 127, stdout: "aa<3\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["pacman", "--sync", "--sysupgrade", "--noconfirm"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif [ -n \"$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)\" ]; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output:
+      changed: true
+      upgraded: [{name: "ee", version: "2:2-1", oldVersion: "2:1-1"}]
+      installed: [{name: "xx", version: "1-1"}]
+      removed: []
+      rebootRequired: null
+    calls:
+      - operation: package.upgrade
+        args: {manager: "pacman"}
 
   # The plan does not name a conflict, and pacman does not remove the other
   # package.
@@ -1570,7 +1621,7 @@ cases:
         result: {exitCode: 0, stdout: "", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
+        args: {cmd: ["sh", "-c", "if pacman -Qqo \"/usr/lib/modules/$(uname -r)/vmlinuz\" >/dev/null 2>&1; then echo no; elif [ -n \"$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)\" ]; then echo yes; fi"], env: {"$map": {LC_ALL: "C"}}, readOnly: true}
         result: {exitCode: 0, stdout: "no\n", stderr: ""}
     status: success
     output:

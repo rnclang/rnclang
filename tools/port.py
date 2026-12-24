@@ -1903,10 +1903,11 @@ Calls 3 and 4 are `exec` calls with `readOnly: true`. Call 7 has it if nothing w
 | `dnf`, `yum` | A row of the table below `Installing`, `Upgrading`, `Updating`, `Downgrading` or `Removing`, and a line with `replacing`, which names a package that goes | The lines after `Transaction Summary`. With the exit code 0, the line `Nothing to do.` or `No packages marked for update` stands for 0 |
 | `zypper` | An element `solvable` of the type `package` in `to-install`, `to-upgrade`, `to-downgrade` or `to-remove` | `packages-to-change` of `install-summary` |
 | `apk` | A line such as `(2/9) Upgrading musl (1.2.5-r0 -> 1.2.5-r4)`, also with `Installing`, `Purging`, `Downgrading` or `Replacing` | The number after the `/`; without such a line, 0 |
-| `pacman` | A line with the name, the version, the architecture and the names that the package replaces. The version after the sign in a name such as `aa<3` does not count. An installed package with such a name goes, unless the plan has a line for it too | The number of the lines |
+| `pacman` | A line with the name, the version, the architecture and the names that the package replaces. An installed package with such a name goes, unless the plan has a line for it too. A name can have a condition for the version, as in `aa<3`: see below | The number of the lines |
 
 - The plan is known if it has as many changes as the tool says, and if every package that it upgrades is in the list of the installed packages. Otherwise the plan is unknown: a tool with another version can print something that these rules do not cover.
 - `dnf` and `yum` end their plan with 1, because the question whether they go on gets the answer no. An error has the same code, but no table: the operation then fails with `GDX5101`, and its message has the standard error of the tool.
+- A package can go on naming what it replaced long ago, with a condition such as `aa<3`. If an installed package has the name and no line of its own, the operation asks with an `exec` call of `pacman` `--deptest` and all these conditions, with `readOnly: true`, the `env` entry `LC_ALL` with the value `C` and the exit codes 0 and 127. It prints the conditions that are not met, and their packages stay.
 - `yum` also saves its plan in a file in `/tmp`, for its command `load-transaction`. Nothing uses the file.
 
 **What counts as a removal.** A package is removed if the plan takes it away and brings no package with the same name. So these are removals:
@@ -1937,7 +1938,7 @@ if [ -e /run/reboot-required ]; then echo yes; elif [ -e /usr/share/update-notif
 ```
 
 ```sh
-if pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi
+if pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" >/dev/null 2>&1; then echo no; elif [ -n "$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)" ]; then echo yes; fi
 ```
 
 - Everything else is null, never `false`: a program that is not installed, or an answer that the table does not have. `dnf` without its plugin ends with 1 too, so the exit code alone does not count.

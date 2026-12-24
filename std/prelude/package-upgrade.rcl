@@ -79,7 +79,7 @@ values:
         "dnf": ["dnf", "needs-restarting", "-r"]
         "yum": ["needs-restarting", "-r"]
         # An upgrade of the kernel removes the files of the one that runs.
-        "pacman": ["sh", "-c", 'if pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" >/dev/null 2>&1; then echo no; elif pacman -Qqo /usr/lib/modules/*/vmlinuz >/dev/null 2>&1; then echo yes; fi']
+        "pacman": ["sh", "-c", 'if pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" >/dev/null 2>&1; then echo no; elif [ -n "$(pacman -Qqo /usr/lib/modules/*/vmlinuz 2>/dev/null)" ]; then echo yes; fi']
         else: ["zypper", "--non-interactive", "needs-rebooting"]
     # A line of the list: the name, the version and the architecture. rpm also
     # lists keys, as gpg-pubkey with the architecture (none).
@@ -105,7 +105,23 @@ exec.read commands.plan as plan:
     env.LC_ALL: "C"
     okCodes: [0, 1] if tool in ["dnf", "yum"] else [0]
 
+# pacman: "name version arch replaced...". A name in the last part is replaced
+# only if it meets its condition, as in name<3.
 values:
+    steps: regex.findAll(plan.stdout, '(?m)^(\S+) (\S+) (\S+) ?(.*)$') if tool == "pacman" else []
+    coming: [m[1] for m in steps]
+    conditions: unique([w for w in flatten([regex.split(m[4], '\s+') for m in steps]) when w != ""])
+    installed: [m[1] for m in regex.findAll(before.stdout, package) when m[1] not in coming]
+    doubtful: [w for w in conditions when regex.matches(w, '[<>=]') and regex.replace(w, '[<>=].*$', "") in installed]
+
+# It prints the conditions that no installed package meets.
+exec.read concat(["pacman", "--deptest"], doubtful) as unmet:
+    when: len(doubtful) > 0
+    env.LC_ALL: "C"
+    okCodes: [0, 127]
+
+values:
+    obsolete: [regex.replace(w, '[<>=].*$', "") for w in conditions when w not in lines(unmet.stdout ?? "")]
     owned: [{
         name: m[1]
         version: m[2]
@@ -142,22 +158,18 @@ values:
         version: m[2]
         arch: m[3]
     } for m in regex.findAll(s[2], '<solvable type="package" name="([^"]*)" edition="([^"]*)" arch="([^"]*)"')] for s in regex.findAll(plan.stdout, '(?s)<to-(install|upgrade|downgrade|remove)>(.*?)</to-')])
-    # pacman: "name version arch replaced...", where the last part names what
-    # the package replaces.
-    steps: regex.findAll(plan.stdout, '(?m)^(\S+) (\S+) (\S+) ?(.*)$') if tool == "pacman" else []
     pacman: [{
         kind: "upgrade" if len([p for p in owned when p.name == m[1]]) > 0 else "install"
         name: m[1]
         version: m[2]
         arch: m[3]
     } for m in steps]
-    obsolete: flatten([[regex.replace(w, '[<>=].*$', "") for w in regex.split(m[4], '\s+') when w != ""] for m in steps])
     pacmanOut: [{
         kind: "remove"
         name: p.name
         version: p.version
         arch: ""
-    } for p in owned when p.name in obsolete and p.name not in [q.name for q in pacman]]
+    } for p in owned when p.name in obsolete and p.name not in coming]
     # dnf and yum: a table with a section for each kind, and "replacing" below a
     # package that takes the place of another one. A row that is too long goes
     # on in the next line. After the table comes the number of each kind.
