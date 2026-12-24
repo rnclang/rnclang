@@ -309,6 +309,44 @@ cases:
         args: {cmd: ["status"]}
       - close: web01
 
+  # The check is no try. calls does not list it.
+  - name: a check of creates that loses the connection is made again
+    source: |
+      sessions:
+          web: ssh:
+              host: "web01"
+              user: "deploy"
+              agent: true
+
+      web.exec ["restore"] as restore:
+          creates: "/srv/ready"
+
+      output: restore.attempts
+    machines:
+      web01: {type: "ssh", settings: {host: "web01", user: "deploy"}, open: [{}, {}]}
+    world:
+      - machine: web01
+        operation: fs.stat
+        args: {path: "/srv/ready"}
+        failure: {code: "RCL5304"}
+      - machine: web01
+        operation: fs.stat
+        args: {path: "/srv/ready"}
+        result: {output: null}
+      - machine: web01
+        operation: exec
+        args: {cmd: ["restore"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 1
+    calls:
+      - open: web01
+      - open: web01
+      - machine: web01
+        operation: exec
+        args: {cmd: ["restore"]}
+      - close: web01
+
   - name: the timeout of an operation stands still while it waits for the machine
     source: |
       sessions:

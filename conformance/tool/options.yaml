@@ -412,3 +412,29 @@ cases:
       web.exec ["true"]
     argv: ["--name", "web"]
     status: 2
+  # How long an ssh session waits for its machine (sessions.md, section 6.3)
+  - name: --reconnect-timeout with a duration
+    source: |
+      param name: string
+    argv: ["--name=web", "--reconnect-timeout", "15m"]
+    args: {name: web}
+  - name: --reconnect-timeout with zero
+    source: |
+      param name: string
+    argv: ["--name=web", "--reconnect-timeout=0s"]
+    args: {name: web}
+  - name: --reconnect-timeout without a unit
+    source: |
+      param name: string
+    argv: ["--name=web", "--reconnect-timeout=15"]
+    status: 2
+  - name: --reconnect-timeout with a time before zero
+    source: |
+      param name: string
+    argv: ["--name=web", "--reconnect-timeout=-1m"]
+    status: 2
+  - name: --reconnect-timeout twice
+    source: |
+      param name: string
+    argv: ["--name=web", "--reconnect-timeout=1m", "--reconnect-timeout=2m"]
+    status: 2
