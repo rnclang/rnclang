@@ -1,0 +1,12 @@
+# The standard package std/ini: options and sections of ini files (std.md,
+# section 6). README.md in std/ defines the keys.
+
+package: std/ini
+language: 1
+description: Options and sections of ini files.
+
+operations:
+  option:
+    module: ./option.rcl
+  section:
+    module: ./section.rcl

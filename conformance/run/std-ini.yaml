@@ -1,0 +1,604 @@
+# The standard package std/ini (std.md, section 6). world answers the calls of
+# host that its modules make.
+cases:
+  # 6.1. ini.option
+  - name: ini.option finds the value and leaves the spaces around it
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/php.ini" as done:
+          section: "Session"
+          name: "session.gc_maxlifetime"
+          value: "1440"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/php.ini"}
+        result: {output: "; the settings\n[PHP]\nengine = On\n\n[Session]\nsession.gc_maxlifetime=1440\n; the end\n\n[Date]\nsession.gc_maxlifetime = 9\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/php.ini", content: "; the settings\n[PHP]\nengine = On\n\n[Session]\nsession.gc_maxlifetime=1440\n; the end\n\n[Date]\nsession.gc_maxlifetime = 9\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/php.ini", section: "Session", name: "session.gc_maxlifetime", value: "1440"}
+
+  - name: ini.option writes another value in the place of the old line
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/php.ini" as done:
+          section: "Session"
+          name: "session.gc_maxlifetime"
+          value: "3600"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/php.ini"}
+        result: {output: "; the settings\n[PHP]\nengine = On\n\n[Session]\nsession.gc_maxlifetime=1440\n; the end\n\n[Date]\nsession.gc_maxlifetime = 9\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/php.ini", content: "; the settings\n[PHP]\nengine = On\n\n[Session]\nsession.gc_maxlifetime = 3600\n; the end\n\n[Date]\nsession.gc_maxlifetime = 9\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/php.ini", section: "Session", name: "session.gc_maxlifetime", value: "3600"}
+
+  - name: ini.option adds an option after the last line of the section that is no comment
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/php.ini" as done:
+          section: "Session"
+          name: "session.name"
+          value: "ID"
+          separator: "="
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/php.ini"}
+        result: {output: "; the settings\n[PHP]\nengine = On\n\n[Session]\nsession.gc_maxlifetime=1440\n; the end\n\n[Date]\nsession.gc_maxlifetime = 9\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/php.ini", content: "; the settings\n[PHP]\nengine = On\n\n[Session]\nsession.gc_maxlifetime=1440\nsession.name=ID\n; the end\n\n[Date]\nsession.gc_maxlifetime = 9\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/php.ini", section: "Session", name: "session.name", value: "ID", separator: "="}
+
+  - name: ini.option adds a section after a last line without a line feed
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/php.ini" as done:
+          section: "Assertion"
+          name: "zend.assertions"
+          value: "-1"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/php.ini"}
+        result: {output: "[PHP]\nengine = On"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/php.ini", content: "[PHP]\nengine = On\n[Assertion]\nzend.assertions = -1\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/php.ini", section: "Assertion", name: "zend.assertions", value: "-1"}
+
+  - name: ini.option adds the first option of a section that has only comments
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/php.ini" as done:
+          section: "PHP"
+          name: "engine"
+          value: "On"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/php.ini"}
+        result: {output: "[PHP]\n;engine = Off\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/php.ini", content: "[PHP]\nengine = On\n;engine = Off\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/php.ini", section: "PHP", name: "engine", value: "On"}
+
+  - name: ini.option without a section takes the lines before the first one
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini" as done:
+          name: "level"
+          value: "2"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.ini"}
+        result: {output: "# app\nlevel = 1\n[main]\nlevel = 3\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.ini", content: "# app\nlevel = 2\n[main]\nlevel = 3\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "level", value: "2"}
+
+  - name: ini.option without a value is the name alone
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/my.cnf" as done:
+          section: "mysqld"
+          name: "skip-name-resolve"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/my.cnf"}
+        result: {output: "[mysqld]\nport = 3306\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/my.cnf", content: "[mysqld]\nport = 3306\nskip-name-resolve\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/my.cnf", section: "mysqld", name: "skip-name-resolve"}
+
+  - name: ini.option with an empty value is not the name alone
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/my.cnf" as done:
+          section: "mysqld"
+          name: "log"
+          value: ""
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/my.cnf"}
+        result: {output: "[mysqld]\nlog\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/my.cnf", content: "[mysqld]\nlog = \n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/my.cnf", section: "mysqld", name: "log", value: ""}
+
+  - name: ini.option finds a section and an option with spaces
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini" as done:
+          section: "remote \"a.b\""
+          name: "push url"
+          value: "x=y"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.ini"}
+        result: {output: "[ remote \"a.b\" ] # one\n\tpush url = x=y\n[remote \"aXb\"]\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.ini", content: "[ remote \"a.b\" ] # one\n\tpush url = x=y\n[remote \"aXb\"]\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", section: "remote \"a.b\"", name: "push url", value: "x=y"}
+
+  - name: ini.option removes every line of the option in the section
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/php.ini" as done:
+          section: "Session"
+          name: "session.gc_maxlifetime"
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/php.ini"}
+        result: {output: {name: "php.ini", path: "/etc/php.ini", kind: "file", size: 123, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/php.ini"}
+        result: {output: "[Session]\n session.gc_maxlifetime\n;session.gc_maxlifetime = 1\nsession.gc_maxlifetime = 2\n[Date]\nsession.gc_maxlifetime = 9\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/php.ini", content: "[Session]\n;session.gc_maxlifetime = 1\n[Date]\nsession.gc_maxlifetime = 9\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/php.ini", section: "Session", name: "session.gc_maxlifetime", state: "absent"}
+
+  - name: ini.option with absent needs no file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/php.ini" as done:
+          section: "Session"
+          name: "session.gc_maxlifetime"
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/php.ini"}
+        result: {output: null}
+    status: success
+    output: false
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/php.ini", section: "Session", name: "session.gc_maxlifetime", state: "absent"}
+
+  - name: ini.option with create makes the file with its mode
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini" as done:
+          section: "main"
+          name: "level"
+          value: "2"
+          create: true
+          mode: 0o640
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.ini"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.ini", content: "[main]\nlevel = 2\n", mode: 416}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", section: "main", name: "level", value: "2", create: true, mode: 416}
+
+  - name: ini.option without create needs the file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          name: "level"
+          value: "2"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.ini"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "level", value: "2"}
+
+  - name: ini.option fails for a section that stands twice
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          section: "a"
+          name: "b"
+          value: "2"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.ini"}
+        result: {output: "[a]\n[c]\n[a]\nb = 1\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", section: "a", name: "b", value: "2"}
+
+  - name: ini.option fails for an option that stands twice
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          section: "a"
+          name: "b"
+          value: "2"
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/app.ini"}
+        result: {output: "[a]\nb = 1\nb = 2\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", section: "a", name: "b", value: "2"}
+
+  - name: ini.option refuses a state before it reads the file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          name: "a"
+          state: "gone"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "a", state: "gone"}
+
+  - name: ini.option refuses a name with an equals sign before it reads the file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          name: "a=b"
+          value: "1"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "a=b", value: "1"}
+
+  - name: ini.option refuses a name that starts a comment before it reads the file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          name: "#a"
+          value: "1"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "#a", value: "1"}
+
+  - name: ini.option refuses a value of two lines before it reads the file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          name: "a"
+          value: "1\n2"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "a", value: "1\n2"}
+
+  - name: ini.option refuses a section with a bracket before it reads the file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          section: "a]"
+          name: "a"
+          value: "1"
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", section: "a]", name: "a", value: "1"}
+
+  - name: ini.option refuses a separator without an equals sign before it reads the file
+    source: |
+      import "std/ini" as ini
+
+      ini.option "/etc/app.ini":
+          name: "a"
+          value: "1"
+          separator: ": "
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: ini.option
+        args: {path: "/etc/app.ini", name: "a", value: "1", separator: ": "}
+
+  # 6.2. ini.section
+  - name: ini.section removes the section with its lines
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/yum.repos.d/docker-ce.repo" as done:
+          name: "nightly"
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: {name: "docker-ce.repo", path: "/etc/yum.repos.d/docker-ce.repo", kind: "file", size: 69, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: "[stable]\nenabled=1\n\n[nightly]\nenabled=0\n# the tests\n[test]\nenabled=0\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", content: "[stable]\nenabled=1\n\n[test]\nenabled=0\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", name: "nightly", state: "absent"}
+
+  - name: ini.section with absent changes nothing without the section
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/yum.repos.d/docker-ce.repo" as done:
+          name: "night"
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: {name: "docker-ce.repo", path: "/etc/yum.repos.d/docker-ce.repo", kind: "file", size: 69, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: "[stable]\nenabled=1\n\n[nightly]\nenabled=0\n# the tests\n[test]\nenabled=0\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", content: "[stable]\nenabled=1\n\n[nightly]\nenabled=0\n# the tests\n[test]\nenabled=0\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", name: "night", state: "absent"}
+
+  - name: ini.section with absent needs no file
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/yum.repos.d/docker-ce.repo" as done:
+          name: "nightly"
+          state: "absent"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: null}
+    status: success
+    output: false
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", name: "nightly", state: "absent"}
+
+  - name: ini.section adds the line of a section
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/yum.repos.d/docker-ce.repo" as done:
+          name: "source"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: "[stable]\nenabled=1\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", content: "[stable]\nenabled=1\n[source]\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", name: "source"}
+
+  - name: ini.section finds the section
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/yum.repos.d/docker-ce.repo" as done:
+          name: "stable"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: "[stable]\nenabled=1\n\n[nightly]\nenabled=0\n# the tests\n[test]\nenabled=0\n"}
+      - machine: local
+        operation: file
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", content: "[stable]\nenabled=1\n\n[nightly]\nenabled=0\n# the tests\n[test]\nenabled=0\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", name: "stable"}
+
+  - name: ini.section fails for a section that stands twice
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/yum.repos.d/docker-ce.repo":
+          name: "a"
+          state: "absent"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: {name: "docker-ce.repo", path: "/etc/yum.repos.d/docker-ce.repo", kind: "file", size: 8, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/etc/yum.repos.d/docker-ce.repo"}
+        result: {output: "[a]\n[a]\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", name: "a", state: "absent"}
+
+  - name: ini.section refuses an empty name before it reads the file
+    source: |
+      import "std/ini" as ini
+
+      ini.section "/etc/yum.repos.d/docker-ce.repo":
+          name: ""
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: ini.section
+        args: {path: "/etc/yum.repos.d/docker-ce.repo", name: ""}

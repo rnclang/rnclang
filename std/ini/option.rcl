@@ -1,0 +1,124 @@
+## Keeps one option in an ini file (std.md, section 6.1).
+
+## The path of the file.
+primary param path: string
+
+## The name of the option.
+param name: string
+
+## The value, on one line. Without it, the line is the name alone.
+param value: string? = null
+
+## The section of the option. Without it, the lines before the first section.
+param section: string? = null
+
+## "present": the section has the option. "absent": it has no such option.
+param state: string = "present"
+
+## What stands between the name and the value: "=" with spaces around it.
+param separator: string = " = "
+
+## true: a file that does not exist counts as empty.
+param create: bool = false
+
+# Passed on to file only if the caller gives them.
+param owner: string = ""
+param group: string = ""
+param mode: int = 0
+param command validate: list[string] = []
+
+fail "ini.option: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "ini.option: the name of an option is one line without = and starts with none of [ # ;":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[^\s=\[#;]([^=\r\n]*[^\s=])?$')
+
+fail "ini.option: the name of a section is one line without ]":
+    code: "RCL4005"
+    when: section != null and not regex.matches(section ?? "", '^[^\s\]]([^\]\r\n]*[^\s\]])?$')
+
+fail "ini.option: the value is not one line without spaces around it":
+    code: "RCL4005"
+    when: regex.matches(value ?? "", '^\s|[\r\n]|\s$')
+
+fail "ini.option: the separator is not = with spaces around it":
+    code: "RCL4005"
+    when: not regex.matches(separator, '^[ \t]*=[ \t]*$')
+
+fs.stat path as found:
+    when: create or state == "absent"
+
+values:
+    exists: found.output has value or not (create or state == "absent")
+
+fs.read path as current:
+    when: exists
+
+values:
+    text: current.output ?? ""
+    parts: split(text, "\n")
+    old: take(parts, len(parts) - 1) if parts[len(parts) - 1] == "" else parts
+    title: '^\[[ \t]*' + regex.escape(section ?? "") + '[ \t]*\]'
+    titles: collect
+        each: i, l in old
+        when: section != null and regex.matches(l, title)
+        item: i
+    titleNumbers: join(["$(i + 1)" for i in titles], ", ")
+
+fail "ini.option: $path has the section $(section ?? "") $(len(titles)) times, in the lines $titleNumbers":
+    code: "RCL5006"
+    when: len(titles) > 1
+
+values:
+    # The lines of the section are those from start up to end.
+    known: section == null or len(titles) == 1
+    start: titles[0] + 1 if len(titles) == 1 else 0
+    nexts: collect
+        each: i, l in old
+        when: i >= start and startsWith(l, "[")
+        item: i
+    end: nexts[0] if len(nexts) > 0 else len(old)
+    option: '^[ \t]*' + regex.escape(name) + '[ \t]*(=.*)?$'
+    hits: collect
+        each: i, l in old
+        when: known and i >= start and i < end and regex.matches(l, option)
+        item: i
+    hitNumbers: join(["$(i + 1)" for i in hits], ", ")
+
+fail "ini.option: the section has the option $name $(len(hits)) times, in the lines $hitNumbers of $path":
+    code: "RCL5006"
+    when: state == "present" and len(hits) > 1
+
+values:
+    line: name if value == null else name + separator + value
+    # The value that the option has, or null for a line that is the name alone.
+    now: collect
+        each: i in hits
+        item: trim(regex.replace(old[i], '^[^=]*=', "")) if contains(old[i], "=") else null
+    equal: len(hits) == 1 and now[0] == value
+    used: collect
+        each: i, l in old
+        when: i >= start and i < end and not regex.matches(l, '^[ \t]*([#;].*)?$')
+        item: i + 1
+    # A new option goes after the last line that is no comment.
+    place: used[len(used) - 1] if len(used) > 0 else start
+    kept: collect
+        each: i, l in old
+        when: i not in hits
+        item: l
+    replaced: collect
+        each: i, l in old
+        item: line if i in hits else l
+    added: concat(take(old, place), [line], drop(old, place)) if known else concat(old, ["[$(section ?? "")]", line])
+    next: kept if state == "absent" else (old if equal else (replaced if len(hits) == 1 else added))
+    content: text if next == old else join([l + "\n" for l in next], "")
+
+file path:
+    when: exists or state == "present"
+    content: content
+    owner: args.owner
+    group: args.group
+    mode: args.mode
+    validate: args.validate

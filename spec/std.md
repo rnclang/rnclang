@@ -323,3 +323,109 @@ The calls of `host`, in this order. `crontab` stands for `crontab -u <user>` if 
 The operation writes the whole table that it has read. Two of them must not work on the table of one user at the same time, as in a group with `concurrency` above 1: the later one can remove the job of the other.
 
 A dry run reads the table and leaves the second call out ([dry-run.md](dry-run.md), section 2).
+
+---
+
+# 6. std/ini
+
+The package `std/ini` changes single options and sections of ini files, and leaves the other lines as they are.
+
+These rules hold for both operations:
+
+- A line is a line of `file.line` ([operations.md](operations.md), section 4.9). The new content is the lines, each followed by a line feed. If the lines stay as they were, the content stays as it was, also without a line feed at its end.
+- A section starts with a line whose first character is `[`, and goes on to the next such line or to the end of the file. Its name is the text between the brackets without the white space around it, and what follows the `]` does not matter. Names of sections and options are compared with their case.
+- The two operations take `create`, `owner`, `group`, `mode` and `validate` as `file.line` does.
+- The file must exist (`RCL5201`), unless `create` is true or `state` is `"absent"`. With `"present"`, a file that does not exist counts as empty, and `file` creates it. With `"absent"` there is nothing to do.
+- A section that the file has more than once fails the operation with `RCL5006`, and nothing is written. The message names the numbers of the lines, counted from 1. Some programs take all of such sections together and others the last one, so the operation does not choose one.
+
+The calls of `host`, in this order:
+
+1. With `create: true` or `state: "absent"`: `fs.stat` of the path.
+2. `fs.read` of the path, unless the first call found nothing.
+3. `file` of the path with the new content, and with `owner`, `group`, `mode` and `validate` where they are given. There is no such call if the file does not exist and `state` is `"absent"`.
+
+## 6.1. ini.option
+
+`ini.option` keeps one option of a section.
+
+```rcl
+import "std/ini" as ini
+
+ini.option "/etc/php.ini":
+    section: "Session"
+    name: "session.gc_maxlifetime"
+    value: "3600"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `name` | `string` | Required | The name of the option |
+| `value` | `string?` | The line is the name alone | The value |
+| `section` | `string?` | The lines before the first section | The section of the option |
+| `state` | `string` | `"present"` | `"present"`: the section has the option with this value. `"absent"`: the section has no such option, whatever its value |
+| `separator` | `string` | `" = "` | What stands between the name and the value in a line that the operation writes: `=`, with spaces and tabs around it |
+| `create` | `bool` | `false` | `true`: a file that does not exist counts as empty |
+| `owner`, `group`, `mode`, `validate` | As for `file.line` | Not passed on | Passed on to `file`, as for `file.line` |
+
+A line of the option is the name, with white space or nothing before it, and then the end of the line or a `=`. White space can stand around the `=`. The value is the text after the first `=`, without the white space around it. A line that starts with `#` or `;` is a comment, also if it holds an option.
+
+With `state: "present"` the first rule that fits decides:
+
+1. The section has two lines of the option: `RCL5006`, and nothing is written. The message names their numbers.
+2. The section has one, and its value equals `value`: the lines stay as they are, whatever the white space of this line. A line without `=` has no value, which is not the same as the empty one.
+3. The section has one with another value: the line of the option replaces it.
+4. The section has none: the line goes after the last line of the section that is neither empty nor a comment.
+5. The file has no such section: the line of the section and the line of the option go after the last line.
+
+With `state: "absent"` every line of the option in the section is removed, and the section stays.
+
+The operation fails with `RCL4005` if:
+
+- `state` is neither `"present"` nor `"absent"`.
+- `name` is empty, holds `=` or a line end, starts with `[`, `#` or `;`, or has white space around it.
+- `section` is empty, holds `]` or a line end, or has white space around it.
+- `value` holds a line end, or has white space around it.
+- `separator` is not one `=` with spaces and tabs around it.
+
+| The file | Result |
+|---|---|
+| Has the option with the value; or has no such option, with `"absent"` | `success`, `changed: false`, unless the owner, the group or the mode differ |
+| Has another value, no such option or no such section; or has the option, with `"absent"` | `success`, `changed: true` |
+| Has the section twice; or has the option twice in it, with `"present"` | `RCL5006` |
+| Does not exist, with `"absent"` | `success`, `changed: false` |
+| Does not exist, with `"present"` and `create` | `success`, `changed: true` |
+| Does not exist, with `"present"` and without `create` | `RCL5201` |
+
+The operation knows no values of several lines. If it replaces the first line of one, the others stay.
+
+## 6.2. ini.section
+
+`ini.section` adds an empty section, or removes one with its options.
+
+```rcl
+import "std/ini" as ini
+
+ini.section "/etc/yum.repos.d/docker-ce.repo":
+    name: "docker-ce-nightly"
+    state: "absent"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | The path of the file |
+| `name` | `string` | Required | The name of the section |
+| `state` | `string` | `"present"` | `"present"`: the file has the section. `"absent"`: it has neither the section nor its lines |
+| `create` | `bool` | `false` | `true`: a file that does not exist counts as empty |
+| `owner`, `group`, `mode`, `validate` | As for `file.line` | Not passed on | Passed on to `file`, as for `file.line` |
+
+A new section is one line after the last line of the file. With `"absent"` all lines from the one of the section up to the next section are removed. A comment above the next section is one of them.
+
+The operation fails with `RCL4005` if `state` is neither `"present"` nor `"absent"`, or if `name` is no name of a section by the rule of section 6.1.
+
+| The file | Result |
+|---|---|
+| Has the section; or has none, with `"absent"` | `success`, `changed: false`, unless the owner, the group or the mode differ |
+| Has no such section; or has it, with `"absent"` | `success`, `changed: true` |
+| Has the section twice | `RCL5006` |
+| Does not exist | As for `ini.option` |
