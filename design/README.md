@@ -17,6 +17,7 @@ them; the specification never does.
 | [ansible-direct.md](ansible-direct.md) | Playbooks and roles without conversion: how the compiler reads them at build time (#411) |
 | [jinja2.md](jinja2.md) | The Jinja2 of playbooks and roles: translated at build time, with the measurements of 2112 public templates (#446) |
 | [template-values.md](template-values.md) | Values in text templates: escaping, line feeds, JSON and YAML (#445) |
+| [managed-things.md](managed-things.md) | What an operation manages on a machine: kind and key in the contract and in the events (#477) |
 | [extensions.md](extensions.md) | Packages and extensions beyond the core |
 | [grammar-study.md](grammar-study.md) | Which rules of the grammar can become simpler, with the experiments in [grammar-study/](grammar-study/study.yaml) |
 | [new-construction.md](new-construction.md) | Typed construction with the word `new` (#262), with the experiments in [new-construction/](new-construction/study.yaml). [typed-records.md](typed-records.md) replaced the form |
