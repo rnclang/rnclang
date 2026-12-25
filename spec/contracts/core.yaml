@@ -304,6 +304,7 @@ interfaces:
       file:
         primary: path
         changed: computed
+        manages: {kind: file, key: [path]}
 
         arguments:
           path:
@@ -433,6 +434,7 @@ interfaces:
       directory:
         primary: path
         changed: computed
+        manages: {kind: directory, key: [path]}
 
         arguments:
           path:
@@ -464,6 +466,7 @@ interfaces:
       link:
         primary: path
         changed: computed
+        manages: {kind: file, key: [path]}
 
         arguments:
           path:
@@ -484,6 +487,7 @@ interfaces:
       random.string:
         primary: length
         changed: computed
+        manages: {kind: file, key: [path]}
 
         arguments:
           length:

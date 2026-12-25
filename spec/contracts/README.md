@@ -38,6 +38,7 @@ An operation is a command of the file or of an interface. Its name is the key un
 | `arguments` | The arguments, by name |
 | `result` | The fields of the result that the operation adds to the common fields of operations.md, section 1, in their order |
 | `capabilities` | What the operation can do besides its work. See below |
+| `manages` | The thing on a machine that the operation manages, such as the file of `file`. See below. An operation that manages none it could name, such as `exec`, has no such key |
 | `deprecated` | `true` if a linter advises against the operation ([language.md](../language.md), section 40.7). It changes nothing else |
 | `timeout` | The default deadline of the operation: a duration literal such as `30m`, or `none`. Without the key it is 10 minutes. `none` means that the operation has no default deadline, and only `sleep`, `prompt` and `prompt.secret` have it. The policy `timeout` of a step replaces the default ([execution.md](../execution.md), section 3.5) |
 
@@ -61,6 +62,25 @@ An operation is a command of the file or of an interface. Its name is the key un
 An operation that is a module has no contract file. A parameter of its module gets `literal: command`, `utf8` or `single` from a marker: the word `command`, `utf8` or `single` before its name ([language.md](../language.md), section 6.7).
 
 A value outside `enum`, `minimum`, `maximum` or `minItems` is the error `RCL4005`, at the value ([language.md](../language.md), section 12.9). For a list or a map, `sensitive` holds for every element. The keys of a map are always public.
+
+## The thing that an operation manages
+
+```yaml
+file:
+  manages: {kind: file, key: [path]}
+```
+
+`manages` says which arguments name the thing. The event `started` of the operation holds their values ([events.md](../events.md), section 3), so a reader of the events can list what a scenario manages. The key changes nothing in a run. An operation of a package has it in `package.yaml` ([project.md](../project.md), section 3).
+
+| Key | Meaning |
+|---|---|
+| `kind` | The kind of the thing: `file`, `directory`, `package`, `service`, `user` or `group`, or a kind of a package, which stands behind the name of the package: `std/cron/job` |
+| `key` | The arguments that name the thing among those of its kind on one machine, in their order. Each has the type `string`, `int` or `bool`, or is nullable or a list of one of them. The list is empty for a thing that a machine has once, such as its host name |
+| `part` | `true` if other steps can manage the rest of the thing. A line of a file is a part of the file. Without the key the operation manages the whole thing |
+
+- At most one argument of `key` is a list, such as `names` of `package`. The operation then manages one thing for each element.
+- An argument that is `null` stays in the key: the job of `cron.job` without `user` belongs to the user of the session. But if every argument of `key` is `null`, the operation manages nothing: `random.string` without `path` writes no file.
+- Two kinds are equal if their names are equal. An operation of a package can manage a thing of a kind of the prelude, as `ini.option` manages a part of a `file`.
 
 ## Result fields
 

@@ -8,3 +8,4 @@ description: Repositories of YUM and DNF.
 operations:
   repository:
     module: ./repository.rcl
+    manages: {kind: std/yum/repository, key: [name]}

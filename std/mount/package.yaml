@@ -8,3 +8,4 @@ description: The mounted file systems of a machine and their table.
 operations:
   point:
     module: ./point.rcl
+    manages: {kind: std/mount/point, key: [path]}

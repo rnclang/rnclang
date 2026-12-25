@@ -8,5 +8,6 @@ description: Unit files of systemd.
 operations:
   unit:
     module: ./unit.rcl
+    manages: {kind: std/systemd/unit, key: [name]}
   reload:
     module: ./reload.rcl

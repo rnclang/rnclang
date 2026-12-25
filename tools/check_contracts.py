@@ -110,6 +110,8 @@ def contract_errors(contract, core=()):
         primary = command.get("primary")
         if primary is not None and primary not in arguments:
             errors.append(f"{name}: the primary argument {primary} is not an argument")
+        errors += managed_errors(name, command, {argument: str(body.get("type"))
+                                                 for argument, body in arguments.items()})
         for field, body in command.get("result", {}).items():
             level = body.get("sensitive")
             if isinstance(level, str) and level not in arguments:
@@ -128,6 +130,29 @@ def contract_errors(contract, core=()):
         default = body.get("default")
         if default is not None and name not in sessions.get(default, {}).get("implements", []):
             errors.append(f"interface {name}: the default {default} is no session type that implements it")
+    return errors
+
+
+# The types of the arguments that can name a thing.
+KEY_TYPE = re.compile(r"^(string|int|bool)\??$")
+KEY_LIST = re.compile(r"^list\[(string|int|bool)\]\??$")
+
+
+def managed_errors(name, entry, types):
+    """The errors of the key "manages" of an operation. types holds the types
+    of its arguments, or of the parameters of its module."""
+    errors = []
+    lists = 0
+    for argument in entry.get("manages", {}).get("key", []):
+        kind = types.get(argument)
+        if kind is None:
+            errors.append(f"{name}: the key of manages names {argument}, which is no argument")
+        elif KEY_LIST.match(kind):
+            lists += 1
+        elif not KEY_TYPE.match(kind):
+            errors.append(f"{name}: the argument {argument} of the type {kind} cannot name a thing")
+    if lists > 1:
+        errors.append(f"{name}: the key of manages has more than one list")
     return errors
 
 
@@ -258,6 +283,8 @@ class Prelude:
         for name, entry in self.operations.items():
             if entry.get("once") == "session" and self.has_parameters(entry["module"]):
                 self.errors.append(f"{name}: once: session needs a module without parameters")
+            if "manages" in entry:
+                self.errors += managed_errors(name, entry, self.parameter_types(entry["module"]))
 
     def chart(self, path):
         if path not in self.parsed:
@@ -275,6 +302,17 @@ class Prelude:
     def has_parameters(self, path):
         chart = self.chart(path)
         return chart is not None and bool(tree_nodes(chart, {"Param", "Params"}))
+
+    def parameter_types(self, path):
+        """The type of each parameter of the module at path, as its text."""
+        chart = self.chart(path)
+        types = {}
+        for _, first, last in tree_nodes(chart, {"Param"}) if chart is not None else ():
+            words = [token.text for token in chart.tokens[first:last] if token.kind not in ("NL", "IN", "OUT")]
+            colon = words.index(":")
+            end = words.index("=") if "=" in words else len(words)
+            types[words[colon - 1]] = "".join(words[colon + 1:end])
+        return types
 
     def reached(self, name, stack):
         """The operations that the operation name of the prelude can reach."""

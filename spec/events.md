@@ -59,13 +59,15 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 
 | Event | When | Fields of its own |
 |---|---|---|
-| `started` | A try of an operation starts, or a group or a module invocation starts. Every iteration of a repeated step has events of its own | `args`: the arguments, or the parameters of a module |
+| `started` | A try of an operation starts, or a group or a module invocation starts. Every iteration of a repeated step has events of its own | `args`: the arguments, or the parameters of a module; `manages`, for an operation that manages a thing on a machine. See below |
 | `waiting` | The engine waits before the next try of an operation, or of the opening of a session | `wait`: the time, as a duration literal; `session` if it is a session that failed; `remaining`, a duration literal, if that session lost its connection and `reconnectTimeout` leaves more time: how long the engine still waits for the machine |
 | `output` | A process of the try wrote to its standard output or standard error, and the tool was asked for the output. See below | `stream`: `"stdout"` or `"stderr"`; `text`: a piece of the output |
 | `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |
 
 - The text of `message` is the argument `text` of its event `started`.
 - The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), section 2). If that is not public, or if the step has `sensitive: true`, `key` is `{"$redacted": true}`. It is not left out, so that a reader can tell such an iteration from one over a list.
+- `manages` lists what the operation manages, by the key `manages` of its contract or of its entry in `package.yaml` ([contracts/README.md](contracts/README.md), section "The thing that an operation manages"). An object has `kind`, `key` with the values of the arguments, and `part: true` if other steps can manage the rest of the thing. An argument that is a list gives one object for each element, or a single object if `args` does not show its elements. The values have the form of those in `args`: one that is not public is redacted, and one that a dry run does not know is `{"$unknown": true}`. The machine is that of the field `machine`. The field is absent if the operation manages nothing.
+- An operation that is a module has the things of its own entry. The operations inside it have no events, so what they manage is in no event.
 - A step whose guard is false has only the event `finished`, with the status `skipped`.
 - A step that the build target removes has no event (language.md, section 40.5).
 - A step that the selection of a run leaves out has no event either ([execution.md](execution.md), section 11.4).

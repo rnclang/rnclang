@@ -8,3 +8,4 @@ description: The files of an archive in a directory.
 operations:
   extract:
     module: ./extract.rcl
+    manages: {kind: directory, key: [to], part: true}

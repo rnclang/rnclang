@@ -8,3 +8,4 @@ description: Files from git repositories.
 operations:
   checkout:
     module: ./checkout.rcl
+    manages: {kind: directory, key: [to]}

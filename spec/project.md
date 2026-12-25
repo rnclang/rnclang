@@ -167,6 +167,7 @@ operations:
 |---|---|---|
 | `module` | Yes | The module that is the operation: a path relative to the manifest that starts with `./` |
 | `timeout` | No | The default deadline of an invocation, a duration such as `30m`, never `none`. Without it the default is 10 minutes ([execution.md](execution.md), section 3.5) |
+| `manages` | No | The thing on a machine that the operation manages, with the keys of [contracts/README.md](contracts/README.md), section "The thing that an operation manages". `key` names parameters of the module, and a file with another name in it is not valid. A kind of the package stands behind the name of the package, as in `acme/login/motd` |
 | `once` | No | `session`: the engine performs the operation once for each session, and every later invocation on that session gets its result. Only for a module without parameters ([language.md](language.md), section 13.16) |
 
 A scenario writes `import "acme/login"` and invokes `login.motd "Authorized use only."`. Without `as`, the alias is the last part of the name ([language.md](language.md), section 39.7).

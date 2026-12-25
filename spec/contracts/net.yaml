@@ -428,6 +428,7 @@ commands:
     primary: url
     changed: computed
     timeout: 30m
+    manages: {kind: file, key: [to]}
 
     arguments:
       url:

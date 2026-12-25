@@ -2926,6 +2926,15 @@ def edit_events(text, read):
         "- The key of an iteration has the level of the collection of `each` ([secrets.md](secrets.md), "
         "section 2). If that is not public, or if the step has `sensitive: true`, `key` is "
         "`{\"$redacted\": true}`. It is not left out, so that a reader can tell such an iteration from one over a list.\n"
+        "- `manages` lists what the operation manages, by the key `manages` of its contract or of its entry in "
+        "`package.yaml` ([contracts/README.md](contracts/README.md), section \"The thing that an operation "
+        "manages\"). An object has `kind`, `key` with the values of the arguments, and `part: true` if other steps "
+        "can manage the rest of the thing. An argument that is a list gives one object for each element, or a single "
+        "object if `args` does not show its elements. The values have the form of those in `args`: one that is not public is redacted, and one that a dry run does not know "
+        "is `{\"$unknown\": true}`. The machine is that of the field `machine`. The field is absent if the operation "
+        "manages nothing.\n"
+        "- An operation that is a module has the things of its own entry. The operations inside it have no events, so "
+        "what they manage is in no event.\n"
         "- A step whose guard is false has only the event `finished`, with the status `skipped`.\n"
         "- A step that the build target removes has no event ([language.md](language.md), section 40.5).\n"
         "- A step that the selection of a run leaves out has no event either "
@@ -2968,6 +2977,9 @@ def edit_events(text, read):
                    "| `title` | The title of the step, if it has one. A group always has one |")
     text = replace(text, "- The start of an operation carries its description (gdx.md, section 12.8)",
                    "- The start of an operation carries its title (gdx.md, section 12.8)")
+    text = replace(text, "`args`: the arguments, or the parameters of a module |",
+                   "`args`: the arguments, or the parameters of a module; `manages`, for an operation that "
+                   "manages a thing on a machine. See below |")
     text = replace(
         text,
         "| `finished` |",
@@ -3864,7 +3876,7 @@ def edit_conformance_readme(text, read):
                   "An entry of `events` is an event of the run, as `--events json` writes it "
                   "([events.md](../events.md)), with `event` and the fields that the case compares. Only the "
                   "events of the kinds that `events` names are compared: the run reports exactly "
-                  "these, in this order. A field that an entry does not have is not compared.\n\n"
+                  "these, in this order. A field that an entry does not have is not compared, and one with the value `null` is absent or null in the event.\n\n"
                   "The size of a piece of output is not defined (events.md, section 3), so `output` "
                   "events are compared after their pieces are joined. The pieces of one stream of one "
                   "try count as one event, at the place of the first piece, whose `text` holds their "
@@ -6137,6 +6149,8 @@ def edit_net_contract(text, read):
     for old, new, changed, timeout in NET_COMMANDS:
         primary = "path" if old == "upload" else "url"
         keys = f"    changed: {changed}\n" + (f"    timeout: {timeout}\n" if timeout else "")
+        if new == "net.download":
+            keys += "    manages: {kind: file, key: [to]}\n"
         text = replace(text, f"  {old}:\n    receiver: host\n    primary: {primary}\n",
                        f"  {new}:\n    receiver: host\n    primary: {primary}\n{keys}")
     before = "  # A file of the machine with the content of a URL (network.md, section 7).\n"
