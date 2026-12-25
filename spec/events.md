@@ -102,7 +102,7 @@ The event `end` of a dry run has `left`, an object with three counts ([dry-run.m
 
 | Field | Value |
 |---|---|
-| `planned` | The operations in the state planned, each iteration on its own |
+| `planned` | The operations in the state planned, each iteration on its own. An operation that was left out and then failed at its `output` counts too: its work is left |
 | `changed` | Those of them whose result has `changed: true` |
 | `unknown` | The steps in the state unknown, and the handlers in this state |
 

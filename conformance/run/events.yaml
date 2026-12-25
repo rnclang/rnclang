@@ -294,3 +294,18 @@ cases:
         changed: false
     events:
       - {event: end, status: success, left: {planned: 0, changed: 0, unknown: 0}}
+  - name: dry run with a process that was left out and whose output failed
+    dryRun: true
+    source: |
+      param text: string
+
+      exec ["app", "start"]:
+          policy.allowFail: true
+          output: parse[int](text)
+    args: {text: "x"}
+    status: success
+    calls:
+      - operation: exec
+        args: {cmd: ["app", "start"]}
+    events:
+      - {event: end, status: success, left: {planned: 1, changed: 0, unknown: 0}}
