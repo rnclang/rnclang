@@ -995,12 +995,48 @@ cases:
       values.yml.rclt: |
         $line
         level: $level
-        upper: $(upper(encoded))
+        upper: $(json(upper(name)))
+        flow: [$(join([json(part) for part in [name, "b"]], ", "))]
+        both: $(encoded + " # " + json(level))
         part:
             $(render(inline, name))
     rules:
       unencoded-insertion: {}
     advice: []
+  - name: template files that change or extend an encoded string
+    files:
+      main.rcl: |
+        template added:
+            param name: string
+
+            source: "./added.json.rclt"
+
+        template changed:
+            param name: string
+
+            values:
+                encoded: json(name)
+
+            source: "./changed.yaml.rclt"
+
+        template joined:
+            param names: list[string]
+
+            source: "./joined.yaml.rclt"
+
+        output: render(added, "a") + render(changed, "b") + render(joined, ["c"])
+      added.json.rclt: |
+        $(json("") + name)
+      changed.yaml.rclt: |
+        name: $(upper(encoded))
+      joined.yaml.rclt: |
+        names: [$(join(names, ", "))]
+    rules:
+      unencoded-insertion: {}
+    advice:
+      - {rule: unencoded-insertion, at: "4:13"}
+      - {rule: unencoded-insertion, at: "12:13"}
+      - {rule: unencoded-insertion, at: "17:13"}
   - name: a lint directive before a template
     files:
       main.rcl: |
