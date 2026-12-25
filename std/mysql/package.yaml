@@ -1,0 +1,14 @@
+# The standard package std/mysql: accounts and databases of a MySQL or MariaDB
+# server (std.md, section 12). README.md in std/ defines the keys.
+
+package: std/mysql
+language: 1
+description: Accounts and databases of a MySQL or MariaDB server.
+
+operations:
+  user:
+    module: ./user.rcl
+  password:
+    module: ./password.rcl
+  database:
+    module: ./database.rcl

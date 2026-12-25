@@ -821,3 +821,139 @@ A `state` other than these two is `RCL4005`.
 | Has the database with this owner; or does not have it, with `"absent"` | `success`, `changed: false` |
 | Has no such database, or another role owns it; or has it, with `"absent"` | `success`, `changed: true` |
 | Has it with another encoding or locale | `RCL5006`, `changed: false` |
+
+---
+
+# 12. std/mysql
+
+The package `std/mysql` keeps accounts and databases of a MySQL or MariaDB server. It needs the client program of the server on the machine of the session, `mariadb` or `mysql`, and `sh`, and installs nothing. The server is MySQL 8.0 or later, or MariaDB 10.6 or later.
+
+```rcl
+import "std/mysql" as mysql
+
+secret appPassword: string
+
+group "The database of the application":
+    on: sudo
+
+    steps:
+        mysql.database "app":
+            characterSet: "utf8mb4"
+
+        mysql.user "app":
+            grants:
+                "app.*": ["ALL"]
+
+        mysql.password "app":
+            using:
+                password: appPassword
+```
+
+A package of a distribution usually lets the user `root` of the machine in without a password, as the account `root`. So the usual way is a session of the type `sudo`.
+
+These arguments say how each operation connects. The client reads what is not given from its option files, such as `~/.my.cnf`, and has its own defaults.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `server` | `string?` | The address of the server. `localhost` is its socket on the machine of the session, and `127.0.0.1` is TCP |
+| `port` | `int?` | The port |
+| `login` | `string?` | The account that makes the changes |
+| `optionFile` | `string?` | A path on the machine of the session: one more option file for the client. A password for `login` belongs there |
+
+- The connection goes to the database `mysql`, which holds the accounts. The account of the connection needs the right to read it and to make the changes, as `root` has it.
+- A name goes to the server as it is written, also with uppercase letters, spaces and quotes. A name or a host that is empty or holds a control character is `RCL4005`, with one exception in section 12.1.
+- An account of the server is a name together with the host that it logs in from. `app` from `localhost` and `app` from `%` are two accounts, with their own rights and passwords.
+
+Each operation calls `exec` of `host` once to ask, with `readOnly: true`, and once more if something has to change. The command is `sh -c <script> sh` with the options of the client. The script starts `mariadb`, or `mysql` if the machine has no `mariadb`. The options are `--defaults-extra-file=<optionFile>` as far as it is given, then `--batch`, `--raw`, `--skip-column-names`, `--skip-reconnect`, `--skip-html`, `--skip-xml`, `--skip-table`, `--skip-vertical`, `--skip-auto-vertical-output`, `--skip-force`, `--skip-safe-updates`, `--default-character-set=utf8mb4` and `--database=mysql`, then `--host=<server>`, `--port=<port>` and `--user=<login>` as far as they are given. `stdin` has the statements, which are those of the module. The script of `mysql.password` passes on nothing of the output but the one word of the answer, because a client with `verbose` in an option file repeats the statements. If the machine has no client, if the server refuses the connection, or if it refuses a statement, the failure is that of `exec` ([operations.md](operations.md), section 3.4), and the message of the client is in the event of the failure ([events.md](events.md), section 3).
+
+The statements of one change are no transaction: the server keeps those that ran before one that it refuses. The next run finds what is missing.
+
+A dry run asks and leaves the change out. If an earlier step was left out, such as the installation of the server or the account that gets a password, a question that fails is no failure of the dry run ([dry-run.md](dry-run.md), section 6).
+
+## 12.1. mysql.user
+
+`mysql.user` keeps one account and its rights.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the account |
+| `host` | `string` | `"localhost"` | The host that the account logs in from, as the server writes it: a name, an address, or a pattern such as `%`. Uppercase letters do not matter |
+| `state` | `string` | `"present"` | `"present"` or `"absent"` |
+| `grants` | `map[list[string]]` | `{}` | The rights on each object |
+
+A key of `grants` is one of these objects:
+
+| Key | Object |
+|---|---|
+| `*.*` | The whole server |
+| `database.*` | A database with everything in it. `_` and `%` in its name stand for themselves. The operation writes them with a backslash, as the server wants it |
+| `database.table` | One table. The name of the database ends at the first dot |
+
+- The account has exactly the listed rights on an object with a key. The operation gives what is missing and takes away the rest, so an empty list takes away every right on the object.
+- An object without a key stays as it is. So do rights on columns, on procedures and functions, and roles.
+- A right has the name that `SHOW GRANTS` gives it, in letters of any case. `ALL` and `ALL PRIVILEGES` are one, and so are `REPLICATION CLIENT` and `BINLOG MONITOR`, its name in MariaDB. The server knows more names for a few rights. With another one than that of `SHOW GRANTS`, the operation gives the right in every run.
+- `ALL` is every right on the object except `GRANT OPTION`, which lets the account pass its rights on and which the list names by itself. An account with every single right has `ALL`, and the server says so. A list that names each of them instead of `ALL` makes a change in every run.
+- MySQL keeps a part of its rights on the whole server in another way: those with `_` in their names, such as `BACKUP_ADMIN`. It does not always take one of them away when it is told to. If the account has such a right and something on `*.*` has to go, the operation takes every right on `*.*` away and gives the listed ones again. Rights on databases and tables stay.
+- The operation neither sets nor reads a password. `mysql.password` does. Nobody can log in to a new account before that.
+- With `"absent"` the account is removed with its rights. `grants` does not matter then. The name can be empty here: that is the anonymous account, which lets everybody in from its host. Older servers were installed with it.
+
+A `state` other than these two, a key that is no object, and a right with other characters than letters, `_` and single spaces are `RCL4005`.
+
+| The server | Result |
+|---|---|
+| Has the account with these rights; or does not have it, with `"absent"` | `success`, `changed: false` |
+| Has no such account, or it has other rights on an object with a key; or has it, with `"absent"` | `success`, `changed: true` |
+| Does not know a right, or has no such table | `RCL5101` |
+
+The result field `stdout` of the first call is sensitive: MariaDB shows the hash of a password together with the rights.
+
+## 12.2. mysql.password
+
+`mysql.password` keeps the password of one account. It is an operation of its own because a secret of a module is always bound, and an account can log in without a password.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `name` | `string` | The name of the account. The primary argument |
+| `host` | `string` | The host of the account, as for `mysql.user`. `"localhost"` if it is not given |
+| `password` | Secret, `string` | The password |
+
+- The account has to exist.
+- The server compares the password with what it keeps, and nothing changes if it is the same. It can compare `caching_sha2_password` and `mysql_native_password`.
+- A change keeps the method of the account in MySQL if it is one of these two. MariaDB gets `mysql_native_password`. An account that logs in another way, such as through the socket, logs in with the password after that, and no longer that way.
+- An account that keeps a password with `ed25519`, `parsec` or `sha256_password` is `RCL5006`, and nothing changes. The server cannot compare it, and another method can be weaker. In MariaDB an account can have several methods. If one of them is such a method, a password that `mysql_native_password` does not have already is `RCL5006` too.
+- The password gets neither into the general log, the slow log and the binary log of the server nor into its `performance_schema`. For that, the account of the connection needs the right to set `sql_log_off`, and `SELECT` and `UPDATE` on `performance_schema.threads`. To compare the password it needs `SELECT` on `mysql.user`, and on `mysql.global_priv` of MariaDB. `root` has all of these. Without one of them the server refuses the statement, and nothing changes. A plugin for an audit can show the statement.
+- MariaDB gets the hash of the password and not the password itself. So a plugin that tests how good a password is refuses it, unless `strict_password_validation` is off.
+
+A password that is empty or holds a NUL is `RCL4005`.
+
+| The server | Result |
+|---|---|
+| Keeps this password for the account | `success`, `changed: false` |
+| Keeps another one, or none | `success`, `changed: true` |
+| Keeps one that it cannot compare | `RCL5006`, `changed: false` |
+| Has no such account | `RCL5101` |
+
+## 12.3. mysql.database
+
+`mysql.database` keeps one database.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the database |
+| `state` | `string` | `"present"` | `"present"` or `"absent"` |
+| `characterSet` | `string?` | That of the server for a new one, and another one stays as it is | The character set of new tables, such as `utf8mb4` |
+| `collation` | `string?` | That of the character set if it changes, and it stays otherwise | The collation of new tables, such as `utf8mb4_unicode_ci`, with its full name |
+
+- A table keeps the character set and the collation that it was made with. A change holds for the tables that come later.
+- A database that exists keeps its character set if only `collation` is given. The two have to fit together.
+- `utf8` is `utf8mb3` on one server and `utf8mb4` on another. So it is `RCL4005`, and so is a collation whose name starts with `utf8_`. A server that shows `utf8` means `utf8mb3`.
+- With `"absent"` the database and all of its data are removed. The other arguments do not matter.
+- Rights on a database belong to an account, and `mysql.user` keeps them. They stay when the database is removed.
+
+A `state` other than these two, and a character set or a collation with other characters than ASCII letters, digits and `_`, are `RCL4005`.
+
+| The server | Result |
+|---|---|
+| Has the database with these settings; or does not have it, with `"absent"` | `success`, `changed: false` |
+| Has no such database, or it has another setting; or has it, with `"absent"` | `success`, `changed: true` |
+| Does not know the character set or the collation, or the two do not fit together | `RCL5101` |
