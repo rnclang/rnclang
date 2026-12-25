@@ -752,6 +752,13 @@ def edit_diagnostics(text, read):
         "  name: NoTerminal\n"
         "  title: >-\n"
         "    A prompt found no terminal to ask on, and has no default\n"
+        "  at: the operation\n"
+        "\n"
+        "GDX5010:\n"
+        "  name: RestartNeeded\n"
+        "  title: >-\n"
+        "    The machine of the program has to be restarted before the scenario\n"
+        "    can go on\n"
         "  at: the operation\n",
     )
     text += (
@@ -1485,7 +1492,7 @@ REBOOT = """\
 sudo.reboot
 ```
 
-1. If the target is the machine that runs the engine, `local` or a session that works through it, the operation fails with `GDX5006` before it starts. It opens no session.
+1. If the target is the machine that runs the engine, `local` or a session that works through it, the operation restarts nothing and opens no session. It fails with `GDX5010`, and the run ends in order, so that its caller can restart the machine (below).
 2. It reads the boot id of the target: a value that the system makes new at every start. On Linux it is the content of `/proc/sys/kernel/random/boot_id`. On macOS it is the time of the start of the system, `kern.boottime`.
 3. It starts the reboot. The loss of the connection that follows is expected and is no failure.
 4. Five seconds later, and then every five seconds, it tries to reach the system. If the session of the target is not open, it makes one try to open it, with the sessions that it works through. If the session is open, it reads the boot id.
@@ -1497,6 +1504,36 @@ sudo.reboot
 - The result has only the common fields.
 - `reboot` is not safe to repeat after the outcome `unknown`: its contract has no capability `reconciliation` ([execution.md](execution.md), section 3.2).
 - A dry run leaves it out. It reads no boot id, starts nothing and opens no session.
+
+**The machine of the program.** The engine ends with its machine, so it cannot wait for the restart. The operation asks for it, with the failure `GDX5010` ([execution.md](execution.md), section 8.1). A program then ends with a status of its own ([tool.md](tool.md), section "Exit status"). Its caller is a person, a script or a service. It restarts the machine and runs the scenario again. Nothing is resumed: the second run finds done what the first run did, and goes on from there.
+
+The second run comes to the same step. A guard has to say that the restart has happened, or every run asks for another one:
+
+```gdx
+package.upgrade as upgrade
+
+reboot:
+    when: upgrade.output.rebootRequired == true
+
+exec "app migrate"
+```
+
+A guard that reads what the first run changed, such as `kernel.changed`, is false in the second run too. But it is also false if nobody restarted the machine. `rebootRequired` asks the machine.
+
+"""
+
+# A restart that the scenario asks for (rnclang/rnclang#469).
+RESTART = """\
+## 8.1. A request for a restart
+
+`reboot` on the machine of the program asks its caller for a restart, with the failure `GDX5010` ([operations.md](operations.md), section 5.3). The run ends as after a failure, with the status `failed` and the error `GDX5010`. But nothing went wrong, so some rules differ:
+
+- `GDX5010` is never tolerated and never tried again, as `GDX5004`.
+- No further step or iteration starts, whatever `maxFailures` says. The iterations and the steps of a batch that are running go on to their end.
+- Around the operation, `on failure` does not run. `always` runs.
+- A handler that was notified and did not run is pending (language.md, section 27.7).
+
+Another failure that ends the run comes first, wherever it stands: a failure of another iteration or of another step of the batch, a failure of a hook step, a deadline or a cancellation. The run then has this error, and it asks for no restart.
 
 """
 
@@ -2248,7 +2285,8 @@ def edit_operations(text, read):
     text = replace(text, "(section 9.2) | `completed` |\n",
                    "(section 9.2) | `completed` |\n"
                    "| `GDX5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |\n"
-                   "| `GDX5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |\n")
+                   "| `GDX5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |\n"
+                   "| `GDX5010` | RestartNeeded | `reboot` ran on the machine of the program (section 5.3) | `notStarted` |\n")
     text = replace(text, "| `GDX5001` | ExplicitFailure | `fail` ran |",
                    "| `GDX5001` | ExplicitFailure | `fail` ran without `code` (section 5) |")
     text = replace(text, "| `GDX5204` | FileError | Any other failure of the file system | `completed` |",
@@ -2576,6 +2614,12 @@ def edit_execution(text, read):
     text = replace(text, "repetition, groups, selection, policies, hooks, deadlines and cancellation.",
                    "repetition, groups, selection, policies, hooks, deadlines, cancellation, and the "
                    "steps that a run with `--tags` or `--skip-tags` performs.")
+    # A request for a restart (rnclang/rnclang#469).
+    text = replace(text, "---\n\n# 9. What the checker knows about results\n",
+                   RESTART + "---\n\n# 9. What the checker knows about results\n")
+    text = replace(text, "| `on failure` | After an execution that failed, tolerated or not, when all tries are over |\n",
+                   "| `on failure` | After an execution that failed, tolerated or not, when all tries are over. "
+                   "Not after a request for a restart (section 8.1) |\n")
     return text.rstrip("\n") + "\n" + EXECUTION_TAGS
 
 
@@ -3457,8 +3501,9 @@ time limit is a deadline on it.
 
 When the program has ended, the harness reads three things.
 
-- The exit status: 0 for `success` and 1 for `failed` (tool.md, section
-  "Exit status"). Another status fails the case.
+- The exit status: 0 for `success`, 6 for `failed` with the error `GDX5010`,
+  and 1 for `failed` with another error (tool.md, section "Exit status").
+  Another status fails the case.
 - Standard output: after a run that succeeded, the output of the entry
   scenario in the notation of values.md, section 16, on one line. A program
   that the harness builds writes this notation in the place of the text of

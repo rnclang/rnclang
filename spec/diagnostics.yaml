@@ -633,6 +633,13 @@ RCL5009:
     A prompt found no terminal to ask on, and has no default
   at: the operation
 
+RCL5010:
+  name: RestartNeeded
+  title: >-
+    The machine of the program has to be restarted before the scenario
+    can go on
+  at: the operation
+
 RCL5101:
   name: UnacceptedExitCode
   title: A process ended with an exit code that is not accepted

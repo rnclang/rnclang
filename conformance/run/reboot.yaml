@@ -178,7 +178,7 @@ cases:
       reboot
     world: []
     status: failed
-    error: {code: RCL5006, at: "1:1"}
+    error: {code: RCL5010, at: "1:1"}
     calls:
       - machine: local
         operation: reboot
@@ -188,7 +188,167 @@ cases:
       sudo.reboot
     world: []
     status: failed
-    error: {code: RCL5006, at: "1:1"}
+    error: {code: RCL5010, at: "1:1"}
     calls:
       - operation: reboot
         args: {}
+  # A request for a restart (execution.md, section 8.1).
+  - name: a request for a restart is not tolerated and not tried again
+    source: |
+      reboot:
+          policy:
+              allowFail: true
+              attempts: 3
+
+          on failure:
+              message "failed"
+
+          always:
+              message "always"
+
+      message "after"
+    world: []
+    status: failed
+    error: {code: RCL5010, at: "1:1"}
+    calls:
+      - machine: local
+        operation: reboot
+        args: {}
+      - operation: message
+        args: {text: "always"}
+  - name: a request for a restart ends the groups around it
+    source: |
+      group "Kernel":
+          policy.allowFail: true
+
+          steps:
+              local.reboot
+              message "in the group"
+
+          on failure:
+              message "failed"
+
+          always:
+              message "the group $(result.status)"
+
+      message "after"
+    world: []
+    status: failed
+    error: {code: RCL5010, at: "5:9"}
+    calls:
+      - machine: local
+        operation: reboot
+        args: {}
+      - operation: message
+        args: {text: "the group failed"}
+  - name: no further iteration starts after a request for a restart
+    source: |
+      group "Host":
+          each: name in ["a", "b", "c"]
+          maxFailures: 3
+
+          steps:
+              message name
+
+              reboot:
+                  when: name == "b"
+    world: []
+    status: failed
+    error: {code: RCL5010, at: "8:9"}
+    calls:
+      - operation: message
+        args: {text: "a"}
+      - operation: message
+        args: {text: "b"}
+      - machine: local
+        operation: reboot
+        args: {}
+  - name: a failure of another iteration comes before a request for a restart
+    source: |
+      group "Host":
+          each: name in ["a", "b", "c"]
+          maxFailures: 3
+
+          steps:
+              reboot:
+                  when: name == "b"
+
+              fail "no $name":
+                  when: name == "a"
+    world: []
+    status: failed
+    error: {code: RCL5001, at: "9:9"}
+    calls:
+      - operation: fail
+        args: {text: "no a"}
+      - machine: local
+        operation: reboot
+        args: {}
+  - name: a failure of a hook step comes before a request for a restart
+    source: |
+      reboot:
+          always:
+              fail "no cleanup"
+    world: []
+    status: failed
+    error: {code: RCL5001, at: "3:9"}
+    calls:
+      - machine: local
+        operation: reboot
+        args: {}
+      - operation: fail
+        args: {text: "no cleanup"}
+  - name: a handler is pending after a request for a restart
+    source: |
+      handler reload:
+          message "reload"
+
+      exec "write-config":
+          notify: reload
+          policy.changedWhen: true
+
+      reboot
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5010, at: "8:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - machine: local
+        operation: reboot
+        args: {}
+    events:
+      - {event: handler, name: reload, state: pending, machine: local}
+  - name: a run after the restart goes on
+    source: |
+      param restarted: bool
+
+      reboot:
+          when: not restarted
+
+      message "after"
+    args: {restarted: true}
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "after"}
+  - name: a dry run leaves out a restart of the machine of the program
+    source: |
+      reboot
+      message "after"
+    dryRun: true
+    world: []
+    status: success
+    calls:
+      - operation: reboot
+        args: {}
+        state: planned
+        changed: {$unknown: true}
+      - operation: message
+        args: {text: "after"}
