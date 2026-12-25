@@ -193,7 +193,7 @@ An operation has the earliest of its own deadline and the deadlines of the group
 
 | Hook | Runs |
 |---|---|
-| `on failure` | After an execution that failed, tolerated or not, when all tries are over |
+| `on failure` | After an execution that failed, tolerated or not, when all tries are over. Not after a request for a restart (section 8.1) |
 | `always` | After every execution that was not skipped, after `on failure` |
 
 Neither runs for a skipped execution, nor when the guard could not be evaluated.
@@ -351,6 +351,17 @@ The cleanup has a time limit. It is a setting of the engine, and 30 seconds with
 The same limit holds for hooks that run after the deadline of a group or of a module invocation around them has passed.
 
 A second stop can come during a cleanup: a cancellation while the hooks run after a deadline, or a deadline of a group or of a module invocation around the hooks. It ends the hook step that is running, with `RCL5004` for a cancellation and `RCL5003` for a deadline, and that step ends its hook. A hook that starts after it runs until the earlier of two moments: the end of the cleanup that was running, and the moment of the second stop plus the time limit. A second stop never gives a cleanup more time.
+
+## 8.1. A request for a restart
+
+`reboot` on the machine of the program asks its caller for a restart, with the failure `RCL5010` ([operations.md](operations.md), section 5.3). The run ends as after a failure, with the status `failed` and the error `RCL5010`. But nothing went wrong, so some rules differ:
+
+- `RCL5010` is never tolerated and never tried again, as `RCL5004`.
+- No further step or iteration starts, whatever `maxFailures` says. The iterations and the steps of a batch that are running go on to their end.
+- Around the operation, `on failure` does not run. `always` runs.
+- A handler that was notified and did not run is pending (language.md, section 27.7).
+
+Another failure that ends the run comes first, wherever it stands: a failure of another iteration or of another step of the batch, a failure of a hook step, a deadline or a cancellation. The run then has this error, and it asks for no restart.
 
 ---
 

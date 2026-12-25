@@ -392,8 +392,9 @@ time limit is a deadline on it.
 
 When the program has ended, the harness reads three things.
 
-- The exit status: 0 for `success` and 1 for `failed` (tool.md, section
-  "Exit status"). Another status fails the case.
+- The exit status: 0 for `success`, 6 for `failed` with the error `RCL5010`,
+  and 1 for `failed` with another error (tool.md, section "Exit status").
+  Another status fails the case.
 - Standard output: after a run that succeeded, the output of the entry
   scenario in the notation of values.md, section 16, on one line. A program
   that the harness builds writes this notation in the place of the text of

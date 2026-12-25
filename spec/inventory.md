@@ -393,7 +393,7 @@ At its end, a run through the wrapper lists the selected hosts by outcome, on st
 | unchanged | Ran the entry scenario, which succeeded with `changed: false` |
 | failed | Failed the check with a value that does not fit, or because its system is not that of the profile of the hosts (`RCL5307`, section 5.5), or failed in the entry scenario. That is so with `RCL5004` if the run is canceled while the entry scenario runs on the host, after an operation of it started. A host on which the entry scenario had ended keeps its outcome |
 | not reached | Failed the check because its session could not be opened: `RCL5301`, `RCL5302`, `RCL5303` or `RCL5305` |
-| not started | No operation of the entry scenario started there, because of `--max-failures` or because the run was canceled. The cancellation can come before the check of the host, during it or after it, and also before the first operation of the entry scenario on the host |
+| not started | No operation of the entry scenario started there, because of `--max-failures`, because the entry scenario on another host asked for a restart of the machine of the program (`RCL5010`), or because the run was canceled. The cancellation can come before the check of the host, during it or after it, and also before the first operation of the entry scenario on the host |
 
 A failed or unreached host is listed with the code of its failure. For the hosts that failed, were not reached or did not start, the run prints the value for `--limit` that selects exactly them: their names in the order of section 2.3, separated by commas. A second run with it works on these hosts only. The layout of the list is the choice of the tool.
 
@@ -403,7 +403,7 @@ The record of the run has a line for the outcome of each host ([tool.md](tool.md
 
 A run through the wrapper succeeds only if every selected host succeeded. Its exit status is that of every run ([tool.md](tool.md), section "Exit status").
 
-The error of a run that failed is the error of the first host that failed, in the order of section 2.3, with its own code:
+The error of a run that failed is the error of the first host that failed, in the order of section 2.3, with its own code. A host whose error is `RCL5010` comes after every other host that failed ([execution.md](execution.md), section 8.1):
 
 - A failure in the entry scenario has its position there, as in a run of the entry scenario alone. The invocation by the wrapper is not one of its frames.
 - A failure of the check has its position in the inventory file: a value of `vars` that does not fit, at that value, where the file writes it, in the host or in a group; every other failure of the check, at the name of the host under `hosts`.

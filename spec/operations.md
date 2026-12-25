@@ -797,7 +797,7 @@ A dry run reads a file that exists, and its output is the value. For a path wher
 sudo.reboot
 ```
 
-1. If the target is the machine that runs the engine, `local` or a session that works through it, the operation fails with `RCL5006` before it starts. It opens no session.
+1. If the target is the machine that runs the engine, `local` or a session that works through it, the operation restarts nothing and opens no session. It fails with `RCL5010`, and the run ends in order, so that its caller can restart the machine (below).
 2. It reads the boot id of the target: a value that the system makes new at every start. On Linux it is the content of `/proc/sys/kernel/random/boot_id`. On macOS it is the time of the start of the system, `kern.boottime`.
 3. It starts the reboot. The loss of the connection that follows is expected and is no failure.
 4. Five seconds later, and then every five seconds, it tries to reach the system. If the session of the target is not open, it makes one try to open it, with the sessions that it works through. If the session is open, it reads the boot id.
@@ -809,6 +809,21 @@ sudo.reboot
 - The result has only the common fields.
 - `reboot` is not safe to repeat after the outcome `unknown`: its contract has no capability `reconciliation` ([execution.md](execution.md), section 3.2).
 - A dry run leaves it out. It reads no boot id, starts nothing and opens no session.
+
+**The machine of the program.** The engine ends with its machine, so it cannot wait for the restart. The operation asks for it, with the failure `RCL5010` ([execution.md](execution.md), section 8.1). A program then ends with a status of its own (tool.md, section "Exit status"). Its caller is a person, a script or a service. It restarts the machine and runs the scenario again. Nothing is resumed: the second run finds done what the first run did, and goes on from there.
+
+The second run comes to the same step. A guard has to say that the restart has happened, or every run asks for another one:
+
+```rcl
+package.upgrade as upgrade
+
+reboot:
+    when: upgrade.output.rebootRequired == true
+
+exec "app migrate"
+```
+
+A guard that reads what the first run changed, such as `kernel.changed`, is false in the second run too. But it is also false if nobody restarted the machine. `rebootRequired` asks the machine.
 
 ---
 
@@ -848,6 +863,7 @@ An operation whose own work succeeded still fails if its `output` cannot be eval
 | `RCL5007` | UnsupportedSystem | A state operation has no tool for the operating system of the machine (section 9.2) | `completed` |
 | `RCL5008` | DataTooLarge | `fs.bytes` found more bytes than its limit | `completed` |
 | `RCL5009` | NoTerminal | A prompt has no terminal and no `default` (section 5.1) | `notStarted` |
+| `RCL5010` | RestartNeeded | `reboot` ran on the machine of the program (section 5.3) | `notStarted` |
 | `RCL5101` | UnacceptedExitCode | A process ended with a code that is not in `okCodes` | `completed` |
 | `RCL5102` | ProgramNotFound | No program has the name or the path of `cmd` | `notStarted` |
 | `RCL5103` | StartFailed | The program or its working directory cannot be used | `notStarted` |

@@ -30,7 +30,8 @@
       "description": "The exit status of the program.",
       "enum": [
         0,
-        1
+        1,
+        6
       ]
     },
     "steps": {
@@ -114,7 +115,10 @@
         ],
         "properties": {
           "exitStatus": {
-            "const": 1
+            "enum": [
+              1,
+              6
+            ]
           }
         }
       },

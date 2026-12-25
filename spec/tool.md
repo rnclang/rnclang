@@ -773,8 +773,11 @@ In a run over an inventory, where the session of `db01` could not be opened and 
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
 | 4 | A dry run with `--exit-code` came to its end and found a difference: a planned operation has `changed: true` (section "Dry run") |
 | 5 | A dry run with `--exit-code` came to its end and cannot say if a machine differs: work is left, and no planned operation has `changed: true` |
+| 6 | The scenario asks for a restart of the machine that ran it: the error of the run is `RCL5010` ([operations.md](operations.md), section 5.3). Restart this machine and run the scenario again |
 
 A program never ends with 3: its scenario passed the check before it was built.
+
+A caller that restarts the machine after the status 6 needs a limit. A scenario whose `reboot` has no guard asks for a restart in every run.
 
 The files that a tool keeps for itself, such as a cache, are not the result of a command. The status for an error in them is the choice of the tool.
 
