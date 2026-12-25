@@ -1,0 +1,117 @@
+# The description of a program (tool.md, section "Description").
+cases:
+  - name: describe parameters, secrets and tags
+    source: |
+      ## The release to install.
+      primary param release: string
+      param port: int = 8080
+      param names: list[string] = ["web", "db"]
+
+      ## The token of the registry.
+      ## Ask the team for one.
+      secret token: string
+      secret key: bytes
+
+      @tags(config)
+      message "port $port, $release, $(join(names, ","))"
+
+      @tags(app, all-hosts)
+      message "app"
+    argv: ["--describe"]
+    status: 0
+    description:
+      version: 1
+      language: 1
+      params:
+        - name: release
+          option: --release
+          positional: true
+          type: string
+          required: true
+          doc: The release to install.
+        - name: port
+          option: --port
+          positional: false
+          type: int
+          required: false
+          defaultSource: "8080"
+        - name: names
+          option: --names
+          positional: false
+          type: list[string]
+          required: false
+          defaultSource: '["web", "db"]'
+      secrets:
+        - name: token
+          type: string
+          doc: "The token of the registry.\nAsk the team for one."
+        - name: key
+          type: bytes
+      tags: [all-hosts, app, config]
+  - name: describe a scenario without declarations
+    source: |
+      message "Hello"
+    argv: ["--describe"]
+    status: 0
+    description:
+      params: []
+      secrets: []
+      tags: []
+  - name: describe a parameter that only the argument file gives
+    source: |
+      type Server:
+          name: string
+          port: int = 22
+
+      param servers: list[Server]
+
+      message "$(len(servers)) servers"
+    argv: ["--describe"]
+    status: 0
+    description:
+      params:
+        - {name: servers, positional: false, type: "list[Server]", required: true}
+  - name: describe the parameter of the inventory
+    source: |
+      param hosts: Inventory
+
+      message "$(len(hosts.hosts)) hosts"
+    argv: ["--describe"]
+    status: 0
+    description:
+      params:
+        - {name: hosts, option: --inventory, positional: false, type: Inventory, required: true}
+  - name: describe shows no value of an argument
+    source: |
+      param name: string = "web"
+      message name
+    argv: ["--describe", "--name=db"]
+    status: 0
+    description:
+      params:
+        - {name: name, option: --name, positional: false, type: string, required: false, defaultSource: '"web"'}
+  - name: describe runs nothing
+    source: |
+      message "Hello"
+    argv: ["--describe", "--dry-run"]
+    status: 0
+    description:
+      tags: []
+  - name: describe with a value
+    source: |
+      param name: string = "web"
+    argv: ["--describe=true"]
+    status: 2
+  - name: describe twice
+    source: |
+      param name: string = "web"
+    argv: ["--describe", "--describe"]
+    status: 2
+  - name: describe comes before list-tags
+    source: |
+      @tags(patch)
+      message "patch"
+    argv: ["--list-tags", "--describe"]
+    status: 0
+    description:
+      tags: [patch]
