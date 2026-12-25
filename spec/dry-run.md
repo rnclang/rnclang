@@ -131,7 +131,7 @@ Every step of a dry run ends in one of five states.
 - A group, a module invocation, a `match` step or a repeated step that was entered is planned if one of its steps is planned or unknown, or if a handler of its scope is (section 7). Otherwise it is performed.
 - An evaluation error fails a step as in a run.
 
-A dry run has work left if at least one step is planned or unknown. This fact is part of its outcome (section 9).
+A dry run has work left if at least one step is planned or unknown. This fact is part of its outcome (section 9). An operation that was left out and then failed, because its `output` cannot be evaluated, is in the state failed. Its work is left all the same, and the counts of section 9.2 hold it as a planned operation.
 
 Work that is left does not always mean that a machine differs from its scenario. A dry run that came to its end says one of three things:
 

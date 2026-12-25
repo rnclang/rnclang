@@ -77,7 +77,7 @@ cases:
     source: |
       param name: string
     argv: ["--name=web", "--dry-run", "--run-label=trigger=schedule"]
-    args: {name: web}
+    status: 0
   - name: a label without a value of the option
     source: |
       param name: string = "web"

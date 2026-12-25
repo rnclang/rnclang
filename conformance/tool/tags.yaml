@@ -397,6 +397,35 @@ cases:
     argv: ["--tags=config"]
     status: 2
     error: {code: RCL2012, at: "2:27", leftOut: "4:1"}
+  - name: a handler that run-handlers names reads a step that is left out
+    source: |
+      handler report:
+          message "written on $(kernel.text)"
+
+      handler restart:
+          message "restart"
+
+      exec.read "uname -r" as kernel
+
+      @tags(config)
+      message "config"
+    argv: ["--tags=config", "--run-handlers=report"]
+    status: 2
+    error: {code: RCL2012, at: "2:27", leftOut: "7:1"}
+  - name: a handler that run-handlers does not name reads nothing
+    source: |
+      handler report:
+          message "written on $(kernel.text)"
+
+      handler restart:
+          message "restart"
+
+      exec.read "uname -r" as kernel
+
+      @tags(config)
+      message "config"
+    argv: ["--tags=config", "--run-handlers=restart"]
+    args: {}
   - name: a hook of a selected step reads a step that is left out
     source: |
       exec.read "uname -r" as kernel

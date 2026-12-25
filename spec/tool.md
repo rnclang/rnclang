@@ -330,7 +330,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
 | `--max-failures` | After how many failed hosts of an inventory no new host starts | [inventory.md](inventory.md), section 6 |
 | `--reconnect-timeout` | How long the run waits for a machine whose connection was lost: a duration such as `15m`, not negative. It takes the place of the setting `reconnectTimeout` in every `ssh` session of the run | [sessions.md](sessions.md), section 6.3 |
-| `--run-handlers` | Makes every handler of the run count as notified | Section "Handlers that did not run" |
+| `--run-handlers` | Makes the handlers that it names, or all of them, count as notified | Section "Handlers that did not run" |
 | `--tags`, `--skip-tags`, `--list-tags` | Select the steps of a run by their tags, and print the tags | Section "Tags" |
 | `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | Section "The record of a run" |
 | `--run-label` | Puts a value of the caller into the record of the run | Section "Labels" |
@@ -516,7 +516,27 @@ The tool writes the bytes of `report` to its standard error, in their order, eac
 
 A run that fails or is canceled can leave handlers that were notified and did not run ([language.md](language.md), section 27.7). At the end of such a run, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead. The record of the run has a line for each (section "The record of a run").
 
-`--run-handlers` takes no value. With it, every handler of the run counts as notified when its scope starts, so it runs at the end of its scope if the steps of the scope succeed. A second run with the option performs the handlers that the first run left, together with every other handler of the scenario.
+`--run-handlers` makes handlers count as notified when their scope starts, so they run at the end of the scope if its steps succeed. A second run with the option performs the handlers that the first run left. Its value says which:
+
+| Value | The handlers |
+|---|---|
+| `all` | Every handler of the program |
+| A name, as in `restart` | Every handler with this name, in every scope and in every module of the program |
+| A position, as in `app.rcl:3:9` | The handler whose name stands there: the field `at` of the event `handler` and of the line in the record |
+
+```text
+program --run-handlers restart
+program --run-handlers reload,modules/web.rcl:12:9
+program --run-handlers all
+```
+
+- A list has a comma between two entries. Two scopes can declare handlers with one name, and a position tells them apart.
+- A handler that the option does not name follows the usual rule: it runs if a step of this run notifies it.
+- `all` stands alone. A handler with the name `all` is chosen by its position.
+- The option names no machine. In a run over an inventory, `--limit` selects the hosts ([inventory.md](inventory.md), section 3).
+- A program that was killed left no line of its handlers, and its record has no last line. Nobody knows which handlers were pending, so the next run takes `all`.
+
+The command line is not valid, with the status 2, if the option stands twice, if its list is empty or has an empty place, if `all` stands beside another entry, or if the program has no handler with a name or at a position that the list gives. The message names the entry. Nothing runs.
 
 ## Tags
 

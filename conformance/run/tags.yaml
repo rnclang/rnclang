@@ -677,7 +677,7 @@ cases:
 
       @tags(other)
       message "other"
-    options: ["--tags=other", "--run-handlers"]
+    options: ["--tags=other", "--run-handlers=all"]
     world: []
     status: success
     calls:
