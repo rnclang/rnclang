@@ -563,6 +563,35 @@ def example_errors(root, validators, grammar, contracts, prelude_operations):
     return [f"spec/project/example/{error}" if not error.startswith("spec/") else error for error in errors]
 
 
+DESCRIPTION_SECTION = "### Description\n"
+
+
+def description_errors(root):
+    """The errors of the example description of tool.md against its schema and
+    its scenario."""
+    schema = json.loads((root / "spec/program/description.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    text = (root / "spec/tool.md").read_text(encoding="utf-8")
+    if text.count(DESCRIPTION_SECTION) != 1:
+        return ["spec/tool.md: the section \"Description\" is missing"]
+    # A documentation comment of the scenario looks like a heading, so the
+    # section has no end here: its two blocks are the next ones.
+    section = text.split(DESCRIPTION_SECTION, 1)[1]
+    blocks = dict(re.findall(r"^```(rcl|json)\n(.*?)^```$", section, re.M | re.S)[:2])
+    if set(blocks) != {"rcl", "json"}:
+        return ["spec/tool.md: the section \"Description\" needs a scenario and its description"]
+    try:
+        document = json.loads(blocks["json"])
+    except json.JSONDecodeError as err:
+        return [f"spec/tool.md: the example description: {err}"]
+    errors = [f"spec/tool.md: the example description: {error}"
+              for error in schema_errors(Draft202012Validator(schema), document)]
+    digest = hashlib.sha256(blocks["rcl"].encode("utf-8")).hexdigest()
+    if not errors and digest not in document["program"]["files"].values():
+        errors.append("spec/tool.md: the example description does not have the SHA-256 of its scenario")
+    return errors
+
+
 RECORD_KINDS = ("start", "step", "handler", "host", "end")
 RECORD_SECTION = "## The record of a run\n"
 
@@ -701,6 +730,7 @@ def main():
     errors += prelude_fixture(grammar, contracts)
     errors += example_errors(root, validators, grammar, contracts, prelude.operations)
     errors += record_errors(root)
+    errors += description_errors(root)
 
     for error in errors:
         print(error)

@@ -87,7 +87,7 @@ STAGES = {
         "error": {"code", "at", "file"},
     },
     "tool": {
-        "case": {"name", "source", "argv", "argsFile", "inventory", "args", "status", "stdout", "error"},
+        "case": {"name", "source", "argv", "argsFile", "inventory", "args", "status", "stdout", "description", "error"},
         "error": {"code", "at", "leftOut"},
     },
     "lint": {
@@ -590,6 +590,10 @@ def call_errors(calls, label, dry_run=False):
     return errors
 
 
+# The properties of spec/program/description.schema.json.
+DESCRIPTION = {"version", "program", "language", "target", "params", "secrets", "tags", "options"}
+
+
 def check_tool(case):
     """Return the errors of the keys that only a tool case has."""
     errors = []
@@ -615,6 +619,12 @@ def check_tool(case):
             errors.append(f"status must be one of {sorted(TOOL_STATUS)}")
     if "stdout" in case and ("status" not in case or not isinstance(case["stdout"], str)):
         errors.append("stdout must be a text, in a case with status")
+    if "description" in case:
+        description = case["description"]
+        if case.get("status") != 0 or "--describe" not in (argv or []):
+            errors.append("description needs the status 0 and the option --describe")
+        if not isinstance(description, dict) or not description or set(description) - DESCRIPTION:
+            errors.append(f"description must have some of the properties {sorted(DESCRIPTION)}")
     if "error" in case:
         error = case["error"]
         if case.get("status") != 2:

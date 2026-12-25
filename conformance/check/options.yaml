@@ -100,3 +100,7 @@ cases:
       param runLabel: string = "a"
       param label: string = "b"
     error: {code: RCL2210, at: "1:7"}
+  - name: parameter with the option describe
+    source: |
+      param describe: bool = false
+    error: {code: RCL2210, at: "1:7"}

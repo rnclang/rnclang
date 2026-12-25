@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rnclang/rnclang/spec/program/description.schema.json",
+  "title": "The description of a program",
+  "description": "What a program prints with --describe. tool.md, section \"Description\", defines the properties. A reader ignores a property that it does not know.",
+  "type": "object",
+  "required": [
+    "version",
+    "program",
+    "language",
+    "target",
+    "params",
+    "secrets",
+    "tags",
+    "options"
+  ],
+  "properties": {
+    "version": {
+      "description": "The version of this format.",
+      "const": 1
+    },
+    "program": {
+      "type": "object",
+      "required": [
+        "entry",
+        "files"
+      ],
+      "properties": {
+        "entry": {
+          "description": "The path of the entry file, relative to the root of the project.",
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "description": "The SHA-256 of every file of the project that the program was built from, by its path.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "language": {
+      "description": "The language version of the project.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "description": "The build target, as os/arch.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+/[a-z0-9_]+$"
+    },
+    "params": {
+      "description": "The parameters, in the order of their declarations.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "positional",
+          "type",
+          "required"
+        ],
+        "properties": {
+          "name": {
+            "description": "The name of the parameter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "option": {
+            "description": "The option with its hyphens. Absent for a parameter that only the argument file gives.",
+            "type": "string",
+            "pattern": "^--[a-z][a-z0-9-]*$"
+          },
+          "positional": {
+            "description": "Whether the command line takes it without its option too, as the primary parameter.",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "The type in source notation.",
+            "type": "string",
+            "minLength": 1
+          },
+          "required": {
+            "description": "Whether the parameter has no default.",
+            "type": "boolean"
+          },
+          "doc": {
+            "description": "The documentation comment. Absent without one.",
+            "type": "string"
+          },
+          "defaultSource": {
+            "description": "The default as the source writes it. Absent without a default.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "if": {
+          "properties": {
+            "required": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "not": {
+            "required": [
+              "defaultSource"
+            ]
+          }
+        },
+        "else": {
+          "required": [
+            "defaultSource"
+          ]
+        }
+      }
+    },
+    "secrets": {
+      "description": "The secrets, in the order of their declarations. No property holds a value.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "description": "The name of the secret.",
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "description": "The type of the secret.",
+            "enum": [
+              "string",
+              "bytes"
+            ]
+          },
+          "doc": {
+            "description": "The documentation comment. Absent without one.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "tags": {
+      "description": "The tags of the program, each once, in ascending order of the bytes of the names.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(-[A-Za-z_][A-Za-z0-9_]*)*$"
+      }
+    },
+    "options": {
+      "description": "The options of a program that this program has, each once, in ascending order of the bytes.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^--[a-z][a-z0-9-]*$"
+      }
+    }
+  }
+}

@@ -318,6 +318,7 @@ A program has these options next to the options of its parameters. An option of 
 |---|---|---|
 | `--help` | Prints the help of the scenario | Section "Help" |
 | `--version` | Prints the version of the program. The form of the text is the choice of the tool that built it | This section |
+| `--describe` | Prints the parameters, the secrets, the tags and the options of the program as data | Section "Description" |
 | `--args-file` | Reads arguments from a file | Section "Argument file" |
 | `--events` | `text` or `json`: what the run reports on standard error | Section "What a tool writes" |
 | `--progress` | `auto`, `terminal` or `lines`: the form of the progress for a person | Section "What a tool writes" |
@@ -335,7 +336,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | Section "The record of a run" |
 | `--run-label` | Puts a value of the caller into the record of the run | Section "Labels" |
 
-`--help` and `--version` print to standard output, end with the status 0 and run nothing. With one of them, the arguments are not bound, so a required parameter that is missing is no error.
+`--help`, `--version` and `--describe` print to standard output, end with the status 0 and run nothing. With one of them, the arguments are not bound, so a required parameter that is missing is no error.
 
 ### Values
 
@@ -377,6 +378,77 @@ It also lists the options of a program.
 
 The layout of the help text is the choice of the tool.
 
+### Description
+
+A program that starts another one has to know which arguments and secrets it takes. The help is text for a person. `--describe` prints the same facts as data: one JSON object in UTF-8 and a line break, on standard output.
+
+`program --describe` for this scenario:
+
+```rcl
+## The release to install.
+primary param release: string
+param port: int = 8080
+
+## The token of the registry.
+secret token: string
+
+@tags(config)
+file "/etc/app/app.conf":
+    content: "release = $release\nport = $port\n"
+    mode: 0o600
+
+sh "app-fetch $release":
+    env: {TOKEN: token}
+```
+
+```json
+{
+  "version": 1,
+  "program": {"entry": "deploy.rcl", "files": {"deploy.rcl": "10b18226ecb678ab3719ddbe9fa62092c3266d06d3a71443dd5d7c27d4cf98be"}},
+  "language": 1,
+  "target": "linux/amd64",
+  "params": [
+    {"name": "release", "option": "--release", "positional": true, "type": "string", "required": true, "doc": "The release to install."},
+    {"name": "port", "option": "--port", "positional": false, "type": "int", "required": false, "defaultSource": "8080"}
+  ],
+  "secrets": [
+    {"name": "token", "type": "string", "doc": "The token of the registry."}
+  ],
+  "tags": ["config"],
+  "options": ["--args-file", "--describe", "--dry-run", "--events", "--exit-code", "--help", "--history", "--list-tags", "--no-history", "--otlp", "--progress", "--reconnect-timeout", "--run-handlers", "--run-label", "--secret-env", "--secret-fd", "--secret-file", "--secrets-fd", "--skip-tags", "--tags", "--verbose", "--version"]
+}
+```
+
+The line breaks inside the object are the choice of the tool. [description.schema.json](program/description.schema.json) holds the form. A reader ignores a property that it does not know. A change of the meaning or of the kind of a property takes a new `version`.
+
+| Property | Content |
+|---|---|
+| `version` | 1, the version of this format |
+| `program` | The entry file and the SHA-256 of every file of the project, as in the record of a run (section "The lines") |
+| `language` | The language version of the project |
+| `target` | The build target, as in `linux/amd64` ([language.md](language.md), section 40.3) |
+| `params` | The parameters, in the order of their declarations |
+| `secrets` | The secrets, in the order of their declarations: `name`, `type`, and `doc` if there is a comment |
+| `tags` | The tags of the program, as `--list-tags` prints them |
+| `options` | The options of a program that this program has, each once, in ascending order of the bytes. They are those that its help lists |
+
+A parameter has these properties:
+
+| Property | Content |
+|---|---|
+| `name`, `type` | The name, and the type in source notation |
+| `required` | Whether it has no default |
+| `positional` | Whether the command line takes it without its option too, as the primary parameter |
+| `option` | The option with its hyphens. For the parameter of the type `Inventory` it is `--inventory`. Absent for a parameter that only the argument file gives |
+| `doc` | The documentation comment. Absent without one |
+| `defaultSource` | The default as the source writes it, as in the help. Absent without a default |
+
+- An array without an element stands there as `[]`.
+- `options` tells a caller what it can use. A program without secrets has no `--secret-env` there, a tool without dry runs builds programs without `--dry-run`, and an older program lacks the options that came later.
+- No value of an argument or of a secret stands in the object. The source of a default does, and everybody who can start the program can read it. A default must not hold a secret ([secrets.md](secrets.md)).
+- `--describe` takes no value and stands once. It binds no arguments and runs nothing, as `--list-tags` does. `--help` and `--version` come first, and `--list-tags` comes after it.
+- With `run`, the object describes the scenario, also in a run over an inventory.
+
 ## What a tool writes
 
 A tool keeps the result of a scenario apart from what it tells a person.
@@ -396,7 +468,7 @@ A tool keeps the result of a scenario apart from what it tells a person.
 - After a run that succeeded, the output of the scenario is written as the text of `json(output)` ([values.md](values.md), section 12.1) and a line feed. Nothing else is ever written to standard output during a run, so the output can be piped into another program. A scenario without an output writes nothing there.
 - The text of `message` is written with a line feed after it, in the order of the run.
 - The error of a failed run names its code and its position as `file:line:column`. The rest of that line, and the form of the progress, are the choice of the tool. A summary that counts the steps counts them as the record of the run does (`steps`, section "The lines"): a step that succeeded without `changed: false` may have changed something and counts as changed.
-- An output that cannot be written, as on a full disk, is an error of the program and not of the run. The tool writes the output after the last step, so the hooks have run. It says on standard error that the output is lost, and ends with the status 1, also after a run that succeeded. With `--events json` the text is an event `warning` before the event `end`, whose `status` is that of the run. This holds for the report of a dry run, the help, the version and the tags of `--list-tags` too. An output that nobody reads any more is no error (section "Cancellation").
+- An output that cannot be written, as on a full disk, is an error of the program and not of the run. The tool writes the output after the last step, so the hooks have run. It says on standard error that the output is lost, and ends with the status 1, also after a run that succeeded. With `--events json` the text is an event `warning` before the event `end`, whose `status` is that of the run. This holds for the report of a dry run, the help, the version, the description and the tags of `--list-tags` too. An output that nobody reads any more is no error (section "Cancellation").
 - `--verbose` also shows the standard output and the standard error of every process on standard error. It shows nothing of a result that is sensitive. With `--events json`, the output is in the stream instead, as `output` events ([events.md](events.md), section 3).
 - `--events json` writes the events of the run to standard error as a stream, in place of the progress. The text of `message` is then in the stream, every warning that the tool writes during the run is an event `warning` ([events.md](events.md), section 7), and the error of a failed run is its last event; no text follows it. [events.md](events.md) defines the events. An error before the run, such as an invalid argument, is text as without the option. `--events text`, the default, is the progress for a person.
 - `--progress` says whether the progress is written for a terminal, which can show the step that runs and rewrite its line, or as finished lines without an escape sequence. `auto`, the default, decides by standard error. `terminal` and `lines` do not look at it, for a program whose report goes through a file to a terminal somewhere else. The option can be given once. With `--events json` it changes nothing.
