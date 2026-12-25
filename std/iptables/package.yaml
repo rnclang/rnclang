@@ -8,3 +8,4 @@ description: The rules of the firewall of Linux.
 operations:
   rules:
     module: ./rules.rcl
+    manages: {kind: std/iptables/rules, key: [ipv6], part: true}

@@ -199,6 +199,7 @@
           "additionalProperties": {"$ref": "#/$defs/resultField"}
         },
         "capabilities": {"$ref": "#/$defs/commandCapabilities"},
+        "manages": {"$ref": "#/$defs/manages"},
         "deprecated": {"type": "boolean"},
         "timeout": {
           "description": "The default deadline: a duration literal above zero, or none.",
@@ -207,6 +208,17 @@
             {"type": "string", "pattern": "^(?=.*[1-9])([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"}
           ]
         }
+      }
+    },
+    "manages": {
+      "description": "The thing that the operation manages, and the arguments that name it.",
+      "type": "object",
+      "required": ["kind", "key"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["file", "directory", "package", "service", "user", "group"]},
+        "key": {"type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "part": {"const": true}
       }
     },
     "interfaceCommand": {

@@ -1,0 +1,196 @@
+# What an operation manages (contracts/README.md, section "The thing that an
+# operation manages"; events.md, section 3): the kind and the key of the thing
+# in the event started.
+cases:
+  - name: an operation of the prelude names its thing
+    source: |
+      file "/etc/app.conf":
+          content: "port = 80\n"
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: null}
+    status: success
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app.conf"}
+        state: planned
+        changed: true
+        diff: {before: null, after: "port = 80\n"}
+    events:
+      - {event: started, operation: file, machine: local, manages: [{kind: file, key: ["/etc/app.conf"]}]}
+  - name: an operation without the key in its contract has no field
+    source: |
+      message "hello"
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "hello"}
+    events:
+      - {event: started, operation: message, manages: null}
+  - name: a list gives one object for each element, and an empty list none
+    source: |
+      import "std/fixture"
+
+      fixture.packages ["nginx", "curl"]
+      fixture.packages "git"
+      fixture.packages []
+    std: &fixture
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          packages:
+            module: ./packages.rcl
+            manages: {kind: package, key: [names]}
+          job:
+            module: ./job.rcl
+            manages: {kind: std/fixture/job, key: [user, name]}
+          name:
+            module: ./name.rcl
+            manages: {kind: std/fixture/name, key: []}
+          line:
+            module: ./line.rcl
+            manages: {kind: file, key: [path], part: true}
+          port:
+            module: ./port.rcl
+            manages: {kind: std/fixture/port, key: [number, open]}
+      fixture/packages.rcl: |
+        primary param single names: list[string]
+
+        message join(names, ",")
+      fixture/job.rcl: |
+        primary param name: string?
+        param user: string? = null
+
+        message name ?? "none"
+      fixture/name.rcl: |
+        primary param text: string
+
+        message text
+      fixture/line.rcl: |
+        primary param path: string
+
+        message path
+      fixture/port.rcl: |
+        primary param number: int
+        param open: bool = true
+
+        message "$number"
+    world: []
+    status: success
+    calls:
+      - operation: fixture.packages
+        args: {names: ["nginx", "curl"]}
+      - operation: fixture.packages
+        args: {names: ["git"]}
+      - operation: fixture.packages
+        args: {names: []}
+    events:
+      - {event: started, operation: fixture.packages, manages: [{kind: package, key: ["nginx"]}, {kind: package, key: ["curl"]}]}
+      - {event: started, operation: fixture.packages, manages: [{kind: package, key: ["git"]}]}
+      - {event: started, operation: fixture.packages, manages: null}
+  - name: null stays in a key that has another value
+    source: |
+      import "std/fixture"
+
+      fixture.job "backup"
+      fixture.job "backup", user: "app"
+      fixture.job null
+    std: *fixture
+    world: []
+    status: success
+    calls:
+      - operation: fixture.job
+        args: {name: "backup"}
+      - operation: fixture.job
+        args: {name: "backup", user: "app"}
+      - operation: fixture.job
+        args: {name: null}
+    events:
+      - {event: started, operation: fixture.job, manages: [{kind: std/fixture/job, key: [null, "backup"]}]}
+      - {event: started, operation: fixture.job, manages: [{kind: std/fixture/job, key: ["app", "backup"]}]}
+      - {event: started, operation: fixture.job, manages: null}
+  - name: an empty key, a part of a thing, and values that are no text
+    source: |
+      import "std/fixture"
+
+      fixture.name "web1"
+      fixture.line "/etc/hosts"
+      fixture.port 443
+    std: *fixture
+    world: []
+    status: success
+    calls:
+      - operation: fixture.name
+        args: {text: "web1"}
+      - operation: fixture.line
+        args: {path: "/etc/hosts"}
+      - operation: fixture.port
+        args: {number: 443}
+    events:
+      - {event: started, operation: fixture.name, manages: [{kind: std/fixture/name, key: []}]}
+      - {event: started, operation: fixture.line, manages: [{kind: file, key: ["/etc/hosts"], part: true}]}
+      - {event: started, operation: fixture.port, manages: [{kind: std/fixture/port, key: [443, true]}]}
+  - name: every iteration names its thing, and a skipped one has no event
+    source: |
+      import "std/fixture"
+
+      fixture.line "/etc/$name":
+          each: name in ["hosts", "motd", "issue"]
+          when: name != "motd"
+    std: *fixture
+    world: []
+    status: success
+    calls:
+      - operation: fixture.line
+        args: {path: "/etc/hosts"}
+      - operation: fixture.line
+        args: {path: "/etc/issue"}
+    events:
+      - {event: started, operation: fixture.line, index: 0, manages: [{kind: file, key: ["/etc/hosts"], part: true}]}
+      - {event: started, operation: fixture.line, index: 2, manages: [{kind: file, key: ["/etc/issue"], part: true}]}
+  - name: a key that is not public is redacted
+    source: |
+      import "std/fixture"
+
+      fixture.packages ["nginx", "curl"]:
+          sensitive: true
+      fixture.port 443:
+          sensitive: true
+    std: *fixture
+    world: []
+    status: success
+    calls:
+      - operation: fixture.packages
+        args: {names: {$redacted: true}}
+      - operation: fixture.port
+        args: {number: {$redacted: true}, open: {$redacted: true}}
+    events:
+      - {event: started, operation: fixture.packages, manages: [{kind: package, key: [{"$redacted": true}]}]}
+      - {event: started, operation: fixture.port, manages: [{kind: std/fixture/port, key: [{"$redacted": true}, {"$redacted": true}]}]}
+  - name: a dry run does not know a key from a step that it left out
+    source: |
+      import "std/fixture"
+
+      exec ["mktemp", "-d"] as made
+
+      fixture.line "$(trim(made.stdout))/app.conf"
+    std: *fixture
+    dryRun: true
+    world: []
+    status: success
+    calls:
+      - operation: exec
+        args: {cmd: ["mktemp", "-d"]}
+        state: planned
+      - operation: fixture.line
+        args: {path: {"$unknown": true}}
+        state: planned
+    events:
+      - {event: started, operation: exec, manages: null}
+      - {event: started, operation: fixture.line, manages: [{kind: file, key: [{"$unknown": true}], part: true}]}

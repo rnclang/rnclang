@@ -47,7 +47,7 @@ apt.repository "https://download.docker.com/linux/ubuntu":
 | Argument | Type | Without it | Meaning |
 |---|---|---|---|
 | `url` | `string` | Required. The primary argument | The URL of the repository |
-| `name` | `string?` | The host of the URL | The name of the files |
+| `name` | `string` | The host of the URL | The name of the files |
 | `suite` | `string` | Required | The suite, such as the code name of a release |
 | `components` | `list[string]` | `["main"]` | The components of the suite |
 | `key` | `bytes?`, or a `string` that is written as UTF-8 | No key | The key: an armored key or a binary key (section 1.2) |

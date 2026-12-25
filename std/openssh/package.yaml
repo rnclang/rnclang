@@ -8,3 +8,4 @@ description: Authorized keys of the SSH server of OpenSSH.
 operations:
   authorizedKey:
     module: ./authorized-key.rcl
+    manages: {kind: std/openssh/authorizedKey, key: [user, key]}

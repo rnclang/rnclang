@@ -50,6 +50,8 @@ So two steps for one file are usual, and nearly always right. What tells the wro
 
 ## 4. The form
 
+[contracts/README.md](../spec/contracts/README.md) and [events.md](../spec/events.md) define it now. A kind of a package has the name of the package before it, so two packages can both have a kind `rule`.
+
 ```yaml
 # spec/contracts/core.yaml
 file:
@@ -59,7 +61,7 @@ file:
 operations:
   job:
     module: ./job.rcl
-    manages: {kind: cron.job, key: [user, name]}
+    manages: {kind: std/cron/job, key: [user, marker, name]}
 ```
 
 ```json
@@ -74,13 +76,14 @@ operations:
 | `package` | `package` | Each name. The operation manages several things |
 | `service` | `service` | The name |
 | `user`, `user.group` | `user`, `group` | The name |
-| `cron.job` | `cron.job` | The user and the name |
-| `sysctl.value`, `mount.point` | `sysctl`, `mount` | The name, the path |
-| `systemd.unit`, `apt.key`, `yum.repository` | Their own | The name |
+| `cron.job` | `std/cron/job` | The user, the marker and the name: the last two are the comment line by which the job is found |
+| `sysctl.value`, `mount.point` | Their own | The name, the path |
+| `systemd.unit`, `apt.key`, `apt.repository`, `yum.repository` | Their own | The name. The default of the name of an APT repository is the host of its URL, so the event always has one |
 | `archive.extract`, `git.checkout` | `directory`, as a part and as a whole | `to`, which is not the primary argument |
-| `openssh.authorizedKey` | `authorizedKey`, as a part | The user and the key |
+| `openssh.authorizedKey` | Its own | The user and the key |
 | `postgres.*`, `mysql.*` | Their own | The server and the name |
-| `system.hostName`, `system.timeZone`, `iptables.rules` | Their own | None: a machine has one of them |
+| `system.hostName`, `system.timeZone` | Their own | None: a machine has one of them |
+| `iptables.rules` | Its own, as a part: a scenario manages only the chains that it declares | Whether it is IPv6 |
 
 - **The primary argument is not enough.** It is the key of most operations, but not of `git.checkout`, `archive.extract`, `net.download`, `system.hostName` and `system.timeZone`, and several keys have two parts. So the contract names the key.
 - **The event carries the result**, although a reader has the arguments. The contract of a package is not at hand where the events are read, and a program can be older than the tool that reads them.

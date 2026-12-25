@@ -3052,10 +3052,11 @@ To the scenario it is one operation:
 - It takes the properties and the policies of an operation, and `defaults` names it like an operation (section 39.5).
 - A dry run goes through the module. The operation is planned if one of its steps is. Its end reports the diffs of the `file` operations inside it ([dry-run.md](dry-run.md), section 9.1).
 
-A manifest has two more keys for an operation:
+A manifest has three more keys for an operation:
 
 - `timeout` is the default deadline of an invocation: a duration such as `30m`, never `none`. Without it, the default is 10 minutes, as for a contract without `timeout`. The policy `timeout` of the step replaces it ([execution.md](execution.md), section 3.5). The steps inside the module then have no default deadline of their own; only a `policy.timeout` that the module writes gives one of them a deadline.
 - `once: session` is for an operation without parameters whose result is the same for a whole session, such as the facts of a machine. The engine performs it once for each session and gives that result to every later invocation on the same session. An invocation that fails keeps no result, so the next one performs the operation again. A session that is opened again performs it again.
+- `manages` names the thing on a machine that the operation manages, such as the file of `file.line`. The events of a run show it ([events.md](events.md), section 3), and it changes nothing else.
 
 The operations that a module can reach are those that it invokes, also through the modules that it imports and the operations of the prelude that it invokes. A profile lists an operation of the prelude that is a module only if it lists all of these ([profiles/README.md](profiles/README.md)). So `RCL2104` is reported at the invocation in the scenario, never inside a module of the prelude. The invocation is checked as one operation, with the profile of its target (section 25.13): `package` on a session whose profile does not list it is this error, and the operations inside its module are not checked again. The module of an operation of a package is checked like every module, with the profiles that its invocations give it.
 

@@ -8,3 +8,4 @@ description: Parameters of the Linux kernel.
 operations:
   value:
     module: ./value.rcl
+    manages: {kind: std/sysctl/value, key: [name]}

@@ -8,7 +8,10 @@ description: Accounts and databases of a MySQL or MariaDB server.
 operations:
   user:
     module: ./user.rcl
+    manages: {kind: std/mysql/user, key: [server, port, name, host]}
   password:
     module: ./password.rcl
+    manages: {kind: std/mysql/user, key: [server, port, name, host], part: true}
   database:
     module: ./database.rcl
+    manages: {kind: std/mysql/database, key: [server, port, name]}

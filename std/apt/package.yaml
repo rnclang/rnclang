@@ -8,5 +8,7 @@ description: Repositories and keys of APT.
 operations:
   repository:
     module: ./repository.rcl
+    manages: {kind: std/apt/repository, key: [name]}
   key:
     module: ./key.rcl
+    manages: {kind: std/apt/key, key: [name]}

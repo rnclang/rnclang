@@ -8,7 +8,10 @@ description: Roles and databases of a PostgreSQL server.
 operations:
   role:
     module: ./role.rcl
+    manages: {kind: std/postgres/role, key: [host, port, name]}
   password:
     module: ./password.rcl
+    manages: {kind: std/postgres/role, key: [host, port, name], part: true}
   database:
     module: ./database.rcl
+    manages: {kind: std/postgres/database, key: [host, port, name]}

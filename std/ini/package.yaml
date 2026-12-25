@@ -8,5 +8,7 @@ description: Options and sections of ini files.
 operations:
   option:
     module: ./option.rcl
+    manages: {kind: file, key: [path], part: true}
   section:
     module: ./section.rcl
+    manages: {kind: file, key: [path], part: true}

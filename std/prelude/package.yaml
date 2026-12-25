@@ -14,21 +14,27 @@ operations:
     module: ./facts-user.rcl
   package:
     module: ./package.rcl
+    manages: {kind: package, key: [names]}
     timeout: 30m
   package.upgrade:
     module: ./package-upgrade.rcl
     timeout: 1h
   service:
     module: ./service.rcl
+    manages: {kind: service, key: [name]}
   service.restart:
     module: ./service-restart.rcl
   service.reload:
     module: ./service-reload.rcl
   user:
     module: ./user.rcl
+    manages: {kind: user, key: [name]}
   user.group:
     module: ./user-group.rcl
+    manages: {kind: group, key: [name]}
   file.line:
     module: ./file-line.rcl
+    manages: {kind: file, key: [path], part: true}
   file.block:
     module: ./file-block.rcl
+    manages: {kind: file, key: [path], part: true}

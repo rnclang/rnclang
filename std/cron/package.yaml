@@ -8,3 +8,4 @@ description: Jobs in the tables of cron.
 operations:
   job:
     module: ./job.rcl
+    manages: {kind: std/cron/job, key: [user, marker, name]}

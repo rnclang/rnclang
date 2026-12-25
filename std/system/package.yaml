@@ -8,5 +8,7 @@ description: The host name and the time zone of a Linux machine.
 operations:
   hostName:
     module: ./host-name.rcl
+    manages: {kind: std/system/hostName, key: []}
   timeZone:
     module: ./time-zone.rcl
+    manages: {kind: std/system/timeZone, key: []}

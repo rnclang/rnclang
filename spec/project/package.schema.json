@@ -103,6 +103,32 @@
         "once": {
           "description": "session: the engine performs the operation once for each session.",
           "const": "session"
+        },
+        "manages": {
+          "description": "The thing that the operation manages, and the parameters of the module that name it.",
+          "type": "object",
+          "required": [
+            "kind",
+            "key"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "pattern": "^(file|directory|package|service|user|group|[a-z][a-z0-9-]*/[a-z][a-z0-9-]*/[a-z][A-Za-z0-9]*)$"
+            },
+            "key": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "uniqueItems": true
+            },
+            "part": {
+              "const": true
+            }
+          }
         }
       }
     },
