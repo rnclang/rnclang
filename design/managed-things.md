@@ -36,7 +36,7 @@ A pair is two tasks of one role with the same text as the path.
 | Several tasks change parts | 41 |
 | One task writes the file, and another one removes it | 151 |
 
-In 11 pairs with a whole content no task has a condition of its own. Most of them are apart in another way: a condition where the task file is included, a tag, or `force: no`. In one pair both tasks clearly run every time: the role `cri-o` of kubespray copies `crio.service` and then replaces a path in it. This changes the file in every run if `bin_dir` is not the default.
+In 11 pairs with a whole content no task has a condition of its own. Ten of them are right in another way: a condition where the task file is included, task files that never run together, `force: no`, or the same template in both tasks. In one pair both tasks clearly run every time: the role `cri-o` of kubespray copies `crio.service` and then replaces a path in it. This changes the file in every run if `bin_dir` is not the default.
 
 So two steps for one file are usual, and nearly always right. What tells the wrong pairs from the others are conditions, which only a run knows.
 
