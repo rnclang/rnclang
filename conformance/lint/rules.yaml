@@ -902,3 +902,163 @@ cases:
     rules:
       hides-prelude-name: {}
     advice: []
+
+  - name: template files of JSON and YAML that insert a string
+    files:
+      main.rcl: |
+        type Server:
+            name: string
+            port: int
+
+        template app:
+            param server: Server
+
+            source: "./app.json.rclt"
+
+        template service:
+            param name: string
+
+            source: "./service.yaml.rclt"
+
+        template play:
+            param tags: list[string]
+
+            section entries:
+                each: tag in tags
+                text: "- $tag"
+
+            source: "./play.yml.rclt"
+
+        output: [render(app, Server {name: "a", port: 1}), render(service, "b"), render(play, ["c"])]
+      app.json.rclt: |
+        {"name": "$(server.name)", "port": $(server.port)}
+      service.yaml.rclt: |
+        name: $(name if name != "" else "none")
+        path: $("/srv/$name" if name != "" else "null")
+      play.yml.rclt: |
+        tags:
+        $[entries]
+    rules:
+      unencoded-insertion: {}
+    advice:
+      - {rule: unencoded-insertion, at: "8:13"}
+      - {rule: unencoded-insertion, at: "13:13"}
+      - {rule: unencoded-insertion, at: "22:13"}
+  - name: template files without a string that can change the document
+    files:
+      main.rcl: |
+        template app:
+            param name: string
+            param port: int
+            param debug: bool
+            param tags: list[string]
+
+            section entries:
+                each: tag in tags
+                text: "- $(json(tag))"
+
+            source: "./app.yaml.rclt"
+
+        template config:
+            param name: string
+
+            source: "./app.conf.rclt"
+
+        template inline:
+            param name: string
+
+            text: "name: $name\n"
+
+        template values:
+            param name: string
+
+            values:
+                encoded: json(name)
+                level: "info"
+                line: "name: $encoded"
+
+            source: "./values.yml.rclt"
+
+        output: render(app, "a", 1, true, ["b"]) + render(config, "c") + render(values, "d")
+      app.yaml.rclt: |
+        name: $(json(name))
+        url: $(json("http://$name:$port"))
+        port: $port
+        debug: $debug$("\nlevel: $(json(name))" if debug else "")
+        tags:
+        $[entries]
+        lines:
+          $[["a", "b"]]
+        rest: $(trim(yaml(name)))
+      app.conf.rclt: |
+        name = $name
+      values.yml.rclt: |
+        $line
+        level: $level
+        upper: $(json(upper(name)))
+        flow: [$(join([json(part) for part in [name, "b"]], ", "))]
+        both: $(encoded + " # " + json(level))
+        part:
+            $(render(inline, name))
+    rules:
+      unencoded-insertion: {}
+    advice: []
+  - name: template files that change or extend an encoded string
+    files:
+      main.rcl: |
+        template added:
+            param name: string
+
+            source: "./added.json.rclt"
+
+        template changed:
+            param name: string
+
+            values:
+                encoded: json(name)
+
+            source: "./changed.yaml.rclt"
+
+        template joined:
+            param names: list[string]
+
+            source: "./joined.yaml.rclt"
+
+        output: render(added, "a") + render(changed, "b") + render(joined, ["c"])
+      added.json.rclt: |
+        $(json("") + name)
+      changed.yaml.rclt: |
+        name: $(upper(encoded))
+      joined.yaml.rclt: |
+        names: [$(join(names, ", "))]
+    rules:
+      unencoded-insertion: {}
+    advice:
+      - {rule: unencoded-insertion, at: "4:13"}
+      - {rule: unencoded-insertion, at: "12:13"}
+      - {rule: unencoded-insertion, at: "17:13"}
+  - name: a lint directive before a template
+    files:
+      main.rcl: |
+        @nolint(unencoded-insertion): "The names have only letters"
+        template app:
+            param name: string
+
+            source: "./app.yaml.rclt"
+
+        @nolint(unencoded-insertion): "Nothing to report"
+        template port:
+            param port: int
+
+            source: "./port.yaml.rclt"
+
+        output: render(app, "a") + render(port, 1)
+      app.yaml.rclt: |
+        name: $name
+      port.yaml.rclt: |
+        port: $port
+    rules:
+      unencoded-insertion: {}
+      unused-nolint: {}
+    advice:
+      - {rule: unused-nolint, at: "7:9"}

@@ -125,6 +125,19 @@ cases:
           @nolint(camel-case): "The name of the vendor"
           user_root: sudo via: exec
           here: local
+  - name: a lint directive before a template
+    source: |
+      ## The unit of the application.
+      @nolint(unencoded-insertion) : "The names have only letters"
+      @build(os): "linux"
+      template unit:
+          source: "./unit.yaml.rclt"
+    formatted: |
+      ## The unit of the application.
+      @nolint(unencoded-insertion): "The names have only letters"
+      @build(os): "linux"
+      template unit:
+          source: "./unit.yaml.rclt"
   - name: a condition without a selector
     source: |
       @build: (build.os == "linux" or build.os == "darwin") and build.arch == "arm64"
