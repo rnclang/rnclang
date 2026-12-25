@@ -49,7 +49,7 @@ values:
         ["--defaults-extra-file=$optionFile"] if optionFile has value else [],
         ["--batch", "--raw", "--skip-column-names", "--skip-reconnect"],
         # An option file can turn these on for the people who use the client.
-        ["--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
+        ["--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
         ["--skip-force", "--skip-safe-updates"],
         ["--default-character-set=utf8mb4", "--database=mysql"],
         ["--host=$server"] if server has value else [],

@@ -17,7 +17,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -32,7 +32,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             CREATE USER `app`@`localhost` IDENTIFIED WITH caching_sha2_password AS '$A$005$NobodyHasThisHash123...........................................';
@@ -56,7 +56,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -71,7 +71,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             CREATE USER `app`@`localhost` IDENTIFIED VIA mysql_native_password USING 'invalid';
@@ -98,7 +98,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -131,7 +131,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -146,7 +146,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             REVOKE INSERT, DELETE ON `app`.* FROM `app`@`localhost`;
@@ -172,7 +172,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -187,7 +187,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             REVOKE ALL ON `app`.* FROM `app`@`localhost`;
@@ -210,7 +210,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -240,7 +240,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -256,7 +256,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             GRANT ALL ON *.* TO `app`@`localhost`;
@@ -278,7 +278,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -293,7 +293,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             REVOKE ALL ON *.* FROM `app`@`localhost`;
@@ -319,7 +319,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -334,7 +334,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             GRANT GRANT OPTION ON *.* TO `app`@`localhost`;
@@ -356,7 +356,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -371,7 +371,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             GRANT BACKUP_ADMIN ON *.* TO `app`@`localhost`;
@@ -394,7 +394,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'4f274e65696c2060d09660' USING utf8mb4);
@@ -409,7 +409,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             CREATE USER `O'Neil ``Ж```@`%.example.com` IDENTIFIED WITH caching_sha2_password AS '$A$005$NobodyHasThisHash123...........................................';
@@ -433,7 +433,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--defaults-extra-file=/root/admin.cnf", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql", "--host=db.example.com", "--port=3307", "--user=admin"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--defaults-extra-file=/root/admin.cnf", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql", "--host=db.example.com", "--port=3307", "--user=admin"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -461,7 +461,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -476,7 +476,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             DROP USER `app`@`localhost`;
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -495,7 +495,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'' USING utf8mb4);
@@ -510,7 +510,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             DROP USER ''@`localhost`;
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -530,7 +530,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -548,6 +548,70 @@ cases:
       - operation: mysql.user
         args: {name: "app", state: "absent"}
 
+  - name: mysql.user fails if the client prints a table
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app", state: "absent"
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "+----------------------+\n| account=1 mariadb=0  |\n+----------------------+\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: mysql.user
+        args: {name: "app", state: "absent"}
+
+  - name: mysql.user finds GRANT OPTION only behind the names
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "a WITH GRANT OPTION" as done, grants: {"app.*": ["SELECT", "GRANT OPTION"]}
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'612057495448204752414e54204f5054494f4e' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT USAGE ON *.* TO `a WITH GRANT OPTION`@`localhost`\nGRANT SELECT ON `app`.* TO `a WITH GRANT OPTION`@`localhost`\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            GRANT GRANT OPTION ON `app`.* TO `a WITH GRANT OPTION`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "a WITH GRANT OPTION", grants: {"$map": {"app.*": ["SELECT", "GRANT OPTION"]}}}
+
   - name: mysql.user fails if the server refuses the connection
     source: |
       import "std/mysql" as mysql
@@ -557,7 +621,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -585,7 +649,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '';
             SET @u = CONVERT(x'617070' USING utf8mb4);
@@ -687,7 +751,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
             UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
@@ -701,8 +765,13 @@ cases:
             SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
             PREPARE s FROM @s;
             EXECUTE s;
+            SET @s = IF(@maria, 'SELECT JSON_EXTRACT(Priv, ''$.auth_or'') INTO @or FROM mysql.global_priv WHERE User = @u AND Host = @h', 'SET @or = NULL');
+            PREPARE s FROM @s;
+            EXECUTE s;
             SELECT CONCAT('answer=', CASE
-              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('mysql_native_password', '') AND authentication_string = @hash THEN 'same'
+              WHEN @or LIKE '%"ed25519"%' THEN 'ed25519'
+              WHEN @or LIKE '%"parsec"%' THEN 'parsec'
               WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN plugin
               ELSE 'other' END)
             FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
@@ -752,7 +821,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
             UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
@@ -764,6 +833,9 @@ cases:
             PREPARE s FROM @s;
             EXECUTE s;
             SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+            SET @s = IF(@maria, 'SELECT JSON_EXTRACT(Priv, ''$.auth_or'') INTO @or FROM mysql.global_priv WHERE User = @u AND Host = @h', 'SET @or = NULL');
             PREPARE s FROM @s;
             EXECUTE s;
             SET @s = IF(@maria,
@@ -795,7 +867,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
             UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
@@ -809,8 +881,13 @@ cases:
             SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
             PREPARE s FROM @s;
             EXECUTE s;
+            SET @s = IF(@maria, 'SELECT JSON_EXTRACT(Priv, ''$.auth_or'') INTO @or FROM mysql.global_priv WHERE User = @u AND Host = @h', 'SET @or = NULL');
+            PREPARE s FROM @s;
+            EXECUTE s;
             SELECT CONCAT('answer=', CASE
-              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('mysql_native_password', '') AND authentication_string = @hash THEN 'same'
+              WHEN @or LIKE '%"ed25519"%' THEN 'ed25519'
+              WHEN @or LIKE '%"parsec"%' THEN 'parsec'
               WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN plugin
               ELSE 'other' END)
             FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
@@ -878,7 +955,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--defaults-extra-file=/root/admin.cnf", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--defaults-extra-file=/root/admin.cnf", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
             UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
@@ -892,8 +969,13 @@ cases:
             SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
             PREPARE s FROM @s;
             EXECUTE s;
+            SET @s = IF(@maria, 'SELECT JSON_EXTRACT(Priv, ''$.auth_or'') INTO @or FROM mysql.global_priv WHERE User = @u AND Host = @h', 'SET @or = NULL');
+            PREPARE s FROM @s;
+            EXECUTE s;
             SELECT CONCAT('answer=', CASE
-              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('mysql_native_password', '') AND authentication_string = @hash THEN 'same'
+              WHEN @or LIKE '%"ed25519"%' THEN 'ed25519'
+              WHEN @or LIKE '%"parsec"%' THEN 'parsec'
               WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN plugin
               ELSE 'other' END)
             FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
@@ -959,7 +1041,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
             UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
@@ -973,8 +1055,13 @@ cases:
             SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
             PREPARE s FROM @s;
             EXECUTE s;
+            SET @s = IF(@maria, 'SELECT JSON_EXTRACT(Priv, ''$.auth_or'') INTO @or FROM mysql.global_priv WHERE User = @u AND Host = @h', 'SET @or = NULL');
+            PREPARE s FROM @s;
+            EXECUTE s;
             SELECT CONCAT('answer=', CASE
-              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('mysql_native_password', '') AND authentication_string = @hash THEN 'same'
+              WHEN @or LIKE '%"ed25519"%' THEN 'ed25519'
+              WHEN @or LIKE '%"parsec"%' THEN 'parsec'
               WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN plugin
               ELSE 'other' END)
             FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
@@ -1041,7 +1128,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "client=mysql\ncommand -v mariadb >/dev/null 2>&1 && client=mariadb\nout=$(\"$client\" \"$@\") || exit\nfor answer in same other ed25519 parsec sha256_password; do\n  case $out in *\"answer=$answer\"*) echo \"$answer\" ;; esac\ndone\n", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SET SESSION sql_mode = '', sql_log_off = 1, long_query_time = 31536000;
             UPDATE performance_schema.threads SET INSTRUMENTED = 'NO' WHERE PROCESSLIST_ID = CONNECTION_ID();
@@ -1055,8 +1142,13 @@ cases:
             SET @s = IF(@maria OR VERSION() LIKE '8.%', 'SET @hash = CONCAT(''*'', UPPER(SHA1(UNHEX(SHA1(@p)))))', 'DO 0');
             PREPARE s FROM @s;
             EXECUTE s;
+            SET @s = IF(@maria, 'SELECT JSON_EXTRACT(Priv, ''$.auth_or'') INTO @or FROM mysql.global_priv WHERE User = @u AND Host = @h', 'SET @or = NULL');
+            PREPARE s FROM @s;
+            EXECUTE s;
             SELECT CONCAT('answer=', CASE
-              WHEN plugin IN ('mysql_native_password', '') THEN IF(authentication_string = @hash, 'same', 'other')
+              WHEN plugin IN ('mysql_native_password', '') AND authentication_string = @hash THEN 'same'
+              WHEN @or LIKE '%"ed25519"%' THEN 'ed25519'
+              WHEN @or LIKE '%"parsec"%' THEN 'parsec'
               WHEN plugin IN ('ed25519', 'parsec', 'sha256_password') THEN plugin
               ELSE 'other' END)
             FROM mysql.user WHERE User = @u AND Host = @h AND plugin <> 'caching_sha2_password';
@@ -1155,7 +1247,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'6d795f60617070' USING utf8mb4);
@@ -1164,7 +1256,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             CREATE DATABASE `my_``app` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -1187,7 +1279,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
@@ -1212,7 +1304,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
@@ -1221,7 +1313,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             ALTER DATABASE `app` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -1242,7 +1334,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
@@ -1251,7 +1343,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             ALTER DATABASE `app` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -1270,7 +1362,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
@@ -1279,7 +1371,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             ALTER DATABASE `app` CHARACTER SET utf8mb4 COLLATE latin1_bin;
         result: {exitCode: 1, stdout: "", stderr: "ERROR 1253 (42000) at line 1: COLLATION 'latin1_bin' is not valid for CHARACTER SET 'utf8mb4'\n"}
@@ -1300,7 +1392,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
@@ -1323,7 +1415,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
@@ -1346,7 +1438,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             SELECT JSON_OBJECT('characterSet', default_character_set_name, 'collation', default_collation_name)
             FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = CONVERT(x'617070' USING utf8mb4);
@@ -1355,7 +1447,7 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--skip-html", "--skip-xml", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output", "--skip-force", "--skip-safe-updates", "--default-character-set=utf8mb4", "--database=mysql"]
           stdin: |
             DROP DATABASE `app`;
         result: {exitCode: 0, stdout: "", stderr: ""}
