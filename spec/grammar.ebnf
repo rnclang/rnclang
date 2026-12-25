@@ -21,8 +21,8 @@ Import
     = Directive* "import" StaticString ("as" ID)? NL
 
 Decl
-    = Directive* (Input | Secret | Record | Operation)
-    | Build* (Params | Resources | Template | TestDecl | Defaults | Handler)
+    = Directive* (Input | Secret | Record | Operation | Template)
+    | Build* (Params | Resources | TestDecl | Defaults | Handler)
     | NoLint* Session
     | Sessions
 

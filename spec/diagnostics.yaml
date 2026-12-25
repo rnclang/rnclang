@@ -938,3 +938,12 @@ RCL7019:
     file declares
   at: the declared name, or the path of an import without an alias
   rule: hides-prelude-name
+
+RCL7020:
+  name: UnencodedInsertion
+  title: >-
+    A template file of JSON or YAML inserts a string without json or
+    yaml. A quote, a colon or a number sign in the string changes the
+    document or breaks it
+  at: the path after source
+  rule: unencoded-insertion

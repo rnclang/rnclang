@@ -801,6 +801,15 @@ def edit_diagnostics(text, read):
         "    file declares\n"
         "  at: the declared name, or the path of an import without an alias\n"
         "  rule: hides-prelude-name\n"
+        "\n"
+        "GDX7020:\n"
+        "  name: UnencodedInsertion\n"
+        "  title: >-\n"
+        "    A template file of JSON or YAML inserts a string without json or\n"
+        "    yaml. A quote, a colon or a number sign in the string changes the\n"
+        "    document or breaks it\n"
+        "  at: the path after source\n"
+        "  rule: unencoded-insertion\n"
     )
     # A shell can evaluate the text of a value, so only an int stands in such
     # a place (language.md, section 12.11).

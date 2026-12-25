@@ -64,6 +64,14 @@ cases:
       type Host:
           rack: int
     error: {code: RCL2010, at: "1:29"}
+  - name: a selector on a template
+    source: |
+      @nolint(unencoded-insertion)[source]: "The names have only letters"
+      template word:
+          text: "x"
+
+      output: render(word)
+    error: {code: RCL2010, at: "1:30"}
   - name: a selector on an entry of sessions
     source: |
       sessions:
