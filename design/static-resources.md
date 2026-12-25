@@ -105,7 +105,7 @@ file "/srv/logo.bin":
 | Lines for one file | 3 and a name | 3 and a name | None |
 | Words of the grammar | 1 | 1 | None |
 | Names that a parameter cannot have | 1 | 1 | None: functions have a name space of their own |
-| All files in one place | Yes | Yes | No. The report of `runcil build --manifest` lists the files of a program |
+| All files in one place | Yes | Yes | No. The record of a run lists the files of its program ([tool.md](../spec/tool.md)), and so does `build --manifest` of `runcil` |
 | One file in a template and in a step | One path | One path | The path twice |
 | New for a reader | A record and a form `text "x"` that nothing else has | The same | A call |
 
