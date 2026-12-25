@@ -315,7 +315,8 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 | `uri` | Prelude | after the MVP | `http.get url as reply`, then `json.decode[Status](reply.body)` | A client inside the program. The request starts from the host, also through `ssh` |
 | `wait_for` on a URL | Prelude | after the MVP | `http.check url, policy.attempts: 30, policy.delay: 2s` | |
 | `wait_for` on a port | Prelude | after the MVP | `net.check "db01", port: 5432` with a policy | |
-| `firewalld`, `ufw`, `iptables` | Standard packages | later | `iptables.rules`, then `firewalld.rule`, `ufw.rule` | The real tasks use `iptables`. One package for each tool: their models differ too much for one contract |
+| `iptables`, `iptables_state` | Standard package | later | `iptables.rules`, with a text in the format of `iptables-save` | A list of all rules of a chain, and not one rule for each step: the order of the rules matters, and a rule that the scenario no longer has goes away |
+| `firewalld`, `ufw` | Standard packages | later | `firewalld.rule`, `ufw.rule` | One package for each tool: their models differ too much for one contract |
 | `mount` | Standard package | later | `mount.point "/data", source: dev, type: "ext4"` | |
 | `sysctl` | Standard package | later | `sysctl.value "vm.swappiness", value: "10"` | |
 | `git` | Standard package | later | `git.checkout url, to: "/opt/app", ref: tag` | The operation compares the commit that the name has in the repository with the one of the directory, so a dry run can say whether it changes something. Changed files fail it, unless `force: true` |
