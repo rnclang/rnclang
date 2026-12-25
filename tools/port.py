@@ -3876,7 +3876,7 @@ def edit_conformance_readme(text, read):
                   "An entry of `events` is an event of the run, as `--events json` writes it "
                   "([events.md](../events.md)), with `event` and the fields that the case compares. Only the "
                   "events of the kinds that `events` names are compared: the run reports exactly "
-                  "these, in this order. A field that an entry does not have is not compared, and one with the value `null` is absent or null in the event.\n\n"
+                  "these, in this order. A field that an entry does not have is not compared, and one with the value `null` must be absent from the event. Inside `result`, `null` is the value null.\n\n"
                   "The size of a piece of output is not defined (events.md, section 3), so `output` "
                   "events are compared after their pieces are joined. The pieces of one stream of one "
                   "try count as one event, at the place of the first piece, whose `text` holds their "
