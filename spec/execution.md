@@ -357,7 +357,7 @@ A second stop can come during a cleanup: a cancellation while the hooks run afte
 `reboot` on the machine of the program asks its caller for a restart, with the failure `RCL5010` ([operations.md](operations.md), section 5.3). The run ends as after a failure, with the status `failed` and the error `RCL5010`. But nothing went wrong, so some rules differ:
 
 - `RCL5010` is never tolerated and never tried again, as `RCL5004`.
-- No further step or iteration starts, whatever `maxFailures` says. The iterations and the steps of a batch that are running go on to their end.
+- No further step or iteration starts, whatever `maxFailures` says. The iterations and the steps of a batch that are running go on to their end. The one that asked counts when it has ended, with its hooks, as a failed one does.
 - Around the operation, `on failure` does not run. `always` runs.
 - A handler that was notified and did not run is pending (language.md, section 27.7).
 
