@@ -28,7 +28,7 @@ A library works with one C library. For Linux that is glibc or musl. A tool says
 #include <stddef.h>
 #include <stdint.h>
 
-/* Bytes without a zero at their end. */
+/* length bytes. Each can be zero, and no zero is needed after them. */
 typedef struct runcil_text {
     const char *bytes;
     size_t length;
@@ -74,8 +74,8 @@ The last line is that of a library with the name `site`. The rest is the same in
 
 | Function | Result |
 |---|---|
-| `describe` | The object that the option `--describe` of a program prints ([tool.md](tool.md), section "Description"). The text belongs to the library and stays valid |
-| `create` | A run that has not started. It copies what `request` points to, so the host can release it at once. The result is never null |
+| `describe` | The object that the option `--describe` of a program prints ([tool.md](tool.md), section "Description"), with the options of section 4 in `options`. The text belongs to the library and stays valid |
+| `create` | A run that has not started. It copies the request with its texts and arrays, so the host can release them at once. It does not copy what `context` points to: that stays valid until `perform` has returned. The result is never null |
 | `perform` | Runs the scenario and returns when the run has ended. The value is the exit status that a program would have ([tool.md](tool.md), section "Exit status") |
 | `cancel` | Cancels the run as the first signal cancels a program ([tool.md](tool.md), section "Cancellation"). A second call ends the cleanup at once. The function does not wait |
 | `result` | The result of the run (section 6). The text belongs to the run and is valid until `destroy` |
@@ -91,20 +91,21 @@ The last line is that of a library with the name `site`. The rest is the same in
 
 - **`arguments`** is an argument file in JSON ([tool.md](tool.md), section "Argument file"). An empty text is a run without arguments.
 - **`secrets`** are the values of the secrets of the scenario by their names. A value is taken as it is, without a line break removed. For a secret of the type `string` it is UTF-8. This is the only source: the library reads no variable `RUNCIL_SECRET_…` and asks nobody. The library erases its copies when the run has ended. The host erases its own.
-- **`options`** are options of a program, each written as on its command line in one text with its value, such as `--tags=config`. The list `options` of the description names those that a library takes. It can be shorter than this table:
+- **`options`** are options of a program, each written as on its command line in one text with its value, such as `--tags=config`. The list `options` of the description names those that this library takes, by the rules of [tool.md](tool.md), out of this table:
 
   | Option | Note |
   |---|---|
   | `--dry-run`, `--exit-code` | |
   | `--tags`, `--skip-tags`, `--run-handlers` | |
   | `--run-label`, `--otlp` | |
-  | `--reconnect-timeout`, `--inventory` | |
+  | `--reconnect-timeout` | |
+  | `--inventory`, `--limit`, `--forks`, `--max-failures` | `--inventory` names a file. The value `-` is an error, because a library does not read the standard input |
   | `--verbose` | The events have the output of processes |
 
   The other options of a program say where it reads and writes. A library has its interface for that.
 - **`event`** gets the events of the run (section 5). A null pointer is a host that wants none.
 
-`perform` checks the request: a name in `secrets` that the scenario does not declare, a secret that is missing, an option that is not in the table, and arguments that do not fit. If one of them is wrong, it runs nothing and returns 2, and the result has the messages.
+`perform` checks the request: a name in `secrets` that the scenario does not declare or that stands twice, a secret that is missing, an option that is not in the table, and arguments that do not fit. If one of them is wrong, it runs nothing and returns 2, and the result has the messages.
 
 ## 5. Events
 
@@ -128,7 +129,7 @@ The result is one JSON object in UTF-8:
 | `messages` | What was wrong with the request, for a person: a list of texts. They name parameters, secrets and options, and no command line. Absent if nothing was wrong |
 
 ```json
-{"status": 0, "output": {"release": "1.4.2"}, "end": {"version": 1, "event": "end", "status": "success", "duration": "12.4s"}}
+{"status": 0, "output": {"release": "1.4.2"}, "end": {"version": 1, "event": "end", "time": "2026-12-25T09:30:12.418Z", "status": "success", "duration": "12.4s"}}
 ```
 
 A sensitive value is in none of them. The rules for events and for the output of a program hold ([secrets.md](secrets.md), section 7).
