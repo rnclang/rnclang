@@ -476,7 +476,7 @@ The entry scenario of a playbook with several plays runs the plays in their orde
 - **A local play** works on the machine that runs the tool, once for each of its hosts, and opens no session. A play with `hosts: localhost` has the host `localhost`. If the inventory does not name it, the host has the variables that Ansible gives it, those of the group `all`, of `group_vars/all` and of `host_vars/localhost`, and an entry `all` or `*` of another play does not select it. With an inventory file of Runcil, which has all variables in itself, it has no variables and no groups. As with Ansible, `--limit` has to select it, or the play does not run. If `hosts` has the name `127.0.0.1` or `::1`, that is the name of the host.
 - **The check** comes once, before the first play, for all hosts. It binds the parameters of every play that has the host, and it opens the session of each host that has a play which is not local. So a value that is missing for the last play is found before the first play changes a host. A host needs the parameters of its own plays only.
 - **The plays.** Each play runs on those of its hosts that passed the check, `--forks` at a time. `--max-failures` holds for each play as for the run of one scenario. A play on which a host failed is the last one.
-- **become.** The `sudo` session of `--become` and `--ask-become-password` is one of the hosts. With `--become`, a task of a local play that has no `become`, its own or that of the play, is therefore an error of the command line (status 2), with the line of the task.
+- **become.** The `sudo` session of `--become` and `--ask-become-password` is one of the hosts. The password is for the hosts too, and `sudo` on the machine that runs the tool does not get it. A task of a local play with `become: true` needs a `sudo` there that asks for no password. Otherwise the task fails with `RCL5305`, and the check does not find this before the first play. With `--become`, a task of a local play that has no `become`, its own or that of the play, is therefore an error of the command line (status 2), with the line of the task.
 
 The wrapper of section 5.2 has these lines for a playbook with the plays `site-1`, for hosts, and `site-2`, which is local:
 
@@ -501,8 +501,10 @@ group "Check the hosts" as checked:
         remote: ssh:
             host: h.address ?? h.name
 
+    on: remote
+
     steps:
-        remote.fs.stat "/":
+        fs.stat "/":
             when: args1 != null
 
     outputs:
@@ -537,12 +539,15 @@ group "Run on the hosts" as ran2:
             forward c.args2
 ```
 
-The other settings of the sessions, `sudo`, the secrets and the last step are those of section 5. `plays` has the names of the hosts of each play, and `names1` the names of the parameters of the first play. A group whose hosts are not all in its play skips the others, and a skipped iteration is no part of the play.
+The other settings of the sessions, `sudo`, the secrets and the last step are those of section 5. So with the session `root` the check and every group of a play for hosts have `on: root`, and the check finds a host whose `sudo` refuses. The group of a local play has no session and no `on`. `plays` has the names of the hosts of each play, and `names1` the names of the parameters of the first play. A group whose hosts are not all in its play skips the others, and a skipped iteration is no part of the play.
 
 Section 7 reads like this for several plays:
 
-- An outcome belongs to a host and not to a play. A host is changed if one of its plays changed it, and unchanged if all of its plays ended without a change.
-- A host is not started if one of its plays did not start there, although an earlier one can have changed it. So the value for `--limit` has every host that is not done. A second run begins with the first play again.
+- An outcome belongs to a host and not to a play. The first of these rules that fits decides.
+- A host is failed if one of its plays failed there, whatever the earlier ones did.
+- A host is not started if one of its plays did not start there, although an earlier one can have changed it.
+- A host is changed if one of its plays changed it, and else unchanged.
+- The value for `--limit` has every host that is not done. A second run begins with the first play again.
 
 ---
 
