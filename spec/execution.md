@@ -488,7 +488,7 @@ group "Deploy":
 
 A step that a run performs can read the result of a step that the run leaves out, which has none. A run never starts with such a read.
 
-A step of the run is a selected operation or an entered step. It reads a name if one of its expressions names it: its guard, its title, a policy, an argument, the collection of `each`, a limit, the subject of a `match` step, or `output` or `outputs` of an invocation. It also reads what the steps of its hooks read, and what the steps of every handler read that it names in `notify`. With `--run-handlers`, the steps of every handler of an entered scope read too.
+A step of the run is a selected operation or an entered step. It reads a name if one of its expressions names it: its guard, its title, a policy, an argument, the collection of `each`, a limit, the subject of a `match` step, or `output` or `outputs` of an invocation. It also reads what the steps of its hooks read, and what the steps of every handler read that it names in `notify`. The handlers that `--run-handlers` names count as notified (section 11.4), so the steps of each of them in an entered scope read too.
 
 A read is followed to what binds the name:
 

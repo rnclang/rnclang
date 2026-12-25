@@ -2676,7 +2676,7 @@ group "Deploy":
 
 A step that a run performs can read the result of a step that the run leaves out, which has none. A run never starts with such a read.
 
-A step of the run is a selected operation or an entered step. It reads a name if one of its expressions names it: its guard, its title, a policy, an argument, the collection of `each`, a limit, the subject of a `match` step, or `output` or `outputs` of an invocation. It also reads what the steps of its hooks read, and what the steps of every handler read that it names in `notify`. With `--run-handlers`, the steps of every handler of an entered scope read too.
+A step of the run is a selected operation or an entered step. It reads a name if one of its expressions names it: its guard, its title, a policy, an argument, the collection of `each`, a limit, the subject of a `match` step, or `output` or `outputs` of an invocation. It also reads what the steps of its hooks read, and what the steps of every handler read that it names in `notify`. The handlers that `--run-handlers` names count as notified (section 11.4), so the steps of each of them in an entered scope read too.
 
 A read is followed to what binds the name:
 
@@ -4363,7 +4363,9 @@ def edit_dry_run(text, read):
     text = replace(text, "A dry run has work left if at least one step is planned or unknown. "
                    "This fact is part of its outcome (section 9).\n",
                    "A dry run has work left if at least one step is planned or unknown. "
-                   "This fact is part of its outcome (section 9).\n\n"
+                   "This fact is part of its outcome (section 9). An operation that was left out and then "
+                   "failed, because its `output` cannot be evaluated, is in the state failed. Its work is "
+                   "left all the same, and the counts of section 9.2 hold it as a planned operation.\n\n"
                    "Work that is left does not always mean that a machine differs from its scenario. "
                    "A dry run that came to its end says one of three things:\n\n"
                    "| The dry run | When |\n|---|---|\n"
