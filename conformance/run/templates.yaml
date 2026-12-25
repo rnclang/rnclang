@@ -1,0 +1,40 @@
+# Templates in a run: language.md, section 22.
+cases:
+  - name: a secret with a line feed at its end
+    source: |
+      template unit:
+          param token: string
+
+          text: f|
+              token = $token
+
+      secret token: string
+
+      file "/etc/app/token.conf":
+          content: render(unit, token)
+    secrets: {token: "s3cr3t\n"}
+    status: failed
+    error: {code: RCL4014, at: "5:17"}
+    calls: []
+  - name: a value that a dry run does not know is not checked
+    dryRun: true
+    source: |
+      template unit:
+          param user: string
+
+          text: "User=$user\n"
+
+      exec ["id", "-un"] as id
+
+      file "/etc/app/app.conf":
+          content: render(unit, id.stdout)
+    status: success
+    calls:
+      - operation: exec
+        args: {cmd: ["id", "-un"]}
+        state: planned
+        changed: null
+      - operation: file
+        args: {path: "/etc/app/app.conf", content: {"$unknown": true}}
+        state: planned
+        changed: {"$unknown": true}

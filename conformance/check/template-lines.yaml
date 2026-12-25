@@ -1,0 +1,29 @@
+# Values with a line break in a template: language.md, section 22.1.
+cases:
+  - name: a constant with a line feed before other text
+    source: |
+      template unit:
+          param user: string
+
+          text: "User=$(join(["a", "b"], "\n"))\nGroup=$user"
+
+      message render(unit, "app")
+    error: {code: RCL4014, at: "4:17"}
+  - name: a constant with a line feed alone on its line
+    source: |
+      template unit:
+          param user: string
+
+          text: "$(join(["a", "b"], "\n"))\nGroup=$user"
+
+      message render(unit, "app")
+    ok: true
+  - name: a literal with a line feed is text of the template
+    source: |
+      template unit:
+          param user: string
+
+          text: "User=$("a\nb")\nGroup=$user"
+
+      message render(unit, "app")
+    ok: true

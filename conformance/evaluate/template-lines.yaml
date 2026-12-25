@@ -1,0 +1,235 @@
+# Values with a line break in a template: language.md, section 22.1.
+cases:
+  - name: a line feed in a value before other text
+    source: |
+      template unit:
+          param user: string
+
+          text: f|
+              [Service]
+              User=$user
+              ExecStart=/usr/bin/app
+
+      param user: string
+
+      output: render(unit, user)
+    args: {user: "app\nExecStartPre=/bin/evil"}
+    error: {code: RCL4014, at: "6:14"}
+  - name: a line feed at the end of a value
+    source: |
+      template unit:
+          param user: string
+
+          text: "User=$(user)\n"
+
+      param user: string
+
+      output: render(unit, user)
+    args: {user: "app\n"}
+    error: {code: RCL4014, at: "4:17"}
+  - name: a carriage return in a value
+    source: |
+      template unit:
+          param user: string
+
+          text: "User=$user"
+
+      param user: string
+
+      output: render(unit, user)
+    args: {user: "app\r"}
+    error: {code: RCL4014, at: "4:17"}
+  - name: a value of several lines alone on its line
+    source: |
+      template page:
+          param body: string
+
+          section parts:
+              each: n in [1, 2]
+              text: "$body"
+
+          text: f|
+              begin
+                $body   
+              $(body)
+              $[parts]
+              end
+
+      param body: string
+
+      output: render(page, body)
+    args: {body: "a\r\nb\n"}
+    output: "begin\n  a\r\nb\n   \na\r\nb\n\na\r\nb\na\r\nb\nend\n"
+  - name: a tab before an insertion is other text
+    source: |
+      template rule:
+          param command: string
+
+          text: "all:\n\t$command\n"
+
+      param command: string
+
+      output: render(rule, command)
+    args: {command: "a\nb"}
+    error: {code: RCL4014, at: "4:20"}
+  - name: another insertion is other text, also if it is empty
+    source: |
+      template pair:
+          param first: string
+          param second: string
+
+          text: f|
+              $first$second
+
+      param text: string
+
+      output: render(pair, "", text)
+    args: {text: "a\nb"}
+    error: {code: RCL4014, at: "6:15"}
+  - name: a line feed in a value of a section
+    source: |
+      template list:
+          param names: list[string]
+
+          section entries:
+              each: name in names
+              text: "- $name"
+
+          text: f|
+              $[entries]
+
+      param names: list[string]
+
+      output: render(list, names)
+    args: {names: ["a", "b\nc"]}
+    error: {code: RCL4014, at: "6:18"}
+  - name: a line feed in a value of a template file
+    files:
+      main.rcl: |
+        template unit:
+            param user: string
+
+            source: "./unit.rclt"
+
+        param user: string
+
+        output: render(unit, user)
+      unit.rclt: |
+        [Service]
+        User=$user
+    args: {user: "a\nb"}
+    error: {code: RCL4014, at: "2:6", file: "unit.rclt"}
+  - name: the text of a literal in an insertion belongs to the template
+    source: |
+      template server:
+          param name: string
+          param port: int?
+          param note: string
+
+          text: f|
+              server $name;$("\n    listen $port;\n    $note\n" if port has value else "")
+
+      param note: string
+
+      output: [render(server, "a", 80, note), render(server, "b", null, note)]
+    args: {note: "x\ny"}
+    output: ["server a;\n    listen 80;\n    x\ny\n\n", "server b;\n"]
+  - name: a value in the first line of a literal in an insertion
+    source: |
+      template server:
+          param name: string
+          param on: bool
+
+          text: "server $("$name\nend" if on else "none")"
+
+      param name: string
+
+      output: render(server, name, true)
+    args: {name: "a\nb"}
+    error: {code: RCL4014, at: "5:22"}
+  - name: a value in the last line of a literal in an insertion
+    source: |
+      template server:
+          param name: string
+          param on: bool
+
+          text: "$(("begin\n$name") if on else "none") end"
+
+      param name: string
+
+      output: render(server, name, true)
+    args: {name: "a\nb"}
+    error: {code: RCL4014, at: "5:23"}
+  - name: a value in a branch and in a case of a match
+    source: |
+      template branch:
+          param value: string
+          param on: bool
+
+          text: "a $value" if on else "$value"
+
+      template case:
+          param value: string
+          param kind: string
+
+          text: match kind
+              "line": "a $value"
+              else: "$value"
+
+      param value: string
+      param last: string
+
+      output: [render(branch, value, false), render(case, value, "text"), render(case, last, "line")]
+    args: {value: "a\nb", last: "c\nd"}
+    error: {code: RCL4014, at: "12:20"}
+  - name: a value in a folded text
+    source: |
+      template note:
+          param text: string
+
+          text: f>
+              first
+              $text
+
+      param text: string
+
+      output: render(note, text)
+    args: {text: "a\nb"}
+    error: {code: RCL4014, at: "6:9"}
+  - name: line feeds outside of the text of a template
+    source: |
+      template data:
+          param value: string
+
+          values:
+              line: "a $value"
+              all: [line, "b $value"]
+
+          data:
+              line: "c $value"
+              all: all
+
+      template text:
+          param value: string
+
+          values:
+              line: "a $value"
+
+          text: f|
+              $line
+              $(trim(" b $value "))
+
+      param value: string
+
+      values:
+          text: "d $value"
+
+      output:
+          data: render(data, value)
+          rendered: render(text, value)
+          text: text
+    args: {value: "x\ny"}
+    output:
+      data: {line: "c x\ny", all: ["a x\ny", "b x\ny"]}
+      rendered: "a x\ny\nb x\ny\n"
+      text: "d x\ny"
