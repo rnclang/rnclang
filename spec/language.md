@@ -2861,7 +2861,7 @@ param server: types.Server
 message server.name
 ```
 
-`types.rcl` has no steps and no output, so it has no scenario. It can be imported for its types, its templates and its resources. A file that only declares operations is such a file too (section 13.17). An invocation of it, such as `types` alone on a line, is the error `RCL2103`, at the head.
+`types.rcl` has no steps and no output, so it has no scenario. It can be imported for its types and its templates. A file that only declares operations is such a file too (section 13.17). An invocation of it, such as `types` alone on a line, is the error `RCL2103`, at the head.
 
 ## 13.10. Name resolution
 
