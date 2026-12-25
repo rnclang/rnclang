@@ -56,3 +56,80 @@ cases:
       param name: string
     argv: ["--no-history", "--help"]
     status: 0
+
+  # Labels (tool.md, section "Labels").
+  - name: labels in both forms
+    source: |
+      param name: string
+    argv: ["--run-label", "revision=3f1c0a7", "--name=web", "--run-label=trigger=schedule"]
+    args: {name: web}
+  - name: a label whose value has an equals sign
+    source: |
+      param name: string
+    argv: ["--name=web", "--run-label=query=a=b"]
+    args: {name: web}
+  - name: a label with every kind of character in its key
+    source: |
+      param name: string
+    argv: ["--name=web", "--run-label=ci.example/job_id-2=17"]
+    args: {name: web}
+  - name: a label in a dry run
+    source: |
+      param name: string
+    argv: ["--name=web", "--dry-run", "--run-label=trigger=schedule"]
+    args: {name: web}
+  - name: a label without a value of the option
+    source: |
+      param name: string = "web"
+    argv: ["--run-label"]
+    status: 2
+  - name: a label without an equals sign
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=revision"]
+    status: 2
+  - name: a label with an empty key
+    source: |
+      param name: string = "web"
+    argv: ["--run-label==a"]
+    status: 2
+  - name: a label with an empty value
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=revision="]
+    status: 2
+  - name: a label with an upper-case letter in its key
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=Revision=a"]
+    status: 2
+  - name: a label whose key starts with a digit
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=1a=b"]
+    status: 2
+  - name: a label with a line feed in its value
+    source: |
+      param name: string = "web"
+    argv: ["--run-label", "note=a\nb"]
+    status: 2
+  - name: a label whose key stands twice
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=a=1", "--run-label=a=2"]
+    status: 2
+  - name: a label whose key is too long
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk=1"]
+    status: 2
+  - name: a label whose value is too long
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=a=vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"]
+    status: 2
+  - name: too many labels
+    source: |
+      param name: string = "web"
+    argv: ["--run-label=k0=1", "--run-label=k1=1", "--run-label=k2=1", "--run-label=k3=1", "--run-label=k4=1", "--run-label=k5=1", "--run-label=k6=1", "--run-label=k7=1", "--run-label=k8=1", "--run-label=k9=1", "--run-label=k10=1", "--run-label=k11=1", "--run-label=k12=1", "--run-label=k13=1", "--run-label=k14=1", "--run-label=k15=1", "--run-label=k16=1", "--run-label=k17=1", "--run-label=k18=1", "--run-label=k19=1", "--run-label=k20=1", "--run-label=k21=1", "--run-label=k22=1", "--run-label=k23=1", "--run-label=k24=1", "--run-label=k25=1", "--run-label=k26=1", "--run-label=k27=1", "--run-label=k28=1", "--run-label=k29=1", "--run-label=k30=1", "--run-label=k31=1", "--run-label=k32=1"]
+    status: 2

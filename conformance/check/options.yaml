@@ -95,3 +95,8 @@ cases:
       param projectRoot: string
       param maxFileSize: int = 10
     ok: true
+  - name: parameter with the option run-label
+    source: |
+      param runLabel: string = "a"
+      param label: string = "b"
+    error: {code: RCL2210, at: "1:7"}

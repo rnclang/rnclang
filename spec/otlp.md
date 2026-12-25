@@ -63,6 +63,7 @@ A span has these attributes. One that does not apply is absent.
 | `runcil.run.id` | Root | The id of the run |
 | `runcil.dry_run` | Root | `true` in a dry run |
 | `runcil.tags`, `runcil.skip_tags` | Root | The tags of the selection, as in the event `end` |
+| `runcil.label.` and the key | Root | The value of the label with this key ([tool.md](tool.md), section "Labels") |
 | `runcil.operation` | Step | `operation` of its events |
 | `runcil.module` | Step | `module` of its events |
 | `runcil.host` | Step | The name of the host, in an iteration of the wrapper over the hosts |
