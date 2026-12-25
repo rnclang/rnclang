@@ -292,6 +292,36 @@ cases:
       - operation: system.timeZone
         args: {name: "Europe/Berlin"}
 
+  - name: system.timeZone corrects a link that only ends with the name
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "Europe/Berlin\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: null}
+      - machine: local
+        operation: link
+        args: {path: "/etc/localtime", to: "../usr/share/zoneinfo/Europe/Berlin"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
   - name: system.timeZone puts a link in the place of a file
     source: |
       import "std/system" as system

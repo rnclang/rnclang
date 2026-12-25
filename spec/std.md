@@ -962,7 +962,7 @@ A `state` other than these two, and a character set or a collation with other ch
 
 # 13. std/system
 
-The package `std/system` keeps the host name and the time zone of a Linux machine. It needs `sh`, `uname` and `readlink`, and no running systemd, so it also works in the directory of a system that is being installed.
+The package `std/system` keeps the host name and the time zone of a Linux machine. It needs `sh`, `uname` and `readlink`, and no running systemd.
 
 ```rcl
 import "std/system" as system
@@ -991,6 +991,7 @@ It works in this order:
 3. If the running system has another name, `exec` of `["sh", "-c", <script>, "sh", <name>]` writes the name to `/proc/sys/kernel/hostname`.
 
 - A name has parts with dots between them. A part has ASCII letters, digits and `-`, and does not start or end with `-`. The whole name has at most 64 characters, the limit of the kernel. Another name is `RCL4005`.
+- The name belongs to the running kernel. In a `chroot` for a system that is being installed, the operation would name the machine that installs it. `file` writes `/etc/hostname` there.
 - The operation does not change `/etc/hosts`. `file.line` does ([operations.md](operations.md), section 4.9).
 - A program that is running can keep the old name until it starts again.
 - In a container the name usually belongs to the program that starts the container, and `/etc/hostname` cannot be replaced there. The failure is that of `file`.

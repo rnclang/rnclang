@@ -17,7 +17,7 @@ fs.stat "/etc/localtime" as there
 fs.stat "/etc/timezone" as named
 
 values:
-    same: regex.replace(trim(asked.stdout ?? ""), '^(\.\.|)/usr/share/zoneinfo/', "") == name
+    same: trim(asked.stdout ?? "") in ["../usr/share/zoneinfo/$name", "/usr/share/zoneinfo/$name"]
     kind: there.output.kind if there.output has value else ""
 
 # Amazon Linux 2 has a copy of the zone here and not a link.
