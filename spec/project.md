@@ -132,7 +132,7 @@ tool: "^0.3"
 - A tool with another version reports the error `RCL2111` at the value. The message names the range and the version of the tool.
 - This error comes before every other error of the project, and the tool reports no other one with it. A key of `runcil.yaml` that the tool does not know can be the reason for the range.
 - Every command that reads `runcil.yaml` follows the key. `run` with a program that was built before does not: another tool built that program ([tool.md](tool.md)).
-- A version of three numbers, such as `"0.3.1"`, gives every machine the same standard packages. The record of a run names the tool that built the program ([tool.md](tool.md), section "The lines").
+- A version of three numbers, such as `"0.3.1"`, accepts this release and the versions with a text after its numbers. If no machine has one of those, all of them have the same standard packages. The record of a run names the tool that built the program ([tool.md](tool.md), section "The lines").
 
 The version belongs to one tool. Two tools by different makers count their versions on their own, so a project for both has no use for the key. A package names no range: the project chooses its packages and its tool, and only the project can change them.
 
