@@ -113,7 +113,7 @@ values:
         ["--defaults-extra-file=$optionFile"] if optionFile has value else [],
         ["--batch", "--raw", "--skip-column-names", "--skip-reconnect"],
         # An option file can turn these on for the people who use the client.
-        ["--skip-verbose", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
+        ["--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
         ["--skip-force", "--skip-safe-updates"],
         ["--default-character-set=utf8mb4", "--database=mysql"],
         ["--host=$server"] if server has value else [],
@@ -146,11 +146,11 @@ exec client as asked:
 
 values:
     answer: asked.stdout ?? ""
-    exists: regex.matches(answer, '^account=1')
+    exists: regex.matches(answer, '(?m)^account=1')
     lines: regex.findAll(answer, '(?m)^GRANT (.+?) ON (\*\.\*|`(?:[^`]|``)+`\.(?:\*|`(?:[^`]|``)+`)) TO .*$')
     known: [render(rights, line[1])[0] for line in regex.findAll(answer, '(?m)^([^\t\n]+)\t')]
     # Nobody can log in to a new account: no password has this hash.
-    create: "CREATE USER $account IDENTIFIED $("VIA mysql_native_password USING 'invalid'" if regex.matches(answer, '^account=. mariadb=1') else "WITH caching_sha2_password AS '$$A$$005$$NobodyHasThisHash123...........................................'");\n"
+    create: "CREATE USER $account IDENTIFIED $("VIA mysql_native_password USING 'invalid'" if regex.matches(answer, '(?m)^account=. mariadb=1') else "WITH caching_sha2_password AS '$$A$$005$$NobodyHasThisHash123...........................................'");\n"
     changes: collect
         each: object in objects
         item: render(statements, object: object.sql, account: account, wanted: object.wanted, there: [concat(render(rights, line[1]), ["GRANT OPTION"] if contains(line[0], " WITH GRANT OPTION") else []) for line in lines when line[2] == object.sql], every: [r for r in known when object.sql == "*.*" and r not in ["GRANT OPTION", "PROXY", "USAGE"]])

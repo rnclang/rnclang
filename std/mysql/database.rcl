@@ -49,7 +49,7 @@ values:
         ["--defaults-extra-file=$optionFile"] if optionFile has value else [],
         ["--batch", "--raw", "--skip-column-names", "--skip-reconnect"],
         # An option file can turn these on for the people who use the client.
-        ["--skip-verbose", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
+        ["--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
         ["--skip-force", "--skip-safe-updates"],
         ["--default-character-set=utf8mb4", "--database=mysql"],
         ["--host=$server"] if server has value else [],
@@ -67,7 +67,7 @@ exec client as asked:
         FROM (SELECT 1) AS one LEFT JOIN information_schema.schemata ON schema_name = $text;
 
 values:
-    database: json.decode[Database](asked.stdout ?? "{}")
+    database: json.decode[Database](at(regex.find(asked.stdout ?? "", '(?m)^[{].*[}]$') ?? [], 0) ?? "{}")
     exists: database.characterSet has value
     # An older server writes utf8 for utf8mb3.
     there: [regex.replace(x ?? "", '^utf8(_|$)', 'utf8mb3$1') for x in [database.characterSet, database.collation]]
