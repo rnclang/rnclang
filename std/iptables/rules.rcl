@@ -1,0 +1,62 @@
+## Keeps chains of iptables with exactly the given rules (std.md, section 14.1).
+
+## The chains and their rules, in the format of iptables-save.
+primary param rules: string
+
+## true: the rules are for IPv6, and ip6tables keeps them.
+param ipv6: bool = false
+
+## The file that the system loads when the machine starts. It gets the rules
+## after the kernel has them.
+param path: string? = null
+
+values:
+    text: join([trim(l) for l in split(rules, "\n")], "\n") + ("" if endsWith(rules, "\n") else "\n")
+    bad: [l for l in split(text, "\n") when not regex.matches(l, '^($|#|\*[a-z]+$|COMMIT$|:\S+\s+(-|[A-Z]+)(\s+\[\d+:\d+\])?$|-A\s+\S+(\s|$))')]
+
+fail "iptables.rules: $(json(join(take(bad, 1), ""))) is not a line of iptables-save":
+    code: "RCL4005"
+    when: len(bad) > 0
+
+values:
+    tables: drop(regex.split("\n" + text, '\n\*'), 1)
+    # The table and the chain, such as "filter INPUT".
+    declared: flatten([["$(split(t, "\n")[0]) $(c[1])" for c in regex.findAll(t, '(?m)^:(\S+)')] for t in tables])
+    used: flatten([["$(split(t, "\n")[0]) $(c[1])" for c in regex.findAll(t, '(?m)^-A\s+(\S+)')] for t in tables])
+    foreign: [u for u in used when u not in declared]
+
+fail "iptables.rules: the rules declare no chain, such as :INPUT DROP":
+    code: "RCL4005"
+    when: len(declared) == 0
+
+fail "iptables.rules: there is a rule for a chain that the rules do not declare: $(join(take(foreign, 1), ""))":
+    code: "RCL4005"
+    when: len(foreign) > 0
+
+values:
+    command: "ip6tables" if ipv6 else "iptables"
+    chains: flatten([split(d, " ") for d in declared])
+
+# Loads the rules in a network of its own, which ends with the process. So a
+# wrong rule changes nothing, and both answers have the same form.
+exec concat(["unshare", "-n", "sh", "-c", '"$0-restore" -w 5 && while [ $# -gt 0 ]; do "$0" -w 5 -t "$1" -S "$2" || exit; shift 2; done', command], chains) as wanted:
+    readOnly: true
+    stdin: text
+
+# An empty line stands for a chain that does not exist.
+exec concat(["sh", "-c", 'while [ $# -gt 0 ]; do "$0" -w 5 -t "$1" -S "$2" 2>/dev/null || echo; shift 2; done', command], chains) as there:
+    readOnly: true
+
+# One call changes all rules of a table at once. The chains that it does not
+# name stay.
+exec ["$command-restore", "--noflush", "-w", "5"]:
+    when: there.stdout != wanted.stdout
+    stdin: regex.replace(text, '(?m)^(:(\S+).*)$', "$$1\n-F $$2")
+    policy:
+        changedWhen: true
+
+# If the new rules cut off the connection, the run does not get here, and the
+# next start of the machine has the old ones.
+file path ?? "":
+    when: path has value
+    content: text

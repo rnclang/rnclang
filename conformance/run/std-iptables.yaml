@@ -1,0 +1,380 @@
+# The standard package std/iptables (std.md, section 14). world answers the
+# calls of host that its module makes.
+cases:
+  - name: iptables.rules gives a chain its rules
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport ssh -j ACCEPT
+              COMMIT
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P INPUT ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["iptables-restore", "--noflush", "-w", "5"], stdin: "*filter\n:INPUT DROP\n-F INPUT\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+
+  - name: iptables.rules with the rules of the kernel changes nothing
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport ssh -j ACCEPT
+              COMMIT
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+
+  - name: iptables.rules makes a chain in one of two tables
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              # The rules of the application.
+              *nat
+              :PREROUTING ACCEPT [0:0]
+              -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080
+              COMMIT
+              *filter
+              :INPUT DROP [12:3456]
+              :app - [0:0]
+              -A INPUT -p tcp --dport 8080 -m comment --comment "the \"app\"" -j app
+              -A app -s 10.0.0.0/8 -j ACCEPT
+              COMMIT
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "nat", "PREROUTING", "filter", "INPUT", "filter", "app"], readOnly: true, stdin: "# The rules of the application.\n*nat\n:PREROUTING ACCEPT [0:0]\n-A PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080\nCOMMIT\n*filter\n:INPUT DROP [12:3456]\n:app - [0:0]\n-A INPUT -p tcp --dport 8080 -m comment --comment \"the \\\"app\\\"\" -j app\n-A app -s 10.0.0.0/8 -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P PREROUTING ACCEPT\n-A PREROUTING -p tcp -m tcp --dport 80 -j REDIRECT --to-ports 8080\n-P INPUT DROP\n-A INPUT -p tcp -m tcp --dport 8080 -m comment --comment \"the \\\"app\\\"\" -j app\n-N app\n-A app -s 10.0.0.0/8 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "iptables", "nat", "PREROUTING", "filter", "INPUT", "filter", "app"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P PREROUTING ACCEPT\n-A PREROUTING -p tcp -m tcp --dport 80 -j REDIRECT --to-ports 8080\n-P INPUT DROP\n-A INPUT -p tcp -m tcp --dport 8080 -m comment --comment \"the \\\"app\\\"\" -j app\n\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["iptables-restore", "--noflush", "-w", "5"], stdin: "# The rules of the application.\n*nat\n:PREROUTING ACCEPT [0:0]\n-F PREROUTING\n-A PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080\nCOMMIT\n*filter\n:INPUT DROP [12:3456]\n-F INPUT\n:app - [0:0]\n-F app\n-A INPUT -p tcp --dport 8080 -m comment --comment \"the \\\"app\\\"\" -j app\n-A app -s 10.0.0.0/8 -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "# The rules of the application.\n*nat\n:PREROUTING ACCEPT [0:0]\n-A PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8080\nCOMMIT\n*filter\n:INPUT DROP [12:3456]\n:app - [0:0]\n-A INPUT -p tcp --dport 8080 -m comment --comment \"the \\\"app\\\"\" -j app\n-A app -s 10.0.0.0/8 -j ACCEPT\nCOMMIT\n"}
+
+  - name: iptables.rules writes the file for the next start after the rules are in the kernel
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          path: "/etc/iptables/rules.v4"
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport ssh -j ACCEPT
+              COMMIT
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P INPUT ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["iptables-restore", "--noflush", "-w", "5"], stdin: "*filter\n:INPUT DROP\n-F INPUT\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/iptables/rules.v4", content: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n", "path": "/etc/iptables/rules.v4"}
+
+  - name: iptables.rules writes a file that has other rules than the kernel
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          path: "/etc/iptables/rules.v4"
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport ssh -j ACCEPT
+              COMMIT
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/iptables/rules.v4", content: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n", "path": "/etc/iptables/rules.v4"}
+
+  - name: iptables.rules for IPv6 calls ip6tables
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          ipv6: true
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport 22 -j ACCEPT
+              COMMIT
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "ip6tables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport 22 -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "ip6tables", "filter", "INPUT"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P INPUT ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["ip6tables-restore", "--noflush", "-w", "5"], stdin: "*filter\n:INPUT DROP\n-F INPUT\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport 22 -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport 22 -j ACCEPT\nCOMMIT\n", "ipv6": true}
+
+  - name: iptables.rules fails for a wrong rule before it changes something
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport nonsense -j ACCEPT
+              COMMIT
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport nonsense -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 2, stdout: "", stderr: "iptables-restore v1.8.9 (nf_tables): invalid port/service `nonsense' specified\nError occurred at line: 4\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport nonsense -j ACCEPT\nCOMMIT\n"}
+
+  - name: iptables.rules does not write the file if the kernel refuses the rules
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          path: "/etc/iptables/rules.v4"
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport ssh -j ACCEPT
+              COMMIT
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P INPUT ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["iptables-restore", "--noflush", "-w", "5"], stdin: "*filter\n:INPUT DROP\n-F INPUT\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 4, stdout: "", stderr: "iptables-restore: line 5 failed\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n", "path": "/etc/iptables/rules.v4"}
+
+  - name: a dry run of iptables.rules looks at the rules and changes nothing
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT DROP
+              -A INPUT -i lo -j ACCEPT
+              -A INPUT -p tcp --dport ssh -j ACCEPT
+              COMMIT
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["unshare", "-n", "sh", "-c", "\"$0-restore\" -w 5 && while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" || exit; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true, stdin: "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        result: {exitCode: 0, stdout: "-P INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "while [ $# -gt 0 ]; do \"$0\" -w 5 -t \"$1\" -S \"$2\" 2>/dev/null || echo; shift 2; done", "iptables", "filter", "INPUT"], readOnly: true}
+        result: {exitCode: 0, stdout: "-P INPUT ACCEPT\n", stderr: ""}
+    status: success
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport ssh -j ACCEPT\nCOMMIT\n"}
+        state: planned
+        changed: true
+
+  - name: iptables.rules does not take a command of iptables
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT DROP
+              iptables -A INPUT -j ACCEPT
+              COMMIT
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\niptables -A INPUT -j ACCEPT\nCOMMIT\n"}
+
+  - name: iptables.rules does not take a rule that is put before the others
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT DROP
+              -I INPUT -j ACCEPT
+              COMMIT
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-I INPUT -j ACCEPT\nCOMMIT\n"}
+
+  - name: iptables.rules does not take a chain without a policy
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT
+              COMMIT
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT\nCOMMIT\n"}
+
+  - name: iptables.rules does not take a text without a chain
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              COMMIT
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\nCOMMIT\n"}
+
+  - name: iptables.rules does not take a rule for a chain that the text does not declare
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *filter
+              :INPUT DROP
+              -A FORWARD -j DROP
+              COMMIT
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*filter\n:INPUT DROP\n-A FORWARD -j DROP\nCOMMIT\n"}
+
+  - name: iptables.rules does not take a rule for a chain of another table
+    source: |
+      import "std/iptables" as iptables
+
+      iptables.rules as done:
+          rules: |
+              *nat
+              :OUTPUT ACCEPT
+              COMMIT
+              *filter
+              :INPUT DROP
+              -A OUTPUT -j DROP
+              COMMIT
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: iptables.rules
+        args: {"rules": "*nat\n:OUTPUT ACCEPT\nCOMMIT\n*filter\n:INPUT DROP\n-A OUTPUT -j DROP\nCOMMIT\n"}

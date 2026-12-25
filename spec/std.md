@@ -1029,3 +1029,68 @@ A name that is empty, or that has other characters than ASCII letters, digits, `
 | Has the zone | `success`, `changed: false` |
 | Has another one, or none | `success`, `changed: true` |
 | Does not know the zone | `RCL5101` |
+
+# 14. std/iptables
+
+The package `std/iptables` keeps the rules of the firewall of a Linux machine. It needs `iptables`, `iptables-restore`, `sh` and `unshare` on the machine, or `ip6tables` and `ip6tables-restore` for IPv6. Both variants of `iptables` work: the one for nf_tables and the older one.
+
+```rcl
+import "std/iptables" as iptables
+
+group "The firewall":
+    on: sudo
+
+    steps:
+        iptables.rules:
+            path: "/etc/iptables/rules.v4"
+
+            rules: |
+                *filter
+                :INPUT DROP
+                -A INPUT -i lo -j ACCEPT
+                -A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+                -A INPUT -p tcp --dport 22 -j ACCEPT
+                COMMIT
+```
+
+## 14.1. iptables.rules
+
+`iptables.rules` gives chains exactly the rules of a text.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `rules` | `string` | Required. The primary argument | The chains and their rules, in the format of `iptables-save` |
+| `ipv6` | `bool` | `false` | `true`: the rules are for IPv6, and `ip6tables` keeps them |
+| `path` | `string?` | No file is written | The file that the system loads when it starts, such as `/etc/iptables/rules.v4` in Debian and `/etc/sysconfig/iptables` in Fedora. It gets the text |
+
+A line of `rules` is one of these. Spaces at its start and at its end do not matter:
+
+- `*<table>`, such as `*filter`. The lines up to `COMMIT` belong to the table.
+- `:<chain> <policy>`, such as `:INPUT DROP`: the text declares the chain. The policy of a chain that the system does not have itself is `-`. Counters such as `[0:0]` can follow.
+- `-A <chain> <rule>`: a rule, as `iptables` takes it.
+- `COMMIT`, an empty line, or a comment that starts with `#`.
+
+It works in this order:
+
+1. `exec` of `["unshare", "-n", "sh", "-c", <script>, "iptables", <table>, <chain>, …]` with `readOnly: true` and the text as `stdin`. The script loads the rules in a new network namespace, which ends with the process, and prints each declared chain with `iptables -S`.
+2. `exec` of `["sh", "-c", <script>, "iptables", <table>, <chain>, …]` with `readOnly: true` prints the same chains of the machine. An empty line stands for a chain that does not exist.
+3. If the two outputs differ, `exec` of `["iptables-restore", "--noflush", "-w", "5"]` changes the machine. `stdin` is the text with a line `-F <chain>` behind the line of each declared chain.
+4. With `path`, `file` writes the text.
+
+- The declared chains have the rules of the text after that, in its order, and no others. A chain that the text does not declare stays as it is, such as those of Docker and fail2ban. That also holds for a chain that an earlier text declared.
+- A rule can be written in any form that `iptables` takes. `--dport ssh` and `-m tcp --dport 22` are the same rule.
+- All changes of one table happen at once. Connections that exist go on only if a rule accepts them.
+- A wrong rule fails in the first call, also in a dry run, and nothing changes. The message has the number of the line.
+- The new namespace has neither a name server nor the sets of `ipset`. So a rule with a host name or with a set fails.
+- It also has only the chains of the text. So a rule that jumps to a chain of another program, such as `-j DOCKER`, fails. Docker and fail2ban put such jumps into `FORWARD` and `INPUT` themselves, and a text that declares one of these chains removes them until that program starts again. For Docker, declare `DOCKER-USER` and not `FORWARD`.
+- The process needs the capabilities `CAP_NET_ADMIN` and `CAP_SYS_ADMIN`, as `root` has them. A container often has only the first one, and `unshare` fails there.
+- Rules that cut off the connection of the run take effect, and the run fails ([sessions.md](sessions.md)). The file is written after the rules, so it still has the old ones then, and so does the machine after its next start.
+- The operation does not install the service that loads the file, such as `netfilter-persistent` in Debian and `iptables` in Fedora.
+
+Another line, a rule for a chain that the text does not declare in the same table, and a text that declares no chain are `RCL4005`.
+
+| The machine | Result |
+|---|---|
+| Has these rules, and the file has the text if `path` is given | `success`, `changed: false` |
+| Has other rules, or the file has another text | `success`, `changed: true` |
+| Does not take a rule, or has no `iptables` or no `unshare` | `RCL5101` |

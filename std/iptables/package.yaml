@@ -1,0 +1,10 @@
+# The standard package std/iptables: the rules of the firewall of Linux
+# (std.md, section 14). README.md in std/ defines the keys.
+
+package: std/iptables
+language: 1
+description: The rules of the firewall of Linux.
+
+operations:
+  rules:
+    module: ./rules.rcl
