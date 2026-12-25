@@ -30,7 +30,7 @@ tool history [--history=dir] [--last | id]
 
 A command line that names no command, a command that the tool does not have, or an option that the tool does not know, is an error of the command line, with the status 2 (section "Exit status"). `--help` without a command prints the help of the tool, and `--help` after the name of a command prints the help of the command. `--version` without a command prints what `version` prints. Both options print to standard output, end with the status 0, and do nothing else.
 
-A tool can have more commands and more options. This document does not define them, and they do not change the meaning of the commands that it defines.
+A tool can have more commands and more options. This document does not define them, and they do not change the meaning of the commands that it defines. If a tool can build a scenario as a library for other programs, [library.md](library.md) defines the library.
 
 ### run
 
