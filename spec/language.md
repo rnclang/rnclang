@@ -4202,6 +4202,29 @@ The first argument of `render` is the name of a template, not a value: a name, o
 
 The other arguments bind to the parameters of the template, by position in the order of their declaration, or by name. The errors are those of every call: `RCL2201`, `RCL2202`, `RCL2203` and `RCL2204` (section 8.6). The result has the type of the template (section 22.5).
 
+### Line breaks in a value
+
+A value cannot add a line where the author of the template wrote one line. If `$name` or `$(expression)` has other text on its line, a value with a line feed or a carriage return is the error `RCL4014`, at the dollar sign, when the template is evaluated:
+
+```rcl
+template unit:
+    param user: string
+
+    text: f|
+        [Service]
+        User=$user
+```
+
+`render(unit, "app\nExecStartPre=/bin/evil")` fails, and so does `render(unit, result.stdout)` where a program printed a line feed at the end. `trim` removes that one.
+
+- An insertion that is alone on its line takes every text. Only spaces can stand before it and after it, as for `$[...]` (section 22.2). Another insertion is other text, also if its value is empty.
+- A line is a line of the text that the literal gives, after its escapes, its margin and its folding.
+- The rule holds for the body of a template and for the `text` of a section, where it is a literal, a file (section 22.6), or a literal in parentheses, in a branch of a conditional or in a case of a `match`.
+- A literal at such a place inside of `$(...)` is text of the template too, with the lines around it. Its own line feeds are no error, and its insertions follow this rule: `$("\n    port $port" if port has value else "")`.
+- Everywhere else, interpolation takes every text. To put a text of several lines behind other text on purpose, build it in `values` and insert it alone.
+
+The message names the insertion, not the value. The checker reports the error for a constant expression (section 8.10) at such a place.
+
 ## 22.2. Fragment insertion
 
 ```rcl

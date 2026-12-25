@@ -397,6 +397,21 @@ Empty bytes give the empty text, and the empty text gives empty bytes.
 
 
 def edit_diagnostics(text, read):
+    # A value cannot add a line to a template (language.md, section 22.1).
+    text = replace(
+        text,
+        "# ---------------------------------------------------------------------------\n"
+        "# Execution of operations\n",
+        "GDX4014:\n"
+        "  name: LineBreakInValue\n"
+        "  title: >-\n"
+        "    A value with a line break is inserted into a line of a template that has\n"
+        "    other text\n"
+        "  at: the dollar sign of the insertion\n"
+        "\n"
+        "# ---------------------------------------------------------------------------\n"
+        "# Execution of operations\n",
+    )
     # A value constructor can require indentation without a final colon.
     text = replace(
         text,

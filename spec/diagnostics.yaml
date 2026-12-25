@@ -569,6 +569,13 @@ RCL4012:
     check cannot expand. A reference inside a generic type belongs to the one
     that expands this type
 
+RCL4014:
+  name: LineBreakInValue
+  title: >-
+    A value with a line break is inserted into a line of a template that has
+    other text
+  at: the dollar sign of the insertion
+
 # ---------------------------------------------------------------------------
 # Execution of operations
 #
