@@ -90,7 +90,7 @@ cases:
         args: {text: "reload"}
     events: []
   - name: run-handlers performs a handler that nothing notified
-    options: ["--run-handlers"]
+    options: ["--run-handlers=all"]
     source: |
       handler reload:
           message "reload"
@@ -110,7 +110,7 @@ cases:
       - operation: message
         args: {text: "reload"}
   - name: run-handlers runs the handlers in the order of their declarations
-    options: ["--run-handlers"]
+    options: ["--run-handlers=all"]
     source: |
       handler first:
           message "first"
@@ -136,7 +136,7 @@ cases:
       - operation: message
         args: {text: "second"}
   - name: run-handlers does not run handlers after a failure
-    options: ["--run-handlers"]
+    options: ["--run-handlers=all"]
     source: |
       handler reload:
           message "reload"
@@ -155,3 +155,87 @@ cases:
         args: {cmd: ["check-config"]}
     events:
       - {event: handler, name: reload, state: pending, machine: local}
+  - name: run-handlers performs the handler that it names
+    options: ["--run-handlers=second"]
+    source: |
+      handler first:
+          message "first"
+
+      handler second:
+          message "second"
+
+      message "step"
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "step"}
+      - operation: message
+        args: {text: "second"}
+  - name: a handler that run-handlers does not name runs if a step notifies it
+    options: ["--run-handlers=second"]
+    source: |
+      handler first:
+          message "first"
+
+      handler second:
+          message "second"
+
+      exec "write-config":
+          notify: first
+          policy.changedWhen: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write-config"]}
+      - operation: message
+        args: {text: "second"}
+      - operation: message
+        args: {text: "first"}
+  - name: run-handlers takes a name in every scope and a position in one
+    options: ["--run-handlers=reload,main.rcl:12:13"]
+    source: |
+      group "Web":
+          handler reload:
+              message "web"
+
+          steps:
+              message "one"
+
+      group "Proxy":
+          handler reload:
+              message "proxy"
+
+          handler restart:
+              message "restart"
+
+          steps:
+              message "two"
+
+      group "Database":
+          handler restart:
+              message "database"
+
+          steps:
+              message "three"
+    world: []
+    status: success
+    calls:
+      - operation: message
+        args: {text: "one"}
+      - operation: message
+        args: {text: "web"}
+      - operation: message
+        args: {text: "two"}
+      - operation: message
+        args: {text: "proxy"}
+      - operation: message
+        args: {text: "restart"}
+      - operation: message
+        args: {text: "three"}

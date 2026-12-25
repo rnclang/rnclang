@@ -498,3 +498,116 @@ cases:
       param name: string = "web"
     argv: ["--otlp", "--otlp"]
     status: 2
+
+  # Handlers that count as notified (tool.md, section "Handlers that did not
+  # run").
+  - name: run-handlers with a name
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers", "restart"]
+    args: {}
+  - name: run-handlers with a position
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=main.rcl:3:9"]
+    args: {}
+  - name: run-handlers with all
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=all"]
+    args: {}
+  - name: run-handlers with the same handler twice
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=restart,main.rcl:3:9"]
+    args: {}
+  - name: run-handlers without a value
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers"]
+    status: 2
+  - name: run-handlers with an empty list
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers="]
+    status: 2
+  - name: run-handlers with an empty place in its list
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=restart,"]
+    status: 2
+  - name: run-handlers with a name that no handler has
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=reload"]
+    status: 2
+  - name: run-handlers with a position where no handler stands
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=main.rcl:3:1"]
+    status: 2
+  - name: run-handlers with all beside a name
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=all,restart"]
+    status: 2
+  - name: run-handlers twice
+    source: |
+      param name: string = "web"
+
+      handler restart:
+          message "restart"
+
+      message "Hello, $name"
+    argv: ["--run-handlers=restart", "--run-handlers=all"]
+    status: 2

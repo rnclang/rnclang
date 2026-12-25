@@ -5096,7 +5096,7 @@ A handler that was notified and did not run, because a step of its scope failed 
 
 A tool also lists the pending handlers, each with its machine, at the end of the run ([tool.md](tool.md)).
 
-A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). With the option, every handler counts as notified when its scope starts, in the order of the declarations of the scope. A handler then runs at the end of each execution of its scope by the rules of section 27.2, whether a step changed something or not.
+A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). It names handlers by their names or positions, or takes all of them. Each of these handlers counts as notified when its scope starts, in the order of the declarations of the scope. It then runs at the end of each execution of its scope by the rules of section 27.2, whether a step changed something or not.
 
 Handlers do not run after a failure, also not with the option: a restart in the middle of a change that failed can stop a service that ran.
 
