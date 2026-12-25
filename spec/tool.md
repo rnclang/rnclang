@@ -57,7 +57,7 @@ tool run [options of run] program [arguments of the program]
 - The tool learns the parameters and the secrets of the program from `--describe` (section "Description"). A file that does not answer with a description of a `version` that the tool knows is an error, with the status 2.
 - The manifest is the `runcil.yaml` in the directory that `--project-root` names, or else the nearest one from the directory of the program upward. The program can lie outside of the directory of `--project-root`. Only the key `secrets` counts. An entry for a name that the program does not have is no error, so several programs can share a manifest.
 - The secrets come from the sources of [secrets.md](secrets.md), section 8, by the same rules: an option of the command line wins over the manifest, and a command line that is not valid asks for no secret. Without a `runcil.yaml`, the program gets what its command line and its environment give.
-- The options of the program can stand before the path here too, except `--help` and `--version`. An option of `run` that says how a scenario is checked or built, `--remote`, and an option for the login of a run over an inventory are errors of the command line (status 2).
+- The options of the program can stand before the path here too, except `--help` and `--version`. An option of `run` that says how a scenario is checked or built, and an option for the login of a run over an inventory are errors of the command line (status 2). So is `--remote` with another machine than `local`: the program has to describe itself here, and it can be one for another system.
 
 ### check
 
@@ -530,7 +530,9 @@ tool cancel [--remote-dir=dir] host id
 
 `run --remote` builds the scenario for the machine `host`, copies the program there, starts it, and shows its report until the run ends. `attach` shows a run that was started before, from its beginning, on this computer or on another one. `cancel` asks a run to end.
 
-It is one run on one machine. `local` is the machine `host`, and the sessions of the scenario start there. So a scenario can reach further machines from there, also with `--inventory`. Such a session finds the keys and the known hosts of that machine, and not those of this computer.
+With `local` as `host`, all three commands are about the machine of the tool (section "The machine of the tool").
+
+It is one run on one machine. In the scenario, `local` is the machine `host`, and the sessions of the scenario start there. So a scenario can reach further machines from there, also with `--inventory`. Such a session finds the keys and the known hosts of that machine, and not those of this computer.
 
 ### The connection
 
@@ -540,6 +542,19 @@ The tool calls the program `ssh` of this computer. `host` is a destination as `s
 - The machine needs a POSIX shell with the name `sh` and the tools `cat`, `chmod`, `cksum`, `dd`, `find`, `id`, `ls`, `mkdir`, `mv`, `rm`, `sleep`, `uname` and `wc`, and on macOS `ps`. It needs no tool of Runcil.
 - Until the start, a connection that fails ends the command. Only the copy of the program is continued a few times.
 - After that, the tool connects again as often as it is needed, without a limit, and waits at most ten seconds between two tries. It says on standard error that the connection is lost, and when the last part of the report came. It says nothing if the report is a stream of events (`--events json`), which has no place for such a line.
+
+### The machine of the tool
+
+A run without `--remote` belongs to the terminal and to the program that started it: a hang-up cancels it (section "Cancellation"), and its report goes to one place. `--remote=local` starts a run that belongs to the machine. A lost login, a closed terminal and the end of the program that called the tool do not end it, and `attach local` shows it again.
+
+The rules are those of a remote machine, with these differences:
+
+- The tool calls the shell `sh` of this machine in the place of `ssh`, in a session of its own (`setsid`). So no signal of the terminal reaches the run, and there is no connection to lose. A machine that `ssh` knows as `local` is `ssh://local`.
+- The working directory of the program is that of the tool, and its environment too. A path in the arguments means the same as without `--remote`.
+- The tool can run a program that was built before (section "A program that was built before").
+- A service manager can end the processes of a unit when the unit stops. With systemd, this concerns a service whose `KillMode` is neither `process` nor `none`, and the units of a user without lingering, which stop with the last login (`loginctl enable-linger` changes that). A run that starts in such a place would end with it, so the tool says so and starts nothing. `systemd-run --scope` starts the tool in a unit of its own.
+
+The directory of the runs is the same as for a run that another computer starts here, so `attach local` and `cancel local` know those runs too.
 
 ### The start
 
