@@ -48,6 +48,9 @@ values:
         ["sh", "-c", 'command -v mariadb >/dev/null 2>&1 && exec mariadb "$@"; exec mysql "$@"', "sh"],
         ["--defaults-extra-file=$optionFile"] if optionFile has value else [],
         ["--batch", "--raw", "--skip-column-names", "--skip-reconnect"],
+        # An option file can turn these on for the people who use the client.
+        ["--skip-verbose", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
+        ["--skip-force", "--skip-safe-updates"],
         ["--default-character-set=utf8mb4", "--database=mysql"],
         ["--host=$server"] if server has value else [],
         ["--port=$port"] if port has value else [],
@@ -68,15 +71,18 @@ values:
     exists: database.characterSet has value
     # An older server writes utf8 for utf8mb3.
     there: [regex.replace(x ?? "", '^utf8(_|$)', 'utf8mb3$1') for x in [database.characterSet, database.collation]]
-    # A new character set brings its own collation.
+    differs: (characterSet has value and lower(characterSet) != there[0]) or (collation has value and lower(collation) != there[1])
+    # Each of the two changes the other one if it stands alone. With both, the
+    # server says whether they fit together.
+    set: characterSet ?? (there[0] if exists and collation has value else null)
     options: join(concat(
-        [" CHARACTER SET $characterSet"] if characterSet has value and lower(characterSet) != there[0] else [],
-        [" COLLATE $collation"] if collation has value and lower(collation) != there[1] else [],
+        [" CHARACTER SET $set"] if set has value else [],
+        [" COLLATE $collation"] if collation has value else [],
     ), "")
     verb: "DROP" if state == "absent" else ("ALTER" if exists else "CREATE")
 
 exec client:
-    when: exists if state == "absent" else (not exists or options != "")
+    when: exists if state == "absent" else (not exists or differs)
     stdin: "$verb DATABASE $quoted$(options if state == "present" else "");\n"
     policy:
         changedWhen: true

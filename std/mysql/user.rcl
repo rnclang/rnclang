@@ -53,7 +53,7 @@ template statements:
         # MySQL keeps GRANT OPTION for each right with _ in its name. It takes
         # such a right away only if this option is the same as that of the
         # other rights, and it never takes the option alone away. Only ALL
-        # takes all of them.
+        # takes all of them. A new right does not have the option either.
         again: object == "*.*" and (len(less) > 0 or (passes and not option)) and len([r for r in held when contains(r, "_")]) > 0
         given: (["ALL"] if all else names) if again else more
 
@@ -62,7 +62,7 @@ template statements:
         ["REVOKE $(join(less, ", ")) ON $object FROM $account;\n"] if len(less) > 0 and not again else [],
         ["GRANT $(join(given, ", ")) ON $object TO $account;\n"] if len(given) > 0 else [],
         ["REVOKE GRANT OPTION ON $object FROM $account;\n"] if passes and not option and not again else [],
-        ["GRANT GRANT OPTION ON $object TO $account;\n"] if option and (again or not passes or partly) else [],
+        ["GRANT GRANT OPTION ON $object TO $account;\n"] if option and (again or not passes or partly or (object == "*.*" and len(given) > 0)) else [],
     ), "")
 
 ## The name of the account.
@@ -112,6 +112,9 @@ values:
         ["sh", "-c", 'command -v mariadb >/dev/null 2>&1 && exec mariadb "$@"; exec mysql "$@"', "sh"],
         ["--defaults-extra-file=$optionFile"] if optionFile has value else [],
         ["--batch", "--raw", "--skip-column-names", "--skip-reconnect"],
+        # An option file can turn these on for the people who use the client.
+        ["--skip-verbose", "--skip-table", "--skip-vertical", "--skip-auto-vertical-output"],
+        ["--skip-force", "--skip-safe-updates"],
         ["--default-character-set=utf8mb4", "--database=mysql"],
         ["--host=$server"] if server has value else [],
         ["--port=$port"] if port has value else [],

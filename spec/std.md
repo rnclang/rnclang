@@ -864,7 +864,7 @@ These arguments say how each operation connects. The client reads what is not gi
 - A name goes to the server as it is written, also with uppercase letters, spaces and quotes. A name or a host that is empty or holds a control character is `RCL4005`, with one exception in section 12.1.
 - An account of the server is a name together with the host that it logs in from. `app` from `localhost` and `app` from `%` are two accounts, with their own rights and passwords.
 
-Each operation calls `exec` of `host` once to ask, with `readOnly: true`, and once more if something has to change. The command is `sh -c <script> sh` with the options of the client. The script starts `mariadb`, or `mysql` if the machine has no `mariadb`. The options are `--defaults-extra-file=<optionFile>` as far as it is given, then `--batch`, `--raw`, `--skip-column-names`, `--skip-reconnect`, `--default-character-set=utf8mb4` and `--database=mysql`, then `--host=<server>`, `--port=<port>` and `--user=<login>` as far as they are given. `stdin` has the statements, which are those of the module. If the machine has no client, if the server refuses the connection, or if it refuses a statement, the failure is that of `exec` ([operations.md](operations.md), section 3.4), and the message of the client is in the event of the failure ([events.md](events.md), section 3).
+Each operation calls `exec` of `host` once to ask, with `readOnly: true`, and once more if something has to change. The command is `sh -c <script> sh` with the options of the client. The script starts `mariadb`, or `mysql` if the machine has no `mariadb`. The options are `--defaults-extra-file=<optionFile>` as far as it is given, then `--batch`, `--raw`, `--skip-column-names`, `--skip-reconnect`, `--skip-verbose`, `--skip-table`, `--skip-vertical`, `--skip-auto-vertical-output`, `--skip-force`, `--skip-safe-updates`, `--default-character-set=utf8mb4` and `--database=mysql`, then `--host=<server>`, `--port=<port>` and `--user=<login>` as far as they are given. `stdin` has the statements, which are those of the module. If the machine has no client, if the server refuses the connection, or if it refuses a statement, the failure is that of `exec` ([operations.md](operations.md), section 3.4), and the message of the client is in the event of the failure ([events.md](events.md), section 3).
 
 The statements of one change are no transaction: the server keeps those that ran before one that it refuses. The next run finds what is missing.
 
@@ -921,7 +921,7 @@ The result field `stdout` of the first call is sensitive: MariaDB shows the hash
 - The server compares the password with what it keeps, and nothing changes if it is the same. It can compare `caching_sha2_password` and `mysql_native_password`.
 - A change keeps the method of the account in MySQL if it is one of these two. MariaDB gets `mysql_native_password`. An account that logs in another way, such as through the socket, logs in with the password after that, and no longer that way.
 - An account that keeps a password with `ed25519`, `parsec` or `sha256_password` is `RCL5006`, and nothing changes. The server cannot compare it, and another method can be weaker.
-- The password gets neither into the general log, the slow log and the binary log of the server nor into its `performance_schema`. For that, the account of the connection needs the right to set `sql_log_off`, as `root` has it. A plugin for an audit can show the statement.
+- The password gets neither into the general log, the slow log and the binary log of the server nor into its `performance_schema`. For that, the account of the connection needs the right to set `sql_log_off`, and `SELECT` and `UPDATE` on `performance_schema.threads`. To compare the password it needs `SELECT` on `mysql.user`. `root` has all of these. Without one of them the server refuses the statement, and nothing changes. A plugin for an audit can show the statement.
 - MariaDB gets the hash of the password and not the password itself. So a plugin that tests how good a password is refuses it, unless `strict_password_validation` is off.
 
 A password that is empty or holds a NUL is `RCL4005`.
@@ -945,6 +945,7 @@ A password that is empty or holds a NUL is `RCL4005`.
 | `collation` | `string?` | That of the character set if it changes, and it stays otherwise | The collation of new tables, such as `utf8mb4_unicode_ci`, with its full name |
 
 - A table keeps the character set and the collation that it was made with. A change holds for the tables that come later.
+- A database that exists keeps its character set if only `collation` is given. The two have to fit together.
 - `utf8` is `utf8mb3` on one server and `utf8mb4` on another. So it is `RCL4005`, and so is a collation whose name starts with `utf8_`. A server that shows `utf8` means `utf8mb3`.
 - With `"absent"` the database and all of its data are removed. The other arguments do not matter.
 - Rights on a database belong to an account, and `mysql.user` keeps them. They stay when the database is removed.
