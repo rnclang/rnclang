@@ -1062,3 +1062,90 @@ cases:
       unused-nolint: {}
     advice:
       - {rule: unused-nolint, at: "7:9"}
+
+  - name: a prompt without a default
+    source: |
+      prompt "Name of the site" as site
+      prompt.secret "Password" as password
+
+      message site.output:
+          always:
+              prompt "Done?"
+    rules:
+      prompt-without-default: {}
+    advice:
+      - {rule: prompt-without-default, at: "1:1"}
+      - {rule: prompt-without-default, at: "2:1"}
+      - {rule: prompt-without-default, at: "6:9"}
+  - name: a prompt with a default
+    source: |
+      param name: string
+
+      defaults for prompt.secret:
+          default: "changeme"
+
+      prompt "Name of the site", default: name
+      prompt.secret "Password"
+    rules:
+      prompt-without-default: {}
+    advice: []
+  - name: a reboot that every run reaches
+    source: |
+      sessions:
+          web: ssh:
+              host: "web"
+              user: "deploy"
+              agent: true
+
+      web.reboot
+
+      group "Kernel":
+          steps:
+              reboot
+    rules:
+      unguarded-reboot: {}
+    advice:
+      - {rule: unguarded-reboot, at: "7:1"}
+      - {rule: unguarded-reboot, at: "11:9"}
+  - name: a reboot that a run can leave out
+    source: |
+      param mode: string
+      param needed: bool
+
+      handler restart:
+          reboot
+
+      reboot:
+          when: needed
+
+      group "Kernel":
+          when: needed
+
+          steps:
+              group "Restart":
+                  steps:
+                      reboot
+
+      match mode:
+          "restart":
+              reboot
+          else:
+              message "no restart"
+
+      exec "appctl check":
+          notify: restart
+
+          on failure:
+              reboot
+    rules:
+      unguarded-reboot: {}
+    advice: []
+  - name: a reboot in a hook that every run reaches
+    source: |
+      message "Done":
+          always:
+              reboot
+    rules:
+      unguarded-reboot: {}
+    advice:
+      - {rule: unguarded-reboot, at: "3:9"}

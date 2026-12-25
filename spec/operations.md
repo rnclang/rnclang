@@ -731,7 +731,7 @@ prompt.secret "Password of the administrator" as password, confirm: true
 2. The operation writes `text` to the terminal and reads one line. The answer is the line without its line end: a line feed, or a carriage return and a line feed. Bytes that are not valid UTF-8 are replaced by U+FFFD by the rule of [values.md](values.md), section 2.6.
 3. An empty line gives `default` if it is given. Otherwise `prompt` with `allowEmpty: true` gives the empty string, and in every other case the question is asked again.
 4. With `confirm: true`, `prompt.secret` asks a second time. If the second answer differs from the first, it says so and asks both again.
-5. Without a terminal, the output is `default`, and nothing is asked. Without a terminal and without `default`, the operation fails with `RCL5009` before it starts.
+5. Without a terminal, the output is `default`, and nothing is asked. Without a terminal and without `default`, the operation fails with `RCL5009` before it starts. The lint rule `prompt-without-default` finds such a step before a run (language.md, section 40.7).
 6. When steps run at the same time, their questions do not mix: the engine asks one after the other.
 7. `changed` is `false`. A dry run performs both operations: it asks the question.
 8. A prompt waits for a person, so it has no default deadline (`timeout: none`). Its step can give it one with the policy `timeout` ([execution.md](execution.md), section 3.5). A deadline that passes ends the wait with `RCL5003`, and a cancellation with `RCL5004`.

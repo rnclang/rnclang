@@ -6,7 +6,8 @@ names, in ascending order. Every code has the keys name, title and at, each
 a text that is not empty, and no other key. No two codes have one name. An
 advice code, RCL7xxx, also has the key rule: the name of its lint rule, a
 symbol of lowercase identifiers, unique and not "all" (spec/language.md,
-section 40.6).
+section 40.6). It can have the key level, the default level of the rule,
+which only "off" needs.
 
 The documents are the Markdown files of spec/, std/ and conformance/. Every
 code that a document names is in spec/diagnostics.yaml, and every code of
@@ -52,8 +53,10 @@ def check(path):
         keys = KEYS | {"rule"} if code.startswith("RCL7") else KEYS
         for key in sorted(keys - entry.keys()):
             errors.append(f"{code}: the key {key} is missing")
-        for key in sorted(entry.keys() - keys):
+        for key in sorted(entry.keys() - keys - ({"level"} if "rule" in keys else set())):
             errors.append(f"{code}: unknown key {key}")
+        if "rule" in keys and entry.get("level", "off") != "off":
+            errors.append(f'{code}: level is "off" or absent')
         rule = entry.get("rule")
         if "rule" in keys and "rule" in entry:
             if not isinstance(rule, str) or not RULE.fullmatch(rule) or rule == "all":
