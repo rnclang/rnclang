@@ -1545,7 +1545,7 @@ RESTART = """\
 `reboot` on the machine of the program asks its caller for a restart, with the failure `GDX5010` ([operations.md](operations.md), section 5.3). The run ends as after a failure, with the status `failed` and the error `GDX5010`. But nothing went wrong, so some rules differ:
 
 - `GDX5010` is never tolerated and never tried again, as `GDX5004`.
-- No further step or iteration starts, whatever `maxFailures` says. The iterations and the steps of a batch that are running go on to their end.
+- No further step or iteration starts, whatever `maxFailures` says. The iterations and the steps of a batch that are running go on to their end. The one that asked counts when it has ended, with its hooks, as a failed one does.
 - Around the operation, `on failure` does not run. `always` runs.
 - A handler that was notified and did not run is pending (language.md, section 27.7).
 
