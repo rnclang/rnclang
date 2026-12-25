@@ -98,6 +98,18 @@ A handler that was notified and did not run is pending ([language.md](language.m
 
 The last event is `end`. It has `status`, `"success"` or `"failed"`, `duration` as a duration literal, and for a failed run `error` with `code`, `message` and `at`. For a failure inside a module, `error` also has `frames`: the module invocations that led to the failure, from the innermost to the one in the entry file, each as `file:line:column`. For a failure inside an operation that is a module, `error` has `inside` (section 3). A run with `--tags` has `tags`, and a run with `--skip-tags` has `skipTags`: the tags that the option gave, each once, in ascending order of the bytes of the names ([tool.md](tool.md), section "Tags").
 
+The event `end` of a dry run has `left`, an object with three counts ([dry-run.md](dry-run.md), section 4). An event of a run has no such field.
+
+| Field | Value |
+|---|---|
+| `planned` | The operations in the state planned, each iteration on its own |
+| `changed` | Those of them whose result has `changed: true` |
+| `unknown` | The steps in the state unknown, and the handlers in this state |
+
+- A group, a module invocation or a `match` step that is planned is not counted: the steps inside it are.
+- An operation that is a module counts once.
+- A dry run that failed has the counts of the steps that it reached.
+
 ## 7. Warnings
 
 A tool writes a warning when something goes wrong that does not change the result of the run, such as a record of the run that cannot be written ([tool.md](tool.md), section "The record of a run"). With `--events json`, every warning that the tool writes during the run is an event `warning`.

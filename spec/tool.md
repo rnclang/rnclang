@@ -325,7 +325,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--otlp` | Sends the run to a collector of OpenTelemetry | [otlp.md](otlp.md) |
 | `--secret-env`, `--secret-file`, `--secret-fd` | Give the value of a secret. The processes of the scenario do not get the variable that `--secret-env` names | [secrets.md](secrets.md), section 8 |
 | `--secrets-fd` | Gives the values of several secrets at once | [secrets.md](secrets.md), section 8 |
-| `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say if work is left | Section "Dry run" |
+| `--dry-run`, `--exit-code` | Make a dry run, and let its exit status say what it found | Section "Dry run" |
 | `--inventory`, `--limit` | Name the hosts of a run | [inventory.md](inventory.md), section 3 |
 | `--forks` | How many hosts of an inventory run at the same time | [inventory.md](inventory.md), section 6 |
 | `--max-failures` | After how many failed hosts of an inventory no new host starts | [inventory.md](inventory.md), section 6 |
@@ -417,9 +417,15 @@ A tool keeps the result of a scenario apart from what it tells a person.
 - The output of the scenario is not written as in a run. The report can show it.
 - No part of the report shows a value that is not public. A file with sensitive content has no diff.
 
-`--exit-code` takes no value and makes the exit status say whether work is left. It is valid only together with `--dry-run`; without it, it is an error of the command line (status 2).
+`--exit-code` takes no value and makes the exit status say what the dry run found. It is valid only together with `--dry-run`; without it, it is an error of the command line (status 2).
 
-A dry run without `--exit-code` ends with 0 also when work is left. With the option, 0 means that a run would change nothing: the machines have the state that the scenario describes.
+| Status | The dry run ([dry-run.md](dry-run.md), section 4) |
+|---|---|
+| 0 | Found nothing to do. A run would change nothing: the machines have the state that the scenario describes |
+| 4 | Found a difference |
+| 5 | Cannot say. Work is left, and no planned operation has `changed: true` |
+
+A dry run without `--exit-code` ends with 0 in all three cases. The event `end` has the counts behind the status ([events.md](events.md), section 6), with the option and without it.
 
 A diff during a run, without `--dry-run`, is left out for now.
 
@@ -650,7 +656,8 @@ In a run over an inventory, where the session of `db01` could not be opened and 
 | 1 | The scenario ran and failed, the run was canceled, or a test failed. `fmt --check` found a file that would change. A dry run failed or was canceled. The output of a program, or the report of a dry run, could not be written. `convert` did not convert something |
 | 2 | The command line or the arguments are not valid, the selection of `--tags` and `--skip-tags` cannot run (section "Tags"), or a file that the command needs cannot be read. A command that runs no scenario and no test cannot write its result, such as the documentation, a formatted or converted file, or a text on standard output. Nothing ran |
 | 3 | A scenario has errors of syntax or of the check. Nothing ran |
-| 4 | A dry run with `--exit-code` came to its end, and work is left: at least one step is planned or unknown ([dry-run.md](dry-run.md), section 4) |
+| 4 | A dry run with `--exit-code` came to its end and found a difference: a planned operation has `changed: true` (section "Dry run") |
+| 5 | A dry run with `--exit-code` came to its end and cannot say if a machine differs: work is left, and no planned operation has `changed: true` |
 
 A program never ends with 3: its scenario passed the check before it was built.
 

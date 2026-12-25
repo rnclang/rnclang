@@ -133,6 +133,14 @@ Every step of a dry run ends in one of five states.
 
 A dry run has work left if at least one step is planned or unknown. This fact is part of its outcome (section 9).
 
+Work that is left does not always mean that a machine differs from its scenario. A dry run that came to its end says one of three things:
+
+| The dry run | When |
+|---|---|
+| Found nothing to do | No work is left |
+| Found a difference | An operation is planned, and its result has `changed: true`: a comparison or a probe saw the difference, or `changedWhen` says so |
+| Cannot say | Work is left, and there is no such operation. A process that was left out has `changed: null`, and a step whose guard reads its output is unknown |
+
 ---
 
 # 5. Results
@@ -273,7 +281,7 @@ A dry run reports the events of a run ([events.md](events.md)), with these addit
 
 A dry run ends like a run, with a status and an error (operations.md, section 6). In addition it says:
 
-- whether work is left (section 4); and
+- how many operations are planned, how many of them have `changed: true` in their result, and how many steps are unknown. These counts say which case of section 4 the dry run is; and
 - the output of the scenario, which can be unknown as a whole or in entries of `outputs`.
 
 ## 9.3. The report for a person

@@ -2956,6 +2956,20 @@ def edit_events(text, read):
                    "section 7).",
                    "A value that is not public is `{\"$redacted\": true}`, and so is each argument of a "
                    "step with `sensitive: true` ([secrets.md](secrets.md), section 7).")
+
+    # What a dry run left (rnclang/rnclang#471).
+    text = replace(text, "\n## 7. Warnings\n",
+                   "\nThe event `end` of a dry run has `left`, an object with three counts "
+                   "([dry-run.md](dry-run.md), section 4). An event of a run has no such field.\n\n"
+                   "| Field | Value |\n|---|---|\n"
+                   "| `planned` | The operations in the state planned, each iteration on its own |\n"
+                   "| `changed` | Those of them whose result has `changed: true` |\n"
+                   "| `unknown` | The steps in the state unknown, and the handlers in this state |\n\n"
+                   "- A group, a module invocation or a `match` step that is planned is not counted: "
+                   "the steps inside it are.\n"
+                   "- An operation that is a module counts once.\n"
+                   "- A dry run that failed has the counts of the steps that it reached.\n"
+                   "\n## 7. Warnings\n")
     return text
 
 
@@ -4343,6 +4357,24 @@ def edit_dry_run(text, read):
     text = replace(text, "- A last line that says how many operations are planned and how many steps are unknown.\n",
                    "- A last line that says how many operations are planned and how many steps are unknown.\n"
                    "- The tags of `--tags` and of `--skip-tags`, if the dry run has a selection.\n")
+
+    # What the work that is left says about the machine (rnclang/rnclang#471).
+    text = replace(text, "A dry run has work left if at least one step is planned or unknown. "
+                   "This fact is part of its outcome (section 9).\n",
+                   "A dry run has work left if at least one step is planned or unknown. "
+                   "This fact is part of its outcome (section 9).\n\n"
+                   "Work that is left does not always mean that a machine differs from its scenario. "
+                   "A dry run that came to its end says one of three things:\n\n"
+                   "| The dry run | When |\n|---|---|\n"
+                   "| Found nothing to do | No work is left |\n"
+                   "| Found a difference | An operation is planned, and its result has `changed: true`: "
+                   "a comparison or a probe saw the difference, or `changedWhen` says so |\n"
+                   "| Cannot say | Work is left, and there is no such operation. A process that was left "
+                   "out has `changed: null`, and a step whose guard reads its output is unknown |\n")
+    text = replace(text, "- whether work is left (section 4); and\n",
+                   "- how many operations are planned, how many of them have `changed: true` in their "
+                   "result, and how many steps are unknown. These counts say which case of section 4 the "
+                   "dry run is; and\n")
     return text
 
 
