@@ -333,6 +333,7 @@ A program has these options next to the options of its parameters. An option of 
 | `--run-handlers` | Makes every handler of the run count as notified | Section "Handlers that did not run" |
 | `--tags`, `--skip-tags`, `--list-tags` | Select the steps of a run by their tags, and print the tags | Section "Tags" |
 | `--history`, `--no-history` | Choose where the record of a run goes, or turn it off | Section "The record of a run" |
+| `--run-label` | Puts a value of the caller into the record of the run | Section "Labels" |
 
 `--help` and `--version` print to standard output, end with the status 0 and run nothing. With one of them, the arguments are not bound, so a required parameter that is missing is no error.
 
@@ -551,7 +552,7 @@ The record of a run names its selection (section "The record of a run"), and so 
 
 Every run writes a record: who ran which program, on which machine, with which arguments, how the run ended, and what it changed. The record is an audit log. It holds no result of an operation.
 
-A program writes the record on the machine that runs it, and `run` executes a program, so a run of `run` writes one too. A run starts when its arguments are bound and its secrets are loaded (section "Argument file"; [secrets.md](secrets.md), section 8). A command line that ends with the status 2 or 3 starts no run and writes no record. A dry run writes no record. `--help` and `--version` run nothing.
+A program writes the record on the machine that runs it, and `run` executes a program, so a run of `run` writes one too. A run starts when its arguments are bound and its secrets are loaded (section "Argument file"; [secrets.md](secrets.md), section 8). A command line that ends with the status 2 or 3 starts no run and writes no record. A dry run writes no record: it changes nothing, and it leaves nothing on the machine that runs it. A caller that keeps what its dry runs found keeps their events ([events.md](events.md)). `--help` and `--version` run nothing.
 
 ### The directory
 
@@ -588,7 +589,7 @@ Every line has the field `record`, which names its kind. The directory [history/
 
 | `record` | Written | Fields |
 |---|---|---|
-| `start` | First, when the run starts | `version`, the version of this format, `1`; `id`; `started`; `program`; `args`; `tags`; `skipTags`; `user`; `machine` |
+| `start` | First, when the run starts | `version`, the version of this format, `1`; `id`; `started`; `program`; `args`; `tags`; `skipTags`; `labels`; `user`; `machine` |
 | `step` | When a step ends that failed, or whose result has `changed` other than `false` | `time`; `at`; `path`; `depth`; `operation`; `title`; `module`, `group`, `index`, `key` and `machine` as in events; `status`; `changed`; `error` |
 | `handler` | When the scope of a handler that was notified and did not run ends | `time`; `at`, the position of the name of the handler in its declaration; `name`; `machine`, the machine of the target of its scope |
 | `host` | In a run over an inventory, when the outcome of a host is known. For a host that did not start, this is the end of the run | `time`; `name`, the name of the host; `outcome`; `error` |
@@ -598,11 +599,33 @@ Every line has the field `record`, which names its kind. The directory [history/
 - `program` has `entry`, the path of the entry file, and `files`, which maps the path of every file of the project that the program was built from to the SHA-256 of its bytes, in lower-case hexadecimal. These files are the entry file, every module that it imports directly or through another module, every external template and static resource that they name, and the files of the packages below `.runcil/packages/` that they import ([project.md](project.md)). A path is relative to the root of the project. The prelude and the standard packages come with the tool and are not listed.
 - `args` holds the values that the command line and the argument file gave, by the names of the parameters. A parameter that took its default is not listed.
 - `tags` and `skipTags` hold the tags that `--tags` and `--skip-tags` gave, each tag once, in ascending order of the bytes of the names (section "Tags"). A run without the option has no such field.
+- `labels` maps the keys of the labels to their values, as strings (section "Labels"). A run without a label has no such field.
 - `user` is the name of the user that runs the program, or its id as a string if the user has no name. `machine` is the host name of the machine that runs the program.
 - A step is a step of [events.md](events.md), section 3: an operation, a module invocation, a group, or an iteration of a repeated step. A step that was skipped, or that succeeded with `changed: false`, has no line. `status` is `"success"` or `"failed"`, and `changed` is that of the result. A failed step has `error`, with the `code` and the `message` of its failure, and with `inside` as in the event `finished` ([events.md](events.md), section 3), also when `allowFail` let the run go on.
 - `outcome` is `"changed"`, `"unchanged"`, `"failed"`, `"notReached"` or `"notStarted"` ([inventory.md](inventory.md), section 7.1). A host that failed or was not reached has `error`, with the `code` of its failure. The steps of the wrapper itself have no line ([inventory.md](inventory.md), section 5). The steps of the entry scenario on each host have lines as in every run.
 - `status` is that of the event `end`, `"success"` or `"failed"`; a canceled run has failed. `exitStatus` is the exit status of the program (section "Exit status"). A failed run has `error`, with `code`, `message`, `at`, `frames` and `inside` as in the event `end` ([events.md](events.md), section 6).
 - `steps` counts the steps of the run that ended or were skipped, each iteration on its own, by four keys: `ok`, succeeded with `changed: false`; `changed`, succeeded with `changed` other than `false`; `failed`; and `skipped`. In a run over an inventory it counts the steps of the entry scenario on all hosts.
+
+### Labels
+
+A caller that starts a run for a reason can write the reason into the record: the commit that the program was built from, the job, the ticket, or what triggered the run.
+
+```text
+program --run-label revision=3f1c0a7 --run-label trigger=schedule
+```
+
+`--run-label` takes a key and a value with an equals sign between them, and stands once for each label. The key ends at the first equals sign.
+
+- A key has 1 to 63 characters: lower-case ASCII letters, digits, `.`, `_`, `-` and `/`. It starts with a letter.
+- A value has 1 to 256 characters and no control character.
+- A run has at most 32 labels.
+
+The command line is not valid, with the status 2, if a label does not have this form, if a key stands twice, or if there are more labels.
+
+- A label is public. It stands on the command line, where every user of the machine can read it, and no part of a run redacts it. A label must not hold a secret.
+- With `--otlp`, the root span has the labels too ([otlp.md](otlp.md)).
+- A scenario cannot read a label. What changes the work of a run is a parameter, which the check sees.
+- A dry run takes the option. It writes no record, so its labels reach only `--otlp`.
 
 ### Old records
 

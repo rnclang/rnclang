@@ -79,6 +79,20 @@
         "pattern": "^[A-Za-z_][A-Za-z0-9_]*(-[A-Za-z_][A-Za-z0-9_]*)*$"
       }
     },
+    "labels": {
+      "description": "The labels that --run-label gave, by their keys. Absent without a label.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9._/-]{0,62}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      }
+    },
     "user": {
       "description": "The name of the user that runs the program, or its id.",
       "type": "string",
