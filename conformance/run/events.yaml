@@ -216,3 +216,81 @@ cases:
     events:
       - {event: finished, at: "main.rcl:12:9", depth: 1, operation: message, path: [{at: "main.rcl:6:1", index: 0, key: {$redacted: true}}]}
       - {event: finished, at: "main.rcl:6:1", depth: 0, operation: exec, index: 0, key: {$redacted: true}}
+  # The counts of a dry run in the event end (events.md, section 6;
+  # dry-run.md, section 4).
+  - name: dry run that found a difference
+    dryRun: true
+    source: |
+      group "Configure":
+          steps:
+              file "/etc/app/app.conf":
+                  content: "b\n"
+
+              exec ["app", "migrate"]
+
+      exec.read ["app", "version"] as version
+
+      exec ["app", "upgrade"]:
+          when: version.stdout != "2\n"
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app/app.conf"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {argv: ["app", "version"]}
+        result: {exitCode: 0, stdout: "2\n", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: file
+        args: {path: "/etc/app/app.conf"}
+        state: planned
+        changed: true
+        diff: {before: null, after: "b\n"}
+      - operation: exec
+        args: {argv: ["app", "migrate"]}
+        state: planned
+        changed: null
+      - machine: local
+        operation: exec.read
+        args: {argv: ["app", "version"]}
+        changed: false
+    events:
+      - {event: end, status: success, left: {planned: 2, changed: 1, unknown: 0}}
+  - name: dry run that cannot say if the machine differs
+    dryRun: true
+    source: |
+      exec ["app", "status"] as state
+
+      exec ["app", "start"]:
+          when: state.stdout != "running"
+    status: success
+    calls:
+      - operation: exec
+        args: {argv: ["app", "status"]}
+        state: planned
+        changed: null
+      - operation: exec
+        at: "3:1"
+        state: unknown
+    events:
+      - {event: end, status: success, left: {planned: 1, changed: 0, unknown: 1}}
+  - name: dry run that found nothing to do
+    dryRun: true
+    source: |
+      exec.read ["app", "status"]
+    world:
+      - machine: local
+        operation: exec
+        args: {argv: ["app", "status"]}
+        result: {exitCode: 0, stdout: "running", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec.read
+        args: {argv: ["app", "status"]}
+        changed: false
+    events:
+      - {event: end, status: success, left: {planned: 0, changed: 0, unknown: 0}}
