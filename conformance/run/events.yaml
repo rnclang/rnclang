@@ -239,7 +239,7 @@ cases:
         result: {output: null}
       - machine: local
         operation: exec
-        args: {argv: ["app", "version"]}
+        args: {cmd: ["app", "version"]}
         result: {exitCode: 0, stdout: "2\n", stderr: ""}
     status: success
     calls:
@@ -250,12 +250,12 @@ cases:
         changed: true
         diff: {before: null, after: "b\n"}
       - operation: exec
-        args: {argv: ["app", "migrate"]}
+        args: {cmd: ["app", "migrate"]}
         state: planned
         changed: null
       - machine: local
-        operation: exec.read
-        args: {argv: ["app", "version"]}
+        operation: exec
+        args: {cmd: ["app", "version"]}
         changed: false
     events:
       - {event: end, status: success, left: {planned: 2, changed: 1, unknown: 0}}
@@ -269,7 +269,7 @@ cases:
     status: success
     calls:
       - operation: exec
-        args: {argv: ["app", "status"]}
+        args: {cmd: ["app", "status"]}
         state: planned
         changed: null
       - operation: exec
@@ -284,13 +284,13 @@ cases:
     world:
       - machine: local
         operation: exec
-        args: {argv: ["app", "status"]}
+        args: {cmd: ["app", "status"]}
         result: {exitCode: 0, stdout: "running", stderr: ""}
     status: success
     calls:
       - machine: local
-        operation: exec.read
-        args: {argv: ["app", "status"]}
+        operation: exec
+        args: {cmd: ["app", "status"]}
         changed: false
     events:
       - {event: end, status: success, left: {planned: 0, changed: 0, unknown: 0}}

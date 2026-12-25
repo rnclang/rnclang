@@ -4221,6 +4221,8 @@ template unit:
 - A line is a line of the text that the literal gives, after its escapes, its margin and its folding.
 - The rule holds for the body of a template and for the `text` of a section, where it is a literal, a file (section 22.6), or a literal in parentheses, in a branch of a conditional or in a case of a `match`.
 - A literal at such a place inside of `$(...)` is text of the template too, with the lines around it. Its own line feeds are no error, and its insertions follow this rule: `$("\n    port $port" if port has value else "")`.
+- So is a literal that an operator or `join` puts together with others: an operand of `+` or `??`, the separator of `join`, and an element of the list display or of the comprehension that `join` takes, as in `$(join(["name $n\n" for n in names], ""))`. Any other operand or element is a value and follows the rule. It has other text on its line if a literal beside it has some there. Beside an element of `join` stand the separator, or another element if the separator has nothing but spaces, and the text around the insertion.
+- A call of `json` takes every place. It writes a line break of the data as an escape, so its text has more than one line only where the template asks for that with `indent`: `config = $(json(config, indent: 2))`.
 - Everywhere else, interpolation takes every text. To put a text of several lines behind other text on purpose, build it in `values` and insert it alone.
 
 The message names the insertion, not the value. The checker reports the error for a constant expression (section 8.10) at such a place.
