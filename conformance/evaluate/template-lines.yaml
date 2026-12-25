@@ -196,6 +196,84 @@ cases:
       output: render(note, text)
     args: {text: "a\nb"}
     error: {code: RCL4014, at: "6:9"}
+  - name: literals that join puts together are text of the template
+    source: |
+      template hosts:
+          param names: list[string]
+          param last: bool
+
+          text: "hosts:$(join(["\n  - $n" for n in names], ""))$("\n" + "end" if last else "") # $(join(names, ", "))"
+
+      output: render(hosts, ["a", "b"], true)
+    output: "hosts:\n  - a\n  - b\nend # a, b"
+  - name: a value in a literal that join puts together
+    source: |
+      template hosts:
+          param names: list[string]
+
+          text: "hosts:$(join(["\n  - $n" for n in names], ""))"
+
+      param names: list[string]
+
+      output: render(hosts, names)
+    args: {names: ["a", "b\nc"]}
+    error: {code: RCL4014, at: "4:33"}
+  - name: a value beside a literal that an operator adds
+    source: |
+      template user:
+          param name: string
+
+          text: f|
+              $(name + "\n")
+              $("User=" + name)
+
+      param name: string
+
+      output: render(user, name)
+    args: {name: "a\nb"}
+    error: {code: RCL4014, at: "6:9"}
+  - name: a list that is no display is a value
+    source: |
+      template hosts:
+          param names: list[string]
+
+          text: "hosts: $(join(names, "\n"))"
+
+      param names: list[string]
+
+      output: render(hosts, names)
+    args: {names: ["a", "b"]}
+    error: {code: RCL4014, at: "4:19"}
+  - name: json gives the lines that the template asks for
+    source: |
+      template config:
+          param names: list[string]
+
+          text: f|
+              names = $(json(names, indent: 2))
+              flow = $(json(names))
+
+      param names: list[string]
+
+      output: render(config, names)
+    args: {names: ["a\nb"]}
+    output: "names = [\n  \"a\\nb\"\n]\nflow = [\"a\\nb\"]\n"
+  - name: an insertion after fragments is alone on its line
+    source: |
+      template text:
+          param names: list[string]
+          param note: string
+
+          text: f|
+              $[names]
+                $note
+              $[names]
+
+      param note: string
+
+      output: render(text, ["a"], note)
+    args: {note: "x\ny"}
+    output: "a\n  x\ny\na\n"
   - name: line feeds outside of the text of a template
     source: |
       template data:
