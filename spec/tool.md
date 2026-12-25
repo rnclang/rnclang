@@ -16,6 +16,7 @@ In the forms below, `tool` stands for the name of the command of a tool, `scenar
 
 ```text
 tool run [options of run] scenario.rcl [arguments of the scenario]
+tool run [options of run] program [arguments of the program]
 tool check [--target=os/arch] [--os=name] path...
 tool test [--target=os/arch] [--os=name] [path...]
 tool doc [--format md|json|html] [--show-defaults] [-o path] [--target=os/arch] [--os=name] [project options] [path...]
@@ -42,6 +43,21 @@ A tool can have more commands and more options. This document does not define th
 - The options of a program can also stand before the path, except `--help` and `--version`, which belong to the tool there. Before the path they mean the same as after it.
 
 A program that a tool builds from a scenario accepts the arguments that `run` accepts after the path.
+
+#### A program that was built before
+
+The path can name a built program. The tool tells it from a source by its first bytes, which are those of ELF or Mach-O, so the name of the file plays no role. A job of CI can build the program, and a machine without the sources, a kit or a pack starts it.
+
+```text
+tool run [options of run] program [arguments of the program]
+```
+
+`run` checks and builds nothing then. It gives the program the secrets of a manifest and executes it.
+
+- The tool learns the parameters and the secrets of the program from `--describe` (section "Description"). A file that does not answer with a description of a `version` that the tool knows is an error, with the status 2.
+- The manifest is the `runcil.yaml` in the directory that `--project-root` names, or else the nearest one from the directory of the program upward. The program can lie outside of the directory of `--project-root`. Only the key `secrets` counts. An entry for a name that the program does not have is no error, so several programs can share a manifest.
+- The secrets come from the sources of [secrets.md](secrets.md), section 8, by the same rules: an option of the command line wins over the manifest, and a command line that is not valid asks for no secret. Without a `runcil.yaml`, the program gets what its command line and its environment give.
+- The options of the program can stand before the path here too, except `--help` and `--version`. An option of `run` that says how a scenario is checked or built, `--remote`, and an option for the login of a run over an inventory are errors of the command line (status 2).
 
 ### check
 

@@ -236,7 +236,7 @@ A package that is not available is the error `RCL2102`, at the path of the impor
 
 A package that is available and has the key `native` needs a name in `allow.native` of `runcil.yaml` (section 2.2). Otherwise the import is the error `RCL2109`, at the path.
 
-A built program holds the modules of its packages as compiled code. It reads none of the files of this document, and it has no project: it skips the source of secrets of `runcil.yaml` ([secrets.md](secrets.md), section 8).
+A built program holds the modules of its packages as compiled code. It reads none of the files of this document, and it has no project: it skips the source of secrets of `runcil.yaml` ([secrets.md](secrets.md), section 8). `run` can start a built program and obtain its secrets from a manifest ([tool.md](tool.md), section "A program that was built before").
 
 ---
 

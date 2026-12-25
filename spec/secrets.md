@@ -266,7 +266,7 @@ A hook of the step itself is a step of its own, and the rules do not hold for it
 A secret is never an option, a positional argument or part of the argument file (tool.md). For every secret of the entry scenario, `runcil run` and a built program use the first source that applies.
 
 1. An option of the command line: `--secret-env name=VARIABLE`, `--secret-file name=path` or `--secret-fd name=N`. For a secret that none of them names, `--secrets-fd N`.
-2. The entry for the name under `secrets` in `runcil.yaml`, the manifest of the project (project.md, section 2). A built program has no project and skips this source.
+2. The entry for the name under `secrets` in `runcil.yaml`, the manifest of the project (project.md, section 2). A built program has no project and skips this source, unless `run` starts it (tool.md, section "A program that was built before").
 3. The environment variable `RUNCIL_SECRET_` followed by the name, if it is set.
 4. A prompt, if the tool runs on a terminal. The input is not shown.
 
@@ -315,6 +315,14 @@ The arguments are bound, and the selection of `--tags` and `--skip-tags` is chec
 
 All secrets are obtained before the first step, in the order of their declarations. If one cannot be obtained, nothing runs, all such secrets are reported together, and the tool ends with the status 2.
 
+A service manager can give a secret to a program as a file that only this service reads. systemd does it with a credential, and `%d` stands for the directory of the credentials:
+
+```ini
+[Service]
+LoadCredentialEncrypted=registry-token
+ExecStart=/opt/app/deploy --secret-file registryToken=%d/registry-token
+```
+
 Left out for now: sources that fetch a value when it is first needed, values that expire, and providers that are extensions.
 
 ## 8.1. Vault
@@ -339,26 +347,41 @@ secrets:
 
 `mount` and `path` have no `/` at their start or end, no empty part, and no part `.` or `..`.
 
-These variables of the environment are those of the client of Vault:
+These variables of the environment say which server the tool asks, and with which token. `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_NAMESPACE` and `VAULT_CACERT` are those of the client of Vault:
 
 | Variable | Meaning |
 |---|---|
 | `VAULT_ADDR` | The URL of the server, with the scheme `https` or `http`. Required |
-| `VAULT_TOKEN` | The token. Without it the tool reads the file `.vault-token` in the directory that `HOME` names, without the white space around its content. Without both, the source is an error |
+| `VAULT_TOKEN` | The token |
+| `VAULT_ROLE_ID` | The id of a role of AppRole. The tool logs in with it |
+| `VAULT_SECRET_ID`, `VAULT_SECRET_ID_FILE` | The secret id for this login, or a file with it. Both together are an error |
+| `VAULT_APPROLE_MOUNT` | The path where AppRole is mounted. Without it `approle` |
 | `VAULT_NAMESPACE` | The namespace. Without it the request names none |
 | `VAULT_CACERT` | A file with certificates in PEM. The certificate of the server has to lead to one of them, and no other authority counts then. Without the variable, the authorities of `http.get` on the machine of the tool count ([network.md](network.md), section 3.1) |
 
 A variable with an empty value counts as one that is not set.
 
-- The request is `GET` of `/v1/<mount>/data/<path>` for the version 2, and of `/v1/<mount>/<path>` for the version 1, below the path of `VAULT_ADDR`. It has the headers `X-Vault-Token`, `X-Vault-Request` with the value `true`, and `X-Vault-Namespace` if there is a namespace. Entries with the same engine, path and version need one request.
+The tool takes the first token that it finds:
+
+1. The value of `VAULT_TOKEN`.
+2. The token of a login with AppRole, if `VAULT_ROLE_ID` is set. This is the way for a machine without a person: the token is new in every run, and lives as long as the role says.
+3. The content of the file `.vault-token` in the directory that `HOME` names, without the white space around it. `vault login` writes this file.
+4. None. The requests then have no header `X-Vault-Token`. A proxy of Vault on the same machine can add a token of its own, and a server refuses the request.
+
+The login is a `POST` of `/v1/auth/<mount>/login` with a JSON object that has `role_id`, and `secret_id` if there is one. A role can do without. The secret id from a file has no white space around it. The answer has the status 200 and the token in `auth.client_token`. One login is enough for all entries. The rules below hold for it too: the namespace, the proxy, another server, and the errors.
+
+Other ways to log in are left out, such as a certificate of the machine, a JWT or the identity that a cloud gives. The proxy of Vault knows them, and the tool can ask it without a token.
+
+- The request is `GET` of `/v1/<mount>/data/<path>` for the version 2, and of `/v1/<mount>/<path>` for the version 1, below the path of `VAULT_ADDR`. It has the headers `X-Vault-Token` if there is a token, `X-Vault-Request` with the value `true`, and `X-Vault-Namespace` if there is a namespace. Entries with the same engine, path and version need one request.
 - The proxy comes from the variables of [network.md](network.md), section 3.2, in the environment of the tool.
 - A server can send the tool to another one with the status 307 or 308. The tool follows once, and never from `https` to `http`.
 - The answer has the status 200 and the field in `data.data` for the version 2, and in `data` for the version 1. A field that is no string is an error. The type `bytes` gets the UTF-8 encoding of the string.
-- Every other status, a server that cannot be reached, a certificate that is not trusted, and a server that does not answer in 30 seconds are errors. The error names the secret, the path of the request and the status, and the messages that the server gives in `errors`. It never holds a value or the token.
-- `VAULT_TOKEN` is no secret of the scenario. The processes of the scenario get it, as every other variable of the tool.
+- Every other status, a server that cannot be reached, a certificate that is not trusted, and a server that does not answer in 30 seconds are errors. The error names the secret, the path of the request and the status, and the messages that the server gives in `errors`. It never holds a value, the token or the secret id. If there was no token, the error says so.
+- `VAULT_TOKEN` and `VAULT_SECRET_ID` are no secrets of the scenario. The processes of the scenario get them, as every other variable of the tool. A secret id in a file does not reach them this way.
+- A token is used before the first step only. One that expires during the run changes nothing. The tool neither renews nor revokes it, and the token of a login ends by itself.
 - A lease is neither renewed nor revoked. An engine that makes a new secret for every request, such as the one for databases, is no source.
 
-The tool connects to the server when it obtains the secrets, so `check`, `test`, `fmt` and `doc` never do. A built program reads no manifest. It gets such a secret from its caller, for example with `--secret-fd`.
+The tool connects to the server when it obtains the secrets, so `check`, `test`, `fmt` and `doc` never do. A built program reads no manifest. It gets such a secret from its caller: `run` can start it and obtain the secrets (tool.md, section "A program that was built before"), and another caller can hand them over with `--secrets-fd`.
 
 ---
 
