@@ -1082,6 +1082,7 @@ It works in this order:
 - All changes of one table happen at once. Connections that exist go on only if a rule accepts them.
 - A wrong rule fails in the first call, also in a dry run, and nothing changes. The message has the number of the line.
 - The new namespace has neither a name server nor the sets of `ipset`. So a rule with a host name or with a set fails.
+- It also has only the chains of the text. So a rule that jumps to a chain of another program, such as `-j DOCKER`, fails. Docker and fail2ban put such jumps into `FORWARD` and `INPUT` themselves, and a text that declares one of these chains removes them until that program starts again. For Docker, declare `DOCKER-USER` and not `FORWARD`.
 - The process needs the capabilities `CAP_NET_ADMIN` and `CAP_SYS_ADMIN`, as `root` has them. A container often has only the first one, and `unshare` fails there.
 - Rules that cut off the connection of the run take effect, and the run fails ([sessions.md](sessions.md)). The file is written after the rules, so it still has the old ones then, and so does the machine after its next start.
 - The operation does not install the service that loads the file, such as `netfilter-persistent` in Debian and `iptables` in Fedora.
