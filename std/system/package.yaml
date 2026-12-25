@@ -1,0 +1,12 @@
+# The standard package std/system: the host name and the time zone of a Linux
+# machine (std.md, section 13). README.md in std/ defines the keys.
+
+package: std/system
+language: 1
+description: The host name and the time zone of a Linux machine.
+
+operations:
+  hostName:
+    module: ./host-name.rcl
+  timeZone:
+    module: ./time-zone.rcl

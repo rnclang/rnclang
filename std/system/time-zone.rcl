@@ -1,0 +1,36 @@
+## Keeps the time zone of a Linux machine (std.md, section 13.2).
+
+## The name of the zone, such as Europe/Berlin or UTC.
+primary param name: string
+
+fail "system.timeZone: $(json(name)) is not the name of a time zone":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$')
+
+# Where the link points to, or an empty text for a file and for nothing.
+exec ["sh", "-c", 'if [ ! -f "/usr/share/zoneinfo/$1" ]; then echo "/usr/share/zoneinfo has no time zone $1" >&2; exit 1; fi; readlink /etc/localtime || true', "sh", name] as asked:
+    readOnly: true
+
+fs.stat "/etc/localtime" as there
+
+# Debian had the name of the zone in a file too, up to version 12.
+fs.stat "/etc/timezone" as named
+
+values:
+    same: regex.replace(trim(asked.stdout ?? ""), '^(\.\.|)/usr/share/zoneinfo/', "") == name
+    kind: there.output.kind if there.output has value else ""
+
+# Amazon Linux 2 has a copy of the zone here and not a link.
+file "/etc/localtime":
+    when: kind == "file"
+    state: "absent"
+
+link "/etc/localtime":
+    when: not same
+    to: "../usr/share/zoneinfo/$name"
+    policy:
+        changedWhen: true
+
+file "/etc/timezone":
+    when: named.output has value
+    content: "$name\n"

@@ -1,0 +1,20 @@
+## Keeps the host name of a Linux machine (std.md, section 13.1).
+
+## The name, such as web01 or web01.example.com.
+primary param name: string
+
+fail "system.hostName: $(json(name)) is not a host name":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$') or len(name) > 64
+
+exec ["uname", "-n"] as running:
+    readOnly: true
+
+# The name for the next start of the machine.
+file "/etc/hostname", content: "$name\n"
+
+# Not every system has the program hostname.
+exec ["sh", "-c", 'printf %s "$1" >/proc/sys/kernel/hostname', "sh", name]:
+    when: trim(running.stdout ?? "") != name
+    policy:
+        changedWhen: true

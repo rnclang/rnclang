@@ -1,0 +1,438 @@
+# The standard package std/system (std.md, section 13). world answers the calls
+# of host that its modules make.
+cases:
+  # 13.1. system.hostName
+  - name: system.hostName names the running system and the next start
+    source: |
+      import "std/system" as system
+
+      system.hostName "web01.example.com" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-n"], readOnly: true}
+        result: {exitCode: 0, stdout: "localhost\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hostname", content: "web01.example.com\n"}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "printf %s \"$1\" >/proc/sys/kernel/hostname", "sh", "web01.example.com"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: system.hostName
+        args: {name: "web01.example.com"}
+
+  - name: system.hostName with the name in both places changes nothing
+    source: |
+      import "std/system" as system
+
+      system.hostName "web01.example.com" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-n"], readOnly: true}
+        result: {exitCode: 0, stdout: "web01.example.com\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hostname", content: "web01.example.com\n"}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - operation: system.hostName
+        args: {name: "web01.example.com"}
+
+  - name: system.hostName names a system that only the file names
+    source: |
+      import "std/system" as system
+
+      system.hostName "web01.example.com" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-n"], readOnly: true}
+        result: {exitCode: 0, stdout: "old\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hostname", content: "web01.example.com\n"}
+        result: {changed: false}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "printf %s \"$1\" >/proc/sys/kernel/hostname", "sh", "web01.example.com"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: system.hostName
+        args: {name: "web01.example.com"}
+
+  - name: system.hostName writes the file of a system that has the name
+    source: |
+      import "std/system" as system
+
+      system.hostName "web01.example.com" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-n"], readOnly: true}
+        result: {exitCode: 0, stdout: "web01.example.com\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hostname", content: "web01.example.com\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: system.hostName
+        args: {name: "web01.example.com"}
+
+  - name: system.hostName fails if the kernel does not take the name
+    source: |
+      import "std/system" as system
+
+      system.hostName "web01.example.com" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["uname", "-n"], readOnly: true}
+        result: {exitCode: 0, stdout: "old\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/etc/hostname", content: "web01.example.com\n"}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "printf %s \"$1\" >/proc/sys/kernel/hostname", "sh", "web01.example.com"]}
+        result: {exitCode: 2, stdout: "", stderr: "sh: 1: cannot create /proc/sys/kernel/hostname: Read-only file system\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: system.hostName
+        args: {name: "web01.example.com"}
+
+  - name: system.hostName does not take an empty name
+    source: |
+      import "std/system" as system
+
+      system.hostName ""
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.hostName
+        args: {name: ""}
+
+  - name: system.hostName does not take a name with _
+    source: |
+      import "std/system" as system
+
+      system.hostName "web_1"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.hostName
+        args: {name: "web_1"}
+
+  - name: system.hostName does not take a part that ends with -
+    source: |
+      import "std/system" as system
+
+      system.hostName "web-.example.com"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.hostName
+        args: {name: "web-.example.com"}
+
+  - name: system.hostName does not take a name with a dot at its end
+    source: |
+      import "std/system" as system
+
+      system.hostName "web01."
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.hostName
+        args: {name: "web01."}
+
+  - name: system.hostName does not take a name of 65 characters
+    source: |
+      import "std/system" as system
+
+      system.hostName "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.hostName
+        args: {name: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+  # 13.2. system.timeZone
+  - name: system.timeZone points the link to another zone
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "/usr/share/zoneinfo/Etc/UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: null}
+      - machine: local
+        operation: link
+        args: {path: "/etc/localtime", to: "../usr/share/zoneinfo/Europe/Berlin"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
+  - name: system.timeZone makes the link
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: null}
+      - machine: local
+        operation: link
+        args: {path: "/etc/localtime", to: "../usr/share/zoneinfo/Europe/Berlin"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
+  - name: system.timeZone leaves an absolute link to the zone
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "/usr/share/zoneinfo/Europe/Berlin\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: null}
+    status: success
+    output: false
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
+  - name: system.timeZone leaves a relative link to the zone
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "../usr/share/zoneinfo/Europe/Berlin\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: null}
+    status: success
+    output: false
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
+  - name: system.timeZone puts a link in the place of a file
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "file", size: 127, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/etc/localtime", state: "absent"}
+        result: {changed: true}
+      - machine: local
+        operation: link
+        args: {path: "/etc/localtime", to: "../usr/share/zoneinfo/Europe/Berlin"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
+  - name: system.timeZone also keeps the name in a file that Debian had
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "/usr/share/zoneinfo/Europe/Berlin\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: {name: "timezone", path: "/etc/timezone", kind: "file", size: 8, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: file
+        args: {path: "/etc/timezone", content: "Europe/Berlin\n"}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
+  - name: system.timeZone fails if the system does not know the zone
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin" as done
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 1, stdout: "", stderr: "/usr/share/zoneinfo has no time zone Europe/Berlin\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+
+  - name: a dry run of system.timeZone changes nothing
+    source: |
+      import "std/system" as system
+
+      system.timeZone "Europe/Berlin"
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "if [ ! -f \"/usr/share/zoneinfo/$1\" ]; then echo \"/usr/share/zoneinfo has no time zone $1\" >&2; exit 1; fi; readlink /etc/localtime || true", "sh", "Europe/Berlin"], readOnly: true}
+        result: {exitCode: 0, stdout: "/usr/share/zoneinfo/Etc/UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/timezone"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/localtime"}
+        result: {output: {name: "localtime", path: "/etc/localtime", kind: "link", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+    status: success
+    calls:
+      - operation: system.timeZone
+        args: {name: "Europe/Berlin"}
+        state: planned
+        changed: true
+
+  - name: system.timeZone does not take an empty name
+    source: |
+      import "std/system" as system
+
+      system.timeZone ""
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.timeZone
+        args: {name: ""}
+
+  - name: system.timeZone does not take a name that leaves the directory
+    source: |
+      import "std/system" as system
+
+      system.timeZone "../../etc/passwd"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.timeZone
+        args: {name: "../../etc/passwd"}
+
+  - name: system.timeZone does not take an absolute path
+    source: |
+      import "std/system" as system
+
+      system.timeZone "/usr/share/zoneinfo/UTC"
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: system.timeZone
+        args: {name: "/usr/share/zoneinfo/UTC"}

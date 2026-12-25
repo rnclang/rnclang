@@ -957,3 +957,74 @@ A `state` other than these two, and a character set or a collation with other ch
 | Has the database with these settings; or does not have it, with `"absent"` | `success`, `changed: false` |
 | Has no such database, or it has another setting; or has it, with `"absent"` | `success`, `changed: true` |
 | Does not know the character set or the collation, or the two do not fit together | `RCL5101` |
+
+---
+
+# 13. std/system
+
+The package `std/system` keeps the host name and the time zone of a Linux machine. It needs `sh`, `uname` and `readlink`, and no running systemd, so it also works in the directory of a system that is being installed.
+
+```rcl
+import "std/system" as system
+
+group "The machine":
+    on: sudo
+
+    steps:
+        system.hostName "web01"
+
+        system.timeZone "Europe/Berlin"
+```
+
+## 13.1. system.hostName
+
+`system.hostName` keeps the host name, for the running system and for the next start.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name, such as `web01` or `web01.example.com` |
+
+It works in this order:
+
+1. `exec` of `["uname", "-n"]` with `readOnly: true` gives the name of the running system.
+2. `file` writes `/etc/hostname`: the name and a line feed.
+3. If the running system has another name, `exec` of `["sh", "-c", <script>, "sh", <name>]` writes the name to `/proc/sys/kernel/hostname`.
+
+- A name has parts with dots between them. A part has ASCII letters, digits and `-`, and does not start or end with `-`. The whole name has at most 64 characters, the limit of the kernel. Another name is `RCL4005`.
+- The operation does not change `/etc/hosts`. `file.line` does ([operations.md](operations.md), section 4.9).
+- A program that is running can keep the old name until it starts again.
+- In a container the name usually belongs to the program that starts the container, and `/etc/hostname` cannot be replaced there. The failure is that of `file`.
+
+| The machine | Result |
+|---|---|
+| Has the name in both places | `success`, `changed: false` |
+| Has another name in one of them | `success`, `changed: true` |
+
+## 13.2. system.timeZone
+
+`system.timeZone` keeps the time zone.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the zone, such as `Europe/Berlin` or `UTC`: a path below `/usr/share/zoneinfo` |
+
+It works in this order:
+
+1. `exec` of `["sh", "-c", <script>, "sh", <name>]` with `readOnly: true` fails if `/usr/share/zoneinfo` has no file for the zone, and prints where the link `/etc/localtime` points.
+2. `fs.stat` looks at `/etc/localtime` and at `/etc/timezone`.
+3. If `/etc/localtime` is a file, `file` removes it. Amazon Linux 2 has a copy of the zone there.
+4. If the link does not point to the zone, `link` makes it point to `../usr/share/zoneinfo/<name>`.
+5. If the machine has `/etc/timezone`, `file` writes the name and a line feed. Debian has this file up to version 12.
+
+- A link to `/usr/share/zoneinfo/<name>` is as good as the relative one, and stays.
+- Two names of one zone, such as `UTC` and `Etc/UTC`, are different.
+- The zones are a package of the system, usually `tzdata`. If an earlier step installs it, the first call fails in a dry run, and that is no failure of the dry run ([dry-run.md](dry-run.md), section 6).
+- A program that is running keeps the old zone until it starts again, such as `cron` and the system log. `changed` can notify a handler for it.
+
+A name that is empty, or that has other characters than ASCII letters, digits, `_`, `+`, `-` and single slashes between them, is `RCL4005`.
+
+| The machine | Result |
+|---|---|
+| Has the zone | `success`, `changed: false` |
+| Has another one, or none | `success`, `changed: true` |
+| Does not know the zone | `RCL5101` |
