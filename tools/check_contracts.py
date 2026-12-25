@@ -44,7 +44,7 @@ relationships across the document.
 - in the files of a check or run case, runcil.yaml, runcil.lock and every
   package.yaml validate against their schemas, and the digest of a package
   below .runcil/packages/ is that of the lock file unless the case expects
-  RCL2102;
+  RCL2102. The manifest of a case that expects RCL2111 is left out;
 - every schema of spec/history is valid, and every line of the JSON blocks of
   the section "The record of a run" of spec/tool.md validates against the
   schema of its kind, with every kind among them.
@@ -524,6 +524,10 @@ def case_project_errors(validators, case):
     files = case["files"]
     if not all(isinstance(text, str) for text in files.values()):
         return []
+    # A tool with another version than the project accepts need not know every
+    # key of the manifest (project.md, section 2.6).
+    if (case.get("error") or {}).get("code") == "RCL2111":
+        files = {path: text for path, text in files.items() if path != "runcil.yaml"}
     errors, documents = project_file_errors(validators, files)
     expected = (case.get("error") or {}).get("code") == "RCL2102"
     return errors + lock_errors(documents, {path: text.encode("utf-8") for path, text in files.items()}, expected)

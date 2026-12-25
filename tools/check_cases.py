@@ -62,7 +62,8 @@ STAGES = {
     },
     "check": {
         "case": {
-            "name", "source", "files", "std", "contracts", "profile", "profiles", "os", "target", "ok", "error",
+            "name", "source", "files", "tool", "std", "contracts", "profile", "profiles", "os", "target", "ok",
+            "error",
         },
         "error": {"code", "at", "file"},
     },

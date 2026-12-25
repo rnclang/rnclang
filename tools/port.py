@@ -486,7 +486,12 @@ def edit_diagnostics(text, read):
         "    has no form in this language\n"
         "  at: >-\n"
         "    the first column of the line in the file of Ansible; for a YAML file\n"
-        "    that is not a list of tasks, the path of the import\n",
+        "    that is not a list of tasks, the path of the import\n"
+        "\n"
+        "GDX2111:\n"
+        "  name: ToolVersion\n"
+        "  title: The project does not accept the version of the tool\n"
+        "  at: the value of the key tool in runcil.yaml\n",
     )
     text = replace(
         text,
@@ -3770,6 +3775,7 @@ def edit_conformance_readme(text, read):
         text,
         "| `files` | Instead of `source`: the texts of several files by their names. The entry is `main.gdx` |\n",
         "| `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.gdx` |\n"
+        "| `tool` | The version of the tool for the case ([project.md](../spec/project.md), section 2.6). A case whose `runcil.yaml` has the key `tool` has one |\n"
         "| `contracts` | Contract documents in addition to those of the specification |\n"
         "| `profile` | A profile, for a case about `GDX2104`. It is the profile of the program and of every session. Without it and without `profiles`, each of them has a profile that provides everything ([profiles/README.md](../spec/profiles/README.md)) |\n"
         "| `profiles` | Profiles by their names, for a case about the profile of a session ([sessions.md](../spec/sessions.md), section 1.3). The program has the profile with the name of `os` of `target`, and a session the profile that its setting `os` names. A name that the key does not give has the profile of the specification. A case with `profiles` has `target` and no `profile` |\n"
