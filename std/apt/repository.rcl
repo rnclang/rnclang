@@ -6,7 +6,7 @@ import "./key.rcl" as keyring
 primary param url: string
 
 ## The name of the files. Without it, the host of the URL.
-param name: string? = null
+param name: string = (regex.find(url, '^[a-z][a-z0-9+.-]*://([^/:?#]+)') ?? ["", ""])[1]
 
 ## The suite, such as the code name of a release.
 param suite: string
@@ -21,26 +21,24 @@ param utf8 key: bytes? = null
 param arch: string? = null
 
 values:
-    found: regex.find(url, '^[a-z][a-z0-9+.-]*://([^/:?#]+)') ?? ["", ""]
-    fileName: name ?? found[1]
     badWords: [w for w in concat([url, suite], components) when w == "" or regex.matches(w, '\s')]
 
 fail "apt.repository: the URL $url has no host, so the repository needs a name":
     code: "RCL4005"
-    when: fileName == ""
+    when: name == ""
 
 fail "apt.repository: url, suite, components and arch are words without white space":
     code: "RCL4005"
     when: len(badWords) > 0 or (arch != null and not regex.matches(arch, '^[a-z0-9-]+$'))
 
-keyring fileName:
+keyring name:
     when: key != null
     key: key
 
 values:
     componentList: join(components, " ")
     armored: key != null and startsWith(hex.encode(key), hex.encode(convert[bytes]("-----BEGIN PGP")))
-    keyPath: "/etc/apt/keyrings/$(fileName).asc" if armored else "/etc/apt/keyrings/$(fileName).gpg"
+    keyPath: "/etc/apt/keyrings/$(name).asc" if armored else "/etc/apt/keyrings/$(name).gpg"
     entries: [
         "Types: deb",
         "URIs: $url",
@@ -51,6 +49,6 @@ values:
     ]
     content: join([e + "\n" for e in entries when e != null], "")
 
-file "/etc/apt/sources.list.d/$(fileName).sources":
+file "/etc/apt/sources.list.d/$(name).sources":
     content: content
     mode: 0o644

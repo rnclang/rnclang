@@ -61,7 +61,7 @@ file:
 operations:
   job:
     module: ./job.rcl
-    manages: {kind: std/cron/job, key: [user, name]}
+    manages: {kind: std/cron/job, key: [user, marker, name]}
 ```
 
 ```json
@@ -76,9 +76,9 @@ operations:
 | `package` | `package` | Each name. The operation manages several things |
 | `service` | `service` | The name |
 | `user`, `user.group` | `user`, `group` | The name |
-| `cron.job` | `std/cron/job` | The user and the name |
+| `cron.job` | `std/cron/job` | The user, the marker and the name: the last two are the comment line by which the job is found |
 | `sysctl.value`, `mount.point` | Their own | The name, the path |
-| `systemd.unit`, `apt.key`, `yum.repository` | Their own | The name |
+| `systemd.unit`, `apt.key`, `apt.repository`, `yum.repository` | Their own | The name. The default of the name of an APT repository is the host of its URL, so the event always has one |
 | `archive.extract`, `git.checkout` | `directory`, as a part and as a whole | `to`, which is not the primary argument |
 | `openssh.authorizedKey` | Its own | The user and the key |
 | `postgres.*`, `mysql.*` | Their own | The server and the name |

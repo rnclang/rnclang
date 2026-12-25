@@ -106,7 +106,9 @@ cases:
     output: true
     calls:
       - operation: apt.repository
-        args: {url: "http://deb.debian.org/debian", suite: "bookworm-backports"}
+        args: {url: "http://deb.debian.org/debian", name: "deb.debian.org", suite: "bookworm-backports"}
+    events:
+      - {event: started, operation: apt.repository, manages: [{kind: std/apt/repository, key: ["deb.debian.org"]}]}
 
   - name: apt.repository writes a binary key to a file that ends in .gpg
     source: |

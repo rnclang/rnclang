@@ -138,11 +138,19 @@ KEY_TYPE = re.compile(r"^(string|int|bool)\??$")
 KEY_LIST = re.compile(r"^list\[(string|int|bool)\]\??$")
 
 
-def managed_errors(name, entry, types):
+# The kinds of the prelude (spec/contracts/README.md).
+KINDS = {"file", "directory", "package", "service", "user", "group"}
+
+
+def managed_errors(name, entry, types, package=None):
     """The errors of the key "manages" of an operation. types holds the types
-    of its arguments, or of the parameters of its module."""
+    of its arguments, or of the parameters of its module. package is the name
+    of the package of the operation."""
     errors = []
     lists = 0
+    thing = entry.get("manages", {}).get("kind")
+    if thing is not None and thing not in KINDS and (package is None or not thing.startswith(package + "/")):
+        errors.append(f"{name}: the kind {thing} is not one of the prelude and does not stand behind the name of the package")
     for argument in entry.get("manages", {}).get("key", []):
         kind = types.get(argument)
         if kind is None:
@@ -270,6 +278,7 @@ class Prelude:
     def __init__(self, grammar, manifest, files, contracts, outer=()):
         self.grammar = grammar
         self.outer = set(outer)
+        self.package = manifest.get("package")
         self.operations = manifest.get("operations", {})
         self.files = files
         self.contracts = contracts
@@ -284,7 +293,7 @@ class Prelude:
             if entry.get("once") == "session" and self.has_parameters(entry["module"]):
                 self.errors.append(f"{name}: once: session needs a module without parameters")
             if "manages" in entry:
-                self.errors += managed_errors(name, entry, self.parameter_types(entry["module"]))
+                self.errors += managed_errors(name, entry, self.parameter_types(entry["module"]), self.package)
 
     def chart(self, path):
         if path not in self.parsed:
@@ -304,13 +313,17 @@ class Prelude:
         return chart is not None and bool(tree_nodes(chart, {"Param", "Params"}))
 
     def parameter_types(self, path):
-        """The type of each parameter of the module at path, as its text."""
+        """The type of each parameter of the module at path, as its text. A
+        type that comes from the default is empty. The parameters that embed
+        gives are left out, so no key can name them."""
         chart = self.chart(path)
         types = {}
-        for _, first, last in tree_nodes(chart, {"Param"}) if chart is not None else ():
+        for _, first, last in tree_nodes(chart, {"Param", "ParamEntry"}) if chart is not None else ():
             words = [token.text for token in chart.tokens[first:last] if token.kind not in ("NL", "IN", "OUT")]
-            colon = words.index(":")
+            if words[0] == "embed":
+                continue
             end = words.index("=") if "=" in words else len(words)
+            colon = words.index(":", 0, end) if ":" in words[:end] else end
             types[words[colon - 1]] = "".join(words[colon + 1:end])
         return types
 
