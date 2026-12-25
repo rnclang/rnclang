@@ -1,6 +1,6 @@
 # Playbooks and roles without conversion
 
-This document answers [rnclang/rnclang#411](https://github.com/rnclang/rnclang/issues/411): how a person runs a playbook as it is, and imports a role into a scenario, without `runcil convert` and without generated files in the project. It is a design. The import of a role and of a file of tasks is in [spec/tool.md](../spec/tool.md#files-of-ansible-in-an-import). `spec/` has nothing for playbooks yet, and section 9 says what comes next.
+This document answers [rnclang/rnclang#411](https://github.com/rnclang/rnclang/issues/411): how a person runs a playbook as it is, and imports a role into a scenario, without `runcil convert` and without generated files in the project. The rules are in [spec/tool.md](../spec/tool.md#files-of-ansible-in-an-import), for an import and for the entry of a command, and in [spec/inventory.md](../spec/inventory.md), section 8.
 
 Decision 1 of [ansible.md](ansible.md) stays: no Python on any machine, and no module of Ansible is run.
 
@@ -81,13 +81,16 @@ A module keeps its names. A role that reads a fact which another role sets has i
 
 ## 6. A playbook as the entry
 
-- One play is one scenario. The hosts of the play select from the inventory, and `--limit` selects from these.
+- One play is one module. The hosts of the play select from the inventory, and `--limit` selects from these.
 - Without `--inventory`, `run` performs only a play for `localhost` or with `connection: local`. A playbook for servers must not change the machine of a person who only forgot the option.
 - `--inventory` takes a Runcil inventory. If the entry is a playbook, it also takes an inventory of Ansible in the INI or YAML form, with the `group_vars` and `host_vars` next to it and next to the playbook. A program that writes an inventory is not run.
 - `become: true` of a play is part of the playbook, so `--become` is not needed. The steps keep their `sudo`. `--ask-become-password` works for such a play too: the wrapper opens a session through `sudo` with the password, and the `sudo` of a step starts from root and needs none. The price is a second `sudo` for each session. The other way, a play that is converted for a target that is root already, gives two translations of one playbook. Two forms would work as another user than in Ansible, so they are errors: `--become` with a task that has `become: false`, and `--become-user` for a playbook that has `become`. The connection takes the options of a run over an inventory.
 - A value under `!vault` is a secret without a value. The run takes it from the sources of secrets like every other secret. Runcil does not decrypt a vault in the first version. The converter declares the secret already, and reports the value because it is lost. Here the value has another source, so this line is a note and not a gap, and the run fails before its first step if no source has the secret. The same holds for an imported role: the invocation binds the secret.
 - A local play has no inventory, and Ansible still gives it `group_vars/all` and `host_vars/localhost` (or the file with the name that `hosts` has for this machine). A play with `connection: local` for hosts of other names gets `group_vars/all` only, and a file for one of these names is an error ([spec/tool.md](../spec/tool.md)). `run` reads them. `build` cannot: a program on another machine would have the values of this one.
-- Several plays run in their order, each over its own hosts. A host that failed in one play takes no part in the later ones. This needs a wrapper with more than one entry, so it is a stage of its own (section 9). Until then a playbook with several plays is an error that names `runcil convert`.
+- Several plays run in their order, each over its own hosts ([spec/inventory.md](../spec/inventory.md), section 8.4). The wrapper imports every play and has a group for each. The check of the hosts comes once, before the first play, and binds the parameters of all plays, so a value that the last play misses is found before anything changes.
+- **A failed host ends the run after its play.** Ansible goes on with the hosts that are left. Without an option it makes no difference to a run of one play: the first failure already stops new hosts here. For several plays the later ones often need the earlier ones, such as a web server that needs its database. The list at the end has the value for `--limit`. Going on would need a loop that tolerates failures and still stops at a limit, and the language has none.
+- **What a play sets is not visible in the next one.** Ansible keeps the facts and the registered results of a host for the whole run. A module has its own values, and the converter would have to pass such a value from play to play for each host. A later play that reads one before a task of its own has set it is an error at its line. It must not become an option, because nobody would know why the run asks for it.
+- **A local play among the others** works on the machine of the tool, for each of its hosts. With `hosts: localhost` this is a host of the run with that name. A play with `connection: local` for other hosts keeps their names. Playbooks have such plays before or after the work on the servers, so a stage without them would refuse many.
 
 ## 7. The edge of an imported role
 
@@ -120,7 +123,7 @@ The measurement in the issue decides the order. The converter was run on 33 publ
 | 1 | The most common gaps: fields of a result, a `src` that is not literal, `enablerepo`, `ansible_check_mode`, `ansible_service_mgr`, the test `version`, `no_log`. Measure again |
 | 2 | `runcil convert` of a file of tasks. `import` of a role and of a file of tasks, with positions, the strict rule and `ansible.accept` |
 | 3 | A playbook with one play, a role and a file of tasks as the path of `run`, `build`, `check`, `lint` and `doc`, with an inventory of Ansible |
-| 4 | Several plays in one run |
+| 4 | Several plays in one run, with `import_playbook` |
 
 Modules outside the subset (`pip`, `sysctl`, `cron`, `mount`, `timezone`, `ini_file`, `unarchive`) need an operation or a package of Runcil. They follow the plan of [ansible-coverage.md](ansible-coverage.md), and this design does not wait for them.
 

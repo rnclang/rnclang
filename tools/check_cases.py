@@ -513,7 +513,7 @@ def collector_errors(collector, options):
 
 def inventory_errors(file, arguments):
     """Return the errors of the inventory file of a case: a name and a text,
-    and an option --inventory that names it (spec/inventory.md, section 9)."""
+    and an option --inventory that names it (spec/inventory.md, section 10)."""
     if (not isinstance(file, dict) or set(file) != {"name", "text"}
             or not all(isinstance(value, str) for value in file.values())):
         return ["inventory must have the texts name and text"]

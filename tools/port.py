@@ -3650,7 +3650,7 @@ which arguments the command line binds, not what the scenario does.
 | `source` | Text of the entry scenario. The check accepts it |
 | `argv` | The arguments after the path of the scenario, a list of strings |
 | `argsFile` | A file for `--args-file`: `name`, the name of the file, and `text`, its content. The file is in the working directory of the run, and `argv` names it |
-| `inventory` | A file for `--inventory`, with the same keys. `argv` names it (inventory.md, section 9) |
+| `inventory` | A file for `--inventory`, with the same keys. `argv` names it (inventory.md, section 10) |
 | `args` | The arguments that the command line binds, by the names of the parameters, in the notation of values.md, section 16 |
 | `status` | The exit status |
 | `stdout` | With `status`: the text that the tool writes to standard output. Without the key, that text is not compared |
@@ -3841,7 +3841,7 @@ def edit_conformance_readme(text, read):
                   "| `machines` | The scripted machines of the case by name (sessions.md, section 9) |\n"
                   "| `inventory` | The inventory file: `name` and `text`. `options` names it with "
                   "`--inventory=name`. Without a parameter of the type `Inventory` the case runs through "
-                  "the wrapper (inventory.md, section 9) |")
+                  "the wrapper (inventory.md, section 10) |")
     run = replace(run, "| `name`, `source`, `files`, `args` | As above |",
                   "| `name`, `source`, `files`, `std`, `args`, `target` | As above |")
     run = replace(run, "A command line is the list of its words.",

@@ -212,7 +212,7 @@ The entry scenario is the module that `convert` writes for the path. What sectio
 - The path names a role or a file of tasks, as in an import, or a playbook: a file that ends with `.yml` or `.yaml` and holds a list of plays.
 - A directory that is a role is one entry. Every other directory means the files with the extension `.rcl` below it, as before. A directory never selects a playbook or a file of tasks.
 - A YAML file of another kind is an error of the command line (status 2). A file that is not valid YAML is `RCL2110` at the line of the error.
-- The playbook has one play. Another play, an `import_playbook`, and a play without `hosts` are `RCL2110` at their line, and `ansible.accept` does not accept them.
+- A play without `hosts` is `RCL2110` at its line, and `ansible.accept` does not accept it.
 - In the record, `program.entry` is the path of the role or of the file.
 - The tool reads no `ansible.cfg` and no environment variable of Ansible.
 
@@ -225,6 +225,19 @@ The entry scenario is the module that `convert` writes for the path. What sectio
 
 - A role and a file of tasks name no hosts. They run like every scenario, with or without `--inventory`.
 - Only `run` uses `hosts`. A program that a tool builds from a playbook works on the machine where it runs.
+- Of several plays, each has a row of its own in the table. With `--inventory`, at least one play has to be for other hosts, and then a local play is no error: it works on the machine that runs the tool.
+
+**Several plays.** The entry scenario of a playbook with more than one play runs the plays in their order. A play starts when the one before it has ended on all its hosts, and only if no host failed there. Each play is the module that `convert` writes for it, so its handlers run at its end, and it does not see the variables of another play.
+
+- An `import_playbook` stands for the plays of the playbook that it names. Its path is literal, and it is relative to the playbook that has the `import_playbook`. A computed path, a path that names no playbook, a playbook that imports itself, and another key on the entry, such as `when` or `vars`, are `RCL2110` at its line. `ansible.accept` does not accept them.
+- The options of the scenario are the parameters of all plays. An option gives its value to every play that has the parameter. Without the option, each of these plays takes its own default. The option is required if one of the plays has no default. With `--inventory` it is not: the host of such a play can have the value ([inventory.md](inventory.md), section 8.4).
+- A secret with one name in several plays is one secret.
+- A variable has one type in all plays. A play that only inserts it into a text takes the type of the others. Two plays can also need two types for it, such as `int` and `list[string]`. This is `RCL2110` at the line of the later play.
+- In Ansible a value that a task sets with `set_fact`, `register` or `include_vars` stays with the host for all later plays. It wins over the `vars` of the play and of a role, and over the inventory. A play that reads such a variable of an earlier play is therefore `RCL2110` at the line of the later play, also if the play or an inventory has a value for it. Here the variable would become an option that nobody expects, or it would have another value.
+- That is no error if the play has set the variable itself before the read, by a `set_fact` without a condition or by a `register`. A `register` counts with a condition too, because a skipped task also registers a result. An own `include_vars` without a condition counts only if the earlier value comes from `include_vars` as well. The order of the tasks decides: a read before the own task is an error.
+- A play without a task that does something, such as one that only gathers facts, is no part of the scenario. Its hosts are no hosts of the run.
+- An imported playbook in another directory is `RCL2110` at the line of the `import_playbook` if `group_vars` or `host_vars` stand next to it or next to the entry: in Ansible each play reads those of its own playbook.
+- `--tags` and `--skip-tags` select steps in every play.
 
 **Variables.** A parameter of a local play that the command line does not give gets the value of the variable with its name from the files `host_vars/localhost` and `group_vars/all` next to the playbook, in this order, and else its default. Only `run` reads these files. The other commands say in a note that they do not.
 

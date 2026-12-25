@@ -168,7 +168,7 @@ A run case replaces the machines with a script.
 | `collector` | What a collector of OpenTelemetry gets from the run (otlp.md). See below |
 | `terminal` | The lines that a person types on the terminal of the program, in their order. Without it, the program has no terminal (operations.md, section 5.1) |
 | `machines` | The scripted machines of the case by name (sessions.md, section 9) |
-| `inventory` | The inventory file: `name` and `text`. `options` names it with `--inventory=name`. Without a parameter of the type `Inventory` the case runs through the wrapper (inventory.md, section 9) |
+| `inventory` | The inventory file: `name` and `text`. `options` names it with `--inventory=name`. Without a parameter of the type `Inventory` the case runs through the wrapper (inventory.md, section 10) |
 | `dryRun` | `true` for a dry run. dry-run.md, section 10, gives the keys that such a case adds to the entries of `calls` |
 | `earlier`, `unknown` | For a resumed run: the earlier run that the case continues, and the decision for steps with an unknown outcome (resume.md, section 12) |
 
@@ -506,7 +506,7 @@ which arguments the command line binds, not what the scenario does.
 | `source` | Text of the entry scenario. The check accepts it |
 | `argv` | The arguments after the path of the scenario, a list of strings |
 | `argsFile` | A file for `--args-file`: `name`, the name of the file, and `text`, its content. The file is in the working directory of the run, and `argv` names it |
-| `inventory` | A file for `--inventory`, with the same keys. `argv` names it (inventory.md, section 9) |
+| `inventory` | A file for `--inventory`, with the same keys. `argv` names it (inventory.md, section 10) |
 | `args` | The arguments that the command line binds, by the names of the parameters, in the notation of values.md, section 16 |
 | `status` | The exit status |
 | `stdout` | With `status`: the text that the tool writes to standard output. Without the key, that text is not compared |

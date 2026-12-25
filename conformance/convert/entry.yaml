@@ -73,7 +73,7 @@ cases:
     check: deploy
     status: 0
 
-  - name: a second play cannot be accepted
+  - name: a play that is not converted among several plays, accepted
     files:
       runcil.yaml: |
         language: 1
@@ -88,33 +88,198 @@ cases:
         - hosts: db
           tasks: []
     check: site.yml
-    status: 3
-    errors:
-      - RCL2110 site.yml:6:1
+    status: 0
 
-  - name: two plays
+  # Several plays (tool.md, section "Files of Ansible as the entry").
+  - name: several plays
+    files:
+      site.yml: |
+        - hosts: localhost
+          tasks:
+            - debug: {msg: "release {{ release }}"}
+        - hosts: web
+          tasks:
+            - command: "deploy {{ release }}"
+              when: service_port > 1024
+        - hosts: db
+          tasks: []
+        - hosts: db
+          tasks:
+            - command: "echo {{ service_port }}"
+    check: site.yml
+    status: 0
+
+  - name: each play reports what is not converted
     files:
       site.yml: |
         - hosts: web
-          tasks: []
+          tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
         - hosts: db
-          tasks: []
+          tasks:
+            - command: /usr/local/bin/import
+              async: 600
+              poll: 0
     check: site.yml
     status: 3
     errors:
       - RCL2110 site.yml:3:1
+      - RCL2110 site.yml:8:1
 
-  - name: a playbook that imports another one
+  - name: playbooks that a playbook imports
     files:
       site.yml: |
+        - import_playbook: db.yml
+        - import_playbook: web/site.yml
+        - hosts: web
+          tasks:
+            - command: "check {{ release }}"
+      db.yml: |
+        - hosts: db
+          tasks: []
+      web/site.yml: |
+        - hosts: web
+          roles: [web]
+      web/roles/web/tasks/main.yml: |
+        - command: hostname
+    check: site.yml
+    status: 0
+
+  - name: an error in an imported playbook has its place there
+    files:
+      site.yml: |
+        - import_playbook: web/site.yml
+      web/site.yml: |
+        - hosts: web
+          tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 web/site.yml:3:1
+
+  - name: playbooks that cannot be imported
+    files:
+      runcil.yaml: |
+        language: 1
+        ansible:
+          accept: [site.yml]
+      site.yml: |
+        - import_playbook: missing.yml
+        - import_playbook: "{{ which }}.yml"
         - import_playbook: web.yml
+          when: with_web
+        - import_playbook: tasks.yml
+        - import_playbook: site.yml
+        - hosts: web
+          tasks:
+            - command: /usr/local/bin/export
+              async: 600
+              poll: 0
       web.yml: |
         - hosts: web
           tasks: []
+      tasks.yml: |
+        - command: "true"
     check: site.yml
     status: 3
     errors:
       - RCL2110 site.yml:1:1
+      - RCL2110 site.yml:2:1
+      - RCL2110 site.yml:3:1
+      - RCL2110 site.yml:5:1
+      - RCL2110 site.yml:6:1
+
+  - name: a variable with another type in a later play
+    files:
+      site.yml: |
+        - hosts: web
+          tasks:
+            - command: deploy
+              when: service_port > 1024
+        - hosts: db
+          tasks:
+            - command: "echo {{ item }}"
+              loop: "{{ service_port }}"
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:5:1
+
+  - name: a later play reads what a task of an earlier one sets
+    files:
+      site.yml: |
+        - hosts: web
+          tasks:
+            - command: hostname
+              register: found
+            - set_fact: {release: "1.2"}
+        - hosts: web
+          tasks:
+            - command: "deploy {{ release }}"
+        - hosts: web
+          tasks:
+            - command: "echo {{ found.stdout }}"
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:6:1
+      - RCL2110 site.yml:9:1
+
+  - name: a later play sets the variables of an earlier one before it reads them
+    files:
+      site.yml: |
+        - hosts: web
+          tasks:
+            - command: hostname
+              register: found
+            - set_fact: {release: "1.2"}
+        - hosts: web
+          tasks:
+            - command: uname
+              register: found
+            - set_fact: {release: "1.3"}
+            - command: "deploy {{ release }} {{ found.stdout }}"
+    check: site.yml
+    status: 0
+
+  - name: a later play reads the variable of an earlier one before it sets it
+    files:
+      site.yml: |
+        - hosts: web
+          tasks:
+            - set_fact: {release: "1.2"}
+        - hosts: web
+          vars: {release: "1.0"}
+          tasks:
+            - command: "deploy {{ release }}"
+            - set_fact: {release: "1.3"}
+            - command: "deploy {{ release }}"
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:4:1
+
+  - name: a condition leaves the variable of the earlier play
+    files:
+      site.yml: |
+        - hosts: web
+          tasks:
+            - set_fact: {release: "1.2"}
+        - hosts: web
+          vars: {release: "1.0"}
+          tasks:
+            - set_fact: {release: "1.3"}
+              when: fresh | bool
+            - command: "deploy {{ release }}"
+    check: site.yml
+    status: 3
+    errors:
+      - RCL2110 site.yml:4:1
 
   - name: a play without hosts cannot be accepted
     files:
