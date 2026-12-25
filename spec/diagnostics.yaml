@@ -954,3 +954,19 @@ RCL7020:
     document or breaks it
   at: the path after source
   rule: unencoded-insertion
+
+RCL7021:
+  name: PromptWithoutDefault
+  title: >-
+    A prompt has no default, so the scenario needs a person at a
+    terminal
+  at: the operation
+  rule: prompt-without-default
+  level: "off"
+
+RCL7022:
+  name: UnguardedReboot
+  title: >-
+    Nothing in the file keeps a reboot from every run
+  at: the operation
+  rule: unguarded-reboot

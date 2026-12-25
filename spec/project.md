@@ -107,7 +107,7 @@ A package whose `package.yaml` has the key `native` holds code that is not Runci
 
 ## 2.4. Levels of lint rules
 
-A key is the name of a lint rule, as [diagnostics.yaml](diagnostics.yaml) registers it and [language.md](language.md), section 40.7, defines it. The value is its level: `off`, `advice` (the default) or `error`. A name that no rule has is an error of the project. A level changes how a linter reports the advice of the rule, and not what a directive `@nolint` matches (language.md, section 40.6).
+A key is the name of a lint rule, as [diagnostics.yaml](diagnostics.yaml) registers it and [language.md](language.md), section 40.7, defines it. The value is its level: `off`, `advice` or `error`. A rule that the project does not name has the level `advice`, unless diagnostics.yaml gives it the key `level`. A name that no rule has is an error of the project. A level changes how a linter reports the advice of the rule, and not what a directive `@nolint` matches (language.md, section 40.6).
 
 ## 2.5. Files of Ansible
 
