@@ -267,6 +267,84 @@ cases:
       - operation: mysql.user
         args: {name: "app", grants: {"$map": {"*.*": ["ALL"]}}}
 
+  - name: mysql.user starts anew if MySQL keeps rights of its other kind
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done, grants: {"*.*": ["SELECT"]}
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT SELECT, PROCESS ON *.* TO `app`@`localhost` WITH GRANT OPTION\nGRANT BACKUP_ADMIN,CLONE_ADMIN ON *.* TO `app`@`localhost`\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            REVOKE ALL ON *.* FROM `app`@`localhost`;
+            REVOKE GRANT OPTION ON *.* FROM `app`@`localhost`;
+            GRANT SELECT ON *.* TO `app`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"*.*": ["SELECT"]}}}
+
+  - name: mysql.user gives GRANT OPTION if it is missing for a part of the rights
+    source: |
+      import "std/mysql" as mysql
+
+      mysql.user "app" as done:
+          grants:
+              "*.*": ["SELECT", "PROCESS", "BACKUP_ADMIN", "CLONE_ADMIN", "GRANT OPTION"]
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            SET @u = CONVERT(x'617070' USING utf8mb4);
+            SET @h = CONVERT(x'6c6f63616c686f7374' USING utf8mb4);
+            SET @there = EXISTS (SELECT 1 FROM mysql.user WHERE User = @u AND Host = @h);
+            SELECT CONCAT('account=', @there, ' mariadb=', VERSION() LIKE '%MariaDB%');
+            SET @s = IF(@there, CONCAT('SHOW GRANTS FOR ', QUOTE(@u), '@', QUOTE(@h)), 'DO 0');
+            PREPARE s FROM @s;
+            EXECUTE s;
+          readOnly: true
+        result: {exitCode: 0, stdout: "account=1 mariadb=0\nGRANT SELECT, PROCESS ON *.* TO `app`@`localhost` WITH GRANT OPTION\nGRANT BACKUP_ADMIN,CLONE_ADMIN ON *.* TO `app`@`localhost`\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-c", "command -v mariadb >/dev/null 2>&1 && exec mariadb \"$@\"; exec mysql \"$@\"", "sh", "--batch", "--raw", "--skip-column-names", "--skip-reconnect", "--default-character-set=utf8mb4", "--database=mysql"]
+          stdin: |
+            SET SESSION sql_mode = '';
+            GRANT GRANT OPTION ON *.* TO `app`@`localhost`;
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: mysql.user
+        args: {name: "app", grants: {"$map": {"*.*": ["SELECT", "PROCESS", "BACKUP_ADMIN", "CLONE_ADMIN", "GRANT OPTION"]}}}
+
   - name: mysql.user takes names with quotes, a space and letters of any script
     source: |
       import "std/mysql" as mysql

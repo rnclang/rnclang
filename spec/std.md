@@ -893,6 +893,7 @@ A key of `grants` is one of these objects:
 - An object without a key stays as it is. So do rights on columns, on procedures and functions, and roles.
 - A right has the name that `SHOW GRANTS` gives it, in letters of any case. `ALL` and `ALL PRIVILEGES` are one, and so are `REPLICATION CLIENT` and `BINLOG MONITOR`, its name in MariaDB. The server knows more names for a few rights. With another one than that of `SHOW GRANTS`, the operation gives the right in every run.
 - `ALL` is every right on the object except `GRANT OPTION`, which lets the account pass its rights on and which the list names by itself. An account with every single right has `ALL`, and the server says so. A list that names each of them instead of `ALL` makes a change in every run.
+- MySQL keeps a part of its rights on the whole server in another way: those with `_` in their names, such as `BACKUP_ADMIN`. It does not always take one of them away when it is told to. If the account has such a right and something on `*.*` has to go, the operation takes every right on `*.*` away and gives the listed ones again. Rights on databases and tables stay.
 - The operation neither sets nor reads a password. `mysql.password` does. Nobody can log in to a new account before that.
 - With `"absent"` the account is removed with its rights. `grants` does not matter then. The name can be empty here: that is the anonymous account, which lets everybody in from its host. Older servers were installed with it.
 

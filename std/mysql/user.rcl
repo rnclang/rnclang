@@ -29,30 +29,40 @@ template statements:
     ## The object and the account, as SQL.
     param object: string
     param account: string
-    ## The rights that the account should have, and those that it has.
+    ## The rights that the account should have, and those that it has, a list
+    ## for each line of the server.
     param wanted: list[string]
-    param there: list[string]
+    param there: list[list[string]]
     ## Every right that exists, for an object whose rights the server never
     ## calls ALL.
     param every: list[string]
 
     values:
+        held: flatten(there)
         apart: ["ALL", "GRANT OPTION", "USAGE"]
         names: [r for r in wanted when r not in apart]
         all: "ALL" in wanted
-        full: "ALL" in there or (len(every) > 0 and len([r for r in every when r not in there]) == 0)
+        full: "ALL" in held or (len(every) > 0 and len([r for r in every when r not in held]) == 0)
         # The server says ALL and names none, so single rights start from none.
-        anew: "ALL" in there and not all
-        less: ["ALL"] if anew else [r for r in there when not all and r not in apart and r not in names and not endsWith(r, "()")]
-        more: (["ALL"] if not full else []) if all else [r for r in names when anew or r not in there]
+        anew: "ALL" in held and not all
+        less: ["ALL"] if anew else [r for r in held when not all and r not in apart and r not in names and not endsWith(r, "()")]
+        more: (["ALL"] if not full else []) if all else [r for r in names when anew or r not in held]
         option: "GRANT OPTION" in wanted
-        passes: "GRANT OPTION" in there
+        passes: "GRANT OPTION" in held
+        partly: len([line for line in there when "GRANT OPTION" not in line]) > 0
+        # MySQL keeps GRANT OPTION for each right with _ in its name. It takes
+        # such a right away only if this option is the same as that of the
+        # other rights, and it never takes the option alone away. Only ALL
+        # takes all of them.
+        again: object == "*.*" and (len(less) > 0 or (passes and not option)) and len([r for r in held when contains(r, "_")]) > 0
+        given: (["ALL"] if all else names) if again else more
 
     text: join(concat(
-        ["REVOKE $(join(less, ", ")) ON $object FROM $account;\n"] if len(less) > 0 else [],
-        ["GRANT $(join(more, ", ")) ON $object TO $account;\n"] if len(more) > 0 else [],
-        ["REVOKE GRANT OPTION ON $object FROM $account;\n"] if passes and not option else [],
-        ["GRANT GRANT OPTION ON $object TO $account;\n"] if option and not passes else [],
+        ["REVOKE ALL ON $object FROM $account;\nREVOKE GRANT OPTION ON $object FROM $account;\n"] if again else [],
+        ["REVOKE $(join(less, ", ")) ON $object FROM $account;\n"] if len(less) > 0 and not again else [],
+        ["GRANT $(join(given, ", ")) ON $object TO $account;\n"] if len(given) > 0 else [],
+        ["REVOKE GRANT OPTION ON $object FROM $account;\n"] if passes and not option and not again else [],
+        ["GRANT GRANT OPTION ON $object TO $account;\n"] if option and (again or not passes or partly) else [],
     ), "")
 
 ## The name of the account.
@@ -140,7 +150,7 @@ values:
     create: "CREATE USER $account IDENTIFIED $("VIA mysql_native_password USING 'invalid'" if regex.matches(answer, '^account=. mariadb=1') else "WITH caching_sha2_password AS '$$A$$005$$NobodyHasThisHash123...........................................'");\n"
     changes: collect
         each: object in objects
-        item: render(statements, object: object.sql, account: account, wanted: object.wanted, there: flatten([concat(render(rights, line[1]), ["GRANT OPTION"] if contains(line[0], " WITH GRANT OPTION") else []) for line in lines when line[2] == object.sql]), every: [r for r in known when object.sql == "*.*" and r not in ["GRANT OPTION", "PROXY", "USAGE"]])
+        item: render(statements, object: object.sql, account: account, wanted: object.wanted, there: [concat(render(rights, line[1]), ["GRANT OPTION"] if contains(line[0], " WITH GRANT OPTION") else []) for line in lines when line[2] == object.sql], every: [r for r in known when object.sql == "*.*" and r not in ["GRANT OPTION", "PROXY", "USAGE"]])
     update: ("" if exists else create) + join(changes, "")
 
 exec client:
