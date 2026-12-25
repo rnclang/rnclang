@@ -126,6 +126,7 @@ cannot.
 | `name` | Unique within the file |
 | `source` | Text of a `.rcl` file. It has no syntax errors |
 | `files` | Instead of `source`: the texts of several files by their names. The names are paths from the root of the project. The entry is `main.rcl` |
+| `tool` | The version of the tool for the case (project.md, section 2.6). A case whose `runcil.yaml` has the key `tool` has one |
 | `contracts` | Contract documents in addition to those of the specification |
 | `profile` | A profile, for a case about `RCL2104`. It is the profile of the program and of every session. Without it and without `profiles`, each of them has a profile that provides everything (profiles/README.md) |
 | `profiles` | Profiles by their names, for a case about the profile of a session (sessions.md, section 1.3). The program has the profile with the name of `os` of `target`, and a session the profile that its setting `os` names. A name that the key does not give has the profile of the specification. A case with `profiles` has `target` and no `profile` |

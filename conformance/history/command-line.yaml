@@ -5,11 +5,11 @@ cases:
   - name: list of the records, the oldest first
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: []
     status: 0
@@ -17,10 +17,10 @@ cases:
   - name: directory after an equals sign
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["--history=other"]
@@ -29,10 +29,10 @@ cases:
   - name: directory as the next argument
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["--history", "other"]
@@ -41,7 +41,7 @@ cases:
   - name: record of a run with a selection
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"tags":["patch","security"],"skipTags":["reboot"],"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"tags":["patch","security"],"skipTags":["reboot"],"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:5:1","depth":0,"operation":"package.upgrade","title":"Upgrading","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["run-tue"]
@@ -51,11 +51,11 @@ cases:
   - name: id of a run
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["run-mon"]
     status: 0
@@ -63,10 +63,10 @@ cases:
   - name: id before the directory
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["run-tue", "--history", "other"]
@@ -75,10 +75,10 @@ cases:
   - name: id after the directory
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["--history=other", "run-tue"]
@@ -87,11 +87,11 @@ cases:
   - name: newest record
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--last"]
     status: 0
@@ -99,10 +99,10 @@ cases:
   - name: newest record of a directory
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["--last", "--history=other"]
@@ -112,10 +112,10 @@ cases:
   - name: record without a last line in the list
     files:
       records/20261223T080000Z-run-wed.jsonl: |
-        {"record":"start","version":1,"id":"run-wed","started":"2026-12-23T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-wed","started":"2026-12-23T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-23T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: []
     status: 0
@@ -123,10 +123,10 @@ cases:
   - name: record without a last line as the newest
     files:
       records/20261223T080000Z-run-wed.jsonl: |
-        {"record":"start","version":1,"id":"run-wed","started":"2026-12-23T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-wed","started":"2026-12-23T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-23T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--last"]
     status: 0
@@ -140,11 +140,11 @@ cases:
   - name: names without the form of a record are passed over
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       records/notes.txt: "notes\n"
       records/run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: []
@@ -153,7 +153,7 @@ cases:
   - name: first line that cannot be read is passed over
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       records/20261222T080000Z-run-tue.jsonl: "not a record\n"
     argv: []
@@ -181,10 +181,10 @@ cases:
   - name: name of a directory as the positional argument
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["other"]
@@ -192,21 +192,21 @@ cases:
   - name: id that no record has
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["run-sun"]
     status: 2
   - name: id of a record of another directory
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["run-tue"]
@@ -215,54 +215,54 @@ cases:
   - name: newest record together with an id
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--last", "run-mon"]
     status: 2
   - name: two ids
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["run-mon", "run-tue"]
     status: 2
   - name: directory without a value
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--history"]
     status: 2
   - name: directory with an empty value
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--history="]
     status: 2
   - name: directory twice
     files:
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
       other/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
     argv: ["--history=records", "--history=other"]
@@ -270,44 +270,44 @@ cases:
   - name: newest record twice
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--last", "--last"]
     status: 2
   - name: newest record with a value
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--last=true"]
     status: 2
   - name: option that the command does not have
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--no-history"]
     status: 2
   - name: directory that does not exist
     files:
       records/20261222T080000Z-run-tue.jsonl: |
-        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-tue","started":"2026-12-22T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"step","time":"2026-12-22T08:00:00.500000Z","at":"app.rcl:1:1","depth":0,"operation":"exec","title":"Migrating","machine":"local","status":"success","changed":true}
         {"record":"end","ended":"2026-12-22T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":1,"failed":0,"skipped":0}}
       records/20261221T080000Z-run-mon.jsonl: |
-        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
+        {"record":"start","version":1,"id":"run-mon","started":"2026-12-21T08:00:00.100000Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"5555555555555555555555555555555555555555555555555555555555555555"}},"args":{},"user":"deploy","machine":"build01"}
         {"record":"end","ended":"2026-12-21T08:00:01.000000Z","status":"success","exitStatus":0,"steps":{"ok":0,"changed":0,"failed":0,"skipped":0}}
     argv: ["--history=missing"]
     status: 2

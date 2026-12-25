@@ -5,10 +5,20 @@ cases:
       template unit:
           param user: string
 
-          text: "User=$(join(["a", "b"], "\n"))\nGroup=$user"
+          text: "User=$(replace("a b", " ", "\n"))\nGroup=$user"
 
       message render(unit, "app")
     error: {code: RCL4014, at: "4:17"}
+  # The author wrote the separator and the elements (language.md, section 22.1).
+  - name: literals with a line feed that join puts together before other text
+    source: |
+      template unit:
+          param user: string
+
+          text: "User=$(join(["a", "b"], "\n"))\nGroup=$user"
+
+      message render(unit, "app")
+    ok: true
   - name: a constant with a line feed alone on its line
     source: |
       template unit:

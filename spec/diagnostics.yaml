@@ -302,6 +302,11 @@ RCL2110:
     the first column of the line in the file of Ansible; for a YAML file
     that is not a list of tasks, the path of the import
 
+RCL2111:
+  name: ToolVersion
+  title: The project does not accept the version of the tool
+  at: the value of the key tool in runcil.yaml
+
 # ---------------------------------------------------------------------------
 # Checking: arguments and bindings
 

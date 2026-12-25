@@ -1,0 +1,84 @@
+# The versions of the tool that a project accepts (project.md, section 2.6).
+
+cases:
+  - name: a range that has the version of the tool
+    tool: "0.3.7"
+    files:
+      main.rcl: |
+        message "Hello"
+      runcil.yaml: |
+        language: 1
+        tool: "^0.3"
+    ok: true
+
+  - name: a range above the version of the tool
+    tool: "0.3.7"
+    files:
+      main.rcl: |
+        message "Hello"
+      runcil.yaml: |
+        language: 1
+        tool: "^0.4"
+    error: {code: RCL2111, file: runcil.yaml, at: "2:7"}
+
+  - name: a range below the version of the tool
+    tool: "1.0.0"
+    files:
+      main.rcl: |
+        message "Hello"
+      runcil.yaml: |
+        language: 1
+        tool: "^0.4"
+    error: {code: RCL2111, file: runcil.yaml, at: "2:7"}
+
+  - name: one version of the tool
+    tool: "0.3.1"
+    files:
+      main.rcl: |
+        message "Hello"
+      runcil.yaml: |
+        language: 1
+        tool: "0.3.1"
+    ok: true
+
+  - name: another version of the tool than the one
+    tool: "0.3.2"
+    files:
+      main.rcl: |
+        message "Hello"
+      runcil.yaml: |
+        language: 1
+        tool: "0.3.1"
+    error: {code: RCL2111, file: runcil.yaml, at: "2:7"}
+
+  - name: a version of the tool before a release counts as the release
+    tool: "0.3.0-rc.1"
+    files:
+      main.rcl: |
+        message "Hello"
+      runcil.yaml: |
+        language: 1
+        tool: "^0.3"
+    ok: true
+
+  # The key without a meaning could be the reason for the range.
+  - name: no other error of the project stands beside this one
+    tool: "0.3.7"
+    files:
+      main.rcl: |
+        message "Hello"
+      runcil.yaml: |
+        language: 1
+        future: true
+        tool: "^0.4"
+    error: {code: RCL2111, file: runcil.yaml, at: "3:7"}
+
+  - name: an error of the project comes before the errors of a source
+    tool: "0.3.7"
+    files:
+      main.rcl: |
+        message nothing
+      runcil.yaml: |
+        language: 1
+        tool: "^0.4"
+    error: {code: RCL2111, file: runcil.yaml, at: "2:7"}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rnclang/rnclang/spec/project/runcil.schema.json",
   "title": "runcil.yaml, the manifest of a project of Runcil, language version 1",
-  "description": "The language version, the packages, what the project allows, the sources of secrets, the limits of size, the levels of lint rules and the accepted files of Ansible. project.md, section 2, defines the meaning of the keys.",
+  "description": "The language version, the versions of the tool, the packages, what the project allows, the sources of secrets, the limits of size, the levels of lint rules and the accepted files of Ansible. project.md, section 2, defines the meaning of the keys.",
   "type": "object",
   "required": ["language"],
   "additionalProperties": false,
@@ -10,6 +10,10 @@
     "language": {
       "description": "The language version of the project.",
       "const": 1
+    },
+    "tool": {
+      "description": "The versions of the tool that the project accepts (project.md, section 2.6).",
+      "$ref": "package.schema.json#/$defs/range"
     },
     "packages": {
       "description": "The packages that the files of the project import, by name. A standard package needs no entry.",

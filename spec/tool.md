@@ -137,7 +137,7 @@ The form of usage text and the layout of a page are the choice of the tool.
 
 ### version
 
-`version` prints the version of the tool and the language version that it implements to standard output, and ends with the status 0. The form of the text is the choice of the tool.
+`version` prints the version of the tool and the language version that it implements to standard output, and ends with the status 0. A project can name the versions that it accepts ([project.md](project.md), section 2.6). The form of the text is the choice of the tool.
 
 ### history
 
@@ -420,7 +420,7 @@ sh "app-fetch $release":
 ```json
 {
   "version": 1,
-  "program": {"entry": "deploy.rcl", "files": {"deploy.rcl": "10b18226ecb678ab3719ddbe9fa62092c3266d06d3a71443dd5d7c27d4cf98be"}},
+  "program": {"entry": "deploy.rcl", "tool": "runcil 0.3.1", "files": {"deploy.rcl": "10b18226ecb678ab3719ddbe9fa62092c3266d06d3a71443dd5d7c27d4cf98be"}},
   "language": 1,
   "target": "linux/amd64",
   "params": [
@@ -440,7 +440,7 @@ The line breaks inside the object are the choice of the tool. [description.schem
 | Property | Content |
 |---|---|
 | `version` | 1, the version of this format |
-| `program` | The entry file and the SHA-256 of every file of the project, as in the record of a run (section "The lines") |
+| `program` | The entry file, the tool, and the SHA-256 of every file of the project, as in the record of a run (section "The lines") |
 | `language` | The language version of the project |
 | `target` | The build target, as in `linux/amd64` ([language.md](language.md), section 40.3) |
 | `params` | The parameters, in the order of their declarations |
@@ -704,7 +704,7 @@ Every line has the field `record`, which names its kind. The directory [history/
 | `end` | Last, when the run ends | `ended`; `status`; `exitStatus`; `steps`; `error` |
 
 - `started`, `ended` and `time` are times in RFC 3339 with the fraction of the second, in UTC, as `time` of an event. `time` is when the line was known.
-- `program` has `entry`, the path of the entry file, and `files`, which maps the path of every file of the project that the program was built from to the SHA-256 of its bytes, in lower-case hexadecimal. These files are the entry file, every module that it imports directly or through another module, every external template and static resource that they name, and the files of the packages below `.runcil/packages/` that they import ([project.md](project.md)). A path is relative to the root of the project. The prelude and the standard packages come with the tool and are not listed.
+- `program` has `entry`, the path of the entry file; `tool`, the name and the version of the tool that built the program, as in `runcil 0.3.1`; and `files`, which maps the path of every file of the project that the program was built from to the SHA-256 of its bytes, in lower-case hexadecimal. These files are the entry file, every module that it imports directly or through another module, every external template and static resource that they name, and the files of the packages below `.runcil/packages/` that they import ([project.md](project.md)). A path is relative to the root of the project. The prelude and the standard packages come with the tool and are not listed: `tool` stands for them.
 - `args` holds the values that the command line and the argument file gave, by the names of the parameters. A parameter that took its default is not listed.
 - `tags` and `skipTags` hold the tags that `--tags` and `--skip-tags` gave, each tag once, in ascending order of the bytes of the names (section "Tags"). A run without the option has no such field.
 - `labels` maps the keys of the labels to their values, as strings (section "Labels"). A run without a label has no such field.
@@ -765,7 +765,7 @@ exec "app migrate":
 `tool run app.rcl --release=2.4.1` writes the file, and the migration ends with the exit code 1. The handler `restart` was notified and does not run. The run writes this record:
 
 ```json
-{"record":"start","version":1,"id":"63602871-b334-45a5-8984-62b452e2f92a","started":"2026-12-22T09:14:03.218044Z","program":{"entry":"app.rcl","files":{"app.rcl":"1ff419a7c424917975fa7661c652fe31f4310492aca877684a1719adeca5309b"}},"args":{"release":"2.4.1"},"user":"deploy","machine":"build01"}
+{"record":"start","version":1,"id":"63602871-b334-45a5-8984-62b452e2f92a","started":"2026-12-22T09:14:03.218044Z","program":{"entry":"app.rcl","tool":"runcil 0.3.1","files":{"app.rcl":"1ff419a7c424917975fa7661c652fe31f4310492aca877684a1719adeca5309b"}},"args":{"release":"2.4.1"},"user":"deploy","machine":"build01"}
 {"record":"step","time":"2026-12-22T09:14:03.402117Z","at":"app.rcl:6:1","depth":0,"operation":"file","title":"Writing the configuration","machine":"local","status":"success","changed":true}
 {"record":"step","time":"2026-12-22T09:14:05.911630Z","at":"app.rcl:11:1","depth":0,"operation":"exec","title":"Migrating the database","machine":"local","status":"failed","changed":null,"error":{"code":"RCL5101","message":"app migrate ended with the exit code 1"}}
 {"record":"handler","time":"2026-12-22T09:14:05.911702Z","at":"app.rcl:3:9","name":"restart","machine":"local"}

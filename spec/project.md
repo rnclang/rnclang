@@ -10,7 +10,7 @@ It defines the files of a project: `runcil.yaml`, the manifest of the project; `
 
 | Path, from the root of the project | Written by | Content |
 |---|---|---|
-| `runcil.yaml` | The author | The language version, the packages, what the project allows, the sources of secrets, the limits of size and the levels of lint rules (section 2) |
+| `runcil.yaml` | The author | The language version, the versions of the tool, the packages, what the project allows, the sources of secrets, the limits of size and the levels of lint rules (section 2) |
 | `runcil.lock` | The tool that fetches packages | Every package from a git repository that the project reaches, with its version, its commit and its digest (section 4) |
 | `.runcil/packages/` | The tool that fetches packages | The files of those packages (section 6) |
 
@@ -63,6 +63,7 @@ ansible:
 | Key | Required | Meaning |
 |---|---|---|
 | `language` | Yes | The language version of the project: `1`. A tool that does not implement it reports an error of the project. No source file selects a version |
+| `tool` | No | The versions of the tool that the project accepts (section 2.6) |
 | `packages` | No | The packages that the files of the project import, by name (section 2.1) |
 | `allow` | No | `native`: the names of the packages whose code that is not Runcil the project allows (section 2.2) |
 | `secrets` | No | The sources of the secrets of the entry scenario, by name. [secrets.md](secrets.md), section 8, defines the entries |
@@ -117,6 +118,23 @@ A tool can take a role of Ansible in an `import` ([tool.md](tool.md#files-of-ans
 - An entry without a file is an error of the project. So is an entry for a file that the tool read for the scenario and that has no such place, except the file that is itself the entry of the command: a run reads the variables of its hosts and a check does not, so the two can find other places in it.
 - The same holds for a file that is the entry of a command ([tool.md](tool.md#files-of-ansible-as-the-entry)), and for the files of an inventory of Ansible that lie in the project ([inventory.md](inventory.md), section 8.1).
 - A tool that takes no files of Ansible reads the key and does nothing with it.
+
+## 2.6. Versions of the tool
+
+The standard packages, the prelude and the part of a program that runs its steps come with the tool. So two versions of the tool can make different programs from the same files. `tool` names the versions that the project accepts, as a range of section 2.1:
+
+```yaml
+language: 1
+tool: "^0.3"
+```
+
+- The version of a tool is that of its release, by semantic versioning, and `version` prints it. A text after the three numbers, such as `-rc.1`, does not count: `0.3.0-rc.1` is `0.3.0` here.
+- A tool with another version reports the error `RCL2111` at the value. The message names the range and the version of the tool.
+- This error comes before every other error of the project, and the tool reports no other one with it. A key of `runcil.yaml` that the tool does not know can be the reason for the range.
+- Every command that reads `runcil.yaml` follows the key. `run` with a program that was built before does not: another tool built that program ([tool.md](tool.md)).
+- A version of three numbers, such as `"0.3.1"`, accepts this release and the versions with a text after its numbers. If no machine has one of those, all of them have the same standard packages. The record of a run names the tool that built the program ([tool.md](tool.md), section "The lines").
+
+The version belongs to one tool. Two tools by different makers count their versions on their own, so a project for both has no use for the key. A package names no range: the project chooses its packages and its tool, and only the project can change them.
 
 ---
 
