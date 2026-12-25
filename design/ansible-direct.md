@@ -130,7 +130,7 @@ An error of the converter that changes the meaning of a task weighs more here th
 
 ## 10. What was considered
 
-- **An interpreter for playbooks in the program.** It needs a Jinja2 engine, the precedence of Ansible and values without types. No check before the run would be left.
+- **An interpreter for playbooks in the program.** It needs a Jinja2 engine, the precedence of Ansible and values without types. No check before the run would be left. [jinja2.md](jinja2.md) has the measurements for an engine.
 - **Running `ansible-playbook` as an operation.** It needs Python, which decision 1 excludes. A person can still write `local.exec "ansible-playbook site.yml"`. For Runcil this is one step without a dry run.
 - **`runcil convert --update`, with generated files in the project.** It shows every change in a review. The owner asked for a way without generated files. `runcil convert` stays for those who want them.
 - **A word in the import, such as `import ansible "./roles/web"`.** It says nothing that the path does not say.
