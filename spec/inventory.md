@@ -419,6 +419,11 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 ## 7.4. Tags
 
 `--tags` and `--skip-tags` select steps of the entry scenario ([execution.md](execution.md), section 11). They are options of a program, so they stand before or after the path ([tool.md](tool.md), section "Tags").
+- The steps of the wrapper are outside the selection. The check of the hosts is always performed, and so is the step that fails the run for a host that failed the check.
+- The selection starts in the entry scenario and is the same on every host. The tags of the run are those of the entry scenario and of the modules that it invokes.
+- A selection that cannot run ends the run before the check: no host is contacted (execution.md, section 11.6).
+- `--list-tags` prints the tags of the entry scenario. It reads no inventory and contacts no host.
+- If the output of the entry scenario reads a step that the selection leaves out, the entry scenario has no output, and neither has the run (execution.md, section 11.5).
 
 ---
 
@@ -457,22 +462,91 @@ An inventory file of section 2 has no `group_vars/` and no `host_vars/`. If one 
 
 ## 8.3. become
 
-A task with `become: true`, its own or that of its play, works through `sudo` over the session of its host. The options of section 6 mean this for such an entry:
+A task with `become: true`, its own or that of its play, works through `sudo` over the session of its host. The options of section 6 mean this for such an entry. A rule about a play holds for every play of the playbook:
 
 - `--ask-become-password` needs no `--become` if the play or one of its tasks has `become: true`. The run then has the `sudo` session of the wrapper as with `--become`, and it takes the password. The `sudo` of a task works through it, as root, and needs none. Without `--become`, a task without `become: true` would then work as root too, which is an error of the command line (status 2), with the line of the task.
 - With `--become`, a task with `become: false` would work as root. This is an error of the command line (status 2), with the line of the task.
 - `--become-user` with a playbook in which a play or a task has `become: true` is an error of the command line (status 2), because the `sudo` of the task would start from another user than root.
 - In an inventory of Ansible, `ansible_become`, `ansible_become_user` and a password win over the playbook, for one host. The run has one answer for all hosts, so such a variable is an error of the command line (status 2) with its line, except where the options of the run say the same: `ansible_become` with a true value and `--become`, `ansible_become_user` with the user of `--become-user`, or `root` without that option, and a password with `--ask-password` or `--ask-become-password`. So `ansible_become` with a false value is always an error.
 
-- The steps of the wrapper are outside the selection. The check of the hosts is always performed, and so is the step that fails the run for a host that failed the check.
-- The selection starts in the entry scenario and is the same on every host. The tags of the run are those of the entry scenario and of the modules that it invokes.
-- A selection that cannot run ends the run before the check: no host is contacted (execution.md, section 11.6).
-- `--list-tags` prints the tags of the entry scenario. It reads no inventory and contacts no host.
-- If the output of the entry scenario reads a step that the selection leaves out, the entry scenario has no output, and neither has the run (execution.md, section 11.5).
+## 8.4. Several plays
+
+The entry scenario of a playbook with several plays runs the plays in their order ([tool.md](tool.md#files-of-ansible-as-the-entry)). Its run over an inventory is one run, with one record and one list of the hosts. The hosts of the run are those of all plays together, and `--limit` selects from them.
+
+- **A local play** works on the machine that runs the tool, once for each of its hosts, and opens no session. A play with `hosts: localhost` has the host `localhost`. If the inventory does not name it, the host has the variables that Ansible gives it, those of the group `all`, of `group_vars/all` and of `host_vars/localhost`, and an entry `all` or `*` of another play does not select it. With an inventory file of Runcil, which has all variables in itself, it has no variables and no groups. As with Ansible, `--limit` has to select it, or the play does not run. If `hosts` has the name `127.0.0.1` or `::1`, that is the name of the host.
+- **The check** comes once, before the first play, for all hosts. It binds the parameters of every play that has the host, and it opens the session of each host that has a play which is not local. So a value that is missing for the last play is found before the first play changes a host. A host needs the parameters of its own plays only.
+- **The plays.** Each play runs on those of its hosts that passed the check, `--forks` at a time. `--max-failures` holds for each play as for the run of one scenario. A play on which a host failed is the last one.
+- **become.** The `sudo` session of `--become` and `--ask-become-password` is one of the hosts. With `--become`, a task of a local play that has no `become`, its own or that of the play, is therefore an error of the command line (status 2), with the line of the task.
+
+The wrapper of section 5.2 has these lines for a playbook with the plays `site-1`, for hosts, and `site-2`, which is local:
+
+```rcl
+import "./site-1.rcl" as play1
+import "./site-2.rcl" as play2
+
+param plays: list[list[string]]
+param names1: list[string]
+param names2: list[string]
+
+group "Check the hosts" as checked:
+    each: h in inventory.hosts
+    concurrency: parallel
+    policy.allowFail: true
+
+    values:
+        args1: bind[play1.Args](merge(pick(h.vars, names1), pick(given, names1))) if h.name in plays[0] else null
+        args2: bind[play2.Args](merge(pick(h.vars, names2), pick(given, names2))) if h.name in plays[1] else null
+
+    sessions:
+        remote: ssh:
+            host: h.address ?? h.name
+
+    steps:
+        remote.fs.stat "/":
+            when: args1 != null
+
+    outputs:
+        host: h
+        args1: args1
+        args2: args2
+
+group "Run on the hosts" as ran1:
+    each: c in ready
+    when: c.args1 != null
+    concurrency: parallel
+    maxFailures: max(1, failureLimit - failed)
+
+    sessions:
+        remote: ssh:
+            host: c.host.address ?? c.host.name
+
+    on: remote
+
+    steps:
+        play1:
+            forward c.args1
+
+group "Run on the hosts" as ran2:
+    each: c in ready
+    when: c.args2 != null
+    concurrency: parallel
+    maxFailures: max(1, failureLimit - failed)
+
+    steps:
+        play2:
+            forward c.args2
+```
+
+The other settings of the sessions, `sudo`, the secrets and the last step are those of section 5. `plays` has the names of the hosts of each play, and `names1` the names of the parameters of the first play. A group whose hosts are not all in its play skips the others, and a skipped iteration is no part of the play.
+
+Section 7 reads like this for several plays:
+
+- An outcome belongs to a host and not to a play. A host is changed if one of its plays changed it, and unchanged if all of its plays ended without a change.
+- A host is not started if one of its plays did not start there, although an earlier one can have changed it. So the value for `--limit` has every host that is not done. A second run begins with the first play again.
 
 ---
 
-# 8. Diagnostics
+# 9. Diagnostics
 
 | Situation | Code | Position |
 |---|---|---|
@@ -485,7 +559,7 @@ An error of the file or of the selection ends the tool with the status 2 before 
 
 ---
 
-# 9. Conformance cases
+# 10. Conformance cases
 
 A run case and a tool case can have the key `inventory`:
 
