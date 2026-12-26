@@ -1080,7 +1080,7 @@ The new file of rule 8 is made in this order:
 
 1. It is created in the directory of the target, so that only the user of the session can read and write it.
 2. It gets the content.
-3. If it replaces a file, it gets the ACL and the extended attributes of that file. Until step 5, the ACL gives no user a right.
+3. If it replaces a file, it gets the ACL and the extended attributes of that file. On Linux, the ACL gives no user a right until step 5.
 4. It gets the owner and the group.
 5. It gets the mode.
 6. On a machine with SELinux, it gets the label of the file that it replaces, unless it has this label already.
