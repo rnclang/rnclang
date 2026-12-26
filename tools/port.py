@@ -1080,13 +1080,14 @@ The new file of rule 8 is made in this order:
 
 1. It is created in the directory of the target, so that only the user of the session can read and write it.
 2. It gets the content.
-3. It gets the owner and the group.
-4. It gets the mode.
-5. On a machine with SELinux, it gets the label of the file that it replaces, unless it has this label already.
-6. `validate` checks it, if the argument is given.
-7. It is flushed to permanent storage.
-8. With `backup`, the old content is copied to `backup` (rule 4 of `backup`).
-9. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
+3. If it replaces a file, it gets the ACL and the extended attributes of that file. On Linux, the ACL gives no user a right until step 5.
+4. It gets the owner and the group.
+5. It gets the mode.
+6. On a machine with SELinux, it gets the label of the file that it replaces, unless it has this label already.
+7. `validate` checks it, if the argument is given.
+8. It is flushed to permanent storage.
+9. With `backup`, the old content is copied to `backup` (rule 4 of `backup`).
+10. It takes the place of the target in one step. A reader sees the old file or the new one, never a part.
 
 A new file gets its group from its directory or from the user. With its final mode from the first moment, such as `0o640`, that group could read the content before the requested group is set. So the mode comes after the owner and the group. It comes after them for a second reason too: a change of the owner clears the set-user-ID and set-group-ID bits.
 
@@ -1119,6 +1120,10 @@ These invocations fail with `GDX4005` before the operation starts, at the operat
 More rules:
 
 - Without `owner` and `group`, a file that replaces another keeps its owner and its group. If the machine cannot give them to the new file, the operation fails with `GDX5202` and the old file stays.
+- A file that replaces another has the ACL and the extended attributes of that file. If that file has no ACL, the new one has none either, also in a directory with a default ACL. On Linux, these are the POSIX ACL and the attributes whose names start with `user.`. The other attributes belong to the system or to the old content, as the capabilities of a program do, and are not kept. On macOS, these are the ACL and the attributes that the system keeps when a program saves a document. If the machine cannot give them to the new file, the operation fails with `GDX5202` and the old file stays.
+- On Linux, the mode says how far an ACL reaches, as after `chmod`: the bits of the group are the mask of the ACL. `mode: 0o600` keeps the entries of the ACL and takes their rights away. Without the ACL, the same bits would give the group of the file what they gave to the users of the ACL.
+- A new file gets the default ACL of its directory, if there is one, as from every program that creates a file there. The mode says how far it reaches.
+- A session type that reaches its machine through a shell needs `getfacl` and `setfacl` for an ACL of Linux. If `ls` shows that the old file has an ACL and the machine does not have them, the operation fails with `GDX5202` and the old file stays. The `ls` of BusyBox shows no ACL: on such a machine without the two programs, the ACL is lost and nothing tells about it. The extended attributes are kept if the `cp` of the machine can copy them, as the one of GNU does. Those of macOS are not.
 - A file that replaces another keeps the SELinux label of that file, and a new file gets the label that the policy has for its path. If the machine cannot give the new file the label of the old one, the operation fails with `GDX5202` and the old file stays: a service that may no longer read its file is worse than a step that fails. On a file system that gives all its files one label, such as vfat or a mount with the option `context`, the new file has the label already. Nothing is set there, and that is no problem.
 - Hard links of the old file are not kept.
 - A session type that reaches its machine through a shell flushes the new file with `sync`. It promises the flush as far as the `sync` of that machine does: on macOS, a loss of power soon after a write can lose the file.
@@ -1136,7 +1141,7 @@ file "/etc/sudoers.d/app":
     validate: "visudo -cf"
 ```
 
-- The command runs at step 6, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment that a process without `env` gets (section 3.2), the working directory of the engine, and no input.
+- The command runs at step 7, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment that a process without `env` gets (section 3.2), the working directory of the engine, and no input.
 - The command fails if it cannot be found or started, ends with an exit code other than 0, or is ended by a signal. The operation then fails with `GDX5206`, and the message of the error holds the end of the standard error of the command. The target is as it was.
 - The message quotes nothing of the standard error if the value of `content` or a word of `validate` is not public, or if the operation has `sensitive: true`: a command can print what it got, and a checker often quotes the line that it refuses. The failure still reports the program, its exit code and its machine ([secrets.md](secrets.md), section 7). `sensitive: true` of `file.line` and of `file.block` counts for the `file` inside them.
 - Only a new file is checked. A file with the same content is not, and neither is one whose owner, group or mode alone change.
@@ -2166,14 +2171,14 @@ ARGUMENTS_TOGETHER = """\
 
 BACKUP_RULES = """\
 3. Otherwise the engine calls `fs.stat` on `backup`. If something is there that is not a regular file, a symbolic link included, the operation fails with `GDX5203`. A copy is never written through a link, because the link could lead to `path` itself, and then no old copy would remain.
-4. Then the engine writes `path`. The write makes the copy at step 8 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `writefile` writes a file, with the owner, the group and the mode that the rules after this list give it. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
+4. Then the engine writes `path`. The write makes the copy at step 9 of the new file: the new file is compared with the target, and the old content is copied only if the two differ. The copy is written as `writefile` writes a file, with the owner, the group and the mode that the rules after this list give it. Only then does the new file take the place of the target. A value and a stream follow this order alike. Content that is the same (rules 6 and 7) gives no copy, and neither does a link to nothing.
 5. A failure in rules 2 to 4 fails the operation before the new file takes the place of the target, and `changed` is `false`, whatever the failure is. A copy that cannot be written fails the operation with the code of that write. The new file is removed, and the target is as it was.
 
 The owner, the group and the mode of the copy give no user a right that the old file did not give:
 
-- It gets the owner and the group of the old file, and then its mode without the bits above `0o777`: the copy has no set-user-ID, set-group-ID or sticky bit. The content can come from a user who may write the old file, and a copy that belongs to `root` and keeps the set-user-ID bit would run it as `root`.
-- If `path` is a symbolic link, or if the machine cannot give the copy this owner or this group, the copy belongs to the user of the session and has the mode `0o600`. This is no failure.
-- A copy that is there already is replaced. The new one takes no owner, no group and no mode from it.
+- It gets the ACL, the extended attributes, the owner and the group of the old file, and then its mode without the bits above `0o777`: the copy has no set-user-ID, set-group-ID or sticky bit. The content can come from a user who may write the old file, and a copy that belongs to `root` and keeps the set-user-ID bit would run it as `root`.
+- If `path` is a symbolic link, or if the machine cannot give the copy this ACL, this owner or this group, the copy belongs to the user of the session and has the mode `0o600` and no ACL. This is no failure.
+- A copy that is there already is replaced. The new one takes no owner, no group, no mode, no ACL and no attribute from it.
 
 On a machine with SELinux, the copy gets its label as every file that `writefile` writes, for the path of `backup`: a copy that replaces an old copy keeps its label, and otherwise it gets the label that the policy has for its path. If the machine refuses the label of the old copy, the operation fails with `GDX5202`, as for the new file, and the target is as it was. A problem with the label is only a warning if no copy was there.
 
@@ -4620,7 +4625,7 @@ On macOS, the processes of a group do not get a signal at the same moment. This 
 SESSION_TOOLS = """\
 | Session type | The machine has |
 |---|---|
-| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); `cat`, `dd`, `mkdir`, `rm`, `sleep`, `tee` and `wc`, and on macOS `ps` and `sysctl`, to keep a process whose connection is lost (section 5.4); and `uname` to name its system when the session opens (section 4.2) |
+| `ssh` | An SSH server that lets the user run a command, and that allows forwarded connections for the network operations ([network.md](network.md), section 3); a POSIX shell with the name `sh`; for the file operations the tools `cat`, `chmod`, `chown`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat` and `sync`, `cp`, `getfacl` and `setfacl` to keep the attributes and the ACL of a file ([operations.md](operations.md), section 4.2), and `chcon` and `restorecon` on a machine with SELinux; `sleep` to end a process (section 5.1); `cat`, `dd`, `mkdir`, `rm`, `sleep`, `tee` and `wc`, and on macOS `ps` and `sysctl`, to keep a process whose connection is lost (section 5.4); and `uname` to name its system when the session opens (section 4.2) |
 | `sudo` | The program `sudo`; `sh`; and the same tools as `ssh`, without `uname` |
 
 A machine can lack `setsid`. Without it, `ssh` and `sudo` end a process alone, unless the SSH server starts the shell of the call as the leader of a group (section 5.1). It can also lack the tools that keep a process: the process then ends as section 6.2 says when its connection is lost.

@@ -358,16 +358,18 @@ A single set of tests describes the behavior of a machine: every call, with the 
 3. Create a new file in the directory of the target with the mode `0o600`. Only the user of the session can read it.
 4. Write the content.
 5. If the content was a stream, compare the two files now.
-6. Set the owner and the group, and then the final mode.
+6. If the new file replaces a file, give it the ACL and the extended attributes of that file, with an ACL whose mask and whose rights for others are empty. If that file has no ACL, remove the one that the new file has from its directory. Then set the owner and the group, and then the final mode, which also sets the mask. Fail with `RCL5202` if the machine refuses one of them.
 7. On a machine with SELinux, give the new file the label of the file that it replaces, unless it has that label already: a file system with one label for all its files refuses every call that sets one. Fail with `RCL5202` if the machine refuses the label. A file that replaces nothing gets the label that the policy has for its path, with `restorecon`, after the rename of step 11.
 8. If the operation has `validate`, run that command with the path of the new file as its last argument. If it fails, remove the new file and fail with `RCL5206`: the target is as it was.
 9. Flush the new file to the disk.
-10. If the operation has `backup` and the new file replaces a file that exists with other content, copy that file to the path of `backup`, as a write of its own: a new file next to it with the mode `0o600`, the content, the owner and the group of the target, then its mode without the bits above `0o777`, flushed, then renamed. If the path is a symbolic link, or if the owner or the group cannot be set, the copy keeps `0o600` and the user of the session. A copy that is there already gives neither its owner nor its group. If the copy fails, remove the new file of step 3 and fail with the code of the copy: the target is as it was.
+10. If the operation has `backup` and the new file replaces a file that exists with other content, copy that file to the path of `backup`, as a write of its own: a new file next to it with the mode `0o600`, the content, the ACL, the attributes, the owner and the group of the target, then its mode without the bits above `0o777`, flushed, then renamed. If the path is a symbolic link, or if the ACL, the owner or the group cannot be set, the copy keeps `0o600` and the user of the session, and has no ACL. A copy that is there already gives neither its owner nor its group. If the copy fails, remove the new file of step 3 and fail with the code of the copy: the target is as it was.
 11. Rename the new file over the target, or remove it if nothing differs. After a rename, run `restorecon` for a path that had no file, and flush the directory.
 
 Steps 7 to 11 come from the problems of other tools. A file that is replaced without its label can no longer be read by its service (ansible/ansible#3412, #87285). A file such as `sudoers` or `sshd_config` that is wrong locks the operator out, so Ansible and Puppet both have a validation command. A rename without a flush can leave an empty file after a loss of power.
 
 The owner of the copy in step 10 is a security rule. The mode of a file is chosen for its owner and its group. A copy that belongs to `root` and has the mode `4755` of a file of another user is a program that this user wrote and that runs as `root`. A copy with the mode `0640` and the group of the session shows the old content to the members of another group.
+
+The ACL of step 6 is a security rule as well. In a file with an ACL, the bits of the group in the mode are the mask of the ACL, and the group itself can have fewer rights. A new file with the mode and without the ACL gives them to the group: a file with `group::---` and `user:backup:r--` has the mode `0640`. The attributes are those of the users. `security.capability` belongs to the old program and must not go to a new one.
 
 The order of steps 3 to 6 is a security rule too. A new file gets its group from the directory or from the user. With the final mode from the first moment, say `0o640`, that group could read the content before the requested group is set. The mode comes after the owner for a second reason: changing the owner clears the set-user-ID and set-group-ID bits.
 
@@ -378,7 +380,9 @@ The order of steps 3 to 6 is a security rule too. A new file gets its group from
 - A file system that cannot flush a directory at all gives no warning.
 - So every failure comes before the rename. After a failure the target is as it was, and no temporary file stays.
 
-`posix` does the same in its script: `umask 077`, the content, `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+`posix` does the same in its script: `umask 077`, the content, the attributes and the ACL, `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+
+On Linux, the script copies the attributes with `cp --attributes-only --preserve=xattr`, where the `cp` of the machine knows that, and the ACL with `getfacl` and `setfacl`. On macOS, it copies the ACL with `ls -le` and `chmod -E`, and no attributes.
 
 A new directory, those on the way included, a link and the file of `random.string` get the label of the policy with `restorecon` too. A link and a file get it as their last step, and a directory as soon as it is made: if its owner or its mode then fails, the next try finds a directory, and one that exists keeps its label. A failure there is a warning for the same reason.
 
