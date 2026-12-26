@@ -380,7 +380,9 @@ The order of steps 3 to 6 is a security rule too. A new file gets its group from
 - A file system that cannot flush a directory at all gives no warning.
 - So every failure comes before the rename. After a failure the target is as it was, and no temporary file stays.
 
-`posix` does the same in its script: `umask 077`, the content, `cp --attributes-only`, `getfacl` and `setfacl` (on macOS `ls -le` and `chmod -E`), `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+`posix` does the same in its script: `umask 077`, the content, the attributes and the ACL, `chown`, `chmod`, the label, the validation, `sync` of the file, the copy for `backup`, `mv`, then `restorecon` for a new path and `sync` of the directory. What follows `mv` cannot fail the call: the script reports it as a warning.
+
+On Linux, the script copies the attributes with `cp --attributes-only --preserve=xattr`, where the `cp` of the machine knows that, and the ACL with `getfacl` and `setfacl`. On macOS, it copies the ACL with `ls -le` and `chmod -E`, and no attributes.
 
 A new directory, those on the way included, a link and the file of `random.string` get the label of the policy with `restorecon` too. A link and a file get it as their last step, and a directory as soon as it is made: if its owner or its mode then fails, the next try finds a directory, and one that exists keeps its label. A failure there is a warning for the same reason.
 
