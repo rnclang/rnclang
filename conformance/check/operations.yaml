@@ -243,6 +243,40 @@ cases:
 
       greet greet: "a"
     error: {code: RCL2007, at: "2:11"}
+  - name: a variable of each with the name of an operation of the file
+    source: |
+      operation greet:
+          message "a"
+
+      message "b":
+          each: greet in ["c"]
+    error: {code: RCL2007, at: "5:11"}
+  - name: a variable of a comprehension with the name of an operation of the file
+    source: |
+      operation greet:
+          message "a"
+
+      message "$(len([greet for greet in ["b"]]))"
+    error: {code: RCL2007, at: "4:27"}
+  - name: a variable of collect with the name of an operation of the file
+    source: |
+      operation greet:
+          message "a"
+
+      output: collect
+          each: greet in ["b"]
+          item: greet
+    error: {code: RCL2007, at: "5:11"}
+  - name: a variable of each with the alias of an import
+    files:
+      main.rcl: |
+        import "./greet.rcl"
+
+        greet:
+            each: greet in ["b"]
+      greet.rcl: |
+        message "a"
+    error: {code: RCL2007, at: "4:11"}
   - name: an operation where a value is needed
     source: |
       operation greet:

@@ -944,6 +944,46 @@ cases:
       - {rule: unencoded-insertion, at: "8:13"}
       - {rule: unencoded-insertion, at: "13:13"}
       - {rule: unencoded-insertion, at: "22:13"}
+  - name: insertions in a template file that start from an optional string
+    files:
+      main.rcl: |
+        template other:
+            param name: string?
+
+            source: "./other.yaml.rclt"
+
+        template tested:
+            param name: string?
+
+            source: "./tested.yaml.rclt"
+
+        template trimmed:
+            param name: string?
+
+            source: "./trimmed.yaml.rclt"
+
+        template encoded:
+            param name: string?
+            param port: int?
+
+            source: "./encoded.yaml.rclt"
+
+        output: render(other, "a") + render(tested, "a") + render(trimmed, "a") + render(encoded, "a", 1)
+      other.yaml.rclt: |
+        name: $(name ?? "none")
+      tested.yaml.rclt: |
+        name: $(name if name has value else "none")
+      trimmed.yaml.rclt: |
+        name: $(trim(name ?? ""))
+      encoded.yaml.rclt: |
+        name: $(json(name ?? "none"))
+        port: $(port ?? 80)
+    rules:
+      unencoded-insertion: {}
+    advice:
+      - {rule: unencoded-insertion, at: "4:13"}
+      - {rule: unencoded-insertion, at: "9:13"}
+      - {rule: unencoded-insertion, at: "14:13"}
   - name: template files without a string that can change the document
     files:
       main.rcl: |
