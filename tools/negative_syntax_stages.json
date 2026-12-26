@@ -1188,8 +1188,9 @@
     "stage": "postparse",
     "check": "annotation_definitions"
   },
-  "typed-records.yaml:no annotation after a dash": {
-    "stage": "grammar"
+  "typed-records.yaml:no owner annotation after a dash": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "typed-records.yaml:an annotation of an element needs its element": {
     "stage": "grammar"

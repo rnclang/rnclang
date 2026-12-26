@@ -38,7 +38,8 @@ cases:
 
       message @embed(
           "./motd.txt",
-      ), when: @embed("./a.txt") != ""
+      ):
+          when: @embed("./a.txt") != ""
 
       message "$(trim(@embed("./motd.txt"))): $(sha256(@embed.bytes("./logo.png")))"
   - name: an annotation of a value on a line of its own

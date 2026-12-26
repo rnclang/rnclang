@@ -1125,12 +1125,11 @@ cases:
           @build(os): "linux"
           - "a"
     error: {code: RCL1206, at: "2:6"}
-  - name: no annotation after a dash
+  - name: no owner annotation after a dash
     source: |
       output:
-          - @nolint(unused): "Reason"
-            host: "a"
-    error: {code: RCL1101, at: "2:22"}
+          - @nolint(unused)
+    error: {code: RCL1206, at: "2:8"}
   - name: an annotation of an element needs its element
     source: |
       output:
