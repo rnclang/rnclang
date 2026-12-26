@@ -139,6 +139,7 @@ No program found is the failure `RCL5102`. A program that was found and cannot b
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
 - The standard input of the process is `stdin`, encoded as UTF-8, and then the end of the input. `stdin` can also be `bytes`, given as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
 - The process has no terminal, on no machine. A program that wants to ask a question on `/dev/tty`, such as `ssh` for a passphrase, cannot open it. What it does then is its own matter: most programs fail with a message.
+- On the machine of the engine, `SIGINT`, `SIGQUIT` and `SIGTERM` end the process unless it handles them, also if the engine was started with one of them ignored. A shell without job control does that behind `&`. `SIGHUP` stays as the engine has it, for `nohup`.
 - A process that ends without reading all of its input is not a failure for that reason.
 
 ## 3.3. Output

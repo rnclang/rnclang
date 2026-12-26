@@ -289,7 +289,7 @@ secrets:
 | `env` | The value of the environment variable. A variable that is not set is an error |
 | `file` | The content of the file. A path in the manifest is relative to the root of the project; a path of an option is relative to the working directory |
 | `--secret-fd` | The bytes that the tool reads from its open file descriptor `N` until the end. A descriptor that is not open is an error |
-| `--secrets-fd` | The value of the name in a JSON object (values.md, section 12.2) that the tool reads from its open file descriptor `N` until the end. A value is a string, or `{"$bytes": "…"}` in base64 for a secret of the type `bytes`. A name that is no secret of the scenario, and a text that is not one complete object, are errors |
+| `--secrets-fd` | The value of the name in a JSON object (values.md, section 12.2) that the tool reads from its open file descriptor `N` until the end. A value is a string, or `{"$bytes": "…"}` in base64 for a secret of the type `bytes`. A name that is no secret of the scenario, and a text that is not one complete object, are errors. `run` reads the object before the program starts, and has the limit of the row `command` for it: 16 KiB or more |
 | `command` | The standard output of the program, which runs on the machine of the tool, in the root of the project, with an empty input. An exit code other than 0 is an error, and so is an output above the limit of the tool: a secret is a token or a key, and no document. The error names the secret. Its standard error is not shown |
 | `vault` | A field of a secret that a server of HashiCorp Vault keeps (section 8.1) |
 | Prompt | The line that was typed, without its end |

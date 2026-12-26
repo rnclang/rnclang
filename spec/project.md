@@ -25,7 +25,7 @@ The schemas of the three files are JSON Schemas: [project/runcil.schema.json](pr
 
 An error in `runcil.yaml` or `runcil.lock` is an error of the project. The tool reports every such error with its place in the file, as `file:line:column`, and with its code where values.md gives one (`RCL6101`, `RCL6102`, `RCL6103`, `RCL6105`). It checks and runs nothing, and ends with the status 2. An error in the `package.yaml` of a package makes that package not available (section 7).
 
-`run`, `test` and a command that builds a program refuse a `runcil.yaml` that somebody else than root and the user of the tool can write, or that is in a directory that such a user can write: its `secrets` name programs that run as the user of the tool. The tool names the file, runs nothing, and ends with the status 2.
+`run`, `test` and a command that builds a program refuse a `runcil.yaml` that somebody else than root and the user of the tool can write, or that is in a directory that such a user can write: its `secrets` name programs that run as the user of the tool. The tool names the file, runs nothing, and ends with the status 2. The owner and the mode decide who can write. An access control list that the mode does not show, as on macOS, is not looked at.
 
 ---
 

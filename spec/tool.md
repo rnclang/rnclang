@@ -594,6 +594,7 @@ The tool keeps its files on the machine below `runcil/remote`, next to the direc
 |---|---|
 | `programs/DIGEST` | A program. `DIGEST` is the SHA-256 of its bytes, in lower-case hexadecimal |
 | `runs/ID/files/` | The files of `--args-file` and `--inventory` |
+| `runs/ID/prints` | Nothing. The file is there if the program only prints a text, such as its help, and starts no run. `attach` without an id passes over it |
 | `runs/ID/report` | What the program writes to standard error: the progress, or with `--events json` the events |
 | `runs/ID/output` | What the program writes to standard output: the output of the scenario |
 | `runs/ID/process` | The id of the process that runs the program, and what tells it from a later process with this id |

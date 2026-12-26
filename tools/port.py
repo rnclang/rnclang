@@ -2182,7 +2182,10 @@ def edit_operations(text, read):
                    "It never reads from the terminal of the engine.\n"
                    "- The process has no terminal, on no machine. A program that wants to ask a question on `/dev/tty`, "
                    "such as `ssh` for a passphrase, cannot open it. What it does then is its own matter: most "
-                   "programs fail with a message.\n")
+                   "programs fail with a message.\n"
+                   "- On the machine of the engine, `SIGINT`, `SIGQUIT` and `SIGTERM` end the process unless it "
+                   "handles them, also if the engine was started with one of them ignored. A shell without job "
+                   "control does that behind `&`. `SIGHUP` stays as the engine has it, for `nohup`.\n")
     # Arguments that do not go together: when they fail, with which result,
     # and whether a call is listed (rnclang/rnclang#285).
     text = replace(text, "In the last row it keeps the value that the operation gave it.\n",
@@ -4145,7 +4148,8 @@ def edit_secrets(text, read):
                    "section 12.2) that the tool reads from its open file descriptor `N` until the end. "
                    "A value is a string, or `{\"$bytes\": \"…\"}` in base64 for a secret of the type "
                    "`bytes`. A name that is no secret of the scenario, and a text that is not one "
-                   "complete object, are errors |\n"
+                   "complete object, are errors. `run` reads the object before the program starts, and has "
+                   "the limit of the row `command` for it: 16 KiB or more |\n"
                    "| `command` | The standard output of the program,")
     text = replace(text, "- For the type `string` and for a scalar type of an extension, the value must be "
                    "valid UTF-8. From a file and from a command,",
@@ -4638,6 +4642,7 @@ After a loss the engine waits for the machine (section 6.3) and asks for the dir
 - All of this is one try. `attempts` counts it once, and there is no limit for the number of losses that the engine bridges.
 - The process does not stop while the machine is away, so the timeout of the operation goes on too. (One that prints a lot can wait until the machine notices the loss or the engine is back.) If the timeout passes meanwhile, the engine still waits for the machine: a process that ended counts with its result, and one that still runs is ended then, with `GDX5003`.
 - A deadline of a group or a module around the operation, and a cancellation, end the wait. The operation fails with `GDX5003` or `GDX5004` and the outcome `unknown`.
+- A machine that accepts the login and then says nothing about the process has not come back. The engine asks again, with the pauses of section 6.3, and the time goes on.
 - If the machine does not come back in time, the operation fails with `GDX5304` and the outcome `unknown`. If it is back but the session cannot be opened, for example because it refuses the login, the code is that of the opening (section 6.1), and the outcome is `unknown` too. In all these cases the process can go on, and the message says so.
 - When the engine has the result, the machine removes the directory. If the engine does not come back, the machine removes it by itself: when the process has ended and the machine has noticed the loss, it waits one minute more than `reconnectTimeout`. After a restart of the system the directory can stay until the system cleans its temporary files.
 - A value of `env` or of the command is in none of these files, and no output that is not public is on a disk.

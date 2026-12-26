@@ -115,10 +115,11 @@ A span has these events, with the time of the event of the run:
 The collector never changes what a run does. It does not hold up a step, and neither the output nor the exit status depends on it.
 
 - A span is sent after its end. The program collects spans and log records for some seconds and sends them together.
-- An answer with the status 408, 429, 502, 503 or 504 and a connection that fails are tried again with growing pauses until the time of `OTEL_EXPORTER_OTLP_TIMEOUT` is over. A pause is not shorter than `Retry-After` asks for, but at most 10 minutes. The batch then waits for the next one, which comes after such a pause too. The end of the run waits for no pause and makes a last try. Any other status that is not 2xx loses the batch.
-- What waits is limited: a program keeps at least 2,048 spans and 2,048 log records. Beyond its limit, new ones are lost.
+- An answer with the status 408, 429, 502, 503 or 504 and a connection that fails are tried again with growing pauses until the time of `OTEL_EXPORTER_OTLP_TIMEOUT` is over. A pause is not shorter than `Retry-After` asks for, with a number of seconds or a date, but at most 10 minutes. The batch then waits for the next one, which comes after such a pause too. The end of the run waits for no pause of a batch that was refused before, and makes a last try. Any other status that is not 2xx loses the batch.
+- What waits is limited: a program keeps at least 2,048 spans and 2,048 log records, or 16 MiB of the texts of each. Beyond its limit, new ones are lost.
 - At the end of the run the program sends what is left, before the event `end` and the last lines of the report. It waits for that no longer than `OTEL_EXPORTER_OTLP_TIMEOUT`, or the longer time if the two signals have their own. A `SIGINT` or `SIGTERM` during the wait ends it, and does not change the result of the run.
-- If something is lost, the run has one warning, with the numbers of spans and log records and the last reason. A partial success, in which the collector refuses some of them, counts as such a loss.
+- The record of the run ([tool.md](tool.md), section "The record of a run") does not wait for the collector. It has its last line before this wait.
+- If something is lost, the run has one warning, with the numbers of spans and log records and the last reason. A partial success, in which the collector refuses some of them, counts as such a loss. The warning comes after the last line of the record, so the record does not have it.
 - A run that is killed leaves the spans of the steps that did not end unsent.
 
 For a run on a remote machine (tool.md, section "A run on a remote machine") the variables are those of that machine, because the program sends from there.
