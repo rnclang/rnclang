@@ -161,7 +161,7 @@ Measured with `tools/grammar_conflicts.py` and `tools/grammar_corpus.py`, before
 | Conflicts of a parser with one token of lookahead | 154 | 141 |
 | Groups of LR(1) conflicts | 35 | 33 |
 | LR(1) states of a file, and of an expression | 4289, 1596 | 4345, 1722 |
-| Inputs with two readings | 0 | 0, in 2139 inputs that the grammar gives |
+| Inputs with two readings | 0 | 0, in 2139 inputs that the grammar gives and in the 2,058,160 inputs of `tools/grammar_exhaustive.py` |
 
 So the grammar has fewer rules and fewer places where a parser has to look further. It has more states, because an annotation can stand in an expression.
 

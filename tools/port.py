@@ -3728,7 +3728,7 @@ An input has these keys:
 
 The result covers the scanner, the grammar and the rules of language.md,
 section 33.14, but not the constraints of section 33.15, whose codes are
-`RCL1201` to `RCL1205`. Compare it before those constraints: an accepted input
+`RCL1201` to `RCL1206`. Compare it before those constraints: an accepted input
 has no other syntax error, though it can break a constraint, and a rejected
 input has a syntax error outside those constraints; `code` and `at` are those
 of the first one. Only one code of that range is in the corpus, because
