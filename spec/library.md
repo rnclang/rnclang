@@ -126,7 +126,7 @@ The result is one JSON object in UTF-8:
 | `status` | What `perform` returned |
 | `output` | The output of the scenario, as a program writes it. Absent without an output, after a run that failed and after a dry run, whose report is in the events |
 | `end` | The event `end` ([events.md](events.md), section 6), with the error of a run that failed. Absent if nothing ran |
-| `messages` | What was wrong with the request, for a person: a list of texts. They name parameters, secrets and options, and no command line. Absent if nothing was wrong |
+| `messages` | What was wrong with the request, for a person: a list of texts. They name parameters, secrets and options, and no command line. A text of `options` that does not start with `--` can be a value, so a message gives its place and not the text. Absent if nothing was wrong |
 
 ```json
 {"status": 0, "output": {"release": "1.4.2"}, "end": {"version": 1, "event": "end", "time": "2026-12-25T09:30:12.418Z", "status": "success", "duration": "12.4s"}}
