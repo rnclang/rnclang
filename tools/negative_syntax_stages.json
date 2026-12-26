@@ -1418,5 +1418,13 @@
   },
   "annotations.yaml:the bracket of a prefix property in the place of a value": {
     "stage": "grammar"
+  },
+  "annotations.yaml:a name as the path in an annotation inside an insertion": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a path with an insertion in an annotation inside an insertion": {
+    "stage": "postparse",
+    "check": "annotation_payloads"
   }
 }

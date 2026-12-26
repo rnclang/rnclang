@@ -1421,6 +1421,13 @@ def unique_chart(grammar, source):
     return chart
 
 
+def insertion_charts(grammar, source):
+    """The charts of the insertions of a source: a value annotation can stand
+    in one. The source has a unique chart, and so has each insertion."""
+    _, insertions = scan(source)
+    return [Chart(grammar, tokens, "Expr") for tokens in insertions]
+
+
 def prefix_attachment(grammar, source):
     """An annotation or a prefix property and the line after it: language.md,
     section 3.6. The next prefix or the owner stands on the line after the
@@ -1473,6 +1480,12 @@ def annotation_definitions(grammar, source):
     chart = unique_chart(grammar, source)
     if chart is None:
         return []
+    errors = {error for part in [chart, *insertion_charts(grammar, source)] for error in misfits(part)}
+    return sorted(errors, key=lambda error: tuple(int(n) for n in error[1].split(":")))
+
+
+def misfits(chart):
+    """The errors of the annotations of one chart."""
     tokens = chart.tokens
     nodes = list(tree_nodes(chart, {"OwnerAnnotation", "FileAnnotation", "ValueAnnotation", "Prefix",
                                     "GroupPrefix", *HOLDERS}))
@@ -1516,7 +1529,8 @@ def annotation_definitions(grammar, source):
                     return start
                 start = i + 1
             end = close + 1
-        if tokens[end].text == "[":
+        # A bracket after a value annotation is an index of the value.
+        if node == "OwnerAnnotation" and tokens[end].text == "[":
             if not selector:
                 return end
             end = next(i for i in range(end, last) if tokens[i].text == "]") + 1
@@ -1539,7 +1553,7 @@ def annotation_definitions(grammar, source):
             at = wrong(node, first, last)
             if at is not None:
                 errors.append(("RCL1206", f"{tokens[at].line}:{tokens[at].column}"))
-    return sorted(set(errors), key=lambda error: tuple(int(n) for n in error[1].split(":")))
+    return errors
 
 
 def has_insertion(text):
@@ -1635,10 +1649,11 @@ def annotation_payloads(grammar, source):
         return []
     tokens = chart.tokens
     errors = tag_lists(chart)
-    for _, first, last in tree_nodes(chart, {"AnnotationPayload", "ValueAnnotation"}):
-        for token in tokens[first:last]:
-            if token.kind == "STR" and has_insertion(token.text):
-                errors.append(("RCL1204", f"{token.line}:{token.column}"))
+    for part in [chart, *insertion_charts(grammar, source)]:
+        for _, first, last in tree_nodes(part, {"AnnotationPayload", "ValueAnnotation"}):
+            for token in part.tokens[first:last]:
+                if token.kind == "STR" and has_insertion(token.text):
+                    errors.append(("RCL1204", f"{token.line}:{token.column}"))
     seen = set()
     previous_end = None
     spans = sorted({(first, last) for _, first, last in tree_nodes(chart, {"OwnerAnnotation"})})

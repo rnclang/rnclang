@@ -22,6 +22,9 @@ cases:
       ), when: @embed("./a.txt") != ""
 
       message "$(trim(@embed("./motd.txt"))): $(sha256(@embed.bytes("./logo.png")))"
+
+      message split(@embed("./a.txt"), "\n")[0]
+      message @embed("./a.txt")[0]
     formatted: |
       param motd: string = @embed("./motd.txt")
 
@@ -42,6 +45,9 @@ cases:
           when: @embed("./a.txt") != ""
 
       message "$(trim(@embed("./motd.txt"))): $(sha256(@embed.bytes("./logo.png")))"
+
+      message split(@embed("./a.txt"), "\n")[0]
+      message @embed("./a.txt")[0]
   - name: an annotation of a value on a line of its own
     source: |
       @embed("./motd.txt")
@@ -69,6 +75,18 @@ cases:
 
       message @embed(path)
     error: {code: RCL1206, at: "3:16"}
+  - name: a name as the path in an annotation inside an insertion
+    source: |
+      param path: string
+
+      message "$(@embed(path))"
+    error: {code: RCL1206, at: "3:19"}
+  - name: a path with an insertion in an annotation inside an insertion
+    source: |
+      param name: string
+
+      message "$(@embed("./$name.txt"))"
+    error: {code: RCL1204, at: "3:19"}
   - name: an expression as the path in an annotation of a value
     source: |
       message @embed("./a" + ".txt")

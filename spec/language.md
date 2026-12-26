@@ -4467,7 +4467,7 @@ file "/opt/app/logo.png":
 - `@embed.bytes` keeps the bytes of the file as they are.
 - The annotation stands for the value, and not for a piece of source. Nothing in the file is an insertion, a quote or an escape.
 - The value is not a constant expression, so nothing that depends on it is evaluated by the check (section 8.10).
-- Two annotations with one path give the same value. A tool reads the file once.
+- Two annotations with the same name and the same file give the same value. A tool reads the file once, also for `@embed` and `@embed.bytes` together.
 
 A program that a tool builds from a scenario contains these files. A tool never puts the value of a secret into a program in this way.
 
@@ -5830,7 +5830,7 @@ The check validates every annotation of a kept owner before any rule runs:
 | The reason is empty, or holds only spaces, tabs and line breaks | `RCL1202` | The string |
 | The reason has an insertion | `RCL1204` | The opening quote |
 
-The last three are errors of the syntax (section 33.15). `@nolint()`, `*`, a pattern, a name in quotes, a reason that is not a string literal and a symbol with spaces around a hyphen do not match the grammar (`RCL1101`). An annotation with an error suppresses nothing, also for its symbols that name a rule. The errors of annotations are errors: `check` reports them, and no level of a rule hides them or turns them into advice.
+The last three are errors of the syntax (section 33.15). `@nolint()`, `*`, a pattern, a symbol with spaces around a hyphen and a call as the reason do not match the grammar (`RCL1101`). A name in quotes, and a reason that is a list or a condition, match it and do not fit the definition (`RCL1206`, section 40.2). An annotation with an error suppresses nothing, also for its symbols that name a rule. The errors of annotations are errors: `check` reports them, and no level of a rule hides them or turns them into advice.
 
 An entry matches advice of its rule about its owner:
 
@@ -5955,7 +5955,7 @@ A tag marks steps, and a run can perform the steps of some tags only. `@tags` gi
 - The tags of a program are one set, also across its modules: `--tags configure` selects the steps with that tag in every file. The tags of an owner that the build target removes are not among them (section 40.5).
 - `always` and `never` are tags with a meaning of their own (execution.md, section 11.3). `all`, `tagged` and `untagged` are reserved and have no meaning: a list that holds one of them is the error `RCL2011`, at the symbol.
 - An owner has at most one `@tags`, and a file at most one `@unit.tags`. A second one is the error `RCL1201`, at its `@`. A list names a tag once, and a second occurrence is `RCL1201` at that symbol. Both are errors of the syntax (section 33.15).
-- A handler and a hook follow the step that notified them or that owns them, and a selection does not reach into them (execution.md, section 11.4). So `@tags` before a step of a hook or of a handler, at any depth, is the error `RCL2011`, at the word `tags`. Before a handler, a declared operation, a case of a `match` step, an import, a parameter, a binding of `values`, an output and an element of a list, the annotation does not match the grammar (section 40.2).
+- A handler and a hook follow the step that notified them or that owns them, and a selection does not reach into them (execution.md, section 11.4). So `@tags` before a step of a hook or of a handler, at any depth, is the error `RCL2011`, at the word `tags`. Before a handler, a declared operation, an import, a parameter, a binding of `values`, an output and an element of a list, it is the error `RCL1206`, at the word `tags` (section 40.2). Before a case of a `match` step it does not match the grammar.
 - A step that a run without options performs cannot read a step that such a run leaves out: `RCL2012`, at the name (execution.md, section 11.5).
 
 | Situation | Code | Position |
