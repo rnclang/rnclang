@@ -105,7 +105,7 @@ EQUIVALENT = {
         "Bindings/0.2:required-to-opt", "Fields/0.2:plus-to-star", "Fields/0.2:required-to-opt",
         "Elements/2:plus-to-star", "Elements/2:required-to-opt", "TypedBlock/2.0.2:plus-to-star",
         "TypedBlock/2.0.2:required-to-opt", "Collect/3:plus-to-star", "Collect/3:required-to-opt",
-        "Resources/4:plus-to-star", "Resources/4:required-to-opt", "Tail/1.3:plus-to-star",
+        "Tail/1.3:plus-to-star",
         "Tail/1.3:required-to-opt", "Group/6:plus-to-star", "Group/6:required-to-opt",
         "Entries/0.2:plus-to-star", "Entries/0.2:required-to-opt", "CaseBody/2:required-to-opt",
         "SessionEntry/4.0.3:plus-to-star", "SessionEntry/4.0.3:required-to-opt",
@@ -114,7 +114,7 @@ EQUIVALENT = {
         "Suite/0:required-to-opt", "Params/2:required-to-opt", "Sessions/2:required-to-opt",
         "Members/0:required-to-opt", "Bindings/0.0:required-to-opt", "Fields/0.0:required-to-opt",
         "Elements/0:required-to-opt", "TypedBlock/2.0.0:required-to-opt", "Collect/1:required-to-opt",
-        "MatchValue/2:required-to-opt", "Resources/2:required-to-opt",
+        "MatchValue/2:required-to-opt",
         "Template/4:required-to-opt", "Section/3:required-to-opt", "TestDecl/3:required-to-opt",
         "Tail/1.1:required-to-opt", "Group/4:required-to-opt", "Entries/0.0:required-to-opt",
         "MatchStep/4:required-to-opt", "CaseBody/0:required-to-opt", "SessionEntry/4.0.1:required-to-opt",
@@ -126,10 +126,9 @@ EQUIVALENT = {
     **dict.fromkeys(["Field/1.0:required-to-opt", "Forward/0:required-to-opt"],
                     "a Field and a Forward follow an IN or the end of a line of the same block, an NL, an OUT "
                     "or a BLOCK, and the scanner makes no NL right after any of them"),
-    **dict.fromkeys(["UnitDirective/0.1:required-to-opt", "UnitDirective/1.1:required-to-opt",
-                     "Build/1:required-to-opt", "NoLint/1:required-to-opt", "Tags/1:required-to-opt"],
-                    'the scanner rejects "@" before a character that is no letter or "[" (rule 13), and the '
-                    'token after the word is ".", "(" or ":"'),
+    "FileAnnotation/1:required-to-opt":
+        'the scanner rejects "@" before a character that is no letter or "[" (rule 13), and the token after '
+        'the word is "."',
 }
 # Mutants that the checks must detect, one or more of every family. A
 # change of the grammar that changes the shape of one of these productions

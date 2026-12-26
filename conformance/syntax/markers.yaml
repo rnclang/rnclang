@@ -30,7 +30,7 @@ cases:
       param single names=["nginx"]
     formatted: |
       param single names = ["nginx"]
-  - name: a marker after documentation and a directive
+  - name: a marker after documentation and an annotation
     source: |
       ## The names of the packages.
       @build(os): "linux"

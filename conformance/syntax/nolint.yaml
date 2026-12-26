@@ -1,4 +1,4 @@
-# Lint directives (language.md, sections 33.15 and 40.6): the selector, the
+# Lint annotations (language.md, sections 33.15 and 40.6): the selector, the
 # reason, and the entries of one owner. The rule names are examples; the
 # syntax does not resolve them.
 cases:
@@ -73,7 +73,7 @@ cases:
       exec "make clean"
       # lint: allow RCL7016
       exec "make test"
-  - name: a rule twice in one directive
+  - name: a rule twice in one annotation
     source: |
       @nolint(rule-a, rule-a): "Reason"
       exec "make"
@@ -146,4 +146,4 @@ cases:
     source: |
       @nolint[env.PATH](rule-a): "Reason"
       exec "make"
-    error: {code: RCL1101, at: "1:8"}
+    error: {code: RCL1101, at: "1:18"}

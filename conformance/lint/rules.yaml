@@ -527,7 +527,7 @@ cases:
       unconditional-process: {level: error}
     advice:
       - {rule: unconditional-process, at: "1:1"}
-  - name: an entry of a directive for a registered rule
+  - name: an entry of an annotation for a registered rule
     source: |
       @nolint(missing-title): "The command says what the step does"
       exec "make install"
@@ -737,7 +737,7 @@ cases:
       hides-prelude-name: {}
     advice:
       - {rule: hides-prelude-name, at: "1:11"}
-  - name: a directive before a declared operation that hides an operation of the prelude
+  - name: an annotation before a declared operation that hides an operation of the prelude
     source: |
       @nolint(hides-prelude-name): "Every directory of this file has the same mode."
       operation directory:
@@ -803,7 +803,7 @@ cases:
     rules:
       hides-prelude-name: {}
     advice: []
-  - name: a lint directive before the import that hides an operation
+  - name: a lint annotation before the import that hides an operation
     files:
       main.rcl: |
         @nolint(hides-prelude-name): "The module wraps the operation user"
@@ -817,7 +817,7 @@ cases:
     rules:
       hides-prelude-name: {}
     advice: []
-  - name: a lint directive before a type or a session that hides a name of the prelude
+  - name: a lint annotation before a type or a session that hides a name of the prelude
     source: |
       @nolint(hides-prelude-name): "The hosts of the vendor"
       type Host:
@@ -843,7 +843,7 @@ cases:
       hides-prelude-name: {}
     advice:
       - {rule: hides-prelude-name, at: "15:5"}
-  - name: a lint directive before a required session that hides a name of the prelude
+  - name: a lint annotation before a required session that hides a name of the prelude
     source: |
       @nolint(hides-prelude-name): "The module writes one file"
       session file: host
@@ -856,7 +856,7 @@ cases:
       hides-prelude-name: {}
     advice:
       - {rule: hides-prelude-name, at: "4:9"}
-  - name: a lint directive before a type and a session that matches no advice
+  - name: a lint annotation before a type and a session that matches no advice
     source: |
       @nolint(hides-prelude-name): "The hosts of the vendor"
       type Server:
@@ -1077,7 +1077,7 @@ cases:
       - {rule: unencoded-insertion, at: "4:13"}
       - {rule: unencoded-insertion, at: "12:13"}
       - {rule: unencoded-insertion, at: "17:13"}
-  - name: a lint directive before a template
+  - name: a lint annotation before a template
     files:
       main.rcl: |
         @nolint(unencoded-insertion): "The names have only letters"

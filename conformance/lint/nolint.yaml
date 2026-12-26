@@ -1,12 +1,12 @@
-# Lint directives (language.md, section 40.6): which advice an entry
+# Lint annotations (language.md, section 40.6): which advice an entry
 # matches, the paths of properties in every layout, unused entries, and the
-# errors of a directive. The rules of a case find advice at the positions
+# errors of an annotation. The rules of a case find advice at the positions
 # of reports (README.md, cases of the lint stage). The case "exec.read
 # gives readOnly" runs the registered rule suspicious-read-only, and the
-# cases of a directive before an element and before an output run the
+# cases of an annotation before an element and before an output run the
 # registered rule misleading-type-reference.
 cases:
-  - name: advice without a directive is reported
+  - name: advice without an annotation is reported
     source: |
       exec "make install"
     rules:
@@ -249,7 +249,7 @@ cases:
     rules:
       exec-prefer-native: {reports: []}
     advice: []
-  - name: a rule that is not registered rejects the whole directive
+  - name: a rule that is not registered rejects the whole annotation
     source: |
       @nolint(exec-prefer-native, no-such-rule): "Legacy installation procedure"
       exec "make install"
@@ -258,7 +258,7 @@ cases:
     error: {code: RCL2010, at: "1:29"}
     advice:
       - {rule: exec-prefer-native, at: "2:1"}
-  - name: the error of a directive stays with a promoted rule
+  - name: the error of an annotation stays with a promoted rule
     source: |
       @nolint(exec-prefer-native, no-such-rule): "Legacy installation procedure"
       exec "make install"
@@ -311,8 +311,8 @@ cases:
       - {rule: exec-prefer-native, at: "3:1"}
       - {rule: exec-prefer-native, at: "5:1"}
 
-  # A directive before an element of a list and before an output
-  - name: a directive before a binding silences its whole list
+  # An annotation before an element of a list and before an output
+  - name: an annotation before a binding silences its whole list
     source: |
       type Server:
           host: string
@@ -327,7 +327,7 @@ cases:
     rules:
       misleading-type-reference: {}
     advice: []
-  - name: a directive before one element leaves its neighbor reported
+  - name: an annotation before one element leaves its neighbor reported
     source: |
       type Server:
           host: string
@@ -454,7 +454,7 @@ cases:
       misleading-type-reference: {}
     advice:
       - {rule: misleading-type-reference, at: "16:11"}
-  - name: a directive before the output of a file and before an element of it
+  - name: an annotation before the output of a file and before an element of it
     source: |
       type Server:
           host: string
@@ -469,7 +469,7 @@ cases:
     rules:
       misleading-type-reference: {}
     advice: []
-  - name: a directive before the output of a case
+  - name: an annotation before the output of a case
     source: |
       type Server:
           host: string
@@ -495,7 +495,7 @@ cases:
     rules:
       misleading-type-reference: {}
     error: {code: RCL2010, at: "2:40"}
-  - name: a directive before a record type
+  - name: an annotation before a record type
     source: |
       @nolint(camel-case): "The names come from the API"
       type api_answer:

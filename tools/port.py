@@ -436,7 +436,7 @@ def edit_diagnostics(text, read):
         '    the name of the construct, or its first word if it has no name; for a limit\n'
         '    without "each", the value of the limit\n',
         '    the name of the construct, or its first word if it has no name; for a\n'
-        '    directive or a prefix property that its owner does not follow directly,\n'
+        '    annotation or a prefix property that its owner does not follow directly,\n'
         '    its "@"; for a limit without "each", the value of the limit; for a block\n'
         '    that the build target leaves empty, the first token of the line that\n'
         '    opens it; for a blank reason of @nolint, the string\n',
@@ -453,6 +453,24 @@ def edit_diagnostics(text, read):
         "    check cannot expand. A reference inside a generic type belongs to the one\n"
         "    that expands this type\n",
     )
+    # The definition of an annotation says where it stands and what it takes
+    # (language.md, section 40.2; rnclang/rnclang#468).
+    text = replace(
+        text,
+        "  title: A reserved word is used as a name\n"
+        "  at: the word\n",
+        "  title: A reserved word is used as a name\n"
+        "  at: the word\n"
+        "\n"
+        "GDX1206:\n"
+        "  name: WrongAnnotation\n"
+        "  title: >-\n"
+        "    An annotation is unknown, stands in a place or before an owner that its\n"
+        "    definition does not name, or has other parts than its definition\n"
+        "  at: >-\n"
+        "    the first word of its name; for an argument, a selector or a payload\n"
+        "    that the definition does not have, the first token of it\n",
+    )
     # Target selection (language.md, chapter 40) excludes files and checks
     # the values of a condition. A package with code that is not Runcil needs
     # allow.native (project.md, section 2.2): RCL2108 was taken, so it is 2109.
@@ -466,11 +484,11 @@ def edit_diagnostics(text, read):
         "GDX2108:\n"
         "  name: ExcludedFile\n"
         "  title: >-\n"
-        "    The directives @unit.build of the entry file, or of a file that a kept\n"
+        "    The annotations @unit.build of the entry file, or of a file that a kept\n"
         "    import names, exclude it from the build target\n"
         "  at: >-\n"
         "    the path of the import; for the entry file, the \"@\" of its first\n"
-        "    directive @unit.build whose condition is false\n"
+        "    annotation @unit.build whose condition is false\n"
         "\n"
         "GDX2109:\n"
         "  name: PackageNotAllowed\n"
@@ -540,10 +558,10 @@ def edit_diagnostics(text, read):
         "    A string that must be known before execution contains an interpolation:\n"
         "    a path, a key that names a field, the name of a test, a pattern of a\n"
         "    match, a string of a condition of a build target or the reason of a lint\n"
-        "    directive\n"
+        "    annotation\n"
         "  at: the string\n",
     )
-    # A lint directive names registered rules and properties of its owner
+    # A lint annotation names registered rules and properties of its owner
     # (language.md, section 40.6).
     text = replace(
         text,
@@ -555,7 +573,7 @@ def edit_diagnostics(text, read):
         "GDX2010:\n"
         "  name: InvalidSuppression\n"
         "  title: >-\n"
-        "    A directive @nolint names a lint rule that is not registered, or the rule\n"
+        "    An annotation @nolint names a lint rule that is not registered, or the rule\n"
         "    unused-nolint, or selects a property that its owner does not have\n"
         "  at: >-\n"
         "    the symbol of the rule; for a selector, the first part of the path that\n"
@@ -565,7 +583,7 @@ def edit_diagnostics(text, read):
         "GDX2011:\n"
         "  name: InvalidTag\n"
         "  title: >-\n"
-        "    A directive @tags or @unit.tags holds a reserved name, or @tags stands\n"
+        "    An annotation @tags or @unit.tags holds a reserved name, or @tags stands\n"
         "    before a step of a hook or of a handler\n"
         "  at: >-\n"
         "    the symbol; for a step of a hook or of a handler, the word \"tags\"\n"
@@ -781,7 +799,7 @@ def edit_diagnostics(text, read):
         "GDX7016:\n"
         "  name: UnusedSuppression\n"
         "  title: An entry of @nolint matches no advice of its rule about its owner\n"
-        "  at: the symbol of the rule in the directive\n"
+        "  at: the symbol of the rule in the annotation\n"
         "  rule: unused-nolint\n"
         "\n"
         "GDX7017:\n"
@@ -2654,7 +2672,7 @@ EXECUTION_TAGS = """\
 
 # 11. Tags
 
-A run can perform a part of a scenario. A step carries tags, which the directives `@tags` and `@unit.tags` write ([language.md](language.md), section 40.8), and the options `--tags` and `--skip-tags` of a program select by them ([tool.md](tool.md), section "Tags"). The selection is made once, before the first step, from the tags of the program and the two options. Nothing that a run computes changes it, and no expression reads it.
+A run can perform a part of a scenario. A step carries tags, which the annotations `@tags` and `@unit.tags` write ([language.md](language.md), section 40.8), and the options `--tags` and `--skip-tags` of a program select by them ([tool.md](tool.md), section "Tags"). The selection is made once, before the first step, from the tags of the program and the two options. Nothing that a run computes changes it, and no expression reads it.
 
 ## 11.1. The tags of a step
 
@@ -2665,7 +2683,7 @@ The tags of a step are:
 - the symbols of `@unit.tags` of its file;
 - for a step of a module, the tags of the invocation that entered the module.
 
-A tag passes down to every step below its owner, at any depth, and never upward. The tags of a program are the symbols of the directives of its files, after the selection of source (language.md, section 40.5).
+A tag passes down to every step below its owner, at any depth, and never upward. The tags of a program are the symbols of the annotations of its files, after the selection of source (language.md, section 40.5).
 
 ## 11.2. The selection
 
@@ -2677,7 +2695,7 @@ A tag passes down to every step below its owner, at any depth, and never upward.
 
 So several tags of `--tags` select with OR, and `--skip-tags` wins over `--tags` and over `always`.
 
-- An operation that is a module (language.md, section 13.16) is one operation. It is selected as a whole by the tags of its invocation, and a directive inside its module plays no part.
+- An operation that is a module (language.md, section 13.16) is one operation. It is selected as a whole by the tags of its invocation, and an annotation inside its module plays no part.
 - A group, a `match` step and an invocation of a module hold steps. If such a step holds an operation, at any depth, the steps in it decide: it is entered if one of them is selected or entered, among its steps, in a case, or in the module.
 - A step of these three kinds that holds no operation is selected by its own tags, with the same three conditions, and a selected one is entered. So is every step that holds it. For an invocation of a module, the symbols of `@unit.tags` of the module belong to these tags, as they do for an operation in the module.
 - The steps of hooks and of handlers do not count. A group whose only operation stands in a hook holds none.
@@ -2753,7 +2771,7 @@ A read is followed to what binds the name:
 | The result of a step, bound with `as` | That step. If the expression reads the output of the result: also what `output` or `outputs` of a group, of every case of a `match` step, or of the module of an invocation reads |
 | A binding of `values` | What the expression of the binding reads |
 | A session that the step uses: before its head, in `on`, in `using`, or through a setting of such a session | What the settings of the session read |
-| A parameter, a name of `each`, `result`, a secret, a static resource | Nothing: no step binds it |
+| A parameter, a name of `each`, `result`, a secret, `@embed` | Nothing: no step binds it |
 
 - An expression reads the output of a result unless it reads only common fields that are no output: `status`, `outcome`, `succeeded`, `failed`, `skipped`, `changed`, `attempts`, `duration` and `error`.
 - The reads are those that the source writes, whichever operand a run evaluates: `a.text if ready else ""` reads `a`.
@@ -3303,7 +3321,7 @@ A case runs a linter on the entry file of the case, with the rules that
 it names. A rule is a registered rule of language.md, section 40.7, or a
 rule of the case. A rule of the case stands for a registered rule and finds
 advice at the positions that the case gives, so that a case can test the
-lint directives of section 40.6 apart from the registered rules.
+lint annotations of section 40.6 apart from the registered rules.
 
 | Key | Meaning |
 |---|---|
@@ -3323,7 +3341,7 @@ The rules of a case are registered next to the rules of
 theirs. The advice of a rule of the case is about the construct that
 starts at its position:
 
-- At the first token of an owner, after its directives and prefix
+- At the first token of an owner, after its annotations and prefix
   properties: the owner as a whole.
 - At the first token of the value of a property: that property. The
   primary argument, the guard in the header and the title in the head of a
@@ -3710,7 +3728,7 @@ An input has these keys:
 
 The result covers the scanner, the grammar and the rules of language.md,
 section 33.14, but not the constraints of section 33.15, whose codes are
-`RCL1201` to `RCL1205`. Compare it before those constraints: an accepted input
+`RCL1201` to `RCL1206`. Compare it before those constraints: an accepted input
 has no other syntax error, though it can break a constraint, and a rejected
 input has a syntax error outside those constraints; `code` and `at` are those
 of the first one. Only one code of that range is in the corpus, because
@@ -3775,7 +3793,7 @@ def edit_conformance_readme(text, read):
         "| `test` | The tests of selected files | The exit status and the tests that failed |\n"
         "| `doc` | The reference for the selected files | The public document or an error |\n"
         "| `history` | The command that shows the records of runs | The runs that it shows, or the exit status |\n"
-        "| `lint` | Lint rules and directives | The advice that is reported, or an error |\n",
+        "| `lint` | Lint rules and annotations | The advice that is reported, or an error |\n",
     )
     text = cut(text, "## Cases of the `yaml` stage\n", "## Cases of the `check` stage\n")
     # The inputs derived from the grammar, with their reference results, as
@@ -4016,7 +4034,9 @@ def edit_secrets(text, read):
 
     # 2. The record run is public (language.md, section 6.4).
     text = replace(text, "| The name of a parameter; `args`, `params`; a static resource | Public |",
-                   "| The name of a parameter; `args`, `params`, `run`; a static resource | Public |")
+                   "| The name of a parameter; `args`, `params`, `run`; `@embed` | Public |")
+    # A file of the project is an annotation (rnclang/rnclang#468).
+    text = replace(text, "A static resource is never a secret.", "A file of the project is never a secret.")
 
     # 4, 5 and 7. Braces mean what a block of fields means (language.md,
     # section 11.2; rnclang/rnclang#290): they are judged and redacted part
@@ -6049,17 +6069,17 @@ def edit_network(text, read):
                    "| `exec`, `sh`, `probe` | `stdin` |\n"
                    "| `http.post`, `http.put`, `http.patch` | `body` |\n\n"
                    "A `string` in these places means the text itself, never the name of a file. A `bytes` value "
-                   "is given as it is. With it, `writefile` writes a binary file from a static resource.\n\n"
+                   "is given as it is. With it, `writefile` writes a binary file of the project (language.md, chapter 23).\n\n"
                    "A scenario gets the content of a file as a value with `readfile` or `fs.bytes` "
                    "([operations.md](operations.md), sections 4.1 and 4.6). Each reads the file on the machine of "
                    "its session.\n\n"
                    "```gdx\n"
-                   "resources:\n"
-                   "    wanted: bytes \"./VERSION\"\n\n"
+                   "values:\n"
+                   "    wanted: @embed.bytes(\"./VERSION\")\n\n"
                    "remote.fs.bytes \"/opt/app/VERSION\" as current:\n"
                    "    limit: 64\n\n"
                    "remote.sh \"systemctl restart app\":\n"
-                   "    when: current.output != resources.wanted\n"
+                   "    when: current.output != wanted\n"
                    "```\n\n")
 
     # 10.4. The client is in the program, and there is no resumed run.
@@ -6623,6 +6643,160 @@ def session_blocks(text, count):
     return "\n".join(out)
 
 
+# A file of the project stands in the place of a value, and no block declares
+# it (language.md, chapter 23; rnclang/rnclang#468). For each file: the texts
+# of its cases before and after, each found once.
+EMBEDDED = {
+    "conformance/evaluate/templates.yaml": [
+        ("""# Templates and static resources (""", """# Templates and files of the project ("""),
+        ("""  - name: resources
+    files:
+      main.rcl: |
+        resources:
+            note: text "./data/note.txt.raw"
+            raw: bytes "./data/note.txt.raw"
+
+        template page:
+            param title: string = trim(resources.note)
+
+            text: "$title $(len(resources.raw))"
+
+        param note: string = resources.note
+""", """  - name: files of the project
+    files:
+      main.rcl: |
+        template page:
+            param title: string = trim(@embed("./data/note.txt.raw"))
+
+            text: "$title $(len(@embed.bytes("./data/note.txt.raw")))"
+
+        param note: string = @embed("./data/note.txt.raw")
+"""),
+        ("""  - name: text resource with a byte order mark
+    files:
+      main.rcl: |
+        resources:
+            note: text "./note.txt.raw"
+
+        output: resources.note
+""", """  - name: text file with a byte order mark
+    files:
+      main.rcl: |
+        output: @embed("./note.txt.raw")
+"""),
+    ],
+    "conformance/check/templates.yaml": [
+        ("""# Templates, their tests, and static resources (""", """# Templates, their tests, and files of the project ("""),
+        ("""  - name: resource that does not exist
+    source: |
+      resources:
+          note: text "./note.txt"
+
+      message resources.note
+    error: {code: RCL2101, at: "2:16"}
+  - name: resource declared twice
+    files:
+      main.rcl: |
+        resources:
+            note: text "./note.txt"
+            note: text "./note.txt"
+      note.txt: |
+        x
+    error: {code: RCL2006, at: "3:5"}
+  - name: unknown resource
+    files:
+      main.rcl: |
+        resources:
+            note: text "./note.txt"
+
+        message resources.notes
+      note.txt: |
+        x
+    error: {code: RCL2002, at: "4:19"}
+  - name: path of a resource that leaves the project
+    source: |
+      resources:
+          note: text "../note.txt"
+    error: {code: RCL2106, at: "2:16"}
+""", """  - name: file of the project that does not exist
+    source: |
+      message @embed("./note.txt")
+    error: {code: RCL2101, at: "1:16"}
+  - name: one file of the project in two places
+    files:
+      main.rcl: |
+        message @embed("./note.txt")
+        message "$(len(@embed.bytes("./note.txt")))"
+      note.txt: |
+        x
+    ok: true
+  - name: file of the project as bytes where a text is needed
+    files:
+      main.rcl: |
+        message @embed.bytes("./note.txt")
+      note.txt: |
+        x
+    error: {code: RCL2301, at: "1:9"}
+  - name: path of a file that leaves the project
+    source: |
+      message @embed("../note.txt")
+    error: {code: RCL2106, at: "1:16"}
+"""),
+    ],
+    "conformance/check/streams.yaml": [
+        ("""        resources:
+            tool: bytes "./tool"
+            note: text "./note.txt"
+
+        file "/usr/local/bin/tool":
+            content: resources.tool
+""", """        file "/usr/local/bin/tool":
+            content: @embed.bytes("./tool")
+"""),
+        ("""            content: resources.note
+
+        exec ["sh"]:
+            stdin: resources.tool
+""", """            content: @embed("./note.txt")
+
+        exec ["sh"]:
+            stdin: @embed.bytes("./tool")
+"""),
+    ],
+    "conformance/run/streams.yaml": [
+        ("""  - name: binary resource as content and as input
+""", """  - name: binary file of the project as content and as input
+"""),
+        ("""        resources:
+            tool: bytes "./tool"
+
+        file "/usr/local/bin/tool":
+            content: resources.tool
+            mode: 0o755
+
+        exec ["sh"]:
+            stdin: resources.tool
+""", """        file "/usr/local/bin/tool":
+            content: @embed.bytes("./tool")
+            mode: 0o755
+
+        exec ["sh"]:
+            stdin: @embed.bytes("./tool")
+"""),
+    ],
+    "conformance/run/network.yaml": [
+        ("""        resources:
+            payload: bytes "./payload.bin"
+
+        http.patch "https://api.example.com/v1/blobs/1":
+            body: resources.payload
+""", """        http.patch "https://api.example.com/v1/blobs/1":
+            body: @embed.bytes("./payload.bin")
+"""),
+    ],
+}
+
+
 def port(godexer):
     def read(path):
         return subprocess.run(
@@ -6640,6 +6814,8 @@ def port(godexer):
             text = typed_blocks(text, TYPED_BLOCKS[destination])
         if destination in SESSION_BLOCKS:
             text = session_blocks(text, SESSION_BLOCKS[destination])
+        for old, new in EMBEDDED.get(destination, []):
+            text = replace(text, old, new)
         left = LEFTOVER.search(text)
         if left:
             line = text.count("\n", 0, left.start()) + 1

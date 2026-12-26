@@ -6,7 +6,7 @@ This document is normative. It defines Runcil, language version 1.
 
 ## Scope of this part
 
-The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters with their markers and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, static resources, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, network operations and streams, hooks and handlers, operations that a file declares, the short forms of chapter 39, and the directives of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [network.md](network.md) defines the network operations and streams, and [contracts/net.yaml](contracts/net.yaml) holds the contracts of the network operations. [execution.md](execution.md) defines how the steps run.
+The text is written in parts. This part has scenarios with local imports, module invocations and forwarding, parameters with their markers and record types, `values` blocks, the types and expressions of the language, pipelines, function calls, collections, strings with insertions, block literals, conversion and external data, templates with their files, files of the project, invocations of operations with a result and an output, command lines, shell scripts, guards, repetition, groups, `match` steps, policies, secrets and sensitive values, sessions, the target and lost connections, network operations and streams, hooks and handlers, operations that a file declares, the short forms of chapter 39, and the annotations of chapter 40. [operations.md](operations.md) defines the operations of this part, and [contracts/core.yaml](contracts/core.yaml) holds their contracts. [contracts/functions.yaml](contracts/functions.yaml) holds the contracts of the standard functions. [sessions.md](sessions.md) defines sessions and [contracts/ssh.yaml](contracts/ssh.yaml) the session type `ssh`. [network.md](network.md) defines the network operations and streams, and [contracts/net.yaml](contracts/net.yaml) holds the contracts of the network operations. [execution.md](execution.md) defines how the steps run.
 
 It has these chapters and sections: 3; 4 to 11; 12.1 to 12.6, 12.8 to 12.12; 13 to 18; 21; 22; 23; 24; 25; 26; 27; 28.8; 33; 39; 40; and appendix A.
 
@@ -78,7 +78,7 @@ A comment starts with `#` outside a string, and ends at the end of the line.
 exec "make install"    # needs root
 ```
 
-A whole line that starts with `##` after indentation is a documentation comment. Consecutive such lines at the same indentation form one block. The block belongs to the declaration on the very next line at the same indentation. A group header takes its own block. When directives or prefix properties stand before a declaration or a group (section 3.6), the block stands before the first of them and belongs to their owner. Each member, including a field or a template parameter, takes only its own block. A parameter introduced by an embed keeps the block of its field.
+A whole line that starts with `##` after indentation is a documentation comment. Consecutive such lines at the same indentation form one block. The block belongs to the declaration on the very next line at the same indentation. A group header takes its own block. When annotations or prefix properties stand before a declaration or a group (section 3.6), the block stands before the first of them and belongs to their owner. Each member, including a field or a template parameter, takes only its own block. A parameter introduced by an embed keeps the block of its field.
 
 A blank line, an ordinary comment or a change of indentation breaks the attachment. Ignore unattached blocks and comments after code. For each line remove the indentation, the first two hashes, at most one following space and any trailing whitespace. Keep the rest, including any third hash. The same text survives removal of trailing spaces by the formatter. Join the lines with LF. A bare `##` inside the block gives an empty line. A description with only whitespace is absent. Program help and source documentation use this same text.
 
@@ -103,9 +103,11 @@ exec [
 
 There is no continuation with a backslash.
 
-## 3.6. Directives and prefix properties
+## 3.6. Annotations and prefix properties
 
-A line that starts with `@` is a prefix of the construct after it, its owner. A directive, such as `@build(os): "linux"` or `@tags(install)`, is a static statement about its owner: it selects source, controls tooling, or marks a step for the selection of a run (chapter 40). A prefix property, such as `@[policy.timeout]: 30s`, gives a property of its owner (section 39.12).
+A line that starts with `@` is a prefix of the construct after it, its owner. It is an annotation or a prefix property. An annotation, such as `@build(os): "linux"` or `@tags(install)`, is static: it selects source, controls tooling, or marks a step for the selection of a run. A prefix property, such as `@[policy.timeout]: 30s`, gives a property of its owner (section 39.12).
+
+Not every annotation has an owner. The value annotation `@embed("./motd.txt")` stands in the place of a value and gives it. The definition of an annotation says where it stands (chapter 40). The rest of this section is about lines that start with `@`.
 
 ```rcl
 param enabled: bool
@@ -119,13 +121,13 @@ param enabled: bool
 exec "make install" as installation when enabled
 ```
 
-- An owner has, in this order: its documentation where it takes one (section 3.4), zero or more directives, zero or more prefix properties, and then the owner itself. A directive after a prefix property is the error `RCL1101`, at the name of the directive, also between two prefix properties.
+- An owner has, in this order: its documentation where it takes one (section 3.4), zero or more annotations, zero or more prefix properties, and then the owner itself. An annotation after a prefix property is the error `RCL1101`, at the name of the annotation, also between two prefix properties.
 - Each prefix starts a logical line of its own, at the indentation of its owner. Its value can continue inside parentheses, square brackets and braces, and a property whose value is a block has that block below its line, indented further. Both belong to the prefix.
 - The next prefix or the owner starts on the line after the last line of the prefix: the line of its key, or the last line of its value or of its block. An empty line or a line that holds only a comment between them is the error `RCL1202`, at the `@` of the prefix before it. A comment at the end of a line of a prefix stays with that line.
 - A prefix needs its owner directly after it. A prefix at the end of a block or of the file, a prefix before a construct that does not take it, and a prefix on the line of another construct do not match the grammar: `RCL1101` at the first token that cannot continue the source, or `RCL1002` for a line that is indented further than the prefix (section 33.13). Nothing attaches a prefix to a later construct.
-- Chapter 40 says which owners each directive takes, and section 39.12 which owners take prefix properties.
+- Chapter 40 says which owners each annotation takes, and section 39.12 which owners take prefix properties.
 
-A directive of the whole file, such as `@unit.build(os): ["linux", "darwin"]`, has no owner. It stands at the start of the file, before the first import and the first declaration (section 40.1). Comments and empty lines can stand around it.
+An annotation of the whole file, such as `@unit.build(os): ["linux", "darwin"]`, has no owner. It stands at the start of the file, before the first import and the first declaration (section 40.1). Comments and empty lines can stand around it.
 
 ---
 
@@ -748,7 +750,7 @@ param configFile: string = "$configDir/app.yaml"
 
 A default can read other parameters. The order of the declarations does not matter. A default is evaluated only for a parameter that the caller did not give.
 
-A default can read parameters, `args` and static resources (section 23).
+A default can read parameters, `args` and files of the project (chapter 23).
 
 - `params.host` in a default means the parameter `host`.
 - `params` as a whole depends on every parameter, also on the one that is being declared. It is always a cycle.
@@ -1097,7 +1099,7 @@ A value can use:
 - Parameters, `args` and `params`.
 - Values of earlier blocks, and values of its own block.
 - The results of operations that stand before the block.
-- Static resources (section 23).
+- Files of the project (chapter 23).
 - The variables of the iterations that it stands in (section 14.6).
 
 A name that is bound after the block, such as the result of a later operation, is the error `RCL2009`, at the name. This source is not valid:
@@ -2669,7 +2671,7 @@ An invocation of an operation that the profile of its target does not provide is
 
 ## 13.1. Modules
 
-Every source file is a module. A module can hold record types (chapter 4), templates and their tests (chapter 22), static resources (chapter 23), handlers (chapter 27), operations of its own (section 13.17), and a scenario: its parameters, its steps and its output.
+Every source file is a module. A module can hold record types (chapter 4), templates and their tests (chapter 22), handlers (chapter 27), operations of its own (section 13.17), and a scenario: its parameters, its steps and its output.
 
 A module with at least one step or an output has a scenario, and another module can invoke it (section 13.3). A module without steps and without an output holds declarations only. It can be imported, and it cannot be invoked (section 13.9).
 
@@ -2698,7 +2700,7 @@ A template of the imported file is available as `alias.name` in a call of `rende
 
 ### Local paths
 
-The same rules apply to local imports, resources (chapter 23) and external templates (section 22.6). [tool.md](tool.md#the-project) defines the root of the project and the size limits.
+The same rules apply to local imports, the files of `@embed` (chapter 23) and external templates (section 22.6). [tool.md](tool.md#the-project) defines the root of the project and the size limits.
 
 - A file path starts with `./` or `../`. It is relative to the directory of the file that contains the reference. The separator is `/` on every system.
 - Resolve `.` and `..` from left to right. A path without the required prefix, with an empty part, or with a step above the project root is `RCL2106` at the path.
@@ -2708,7 +2710,7 @@ The same rules apply to local imports, resources (chapter 23) and external templ
 
 ### Checking a project
 
-The project of an entry file contains that file and the files reachable from it through imports, resources and template sources that the build target keeps (section 40.5). A file outside that set plays no part in the check.
+The project of an entry file contains that file and the files reachable from it through imports, `@embed` and template sources that the build target keeps (section 40.5). A file outside that set plays no part in the check.
 
 A cycle of kept imports is `RCL2008` at the path of every import in the cycle. So a module never invokes itself, also not through other modules. Check syntax across the project before checking names and types. If any file has a syntax error, report no diagnostics of the check.
 
@@ -3084,7 +3086,7 @@ unpack "tools-$release.tar.gz", folder: "/opt/tools"
 
 `operation`, a name and a block declare an operation in the file that uses it. The declaration means a module whose file is the block. An invocation of it is a module invocation: sections 13.3 to 13.8, 13.12, 13.14 and 13.15 hold for its arguments, its scope, its policies, its result and its properties, and a run reports it as the invocation of a module, with the file of the declaration as the file of the module ([events.md](events.md), section 3). If the block moves to a file of its own, and an import with the name of the operation takes its place, no invocation changes.
 
-The block holds what the scenario of a file holds: parameters, secrets, sessions, `defaults` and handlers, then `values` blocks and steps, then `output` or `outputs`. It has at least one step or an output. Types, templates, tests, `resources`, imports and other operations stand at the top of the file, where the block can use them. In the block they are the error `RCL1101`, at their first word.
+The block holds what the scenario of a file holds: parameters, secrets, sessions, `defaults` and handlers, then `values` blocks and steps, then `output` or `outputs`. It has at least one step or an output. Types, templates, tests, imports and other operations stand at the top of the file, where the block can use them. In the block they are the error `RCL1101`, at their first word.
 
 An operation is closed, as a template is (section 22.7). Everything that it depends on is an argument or a declaration that a file can export:
 
@@ -3092,7 +3094,6 @@ An operation is closed, as a template is (section 22.7). Everything that it depe
 |---|---|
 | A parameter, a secret, a session, a value or a result of the operation | Visible |
 | `args`, `params`; the types `Args` and `Params` | Those of the operation. `Output` is the error `RCL2009`, as in every file (section 6.5) |
-| `resources` | The resources of the file |
 | The alias of an import, an operation of the file, a type, a template, a function | As everywhere in the file |
 | A parameter, a secret, a session, a value or a result of the file | The error `RCL2009`, at the name |
 | A handler of the file, after `notify` | The error `RCL2001`, at the name, as in every module (section 27.1) |
@@ -3152,7 +3153,7 @@ The guard `when` is evaluated first, before the title, the policies and the argu
 
 The guard is checked like every expression, also when a run never evaluates it. [execution.md](execution.md), section 2, gives the steps of one execution.
 
-A guard decides during the run. A directive `@build` decides before the check, by the build target, and a step that it removes has no result and no event (section 40.5). A directive `@tags` decides when a run starts, by the options `--tags` and `--skip-tags`: a step that the selection leaves out evaluates no guard, and has no result and no event either (section 40.8).
+A guard decides during the run. An annotation `@build` decides before the check, by the build target, and a step that it removes has no result and no event (section 40.5). An annotation `@tags` decides when a run starts, by the options `--tags` and `--skip-tags`: a step that the selection leaves out evaluates no guard, and has no result and no event either (section 40.8).
 
 ## 14.2. Repeated operations
 
@@ -3934,7 +3935,7 @@ Section 18.7 checks the names of both lists.
 
 ## 18.5. Forwarding a record
 
-`forward` takes fields from another record: in a typed record for the fields of its type (section 4.4), in the invocation of a module for the parameters of the module, and in the invocation of an operation for its arguments. The directive has the same words in each of its places:
+`forward` takes fields from another record: in a typed record for the fields of its type (section 4.4), in the invocation of a module for the parameters of the module, and in the invocation of an operation for its arguments. The `forward` entry has the same words in each of its places:
 
 | Place | Example |
 |---|---|
@@ -3945,7 +3946,7 @@ Section 18.7 checks the names of both lists.
 
 - It stands nowhere else: not between braces without a type, in a block of fields without a type, in `defaults`, in `values`, in a list or in a call. There it is the error `RCL1101`, at the source.
 - The source is a name or a sequence of names separated by dots. Its first name is no word of `VarWord` (section 33.12). With such a word as a source, `deploy forward when only [a]` would have two readings: the argument `forward` with the guard `only[a]`, or the source `when`.
-- The directive is the word `forward` and a name after it. In every other use `forward` is an ordinary name: `deploy forward` has the primary argument `forward`, `deploy forward: x` and `{forward: 1}` name an argument and a field, `{forward}` is a shorthand field, and `deploy forward {a: 1}` has a typed record of a type `forward` (appendix A.22).
+- The entry is the word `forward` and a name after it. In every other use `forward` is an ordinary name: `deploy forward` has the primary argument `forward`, `deploy forward: x` and `{forward: 1}` name an argument and a field, `{forward}` is a shorthand field, and `deploy forward {a: 1}` has a typed record of a type `forward` (appendix A.22).
 - In a typed record the receiver is the type of the block or the type before the braces. A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
 
 ```rcl
@@ -4001,7 +4002,7 @@ exec forward test, title: "Run the tests"
 ```
 
 - An argument that only a module of `std/` can bind is no argument of the receiver elsewhere: `code` of `fail` ([operations.md](operations.md), section 5).
-- An argument whose value has to be constant gets none from a `forward`: `script` of `sh` (section 12.11), and `code` of `fail` in a module of `std/`. If the directive selects a field for it and no other binding gives it, that is the error `RCL2208`, at the source.
+- An argument whose value has to be constant gets none from a `forward`: `script` of `sh` (section 12.11), and `code` of `fail` in a module of `std/`. If the entry selects a field for it and no other binding gives it, that is the error `RCL2208`, at the source.
 
 The source must be a present record of a known type. Another type, including `any`, is the error `RCL2205` at the source. A record that can be missing or null gives `RCL2303` or `RCL2304` there (section 4.10).
 
@@ -4039,7 +4040,7 @@ param event: string
 
 ## 18.7. Binding precedence
 
-The order of the directive and the explicit fields or arguments has no effect on selection. A second `forward` in one typed record or in one invocation is the error `RCL1201`, at the second directive.
+The order of the entry and the explicit fields or arguments has no effect on selection. A second `forward` in one typed record or in one invocation is the error `RCL1201`, at the second entry.
 
 The source of a `forward` has one of these types.
 
@@ -4390,22 +4391,21 @@ The whole file is the text of the template, with the insertions of an `f|` liter
 
 ## 22.7. Restrictions
 
-A template can use functions, static resources, collections and other templates. It cannot run an operation, invoke a scenario, open a session, obtain a secret, or evaluate source that it builds.
+A template can use functions, files of the project (chapter 23), collections and other templates. It cannot run an operation, invoke a scenario, open a session, obtain a secret, or evaluate source that it builds.
 
 A template that depends on itself, through other templates too, is the error `RCL2008`, at the name of the first template in the source that is part of the cycle.
 
-A template is closed: its result depends on its arguments and on static resources only. This is why a template of an imported file can be rendered without an invocation of that file, and why a test needs nothing but an input.
+A template is closed: its result depends on its arguments and on files of the project only. This is why a template of an imported file can be rendered without an invocation of that file, and why a test needs nothing but an input.
 
 | Name inside a template | Meaning |
 |---|---|
 | A parameter, a value or a section of the template | Visible |
-| `resources` | The resources of the file that declares the template |
 | A parameter, a value, a result, a secret or a session of the scenario; `args`, `params`, `result`, `run` | The error `RCL2009`, at the name |
 | A type, a function, a template; the alias of an import before one of them | As everywhere in the file |
 
 So a template can give a parameter the name that a parameter of the scenario has.
 
-Template parameters follow the inference rules of section 6.1, and they take no marker (section 6.7). A call to `render` checks its arguments against the resulting signature. The default of a parameter of a template sees the other parameters of the template and `resources`. A value or a section of the template in a default is the error `RCL2009`, as in a scenario (section 6.3). Defaults that read each other in a cycle are the error `RCL2008`.
+Template parameters follow the inference rules of section 6.1, and they take no marker (section 6.7). A call to `render` checks its arguments against the resulting signature. The default of a parameter of a template sees the other parameters of the template. A value or a section of the template in a default is the error `RCL2009`, as in a scenario (section 6.3). Defaults that read each other in a cycle are the error `RCL2008`.
 
 The values and the sections of a template can use each other in any order, but not in a cycle (`RCL2008`).
 
@@ -4440,7 +4440,7 @@ A test compares the result of a template with an expected text or expected data.
 
 - `input` is a block of fields or braces, without a type before them, and gives the parameters of the template by name. Another value is the error `RCL2301`, at the value. The parameters are the expected record: the type of a parameter is the expected type of its value, and `input: {}` is the record without given fields. A name that is no parameter of the template is the error `RCL2202`, at the name. A parameter with a default can be left out, and so can `input` if every parameter has a default. A required parameter that is not given is the error `RCL2203`, at the name of the template, also for `input: {}`.
 - `expect` has the type of the result as its expected type.
-- Both can use `resources`, and like a template they do not see the names of the scenario.
+- Both can use `@embed` (chapter 23), and like a template they do not see the names of the scenario.
 - The result and the expected value are compared as `==` compares them. A test whose template or expected value cannot be evaluated has failed.
 - Two tests of one file cannot have the same name (`RCL2006`, at the second name).
 
@@ -4448,29 +4448,28 @@ The check of a scenario checks its tests, but does not run them. A run of the sc
 
 ---
 
-# 23. Static resources
+# 23. Files of the project
 
 ```rcl
-resources:
-    startupScript: text "./scripts/start.sh"
-    application: bytes "./dist/application"
-    certificate: bytes "./certificates/server.crt"
-
 file "/usr/local/bin/start":
-    content: resources.startupScript
+    content: @embed("./scripts/start.sh")
     mode: 0o755
+
+file "/opt/app/logo.png":
+    content: @embed.bytes("./images/logo.png")
 ```
 
-`resources` is a record with a field for every declared file: a `string` for `text`, `bytes` for `bytes`. A scenario sees its own resources only. Parameters, templates and steps can use them.
+`@embed` is a value annotation (chapter 40). It gives the content of a file of the project: `@embed` as a `string`, and `@embed.bytes` as `bytes`. It can stand wherever an expression can, such as in the default of a parameter, in a template and in the argument of a function: `sha256(@embed("./app.conf"))`.
 
-- The block stands at the top of the file, with the declarations. A name is declared once (`RCL2006`, at the second).
-- The path is a string literal without insertions (section 33.15). It follows the rules of section 13.2. A file that cannot be read is the error `RCL2101`, at the path.
-- A tool reads the files when it checks the scenario, not during the run.
-- A text resource is UTF-8. The text is the content of the file with nothing changed: it keeps its line breaks as they are, and a byte order mark if the file has one. A file that is not valid UTF-8 is the error `RCL1001`, at the path.
-- A binary resource keeps its bytes as they are.
-- A resource is not a constant expression, so nothing that depends on its content is evaluated by the check (section 8.10).
+- The path is a string literal without insertions (section 33.15). It follows the rules of section 13.2, and is relative to the directory of the file that holds the annotation. A file that cannot be read is the error `RCL2101`, at the path.
+- A tool reads the file when it checks the scenario, not during the run. `fs.read` reads a file of a machine during the run.
+- The file of `@embed` is UTF-8. The text is the content of the file with nothing changed: it keeps its line breaks as they are, and a byte order mark if the file has one. A file that is not valid UTF-8 is the error `RCL1001`, at the path.
+- `@embed.bytes` keeps the bytes of the file as they are.
+- The annotation stands for the value, and not for a piece of source. Nothing in the file is an insertion, a quote or an escape.
+- The value is not a constant expression, so nothing that depends on it is evaluated by the check (section 8.10).
+- Two annotations with the same name and the same file give the same value. A tool reads the file once, also for `@embed` and `@embed.bytes` together.
 
-A program that a tool builds from a scenario can contain its resources. A tool never puts the value of a secret into a program as a resource.
+A program that a tool builds from a scenario contains these files. A tool never puts the value of a secret into a program in this way.
 
 ---
 
@@ -4883,7 +4882,7 @@ A profile says what a system provides ([profiles/README.md](profiles/README.md))
 - A step is checked with the profile of its target (section 25.10). An operation that the profile lacks is the error `RCL2104`, at the name of the operation (section 12.12): `mac.package "nginx"` above would be this error, at `package`. `on` of a group and a session before the head of an invocation set the target, and with it the profile.
 - A module is checked once for each set of profiles that its invocations give to its target and to its required sessions. An operation that one of these profiles lacks is the error `RCL2104` in the file of the module, at the name of the operation. One module file can therefore be valid for a Linux machine and an error for a Mac. It is an error only if an invocation gives it a profile that lacks one of its operations.
 - The target of an entry file has the profile of the program, unless a tool gives it another profile ([tool.md](tool.md), section "The build target"). A required session of an entry file, which nothing binds, has the profile of that target.
-- `@build` and `@unit.build` do not look at a session (section 40.3). They select the source of the program, which runs on one machine. No directive selects source by the profile of a session: a step for one system stands in a module of its own, or on a session of its own.
+- `@build` and `@unit.build` do not look at a session (section 40.3). They select the source of the program, which runs on one machine. No annotation selects source by the profile of a session: a step for one system stands in a module of its own, or on a session of its own.
 - The run verifies the profile of an `ssh` session when it opens the session. A machine of another system fails the operation that needed the session with `RCL5307`, before any operation runs there ([sessions.md](sessions.md), section 4.2).
 
 A session type of a later part or of a package names its profile in its contract, as these three do ([contracts/README.md](contracts/README.md)).
@@ -5111,7 +5110,7 @@ A name is looked up in the name space that its place selects.
 
 | Name space | Holds | Used |
 |---|---|---|
-| Values | Parameters, secrets, sessions, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, the declared operations (section 13.17), the predeclared `args`, `params`, `resources`, `result`, `run` and `target`, and the session types of the prelude `local`, `sudo` and `ssh` | In expressions. An alias and a declared operation stand as the head of an invocation and as the first part of a qualified name (sections 13.10, 13.13 and 13.17). A session stands where section 25.10 says |
+| Values | Parameters, secrets, sessions, values, results, the names of `each`, the variables of `collect` and of a section, the parameters, values and sections of a template, the aliases of imports, the declared operations (section 13.17), the predeclared `args`, `params`, `result`, `run` and `target`, and the session types of the prelude `local`, `sudo` and `ssh` | In expressions. An alias and a declared operation stand as the head of an invocation and as the first part of a qualified name (sections 13.10, 13.13 and 13.17). A session stands where section 25.10 says |
 | Types | Declared record types, type parameters, the built-in types `string`, `bytes`, `int`, `float`, `bool`, `duration`, `datetime`, `any`, `list`, `map`, `partial`, `secret`, `session` and `stream`, and the record types `Host`, `Inventory`, `HostFacts` and `OsRelease` of the prelude | Where the grammar has `Type`, except as the type of a session |
 | Session types | The session types `local`, `sudo` and `ssh` of the prelude, and the interface `host` | As the type of a session: after the colon of a `session` declaration and of an entry of `sessions` (sections 25.1 and 25.2), and as the type argument of `session` |
 | Functions | The standard functions | Before the parenthesis of a call, and as a stage of a pipeline |
@@ -5255,9 +5254,9 @@ The scanner:
 10. Makes a `BLOCK` of a marker `|`, `f|`, `>` or `f>`, with an optional `+` or `-`, that follows a colon, an `=` or a `DASH`, stands outside parentheses, square brackets and braces, and ends its line, before an optional comment (section 10.5). The token takes the lines of the text by the rules of section 10.7, and reads the insertions of a marker with `f` by rule 7. A `|` in another place is a token that the grammar does not accept: `RCL1101`.
 11. Joins a line that starts with `|>` to the line before it, if it is indented further than the property or the statement that it continues (section 9.1). A `BLOCK` is never continued. Empty lines and comment lines between the stages of a pipeline make no `NL`. A line that starts with `|>` in another place is the error `RCL1101`, at the `|>`.
 12. Makes a `DASH` of a `-` that stands first on a line of a list block and that a space or the end of the line follows (section 11.1). A block of fields that starts on the line of a `DASH` is read as if it started on the next line, indented further than the `DASH` (section 11.3).
-13. Rejects a character that starts no token: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character. So is `$` outside a string, a block literal and a comment. `@` starts a token only when a letter, `_` or `[` follows it directly: the name of a directive (chapter 40) or the bracket of a prefix property (section 39.12). Another `@`, such as `@` before a space, starts no token.
+13. Rejects a character that starts no token: `RCL1007`, at the character. A tab outside the indentation, a string and a comment is such a character. So is `$` outside a string, a block literal and a comment. `@` starts a token only when a letter, `_` or `[` follows it directly: the name of an annotation (chapter 40) or the bracket of a prefix property (section 39.12). Another `@`, such as `@` before a space, starts no token.
 14. Requires at least one source space before every inline property and every inline `forward` of an invocation whose preceding separator is not a comma, including the first one. This is checked after a unique grammar reading because token kinds alone admit glued properties. Report `RCL1101` at the property key, or at the word `forward`. A line break in a continued expression also separates the tokens.
-15. Requires the parts of a `Symbol` in the arguments of a directive to touch: no space and no line break stands before or after a hyphen (section 40.1). This is checked after a unique grammar reading, as rule 14 is. Report `RCL1101` at the first token after such a space: `foo - bar` at the hyphen, `foo- bar` at `bar`.
+15. Requires the parts of a `Symbol` in the arguments of an annotation to touch: no space and no line break stands before or after a hyphen (section 40.1). This is checked after a unique grammar reading, as rule 14 is. Report `RCL1101` at the first token after such a space: `foo - bar` at the hyphen, `foo- bar` at `bar`.
 
 The scanner emits `IN` for a deeper indentation between logical lines and the matching `OUT` on dedent. The grammar decides whether the `IN` is legal at that point. Rule 12 creates the field-block reading of a list element without requiring the first field to start on a later physical line. Rules 5, 10 and 11 keep bracket continuations, block-literal text and continued pipelines out of this indentation comparison.
 
@@ -5275,10 +5274,11 @@ The syntax stage checks these constraints after the grammar.
 | Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
 | Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | `defaults` | The value of the entry `policy` and of the entry `args` is a block of fields or braces without a type, as in an invocation; a dotted key, such as `policy.timeout`, gives one field of it (section 39.5) | `RCL1202`, at the value |
-| Directive, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
-| `StaticString`: the path of an import, of a resource or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
-| Directive `@nolint` | No two entries of one owner have the same rule and the same selector (section 40.6) | `RCL1201`, at the second symbol |
-| Directive `@tags`, `@unit.tags` | At most one `@tags` before an owner and one `@unit.tags` in a file, and no symbol twice in one list (section 40.8) | `RCL1201`, at the `@` of the second directive, and at the second symbol |
+| Annotation, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
+| `StaticString`: the path of an import, of `@embed` or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
+| Annotation | It stands in a place, and before an owner, that its definition names, and has the arguments, the selector and the payload of its definition (section 40.2) | `RCL1206`: at the first word of its name for an unknown name, for a wrong place or owner, and if something is missing; at the first token of an argument, a selector or a payload that the definition does not have |
+| Annotation `@nolint` | No two entries of one owner have the same rule and the same selector (section 40.6) | `RCL1201`, at the second symbol |
+| Annotation `@tags`, `@unit.tags` | At most one `@tags` before an owner and one `@unit.tags` in a file, and no symbol twice in one list (section 40.8) | `RCL1201`, at the `@` of the second annotation, and at the second symbol |
 | Reason of `@nolint` | The string is not blank (section 40.6) | `RCL1202`, at the string |
 | Declared name | Not a word of `VarWord`, nor a reserved word of section 3.3 | `RCL1205`, at the name |
 | Declared operation | At least one step or an output (section 13.17) | `RCL1202`, at the name of the operation |
@@ -5516,7 +5516,7 @@ match family:
 
 - A case of a `match` step whose body is one invocation can stand on the line of its patterns. The invocation can have properties and a `forward` on its line (section 39.3), and nothing below it: a line indented further after it is the error `RCL1002`.
 - The case holds an invocation only. A `values` block, a `match` step or a group on the line of the patterns is the error `RCL1101`, at its first token. `else` keeps its block.
-- A directive or a prefix property on the line of the patterns is the error `RCL1101`, at its `@`. A case whose invocation has one is written as a block (S13).
+- An annotation or a prefix property on the line of the patterns is the error `RCL1101`, at its `@`. A case whose invocation has one is written as a block (S13).
 
 Canonical form: the case with the invocation as the only step of its block.
 
@@ -5629,18 +5629,33 @@ The name of a session type of the prelude whose settings all have defaults stand
 
 ---
 
-# 40. Directives
+# 40. Annotations
 
-A directive is a static statement about its owner or about its file. Its content is fixed in the source: it holds no expression of the scenario, it reads no name, and no expression reads it. It is not a property of its owner: it has no contract and no default, `defaults` and `forward` do not give it, and it is never evaluated.
+An annotation is `@` and a name, with arguments that are fixed in the source. It holds no expression of the scenario and reads no name of it. A run never evaluates it, and it has no contract and no default: `defaults` and `forward` do not give it.
 
-There are two kinds of directives:
+The language defines every annotation, and a scenario declares none. These terms hold in the whole specification:
 
-| Kind | Directives | Acts | Reaches |
-|---|---|---|---|
-| A directive of the source | `@build`, `@unit.build`, `@nolint` | Before the check, and in the linter | Nothing after the check: neither the plan nor the program, neither the events nor a result nor the help of a program |
-| A directive of the run | `@tags`, `@unit.tags` | When a run starts | The plan and the program: the tags decide which steps a run performs (section 40.8). No result holds a tag |
+| Term | Meaning | Example |
+|---|---|---|
+| Annotation | `@` and a name, in any place | All below but the last |
+| Owner annotation | An annotation on a line before a construct. It says something about this construct | `@tags(db)`, `@build(os): "linux"` |
+| Owner | The construct that an owner annotation or a prefix property stands before | A step, an import, a parameter |
+| File annotation | An annotation on a line at the start of a file. It says something about the whole file, and has no owner | `@unit.tags(db)` |
+| Value annotation | An annotation in the place of a value. It gives the value, and has no owner | `@embed("./motd.txt")` |
+| Place | Where an annotation stands: before an owner, at the start of a file, or in the place of a value | |
+| Arguments, selector, payload | What stands in the parentheses, in the square brackets after them, and after the colon | `rule`, `output` and `"why"` in `@nolint(rule)[output]: "why"` |
+| Definition | What the language says about one annotation: its place, its owners, its arguments, its selector, its payload, and what it does (section 40.2) | |
+| Prefix property | A property of an owner on a line before it. It is not an annotation (section 39.12) | `@[title]: "Install"` |
 
-A directive is not a prefix property, the other construct that starts with `@` (section 3.6). `@name(...)` is fixed in the source and has no counterpart in the block of its owner. `@[key]: value` is a property: the run evaluates its value, and the same key stands in the block (section 39.12).
+An annotation acts at one of these times:
+
+| Annotations | Acts | Reaches |
+|---|---|---|
+| `@build`, `@unit.build`, `@nolint` | Before the check, and in the linter | Nothing after the check: neither the plan nor the program, neither the events nor a result nor the help of a program |
+| `@embed`, `@embed.bytes` | During the check | The plan and the program, as the value |
+| `@tags`, `@unit.tags` | When a run starts | The plan and the program: the tags decide which steps a run performs (section 40.8). No result holds a tag |
+
+An annotation is not a prefix property, the other construct that starts with `@` (section 3.6). `@name(...)` is fixed in the source and has no counterpart in the block of its owner. `@[key]: value` is a property: the run evaluates its value, and the same key stands in the block (section 39.12).
 
 ```rcl
 @unit.build(os): ["linux", "darwin"]
@@ -5665,29 +5680,33 @@ install package
 
 ## 40.1. Form
 
-- A directive is `@`, its name, an optional list of arguments in parentheses, and, for a directive that has one, a colon and a payload, on a line of its own. The name touches the `@` (section 33.14, rule 13). `@build`, `@unit.build` and `@nolint` have a payload. `@tags` and `@unit.tags` have none, and end after their arguments.
-- The arguments are static symbols, separated by commas, with an optional comma after the last. A symbol is an identifier, or identifiers joined by single hyphens with no space: `os`, `exec-prefer-native` (section 33.14, rule 15). An argument is never a string or an expression.
-- After its arguments, `@nolint` can have a selector: the path of a property in square brackets, `[env.PATH]` (section 40.6).
-- The directive decides its arguments, its payload and its owners (section 40.2), and the grammar lists them. An unknown name, an argument list of another form, a payload of another form, a payload after a directive that has none, and a directive without the payload that it needs are the error `RCL1101`, at the first token that does not fit: `@tags(patch): "x"` at the colon, and `@nolint(unused)` at the end of its line. `@requires`, `@cfg`, `@when`, `@desc` and `@unit.nolint` are not directives of the language.
-- A directive whose name starts with `unit.` holds for the whole file and has no owner. It stands at the start of the file, before the first import and the first declaration. After them it is the error `RCL1101`, at `unit`. Every other directive stands before its owner (section 3.6).
-- Several directives can stand before one owner. Their order has no effect, and the formatter keeps it. The examples put `@build` first, then `@tags`, then `@nolint`.
+- An annotation is `@`, its name, and a list of arguments in parentheses. The name is an identifier, or identifiers joined by dots. It touches the `@` (section 33.14, rule 13).
+- The arguments are static, separated by commas, with an optional comma after the last. An argument is a symbol or a string literal without insertions, never an expression. A symbol is an identifier, or identifiers joined by single hyphens with no space: `os`, `exec-prefer-native` (section 33.14, rule 15).
+- An owner annotation and a file annotation stand on a line of their own. Without arguments they have no parentheses. After them can stand a selector, the path of a property in square brackets, such as `[env.PATH]` (section 40.6), and then a colon and a payload. A payload is a string literal, a list of string literals, or the condition of a build target (section 40.4).
+- A value annotation always has its parentheses, and neither a selector nor a payload. What follows belongs to the construct around it.
+- The grammar gives this form, and the definition of an annotation the rest (section 40.2). A name that the language does not define, a place, an owner, an argument, a selector and a payload that the definition does not name, and one that is missing are the error `RCL1206` (section 33.15). `@requires`, `@cfg`, `@when`, `@desc` and `@unit.nolint` are not annotations of the language.
+- The name of a file annotation starts with `unit.`. It stands at the start of the file, before the first import and the first declaration. After them it is the error `RCL1101`, at `unit`.
+- Several annotations can stand before one owner. Their order has no effect, and the formatter keeps it. The examples put `@build` first, then `@tags`, then `@nolint`.
 
-## 40.2. The directives of this part
+## 40.2. The definitions
 
-| Directive | Arguments | Payload | Owners |
+| Annotation | Arguments | Payload | Place and owners |
 |---|---|---|---|
-| `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a record type, `resources`, a template, a test, `defaults`, a handler and an operation; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
+| `@build` | None, or one identifier | An expression: the condition | An import; a declaration: a parameter, a `params` block, a secret, a record type, a template, a test, `defaults`, a handler and an operation; a parameter of a `params` block; a binding of a `values` block; an invocation; a group; a `match` step |
 | `@unit.build` | As for `@build` | As for `@build` | The whole file |
 | `@nolint` | One or more symbols: the names of lint rules; then an optional selector | A string literal: the reason | An import; a parameter, also of a `params` block; a secret; a record type; a template; a declared operation; a required session and an entry of a `sessions` block; a binding of a `values` block; an invocation; a group; the `output` and the `outputs` of a file and of a case of a `match` step; an element of a list block |
 | `@tags` | One or more symbols: the tags | None | An invocation; a group; a `match` step |
 | `@unit.tags` | As for `@tags` | None | The whole file |
+| `@embed` | One string literal: the path of a file | None | The place of a value. It gives a `string` (chapter 23) |
+| `@embed.bytes` | As for `@embed` | None | The place of a value. It gives `bytes` (chapter 23) |
 
 - `@build` keeps its owner only in a program for a build target that its condition selects, and `@unit.build` does the same for the whole file (sections 40.3 to 40.5).
 - `@nolint` keeps the named lint rules from reporting advice about its owner, and the string says why (section 40.6).
 - `@tags` gives its owner tags, and `@unit.tags` gives them to every step of the file. The options `--tags` and `--skip-tags` of a program select the steps of a run by them (section 40.8).
-- A directive before a construct that it does not take does not match the grammar: `RCL1101`, at the first token of that construct. For example, `@nolint` before a `match` step is `RCL1101` at `match`, and before a `sessions` block, whose entries take it, at `sessions`. `@build` before an `output` is `RCL1101` at the word `output`, and before a required session at `session`. Before an element of a list and before an entry of `sessions`, where only a lint directive can stand, another directive is `RCL1101` at its name: `@build` there is the error at the word `build`. `@tags` follows the same rule: before an import it is `RCL1101` at `import`, and before a binding of a `values` block, where other directives can stand, at the word `tags`.
-- The `output` and the `outputs` of an invocation and of a group are properties of their owner, and a directive before the owner names them with a selector: `@nolint(rule)[output]`. A directive inside the block of an invocation or of a group does not match the grammar.
-- A directive before an element of a list block stands on a line of its own, in the column of the dash. It does not stand after the dash, and an element follows it. A list in square brackets has no place for a directive.
+- An annotation in another place or before another owner is the error `RCL1206`, at the first word of its name. For example, `@nolint` before a `match` step and before a `sessions` block, whose entries take it, is the error at `nolint`. So is `@build` before an `output`, `@tags` before an import, `content: @tags(a)` in the place of a value, and `@embed("./x")` on a line of its own.
+- A missing part is `RCL1206` at the same place: `@nolint(unused)` without a reason, `@build(os)` without a value, `@embed()` without a path. A part too much is the error at its first token: `@tags(patch): "x"` at `"x"`, `@build("os"): "linux"` at `"os"`, `@build(os, arch): "linux"` at `arch`, and `@embed("./a", "./b")` at `"./b"`.
+- The `output` and the `outputs` of an invocation and of a group are properties of their owner, and an annotation before the owner names them with a selector: `@nolint(rule)[output]`. An annotation on a line of its own inside the block of an invocation or of a group does not match the grammar.
+- An annotation before an element of a list block stands on a line of its own, in the column of the dash. It does not stand after the dash, and an element follows it. A list in square brackets has no place for an annotation.
 
 ## 40.3. The build target
 
@@ -5720,11 +5739,11 @@ exec ["uname", "-m"]:
     readOnly: true
 ```
 
-The grammar gives a condition its form ([grammar.ebnf](grammar.ebnf), `BuildCondition`):
+A condition has one of two forms ([grammar.ebnf](grammar.ebnf), `AnnotationPayload`). The argument of `@build` is its selector:
 
 - With a selector, the payload is a string literal or a nonempty list of string literals. `@build(os): "linux"` means `@build: build.os == "linux"`. A list is a choice: `@build(os): ["linux", "darwin"]` means `@build: build.os in ["linux", "darwin"]`.
 - Without a selector, the payload is an expression of a small static form. It holds `build.os` and `build.arch`, string literals, `true` and `false`, the operators `==`, `!=`, `in`, `not in`, `not`, `and` and `or`, and parentheses. The right operand of `in` and `not in` is a list of string literals. The operators have their meaning and their precedence of chapter 8.
-- Another construct does not match the grammar: `RCL1101`, at its first token. So a name of the scenario, a call, an index, another operator, an expression after a selector and an empty list are errors: `@build: package == "demo"` is `RCL1101` at `package`, `@build(os): []` is `RCL1101` at `]`. A selector in quotes and two selectors are errors too: `@build("os"): "linux"` is `RCL1101` at `"os"`, and `@build(os, arch): ["linux", "arm64"]` is `RCL1101` at `arch`. A comma can follow the selector, as it can follow the last argument of every directive (section 40.1): `@build(os,): "linux"` is valid, and so is a selector on a line of its own with a comma after it.
+- Another construct does not match the grammar: `RCL1101`, at its first token. So a name of the scenario, a call, an index, another operator and an empty list are errors: `@build: package == "demo"` is `RCL1101` at `package`, `@build(os): []` is `RCL1101` at `]`. A selector in quotes and two selectors are the error `RCL1206`, at `"os"` in `@build("os"): "linux"` and at `arch` in `@build(os, arch): ["linux", "arm64"]`. So is an expression after a selector, and a list without one, at the first token of the payload. A comma can follow the selector, as it can follow the last argument of every annotation (section 40.1): `@build(os,): "linux"` is valid, and so is a selector on a line of its own with a comma after it.
 - A string literal of a condition has no insertion: `@build(os): "$targetOS"` is the error `RCL1204`, at the opening quote (section 33.15). In a raw string literal `$` is a character.
 
 The check takes a condition as an expression of chapter 8 in a static context of its own. Its only name is `build`, a record with the fields `os` and `arch` of the type `string`. In a condition `build` is always the target: `exec "make" as build` is a valid step, and its result is not visible in a condition.
@@ -5734,7 +5753,7 @@ The check takes a condition as an expression of chapter 8 in a static context of
 - A string literal that a condition compares with `build.os` or `build.arch`, by `==` or `!=` or as an element of the list of `in` or `not in`, is a value of that field (section 40.3). Another value is the error `RCL2308`, at the literal. Case matters: `"Linux"` is not a value of `os`.
 - The check checks every condition of a file that it reads, also the conditions of an owner that a condition before it removes. So the errors of a condition do not depend on the target.
 
-The conditions of an owner all hold or the owner is removed: the directives `@build` before it, the directives `@unit.build` of its file, and the conditions of the groups around it.
+The conditions of an owner all hold or the owner is removed: the annotations `@build` before it, the annotations `@unit.build` of its file, and the conditions of the groups around it.
 
 ## 40.5. Selection
 
@@ -5742,7 +5761,7 @@ Selection happens between the syntax and the check of a file:
 
 1. The syntax of the file is checked, in all its branches. A syntax error in a branch that the target does not select is still an error.
 2. The conditions of the file are checked by section 40.4 and evaluated for the target.
-3. A file whose `@unit.build` conditions do not all hold is excluded. In a file that is kept, an owner whose conditions do not all hold is removed, with all that it holds: its documentation, its directives, its prefix properties, its properties, its body and its name after `as`.
+3. A file whose `@unit.build` conditions do not all hold is excluded. In a file that is kept, an owner whose conditions do not all hold is removed, with all that it holds: its documentation, its annotations, its prefix properties, its properties, its body and its name after `as`.
 4. The kept imports are loaded, each file by the same steps. Then the check declares and resolves names, checks types and contracts, and the program is built, on the source that remains.
 
 A removed owner is absent. It declares no name, and it is no step and no binding: it has no result, no event and no entry in the plan. A step whose guard is false is different: it exists, and it has a skipped result and an event `finished` (section 14.1). No condition reaches the plan or the program.
@@ -5751,7 +5770,7 @@ A removed owner is absent. It declares no name, and it is no step and no binding
 |---|---|
 | An import | The file is not loaded, and it need not exist. The alias is not declared |
 | A parameter, also of a `params` block | The parameter is not declared. The program has no option for it, and `args` and `params` have no field for it |
-| A `params` block, a record type, `resources`, a template, a test, `defaults`, a handler, an operation | The declaration is not made: its names are not declared, its test does not run, its defaults do not apply |
+| A `params` block, a record type, a template, a test, `defaults`, a handler, an operation | The declaration is not made: its names are not declared, its test does not run, its defaults do not apply |
 | A binding of a `values` block | The name is not declared |
 | An invocation, a group, a `match` step | The step is not part of the program |
 
@@ -5766,13 +5785,13 @@ So:
 
 | Situation | Code | Position |
 |---|---|---|
-| The entry file is excluded | `RCL2108` | The `@` of the first directive `@unit.build` of the file whose condition is false |
+| The entry file is excluded | `RCL2108` | The `@` of the first annotation `@unit.build` of the file whose condition is false |
 | A kept import names a file that is excluded | `RCL2108` | The path of the import |
 | A block that needs an entry has none left: a `params` or `values` block, the `steps` of a group, a hook, the body of a handler, a case of a `match` step; or a declared operation has no step and no output left | `RCL1202` | The first token of the line that opens the block |
 
 A file can be empty after selection, as a file without steps can: it does nothing, or it is a library of declarations.
 
-## 40.6. Lint directives
+## 40.6. Lint annotations
 
 ```rcl
 @build(os): "linux"
@@ -5793,32 +5812,32 @@ output:
     - Server: items
 ```
 
-The directive inside `values` silences the advice in its element only: the second element is still reported. The directive before `output` silences every advice of its rule in the output.
+The annotation inside `values` silences the advice in its element only: the second element is still reported. The annotation before `output` silences every advice of its rule in the output.
 
 A linter reports advice, the codes `RCL7xxx` of [diagnostics.yaml](diagnostics.yaml). Each piece of advice comes from one lint rule and is about one owner: about the owner as a whole, or about one of its properties. `@nolint` keeps the advice of the rules that it names from being reported, and its reason says why. The rule names of the examples in this section stand for registered rules. Section 40.7 lists the rules of this part.
 
-A lint rule has a name and a code, and diagnostics.yaml registers both: an advice code has the key `rule` with the name of its rule. A name is a symbol whose identifiers hold only lowercase letters and digits, such as `exec-prefer-native`, and it is unique. `all` is no name, and neither is a code: `@nolint(RCL7016)` names no rule. A rule needs either the syntax or the check, and a rule that needs the check runs only when the check passes. A tool can give a rule a level: `off`, `advice` or `error`. The default is `advice`, or the key `level` of the code in diagnostics.yaml: a rule about something that is right in many scenarios is `off` until a project asks for it. A level changes how advice is reported, and not what a directive matches.
+A lint rule has a name and a code, and diagnostics.yaml registers both: an advice code has the key `rule` with the name of its rule. A name is a symbol whose identifiers hold only lowercase letters and digits, such as `exec-prefer-native`, and it is unique. `all` is no name, and neither is a code: `@nolint(RCL7016)` names no rule. A rule needs either the syntax or the check, and a rule that needs the check runs only when the check passes. A tool can give a rule a level: `off`, `advice` or `error`. The default is `advice`, or the key `level` of the code in diagnostics.yaml: a rule about something that is right in many scenarios is `off` until a project asks for it. A level changes how advice is reported, and not what an annotation matches.
 
-Each symbol of a directive is an entry of its owner, with the selector of the directive if it has one. `@nolint(a, b)[env.PATH]: "Reason"` gives two entries, `a` and `b`, both for `env.PATH`. Several directives can stand before one owner, each with its own reason.
+Each symbol of an annotation is an entry of its owner, with the selector of the annotation if it has one. `@nolint(a, b)[env.PATH]: "Reason"` gives two entries, `a` and `b`, both for `env.PATH`. Several annotations can stand before one owner, each with its own reason.
 
-The check validates every directive of a kept owner before any rule runs:
+The check validates every annotation of a kept owner before any rule runs:
 
 | Problem | Code | Position |
 |---|---|---|
 | A symbol names no registered rule, or names `unused-nolint` | `RCL2010` | The symbol |
 | The selector names a property that the owner does not have | `RCL2010` | The first part of the path that the owner does not have |
-| Two entries of one owner have the same rule and the same selector, also in two directives | `RCL1201` | The second symbol |
+| Two entries of one owner have the same rule and the same selector, also in two annotations | `RCL1201` | The second symbol |
 | The reason is empty, or holds only spaces, tabs and line breaks | `RCL1202` | The string |
 | The reason has an insertion | `RCL1204` | The opening quote |
 
-The last three are errors of the syntax (section 33.15). `@nolint()`, `*`, a pattern, a name in quotes, a reason that is not a string literal and a symbol with spaces around a hyphen do not match the grammar (`RCL1101`). A directive with an error suppresses nothing, also for its symbols that name a rule. The errors of directives are errors: `check` reports them, and no level of a rule hides them or turns them into advice.
+The last three are errors of the syntax (section 33.15). `@nolint()`, `*`, a pattern, a symbol with spaces around a hyphen and a call as the reason do not match the grammar (`RCL1101`). A name in quotes, and a reason that is a list or a condition, match it and do not fit the definition (`RCL1206`, section 40.2). An annotation with an error suppresses nothing, also for its symbols that name a rule. The errors of annotations are errors: `check` reports them, and no level of a rule hides them or turns them into advice.
 
 An entry matches advice of its rule about its owner:
 
 - An entry without a selector matches the advice about its owner as a whole and about each of its properties.
 - An entry with a selector matches only the advice about that one property. `[env.PATH]` matches neither advice about `env.HOME`, nor about the owner as a whole.
 - If an entry with a selector and an entry without one both match a piece of advice, the entry with the selector matches it.
-- An entry never matches advice about another owner: a sibling, a step of a group, a step of a hook, the body of a handler, the block of a declared operation, a step of a module that an invocation enters, or a declaration of a file that an import loads. Each takes directives of its own.
+- An entry never matches advice about another owner: a sibling, a step of a group, a step of a hook, the body of a handler, the block of a declared operation, a step of a module that an invocation enters, or a declaration of a file that an import loads. Each takes annotations of its own.
 - An import, a parameter, a secret, a record type, a template, a declared operation, a session, a binding, an output and an element have no properties. Advice about them is about them as a whole, and a selector on them is the error `RCL2010`, at its first part. The fields of a record type and the settings of a session are no properties either.
 - An entry before an element of a list block matches the advice at a position inside that element, of every rule that it names, and no advice inside another element. The owner of the advice does not change: the advice is still about the binding, the property or the output that holds the list, and an entry there matches it too. If an entry of an element and an entry of that owner both match a piece of advice, the entry of the element matches it, and of two nested elements the inner one. The other entry then matches nothing there.
 
@@ -5829,11 +5848,11 @@ The path of a property is its key in the canonical text (chapter 39), with the p
 - `@[policy.timeout]: 30s`, `policy.timeout: 30s` on the line or in the block, and `timeout: 30s` in a block `policy:` or between its braces all have the path `policy.timeout`.
 - A short form gives its property the path of its expanded form. The primary argument has the name of the parameter that it binds: `cmd` for `exec`. The guard in the header is `when` (section 14.1), `exec.read` gives `readOnly` (S12), the title in the head of a group is `title` (S1), and `@[args.title]` is `args.title` (section 12.9).
 - A selector names a property that the source of the owner gives, also through a short form.
-- A path is static. It is written in the directive and never computed, and the nearest line plays no part. Moving the properties of an owner does not change which advice an entry matches.
+- A path is static. It is written in the annotation and never computed, and the nearest line plays no part. Moving the properties of an owner does not change which advice an entry matches.
 
-After the rules have run, an entry that matched no advice is reported as the advice `RCL7016` of the rule `unused-nolint`, at its symbol. It is reported only if its rule ran on its owner: the level of the rule is not `off`, the rule does not need a check that failed, and the owner is kept for the build target. The directives of a removed owner are removed with it (section 40.5). An entry of a directive with an error is not reported again.
+After the rules have run, an entry that matched no advice is reported as the advice `RCL7016` of the rule `unused-nolint`, at its symbol. It is reported only if its rule ran on its owner: the level of the rule is not `off`, the rule does not need a check that failed, and the owner is kept for the build target. The annotations of a removed owner are removed with it (section 40.5). An entry of an annotation with an error is not reported again.
 
-A comment never suppresses advice. `#@no-lint rule`, `#@no-lint-next-line rule`, a pair of comments around a block and `# lint: allow RCL7016` are ordinary comments (section 3.4), and a comment that starts with `##` stays documentation. No directive suppresses advice for a line, a range of lines or a file: a directive belongs to an owner, and the smallest owner is an element of a list block.
+A comment never suppresses advice. `#@no-lint rule`, `#@no-lint-next-line rule`, a pair of comments around a block and `# lint: allow RCL7016` are ordinary comments (section 3.4), and a comment that starts with `##` stays documentation. No annotation suppresses advice for a line, a range of lines or a file: an annotation belongs to an owner, and the smallest owner is an element of a list block.
 
 The reason is for the readers of the source. It is in neither the help of a program, the progress, the events nor the plan.
 
@@ -5888,7 +5907,7 @@ The rule is a heuristic. Its advice does not make a command read-only or prove t
 
 `RCL7018` is about a reader, not about the grammar. Every source that it reports has one reading, which section 4.4 gives: a name alone reads a value, and an identifier before a colon is a key. The check accepts these sources with every set of declared types, because a declaration must not make a valid source invalid. The rule only points at a name that also names a type, where a person can expect a typed record. A type in scope is here a record type that the file declares: the types of the prelude, such as `Host`, and the other names of section 28.8, such as `host`, do not count, because a key with such a name is ordinary in data. The name of an imported type starts with an alias, as in `lib.Server`, so a name alone is never one. The advice stands at the name. For a reference it says that the name reads a value, and that a typed record is written with braces, `Server {}`. For a key it says that the name is a field here, and that quotes around the key make this explicit: `- "Server": "foo"` gets no advice, and the formatter keeps the quotes ([format.md](format.md), section 1). `@nolint(misleading-type-reference)` before the binding, before the invocation with the path of the property, before the output or before one element of a list silences it (section 40.6).
 
-`RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the operation, the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the record type, the operation, the session, the parameter, the secret, the binding, the step or the group silences it. The advice about a type parameter is about its record type, so a directive before the type silences it too. A project that hides such names on purpose in many files can give the rule the level `off` ([project.md](project.md), section 2.4).
+`RCL7019` is about a reader as well. A declaration that hides a name of the prelude is valid, and it stays valid when a later version of the prelude adds its name (section 28.8). The rule points at the declaration, so that the author knows about the other meaning: a reader of `param host: Host` can take it for the host of an inventory, and a reader of `user "deploy"` for the operation `user`. The advice stands at the declared name: the name of the record type or the type parameter, the alias or the path of an import without `as`, and the name of the operation, the session, the parameter, the secret, the value, the result or the name of `each`. A variable of `collect`, of a list comprehension and of a section gets no advice: no session is named in its scope. The advice names what the declaration hides, and says how that is written: `p.Host` and `p.fs.read` after `import "std/prelude" as p`, and a declared session for `sudo`. `@nolint(hides-prelude-name)` before the import, the record type, the operation, the session, the parameter, the secret, the binding, the step or the group silences it. The advice about a type parameter is about its record type, so an annotation before the type silences it too. A project that hides such names on purpose in many files can give the rule the level `off` ([project.md](project.md), section 2.4).
 
 `RCL7020` is about a value that changes the document around it. A template has a text, and nothing in the language knows that the text is JSON or YAML. A string with `"`, `: ` or `#` breaks such a document or gives it another meaning. There are two ways without this risk. `$(json(name))`, without quotes around it, writes the value as a string of JSON, and YAML reads the same string. Or the scenario builds the data, and `json` or `yaml` writes the whole document (sections 17.1 and 22.5).
 
@@ -5936,12 +5955,12 @@ A tag marks steps, and a run can perform the steps of some tags only. `@tags` gi
 - The tags of a program are one set, also across its modules: `--tags configure` selects the steps with that tag in every file. The tags of an owner that the build target removes are not among them (section 40.5).
 - `always` and `never` are tags with a meaning of their own (execution.md, section 11.3). `all`, `tagged` and `untagged` are reserved and have no meaning: a list that holds one of them is the error `RCL2011`, at the symbol.
 - An owner has at most one `@tags`, and a file at most one `@unit.tags`. A second one is the error `RCL1201`, at its `@`. A list names a tag once, and a second occurrence is `RCL1201` at that symbol. Both are errors of the syntax (section 33.15).
-- A handler and a hook follow the step that notified them or that owns them, and a selection does not reach into them (execution.md, section 11.4). So `@tags` before a step of a hook or of a handler, at any depth, is the error `RCL2011`, at the word `tags`. Before a handler, a declared operation, a case of a `match` step, an import, a parameter, a binding of `values`, an output and an element of a list, the directive does not match the grammar (section 40.2).
+- A handler and a hook follow the step that notified them or that owns them, and a selection does not reach into them (execution.md, section 11.4). So `@tags` before a step of a hook or of a handler, at any depth, is the error `RCL2011`, at the word `tags`. Before a handler, a declared operation, an import, a parameter, a binding of `values`, an output and an element of a list, it is the error `RCL1206`, at the word `tags` (section 40.2). Before a case of a `match` step it does not match the grammar.
 - A step that a run without options performs cannot read a step that such a run leaves out: `RCL2012`, at the name (execution.md, section 11.5).
 
 | Situation | Code | Position |
 |---|---|---|
-| A second `@tags` before one owner, or a second `@unit.tags` in a file | `RCL1201` | The `@` of the second directive |
+| A second `@tags` before one owner, or a second `@unit.tags` in a file | `RCL1201` | The `@` of the second annotation |
 | A tag twice in one list | `RCL1201` | The second symbol |
 | `all`, `tagged` or `untagged` in a list | `RCL2011` | The symbol |
 | `@tags` before a step of a hook or of a handler | `RCL2011` | The word `tags` |
@@ -6117,7 +6136,7 @@ param labels: map[string]
 message "$key = $value", each: key, value in labels, when: key != "internal"
 ```
 
-On the line of the head, a comma can separate properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property, and one that `forward` and a name follow starts the directive (A.22). A property always has a colon after its key, and the names of `each` never have one. Without the separating comma, at least one source space precedes the next property.
+On the line of the head, a comma can separate properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property, and one that `forward` and a name follow starts a `forward` entry (A.22). A property always has a colon after its key, and the names of `each` never have one. Without the separating comma, at least one source space precedes the next property.
 
 ## A.15. A typed list element against a field after a dash
 
@@ -6152,18 +6171,18 @@ The colon after `host` makes it a named property. The primary argument `server` 
 exec "make"
 ```
 
-A token `@` starts only a directive or a prefix property, so neither is read as an expression or a step. Between the brackets, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy`, `args`, `using` and `outputs` take a block of fields or braces, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. The key is an `ArgKey`, which excludes the words of `PropertyWord`, so `@[when]` is always the guard.
+A line that starts with `@` is an annotation or a prefix property, and no step. A step and a field start with a name. In the place of a value `@` starts a value annotation, and never a bracket: `content: @[env]` is the error `RCL1101`, at the bracket. Between the brackets of a prefix property, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy`, `args`, `using` and `outputs` take a block of fields or braces, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. The key is an `ArgKey`, which excludes the words of `PropertyWord`, so `@[when]` is always the guard.
 
-## A.18. The arguments of a directive against an expression
+## A.18. The arguments of an annotation against an expression
 
 ```rcl
 @nolint(exec-prefer-native): "Legacy installation procedure"
 exec "make install"
 ```
 
-The parentheses of a directive hold symbols, never an expression, so `exec-prefer-native` is one name and not a subtraction. Rule 15 of section 33.14 requires its parts to touch.
+The parentheses of an annotation hold symbols and string literals, never an expression, so `exec-prefer-native` is one name and not a subtraction. The same holds in the place of a value: `@embed(path)` has a symbol as its argument and reads no name. Rule 15 of section 33.14 requires its parts to touch.
 
-A directive without a payload, such as `@tags(db-migrate)`, ends at the end of its line. Nothing can follow its closing parenthesis there, so the owner on the next line is never read as a part of the directive, and a colon after the parenthesis is an error and no payload.
+An annotation without a payload, such as `@tags(db-migrate)`, ends at the end of its line. Nothing can follow its closing parenthesis there, so the owner on the next line is never read as a part of the annotation, and a colon after the parenthesis is an error and no payload.
 
 ## A.19. A marker against the name of a parameter
 
@@ -6217,6 +6236,6 @@ values:
     admin: Server {forward source, port: 443}
 ```
 
-`forward` is an identifier that no class excludes, and the token after it decides. Two names next to each other are no expression and no field, so a name after `forward` makes the directive (section 18.5), as in the second invocation and in `admin`. Without a name after it, `forward` is a name itself: the primary argument of the first invocation, and a shorthand field of `web`. A colon after it makes it the name of an argument or of a field, a brace makes it a type, and a parenthesis a function. After the source, `only` and `except` start a filter when a bracket follows, and an argument when a colon follows: `deploy forward params only: [a]`.
+`forward` is an identifier that no class excludes, and the token after it decides. Two names next to each other are no expression and no field, so a name after `forward` makes the entry (section 18.5), as in the second invocation and in `admin`. Without a name after it, `forward` is a name itself: the primary argument of the first invocation, and a shorthand field of `web`. A colon after it makes it the name of an argument or of a field, a brace makes it a type, and a parenthesis a function. After the source, `only` and `except` start a filter when a bracket follows, and an argument when a colon follows: `deploy forward params only: [a]`.
 
 The source is a `VAR`, which excludes the words of `VarWord`. Without this restriction the third invocation would have two readings: the argument `forward` with the guard `only[a]`, or the source `when` with the filter `only [a]`. It is the argument with the guard. The word `forward` itself does not have to join `VarWord` (A.3), because a source follows it and no expression: no brace and no parenthesis goes on after the source, so `deploy forward x.y {a: 1}` is the error `RCL1101`, at the brace.

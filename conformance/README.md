@@ -20,7 +20,7 @@ stages runs only their directories.
 | `test` | The tests of selected files | The exit status and the tests that failed |
 | `doc` | The reference for the selected files | The public document or an error |
 | `history` | The command that shows the records of runs | The runs that it shows, or the exit status |
-| `lint` | Lint rules and directives | The advice that is reported, or an error |
+| `lint` | Lint rules and annotations | The advice that is reported, or an error |
 
 ## Files
 
@@ -98,7 +98,7 @@ An input has these keys:
 
 The result covers the scanner, the grammar and the rules of language.md,
 section 33.14, but not the constraints of section 33.15, whose codes are
-`RCL1201` to `RCL1205`. Compare it before those constraints: an accepted input
+`RCL1201` to `RCL1206`. Compare it before those constraints: an accepted input
 has no other syntax error, though it can break a constraint, and a rejected
 input has a syntax error outside those constraints; `code` and `at` are those
 of the first one. Only one code of that range is in the corpus, because
@@ -598,7 +598,7 @@ A case runs a linter on the entry file of the case, with the rules that
 it names. A rule is a registered rule of language.md, section 40.7, or a
 rule of the case. A rule of the case stands for a registered rule and finds
 advice at the positions that the case gives, so that a case can test the
-lint directives of section 40.6 apart from the registered rules.
+lint annotations of section 40.6 apart from the registered rules.
 
 | Key | Meaning |
 |---|---|
@@ -618,7 +618,7 @@ diagnostics.yaml, and their names differ from
 theirs. The advice of a rule of the case is about the construct that
 starts at its position:
 
-- At the first token of an owner, after its directives and prefix
+- At the first token of an owner, after its annotations and prefix
   properties: the owner as a whole.
 - At the first token of the value of a property: that property. The
   primary argument, the guard in the header and the title in the head of a

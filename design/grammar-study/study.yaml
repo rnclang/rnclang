@@ -9,7 +9,8 @@ baselines:
     commit: d0beee54f4acf00edbf3125ebf816c79354bbd9a
     sha256: dee1abc0e83f7fd5e48a72be98b3bafa22a5379daf959d766c7152fb466c68bc
 
-# Sources with the number of readings that the grammar gives them.
+# Sources with the number of readings that the grammar gives them. Where issue
+# 468 changed it, "before" has the number of the pinned grammar.
 facts:
   # Separators (issue 139).
   - id: call-subtraction
@@ -266,7 +267,8 @@ facts:
     source: |
       @build(os, arch): ["linux", "arm64"]
       exec "make"
-    readings: 0
+    before: 0
+    readings: 1
   - id: unit-build-first
     source: |
       @unit.build(os): "linux"
@@ -281,7 +283,8 @@ facts:
     source: |
       @deprecated: "Use install"
       exec "make"
-    readings: 0
+    before: 0
+    readings: 1
   # Lint directives (issue 130).
   - id: nolint-selector
     source: |
@@ -293,7 +296,8 @@ facts:
       @nolint(hardcoded-path): "Vendor path"
       match os:
           "linux": deploy
-    readings: 0
+    before: 0
+    readings: 1
   # Contextual words and scanner exceptions (question 4).
   - id: bare-guard
     source: |

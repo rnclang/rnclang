@@ -12,19 +12,17 @@
 (* Files *)
 
 File
-    = UnitDirective* Import* Decl* Item* OwnOutput? EOF
+    = FileAnnotation* Import* Decl* Item* OwnOutput? EOF
 
 (* See language.md, section 13.2 for imports and section 39.7 for the
    default alias. *)
 
 Import
-    = Directive* "import" StaticString ("as" ID)? NL
+    = OwnerAnnotation* "import" StaticString ("as" ID)? NL
 
 Decl
-    = Directive* (Input | Secret | Record | Operation | Template)
-    | Build* (Params | Resources | TestDecl | Defaults | Handler)
-    | NoLint* Session
-    | Sessions
+    = OwnerAnnotation* (Input | Params | Secret | Record | Template | TestDecl
+      | Defaults | Handler | Operation | Session | Sessions)
 
 (* An operation of the file: language.md, section 13.17. *)
 
@@ -32,18 +30,15 @@ Operation
     = "operation" ID ":" NL IN OperationDecl* Item* OwnOutput? OUT
 
 OperationDecl
-    = Directive* (Input | Secret)
-    | Build* (Params | Defaults | Handler)
-    | NoLint* Session
-    | Sessions
+    = OwnerAnnotation* (Input | Params | Secret | Defaults | Handler | Session
+      | Sessions)
 
 Item
-    = Values
+    = OwnerAnnotation* Values
     | Step
 
 Step
-    = StepDirective* (Prefix* Invoke | GroupPrefix* Group)
-    | (Build | Tags)* MatchStep
+    = OwnerAnnotation* (Prefix* Invoke | GroupPrefix* Group | MatchStep)
 
 Suite
     = NL IN Item+ OUT
@@ -75,7 +70,7 @@ Secret
 
 (* Sessions: language.md, chapter 25. The settings of a session stand on
    the line of its type, or in a block after a colon. A required session
-   and an entry of sessions take lint directives: section 40.2. *)
+   and an entry of sessions take lint annotations: section 40.2. *)
 
 Session
     = "session" ID ":" Type NL
@@ -84,11 +79,11 @@ Sessions
     = "sessions" ":" NL IN SessionEntry+ OUT
 
 SessionEntry
-    = NoLint* ID ":" Type (":" NL IN Field+ OUT | LineFields | NL)
+    = OwnerAnnotation* ID ":" Type (":" NL IN Field+ OUT | LineFields | NL)
 
 ParamEntry
     = "embed" Type NL
-    | Directive* "primary"? ParamMarker? ID ParamValue NL
+    | OwnerAnnotation* "primary"? ParamMarker? ID ParamValue NL
 
 ParamValue
     = ":" Type Init?
@@ -134,7 +129,7 @@ Bindings
     | LineBinding ("," LineBinding)* NL
 
 Binding
-    = Directive* ID ":" Value
+    = OwnerAnnotation* ID ":" Value
 
 LineBinding
     = ID ":" Expr
@@ -193,18 +188,18 @@ FieldSet
    4.4, 8.9, 11.1, 11.5 and 11.6. A typed block is a type, a colon and the
    block that the type describes: fields, or the elements of a list. It
    stands where a value stands after a key, and not after a list dash. An
-   element takes lint directives: section 40.2. *)
+   element takes lint annotations: section 40.2. *)
 
 Elements
-    = NL IN (NoLint* DASH Element)+ OUT
+    = NL IN (OwnerAnnotation* DASH Element)+ OUT
 
 TypedBlock
     = Type ":" (NL IN (Forward | Field)+ OUT | Elements)
 
-(* The directive forward: language.md, section 18.5. It is a line of a
+(* The entry forward: language.md, section 18.5. It is a line of a
    typed block and of the block of an invocation, a part of the line of an
    invocation, and an entry between the braces of a typed record. "forward"
-   is an identifier, and the name after it makes the directive: appendix
+   is an identifier, and the name after it makes the entry: appendix
    A.22. *)
 
 Forward
@@ -247,15 +242,9 @@ Pattern
     | "false"
 
 
-(* Templates and static resources: language.md, chapters 22 and 23. A path
-   and the name of a test insert no value, and a template, a section and a
-   test have each part as often as section 33.15 says. *)
-
-Resources
-    = "resources" ":" NL IN Asset+ OUT
-
-Asset
-    = ID ":" ("text" | "bytes") StaticString NL
+(* Templates: language.md, chapter 22. A path and the name of a test insert
+   no value, and a template, a section and a test have each part as often as
+   section 33.15 says. *)
 
 (* A string literal that inserts no value: language.md, section 33.15. *)
 
@@ -408,82 +397,78 @@ GroupPart
     | "steps" ":" Suite
 
 
-(* Directives: language.md, section 3.6 and chapter 40. A directive
-   names the owners that it takes. A directive of the unit stands before
-   the first import and declaration, and has no owner. The parts of a
-   Symbol touch: section 33.14, rule 15. A step also takes tags, which
-   have no payload: section 40.8. *)
+(* Annotations: language.md, section 3.6 and chapter 40. The grammar gives
+   the form of all annotations. The definition of each one says where it
+   stands, before which owners, what it takes and what it gives (section
+   40.2), and section 33.15 compares an annotation with it. An annotation of
+   the file stands before the first import and declaration, and has no
+   owner. An annotation in the place of a value has its parentheses, and
+   neither a selector nor a payload. *)
 
-UnitDirective
-    = "@" "unit" "." "build" BuildCondition NL
-    | "@" "unit" "." "tags" "(" Symbols ")" NL
+FileAnnotation
+    = "@" "unit" "." QName AnnotationArgs? AnnotationPayload? NL
 
-Directive
-    = Build
-    | NoLint
+OwnerAnnotation
+    = "@" AnnotationName AnnotationArgs? AnnotationSelector?
+      AnnotationPayload? NL
 
-StepDirective
-    = Directive
-    | Tags
+ValueAnnotation
+    = "@" AnnotationName "(" AnnotationArgList? ")"
 
-Tags
-    = "@" "tags" "(" Symbols ")" NL
+AnnotationName
+    = AID ("." ID)*
 
-Build
-    = "@" "build" BuildCondition NL
+AnnotationArgs
+    = "(" AnnotationArgList ")"
 
-(* The condition of a build target is static: language.md, section 40.4.
-   It reads no name of the scenario. "build" is the target there, also in
-   a file that declares the name build. *)
+AnnotationArgList
+    = AnnotationArg ("," AnnotationArg)* ","?
 
-BuildCondition
-    = Selector ":" BuildValues
-    | ":" BuildOr
+AnnotationArg
+    = Symbol
+    | StaticString
 
-Selector
-    = "(" ID ","? ")"
+(* The selector of a lint annotation: the path of a property of its owner.
+   See language.md, section 40.6. *)
 
-BuildValues
-    = StaticString
-    | BuildList
+AnnotationSelector
+    = "[" QName "]"
 
-BuildList
+(* The parts of a symbol touch: language.md, section 33.14, rule 15. *)
+
+Symbol
+    = ID ("-" ID)*
+
+(* A payload is static: a string, a list of strings, or the condition of a
+   build target, which reads no name of the scenario (language.md, section
+   40.4). "build" is the target there, also in a file that declares the
+   name build. *)
+
+AnnotationPayload
+    = ":" (StaticList | StaticOr)
+
+StaticList
     = "[" StaticString ("," StaticString)* ","? "]"
 
-BuildOr
-    = BuildAnd ("or" BuildAnd)*
+StaticOr
+    = StaticAnd ("or" StaticAnd)*
 
-BuildAnd
-    = BuildNot ("and" BuildNot)*
+StaticAnd
+    = StaticNot ("and" StaticNot)*
 
-BuildNot
-    = "not" BuildNot
-    | BuildTest
+StaticNot
+    = "not" StaticNot
+    | StaticTest
 
-BuildTest
-    = BuildAtom (("==" | "!=") BuildAtom | ("in" | "not" "in") BuildList)?
+StaticTest
+    = StaticAtom (("==" | "!=") StaticAtom | ("in" | "not" "in") StaticList)?
 
-BuildAtom
+StaticAtom
     = "build" "." ID
     | StaticString
     | "true"
     | "false"
-    | "(" BuildOr ")"
-
-(* A lint directive names rules and can select one property of its owner
-   by its path: language.md, section 40.6. *)
-
-NoLint
-    = "@" "nolint" "(" Symbols ")" LintSelector? ":" StaticString NL
-
-LintSelector
-    = "[" QName "]"
-
-Symbols
-    = Symbol ("," Symbol)* ","?
-
-Symbol
-    = ID ("-" ID)*
+    | "(" StaticOr ")"
 
 
 (* Prefix properties: language.md, sections 3.6 and 39.12. The key between
@@ -544,12 +529,12 @@ Guard
 Title
     = "title" ":" Expr NL
 
-(* The output of a file and of a case takes lint directives: language.md,
+(* The output of a file and of a case takes lint annotations: language.md,
    section 40.2. The output of an invocation and of a group is a property
    of its owner. *)
 
 OwnOutput
-    = NoLint* Output
+    = OwnerAnnotation* Output
 
 Output
     = "output" ":" TypedValue
@@ -632,6 +617,7 @@ Atom
     | "(" Expr ")"
     | "[" (ExprList | Comprehension)? "]"
     | RecordLiteral
+    | ValueAnnotation
 
 (* Between braces a line break ends a field: the scanner reads it as the
    comma (language.md, section 33.14, rule 5). *)
@@ -756,6 +742,9 @@ TID
 ArgKey
     = ID - PropertyWord
 
+AID
+    = ID - "unit"
+
 VarWord
     = "true" | "false" | "null" | "as" | "not" | "and" | "or"
     | "if" | "else" | "is" | "has" | "in" | "missing" | "present"
@@ -763,7 +752,7 @@ VarWord
 
 RootWord
     = "import" | "primary" | "param" | "params" | "secret" | "session"
-    | "type" | "values" | "resources" | "sessions" | "defaults"
+    | "type" | "values" | "sessions" | "defaults"
     | "handler" | "template" | "test" | "operation" | "group" | "embed"
     | "output" | "outputs" | "include" | "slot" | "fill" | "trait"
     | "use"

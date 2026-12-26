@@ -1,7 +1,7 @@
 # Prefix properties: the short form S13 (language.md, sections 3.6 and
 # 39.12) and the way a prefix attaches to its owner.
 cases:
-  - name: directives and prefix properties before a call
+  - name: annotations and prefix properties before a call
     source: |
       @build(os): "linux"
       @nolint(exec-prefer-native): "Legacy installation procedure"
@@ -348,13 +348,13 @@ cases:
     error: {code: RCL1101, at: "2:1"}
 
   # Attachment
-  - name: a directive after a prefix property
+  - name: an annotation after a prefix property
     source: |
       @[when]: ready
       @build(os): "linux"
       exec "make"
     error: {code: RCL1101, at: "2:2"}
-  - name: a directive between two prefix properties
+  - name: an annotation between two prefix properties
     source: |
       @[when]: ready
       @nolint(exec-prefer-native): "Legacy build"

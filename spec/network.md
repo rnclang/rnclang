@@ -424,19 +424,19 @@ remote.exec "tar -tzf -" as listing:
 | `exec`, `sh`, `probe` | `stdin` |
 | `http.post`, `http.put`, `http.patch` | `body` |
 
-A `string` in these places means the text itself, never the name of a file. A `bytes` value is given as it is. With it, `file` writes a binary file from a static resource.
+A `string` in these places means the text itself, never the name of a file. A `bytes` value is given as it is. With it, `file` writes a binary file of the project (language.md, chapter 23).
 
 A scenario gets the content of a file as a value with `fs.read` or `fs.bytes` ([operations.md](operations.md), sections 4.1 and 4.6). Each reads the file on the machine of its session.
 
 ```rcl
-resources:
-    wanted: bytes "./VERSION"
+values:
+    wanted: @embed.bytes("./VERSION")
 
 remote.fs.bytes "/opt/app/VERSION" as current:
     limit: 64
 
 remote.sh "systemctl restart app":
-    when: current.output != resources.wanted
+    when: current.output != wanted
 ```
 
 ## 10.3. What a scenario can do with a stream

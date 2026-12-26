@@ -749,11 +749,8 @@ cases:
   - name: bytes as the body
     files:
       main.rcl: |
-        resources:
-            payload: bytes "./payload.bin"
-
         http.patch "https://api.example.com/v1/blobs/1":
-            body: resources.payload
+            body: @embed.bytes("./payload.bin")
       payload.bin: "\0\x01"
     world:
       - machine: local

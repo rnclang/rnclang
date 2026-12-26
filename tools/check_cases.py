@@ -124,7 +124,7 @@ MACHINE_TYPES = {"ssh", "sudo"}
 
 # The build targets of spec/language.md, section 40.3.
 TARGET = {"os": {"linux", "darwin"}, "arch": {"amd64", "arm64"}}
-DIRECTIVE = re.compile(r"^[ \t]*@(unit\.)?build\b", re.MULTILINE)
+BUILD_ANNOTATION = re.compile(r"^[ \t]*@(unit\.)?build\b", re.MULTILINE)
 
 
 def target_errors(case):
@@ -132,7 +132,7 @@ def target_errors(case):
     selects by the target must name one."""
     texts = ([case.get("source")] + list((case.get("files") or {}).values())
              + list((case.get("std") or {}).values()))
-    selects = any(isinstance(text, str) and DIRECTIVE.search(text) for text in texts)
+    selects = any(isinstance(text, str) and BUILD_ANNOTATION.search(text) for text in texts)
     if "target" not in case:
         return ["a case that uses @build or @unit.build has a target"] if selects else []
     target = case["target"]
@@ -1107,7 +1107,7 @@ def reserved_option_errors(root):
 # The productions of spec/grammar.ebnf that declare names. The names are the
 # identifiers that stand in the production itself, not in a part of it.
 DECLARING = {"Import", "Param", "ParamEntry", "TemplateParam", "Secret", "Session", "SessionEntry",
-             "Record", "Formals", "Binding", "LineBinding", "Iteration", "Comprehension", "Asset",
+             "Record", "Formals", "Binding", "LineBinding", "Iteration", "Comprehension",
              "Template", "Section", "Alias", "Handler"}
 
 

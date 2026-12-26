@@ -18,7 +18,7 @@ them; the specification never does.
 | [jinja2.md](jinja2.md) | The Jinja2 of playbooks and roles: translated at build time, with the measurements of 2112 public templates (#446) |
 | [template-values.md](template-values.md) | Values in text templates: escaping, line feeds, JSON and YAML (#445) |
 | [managed-things.md](managed-things.md) | What an operation manages on a machine: kind and key in the contract and in the events (#477) |
-| [static-resources.md](static-resources.md) | Files of the project in a program: an audit of the block `resources`, with a recommendation (#468) |
+| [static-resources.md](static-resources.md) | Files of the project in a program: an audit of the block `resources`, and the decision for `@embed` (#468) |
 | [library.md](library.md) | A scenario as a library with a C interface: the decisions and a trial (#450) |
 | [extensions.md](extensions.md) | Packages and extensions beyond the core |
 | [grammar-study.md](grammar-study.md) | Which rules of the grammar can become simpler, with the experiments in [grammar-study/](grammar-study/study.yaml) |

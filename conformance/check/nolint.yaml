@@ -1,5 +1,5 @@
-# Lint directives in the check (language.md, section 40.6). The check
-# validates every directive of a kept owner against the rules of
+# Lint annotations in the check (language.md, section 40.6). The check
+# validates every annotation of a kept owner against the rules of
 # diagnostics.yaml (section 40.7). exec-prefer-native and the other names of
 # these cases are not registered; conformance/lint registers them as rules
 # of its cases.
@@ -24,7 +24,7 @@ cases:
       @nolint(RCL7016): "Nothing to report"
       exec "make install"
     error: {code: RCL2010, at: "1:9"}
-  - name: the directive of a removed owner is not validated
+  - name: the annotation of a removed owner is not validated
     target: {os: darwin, arch: arm64}
     source: |
       @build(os): "linux"

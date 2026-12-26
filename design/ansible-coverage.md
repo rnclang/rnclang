@@ -103,7 +103,7 @@ values:
 | A version, the newest version | Prelude | MVP | `package "nginx", version: "1.26.*"`; `state: "latest"` | GDX left versions out. The tasks pin versions |
 | Every installed package: `name: "*"` with `state: latest`, `upgrade: dist` | Prelude | MVP | `package.upgrade refresh: true`; `allowRemove: true` for `dist` | An ordinary task of an administrator. The operation asks for the plan of the package manager first, so a dry run knows what changes, and an upgrade removes no package without `allowRemove` |
 | Hold a package | Standard package | later | `apt.hold`, `yum.versionlock` | Differs by system |
-| `apt_repository`, `apt_key`, `yum_repository`, `rpm_key` | Standard package | MVP for `std/apt` and `std/yum` | `apt.repository url, suite: "stable", key: resources.repoKey`; `yum.repository "name", baseurl: url, gpgkey: keyUrl` | Repositories and their keys are in the top ten of the real tasks. The package manager decides the shape, so there is one package for each |
+| `apt_repository`, `apt_key`, `yum_repository`, `rpm_key` | Standard package | MVP for `std/apt` and `std/yum` | `apt.repository url, suite: "stable", key: @embed("./repo.asc")`; `yum.repository "name", baseurl: url, gpgkey: keyUrl` | Repositories and their keys are in the top ten of the real tasks. The package manager decides the shape, so there is one package for each |
 | `debconf` | Standard package | later | `apt.preseed` | |
 | `service`, `systemd` state and enabled | Prelude | MVP | `service "nginx", state: "started", enabled: true` | |
 | Restart, reload | Prelude | MVP | `service.restart "nginx"`, `service.reload "nginx"` | An action, not a state |
@@ -115,7 +115,7 @@ values:
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
 | `copy` with `content` | Prelude | MVP | `file "/etc/app.conf", content: text, owner: "app", mode: 0o640` | One operation for the content, the owner and the mode |
-| `copy` of a local file | Prelude | MVP | `content: resources.motd`, for a text resource and for a `bytes` resource | A resource is part of a built program |
+| `copy` of a local file | Prelude | MVP | `content: @embed("./motd.txt")`, and `@embed.bytes` for a binary file | The file is part of a built program |
 | `copy` of a large file that should not be held in memory | Prelude | later | `local.fs.stream "./dist/app.tar.gz" as source`, then `file path, content: source.output` | Streams are milestone 8 |
 | `template` | Language and prelude | MVP | `content: f\|` with insertions, or `content: render(conf, port: port)` | Templates are typed, checked before the run, and can be tested |
 | `file` with `state: directory` | Prelude | MVP | `directory "/var/lib/app", owner: "app", mode: 0o750` | |
@@ -141,7 +141,7 @@ values:
 |---|---|---|---|---|
 | `user` | Prelude | MVP | `user "app", system: true, shell: "/usr/sbin/nologin", groups: "docker"` | |
 | `group` | Prelude | MVP | `user.group "app", gid: 990` | `group` is the word for a group of steps |
-| `authorized_key` | Standard package | MVP | `openssh.authorizedKey "deploy", key: resources.deployKey` | Adding keys is the most common file edit of the real tasks |
+| `authorized_key` | Standard package | MVP | `openssh.authorizedKey "deploy", key: @embed("./deploy.pub")` | Adding keys is the most common file edit of the real tasks |
 | Settings of the SSH server | Standard package | later | `openssh.serverOption "PermitRootLogin", value: "no"` | `file.line` does it until then |
 | `cron` | Standard package | later | `cron.job "backup", schedule: "0 3 * * *", command: "/opt/app/backup", user: "app"` | It keeps the entry in the table of the user, as Ansible does. With `marker: "#Ansible: "` it finds the entries that Ansible has made |
 
@@ -152,7 +152,7 @@ values:
 | `command` | Prelude | MVP | `exec "systemctl daemon-reload"`, or a list | No shell reads the line. A value is one argument, whatever it holds |
 | `shell` | Prelude | MVP | `sh "pg_dump $db \| gzip > $file"` | A value reaches the script as a variable, never as text of the script |
 | `creates`, `removes` | Prelude | MVP | `exec "tar -xzf $a -C /opt/app", creates: "/opt/app/bin/app"` | |
-| `script` | Prelude | MVP | `exec "sh -s", stdin: resources.setup` | |
+| `script` | Prelude | MVP | `exec "sh -s", stdin: @embed("./setup.sh")` | |
 | `raw` | Out of scope | | | Every session type already needs only `sh` |
 | `environment` | Prelude | MVP | `env: DEBIAN_FRONTEND: "noninteractive"`; `defaults for exec, sh:` for a block | A bare key is literal; an interpolated string computes a key |
 | `chdir` | Prelude | MVP | `workdir: "/opt/app"` | |
@@ -185,7 +185,7 @@ values:
 | `pause` for time, `wait_for` with a timeout | Prelude | MVP | `sleep 5s` | |
 | `async`, `poll` | Out of scope | | Steps that run at the same time are a group with `concurrency` | A background job that outlives its step makes the result of a run hard to state |
 | Jinja filters and tests | Language | MVP | Functions and pipelines: `text \|> trim \|> lines`. `json.decode[T]`, `regex.find`, `version.lt` | One expression language, with types |
-| `lookup` | Language and prelude | MVP | A file: `resources`. The environment: a secret with the source `env`. A command: `probe` | Expressions are pure. Whatever reads the world is an operation |
+| `lookup` | Language and prelude | MVP | A file: `@embed`. The environment: a secret with the source `env`. A command: `probe` | Expressions are pure. Whatever reads the world is an operation |
 
 Rescue, and go on:
 
@@ -299,7 +299,7 @@ RUNCIL_SECRET_dbPassword="$(sops --decrypt --extract '["db"]' secrets.yaml)" ./i
 
 | Ansible | Place | When | Runcil | Reason |
 |---|---|---|---|---|
-| Roles | Language | MVP | A directory of modules. Parameters with defaults are the role defaults. `resources` and templates are its files | A file is the unit of reuse |
+| Roles | Language | MVP | A directory of modules. Parameters with defaults are the role defaults. Templates and `@embed` read its files | A file is the unit of reuse |
 | Role dependencies | Language | MVP | `import` | |
 | Collections, Galaxy | Packages | after the MVP | `import "acme/postgres"`, with the package named in `runcil.yaml` and pinned in `runcil.lock` | Fetching is a command of its own. A check or a run never reads the network |
 | The modules of an Ansible collection | Out of scope | | | They are Python, and Runcil runs no Python, on no machine. The most common ones have an operation of Runcil ([ansible.md](ansible.md), section 2) |

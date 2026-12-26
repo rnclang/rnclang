@@ -1039,8 +1039,8 @@ cases:
           explicit: raw |> json.decode[any]
           selected: config |> yaml.decode(at: "/version")
           typed: config |> yaml.decode[any](at: "/version")
-  # 2. Lines and empty lines: directives and prefix properties
-  - name: the empty line before a declaration stands before its directives
+  # 2. Lines and empty lines: annotations and prefix properties
+  - name: the empty line before a declaration stands before its annotations
     source: |
       import "./lib.rcl" as lib
       @nolint(hardcoded-path): "The vendor fixes the path"
@@ -1089,8 +1089,8 @@ cases:
       @[on failure]:
           message "failed"
       exec "make", workdir: "/src"
-  # 10. Directives
-  - name: directives keep their place, their order and their argument form
+  # 10. Annotations
+  - name: annotations keep their place, their order and their argument form
     source: |
       @unit.build( os ):"linux"
       @nolint( rule1 , rule2 , ):"Legacy"
@@ -1108,7 +1108,7 @@ cases:
           rule1,
       ): 'Legacy'
       exec "make install"
-  - name: a directive of an element stands in the column of its dash
+  - name: an annotation of an element stands in the column of its dash
     source: |
       output:
           @nolint( rule1 ):"Legacy"
@@ -1190,7 +1190,7 @@ cases:
               - path: "/tmp"    # Not kept.
 
       output: mounts
-  - name: a comment after the dash does not separate a directive from its element
+  - name: a comment after the dash does not separate an annotation from its element
     source: |
       values:
           mounts:

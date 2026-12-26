@@ -8,18 +8,15 @@
 # the operation gets the bytes. In "calls", a stream is shown by its file and
 # its session, never by its bytes.
 cases:
-  - name: binary resource as content and as input
+  - name: binary file of the project as content and as input
     files:
       main.rcl: |
-        resources:
-            tool: bytes "./tool"
-
         file "/usr/local/bin/tool":
-            content: resources.tool
+            content: @embed.bytes("./tool")
             mode: 0o755
 
         exec ["sh"]:
-            stdin: resources.tool
+            stdin: @embed.bytes("./tool")
       tool: "\x7fELF\0\x01"
     world:
       - machine: local

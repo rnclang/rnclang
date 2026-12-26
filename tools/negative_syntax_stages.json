@@ -652,96 +652,111 @@
   "optional-inline-commas.yaml:typed output stays in a block": {
     "stage": "grammar"
   },
-  "directives.yaml:an at sign before a space": {
+  "annotations.yaml:an at sign before a space": {
     "stage": "scanner"
   },
-  "directives.yaml:an at sign at the end of a line": {
+  "annotations.yaml:an at sign at the end of a line": {
     "stage": "scanner"
   },
-  "directives.yaml:an at sign in an expression": {
+  "annotations.yaml:an at sign in an expression": {
     "stage": "grammar"
   },
-  "directives.yaml:an unknown directive": {
+  "annotations.yaml:an unknown annotation": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a guard is no annotation": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a description is no annotation": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a requirement is no annotation": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an unknown annotation of the file": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an annotation of the file after an import": {
     "stage": "grammar"
   },
-  "directives.yaml:a guard is no directive": {
+  "annotations.yaml:an annotation of the file after a local annotation": {
     "stage": "grammar"
   },
-  "directives.yaml:a description is no directive": {
+  "annotations.yaml:a selector in quotes": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:two selectors": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an empty list of rules": {
     "stage": "grammar"
   },
-  "directives.yaml:a requirement is no directive": {
+  "annotations.yaml:a rule name in quotes": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:two hyphens in a rule name": {
     "stage": "grammar"
   },
-  "directives.yaml:an unknown directive of the file": {
-    "stage": "grammar"
-  },
-  "directives.yaml:a directive of the file after an import": {
-    "stage": "grammar"
-  },
-  "directives.yaml:a directive of the file after a local directive": {
-    "stage": "grammar"
-  },
-  "directives.yaml:a selector in quotes": {
-    "stage": "grammar"
-  },
-  "directives.yaml:two selectors": {
-    "stage": "grammar"
-  },
-  "directives.yaml:an empty list of rules": {
-    "stage": "grammar"
-  },
-  "directives.yaml:a rule name in quotes": {
-    "stage": "grammar"
-  },
-  "directives.yaml:two hyphens in a rule name": {
-    "stage": "grammar"
-  },
-  "directives.yaml:spaces around the hyphen of a rule name": {
+  "annotations.yaml:spaces around the hyphen of a rule name": {
     "stage": "source-space"
   },
-  "directives.yaml:a space after the hyphen of a rule name": {
+  "annotations.yaml:a space after the hyphen of a rule name": {
     "stage": "source-space"
   },
-  "directives.yaml:a rule name over two lines": {
+  "annotations.yaml:a rule name over two lines": {
     "stage": "source-space"
   },
-  "directives.yaml:a list of rules without a reason": {
+  "annotations.yaml:a list of rules without a reason": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a reason that is no string literal": {
     "stage": "grammar"
   },
-  "directives.yaml:a reason that is no string literal": {
+  "annotations.yaml:a lint annotation before a match step": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an annotation before a values block": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an annotation before the output of the scenario": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an annotation on the line of a case": {
     "stage": "grammar"
   },
-  "directives.yaml:a lint directive before a match step": {
-    "stage": "grammar"
-  },
-  "directives.yaml:a directive before a values block": {
-    "stage": "grammar"
-  },
-  "directives.yaml:a directive before the output of the scenario": {
-    "stage": "grammar"
-  },
-  "directives.yaml:a directive on the line of a case": {
-    "stage": "grammar"
-  },
-  "directives.yaml:an empty line after a directive": {
+  "annotations.yaml:an empty line after an annotation": {
     "stage": "postparse",
     "check": "prefix_attachment"
   },
-  "directives.yaml:a comment line after a directive of a binding": {
+  "annotations.yaml:a comment line after an annotation of a binding": {
     "stage": "postparse",
     "check": "prefix_attachment"
   },
-  "directives.yaml:a lint directive before a sessions block": {
-    "stage": "grammar"
+  "annotations.yaml:a lint annotation before a sessions block": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
-  "directives.yaml:a build directive before a required session": {
-    "stage": "grammar"
+  "annotations.yaml:a build annotation before a required session": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
-  "directives.yaml:a build directive before an entry of sessions": {
-    "stage": "grammar"
+  "annotations.yaml:a build annotation before an entry of sessions": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
-  "directives.yaml:a lint directive after the last entry of sessions": {
+  "annotations.yaml:a lint annotation after the last entry of sessions": {
     "stage": "grammar"
   },
   "prefix-properties.yaml:a dollar sign in a key": {
@@ -762,10 +777,10 @@
   "prefix-properties.yaml:a section of a group before it": {
     "stage": "grammar"
   },
-  "prefix-properties.yaml:a directive after a prefix property": {
+  "prefix-properties.yaml:an annotation after a prefix property": {
     "stage": "grammar"
   },
-  "prefix-properties.yaml:a directive between two prefix properties": {
+  "prefix-properties.yaml:an annotation between two prefix properties": {
     "stage": "grammar"
   },
   "prefix-properties.yaml:a prefix at the end of the file": {
@@ -942,35 +957,35 @@
   },
   "build.yaml:an insertion after a selector": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "build.yaml:an insertion in a comparison": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
-  "nolint.yaml:a rule twice in one directive": {
+  "nolint.yaml:a rule twice in one annotation": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "nolint.yaml:a rule and its selector twice before one owner": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "nolint.yaml:a blank reason": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "nolint.yaml:an empty raw reason": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "nolint.yaml:a reason of escaped white space": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "nolint.yaml:an insertion in a reason": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "nolint.yaml:a call as a reason": {
     "stage": "grammar"
@@ -995,7 +1010,7 @@
   },
   "nolint.yaml:a reason of an escaped space": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "markers.yaml:two markers": {
     "stage": "grammar"
@@ -1162,56 +1177,63 @@
     "stage": "postparse",
     "deferred": "Reserved-name validation is not modeled yet."
   },
-  "typed-records.yaml:no build directive before an output": {
-    "stage": "grammar"
-  },
-  "typed-records.yaml:no directive before the output of an invocation": {
-    "stage": "grammar"
-  },
-  "typed-records.yaml:no build directive before an element": {
-    "stage": "grammar"
-  },
-  "typed-records.yaml:no directive after a dash": {
-    "stage": "grammar"
-  },
-  "typed-records.yaml:a directive of an element needs its element": {
-    "stage": "grammar"
-  },
-  "typed-records.yaml:a lint directive at the end of a file needs its output": {
-    "stage": "grammar"
-  },
-  "typed-records.yaml:a lint directive at the end of a case needs its output": {
-    "stage": "grammar"
-  },
-  "typed-records.yaml:the reason of a lint directive before an output is not blank": {
+  "typed-records.yaml:no build annotation before an output": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_definitions"
+  },
+  "typed-records.yaml:no annotation before the output of an invocation": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:no build annotation before an element": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "typed-records.yaml:no owner annotation after a dash": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "typed-records.yaml:an annotation of an element needs its element": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a lint annotation at the end of a file needs its output": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:a lint annotation at the end of a case needs its output": {
+    "stage": "grammar"
+  },
+  "typed-records.yaml:the reason of a lint annotation before an output is not blank": {
+    "stage": "postparse",
+    "check": "annotation_payloads"
   },
   "typed-records.yaml:an entry twice before one element": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
-  "typed-records.yaml:an element stands on the line after its directive": {
+  "typed-records.yaml:an element stands on the line after its annotation": {
     "stage": "postparse",
     "check": "prefix_attachment"
   },
-  "typed-records.yaml:no directive before a field": {
+  "typed-records.yaml:no annotation before a field": {
     "stage": "grammar"
   },
   "tags.yaml:a tag in quotes": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags with a payload": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags as a payload": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:an empty list of tags": {
     "stage": "grammar"
   },
   "tags.yaml:tags without a list": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags on the line of the step": {
     "stage": "grammar"
@@ -1232,34 +1254,42 @@
     "stage": "source-space"
   },
   "tags.yaml:a selector after tags": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags after a prefix property": {
     "stage": "grammar"
   },
   "tags.yaml:tags before an import": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags before a parameter": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags before a values block": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags before a binding of a values block": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags before a handler": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags before a case of a match step": {
     "stage": "grammar"
   },
   "tags.yaml:tags before an output": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags before an element of a list": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:tags in the block of an invocation": {
     "stage": "grammar"
@@ -1271,19 +1301,20 @@
     "stage": "grammar"
   },
   "tags.yaml:tags of a file with a payload": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "tags.yaml:a second list of tags before one owner": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "tags.yaml:a tag twice in one list": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "tags.yaml:a second list of tags of a file": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "tags.yaml:an empty line after tags": {
     "stage": "postparse",
@@ -1291,7 +1322,7 @@
   },
   "tags.yaml:a second list of tags before a match step": {
     "stage": "postparse",
-    "check": "directive_payloads"
+    "check": "annotation_payloads"
   },
   "operations.yaml:an operation without a name": {
     "stage": "grammar"
@@ -1321,7 +1352,8 @@
     "stage": "grammar"
   },
   "operations.yaml:tags before an operation": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "operations.yaml:an operation without a step and an output": {
     "stage": "postparse",
@@ -1334,5 +1366,65 @@
   "operations.yaml:a reserved name": {
     "stage": "postparse",
     "deferred": "Reserved-name validation is not modeled yet."
+  },
+  "annotations.yaml:an annotation of a value on a line of its own": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an annotation of an owner in the place of a value": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an unknown annotation in the place of a value": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:an annotation of a value without its argument": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a second path in an annotation of a value": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a name as the path in an annotation of a value": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a payload of another form": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a list of values without a selector": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a condition after a selector": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a path with an insertion in an annotation of a value": {
+    "stage": "postparse",
+    "check": "annotation_payloads"
+  },
+  "annotations.yaml:an expression as the path in an annotation of a value": {
+    "stage": "grammar"
+  },
+  "annotations.yaml:an annotation of a value without parentheses": {
+    "stage": "grammar"
+  },
+  "annotations.yaml:an annotation of the file in the place of a value": {
+    "stage": "grammar"
+  },
+  "annotations.yaml:the bracket of a prefix property in the place of a value": {
+    "stage": "grammar"
+  },
+  "annotations.yaml:a name as the path in an annotation inside an insertion": {
+    "stage": "postparse",
+    "check": "annotation_definitions"
+  },
+  "annotations.yaml:a path with an insertion in an annotation inside an insertion": {
+    "stage": "postparse",
+    "check": "annotation_payloads"
   }
 }
