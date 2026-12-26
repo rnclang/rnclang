@@ -107,7 +107,7 @@ There is no continuation with a backslash.
 
 A line that starts with `@` is a prefix of the construct after it, its owner. It is an annotation or a prefix property. An annotation, such as `@build(os): "linux"` or `@tags(install)`, is static: it selects source, controls tooling, or marks a step for the selection of a run. A prefix property, such as `@[policy.timeout]: 30s`, gives a property of its owner (section 39.12).
 
-An annotation does not always have an owner. `@embed("./motd.txt")` stands in the place of a value and gives the value. The definition of an annotation says where it stands (chapter 40). The rest of this section is about lines that start with `@`.
+Not every annotation has an owner. The value annotation `@embed("./motd.txt")` stands in the place of a value and gives it. The definition of an annotation says where it stands (chapter 40). The rest of this section is about lines that start with `@`.
 
 ```rcl
 param enabled: bool
@@ -3935,7 +3935,7 @@ Section 18.7 checks the names of both lists.
 
 ## 18.5. Forwarding a record
 
-`forward` takes fields from another record: in a typed record for the fields of its type (section 4.4), in the invocation of a module for the parameters of the module, and in the invocation of an operation for its arguments. The directive has the same words in each of its places:
+`forward` takes fields from another record: in a typed record for the fields of its type (section 4.4), in the invocation of a module for the parameters of the module, and in the invocation of an operation for its arguments. The `forward` entry has the same words in each of its places:
 
 | Place | Example |
 |---|---|
@@ -3946,7 +3946,7 @@ Section 18.7 checks the names of both lists.
 
 - It stands nowhere else: not between braces without a type, in a block of fields without a type, in `defaults`, in `values`, in a list or in a call. There it is the error `RCL1101`, at the source.
 - The source is a name or a sequence of names separated by dots. Its first name is no word of `VarWord` (section 33.12). With such a word as a source, `deploy forward when only [a]` would have two readings: the argument `forward` with the guard `only[a]`, or the source `when`.
-- The directive is the word `forward` and a name after it. In every other use `forward` is an ordinary name: `deploy forward` has the primary argument `forward`, `deploy forward: x` and `{forward: 1}` name an argument and a field, `{forward}` is a shorthand field, and `deploy forward {a: 1}` has a typed record of a type `forward` (appendix A.22).
+- The entry is the word `forward` and a name after it. In every other use `forward` is an ordinary name: `deploy forward` has the primary argument `forward`, `deploy forward: x` and `{forward: 1}` name an argument and a field, `{forward}` is a shorthand field, and `deploy forward {a: 1}` has a typed record of a type `forward` (appendix A.22).
 - In a typed record the receiver is the type of the block or the type before the braces. A map has no declared fields and cannot receive a `forward` (`RCL2301`, at the type).
 
 ```rcl
@@ -4002,7 +4002,7 @@ exec forward test, title: "Run the tests"
 ```
 
 - An argument that only a module of `std/` can bind is no argument of the receiver elsewhere: `code` of `fail` ([operations.md](operations.md), section 5).
-- An argument whose value has to be constant gets none from a `forward`: `script` of `sh` (section 12.11), and `code` of `fail` in a module of `std/`. If the directive selects a field for it and no other binding gives it, that is the error `RCL2208`, at the source.
+- An argument whose value has to be constant gets none from a `forward`: `script` of `sh` (section 12.11), and `code` of `fail` in a module of `std/`. If the entry selects a field for it and no other binding gives it, that is the error `RCL2208`, at the source.
 
 The source must be a present record of a known type. Another type, including `any`, is the error `RCL2205` at the source. A record that can be missing or null gives `RCL2303` or `RCL2304` there (section 4.10).
 
@@ -4040,7 +4040,7 @@ param event: string
 
 ## 18.7. Binding precedence
 
-The order of the directive and the explicit fields or arguments has no effect on selection. A second `forward` in one typed record or in one invocation is the error `RCL1201`, at the second directive.
+The order of the entry and the explicit fields or arguments has no effect on selection. A second `forward` in one typed record or in one invocation is the error `RCL1201`, at the second entry.
 
 The source of a `forward` has one of these types.
 
@@ -4459,7 +4459,7 @@ file "/opt/app/logo.png":
     content: @embed.bytes("./images/logo.png")
 ```
 
-`@embed` is an annotation in the place of a value (chapter 40). It gives the content of a file of the project: `@embed` as a `string`, and `@embed.bytes` as `bytes`. It can stand wherever an expression can, such as in the default of a parameter, in a template and in the argument of a function: `sha256(@embed("./app.conf"))`.
+`@embed` is a value annotation (chapter 40). It gives the content of a file of the project: `@embed` as a `string`, and `@embed.bytes` as `bytes`. It can stand wherever an expression can, such as in the default of a parameter, in a template and in the argument of a function: `sha256(@embed("./app.conf"))`.
 
 - The path is a string literal without insertions (section 33.15). It follows the rules of section 13.2, and is relative to the directory of the file that holds the annotation. A file that cannot be read is the error `RCL2101`, at the path.
 - A tool reads the file when it checks the scenario, not during the run. `fs.read` reads a file of a machine during the run.
@@ -5631,15 +5631,21 @@ The name of a session type of the prelude whose settings all have defaults stand
 
 # 40. Annotations
 
-An annotation is `@` and a name, with arguments that are fixed in the source. It holds no expression of the scenario and reads no name. A run never evaluates it, and it has no contract and no default: `defaults` and `forward` do not give it.
+An annotation is `@` and a name, with arguments that are fixed in the source. It holds no expression of the scenario and reads no name of it. A run never evaluates it, and it has no contract and no default: `defaults` and `forward` do not give it.
 
-The language defines every annotation, and a scenario declares none. The definition says where the annotation stands, what it takes, and what it does. There are three places:
+The language defines every annotation, and a scenario declares none. These terms hold in the whole specification:
 
-| Place | Annotations | What it does |
+| Term | Meaning | Example |
 |---|---|---|
-| Before an owner | `@build`, `@nolint`, `@tags` | It says something about the construct after it |
-| At the start of the file | `@unit.build`, `@unit.tags` | It says something about the whole file |
-| In the place of a value | `@embed`, `@embed.bytes` | It gives the value |
+| Annotation | `@` and a name, in any place | All below but the last |
+| Owner annotation | An annotation on a line before a construct. It says something about this construct | `@tags(db)`, `@build(os): "linux"` |
+| Owner | The construct that an owner annotation or a prefix property stands before | A step, an import, a parameter |
+| File annotation | An annotation on a line at the start of a file. It says something about the whole file, and has no owner | `@unit.tags(db)` |
+| Value annotation | An annotation in the place of a value. It gives the value, and has no owner | `@embed("./motd.txt")` |
+| Place | Where an annotation stands: before an owner, at the start of a file, or in the place of a value | |
+| Arguments, selector, payload | What stands in the parentheses, in the square brackets after them, and after the colon | `rule`, `output` and `"why"` in `@nolint(rule)[output]: "why"` |
+| Definition | What the language says about one annotation: its place, its owners, its arguments, its selector, its payload, and what it does (section 40.2) | |
+| Prefix property | A property of an owner on a line before it. It is not an annotation (section 39.12) | `@[title]: "Install"` |
 
 An annotation acts at one of these times:
 
@@ -5676,10 +5682,10 @@ install package
 
 - An annotation is `@`, its name, and a list of arguments in parentheses. The name is an identifier, or identifiers joined by dots. It touches the `@` (section 33.14, rule 13).
 - The arguments are static, separated by commas, with an optional comma after the last. An argument is a symbol or a string literal without insertions, never an expression. A symbol is an identifier, or identifiers joined by single hyphens with no space: `os`, `exec-prefer-native` (section 33.14, rule 15).
-- Before an owner and at the start of the file, the annotation stands on a line of its own. Without arguments it has no parentheses there. After them can stand a selector, the path of a property in square brackets, such as `[env.PATH]` (section 40.6), and then a colon and a payload. A payload is a string literal, a list of string literals, or the condition of a build target (section 40.4).
-- In the place of a value, the annotation always has its parentheses, and neither a selector nor a payload. What follows belongs to the construct around it.
+- An owner annotation and a file annotation stand on a line of their own. Without arguments they have no parentheses. After them can stand a selector, the path of a property in square brackets, such as `[env.PATH]` (section 40.6), and then a colon and a payload. A payload is a string literal, a list of string literals, or the condition of a build target (section 40.4).
+- A value annotation always has its parentheses, and neither a selector nor a payload. What follows belongs to the construct around it.
 - The grammar gives this form, and the definition of an annotation the rest (section 40.2). A name that the language does not define, a place, an owner, an argument, a selector and a payload that the definition does not name, and one that is missing are the error `RCL1206` (section 33.15). `@requires`, `@cfg`, `@when`, `@desc` and `@unit.nolint` are not annotations of the language.
-- An annotation whose name starts with `unit.` holds for the whole file and has no owner. It stands at the start of the file, before the first import and the first declaration. After them it is the error `RCL1101`, at `unit`.
+- The name of a file annotation starts with `unit.`. It stands at the start of the file, before the first import and the first declaration. After them it is the error `RCL1101`, at `unit`.
 - Several annotations can stand before one owner. Their order has no effect, and the formatter keeps it. The examples put `@build` first, then `@tags`, then `@nolint`.
 
 ## 40.2. The definitions
@@ -6130,7 +6136,7 @@ param labels: map[string]
 message "$key = $value", each: key, value in labels, when: key != "internal"
 ```
 
-On the line of the head, a comma can separate properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property, and one that `forward` and a name follow starts the directive (A.22). A property always has a colon after its key, and the names of `each` never have one. Without the separating comma, at least one source space precedes the next property.
+On the line of the head, a comma can separate properties, and it also separates the two names of `each`. After `each:` and a name, a comma that a name and `in` follow belongs to `each`. A comma that a key and a colon follow starts the next property, and one that `forward` and a name follow starts a `forward` entry (A.22). A property always has a colon after its key, and the names of `each` never have one. Without the separating comma, at least one source space precedes the next property.
 
 ## A.15. A typed list element against a field after a dash
 
@@ -6165,7 +6171,7 @@ The colon after `host` makes it a named property. The primary argument `server` 
 exec "make"
 ```
 
-A line that starts with `@` is an annotation or a prefix property, and no step. A step and a field start with a name. In the place of a value `@` starts an annotation that gives the value, and never a bracket: `content: @[env]` is the error `RCL1101`, at the bracket. Between the brackets of a prefix property, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy`, `args`, `using` and `outputs` take a block of fields or braces, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. The key is an `ArgKey`, which excludes the words of `PropertyWord`, so `@[when]` is always the guard.
+A line that starts with `@` is an annotation or a prefix property, and no step. A step and a field start with a name. In the place of a value `@` starts a value annotation, and never a bracket: `content: @[env]` is the error `RCL1101`, at the bracket. Between the brackets of a prefix property, the key decides the form of the value, as the key of a property in a block does: `on failure` and `always` take steps, `policy`, `args`, `using` and `outputs` take a block of fields or braces, `each` takes its names, `notify` takes handlers, and the other keys take a value. The indented lines belong to the prefix, and the owner stands at the indentation of the prefix. The key is an `ArgKey`, which excludes the words of `PropertyWord`, so `@[when]` is always the guard.
 
 ## A.18. The arguments of an annotation against an expression
 
@@ -6230,6 +6236,6 @@ values:
     admin: Server {forward source, port: 443}
 ```
 
-`forward` is an identifier that no class excludes, and the token after it decides. Two names next to each other are no expression and no field, so a name after `forward` makes the directive (section 18.5), as in the second invocation and in `admin`. Without a name after it, `forward` is a name itself: the primary argument of the first invocation, and a shorthand field of `web`. A colon after it makes it the name of an argument or of a field, a brace makes it a type, and a parenthesis a function. After the source, `only` and `except` start a filter when a bracket follows, and an argument when a colon follows: `deploy forward params only: [a]`.
+`forward` is an identifier that no class excludes, and the token after it decides. Two names next to each other are no expression and no field, so a name after `forward` makes the entry (section 18.5), as in the second invocation and in `admin`. Without a name after it, `forward` is a name itself: the primary argument of the first invocation, and a shorthand field of `web`. A colon after it makes it the name of an argument or of a field, a brace makes it a type, and a parenthesis a function. After the source, `only` and `except` start a filter when a bracket follows, and an argument when a colon follows: `deploy forward params only: [a]`.
 
 The source is a `VAR`, which excludes the words of `VarWord`. Without this restriction the third invocation would have two readings: the argument `forward` with the guard `only[a]`, or the source `when` with the filter `only [a]`. It is the argument with the guard. The word `forward` itself does not have to join `VarWord` (A.3), because a source follows it and no expression: no brace and no parenthesis goes on after the source, so `deploy forward x.y {a: 1}` is the error `RCL1101`, at the brace.

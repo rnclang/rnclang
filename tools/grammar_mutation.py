@@ -126,7 +126,7 @@ EQUIVALENT = {
     **dict.fromkeys(["Field/1.0:required-to-opt", "Forward/0:required-to-opt"],
                     "a Field and a Forward follow an IN or the end of a line of the same block, an NL, an OUT "
                     "or a BLOCK, and the scanner makes no NL right after any of them"),
-    "UnitAnnotation/1:required-to-opt":
+    "FileAnnotation/1:required-to-opt":
         'the scanner rejects "@" before a character that is no letter or "[" (rule 13), and the token after '
         'the word is "."',
 }

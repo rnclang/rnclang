@@ -69,7 +69,7 @@ cases:
       first: {host: "a", port: 443}
       last: {host: "a", port: 443}
       defaults: {host: "b", port: 80}
-  - name: the field forward and the directive forward between braces
+  - name: the field forward and the entry forward between braces
     source: |
       type Rule:
           port: int

@@ -12,16 +12,16 @@
 (* Files *)
 
 File
-    = UnitAnnotation* Import* Decl* Item* OwnOutput? EOF
+    = FileAnnotation* Import* Decl* Item* OwnOutput? EOF
 
 (* See language.md, section 13.2 for imports and section 39.7 for the
    default alias. *)
 
 Import
-    = Annotation* "import" StaticString ("as" ID)? NL
+    = OwnerAnnotation* "import" StaticString ("as" ID)? NL
 
 Decl
-    = Annotation* (Input | Params | Secret | Record | Template | TestDecl
+    = OwnerAnnotation* (Input | Params | Secret | Record | Template | TestDecl
       | Defaults | Handler | Operation | Session | Sessions)
 
 (* An operation of the file: language.md, section 13.17. *)
@@ -30,15 +30,15 @@ Operation
     = "operation" ID ":" NL IN OperationDecl* Item* OwnOutput? OUT
 
 OperationDecl
-    = Annotation* (Input | Params | Secret | Defaults | Handler | Session
+    = OwnerAnnotation* (Input | Params | Secret | Defaults | Handler | Session
       | Sessions)
 
 Item
-    = Annotation* Values
+    = OwnerAnnotation* Values
     | Step
 
 Step
-    = Annotation* (Prefix* Invoke | GroupPrefix* Group | MatchStep)
+    = OwnerAnnotation* (Prefix* Invoke | GroupPrefix* Group | MatchStep)
 
 Suite
     = NL IN Item+ OUT
@@ -79,11 +79,11 @@ Sessions
     = "sessions" ":" NL IN SessionEntry+ OUT
 
 SessionEntry
-    = Annotation* ID ":" Type (":" NL IN Field+ OUT | LineFields | NL)
+    = OwnerAnnotation* ID ":" Type (":" NL IN Field+ OUT | LineFields | NL)
 
 ParamEntry
     = "embed" Type NL
-    | Annotation* "primary"? ParamMarker? ID ParamValue NL
+    | OwnerAnnotation* "primary"? ParamMarker? ID ParamValue NL
 
 ParamValue
     = ":" Type Init?
@@ -129,7 +129,7 @@ Bindings
     | LineBinding ("," LineBinding)* NL
 
 Binding
-    = Annotation* ID ":" Value
+    = OwnerAnnotation* ID ":" Value
 
 LineBinding
     = ID ":" Expr
@@ -191,15 +191,15 @@ FieldSet
    element takes lint annotations: section 40.2. *)
 
 Elements
-    = NL IN (Annotation* DASH Element)+ OUT
+    = NL IN (OwnerAnnotation* DASH Element)+ OUT
 
 TypedBlock
     = Type ":" (NL IN (Forward | Field)+ OUT | Elements)
 
-(* The directive forward: language.md, section 18.5. It is a line of a
+(* The entry forward: language.md, section 18.5. It is a line of a
    typed block and of the block of an invocation, a part of the line of an
    invocation, and an entry between the braces of a typed record. "forward"
-   is an identifier, and the name after it makes the directive: appendix
+   is an identifier, and the name after it makes the entry: appendix
    A.22. *)
 
 Forward
@@ -405,14 +405,14 @@ GroupPart
    owner. An annotation in the place of a value has its parentheses, and
    neither a selector nor a payload. *)
 
-UnitAnnotation
+FileAnnotation
     = "@" "unit" "." QName AnnotationArgs? AnnotationPayload? NL
 
-Annotation
+OwnerAnnotation
     = "@" AnnotationName AnnotationArgs? AnnotationSelector?
       AnnotationPayload? NL
 
-AnnotationValue
+ValueAnnotation
     = "@" AnnotationName "(" AnnotationArgList? ")"
 
 AnnotationName
@@ -534,7 +534,7 @@ Title
    of its owner. *)
 
 OwnOutput
-    = Annotation* Output
+    = OwnerAnnotation* Output
 
 Output
     = "output" ":" TypedValue
@@ -617,7 +617,7 @@ Atom
     | "(" Expr ")"
     | "[" (ExprList | Comprehension)? "]"
     | RecordLiteral
-    | AnnotationValue
+    | ValueAnnotation
 
 (* Between braces a line break ends a field: the scanner reads it as the
    comma (language.md, section 33.14, rule 5). *)

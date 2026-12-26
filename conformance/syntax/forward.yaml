@@ -1,4 +1,4 @@
-# The directive forward (language.md, section 18.5): a line of a typed block
+# The entry forward (language.md, section 18.5): a line of a typed block
 # and of the block of an invocation, a part of the line of an invocation
 # (section 39.3), and an entry between the braces of a typed record, whose
 # cases are in typed-records.yaml. Each typed record and each invocation

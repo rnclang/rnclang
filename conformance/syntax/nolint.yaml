@@ -146,4 +146,4 @@ cases:
     source: |
       @nolint[env.PATH](rule-a): "Reason"
       exec "make"
-    error: {code: RCL1101, at: "1:8"}
+    error: {code: RCL1101, at: "1:18"}

@@ -1130,7 +1130,7 @@ cases:
       output:
           - @nolint(unused): "Reason"
             host: "a"
-    error: {code: RCL1101, at: "2:7"}
+    error: {code: RCL1101, at: "2:22"}
   - name: an annotation of an element needs its element
     source: |
       output:

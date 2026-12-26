@@ -1,6 +1,6 @@
 {
  "version": 2,
- "grammar": {"path": "spec/grammar.ebnf", "sha256": "039bb661531387182fd53a92daf892302ca7324f4582dd90f6d9410749d25f03"},
+ "grammar": {"path": "spec/grammar.ebnf", "sha256": "9157bc4a060589b49f57204f3ee216ff6621c3e7ee68520d83b243a82c0b49b8"},
  "profile": {"depth": 2, "maxTokens": 40, "maxCases": 6000},
  "cases": [
   {"root": "Expr", "source": "$(\"s\")\n", "result": "accept", "shape": []},

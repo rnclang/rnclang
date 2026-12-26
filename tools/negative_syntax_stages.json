@@ -666,7 +666,8 @@
     "check": "annotation_definitions"
   },
   "annotations.yaml:a guard is no annotation": {
-    "stage": "grammar"
+    "stage": "postparse",
+    "check": "annotation_definitions"
   },
   "annotations.yaml:a description is no annotation": {
     "stage": "postparse",

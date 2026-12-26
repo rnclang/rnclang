@@ -7,8 +7,8 @@ script reports the smallest part of it that has two, and both readings.
 language.md, appendix A, explains the places where a contextual token class
 or a token decides between two readings.
 After a unique reading, the script also checks the source-space rules between
-an invocation head and its primary argument and inside a symbol of a
-directive.
+an invocation head and its primary argument and inside a symbol of an
+annotation.
 
 The scanner makes the tokens of language.md, sections 33.13 and 33.14. The
 productions of tokens, from ID to the end of the grammar, are not parsed:
@@ -566,7 +566,7 @@ class Scanner:
                 column = end + 1
                 continue
             if char == "@":
-                # A directive or a prefix property (rule 13): the name or the
+                # An annotation or a prefix property (rule 13): the name or the
                 # bracket touches the at sign.
                 following = text[column + 1:column + 2]
                 if following not in LETTERS and following != "[":
@@ -1431,7 +1431,7 @@ def prefix_attachment(grammar, source):
     tokens = chart.tokens
     errors = []
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Annotation", "Prefix", "GroupPrefix"})})
+                    in tree_nodes(chart, {"OwnerAnnotation", "Prefix", "GroupPrefix"})})
     for first, last in spans:
         end = max(token.end_line for token in tokens[first:last]
                   if token.kind not in ("NL", "IN", "OUT"))
@@ -1474,10 +1474,10 @@ def annotation_definitions(grammar, source):
     if chart is None:
         return []
     tokens = chart.tokens
-    nodes = list(tree_nodes(chart, {"Annotation", "UnitAnnotation", "AnnotationValue", "Prefix",
+    nodes = list(tree_nodes(chart, {"OwnerAnnotation", "FileAnnotation", "ValueAnnotation", "Prefix",
                                     "GroupPrefix", *HOLDERS}))
     prefixes = {first: last for name, first, last in nodes
-                if name in ("Annotation", "Prefix", "GroupPrefix")}
+                if name in ("OwnerAnnotation", "Prefix", "GroupPrefix")}
     # An Item that is a Step has the tokens of the Step, which holds the annotation.
     holders = sorted((last - first, name == "Item", name, first, last) for name, first, last in nodes if name in HOLDERS)
 
@@ -1497,7 +1497,7 @@ def annotation_definitions(grammar, source):
         if name not in DEFINITIONS:
             return first + 1
         owners, kind, least, most, selector, payload = DEFINITIONS[name]
-        here = {"UnitAnnotation": "file", "AnnotationValue": "value"}.get(node) or place(first, last)
+        here = {"FileAnnotation": "file", "ValueAnnotation": "value"}.get(node) or place(first, last)
         if here not in owners:
             return first + 1
         count = 0
@@ -1520,7 +1520,7 @@ def annotation_definitions(grammar, source):
             if not selector:
                 return end
             end = next(i for i in range(end, last) if tokens[i].text == "]") + 1
-        has_payload = node != "AnnotationValue" and tokens[end].text == ":"
+        has_payload = node != "ValueAnnotation" and tokens[end].text == ":"
         if has_payload:
             held = [token for token in tokens[end + 1:last] if token.kind != "NL"]
             string = len(held) == 1 and held[0].kind in ("STR", "RAW")
@@ -1535,7 +1535,7 @@ def annotation_definitions(grammar, source):
 
     errors = []
     for node, first, last in nodes:
-        if node in ("Annotation", "UnitAnnotation", "AnnotationValue"):
+        if node in ("OwnerAnnotation", "FileAnnotation", "ValueAnnotation"):
             at = wrong(node, first, last)
             if at is not None:
                 errors.append(("RCL1206", f"{tokens[at].line}:{tokens[at].column}"))
@@ -1592,7 +1592,7 @@ def tag_lists(chart):
     tagged = False
     units = 0
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Annotation", "UnitAnnotation"})})
+                    in tree_nodes(chart, {"OwnerAnnotation", "FileAnnotation"})})
     for first, last in spans:
         if first != previous_end:
             tagged = False
@@ -1635,13 +1635,13 @@ def annotation_payloads(grammar, source):
         return []
     tokens = chart.tokens
     errors = tag_lists(chart)
-    for _, first, last in tree_nodes(chart, {"AnnotationPayload", "AnnotationValue"}):
+    for _, first, last in tree_nodes(chart, {"AnnotationPayload", "ValueAnnotation"}):
         for token in tokens[first:last]:
             if token.kind == "STR" and has_insertion(token.text):
                 errors.append(("RCL1204", f"{token.line}:{token.column}"))
     seen = set()
     previous_end = None
-    spans = sorted({(first, last) for _, first, last in tree_nodes(chart, {"Annotation"})})
+    spans = sorted({(first, last) for _, first, last in tree_nodes(chart, {"OwnerAnnotation"})})
     for first, last in spans:
         if first != previous_end:
             seen = set()

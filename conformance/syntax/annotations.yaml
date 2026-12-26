@@ -345,7 +345,7 @@ cases:
   - name: an at sign in an expression
     source: |
       message @name
-    error: {code: RCL1101, at: "1:9"}
+    error: {code: RCL1101, at: "1:14"}
 
   # Names, arguments and payloads
   - name: an unknown annotation
@@ -355,9 +355,9 @@ cases:
     error: {code: RCL1206, at: "1:2"}
   - name: a guard is no annotation
     source: |
-      @when: ready
+      @when(ready)
       exec "make"
-    error: {code: RCL1101, at: "1:2"}
+    error: {code: RCL1206, at: "1:2"}
   - name: a description is no annotation
     source: |
       @desc: "Installing"
