@@ -1,6 +1,6 @@
 # Files of the project in a program
 
-This document answers [#468](https://github.com/rnclang/rnclang/issues/468): whether the language needs the block `resources`. It is an audit with a recommendation. The owner of the language decides, and nothing in `spec/` changes before that.
+This document answers [#468](https://github.com/rnclang/rnclang/issues/468): whether the language needs the block `resources`. It is an audit with a recommendation. The owner of the language chose another form than the one that the audit recommended: section 9.
 
 ## 1. Result
 
@@ -135,3 +135,40 @@ A computed path stays an error. So the 188 tasks with a computed path stay witho
 ## 8. Found on the way
 
 Section 13.9 said that a module can be imported for its resources. Section 13.13 says that a module exports none, and that is the rule.
+
+## 9. The decision
+
+The owner chose an annotation in the place of the value:
+
+```rcl
+file "/etc/sysctl.d/99-tuning.conf":
+    content: @embed("./files/99-tuning.conf")
+
+file "/srv/logo.bin":
+    content: @embed.bytes("./files/logo.bin")
+```
+
+`@` already marked what is fixed before a run, so a reader sees at the place of use that the file is read by the check. The path needs no exception, because an annotation takes no expression as an argument.
+
+`@embed` is no special case of the grammar. All annotations have one form now, and the definition of each one says where it stands, before which owners, and what it takes ([language.md](../spec/language.md), section 40.2). The grammar had the places of `@build`, `@nolint` and `@tags` in ten rules before.
+
+Measured with `tools/grammar_conflicts.py` and `tools/grammar_corpus.py`, before and after the change:
+
+| | Before | After |
+|---|---|---|
+| Productions | 188 | 185 |
+| Rules without `?`, `*` and `+` | 533 | 517 |
+| Conflicts of a parser with one token of lookahead | 154 | 141 |
+| Groups of LR(1) conflicts | 35 | 33 |
+| LR(1) states of a file, and of an expression | 4289, 1596 | 4345, 1722 |
+| Inputs with two readings | 0 | 0, in 2139 inputs that the grammar gives |
+
+So the grammar has fewer rules and fewer places where a parser has to look further. It has more states, because an annotation can stand in an expression.
+
+An annotation is not confused with its neighbors for these reasons:
+
+- `@[key]: value` has a bracket directly after the `@`, and an annotation has a name.
+- An annotation before an owner stands on a line of its own. No step, no field and no element of a list starts with `@`.
+- In the place of a value, an annotation always has its parentheses, and it has no payload. So a colon after it belongs to the construct around it.
+
+Annotations that a scenario declares are a question of their own: [#513](https://github.com/rnclang/rnclang/issues/513).

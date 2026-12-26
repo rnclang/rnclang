@@ -14,7 +14,8 @@ baselines:
 # pinned grammar has no directive `@tags`. The specification took the
 # candidate tags-directive with issue 334, so a fact whose reading changed
 # has two counts: "before" by the pinned grammar, and "readings" by the
-# grammar after the change.
+# grammar after the change. Issue 468 changed five more: the definition of an
+# annotation says what it takes, and not the grammar.
 facts:
   # The form of the owner (issue 334) and the forms near it.
   - id: tags-before-an-invocation
@@ -50,12 +51,14 @@ facts:
     source: |
       @tags("patch", "security")
       package.upgrade
-    readings: 0
+    before: 0
+    readings: 1
   - id: tags-as-a-payload
     source: |
       @tags: ["patch", "security"]
       package.upgrade
-    readings: 0
+    before: 0
+    readings: 1
   - id: tags-as-a-prefix-property
     source: |
       @[tags]: ["patch", "security"]
@@ -66,12 +69,14 @@ facts:
     source: |
       @nolint(unused)
       exec "make"
-    readings: 0
+    before: 0
+    readings: 1
   - id: build-without-a-payload
     source: |
       @build(os)
       exec "make"
-    readings: 0
+    before: 0
+    readings: 1
   - id: nolint-with-a-payload
     source: |
       @nolint(unused): "Read by the caller"
@@ -91,7 +96,8 @@ facts:
       match family:
           "debian":
               exec "a"
-    readings: 0
+    before: 0
+    readings: 1
   # `tags` is a name like every other: `@` and the name make the directive.
   - id: tags-a-value
     source: |

@@ -25,7 +25,7 @@ The value comes from outside the scenario:
 | The entry scenario | The sources of section 8 |
 | A module | The caller, through `using` (section 6) |
 
-A scenario never contains the value of a secret. A static resource is never a secret.
+A scenario never contains the value of a secret. A file of the project is never a secret.
 
 ---
 
@@ -45,7 +45,7 @@ The level is a fact about the source. It does not depend on the value at run tim
 |---|---|
 | A literal | Public |
 | The name of a secret | Sensitive |
-| The name of a parameter; `args`, `params`, `run`; a static resource | Public |
+| The name of a parameter; `args`, `params`, `run`; `@embed` | Public |
 | A name that `values` binds | The level of its expression |
 | A name of `each` | The level of the collection |
 | A field of a result | Section 3 |

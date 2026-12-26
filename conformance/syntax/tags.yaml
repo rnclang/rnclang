@@ -1,4 +1,4 @@
-# Tags (language.md, sections 33.15, 40.1, 40.2 and 40.8): the directives
+# Tags (language.md, sections 33.15, 40.1, 40.2 and 40.8): the annotations
 # @tags and @unit.tags, their form, their owners, and what the syntax stage
 # rejects. The check rejects a reserved name and a tag inside a hook or a
 # handler.
@@ -47,7 +47,7 @@ cases:
     formatted: |
       @tags(security, patch, always)
       package.upgrade
-  - name: tags with the other directives and the prefix properties
+  - name: tags with the other annotations and the prefix properties
     source: |
       ## Upgrades every package.
       @build(os): "linux"
@@ -116,7 +116,7 @@ cases:
       @unit.tags(web)
       @unit.build(os): "linux"
       exec "x"
-  - name: tags is a name where no directive stands
+  - name: tags is a name where no annotation stands
     source: |
       values:
           tags: ["a", "b"]
@@ -168,17 +168,17 @@ cases:
     source: |
       @tags("patch", "security")
       package.upgrade
-    error: {code: RCL1101, at: "1:7"}
+    error: {code: RCL1206, at: "1:7"}
   - name: tags with a payload
     source: |
       @tags(patch): "Monthly"
       package.upgrade
-    error: {code: RCL1101, at: "1:13"}
+    error: {code: RCL1206, at: "1:15"}
   - name: tags as a payload
     source: |
       @tags: ["patch"]
       package.upgrade
-    error: {code: RCL1101, at: "1:6"}
+    error: {code: RCL1206, at: "1:8"}
   - name: an empty list of tags
     source: |
       @tags()
@@ -188,7 +188,7 @@ cases:
     source: |
       @tags
       package.upgrade
-    error: {code: RCL1101, at: "1:6"}
+    error: {code: RCL1206, at: "1:2"}
   - name: tags on the line of the step
     source: |
       @tags(patch) package.upgrade
@@ -222,7 +222,7 @@ cases:
     source: |
       @tags(patch)[cmd]
       exec "x"
-    error: {code: RCL1101, at: "1:13"}
+    error: {code: RCL1206, at: "1:13"}
   - name: tags after a prefix property
     source: |
       @[title]: "Upgrade"
@@ -233,30 +233,30 @@ cases:
     source: |
       @tags(patch)
       import "./patch.rcl" as patch
-    error: {code: RCL1101, at: "2:1"}
+    error: {code: RCL1206, at: "1:2"}
   - name: tags before a parameter
     source: |
       @tags(patch)
       param release: string
-    error: {code: RCL1101, at: "2:1"}
+    error: {code: RCL1206, at: "1:2"}
   - name: tags before a values block
     source: |
       @tags(patch)
       values:
           root: "/opt"
-    error: {code: RCL1101, at: "2:1"}
+    error: {code: RCL1206, at: "1:2"}
   - name: tags before a binding of a values block
     source: |
       values:
           @tags(patch)
           root: "/opt"
-    error: {code: RCL1101, at: "2:6"}
+    error: {code: RCL1206, at: "2:6"}
   - name: tags before a handler
     source: |
       @tags(reload)
       handler reload:
           exec "systemctl reload nginx"
-    error: {code: RCL1101, at: "2:1"}
+    error: {code: RCL1206, at: "1:2"}
   - name: tags before a case of a match step
     source: |
       match family:
@@ -270,14 +270,14 @@ cases:
 
       @tags(patch)
       output: 1
-    error: {code: RCL1101, at: "4:1"}
+    error: {code: RCL1206, at: "3:2"}
   - name: tags before an element of a list
     source: |
       values:
           items:
               @tags(patch)
               - 1
-    error: {code: RCL1101, at: "3:10"}
+    error: {code: RCL1206, at: "3:10"}
   - name: tags in the block of an invocation
     source: |
       exec "x":
@@ -300,7 +300,7 @@ cases:
     source: |
       @unit.tags(patch): "x"
       exec "x"
-    error: {code: RCL1101, at: "1:18"}
+    error: {code: RCL1206, at: "1:20"}
   - name: a second list of tags before one owner
     source: |
       @tags(patch)

@@ -14,7 +14,8 @@ baselines:
 # by the grammar after issue 282, the candidate typed-forms, and "before" by the
 # pinned grammar where the two differ. Issues 332 and 370 changed the grammar
 # again: 332 gave typed-record-forward its reading, and each added a group at
-# the end.
+# the end. Since issue 468 the definition of an annotation says before which
+# owners it stands, and not the grammar: four facts got a reading.
 facts:
   # The forms of issue 282.
   - id: name-of-a-value
@@ -1108,7 +1109,8 @@ facts:
     source: |
       @build(os): "linux"
       output: x
-    readings: 0
+    before: 0
+    readings: 1
   - id: nolint-before-the-output-of-an-invocation
     source: |
       deploy "x":
@@ -1226,7 +1228,8 @@ facts:
           servers:
               @build(os): "linux"
               - Server: "foo"
-    readings: 0
+    before: 0
+    readings: 1
   - id: nolint-before-a-field
     source: |
       values:
@@ -1607,12 +1610,14 @@ facts:
       @nolint(hides-prelude-name): "why"
       sessions:
           exec: sudo
-    readings: 0
+    before: 0
+    readings: 1
   - id: build-before-a-required-session
     source: |
       @build(os): "linux"
       session sudo: host
-    readings: 0
+    before: 0
+    readings: 1
 
 # Changes of spec/grammar.ebnf, each a list of replacements.
 candidates:

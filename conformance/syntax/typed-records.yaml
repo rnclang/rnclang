@@ -1,5 +1,5 @@
 # Typed records without a word (language.md, sections 4.4, 11.2 and 11.3), the
-# reserved words when, for, each and collect (section 3.3), lint directives
+# reserved words when, for, each and collect (section 3.3), lint annotations
 # before an output and before an element (section 40.2), and the canonical
 # text (format.md, sections 6 and 9.13).
 cases:
@@ -790,8 +790,8 @@ cases:
           both: {old, new}
       output: new
 
-  # Lint directives before an output and before an element
-  - name: a lint directive before the output of a file
+  # Lint annotations before an output and before an element
+  - name: a lint annotation before the output of a file
     source: |
       deploy "x"
       @nolint(misleading-type-reference):"The key comes from the report format"
@@ -802,7 +802,7 @@ cases:
       @nolint(misleading-type-reference): "The key comes from the report format"
       output:
           - Server: "db"
-  - name: a lint directive before the output of a case
+  - name: a lint annotation before the output of a case
     source: |
       match kind:
           "a":
@@ -823,7 +823,7 @@ cases:
               @nolint(misleading-type-reference): "Reason"
               outputs:
                   web: Server
-  - name: lint directives before the elements of a list
+  - name: lint annotations before the elements of a list
     source: |
       values:
           items:
@@ -848,7 +848,7 @@ cases:
               - hosts:
                     @nolint(misleading-type-reference): "External schema"
                     - Server: "bar"
-  - name: lint directives before the elements of an argument, of a typed list and of an output
+  - name: lint annotations before the elements of an argument, of a typed list and of an output
     source: |
       deploy "x":
           items:
@@ -1107,42 +1107,42 @@ cases:
       import "lib/checks.rcl" as when
     error: {code: RCL1205, at: "1:28"}
 
-  # Errors of lint directives
-  - name: no build directive before an output
+  # Errors of lint annotations
+  - name: no build annotation before an output
     source: |
       @build(os): "linux"
       output: x
-    error: {code: RCL1101, at: "2:1"}
-  - name: no directive before the output of an invocation
+    error: {code: RCL1206, at: "1:2"}
+  - name: no annotation before the output of an invocation
     source: |
       deploy "x":
           @nolint(unused): "Reason"
           output: x
     error: {code: RCL1101, at: "2:5"}
-  - name: no build directive before an element
+  - name: no build annotation before an element
     source: |
       output:
           @build(os): "linux"
           - "a"
-    error: {code: RCL1101, at: "2:6"}
-  - name: no directive after a dash
+    error: {code: RCL1206, at: "2:6"}
+  - name: no annotation after a dash
     source: |
       output:
           - @nolint(unused): "Reason"
             host: "a"
     error: {code: RCL1101, at: "2:7"}
-  - name: a directive of an element needs its element
+  - name: an annotation of an element needs its element
     source: |
       output:
           - "a"
           @nolint(unused): "Reason"
     error: {code: RCL1101, at: "4:1"}
-  - name: a lint directive at the end of a file needs its output
+  - name: a lint annotation at the end of a file needs its output
     source: |
       deploy "x"
       @nolint(unused): "Reason"
     error: {code: RCL1101, at: "3:1"}
-  - name: a lint directive at the end of a case needs its output
+  - name: a lint annotation at the end of a case needs its output
     source: |
       match kind:
           "a":
@@ -1151,7 +1151,7 @@ cases:
           else:
               deploy "y"
     error: {code: RCL1101, at: "5:5"}
-  - name: the reason of a lint directive before an output is not blank
+  - name: the reason of a lint annotation before an output is not blank
     source: |
       @nolint(unused): ""
       output: 1
@@ -1163,14 +1163,14 @@ cases:
           @nolint(unused): "Another reason"
           - 1
     error: {code: RCL1201, at: "3:13"}
-  - name: an element stands on the line after its directive
+  - name: an element stands on the line after its annotation
     source: |
       output:
           @nolint(unused): "Reason"
 
           - 1
     error: {code: RCL1202, at: "2:5"}
-  - name: no directive before a field
+  - name: no annotation before a field
     source: |
       values:
           web:

@@ -1107,7 +1107,7 @@ def reserved_option_errors(root):
 # The productions of spec/grammar.ebnf that declare names. The names are the
 # identifiers that stand in the production itself, not in a part of it.
 DECLARING = {"Import", "Param", "ParamEntry", "TemplateParam", "Secret", "Session", "SessionEntry",
-             "Record", "Formals", "Binding", "LineBinding", "Iteration", "Comprehension", "Asset",
+             "Record", "Formals", "Binding", "LineBinding", "Iteration", "Comprehension",
              "Template", "Section", "Alias", "Handler"}
 
 

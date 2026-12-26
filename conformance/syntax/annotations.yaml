@@ -1,8 +1,111 @@
-# Directives (language.md, sections 3.6 and 33.14, and chapter 40): their
-# form, their owners and the directives of the whole file. The lint rule
-# names are examples; the syntax does not resolve them.
+# Annotations (language.md, sections 3.6, 33.14 and 33.15, and chapter 40):
+# their form, their places and their owners. The lint rule names are examples;
+# the syntax does not resolve them, and it reads no file of @embed.
 cases:
-  - name: directives before every owner that takes them
+  - name: annotations in the place of a value
+    source: |
+      param motd: string = @embed("./motd.txt")
+
+      values:
+          both: [@embed('./a.txt'), @embed( "./b.txt" ,)]
+          parts:
+              - @embed("./a.txt")
+              - name: @embed("./b.txt")
+
+      @[content]: @embed("./motd.txt")
+      file "/etc/motd"
+
+      file "/opt/logo.png", content: @embed.bytes("./logo.png")
+
+      message @embed(
+          "./motd.txt"
+      ), when: @embed("./a.txt") != ""
+
+      message "$(trim(@embed("./motd.txt"))): $(sha256(@embed.bytes("./logo.png")))"
+    formatted: |
+      param motd: string = @embed("./motd.txt")
+
+      values:
+          both: [@embed('./a.txt'), @embed("./b.txt")]
+          parts:
+              - @embed("./a.txt")
+              - name: @embed("./b.txt")
+
+      @[content]: @embed("./motd.txt")
+      file "/etc/motd"
+
+      file "/opt/logo.png", content: @embed.bytes("./logo.png")
+
+      message @embed(
+          "./motd.txt",
+      ), when: @embed("./a.txt") != ""
+
+      message "$(trim(@embed("./motd.txt"))): $(sha256(@embed.bytes("./logo.png")))"
+  - name: an annotation of a value on a line of its own
+    source: |
+      @embed("./motd.txt")
+      file "/etc/motd"
+    error: {code: RCL1206, at: "1:2"}
+  - name: an annotation of an owner in the place of a value
+    source: |
+      message @tags(a)
+    error: {code: RCL1206, at: "1:10"}
+  - name: an unknown annotation in the place of a value
+    source: |
+      message @embed.lines("./motd.txt")
+    error: {code: RCL1206, at: "1:10"}
+  - name: an annotation of a value without its argument
+    source: |
+      message @embed()
+    error: {code: RCL1206, at: "1:10"}
+  - name: a second path in an annotation of a value
+    source: |
+      message @embed("./a.txt", "./b.txt")
+    error: {code: RCL1206, at: "1:27"}
+  - name: a name as the path in an annotation of a value
+    source: |
+      param path: string
+
+      message @embed(path)
+    error: {code: RCL1206, at: "3:16"}
+  - name: an expression as the path in an annotation of a value
+    source: |
+      message @embed("./a" + ".txt")
+    error: {code: RCL1101, at: "1:22"}
+  - name: a path with an insertion in an annotation of a value
+    source: |
+      param name: string
+
+      message @embed("./$name.txt")
+    error: {code: RCL1204, at: "3:16"}
+  - name: an annotation of a value without parentheses
+    source: |
+      message @embed
+    error: {code: RCL1101, at: "1:15"}
+  - name: an annotation of the file in the place of a value
+    source: |
+      message @unit.tags(a)
+    error: {code: RCL1101, at: "1:10"}
+  - name: the bracket of a prefix property in the place of a value
+    source: |
+      message @[env]
+    error: {code: RCL1101, at: "1:10"}
+  - name: a payload of another form
+    source: |
+      @nolint(missing-title): build.os == "linux"
+      message "a"
+    error: {code: RCL1206, at: "1:25"}
+  - name: a list of values without a selector
+    source: |
+      @build: ["linux", "darwin"]
+      message "a"
+    error: {code: RCL1206, at: "1:9"}
+  - name: a condition after a selector
+    source: |
+      @build(os): build.arch == "arm64"
+      message "a"
+    error: {code: RCL1206, at: "1:13"}
+  - name: annotations before every owner that takes them
     source: |
       # Build the demo.
       @unit.build(os): ["linux", "darwin"]
@@ -87,7 +190,7 @@ cases:
       group "Install":
           steps:
               install prefix
-  - name: lint directives before a record type and before a session
+  - name: lint annotations before a record type and before a session
     source: |
       ## A host of the vendor.
       @build(os): "linux"
@@ -125,7 +228,7 @@ cases:
           @nolint(camel-case): "The name of the vendor"
           user_root: sudo via: exec
           here: local
-  - name: a lint directive before a template
+  - name: a lint annotation before a template
     source: |
       ## The unit of the application.
       @nolint(unencoded-insertion) : "The names have only letters"
@@ -145,7 +248,7 @@ cases:
     formatted: |
       @build: (build.os == "linux" or build.os == "darwin") and build.arch == "arm64"
       exec "uname -m"
-  - name: the order of directives is kept
+  - name: the order of annotations is kept
     source: |
       @nolint(exec-prefer-native): "Legacy installation procedure"
       @build(os): "linux"
@@ -154,7 +257,7 @@ cases:
       @nolint(exec-prefer-native): "Legacy installation procedure"
       @build(os): "linux"
       exec "make install"
-  - name: several directives before a parameter and a match step
+  - name: several annotations before a parameter and a match step
     source: |
       @build(os): "linux"
       @nolint(hardcoded-path): "The vendor fixes the path"
@@ -199,14 +302,14 @@ cases:
           rule2,
       ): "Upstream compatibility requirement"
       exec "make install"
-  - name: spaces of a directive are normalized
+  - name: spaces of an annotation are normalized
     source: |
       @build ( os ) :  [ "linux","darwin" ]
       exec "uname"
     formatted: |
       @build(os): ["linux", "darwin"]
       exec "uname"
-  - name: a directive of the file with a comment and an empty line
+  - name: an annotation of the file with a comment and an empty line
     source: |
       ## The installer of the demo.
 
@@ -221,7 +324,7 @@ cases:
       @unit.build(arch): ["amd64", "arm64"]
 
       exec "make install"
-  - name: a directive of the file before a step
+  - name: an annotation of the file before a step
     source: |
       @unit.build: build.os == "linux"
       exec "make install"
@@ -245,38 +348,38 @@ cases:
     error: {code: RCL1101, at: "1:9"}
 
   # Names, arguments and payloads
-  - name: an unknown directive
+  - name: an unknown annotation
     source: |
       @cfg(os): "linux"
       exec "make"
-    error: {code: RCL1101, at: "1:2"}
-  - name: a guard is no directive
+    error: {code: RCL1206, at: "1:2"}
+  - name: a guard is no annotation
     source: |
       @when: ready
       exec "make"
     error: {code: RCL1101, at: "1:2"}
-  - name: a description is no directive
+  - name: a description is no annotation
     source: |
       @desc: "Installing"
       exec "make"
-    error: {code: RCL1101, at: "1:2"}
-  - name: a requirement is no directive
+    error: {code: RCL1206, at: "1:2"}
+  - name: a requirement is no annotation
     source: |
       @requires(os): "linux"
       exec "make"
-    error: {code: RCL1101, at: "1:2"}
-  - name: an unknown directive of the file
+    error: {code: RCL1206, at: "1:2"}
+  - name: an unknown annotation of the file
     source: |
       @unit.nolint(exec-prefer-native): "Legacy"
       exec "make"
-    error: {code: RCL1101, at: "1:7"}
-  - name: a directive of the file after an import
+    error: {code: RCL1206, at: "1:2"}
+  - name: an annotation of the file after an import
     source: |
       import "./lib.rcl" as lib
       @unit.build(os): "linux"
       exec "make"
     error: {code: RCL1101, at: "2:2"}
-  - name: a directive of the file after a local directive
+  - name: an annotation of the file after a local annotation
     source: |
       @build(os): "linux"
       @unit.build(arch): "arm64"
@@ -286,12 +389,12 @@ cases:
     source: |
       @build("os"): "linux"
       exec "make"
-    error: {code: RCL1101, at: "1:8"}
+    error: {code: RCL1206, at: "1:8"}
   - name: two selectors
     source: |
       @build(os, arch): ["linux", "arm64"]
       exec "make"
-    error: {code: RCL1101, at: "1:12"}
+    error: {code: RCL1206, at: "1:12"}
   - name: an empty list of rules
     source: |
       @nolint(): "Legacy installation procedure"
@@ -301,7 +404,7 @@ cases:
     source: |
       @nolint("exec-prefer-native"): "Legacy installation procedure"
       exec "make"
-    error: {code: RCL1101, at: "1:9"}
+    error: {code: RCL1206, at: "1:9"}
   - name: two hyphens in a rule name
     source: |
       @nolint(foo--bar): "Legacy installation procedure"
@@ -327,7 +430,7 @@ cases:
     source: |
       @nolint(exec-prefer-native)
       exec "make"
-    error: {code: RCL1101, at: "1:28"}
+    error: {code: RCL1206, at: "1:2"}
   - name: a reason that is no string literal
     source: |
       @nolint(exec-prefer-native): reason
@@ -335,60 +438,60 @@ cases:
     error: {code: RCL1101, at: "1:30"}
 
   # Owners
-  - name: a lint directive before a match step
+  - name: a lint annotation before a match step
     source: |
       @nolint(exec-prefer-native): "Legacy installation procedure"
       match family:
           "debian": message "Debian"
-    error: {code: RCL1101, at: "2:1"}
-  - name: a lint directive before a sessions block
+    error: {code: RCL1206, at: "1:2"}
+  - name: a lint annotation before a sessions block
     source: |
       @nolint(hides-prelude-name): "The session replaces sudo"
       sessions:
           sudo: ssh via: remote
-    error: {code: RCL1101, at: "2:1"}
-  - name: a build directive before a required session
+    error: {code: RCL1206, at: "1:2"}
+  - name: a build annotation before a required session
     source: |
       @build(os): "linux"
       session storage: host
-    error: {code: RCL1101, at: "2:1"}
-  - name: a build directive before an entry of sessions
+    error: {code: RCL1206, at: "1:2"}
+  - name: a build annotation before an entry of sessions
     source: |
       sessions:
           @build(os): "linux"
           root: sudo
-    error: {code: RCL1101, at: "2:6"}
-  - name: a lint directive after the last entry of sessions
+    error: {code: RCL1206, at: "2:6"}
+  - name: a lint annotation after the last entry of sessions
     source: |
       sessions:
           root: sudo
           @nolint(hides-prelude-name): "The session replaces sudo"
       exec "make"
     error: {code: RCL1101, at: "4:1"}
-  - name: a directive before a values block
+  - name: an annotation before a values block
     source: |
       @build(os): "linux"
       values:
           dir: "/src"
-    error: {code: RCL1101, at: "2:1"}
-  - name: a directive before the output of the scenario
+    error: {code: RCL1206, at: "1:2"}
+  - name: an annotation before the output of the scenario
     source: |
       exec "make"
       @build(os): "linux"
       output: 1
-    error: {code: RCL1101, at: "3:1"}
-  - name: a directive on the line of a case
+    error: {code: RCL1206, at: "2:2"}
+  - name: an annotation on the line of a case
     source: |
       match family:
           "debian": @build(os): "linux"
     error: {code: RCL1101, at: "2:15"}
-  - name: an empty line after a directive
+  - name: an empty line after an annotation
     source: |
       @build(os): "linux"
 
       import "./lib.rcl" as lib
     error: {code: RCL1202, at: "1:1"}
-  - name: a comment line after a directive of a binding
+  - name: a comment line after an annotation of a binding
     source: |
       values:
           @build(os): "linux"

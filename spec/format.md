@@ -20,9 +20,9 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - A line has no spaces at its end. The text of a block literal is the exception (section 7).
 - The file ends with one line feed. A file without code and without comments is empty.
 - Empty lines at the start and at the end of the file are removed. Several empty lines in a row become one.
-- One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, `resources`, a template, a test, `defaults`, a handler, an operation, and a session, which is `session` or `sessions`. In the block of an operation the same rules hold for its declarations and its steps.
+- One empty line stands between two declarations of different kinds. The kinds are: an import, a parameter, a record type, a template, a test, `defaults`, a handler, an operation, and a session, which is `session` or `sessions`. In the block of an operation the same rules hold for its declarations and its steps.
 - One empty line stands between two steps that are both written as blocks in the canonical text. A step is written as a block when its head line opens a block: an invocation in the block form, a group and a `match` step. A step whose prefix property has a block below its line is written as a block too.
-- The directives and the prefix properties of an owner are part of it ([language.md](language.md), section 3.6). An empty line that this section puts before a declaration or a step stands before the first of them. No empty line stands between them, or between the last of them and the owner.
+- The annotations and the prefix properties of an owner are part of it ([language.md](language.md), section 3.6). An empty line that this section puts before a declaration or a step stands before the first of them. No empty line stands between them, or between the last of them and the owner.
 - Section 5 separates documentation blocks that a change in indentation would join to another block or to code.
 - Everywhere else an empty line stays where the source has one, and the formatter adds none.
 
@@ -51,14 +51,14 @@ The rules below hold for a `.rcl` file. The formatter does not change a template
 - A comment on its own line keeps its line. It is indented like the lines of its block.
 - Its block is the innermost block that is open before the next line of code, or that this line opens, and whose column in the source is not greater than the column of the comment. A comment does not leave a block that the next line of code is in. After the last line of code, the next line is the end of the file, at column 1.
 - A comment after code on the same line stays on that line. Four spaces stand between the code and the `#`.
-- A comment between the dash of a list element and the first field of its block keeps its place: on the line of the dash, or on a line of its own below it. The first field then stands on a line of its own, four spaces to the right of the dash. Above the dash, the comment could separate a directive of the element from its owner ([language.md](language.md), section 3.6).
+- A comment between the dash of a list element and the first field of its block keeps its place: on the line of the dash, or on a line of its own below it. The first field then stands on a line of its own, four spaces to the right of the dash. Above the dash, the comment could separate an annotation of the element from its owner ([language.md](language.md), section 3.6).
 - The text of a comment does not change, except the spaces at its end.
 - Keep the attachment of documentation comments ([language.md](language.md#34-comments), section 3.4). Before the first line of code, leave a top-level `##` line at column 1 and give an indented `##` line exactly one space of indentation. An indented block there cannot become the file description or the help of the first declaration.
 - After the first line of code, if a whole `##` line is immediately followed by code or another whole `##` line at a different indentation in the source or in the canonical text, put an empty line between them. A closing bracket or brace is code too, and section 6 can move it to another column. The usual rule for the block determines the indentation of the comment. A comment after code on the same line never starts a documentation block.
 
 # 6. Brackets on several lines
 
-A list in square brackets, the fields of braces, the arguments of a call in parentheses and the arguments of a directive take one of two forms. The source decides which. Here and in section 9, braces are of every kind: for a record and for a map, with a type before them and without one. A `forward` between the braces of a typed record counts as a field ([language.md](language.md), section 18.5).
+A list in square brackets, the fields of braces, the arguments of a call in parentheses and the arguments of an annotation take one of two forms. The source decides which. Here and in section 9, braces are of every kind: for a record and for a map, with a type before them and without one. A `forward` between the braces of a typed record counts as a field ([language.md](language.md), section 18.5).
 
 Braces without a field and without a comment are written `{}`, for every layout of the source and on a line of every length. The rules below are for the others.
 
@@ -358,16 +358,16 @@ The third step becomes
 exec "make"
 ```
 
-# 10. Directives
+# 10. Annotations
 
-Keep every directive in its place and order: before its owner at the indentation of the owner, or at the start of the file for a directive of the whole file ([language.md](language.md), chapter 40). A directive of an element of a list block stands on a line of its own before the element, in the column of its dash.
+Keep every annotation in its place and order: before its owner at the indentation of the owner, at the start of the file for an annotation of the whole file, or in the place of its value ([language.md](language.md), chapter 40). An annotation of an element of a list block stands on a line of its own before the element, in the column of its dash.
 
 The formatter needs no build target. It formats the owners that a target removes and the files that it excludes like every other source, and it keeps them ([language.md](language.md), section 40.5).
 
 - Write `@`, the name and `(` with no space between them. The arguments take one of the two forms of section 6: on one line with a comma and a space between two arguments and no comma after the last, or one argument on each line with a comma after each, when a line break follows `(` in the source or the list holds a comment. No space stands inside a symbol.
 - The selector of `@nolint` touches the `)` before it, and no space stands inside its brackets or around a `.`: `@nolint(hardcoded-path)[env.PATH]`.
-- No space stands before the colon, and one space follows it. The payload follows the rules of expressions, and a string literal keeps its text (section 7).
-- A directive without a payload, `@tags` and `@unit.tags`, ends with its `)`. Keep its symbols in the order of the source.
+- No space stands before the colon, and one space follows it. The payload follows the rules of expressions. A string literal keeps its text, also as an argument (section 7).
+- An annotation without a payload, such as `@tags` and `@embed`, ends with its `)`. Keep its symbols in the order of the source.
 
 ```rcl
 @build(os): ["linux", "darwin"]

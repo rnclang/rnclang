@@ -409,7 +409,7 @@ A name that is bound in a sequence can be read in the later steps of that sequen
 
 # 11. Tags
 
-A run can perform a part of a scenario. A step carries tags, which the directives `@tags` and `@unit.tags` write (language.md, section 40.8), and the options `--tags` and `--skip-tags` of a program select by them (tool.md, section "Tags"). The selection is made once, before the first step, from the tags of the program and the two options. Nothing that a run computes changes it, and no expression reads it.
+A run can perform a part of a scenario. A step carries tags, which the annotations `@tags` and `@unit.tags` write (language.md, section 40.8), and the options `--tags` and `--skip-tags` of a program select by them (tool.md, section "Tags"). The selection is made once, before the first step, from the tags of the program and the two options. Nothing that a run computes changes it, and no expression reads it.
 
 ## 11.1. The tags of a step
 
@@ -420,7 +420,7 @@ The tags of a step are:
 - the symbols of `@unit.tags` of its file;
 - for a step of a module, the tags of the invocation that entered the module.
 
-A tag passes down to every step below its owner, at any depth, and never upward. The tags of a program are the symbols of the directives of its files, after the selection of source (language.md, section 40.5).
+A tag passes down to every step below its owner, at any depth, and never upward. The tags of a program are the symbols of the annotations of its files, after the selection of source (language.md, section 40.5).
 
 ## 11.2. The selection
 
@@ -432,7 +432,7 @@ A tag passes down to every step below its owner, at any depth, and never upward.
 
 So several tags of `--tags` select with OR, and `--skip-tags` wins over `--tags` and over `always`.
 
-- An operation that is a module (language.md, section 13.16) is one operation. It is selected as a whole by the tags of its invocation, and a directive inside its module plays no part.
+- An operation that is a module (language.md, section 13.16) is one operation. It is selected as a whole by the tags of its invocation, and an annotation inside its module plays no part.
 - A group, a `match` step and an invocation of a module hold steps. If such a step holds an operation, at any depth, the steps in it decide: it is entered if one of them is selected or entered, among its steps, in a case, or in the module.
 - A step of these three kinds that holds no operation is selected by its own tags, with the same three conditions, and a selected one is entered. So is every step that holds it. For an invocation of a module, the symbols of `@unit.tags` of the module belong to these tags, as they do for an operation in the module.
 - The steps of hooks and of handlers do not count. A group whose only operation stands in a hook holds none.
@@ -508,7 +508,7 @@ A read is followed to what binds the name:
 | The result of a step, bound with `as` | That step. If the expression reads the output of the result: also what `output` or `outputs` of a group, of every case of a `match` step, or of the module of an invocation reads |
 | A binding of `values` | What the expression of the binding reads |
 | A session that the step uses: before its head, in `on`, in `using`, or through a setting of such a session | What the settings of the session read |
-| A parameter, a name of `each`, `result`, a secret, a static resource | Nothing: no step binds it |
+| A parameter, a name of `each`, `result`, a secret, `@embed` | Nothing: no step binds it |
 
 - An expression reads the output of a result unless it reads only common fields that are no output: `status`, `outcome`, `succeeded`, `failed`, `skipped`, `changed`, `attempts`, `duration` and `error`.
 - The reads are those that the source writes, whichever operand a run evaluates: `a.text if ready else ""` reads `a`.

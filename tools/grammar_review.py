@@ -1422,23 +1422,124 @@ def unique_chart(grammar, source):
 
 
 def prefix_attachment(grammar, source):
-    """A directive or a prefix property and the line after it: language.md,
+    """An annotation or a prefix property and the line after it: language.md,
     section 3.6. The next prefix or the owner stands on the line after the
-    last line of code of the prefix. A lint directive before an output and
-    before an element of a list is a NoLint with no Directive around it."""
+    last line of code of the prefix."""
     chart = unique_chart(grammar, source)
     if chart is None:
         return []
     tokens = chart.tokens
     errors = []
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Directive", "NoLint", "Tags", "Prefix", "GroupPrefix"})})
+                    in tree_nodes(chart, {"Annotation", "Prefix", "GroupPrefix"})})
     for first, last in spans:
         end = max(token.end_line for token in tokens[first:last]
                   if token.kind not in ("NL", "IN", "OUT"))
         if tokens[last].line != end + 1:
             errors.append(("RCL1202", f"{tokens[first].line}:{tokens[first].column}"))
     return errors
+
+
+# The constructs before which an annotation stands, by the rule that holds the
+# annotation, and for a declaration and a step by its first word.
+HOLDERS = {"Import": "import", "Decl": None, "OperationDecl": None, "Item": "values",
+           "Step": None, "SessionEntry": "entry", "ParamEntry": "param", "Binding": "binding",
+           "Elements": "element", "OwnOutput": "output"}
+WORDS = {word: word for word in ("param", "params", "secret", "type", "template", "test", "defaults",
+                                 "handler", "operation", "session", "sessions", "match", "group")}
+WORDS["primary"] = "param"
+# The definitions of the annotations: language.md, section 40.2. The owners,
+# or the place; the kind and the number of the arguments; whether a selector
+# can stand; and the form of the payload.
+LINTED = {"import", "param", "secret", "type", "template", "operation", "session", "entry", "binding",
+          "invocation", "group", "output", "element"}
+SELECTED = {"import", "param", "params", "secret", "type", "template", "test", "defaults", "handler",
+            "operation", "binding", "invocation", "group", "match"}
+TAGGED = {"invocation", "group", "match"}
+DEFINITIONS = {
+    "build": (SELECTED, "ID", 0, 1, False, "condition"),
+    "unit.build": ({"file"}, "ID", 0, 1, False, "condition"),
+    "nolint": (LINTED, "Symbol", 1, None, True, "string"),
+    "tags": (TAGGED, "Symbol", 1, None, False, None),
+    "unit.tags": ({"file"}, "Symbol", 1, None, False, None),
+    "embed": ({"value"}, "string", 1, 1, False, None),
+    "embed.bytes": ({"value"}, "string", 1, 1, False, None),
+}
+
+
+def annotation_definitions(grammar, source):
+    """An annotation against its definition: language.md, sections 33.15 and
+    40.2. Each annotation gives at most one error."""
+    chart = unique_chart(grammar, source)
+    if chart is None:
+        return []
+    tokens = chart.tokens
+    nodes = list(tree_nodes(chart, {"Annotation", "UnitAnnotation", "AnnotationValue", "Prefix",
+                                    "GroupPrefix", *HOLDERS}))
+    prefixes = {first: last for name, first, last in nodes
+                if name in ("Annotation", "Prefix", "GroupPrefix")}
+    # An Item that is a Step has the tokens of the Step, which holds the annotation.
+    holders = sorted((last - first, name == "Item", name, first, last) for name, first, last in nodes if name in HOLDERS)
+
+    def place(first, last):
+        name = next(h[2] for h in holders if h[3] <= first and last <= h[4])
+        if HOLDERS[name]:
+            return HOLDERS[name]
+        while last in prefixes:
+            last = prefixes[last]
+        return WORDS.get(tokens[last].text, "invocation")
+
+    def wrong(node, first, last):
+        end = first + 2
+        while tokens[end].text == ".":
+            end += 2
+        name = "".join(token.text for token in tokens[first + 1:end])
+        if name not in DEFINITIONS:
+            return first + 1
+        owners, kind, least, most, selector, payload = DEFINITIONS[name]
+        here = {"UnitAnnotation": "file", "AnnotationValue": "value"}.get(node) or place(first, last)
+        if here not in owners:
+            return first + 1
+        count = 0
+        if tokens[end].text == "(":
+            close = next(i for i in range(end, last) if tokens[i].text == ")")
+            start = end + 1
+            for i in range(end + 1, close + 1):
+                if tokens[i].text not in (",", ")") or i == start:
+                    continue
+                count += 1
+                texts = [token.kind for token in tokens[start:i] if token.kind != "NL"]
+                fits = {"ID": len(texts) == 1 and texts[0] == "ID",
+                        "Symbol": texts[0] == "ID",
+                        "string": texts[0] in ("STR", "RAW")}[kind]
+                if not fits or most is not None and count > most:
+                    return start
+                start = i + 1
+            end = close + 1
+        if tokens[end].text == "[":
+            if not selector:
+                return end
+            end = next(i for i in range(end, last) if tokens[i].text == "]") + 1
+        has_payload = node != "AnnotationValue" and tokens[end].text == ":"
+        if has_payload:
+            held = [token for token in tokens[end + 1:last] if token.kind != "NL"]
+            string = len(held) == 1 and held[0].kind in ("STR", "RAW")
+            listed = held[0].text == "["
+            fits = {None: False, "string": string,
+                    "condition": string or listed if count else not listed}[payload]
+            if not fits:
+                return end + 1
+        if count < least or payload and not has_payload:
+            return first + 1
+        return None
+
+    errors = []
+    for node, first, last in nodes:
+        if node in ("Annotation", "UnitAnnotation", "AnnotationValue"):
+            at = wrong(node, first, last)
+            if at is not None:
+                errors.append(("RCL1206", f"{tokens[at].line}:{tokens[at].column}"))
+    return sorted(set(errors), key=lambda error: tuple(int(n) for n in error[1].split(":")))
 
 
 def has_insertion(text):
@@ -1491,7 +1592,7 @@ def tag_lists(chart):
     tagged = False
     units = 0
     spans = sorted({(first, last) for _, first, last
-                    in tree_nodes(chart, {"Directive", "Build", "NoLint", "Tags", "UnitDirective"})})
+                    in tree_nodes(chart, {"Annotation", "UnitAnnotation"})})
     for first, last in spans:
         if first != previous_end:
             tagged = False
@@ -1522,8 +1623,8 @@ def tag_lists(chart):
     return errors
 
 
-def directive_payloads(grammar, source):
-    """The static payloads of directives: language.md, sections 33.15, 40.4
+def annotation_payloads(grammar, source):
+    """The static payloads of annotations: language.md, sections 33.15, 40.4
     and 40.6. A string of a condition and a reason have no insertion, a
     reason is not blank, and no two entries of @nolint before one owner
     have the same rule and the same selector. The lists of @tags and
@@ -1534,16 +1635,13 @@ def directive_payloads(grammar, source):
         return []
     tokens = chart.tokens
     errors = tag_lists(chart)
-    for _, first, last in tree_nodes(chart, {"BuildCondition"}):
+    for _, first, last in tree_nodes(chart, {"AnnotationPayload", "AnnotationValue"}):
         for token in tokens[first:last]:
             if token.kind == "STR" and has_insertion(token.text):
                 errors.append(("RCL1204", f"{token.line}:{token.column}"))
     seen = set()
     previous_end = None
-    # A lint directive before an output and before an element of a list is
-    # a NoLint with no Directive around it, so both names are read, and a
-    # span counts once.
-    spans = sorted({(first, last) for _, first, last in tree_nodes(chart, {"Directive", "NoLint"})})
+    spans = sorted({(first, last) for _, first, last in tree_nodes(chart, {"Annotation"})})
     for first, last in spans:
         if first != previous_end:
             seen = set()
@@ -1726,7 +1824,8 @@ def defaults_entries(grammar, source):
 POSTPARSE_CHECKS = {
     "owner_properties": owner_properties,
     "prefix_attachment": prefix_attachment,
-    "directive_payloads": directive_payloads,
+    "annotation_payloads": annotation_payloads,
+    "annotation_definitions": annotation_definitions,
     "defaults_entries": defaults_entries,
 }
 

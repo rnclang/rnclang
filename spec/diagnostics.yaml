@@ -107,7 +107,7 @@ RCL1202:
   title: A required part is missing
   at: >-
     the name of the construct, or its first word if it has no name; for a
-    directive or a prefix property that its owner does not follow directly,
+    annotation or a prefix property that its owner does not follow directly,
     its "@"; for a limit without "each", the value of the limit; for a block
     that the build target leaves empty, the first token of the line that
     opens it; for a blank reason of @nolint, the string
@@ -123,13 +123,22 @@ RCL1204:
     A string that must be known before execution contains an interpolation:
     a path, a key that names a field, the name of a test, a pattern of a
     match, a string of a condition of a build target or the reason of a lint
-    directive
+    annotation
   at: the string
 
 RCL1205:
   name: ReservedName
   title: A reserved word is used as a name
   at: the word
+
+RCL1206:
+  name: WrongAnnotation
+  title: >-
+    An annotation is unknown, stands in a place or before an owner that its
+    definition does not name, or has other parts than its definition
+  at: >-
+    the first word of its name; for an argument, a selector or a payload
+    that the definition does not have, the first token of it
 
 # ---------------------------------------------------------------------------
 # Checking: names
@@ -207,7 +216,7 @@ RCL2009:
 RCL2010:
   name: InvalidSuppression
   title: >-
-    A directive @nolint names a lint rule that is not registered, or the rule
+    An annotation @nolint names a lint rule that is not registered, or the rule
     unused-nolint, or selects a property that its owner does not have
   at: >-
     the symbol of the rule; for a selector, the first part of the path that
@@ -216,7 +225,7 @@ RCL2010:
 RCL2011:
   name: InvalidTag
   title: >-
-    A directive @tags or @unit.tags holds a reserved name, or @tags stands
+    An annotation @tags or @unit.tags holds a reserved name, or @tags stands
     before a step of a hook or of a handler
   at: >-
     the symbol; for a step of a hook or of a handler, the word "tags"
@@ -280,11 +289,11 @@ RCL2107:
 RCL2108:
   name: ExcludedFile
   title: >-
-    The directives @unit.build of the entry file, or of a file that a kept
+    The annotations @unit.build of the entry file, or of a file that a kept
     import names, exclude it from the build target
   at: >-
     the path of the import; for the entry file, the "@" of its first
-    directive @unit.build whose condition is false
+    annotation @unit.build whose condition is false
 
 RCL2109:
   name: PackageNotAllowed
@@ -918,7 +927,7 @@ RCL7015:
 RCL7016:
   name: UnusedSuppression
   title: An entry of @nolint matches no advice of its rule about its owner
-  at: the symbol of the rule in the directive
+  at: the symbol of the rule in the annotation
   rule: unused-nolint
 
 RCL7017:

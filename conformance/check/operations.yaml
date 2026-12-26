@@ -144,7 +144,7 @@ cases:
 
       configure name: name, folder: folder
     ok: true
-  - name: types, templates, resources, imports and other operations of the file
+  - name: types, templates, imports and other operations of the file
     files:
       main.rcl: |
         import "./lib.rcl"

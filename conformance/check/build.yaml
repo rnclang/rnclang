@@ -225,7 +225,7 @@ cases:
 
       message "macOS only"
     error: {code: RCL2108, at: "1:1"}
-  - name: the second directive of the file excludes it
+  - name: the second annotation of the file excludes it
     target: {os: linux, arch: amd64}
     source: |
       @unit.build(os): ["linux", "darwin"]

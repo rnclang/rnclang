@@ -45,7 +45,7 @@ cases:
 
           outputs:
               url: "https://$host"
-  - name: directives before an operation and inside it
+  - name: annotations before an operation and inside it
     source: |
       @build(os): "linux"
       @nolint(hides-prelude-name): "The file replaces the operation."
@@ -156,4 +156,4 @@ cases:
       @tags(install)
       operation unpack:
           message "a"
-    error: {code: RCL1101, at: "2:1"}
+    error: {code: RCL1206, at: "1:2"}

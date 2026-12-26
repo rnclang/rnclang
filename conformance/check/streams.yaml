@@ -5,19 +5,15 @@ cases:
   - name: string and bytes as content and as input
     files:
       main.rcl: |
-        resources:
-            tool: bytes "./tool"
-            note: text "./note.txt"
-
         file "/usr/local/bin/tool":
-            content: resources.tool
+            content: @embed.bytes("./tool")
             mode: 0o755
 
         file "/etc/note":
-            content: resources.note
+            content: @embed("./note.txt")
 
         exec ["sh"]:
-            stdin: resources.tool
+            stdin: @embed.bytes("./tool")
 
         sh "cat":
             stdin: "text"
