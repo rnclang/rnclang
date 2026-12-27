@@ -45,6 +45,7 @@ python3 tools/check_words.py
 python3 tools/check_diagnostics.py
 python3 tools/ebnf_check.py
 python3 tools/ebnf_check.py --self-test
+python3 tools/check_examples.py --self-test
 python3 tools/grammar_review.py
 python3 tools/grammar_corpus.py --self-test
 python3 tools/grammar_corpus.py
@@ -76,6 +77,10 @@ python3 tools/port.py --godexer ../godexer --check
   no repetition has a nullable operand, and recursion consumes input before
   returning to a rule. `--self-test` exercises productivity, nullable bases,
   exclusions, repetitions, and same-span recursion.
+- `check_examples.py` reads the blocks for both the grammar and case checks.
+  Every `rcl file` block and every Runcil block in the root README must
+  parse. Run `python3 tools/check_examples.py --runcil PATH` to check the
+  formatting and meaning of each `rcl file` in `spec/` and `examples/`.
 - `grammar_review.py`: no valid case source or fenced `rcl` block has two
   parses by `spec/grammar.ebnf`, and every valid case source of this part has
   one (`spec/language.md`, appendix A). Every rejected syntax case is listed

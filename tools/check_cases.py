@@ -34,7 +34,7 @@ A source that the syntax stage accepts parses, and it declares no name that is
 RCL1205 (spec/language.md, section 33.15). The examples of the documents and
 the modules of std/ declare no such name either.
 
-No example of spec/ or design/ and no case may declare a parameter whose
+No example of spec/, examples/ or design/ and no case may declare a parameter whose
 option is an option of a program (spec/tool.md), but in a case that expects
 RCL2210.
 
@@ -50,6 +50,7 @@ from pathlib import Path
 
 from case_outputs import (Scope, load_arguments, load_contracts, nullable_operand_errors, nullable_read_errors,
                           output_list_errors, strip_nullable)
+from check_examples import blocks
 from check_yaml import load
 from grammar_review import (RESERVED, Chart, Grammar, ScanError, case_sources, parts, scan, scan_template,
                             tree_nodes)
@@ -1018,7 +1019,7 @@ def check_file(path, stage, codes):
 # A parameter of the entry scenario whose option is an option of a program is
 # RCL2210 (spec/tool.md, section "Options"). The examples of the documents and
 # the sources of the cases must not declare one.
-EXAMPLES = ["spec", "design"]
+EXAMPLES = ["spec", "examples", "design"]
 MARKER = r"(?:(?:single|command|utf8) +)?"
 PARAM = re.compile(rf"(?:primary +)?param +{MARKER}([A-Za-z_]\w*) *(.*)")
 ENTRY = re.compile(rf"(?:primary +)?{MARKER}([A-Za-z_]\w*) *([:=].*)")
@@ -1074,16 +1075,8 @@ def examples(root, tops=EXAMPLES):
         for path in sorted((root / top).rglob("*.rcl")):
             yield path.relative_to(root), 1, path.read_text(encoding="utf-8")
         for path in sorted((root / top).rglob("*.md")):
-            block = None
-            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if block is None:
-                    if line.strip() == "```rcl":
-                        block, first = [], number + 1
-                elif line.strip().startswith("```"):
-                    yield path.relative_to(root), first, "\n".join(block)
-                    block = None
-                else:
-                    block.append(line)
+            for start, source, _ in blocks(path):
+                yield path.relative_to(root), start + 1, source
 
 
 def reserved_option_errors(root):

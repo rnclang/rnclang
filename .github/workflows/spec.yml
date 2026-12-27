@@ -62,7 +62,9 @@ jobs:
 
       - name: No source has two parses
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        run: python3 tools/grammar_review.py
+        run: |
+          python3 tools/check_examples.py --self-test
+          python3 tools/grammar_review.py
 
       # The facts, and the witnesses of every change while the grammar is the
       # one that the study pinned (tools/grammar_study.py).
