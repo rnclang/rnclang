@@ -1,6 +1,7 @@
 """Run telemetry.py over real Runcil SSH and sudo sessions in one container.
 
 Usage: python3 design/answers/ssh_visibility.py /path/to/runcil CONTEXT
+Pass --live as a final argument to check live_child.py.
 The Docker daemon may be remote. No host paths or ports are shared.
 """
 
@@ -21,7 +22,7 @@ SETUP = r"""set -eu
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq </dev/null
 apt-get install -y -qq --no-install-recommends openssh-server sudo python3 netcat-openbsd </dev/null >/dev/null
-mkdir -p /run/sshd
+install -d -o root -g root -m 0755 /run/sshd
 useradd -m -s /bin/sh trial
 chpasswd
 echo 'Defaults:trial timestamp_timeout=0
@@ -114,13 +115,27 @@ def configure(command):
     return login, host_key
 
 
-def run(tool, command):
+STAGES = b"first prompt\nsecond prompt\nafter echo\nafter output\n"
+
+
+def witness(command):
+    log = subprocess.check_output(command + ["cat", "/opt/witness/stages"], timeout=15)
+    check(log == STAGES, "wrong or unexpected helper log")
+    subprocess.run(command + ["rm", "/opt/witness/stages"], check=True, timeout=15)
+
+
+def run(tool, command, live=False):
     login, host_key = configure(command)
     with relay(command) as port:
         for switched in (False, True):
             target = "switched" if switched else "server"
             user = "nobody" if switched else "trial"
-            child = f"""import os, pwd
+            if live:
+                subprocess.run(command + ["install", "-d", "-m", "700", "-o", user, "/opt/witness"],
+                               check=True, timeout=15)
+                child = Path(__file__).with_name("live_child.py").read_text()
+            else:
+                child = f"""import os, pwd
 if os.isatty(0) or pwd.getpwuid(os.geteuid()).pw_name != "{user}":
     raise SystemExit(10)
 """ + CHILD
@@ -132,11 +147,15 @@ if os.isatty(0) or pwd.getpwuid(os.geteuid()).pw_name != "{user}":
                     root = Path(tmp)
                     (root / "known").write_bytes(f"[127.0.0.1]:{port} ".encode() + host_key + b"\n")
                     trial(tool, root, *args, sessions=sessions, target=target, login=login)
+                if live:
+                    witness(command)
                 check_storage(command)
     print("All 16 runs passed with empty temporary directories.")
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 3 or sys.argv[3:] not in ([], ["--live"]):
+        raise SystemExit("usage: ssh_visibility.py TOOL CONTEXT [--live]")
     executable = Path(sys.argv[1]).resolve(strict=True)
     with container(sys.argv[2]) as cmd:
-        run(executable, cmd)
+        run(executable, cmd, live=bool(sys.argv[3:]))
