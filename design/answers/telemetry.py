@@ -76,12 +76,14 @@ class Receiver(BaseHTTPRequestHandler):
         self.wfile.write(b"{}")
 
 
-def collect(tool, root, private):
+def collect(tool, root, private, login):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("OTEL_", "TRACE", "RUNCIL_SECRET_"))
            and not k.lower().endswith("_proxy")}
     if private:
         env["RUNCIL_SECRET_answer"] = MARKER
+    if login:
+        env["RUNCIL_SECRET_login"] = login
     with ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as server:
         server.requests = []
         env["OTEL_EXPORTER_OTLP_ENDPOINT"] = f"http://127.0.0.1:{server.server_port}"
@@ -103,7 +105,7 @@ def attribute(item, name):
                  if a["key"] == name), None)
 
 
-def telemetry(requests, nested, status):
+def telemetry(requests, nested, status, machine):
     spans, logs = [], []
     for path, body in requests:
         data = json.loads(body)
@@ -117,6 +119,8 @@ def telemetry(requests, nested, status):
                     logs.extend(scope["logRecords"])
     execution, = [s for s in spans if attribute(s, "runcil.operation") == "exec"]
     check(attribute(execution, "runcil.status") == status, "wrong execution status")
+    if machine:
+        check(attribute(execution, "runcil.machine") == machine, "wrong execution machine")
     workers = [s for s in spans if attribute(s, "runcil.operation") == "worker"]
     check(len(workers) == int(nested), "wrong module count")
     if nested:
@@ -138,10 +142,13 @@ def telemetry(requests, nested, status):
     return streams
 
 
-def trial(tool, root, private, nested, code):
+def trial(tool, root, private, nested, code, *, sessions="", target="", login=""):
     declaration = "secret answer: string" if private else f'param answer: string = "{MARKER}"'
-    step = f'exec ["python3", "-I", "echo.py", "{code}"], stdin: "$answer\\n"\n'
-    entry = f'{declaration}\n\nmessage "{CONTROL}"\n'
+    script = "/opt/echo.py" if target else "echo.py"
+    step = f'exec ["python3", "-I", "{script}", "{code}"], stdin: "$answer\\n"\n'
+    entry = f'{declaration}\n{sessions}\nmessage "{CONTROL}"\n'
+    if target:
+        entry += target + "."
     if nested:
         (root / "worker.rcl").write_text(declaration + "\n\n" + step)
         binding = "    using:\n        answer: answer" if private else "    answer: answer"
@@ -149,8 +156,9 @@ def trial(tool, root, private, nested, code):
     else:
         entry += step
     (root / "main.rcl").write_text(entry)
-    (root / "echo.py").write_text(CHILD)
-    run, requests = collect(tool, root, private)
+    if not target:
+        (root / "echo.py").write_text(CHILD)
+    run, requests = collect(tool, root, private, login)
     check(run.returncode == (1 if code else 0), "unexpected run status")
     report = run.stdout + run.stderr
     rows = [json.loads(line) for line in report.splitlines() if line.startswith(b"{")]
@@ -168,7 +176,8 @@ def trial(tool, root, private, nested, code):
     if nested:
         expected_steps.append(("worker", 0, status))
     check(steps == expected_steps, "wrong history steps")
-    start, = [e["args"] for e in rows if e["event"] == "started" and e["operation"] == "exec"]
+    started, = [e for e in rows if e["event"] == "started" and e["operation"] == "exec"]
+    start = started["args"]
     result, = [e["result"] for e in rows if e["event"] == "finished" and e["operation"] == "exec"]
     check(result["exitCode"] == code, "child did not finish the echo test")
     encoded = base64.b64encode((MARKER + "\n").encode())
@@ -176,19 +185,28 @@ def trial(tool, root, private, nested, code):
     for key in ("stdout", "stderr", "text"):
         public = MARKER if key == "text" else MARKER + "\n"
         check(result[key] == (HIDDEN if private else public), "wrong " + key)
+    sinks = [report, history, *(body for _, body in requests)]
+    machine = None
+    if target:
+        opening, = [e for e in rows if e["event"] == "opening" and e["session"] == target]
+        machine = opening["machine"]
+        record, = [r for r in records if r.get("operation") == "exec"]
+        check(machine and machine == started["machine"] == record["machine"],
+              "inconsistent remote machine")
+        for value in (login.encode(), base64.b64encode(login.encode())):
+            check(all(value not in sink for sink in sinks), "login in a public sink")
     if private:
-        sinks = [report, history, *(body for _, body in requests)]
         for value in (MARKER[:8].encode(), MARKER[8:].encode(), encoded):
             check(all(value not in sink for sink in sinks), "private fragment in a public sink")
     events = {}
     for row in rows:
         if row["event"] == "output":
             events.setdefault(row["stream"], []).append(row["text"])
-    logs = telemetry(requests, nested, status)
+    logs = telemetry(requests, nested, status, machine)
     expected = {} if private else {key: MARKER + "\n" for key in ("stdout", "stderr")}
     for streams in (events, logs):
         check({k: "".join(v) for k, v in streams.items()} == expected, "wrong stream content")
-    print(f"private={private} nested={nested} exit={code} "
+    print(f"target={target or 'local'} private={private} nested={nested} exit={code} "
           f"events={sum(map(len, events.values()))} logs={sum(map(len, logs.values()))} passed")
 
 
