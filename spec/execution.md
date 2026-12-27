@@ -277,7 +277,7 @@ A group runs a sequence as one step.
 
 1. The guard is evaluated. If it is false, the group is skipped. Then the title of the group and its policies are evaluated, and for a group without `each` also `concurrency` and `maxFailures`.
 2. The `values` blocks of the group are evaluated, in their order.
-3. The steps run, and then the handlers that they notified (language.md, section 27.2).
+3. The steps run, and then the handlers that they notified (language.md, section 27.2). With `deferHandlers: true`, the handlers do not run here. The sequence around the group gets them when the output of step 4 is evaluated or the group has failed (language.md, section 27.8).
 4. `output` or `outputs` of the group is evaluated. It can read every name of the group.
 5. The hooks of the group run, and its result is published.
 

@@ -1,0 +1,873 @@
+# Handlers that the caller of a module runs: language.md, section 27.8.
+cases:
+  - name: the caller runs the handlers of a module at its end
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            deferHandlers: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+  - name: the property on the line and before the invocation
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web "a", deferHandlers: true
+
+        @[deferHandlers]: true
+        web "b"
+
+        message "after"
+      web.rcl: |
+        primary param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "a"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        file: web.rcl
+      - module: web.rcl
+        args: {name: "b"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload a"}
+        file: web.rcl
+      - operation: message
+        args: {text: "reload b"}
+        file: web.rcl
+  - name: false is the same as no property
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            deferHandlers: false
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+  - name: the handlers of the caller and of its modules in the order of the list
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        handler own:
+            message "own"
+
+        handler late:
+            message "late"
+
+        exec ["write", "own"]:
+            notify: own
+            policy.changedWhen: true
+
+        web:
+            deferHandlers: true
+
+        exec ["write", "late"]:
+            notify: [own, late]
+            policy.changedWhen: true
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "own"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "late"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "own"]}
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "late"]}
+      - operation: message
+        args: {text: "own"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+      - operation: message
+        args: {text: "late"}
+  - name: a handler for each iteration, with its values
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            each: name in ["a", "b"]
+            name: name
+            deferHandlers: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "a"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        file: web.rcl
+      - module: web.rcl
+        args: {name: "b"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload a"}
+        file: web.rcl
+      - operation: message
+        args: {text: "reload b"}
+        file: web.rcl
+  - name: an iteration that fails keeps its handler
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            each: name in ["a", "b"]
+            name: name
+            deferHandlers: true
+            policy.allowFail: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+
+        exec ["check", name]
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["check", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["check", "b"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "a"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+        file: web.rcl
+      - module: web.rcl
+        args: {name: "b"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload a"}
+        file: web.rcl
+  - name: iterations at the same time give them in the order of the collection
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            each: name in ["a", "b"]
+            concurrency: 2
+            name: name
+            deferHandlers: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}, duration: {"$duration": "5s"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}, duration: {"$duration": "1s"}}
+    status: success
+    calls:
+      - interleaved:
+          - - {module: web.rcl, args: {name: "a"}}
+            - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, file: web.rcl}
+          - - {module: web.rcl, args: {name: "b"}}
+            - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, file: web.rcl}
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload a"}
+        file: web.rcl
+      - operation: message
+        args: {text: "reload b"}
+        file: web.rcl
+  - name: steps of a group at the same time give them in the order of the source
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        group "Install":
+            concurrency: 2
+            deferHandlers: true
+            steps:
+                web:
+                    name: "a"
+                    deferHandlers: true
+
+                web:
+                    name: "b"
+                    deferHandlers: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}, duration: {"$duration": "5s"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}, duration: {"$duration": "1s"}}
+    status: success
+    calls:
+      - interleaved:
+          - - {module: web.rcl, args: {name: "a"}}
+            - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, file: web.rcl}
+          - - {module: web.rcl, args: {name: "b"}}
+            - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, file: web.rcl}
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload a"}
+        file: web.rcl
+      - operation: message
+        args: {text: "reload b"}
+        file: web.rcl
+  - name: a group without the property runs the handlers that it got
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        group "Both":
+            steps:
+                web:
+                    name: "a"
+                    deferHandlers: true
+
+                web:
+                    name: "b"
+                    deferHandlers: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "a"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        file: web.rcl
+      - module: web.rcl
+        args: {name: "b"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "reload a"}
+        file: web.rcl
+      - operation: message
+        args: {text: "reload b"}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+  - name: a group with the property gives them on, with its own
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        group "Both":
+            deferHandlers: true
+
+            handler own:
+                message "own"
+
+            steps:
+                web:
+                    deferHandlers: true
+
+                exec ["write", "own"]:
+                    notify: own
+                    policy.changedWhen: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "own"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "own"]}
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+      - operation: message
+        args: {text: "own"}
+  - name: a chain of modules
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site:
+            deferHandlers: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+      site.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            deferHandlers: true
+
+        message "site ends"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: site.rcl
+        args: {}
+      - module: web.rcl
+        args: {name: "web"}
+        file: site.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "site ends"}
+        file: site.rcl
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+  - name: a module without the property runs what it got
+    files:
+      main.rcl: |
+        import "./site.rcl" as site
+
+        site
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+      site.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            deferHandlers: true
+
+        message "site ends"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: site.rcl
+        args: {}
+      - module: web.rcl
+        args: {name: "web"}
+        file: site.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "site ends"}
+        file: site.rcl
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+  - name: a case of a match is no scope for them
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        param kind: string = "web"
+
+        match kind:
+            "web":
+                web:
+                    deferHandlers: true
+
+                message "in the case"
+            else:
+                message "nothing"
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "in the case"}
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+  - name: a module that fails keeps its handlers, and they are pending
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            deferHandlers: true
+            policy.allowFail: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+
+        exec "check"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["check"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+  - name: a group that fails gives on those of its modules
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        group "Install":
+            deferHandlers: true
+            policy.allowFail: true
+
+            handler own:
+                message "own"
+
+            steps:
+                web:
+                    deferHandlers: true
+
+                exec ["write", "own"]:
+                    notify: own
+                    policy.changedWhen: true
+
+                exec "check"
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "own"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["check"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "own"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+  - name: a group whose output fails keeps its handler and gives on the others
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        param text: string
+
+        group "Install":
+            deferHandlers: true
+            policy.allowFail: true
+
+            handler own:
+                message "own"
+
+            steps:
+                web:
+                    deferHandlers: true
+
+                exec ["write", "own"]:
+                    notify: own
+                    policy.changedWhen: true
+
+            output: parse[int](text)
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    args: {text: "bad"}
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "own"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "own"]}
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+  - name: a failure of the caller leaves them pending
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            deferHandlers: true
+
+        exec "check"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["check"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+    status: failed
+    error: {code: RCL5101, at: "6:1"}
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+  - name: a failure of such a handler is one of the caller
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web as step:
+            deferHandlers: true
+
+            on failure:
+                message "hook of the invocation"
+
+        message "the module is $("fine" if step.succeeded else "broken")"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            exec "reload"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["reload"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+    status: failed
+    error: {code: RCL5101, at: "4:5", file: "web.rcl", frames: ["main.rcl:3:1"]}
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "the module is fine"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["reload"]}
+        file: web.rcl
+  - name: the result is there before the handlers
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web as step:
+            deferHandlers: true
+
+        message "$(step.output) $("changed" if step.changed == true else "same")"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload $name"
+
+        exec ["write", name]:
+            notify: reload
+            policy.changedWhen: true
+
+        output: "done $name"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "done web changed"}
+      - operation: message
+        args: {text: "reload web"}
+        file: web.rcl
+  - name: a handler reads a result of its module
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            deferHandlers: true
+
+        message "after"
+      web.rcl: |
+        param name: string = "web"
+
+        handler reload:
+            message "reload of $(wrote.text)"
+
+        exec ["write", name] as wrote:
+            notify: reload
+            policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "web"]}, result: {exitCode: 0, stdout: "7\n", stderr: ""}}
+    status: success
+    calls:
+      - module: web.rcl
+        args: {name: "web"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "web"]}
+        file: web.rcl
+      - operation: message
+        args: {text: "after"}
+      - operation: message
+        args: {text: "reload of 7"}
+        file: web.rcl

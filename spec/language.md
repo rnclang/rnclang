@@ -2219,6 +2219,7 @@ The block of an invocation holds arguments and structural properties. A structur
 | `concurrency`, `maxFailures` | How many iterations run at the same time, and after how many failures no further one starts (sections 15.4 and 15.5) |
 | `policy` | The policies (chapter 21) |
 | `notify` | The handlers that a change notifies (section 27.1) |
+| `deferHandlers` | With `true`, the caller of a module runs the handlers of the module at its own end (section 27.8). An operation of the library does not take it |
 | `on failure`, `always` | The hooks (section 27.3) |
 | `output`, `outputs` | The published output of the operation (sections 16.5 and 16.6) |
 | `args` | Arguments by their names, also an argument whose name is a structural property (section 12.9) |
@@ -3011,6 +3012,7 @@ The error of a run names the file and the position where the failure happened. I
 | `each`, `concurrency`, `maxFailures` | Invoke the module once for every element (chapter 14) |
 | `policy` | `timeout` and `allowFail` (section 13.12) |
 | `notify` | Notifies handlers of the caller (section 27.1) |
+| `deferHandlers` | With `true`, the scope of the caller runs the handlers of the module (section 27.8) |
 | `on failure`, `always` | The hooks of the invocation (chapter 27) |
 | `output`, `outputs` | Evaluated after the module succeeded. `result` is the result of the invocation, and `result.output` is the output of the module. They replace the output of the result |
 | Arguments, `args`, `forward` | Bound by the rules of sections 12.9 and 18.7. `forward` stands in the block or on the line of the invocation (section 18.5) |
@@ -3051,7 +3053,7 @@ To the scenario it is one operation:
 - It is one step in the progress and in the events. The steps inside it are not reported as steps of their own.
 - Its result is that of a module invocation (section 13.14). `changed` is the aggregate over the operations that ran inside it.
 - A failure inside it is reported at the invocation, in the file of the caller. The position inside the module is a detail of the error, which the events have in the field `inside` ([events.md](events.md), section 3), and the invocation is not a frame.
-- It takes the properties and the policies of an operation, and `defaults` names it like an operation (section 39.5).
+- It takes the properties and the policies of an operation, and `defaults` names it like an operation (section 39.5). It does not take `deferHandlers` (section 27.8).
 - A dry run goes through the module. The operation is planned if one of its steps is. Its end reports the diffs of the `file` operations inside it ([dry-run.md](dry-run.md), section 9.1).
 
 A manifest has three more keys for an operation:
@@ -3343,7 +3345,7 @@ group "Install the application":
 - A group has exactly one title, which says what the group does: an expression after `group` in its head (S1, section 39.2), a prefix property `@[title]` (section 39.12), or a property `title` in its block. A group without a title is the error `RCL1202`, at the word `group`. A second title is the error `RCL1201`, at the second, also when both have the same value. The title in the head counts as the first.
 - The title follows the rules of section 12.8. It is evaluated after the guard and before the policies, once for every iteration that runs. It can use the names of `each`. It cannot use the names that the `values` blocks of the group bind, because they are evaluated after it (`RCL2009`).
 - `steps` holds the steps. A group has exactly one `steps` block.
-- A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, `sessions`, `on`, handlers, `on failure`, `always`, and `output` or `outputs`. `sessions` declares the sessions of the group, and `on` names the target of its steps (sections 25.2 and 25.11).
+- A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, `sessions`, `on`, handlers, `deferHandlers` (section 27.8), `on failure`, `always`, and `output` or `outputs`. `sessions` declares the sessions of the group, and `on` names the target of its steps (sections 25.2 and 25.11).
 - The properties of a group that are not sections can stand before it as prefix properties: `@[when]: not installed` (section 39.12). `steps`, `values`, `defaults`, `sessions`, `on` and handlers stay in the block.
 - A group is a scope. The names that its steps bind are private to it.
 
@@ -4737,7 +4739,7 @@ A session cannot outlive its owner. It is not data: a value, a field, an element
 
 ## 25.6. Lifetime
 
-A managed session is closed after the steps, the handlers, the output and the hooks of its scope, also after a failure and after a cancellation. A group with `each` has its own sessions for every iteration.
+A managed session is closed after the steps, the handlers, the output and the hooks of its scope, also after a failure and after a cancellation. If the scope around runs the handlers (section 27.8), it closes the session at its own end. A group with `each` has its own sessions for every iteration.
 
 ## 25.7. Concurrent use
 
@@ -4979,13 +4981,13 @@ A handler is declared among the declarations at the top of a file, or in a group
 
 A handler is notified when an execution of the notifying step succeeds and its `changed` is `true`. A step with `each` notifies for every iteration that changed something. `changed: false`, an unknown `changed` and a tolerated failure notify nothing.
 
-A handler runs at most once for one execution of the scope that declares it. A group with `each` executes its scope once for every iteration, and a module once for every invocation.
+A handler runs at most once for one execution of the scope that declares it, also if another scope runs it (section 27.8). A group with `each` executes its scope once for every iteration, and a module once for every invocation.
 
 A dry run predicts the handlers: one that a certain change notifies would run, and one whose notifying step has an unknown `changed` may run (dry-run.md, section 7).
 
 ## 27.2. Handler ordering
 
-The handlers that were notified run at the end of their scope: after its last step, before its output is evaluated. They run only if the steps of the scope succeeded. A failure or a cancellation before the end leaves them out, and they are pending (section 27.7).
+The handlers that were notified run at the end of their scope: after its last step, before its output is evaluated. With `deferHandlers: true`, the scope around it runs them (section 27.8). They run only if the steps of the scope succeeded. A failure or a cancellation before the end leaves them out, and they are pending (section 27.7).
 
 Handlers run in the order of their first notification, one after the other. A handler that a handler notifies runs after those that are already waiting. In a group whose iterations run at the same time, the order of notifications is the order in which the notifying executions end.
 
@@ -5099,6 +5101,34 @@ A tool also lists the pending handlers, each with its machine, at the end of the
 A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). It names handlers by their names or positions, or takes all of them. Each of these handlers counts as notified when its scope starts, in the order of the declarations of the scope. It then runs at the end of each execution of its scope by the rules of section 27.2, whether a step changed something or not.
 
 Handlers do not run after a failure, also not with the option: a restart in the middle of a change that failed can stop a service that ran.
+
+## 27.8. Handlers that the caller runs
+
+A module runs its handlers at its own end. With `deferHandlers: true` on its invocation, the scope around the invocation runs them at its end:
+
+```rcl
+import "./nginx.rcl" as nginx
+import "./certs.rcl" as certs
+
+nginx:
+    port: 443
+    deferHandlers: true
+
+certs:
+    deferHandlers: true
+```
+
+`nginx` writes its configuration and notifies a restart, and `certs` writes the certificate that the configuration names. The restart runs after both.
+
+- `deferHandlers` is a property of the invocation of a module and of a group. Its value is the word `true` or `false`, and no other expression (`RCL1101`). `false` means the same as no property. An operation of the library does not take it, also one that is a module (section 13.16): the property is then the error `RCL2202`, at the word. An operation that a file declares takes it (section 13.17).
+- The scope around an invocation or a group is the group, the file, the hook or the handler whose steps hold it. For a step in a case of a `match`, it is the scope around the `match` step.
+- A scope with the property gives its handlers away when it ends: those that it declares and that were notified, and those that it got from its own steps. The scope around it adds them to the end of its list of notified handlers, in the order that they had. A group without the property runs its own handlers and those that it got.
+- If a scope with the property fails, the handlers that it declares are pending (section 27.7), also if the failure is tolerated: they can read results that are missing then. It still gives away those that it got from steps that succeeded. So a restart that a module needs is not lost when a later step of the group around it fails and `allowFail` tolerates that.
+- An invocation with `each` gives the handlers of each iteration that succeeded, with the values of that iteration, in the order of the collection. Steps of a group that run at the same time give them in the order of the source. Work at the same time gives its handlers when all of it has ended, so they follow the handlers that it notifies itself.
+- Such a handler sees what it sees at the end of its own scope: the names, the parameters and the results there, and the same target and sessions. A session that its scope uses stays open until the scope that runs the handlers ends.
+- The result of the module or of the group is published before its handlers run. `changed` does not count them, `output` is evaluated, and the hooks of the invocation run. A hook that fails changes nothing about the handlers that were given. A deadline of the invocation ends there too.
+- For everything else the handler belongs to the scope that runs it. Its changes count for the result of that scope. A failure of it is a failure of that scope, under the deadlines and with the hooks of that scope. If that scope fails before, the handler is pending.
+- `--run-handlers` names the handler as before. It counts as notified when its own scope starts, and runs where a notified handler of that scope runs.
 
 ---
 
@@ -5268,11 +5298,11 @@ The syntax stage checks these constraints after the grammar.
 
 | Construct | Constraint | Code and position |
 |---|---|---|
-| Invocation | `when`, `title`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `on failure`, `always`, `output`, `outputs` and `args` at most once each, before the owner, in the header, on the line and in the block together, in the order of section 39.12 | `RCL1201`, at the second |
+| Invocation | `when`, `title`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `deferHandlers`, `on failure`, `always`, `output`, `outputs` and `args` at most once each, before the owner, in the header, on the line and in the block together, in the order of section 39.12 | `RCL1201`, at the second |
 | Invocation, group, case | `output` and `outputs` exclude each other, also as prefix properties and dotted keys | `RCL1203`, at the second |
 | Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
 | Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
-| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `deferHandlers`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | `defaults` | The value of the entry `policy` and of the entry `args` is a block of fields or braces without a type, as in an invocation; a dotted key, such as `policy.timeout`, gives one field of it (section 39.5) | `RCL1202`, at the value |
 | Annotation, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | `StaticString`: the path of an import, of `@embed` or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
@@ -5349,7 +5379,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 ```
 
 - After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
-- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `sensitive`, `output` without a type, `policy`, `args`, `using` or `outputs` with braces, or a dotted key (section 39.4). The value of another property is an expression: `exec "nproc" as cpus, output: result.text`.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `deferHandlers`, `sensitive`, `output` without a type, `policy`, `args`, `using` or `outputs` with braces, or a dotted key (section 39.4). The value of another property is an expression: `exec "nproc" as cpus, output: result.text`.
 - `forward` stands on the line among the properties, with the words of its line in a block and without a colon (section 18.5): `deploy "web01", forward params except [timeout], host: server`. A comma before it is optional, as before a property. A guard of the header stands before it, `deploy when ready, forward params`, or the guard is the property, `deploy forward params, when: ready`. `deploy forward params when ready` is the error `RCL1101`, at `ready`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - A block of fields cannot stand on the line, and neither can a block literal. An argument that is a map or a record is written with braces there, `env: {MODE: "test"}`, or with a dotted key, `env.MODE: "test"`. So are `policy`, `args`, `using` and `outputs`: `policy: {attempts: 3, delay: 5s}` or `policy.allowFail: true`. `policy: attempts: 3` on the line of the head is the error `RCL1101`, at `attempts`. A hook has no form for the line, so an invocation with a hook is written as a block or has the hook before it (section 39.12).
@@ -5580,7 +5610,7 @@ exec "make install" as installation when enabled
 
 - A prefix property is `@[`, a key, `]`, a colon and a value, on a line of its own before its owner (section 3.6). The key is a key of the block of the owner: a structural property, an argument, a dotted key (S3), or `on failure`. Every part of the key is an identifier. The value has the form that the same key takes in the block: an expression, a block of fields on the line or below it, the braces of a property that holds fields (section 11.2), a block literal, the names of `each`, the handlers of `notify`, a typed `output`, or the steps of a hook.
 - The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, and a dot after a structural property that holds no fields such as `@[when.ready]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header. `@[as]` is the argument `as`, as `as:` is in the block and on the line. An owner without that argument is the error `RCL2202` of the check, at `as` (section 12.9). A module cannot declare it (section 33.15, `RCL1205`).
-- An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `title`, `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
+- An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `title`, `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `deferHandlers`, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
 - A case on one line (S10) has no room for a prefix. To give its invocation a prefix property, write the case as a block.
 
 The properties of an owner form one sequence: its prefix properties in the order of the source, then the properties on its line or in its block in the order of the source. The header guard counts as a `when` between the two parts. The `readOnly` that `exec.read` supplies (S12) is not in the sequence. The rules about repeated properties hold for the whole sequence:

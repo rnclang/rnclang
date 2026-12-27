@@ -72,7 +72,7 @@ admin.exec "systemctl restart app"
 ```
 
 - The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
-- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends.
+- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends. If the sequence gave handlers to the sequence around it ([language.md](language.md), section 27.8), it is closed when the sequence that runs them ends.
 - In the `sessions` block of a group and in `on` of a group, the name is the session of the sequence that holds the group, as `target` there is the target around the group (section 1.1). So `on: sudo` works through the target around the group, and the later steps of the sequence that holds the group use the same session. A group that declares a session with the name `sudo` hides that session, and `on: sudo` then names the session of the group.
 - It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them. A session that a setting names, as in `via: sudo`, counts as declared just before the first session that names it instead. It is therefore closed after the sessions that work through it (section 2.4).
 - `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `RCL2203`, at `ssh`.
@@ -147,6 +147,7 @@ Operations on one session can run at the same time if the contract of its type h
 A session is closed when the scope that declares it ends: after its steps, its output and its hooks. For a group with `each`, this is the end of each iteration.
 
 - The sessions of a scope are closed in the reverse order of their declarations. A session is therefore closed before the session that it works through. A session without a declaration counts as declared where section 1.2 says.
+- If the scope gave handlers to the scope around it ([language.md](language.md), section 27.8), its sessions are closed at the end of the scope that runs these handlers, before the sessions of that scope. Of two such scopes, one inside the other, the sessions of the inner one are closed first.
 - A session is closed after a failure and after a cancellation too, when the cleanup is over (execution.md, section 8).
 - A session that was never opened is not closed. Neither is a session whose connection was lost and not opened again.
 - A failure to close is reported as an event. It does not change the result of the run.

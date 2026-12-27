@@ -1,0 +1,67 @@
+# The property deferHandlers (language.md, section 27.8).
+cases:
+  - name: on a module and on a group
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web "a":
+            deferHandlers: true
+
+        group "Install":
+            deferHandlers: true
+
+            handler restart:
+                message "restart"
+
+            steps:
+                message "a":
+                    notify: restart
+      web.rcl: |
+        primary param name: string
+
+        handler reload:
+            message "reload $name"
+
+        message name:
+            notify: reload
+    ok: true
+  - name: on an operation that the file declares
+    source: |
+      operation web:
+          handler reload:
+              message "reload"
+
+          message "a":
+              notify: reload
+
+      web:
+          deferHandlers: true
+    ok: true
+  - name: on an operation of the core
+    source: |
+      message "a":
+          deferHandlers: true
+    error: {code: RCL2202, at: "2:5"}
+  - name: false on an operation of the core
+    source: |
+      message "a", deferHandlers: false
+    error: {code: RCL2202, at: "1:14"}
+  - name: on an operation of the library that is a module
+    source: |
+      file.line "/etc/hosts":
+          line: "127.0.0.1 localhost"
+          deferHandlers: true
+    error: {code: RCL2202, at: "3:5"}
+  - name: the same name as an argument
+    files:
+      main.rcl: |
+        import "./web.rcl" as web
+
+        web:
+            args: deferHandlers: "text"
+      web.rcl: |
+        param deferHandlers: string
+
+        message deferHandlers
+    ok: true
