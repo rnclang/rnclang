@@ -15,6 +15,6 @@ param visitor: string = "world"
 message "Hello, $visitor!"
 ```
 
-To check the formatting and names of all complete examples, run
+To check the formatting of every example and the names in complete files, run
 `python3 tools/check_examples.py --runcil PATH` at the root of this
 repository. Replace `PATH` with the path to the `runcil` executable.

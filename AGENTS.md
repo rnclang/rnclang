@@ -80,7 +80,13 @@ python3 tools/port.py --godexer ../godexer --check
 - `check_examples.py` reads the blocks for both the grammar and case checks.
   Every `rcl file` block and every Runcil block in the root README must
   parse. Run `python3 tools/check_examples.py --runcil PATH` to check the
-  formatting and meaning of each `rcl file` in `spec/` and `examples/`.
+  formatting of every Runcil block in `spec/` and `examples/` and the
+  meaning of each `rcl file`. Only plain fragments can have an expected
+  formatting difference or error. Record the path, reason, SHA-256 of
+  the extracted UTF-8 source and expected result in
+  `tools/example_formats.json`. Use `reformat` for input before formatting
+  or list each diagnostic position and code in order. The self-test
+  checks the list against the documents without invoking the CLI.
 - `grammar_review.py`: no valid case source or fenced `rcl` block has two
   parses by `spec/grammar.ebnf`, and every valid case source of this part has
   one (`spec/language.md`, appendix A). Every rejected syntax case is listed
