@@ -377,7 +377,12 @@ Other ways to log in are left out, such as a certificate of the machine, a JWT o
 - A server can send the tool to another one with the status 307 or 308. The tool follows once, and never from `https` to `http`.
 - The answer has the status 200 and the field in `data.data` for the version 2, and in `data` for the version 1. A field that is no string is an error. The type `bytes` gets the UTF-8 encoding of the string.
 - Every other status, a server that cannot be reached, a certificate that is not trusted, and a server that does not answer in 30 seconds are errors. The error names the secret, the path of the request and the status, and the messages that the server gives in `errors`. It never holds a value, the token or the secret id. If there was no token, the error says so.
-- `VAULT_TOKEN` and `VAULT_SECRET_ID` are no secrets of the scenario. The processes of the scenario get them, as every other variable of the tool. A secret id in a file does not reach them this way.
+- The tool can read `VAULT_TOKEN` and `VAULT_SECRET_ID` for its own login.
+  A scenario program started by the tool does not inherit either variable,
+  even if the run reads nothing from Vault. The same restriction applies
+  to local commands of a standalone program or a library. A library leaves
+  the environment of its host unchanged. As with other secret sources,
+  a step can give its process an explicit value in `env`.
 - A token is used before the first step only. One that expires during the run changes nothing. The tool neither renews nor revokes it, and the token of a login ends by itself.
 - A lease is neither renewed nor revoked. An engine that makes a new secret for every request, such as the one for databases, is no source.
 
