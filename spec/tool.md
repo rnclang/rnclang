@@ -107,14 +107,22 @@ The JSON object has `version` equal to 1 and two arrays, `entries` and `template
 
 | Object | Properties |
 |---|---|
-| Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional array `tags`, optional array `operations`, optional `output` |
-| Operation | `id`, `name`, optional `doc`, array `params` and optional `output` |
+| Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional arrays `tags`, `operations` and `handlers`, optional `output` |
+| Operation | `id`, `name`, optional `doc`, array `params`, optional array `handlers` and optional `output` |
+| Handler | Defining `path`, `name` and optional `doc` |
 | Import | `alias`, resolved `path`, array `refs` of template IDs |
 | Template | `id`, `path`, `name`, optional `doc`, array `params` and `output` |
 | Parameter | `id`, `name`, `type`, boolean `required`, optional `doc`. Scenario parameters also have the option string `option`. Parameters of a scenario and of a declared operation have the boolean `positional`, and one with a marker has the string `marker`: `single`, `command` or `utf8`. A parameter with a default has either `defaultRedacted` equal to true or a `defaultSource` string |
 | Output | The checked `type` as a string |
 
 `operations` of an entry holds the operations that the file declares, in declaration order. A file without one has no `operations`.
+
+`handlers` lists the declarations whose handlers can run at the end of the entry or declared operation, or pass to its caller ([language.md](language.md), sections 27.2 and 27.8). Omit the property for an empty list. Give the path of the file that declares each handler, its name and its documentation comment if present.
+
+1. Visit steps in source order. Visit all cases of a `match` and its `else` in that order. For a group, module invocation or call of a declared operation with `deferHandlers: true`, include its list here by the same rule. Other groups and calls keep their handlers. Skip hooks and handler bodies.
+2. Append the handlers declared in this scope in declaration order.
+
+List each declaration once per list, at its first occurrence. Keep distinct declarations with the same name. The reference shows possible handlers. A run can skip a call or a notification, and repeated calls and iterations can run a handler more than once.
 
 `tags` of an entry holds the symbols of the annotations `@tags` and `@unit.tags` of that file ([language.md](language.md), section 40.8), each once, in ascending order of the bytes of the names. A file without such an annotation has no `tags`. The tags of the files that it imports are not listed.
 
