@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import pty
 import pwd
+import runpy
 import signal
 import subprocess
 import sys
@@ -207,6 +208,7 @@ def main():
             stops = ("finish", "boot", "ready", "partial", "unconfirmed", "received")
             for args in itertools.product((False, True), (False, True), stops):
                 trial(*args)
+            runpy.run_path("/opt/stalled.py")["trials"](ROOT, ssh)
         finally:
             server.terminate()
 
@@ -214,6 +216,9 @@ def main():
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "child":
         signal.alarm(12)
-        supervise(Path(sys.argv[2]), sys.argv[3] == "1")
+        if sys.argv[3].startswith("write-"):
+            runpy.run_path("/opt/stalled.py")["supervise"](Path(sys.argv[2]), sys.argv[3])
+        else:
+            supervise(Path(sys.argv[2]), sys.argv[3] == "1")
     else:
         main()
