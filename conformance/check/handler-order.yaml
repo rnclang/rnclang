@@ -1,0 +1,160 @@
+# Which handlers a handler can notify (language.md, section 27.2).
+cases:
+  - name: a handler notifies one after it
+    source: |
+      handler a:
+          message "a":
+              notify: [b, c]
+
+      handler b:
+          message "b":
+              notify: c
+
+      handler c:
+          message "c"
+
+      message "x":
+          notify: a
+    ok: true
+  - name: a handler notifies one before it
+    source: |
+      handler restart:
+          message "restart"
+
+      handler rebuild:
+          message "rebuild":
+              notify: restart
+    error: {code: RCL2013, at: "6:17"}
+  - name: the second name of a list stands before the handler
+    source: |
+      handler a:
+          message "a"
+
+      handler b:
+          message "b":
+              notify: [c, a]
+
+      handler c:
+          message "c"
+    error: {code: RCL2013, at: "6:21"}
+  - name: a step of a group in a handler
+    source: |
+      handler a:
+          message "a"
+
+      handler b:
+          group "g":
+              steps:
+                  message "b":
+                      notify: a
+    error: {code: RCL2013, at: "8:25"}
+  - name: a handler of a group in a handler
+    source: |
+      handler a:
+          message "a"
+
+      handler b:
+          group "g":
+              handler inner:
+                  message "inner":
+                      notify: a
+
+              steps:
+                  message "b":
+                      notify: inner
+    error: {code: RCL2013, at: "8:25"}
+  - name: a handler of a group in a handler notifies the handler around it
+    source: |
+      handler a:
+          group "g":
+              handler inner:
+                  message "inner":
+                      notify: a
+
+              steps:
+                  message "a":
+                      notify: inner
+    error: {code: RCL2013, at: "5:25"}
+  - name: a hook of a step in a handler
+    source: |
+      handler a:
+          message "a"
+
+      handler b:
+          message "b":
+              always:
+                  message "hook":
+                      notify: a
+    error: {code: RCL2013, at: "8:25"}
+  - name: a hook of a group in a handler
+    source: |
+      handler a:
+          message "a"
+
+      handler b:
+          group "g":
+              steps:
+                  message "b"
+
+              on failure:
+                  message "hook":
+                      notify: a
+    error: {code: RCL2013, at: "11:25"}
+  - name: a case of a match in a handler
+    source: |
+      param on: bool
+
+      handler a:
+          message "a"
+
+      handler b:
+          match on:
+              true:
+                  message "b":
+                      notify: a
+              else:
+                  message "no"
+    error: {code: RCL2013, at: "10:25"}
+  - name: the handlers of a group in the same places notify later ones
+    source: |
+      param on: bool
+
+      handler b:
+          group "g":
+              handler inner:
+                  message "inner":
+                      notify: a
+
+              steps:
+                  match on:
+                      true:
+                          message "b":
+                              notify: [inner, a]
+                      else:
+                          message "no"
+
+              always:
+                  message "hook":
+                      notify: a
+
+      handler a:
+          message "a"
+    ok: true
+  - name: the handler of a group notifies one of the file, whose order does not matter
+    source: |
+      handler first:
+          message "first"
+
+      group "g":
+          handler inner:
+              message "inner":
+                  notify: first
+
+          steps:
+              message "x":
+                  notify: inner
+
+          always:
+              message "hook":
+                  notify: first
+    ok: true

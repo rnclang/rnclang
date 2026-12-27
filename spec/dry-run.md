@@ -240,8 +240,8 @@ A step notifies its handlers by its result in the dry run.
 
 At the end of a scope whose steps did not fail:
 
-1. The scheduled handlers are gone through in the order of their first notification (language.md, section 27.2). Their steps are steps of a dry run like all others. They can schedule further handlers, or make them possible.
-2. Then every handler that may run, and that was not gone through, is reported once as a step in the state unknown, in the order in which the handlers became possible. Its steps are not gone through.
+1. The scheduled handlers are gone through in the order of language.md, section 27.2. Their steps are steps of a dry run like all others. They can schedule further handlers, or make them possible.
+2. Then every handler that may run, and that was not gone through, is reported once as a step in the state unknown, in the same order. Its steps are not gone through.
 
 A handler in the state unknown counts for the result of its scope like every step in that state.
 

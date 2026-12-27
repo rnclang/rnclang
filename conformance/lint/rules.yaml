@@ -1189,3 +1189,35 @@ cases:
       unguarded-reboot: {}
     advice:
       - {rule: unguarded-reboot, at: "3:9"}
+  - name: a list after notify in another order than that of the run
+    source: |
+      handler reload:
+          message "reload"
+
+      handler verify:
+          message "verify"
+
+      group "Site":
+          handler validate:
+              message "validate"
+
+          steps:
+              message "a":
+                  notify: [reload, verify]
+
+              message "b":
+                  notify: [validate, reload, verify]
+
+              message "c":
+                  notify: [verify, reload]
+
+              message "d", notify: [verify, validate, reload]
+
+              @nolint(notify-order)[notify]: "The names are in the order of their importance"
+              message "e":
+                  notify: [reload, validate]
+    rules:
+      notify-order: {}
+    advice:
+      - {rule: notify-order, at: "19:30"}
+      - {rule: notify-order, at: "21:39"}

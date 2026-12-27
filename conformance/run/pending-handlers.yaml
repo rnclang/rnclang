@@ -195,9 +195,9 @@ cases:
         operation: exec
         args: {cmd: ["write-config"]}
       - operation: message
-        args: {text: "second"}
-      - operation: message
         args: {text: "first"}
+      - operation: message
+        args: {text: "second"}
   - name: run-handlers takes a name in every scope and a position in one
     options: ["--run-handlers=reload,main.rcl:12:13"]
     source: |

@@ -596,7 +596,14 @@ def edit_diagnostics(text, read):
         "  at: >-\n"
         "    the name where the chain of reads starts: in an expression of the step\n"
         "    that the run performs, of a step of its hooks or handlers, or of a\n"
-        "    setting of a session that it uses\n",
+        "    setting of a session that it uses\n"
+        "\n"
+        "GDX2013:\n"
+        "  name: LateNotification\n"
+        "  title: >-\n"
+        "    A handler notifies itself, or a handler of its scope that is declared\n"
+        "    before it and has run by then\n"
+        "  at: the name of the handler in notify\n",
     )
     text = replace(
         text,
@@ -645,8 +652,7 @@ def edit_diagnostics(text, read):
         "    have\n",
     )
     text = replace(text, "parameters, record types, traits, templates, handlers or modules",
-                   "parameters, record types, templates, handlers, operations of a file\n"
-                   "    or modules")
+                   "parameters, record types, templates, operations of a file or modules")
     # An operation that a file declares is closed (language.md, section 13.17).
     text = replace(
         text,
@@ -856,6 +862,14 @@ def edit_diagnostics(text, read):
         "    Nothing in the file keeps a reboot from every run\n"
         "  at: the operation\n"
         "  rule: unguarded-reboot\n"
+        "\n"
+        "GDX7023:\n"
+        "  name: NotifyOrder\n"
+        "  title: >-\n"
+        "    A list after notify names handlers in another order than the one in\n"
+        "    which they run\n"
+        "  at: the first name that runs before one in front of it\n"
+        "  rule: notify-order\n"
     )
     # A shell can evaluate the text of a value, so only an int stands in such
     # a place (language.md, section 12.11).
@@ -4370,6 +4384,11 @@ def edit_dry_run(text, read):
     """Dry runs with the operations and the capabilities of Runcil, without
     the stale points of section 11 (design/spec-review.md, findings C5 and
     C6)."""
+    # The order of handlers is that of the text (rnclang/rnclang#525).
+    text = replace(text, "are gone through in the order of their first notification (gdx.md, "
+                   "section 27.2)", "are gone through in the order of gdx.md, section 27.2")
+    text = replace(text, "as a step in the state unknown, in the order in which the handlers became "
+                   "possible.", "as a step in the state unknown, in the same order.")
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     text = replace(text, "Section 29.6 of gdx.md introduces it. This document defines",
@@ -5408,6 +5427,27 @@ LATER_HEADER = (
 # The cases that change by hand, by file: (old, new, count). Each needs a
 # reason, which the comment before it gives.
 CASE_EDITS = {
+    # A handler notifies only later ones (rnclang/rnclang#525).
+    "check/handlers.yaml": [
+        ("              notify: a\n    error: {code: GDX2008, at: \"1:9\"}\n"
+         "  - name: handler that notifies itself\n",
+         "              notify: a\n    error: {code: GDX2013, at: \"7:17\"}\n"
+         "  - name: handler that notifies itself\n", 1),
+        ("error: {code: GDX2008, at: \"1:9\"}", "error: {code: GDX2013, at: \"3:17\"}", 1),
+    ],
+    "run/handlers.yaml": [
+        ("handlers in the order of their first notification", "handlers in the order of their declarations", 1),
+        ("      - operation: message\n        args: {text: \"second\"}\n"
+         "      - operation: message\n        args: {text: \"first\"}\n",
+         "      - operation: message\n        args: {text: \"first\"}\n"
+         "      - operation: message\n        args: {text: \"second\"}\n", 1),
+        ("      handler restart:\n          message \"restart\"\n\n"
+         "      handler reload:\n          exec [\"reload\"]:\n              notify: restart\n\n"
+         "              policy:\n                  changedWhen: true\n",
+         "      handler reload:\n          exec [\"reload\"]:\n              notify: restart\n\n"
+         "              policy:\n                  changedWhen: true\n\n"
+         "      handler restart:\n          message \"restart\"\n", 1),
+    ],
     "run/http.yaml": [
         # --version is an option of a program (tool.md, section "Options of a
         # program"), so no parameter of the entry scenario has its name.

@@ -1,0 +1,588 @@
+# The order of handlers (language.md, sections 27.2 and 27.8).
+cases:
+  - name: the order of the declarations and not of the notifications
+    source: |
+      handler reloadBackend:
+          message "reloadBackend"
+
+      handler reloadNginx:
+          message "reloadNginx"
+
+      handler verify:
+          message "verify"
+
+      exec ["write", "nginx"]:
+          notify: [verify, reloadNginx]
+          policy.changedWhen: true
+
+      exec ["write", "backend"]:
+          notify: [verify, reloadBackend]
+          policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}}
+      - {operation: message, args: {text: "reloadBackend"}}
+      - {operation: message, args: {text: "reloadNginx"}}
+      - {operation: message, args: {text: "verify"}}
+  - name: the faster of two steps does not decide
+    source: |
+      group "g":
+          concurrency: 2
+          handler first:
+              message "first"
+
+          handler second:
+              message "second"
+          steps:
+              exec ["slow"]:
+                  notify: first
+                  policy.changedWhen: true
+
+              exec ["fast"]:
+                  notify: second
+                  policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["slow"]}, result: {exitCode: 0, stdout: "", stderr: ""}, duration: {"$duration": "5s"}}
+      - {machine: local, operation: exec, args: {cmd: ["fast"]}, result: {exitCode: 0, stdout: "", stderr: ""}, duration: {"$duration": "1s"}}
+    status: success
+    calls:
+      - interleaved:
+          - - {machine: local, operation: exec, args: {cmd: ["slow"]}}
+          - - {machine: local, operation: exec, args: {cmd: ["fast"]}}
+      - {operation: message, args: {text: "first"}}
+      - {operation: message, args: {text: "second"}}
+  - name: a handler that a handler notifies runs in its place
+    source: |
+      handler reload:
+          message "reload"
+
+      handler rebuild:
+          exec ["rebuild"]:
+              notify: restart
+              policy.changedWhen: true
+
+      handler restart:
+          message "restart"
+
+      handler verify:
+          message "verify"
+
+      exec ["write"]:
+          notify: [verify, rebuild, restart]
+          policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["rebuild"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["write"]}}
+      - {machine: local, operation: exec, args: {cmd: ["rebuild"]}}
+      - {operation: message, args: {text: "restart"}}
+      - {operation: message, args: {text: "verify"}}
+  - name: two groups that give their handlers to the group around them
+    source: |
+      handler verify:
+          message "verify"
+
+      group "Deploy":
+          steps:
+              group "backend":
+                  deferHandlers: true
+                  handler reload:
+                      message "reload backend"
+
+                  steps:
+                      exec ["write", "backend"]:
+                          notify: [reload, verify]
+                          policy.changedWhen: true
+
+              group "nginx":
+                  deferHandlers: true
+                  handler reload:
+                      message "reload nginx"
+
+                  steps:
+                      exec ["write", "nginx"]:
+                          notify: [reload, verify]
+                          policy.changedWhen: true
+
+      message "after"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}}
+      - {operation: message, args: {text: "reload backend"}}
+      - {operation: message, args: {text: "reload nginx"}}
+      - {operation: message, args: {text: "after"}}
+      - {operation: message, args: {text: "verify"}}
+  - name: the same, when the outer group gives them on
+    source: |
+      handler verify:
+          message "verify"
+
+      group "Deploy":
+          deferHandlers: true
+          steps:
+              group "backend":
+                  deferHandlers: true
+                  handler reload:
+                      message "reload backend"
+
+                  steps:
+                      exec ["write", "backend"]:
+                          notify: [reload, verify]
+                          policy.changedWhen: true
+
+              group "nginx":
+                  deferHandlers: true
+                  handler reload:
+                      message "reload nginx"
+
+                  steps:
+                      exec ["write", "nginx"]:
+                          notify: [reload, verify]
+                          policy.changedWhen: true
+
+      message "after"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}}
+      - {operation: message, args: {text: "after"}}
+      - {operation: message, args: {text: "reload backend"}}
+      - {operation: message, args: {text: "reload nginx"}}
+      - {operation: message, args: {text: "verify"}}
+  - name: a check after the handlers of two modules
+    files:
+      main.rcl: |
+        import "./service.rcl" as service
+
+        param backend: bool = true
+        param nginx: bool = true
+        param valid: bool = true
+
+        group "Deploy":
+            handler verify:
+                message "verify"
+
+            steps:
+                service "backend":
+                    changed: backend
+                    deferHandlers: true
+                    notify: verify
+
+                service "nginx":
+                    changed: nginx
+                    valid: valid
+                    deferHandlers: true
+                    notify: verify
+
+                message "configured"
+
+        message "after"
+      service.rcl: |
+        primary param name: string
+        param changed: bool = true
+        param valid: bool = true
+
+        handler reload:
+            message "reload $name"
+
+        group "Configuration of $name":
+            handler validate:
+                message "validate $name"
+
+                fail "$name is wrong":
+                    when: not valid
+
+            steps:
+                exec ["write", name]:
+                    notify: [validate, reload]
+                    policy.changedWhen: changed
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {module: service.rcl, args: {name: "backend"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, file: service.rcl}
+      - {operation: message, args: {text: "validate backend"}, file: service.rcl}
+      - {module: service.rcl, args: {name: "nginx"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, file: service.rcl}
+      - {operation: message, args: {text: "validate nginx"}, file: service.rcl}
+      - {operation: message, args: {text: "configured"}}
+      - {operation: message, args: {text: "reload backend"}, file: service.rcl}
+      - {operation: message, args: {text: "reload nginx"}, file: service.rcl}
+      - {operation: message, args: {text: "verify"}}
+      - {operation: message, args: {text: "after"}}
+  - name: the same, one module changed something
+    files:
+      main.rcl: |
+        import "./service.rcl" as service
+
+        param backend: bool = true
+        param nginx: bool = true
+        param valid: bool = true
+
+        group "Deploy":
+            handler verify:
+                message "verify"
+
+            steps:
+                service "backend":
+                    changed: backend
+                    deferHandlers: true
+                    notify: verify
+
+                service "nginx":
+                    changed: nginx
+                    valid: valid
+                    deferHandlers: true
+                    notify: verify
+
+                message "configured"
+
+        message "after"
+      service.rcl: |
+        primary param name: string
+        param changed: bool = true
+        param valid: bool = true
+
+        handler reload:
+            message "reload $name"
+
+        group "Configuration of $name":
+            handler validate:
+                message "validate $name"
+
+                fail "$name is wrong":
+                    when: not valid
+
+            steps:
+                exec ["write", name]:
+                    notify: [validate, reload]
+                    policy.changedWhen: changed
+    args: {backend: false}
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {module: service.rcl, args: {name: "backend"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, file: service.rcl}
+      - {module: service.rcl, args: {name: "nginx"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, file: service.rcl}
+      - {operation: message, args: {text: "validate nginx"}, file: service.rcl}
+      - {operation: message, args: {text: "configured"}}
+      - {operation: message, args: {text: "reload nginx"}, file: service.rcl}
+      - {operation: message, args: {text: "verify"}}
+      - {operation: message, args: {text: "after"}}
+  - name: the same, nothing changed
+    files:
+      main.rcl: |
+        import "./service.rcl" as service
+
+        param backend: bool = true
+        param nginx: bool = true
+        param valid: bool = true
+
+        group "Deploy":
+            handler verify:
+                message "verify"
+
+            steps:
+                service "backend":
+                    changed: backend
+                    deferHandlers: true
+                    notify: verify
+
+                service "nginx":
+                    changed: nginx
+                    valid: valid
+                    deferHandlers: true
+                    notify: verify
+
+                message "configured"
+
+        message "after"
+      service.rcl: |
+        primary param name: string
+        param changed: bool = true
+        param valid: bool = true
+
+        handler reload:
+            message "reload $name"
+
+        group "Configuration of $name":
+            handler validate:
+                message "validate $name"
+
+                fail "$name is wrong":
+                    when: not valid
+
+            steps:
+                exec ["write", name]:
+                    notify: [validate, reload]
+                    policy.changedWhen: changed
+    args: {backend: false, nginx: false}
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {module: service.rcl, args: {name: "backend"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, file: service.rcl}
+      - {module: service.rcl, args: {name: "nginx"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, file: service.rcl}
+      - {operation: message, args: {text: "configured"}}
+      - {operation: message, args: {text: "after"}}
+  - name: a validation inside a module fails before a reload runs
+    files:
+      main.rcl: |
+        import "./service.rcl" as service
+
+        param backend: bool = true
+        param nginx: bool = true
+        param valid: bool = true
+
+        group "Deploy":
+            handler verify:
+                message "verify"
+
+            steps:
+                service "backend":
+                    changed: backend
+                    deferHandlers: true
+                    notify: verify
+
+                service "nginx":
+                    changed: nginx
+                    valid: valid
+                    deferHandlers: true
+                    notify: verify
+
+                message "configured"
+
+        message "after"
+      service.rcl: |
+        primary param name: string
+        param changed: bool = true
+        param valid: bool = true
+
+        handler reload:
+            message "reload $name"
+
+        group "Configuration of $name":
+            handler validate:
+                message "validate $name"
+
+                fail "$name is wrong":
+                    when: not valid
+
+            steps:
+                exec ["write", name]:
+                    notify: [validate, reload]
+                    policy.changedWhen: changed
+    args: {valid: false}
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: failed
+    error: {code: RCL5001, at: "12:9", file: service.rcl, frames: ["main.rcl:17:9"]}
+    calls:
+      - {module: service.rcl, args: {name: "backend"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, file: service.rcl}
+      - {operation: message, args: {text: "validate backend"}, file: service.rcl}
+      - {module: service.rcl, args: {name: "nginx"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, file: service.rcl}
+      - {operation: message, args: {text: "validate nginx"}, file: service.rcl}
+      - {operation: fail, args: {text: "nginx is wrong"}, file: service.rcl}
+    events:
+      - {event: handler, name: reload, state: pending, machine: local}
+      - {event: handler, name: reload, state: pending, machine: local}
+      - {event: handler, name: verify, state: pending, machine: local}
+  - name: the same, and the caller tolerates it
+    files:
+      main.rcl: |
+        import "./service.rcl" as service
+
+        param backend: bool = true
+        param nginx: bool = true
+        param valid: bool = true
+
+        group "Deploy":
+            handler verify:
+                message "verify"
+
+            steps:
+                service "backend":
+                    changed: backend
+                    deferHandlers: true
+                    notify: verify
+
+                service "nginx":
+                    changed: nginx
+                    valid: valid
+                    deferHandlers: true
+                    notify: verify
+                    policy.allowFail: true
+
+                message "configured"
+
+        message "after"
+      service.rcl: |
+        primary param name: string
+        param changed: bool = true
+        param valid: bool = true
+
+        handler reload:
+            message "reload $name"
+
+        group "Configuration of $name":
+            handler validate:
+                message "validate $name"
+
+                fail "$name is wrong":
+                    when: not valid
+
+            steps:
+                exec ["write", name]:
+                    notify: [validate, reload]
+                    policy.changedWhen: changed
+    args: {valid: false}
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {module: service.rcl, args: {name: "backend"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, file: service.rcl}
+      - {operation: message, args: {text: "validate backend"}, file: service.rcl}
+      - {module: service.rcl, args: {name: "nginx"}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, file: service.rcl}
+      - {operation: message, args: {text: "validate nginx"}, file: service.rcl}
+      - {operation: fail, args: {text: "nginx is wrong"}, file: service.rcl}
+      - {operation: message, args: {text: "configured"}}
+      - {operation: message, args: {text: "reload backend"}, file: service.rcl}
+      - {operation: message, args: {text: "verify"}}
+      - {operation: message, args: {text: "after"}}
+    events:
+      - {event: handler, name: reload, state: pending, machine: local}
+  - name: a failure leaves the handlers pending in their order
+    source: |
+      param broken: bool = false
+
+      handler reloadBackend:
+          message "reloadBackend"
+
+      handler reloadNginx:
+          message "reloadNginx"
+
+      handler verify:
+          message "verify"
+
+      exec ["write", "nginx"]:
+          notify: [verify, reloadNginx]
+          policy.changedWhen: true
+
+      exec ["write", "backend"]:
+          notify: reloadBackend
+          policy.changedWhen: true
+
+      fail "broken":
+          when: broken
+    args: {broken: true}
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: failed
+    error: {code: RCL5001, at: "20:1"}
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}}
+      - {operation: fail, args: {text: "broken"}}
+    events:
+      - {event: handler, name: reloadBackend, state: pending, machine: local}
+      - {event: handler, name: reloadNginx, state: pending, machine: local}
+      - {event: handler, name: verify, state: pending, machine: local}
+  - name: --run-handlers uses the same order
+    source: |
+      param broken: bool = false
+
+      handler reloadBackend:
+          message "reloadBackend"
+
+      handler reloadNginx:
+          message "reloadNginx"
+
+      handler verify:
+          message "verify"
+
+      exec ["write", "nginx"]:
+          notify: [verify, reloadNginx]
+          policy.changedWhen: false
+
+      exec ["write", "backend"]:
+          notify: reloadBackend
+          policy.changedWhen: false
+
+      fail "broken":
+          when: broken
+    options: ["--run-handlers=verify,reloadNginx,reloadBackend"]
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["write", "nginx"]}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "backend"]}}
+      - {operation: message, args: {text: "reloadBackend"}}
+      - {operation: message, args: {text: "reloadNginx"}}
+      - {operation: message, args: {text: "verify"}}
+  - name: a handler of a group notifies one of the file, which runs after the handlers of a later group
+    source: |
+      handler last:
+          message "last"
+
+      group "a":
+          deferHandlers: true
+          handler inner:
+              exec ["inner"]:
+                  notify: last
+                  policy.changedWhen: true
+
+          steps:
+              exec ["write", "a"]:
+                  notify: inner
+                  policy.changedWhen: true
+
+      group "b":
+          deferHandlers: true
+          handler inner:
+              message "inner b"
+
+          steps:
+              exec ["write", "b"]:
+                  notify: inner
+                  policy.changedWhen: true
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["inner"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["write", "a"]}}
+      - {machine: local, operation: exec, args: {cmd: ["write", "b"]}}
+      - {machine: local, operation: exec, args: {cmd: ["inner"]}}
+      - {operation: message, args: {text: "inner b"}}
+      - {operation: message, args: {text: "last"}}

@@ -193,8 +193,7 @@ RCL2008:
   name: DependencyCycle
   title: >-
     Declarations depend on each other in a cycle: values, defaults of
-    parameters, record types, templates, handlers, operations of a file
-    or modules
+    parameters, record types, templates, operations of a file or modules
   at: >-
     the name of the first declaration in the source that is part of the
     cycle; for a cycle of files, the path of every reference that is part of
@@ -239,6 +238,13 @@ RCL2012:
     the name where the chain of reads starts: in an expression of the step
     that the run performs, of a step of its hooks or handlers, or of a
     setting of a session that it uses
+
+RCL2013:
+  name: LateNotification
+  title: >-
+    A handler notifies itself, or a handler of its scope that is declared
+    before it and has run by then
+  at: the name of the handler in notify
 
 # ---------------------------------------------------------------------------
 # Checking: modules, extensions and targets
@@ -984,3 +990,11 @@ RCL7022:
     Nothing in the file keeps a reboot from every run
   at: the operation
   rule: unguarded-reboot
+
+RCL7023:
+  name: NotifyOrder
+  title: >-
+    A list after notify names handlers in another order than the one in
+    which they run
+  at: the first name that runs before one in front of it
+  rule: notify-order

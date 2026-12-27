@@ -111,7 +111,7 @@ cases:
         file: web.rcl
       - operation: message
         args: {text: "after"}
-  - name: the handlers of the caller and of its modules in the order of the list
+  - name: the handlers of the caller run after those of its modules
     files:
       main.rcl: |
         import "./web.rcl" as web
@@ -160,10 +160,10 @@ cases:
         operation: exec
         args: {cmd: ["write", "late"]}
       - operation: message
-        args: {text: "own"}
-      - operation: message
         args: {text: "reload web"}
         file: web.rcl
+      - operation: message
+        args: {text: "own"}
       - operation: message
         args: {text: "late"}
   - name: a handler for each iteration, with its values
