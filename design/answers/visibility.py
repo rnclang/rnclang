@@ -56,8 +56,13 @@ exec ["sh", "-c", 'read -r word || exit 7; echo "$word"; echo "$word" >&2; exit 
         for key in ("stdout", "stderr", "text"):
             public = MARKER if key == "text" else MARKER + "\n"
             check(result[key] == (HIDDEN if private else public), "wrong " + key)
-        streams = {e["stream"] for e in rows if e["event"] == "output"}
-        check(streams == (set() if private else {"stdout", "stderr"}), "wrong output events")
+        streams = {}
+        for event in rows:
+            if event["event"] == "output":
+                streams.setdefault(event["stream"], []).append(event["text"])
+        expected = {} if private else {key: MARKER + "\n" for key in ("stdout", "stderr")}
+        check({key: "".join(parts) for key, parts in streams.items()} == expected,
+              "wrong output events")
 
 
 if __name__ == "__main__":

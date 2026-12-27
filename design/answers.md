@@ -225,7 +225,8 @@ Run `python3 design/answers/visibility.py /path/to/runcil` with
 `RUNCIL_TOOLCHAIN` set to the unpacked packs and kits.
 
 All eight combinations passed. The public control showed the word. Its
-JSON contained output events for both streams. In the private runs the
+JSON output events reproduced the complete line on each stream when
+joined in order. In the private runs the
 JSON hid `stdin`, `stdout`, `stderr` and `text`, emitted no output event and
 kept the exit code, including 3 on failure. The marker and the encoded
 input were absent from the reports and history. These checks cover no
