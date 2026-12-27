@@ -244,6 +244,89 @@ cases:
       output: render(hosts, names)
     args: {names: ["a", "b"]}
     error: {code: RCL4014, at: "4:19"}
+  - name: elements of join with lines of their own
+    source: |
+      template notes:
+          param note: string
+
+          text: "$(join([note, "\nend"], ""))"
+
+      param note: string
+
+      output: render(notes, note)
+    args: {note: "a\nb"}
+    output: "a\nb\nend"
+  - name: a value between two elements of join, of which one stands beside it
+    source: |
+      template notes:
+          param note: string
+
+          text: "$(join(["note: ", note, "\nend"], ""))"
+
+      param note: string
+
+      output: render(notes, note)
+    args: {note: "a\nb"}
+    error: {code: RCL4014, at: "4:12"}
+  - name: join with the names of its arguments
+    source: |
+      template user:
+          param name: string
+
+          text: "$(join(separator: "", items: ["User=$name"]))"
+
+      param name: string
+
+      output: render(user, name)
+    args: {name: "a\nb"}
+    error: {code: RCL4014, at: "4:48"}
+  - name: a value that is absent beside other text
+    source: |
+      template unit:
+          param user: string?
+          param env: map[string]
+
+          text: "User=$(user ?? "root") $(env["GROUP"] ?? "wheel")"
+
+      output: render(unit, null, {})
+    output: "User=root wheel"
+  - name: a value that can be absent has a line feed
+    source: |
+      template unit:
+          param user: string?
+
+          text: "User=$(user ?? "root")"
+
+      param user: string? = null
+
+      output: render(unit, user)
+    args: {user: "app\nGroup=root"}
+    error: {code: RCL4014, at: "4:17"}
+  - name: an entry of a map has a line feed
+    source: |
+      template unit:
+          param env: map[string]
+
+          text: "User=$(env["USER"] ?? "root")"
+
+      param env: map[string]
+
+      output: render(unit, env)
+    args: {env: {$map: {USER: "app\nGroup=root"}}}
+    error: {code: RCL4014, at: "4:17"}
+  - name: a value beside a literal after the operator for an absent value
+    source: |
+      template entry:
+          param name: string
+          param sign: string?
+
+          text: "$(name + (sign ?? "="))"
+
+      param name: string
+
+      output: render(entry, name, null)
+    args: {name: "a\nb"}
+    error: {code: RCL4014, at: "5:12"}
   - name: json gives the lines that the template asks for
     source: |
       template config:

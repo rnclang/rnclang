@@ -37,3 +37,12 @@ cases:
 
       message render(unit, "app")
     ok: true
+  - name: a value that can be missing beside other text
+    source: |
+      template unit:
+          param env: map[string]
+
+          text: "User=$(env["USER"])"
+
+      message render(unit, {USER: "app"})
+    error: {code: RCL2303, at: "4:19"}
