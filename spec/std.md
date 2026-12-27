@@ -172,7 +172,7 @@ The package `std/systemd` keeps unit files of systemd and makes systemd read the
 
 ## 3.1. systemd.unit
 
-`systemd.unit` keeps a unit file in `/etc/systemd/system`, and makes systemd read the unit files again when the file changed. It does not start, stop or enable the unit: `service` does.
+`systemd.unit` keeps a unit file in `/etc/systemd/system`, and makes systemd read the unit files again when the file changed, or when systemd still has an older one. It does not start, stop or enable the unit: `service` does.
 
 ```rcl
 import "std/systemd" as systemd
@@ -201,16 +201,20 @@ The operation fails with `RCL4005` if `state` is neither `"present"` nor `"absen
 The calls of `host`, in this order:
 
 1. With `"present"`: `file` of `/etc/systemd/system/<name>` with the content and the mode `0o644`. With `"absent"`: `file` of that path with `state: "absent"`.
-2. If the `file` changed something: `exec` of `systemctl daemon-reload`.
+2. If the `file` changed nothing: `exec` of `sh` with `readOnly: true`, which runs `systemctl show --property=NeedDaemonReload -- <name>`. For a template, such as `app@.service`, the name is the pattern of its instances, `app@*.service`. If `systemctl` fails or does not exist, the answer is empty.
+3. If the `file` changed something, or an answer is `NeedDaemonReload=yes`: `exec` of `systemctl daemon-reload`.
+
+The second call repairs a run that ended between the file and the reload, for example because the connection was lost. The unit file is right then, and systemd still has the old one for a unit that runs. The operation has `changed: true` in this case, so it notifies the handler that restarts the unit. systemd compares the time of the file, so it does not see a file that got an older time than before.
 
 | The unit file | Result |
 |---|---|
-| Has the content and the mode `0o644`; or does not exist, with `"absent"` | `success`, `changed: false`, and no `systemctl` |
+| Has the content and the mode `0o644`; or does not exist, with `"absent"` | `success`, `changed: false`, and no reload |
+| The same, and systemd still has an older one | `success`, `changed: true` |
 | Does not exist, has other content or another mode; or exists, with `"absent"` | `success`, `changed: true` |
 | A value is not valid | `RCL4005` |
 | `systemctl` fails | `RCL5101`; the unit file is already written |
 
-A dry run leaves `systemctl` out, as every `exec` without `readOnly` ([dry-run.md](dry-run.md), section 2).
+A dry run leaves the reload out, as every `exec` without `readOnly` ([dry-run.md](dry-run.md), section 2).
 
 ## 3.2. systemd.reload
 
