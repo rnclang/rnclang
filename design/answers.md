@@ -515,7 +515,49 @@ The parent waited for it to exit. Closing the terminal alone left
 this child alive. The test covers one local child and says nothing
 about its descendants or the state of a command after SSH disconnects.
 
-## 14. Next experiment and decision criteria
+## 14. A stalled terminal behind an SSH connection
+
+The [second part](answers/stalled.py) of the command in section 9 sends
+one public frame of 262,144 bytes over SSH. The helper receives the
+whole frame before it starts a terminal. Only the write to that terminal
+can stall in this test. The reader checks a chosen prefix in raw mode
+and then stops reading. The terminal belongs to its foreground group,
+which also has a descendant waiting for a signal.
+
+The helper writes without blocking and watches the SSH input for
+cancellation or end of file. Once the queue fills, the helper reports
+the stall. The controller either sends a stop byte, waits for the
+helper's half-second deadline or terminates its own SSH client. The
+writer makes no second attempt after a stop. A control consumes the
+whole frame. The helper closes the terminal after each trial.
+
+Two fresh Debian 12 containers each ran seven cases directly and seven
+through noninteractive `sudo`. All 28 trials passed. The quantities below
+are observations. Queue sizes can differ between runs.
+
+| Bytes checked by the reader | Trials | Bytes accepted by the terminal |
+|---:|---:|---:|
+| 0 | 12 | 11,776 or 15,360 |
+| 4,096 | 12 | 19,456 |
+| 262,144 | 4 | 262,144 |
+
+In the 24 stalled cases, the controller observed cleanup within 0.52 s
+of the stall report, including the half-second deadline where used.
+The test allows three seconds. The helper waited for the reader and
+verified that it ended on hangup. The reader and its descendant each
+signaled readiness and kept a separate pipe open until exit. The helper
+observed end of file on that pipe in every case. Section 13 used a
+terminal that did not control the child's session. There, closing it
+left the child alive.
+
+The controller can read the helper's result file because both machines
+in the test share one container. A disconnected client in a real run
+has no such confirmation. These results cover a foreground group with
+the default hangup behavior. They give no guarantee for a process that
+ignores hangup, leaves the group or starts another session. They also
+leave open a stall during transfer of the frame to the helper.
+
+## 15. Next experiment and decision criteria
 
 **Recommendation.** Keep the current process contract while testing a
 separate terminal for the child. Do not send private replies based on
@@ -532,9 +574,9 @@ no syntax or behavior.
    server acceptance of terminal settings from actual child behavior.
 3. Use the cut points of section 9 and the retry cases of section 11
    together. Check for a single child and at most one answer, including
-   on reconnection. Repeat the stalled reads of section 13 over SSH.
-   A cancellation or deadline must stop the writer, close the terminal
-   and report whether descendants may remain.
+   on reconnection. Extend section 14 to a transfer that stalls before
+   the helper has the whole frame. Test cancellation with descendants
+   outside the foreground group and report which processes may remain.
 4. Repeat the visibility tests of section 10 with a live conversation.
    Inspect storage during the operation and the logs of the helper.
    Count public controls as well as private cases.
