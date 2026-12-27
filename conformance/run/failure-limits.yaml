@@ -137,3 +137,6 @@ cases:
       - interleaved:
           - - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
           - - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+    events:
+      - {event: finished, operation: exec, result: {status: failed, exitCode: 1}}
+      - {event: finished, operation: exec, result: {status: success, exitCode: 0}}
