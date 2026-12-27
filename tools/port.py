@@ -1157,7 +1157,7 @@ file "/etc/sudoers.d/app":
 
 - The command runs at step 7, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment that a process without `env` gets (section 3.2), the working directory of the engine, and no input.
 - The command fails if it cannot be found or started, ends with an exit code other than 0, or is ended by a signal. The operation then fails with `GDX5206`, and the message of the error holds the end of the standard error of the command. The target is as it was.
-- The message quotes nothing of the standard error if the value of `content` or a word of `validate` is not public, or if the operation has `sensitive: true`: a command can print what it got, and a checker often quotes the line that it refuses. The failure still reports the program, its exit code and its machine ([secrets.md](secrets.md), section 7). `sensitive: true` of `file.line` and of `file.block` counts for the `file` inside them.
+- The message quotes nothing of the standard error if the value of `content` or a word of `validate` is not public, or if the operation has `sensitive: true`: a command can print what it got, and a checker often quotes the line that it refuses. The failure still reports the exit code and the machine. It names the program only if its first word is public and the step is outside the scope of `sensitive: true` ([secrets.md](secrets.md), section 7.1). `sensitive: true` of `file.line` and of `file.block` counts for the `file` inside them.
 - Only a new file is checked. A file with the same content is not, and neither is one whose owner, group or mode alone change.
 - A dry run does not run the command.
 
@@ -1530,7 +1530,7 @@ random.string 32 as dbPassword, path: "/etc/app/db.password"
 | Not given | `success`, `changed: false` |
 | Names a file with a value | `success`, `changed: false` |
 | Names nothing | `success`, `changed: true` |
-| Names a file that is empty, or that holds only a line feed | `GDX5204`. The message names the path |
+| Names a file that is empty, or that holds only a line feed | `GDX5204`. The message names the path unless the step is under `sensitive: true` |
 | Is in a directory that does not exist | `GDX5201` |
 | Names a directory or another kind of entry | `GDX5203` |
 | Names a file whose content is not valid UTF-8 | `GDX5205` |
@@ -2879,14 +2879,28 @@ An invocation with `sensitive: true` (language.md, section 24.3) shows nothing o
 
 - Every argument in an event is redacted as a whole. The names of the arguments stay, also of those that have the default of the contract.
 - The key of an iteration is redacted. The index is shown. The same holds for the key in the `path` of the events of the steps inside ([events.md](events.md), section 2).
-- The message of a failure, and that of an error in the evaluation of an argument, quotes no value. It can name the path or the program that the failure is about.
+- The message of a failure, and that of an error in the evaluation of an argument, quotes no value. It gives the reason without naming a file path, a program or an interpreter from the step, even when the argument is public. For example, it can say that the program is missing.
 - There are no `output` events and there is no diff.
 
 The title, the name of the operation, its position, its machine, its status and the code of a failure are shown. So the title must not hold the private value.
 
 On an invocation of a module, the rules hold for every step inside the module too, at any depth, and for its hooks and handlers. The caller knows that a parameter is private, and the module does not. A title inside the module is shown.
 
-A hook of the step itself is a step of its own, and the rules do not hold for it.
+A hook of the step itself is a separate step. To keep the account name out of the events of both commands, give each its own `sensitive: true` and use titles that say only what the commands do:
+
+```rcl
+param account: string
+
+exec ["check-account", account]:
+    title: "Checking the account"
+    sensitive: true
+    always:
+        exec ["finish-check", account]:
+            title: "Finishing the check"
+            sensitive: true
+```
+
+Both titles are public. Without the second `sensitive: true`, the hook would show its arguments and could show its output with `--verbose`. Both programs still receive the account name. These rules do not hide command lines from the operating system.
 
 `sensitive: true` changes nothing but what is shown. An argument is still public for the checker: a value that is not public in it is the same error `GDX2401`, and a new file does not get another mode (language.md, section 24.4). A list of fields and `false` leave the arguments visible.
 """
