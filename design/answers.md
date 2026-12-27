@@ -1,0 +1,279 @@
+# Can a scenario answer a program on a terminal?
+
+[Issue #526](https://github.com/rnclang/rnclang/issues/526) proposes an
+`answers` argument for `exec` and `sh`. **Owner direction, December 27, 2026.** Continue studying
+a full mode, including SSH and secret answers. Leave the language unchanged
+during the study.
+
+A terminal shows what a program wrote. It gives no indication of which
+question will consume the next line of input. A reply sent to the wrong
+question can authorize a different change. The experiments below separate
+three questions. Can the engine recognize the prompt? Can it tell what
+happened after a disconnect? Which outputs can remain public?
+
+Use the program's unattended mode when it has one. A program that accepts
+a complete document can take it on `stdin`. For a decision that belongs to
+a person, ask with `prompt` or `prompt.secret` before starting the process.
+Neither operation can answer a child that opens its own terminal.
+
+## 1. The proposed behavior
+
+Suppose an installer prints `Continue? ` and waits for a line. The proposal
+would give it a private terminal and write `y` followed by a line feed when
+that question appears. With a different question the step should say what
+went wrong and stop. An answer must never appear in a public record if it
+holds a secret.
+
+Today [operations.md](../spec/operations.md), sections 3.2 and 3.3, gives the
+process a finite input and two separate output streams. A read past the data
+gets end of file. A process with a terminal can wait for more input even if
+the scenario has no more answers. Opening a terminal changes the behavior
+of existing programs, including those that choose their output format by
+testing for one. It would have to be an explicit choice.
+
+## 2. What other tools promise
+
+| Tool | What triggers a reply | Consequence for a scenario |
+|---|---|---|
+| [Ansible expect](https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/expect_module.html) | Each key is a regular expression. A string repeats on each match. A list gives successive replies. | A retry prompt can receive the same answer again. A literal key and a single reply would change the meaning of a playbook. |
+| [Expect](https://manpages.debian.org/bookworm/expect/expect.1.en.html) | A script can match globs, literal strings or regular expressions. It can branch on end of file and timeout. | The script author controls the state of the conversation. Even an exact string can match part of the output. Continuing can restart the timer. |
+| [Fabric](https://docs.fabfile.org/en/stable/getting-started.html) and [Invoke](https://docs.pyinvoke.org/en/stable/api/watchers.html) | A responder watches output for a pattern. A failing responder also watches for a rejection. | The author needs to recognize the failure message too. It can change with the locale. |
+| [Terraform provisioners](https://developer.hashicorp.com/terraform/language/block/resource) | The author supplies a command or scripts. The provisioner has no table of questions. | Any conversation belongs to the invoked program. |
+
+Ansible turns echo off by default. [Pexpect describes a race](https://pexpect.readthedocs.io/en/stable/commonissues.html)
+when the program prints a question before disabling echo. A delay can narrow
+the window. No delay establishes which read will consume the answer.
+
+## 3. Observations
+
+Run `python3 design/answers/probe.py` from the repository root. The
+[probe](answers/probe.py) uses a private pseudoterminal and the public word
+`blue`. It controls both ends so the order of writes and reads is repeatable.
+It needs no privileges, account, network or installer. The following results
+come from macOS on arm64.
+
+| Trial | Observation |
+|---|---|
+| Write `Continue? ` in two pieces, splitting at every internal byte boundary | All 9 splits gave the same question when the reader accumulated the pieces. |
+| Write the same bytes, pause for 50 ms, then finish the progress line and ask `Color? ` | The reply sent during the pause was still queued. The read for `Color? ` got it. |
+| Start with echo off and let the program enable it before the question | The reply appeared on the output side even though the program never printed it. |
+| Enable newline expansion and set DEL as the erase character in canonical mode | The program wrote LF and the observer read CRLF. The observer sent `ab`, DEL, `c` and LF. The program read `ac` and LF. |
+
+The two conversations share the entire visible prefix, including the pause.
+
+```text
+time       installer A                  installer B
+0          Continue?                    Continue?
+50 ms      waiting for input            still computing
+           reply goes to A              reply waits in the input queue
+later      reads the reply              Checking files.
+                                        Color?     reads the queued reply
+```
+
+A longer pause in B defeats a longer timer. Waiting for a line end misses A.
+Waiting for the process to exit also misses A. A program can print an ordinary
+progress line without a newline and then work for minutes. Silence alone
+cannot justify an error about a missing answer.
+
+An earlier [Linux experiment](https://github.com/rnclang/runcil/actions/runs/52138986316)
+also looked at how programs wait. In the Ubuntu 24.04 observations a shell
+blocked in a read, a parent of a pipeline waited for a child, and a client
+relaying a remote terminal waited in a poll. Inspecting one process would
+miss some of these cases. The shell that printed a question and then
+disabled echo echoed 30 of 30 immediate replies and 0 of 30 replies delayed
+by 50 ms. Those counts describe that run. They give no timing guarantee.
+
+## 4. What a full mode must decide
+
+Consider an installer with no unattended mode. Its author would need to
+know how the following choices affect a run.
+
+- **Matching.** A literal on the current unfinished line is easier to audit
+  than a regular expression. Match a complete candidate across reads, with
+  a bounded buffer and a defined treatment of carriage returns. Reject
+  ambiguous keys. Waiting for the longest key in a map still fails when a
+  longer question arrives in a later write. Even one exact key has the
+  problem in section 3.
+- **Order.** An ordered list of expected questions could put an upper bound
+  on replies. A map gives no order. A repeated question can mean rejection
+  or a second item with the same prompt. Stop on an unexpected repeat.
+  A translation, color sequence or changed prompt should never trigger a
+  guessed answer. An unmatched prompt may only become apparent at the
+  operation deadline. An unused reply at exit proves nothing about success.
+- **Terminal.** A proposed line mode would have to fix the window size,
+  `TERM`, initial echo and newline processing. For example, 80 columns by
+  24 rows and `TERM=dumb` still allow the program to wrap text or change its
+  terminal settings. A full-screen interface needs a different model.
+  Attaching both outputs and the controlling terminal to one device loses
+  their origin. Putting the transcript in `stdout`, leaving `stderr` empty
+  and deriving `text` from the transcript would also change conditions
+  such as `changedWhen`. Removing carriage returns could change real data.
+- **Visibility.** Even an initial ban on echo cannot protect a reply.
+  [secrets.md](../spec/secrets.md), sections 3 and 7, permits an author
+  to release process output with `sensitive: false`. A mode promising
+  private replies would have to reject that override and protect the
+  entire transcript from the start, including live output, diagnostics,
+  events, history and telemetry. A failure could identify the step and
+  question number but could not quote a private prompt. This still leaves
+  the risk of sending the answer to the wrong reader.
+
+## 5. Constraints on execution
+
+The following are constraints on a future proposal. No rule changes here.
+
+| Area | Constraint |
+|---|---|
+| Contracts and plan | An explicit argument would exclude `stdin`. Define it in the [core contracts](../spec/contracts/core.yaml) for both forms and lower `sh` to the same `exec` plan. A runtime without the capability must reject it before running anything. The [plan of work](plan.md) has no new dependency. |
+| Planning and retries | A reply can approve a change. Exclude `readOnly`, `exec.read` and `probe`. Keep the path checks of `creates` and `removes` in a dry run and send nothing. A reply must never be replayed automatically after an uncertain result, even if a path guard would normally allow another try. This would require an explicit exception in [execution.md](../spec/execution.md), section 3.2. |
+| Deadline and cancellation | Bound the whole conversation. Output and matches cannot reset the deadline. End the process and close the terminal on timeout or cancellation. Keep the failure and unknown outcome of operations.md, section 3.5, even if the program then exits successfully. |
+| Sessions | Keep SSH login and the `sudo` session's own input separate from the child. A server may refuse a terminal. Falling back to a pipe could change the command's behavior. |
+| Connection loss | The output offset of a kept process cannot tell whether it consumed a reply. Exclude these processes from [sessions.md](../spec/sessions.md), section 5.4, as for `stdin`. Loss after dispatch can give `RCL5304` with an unknown outcome. Never send a queued reply on a fresh channel. |
+| Conversion | Keep reporting `ansible.builtin.expect` for manual review. Translating its patterns to literals, dropping repeated answers or substituting a single input stream could change what the program does. |
+
+## 6. Where a terminal can live
+
+The most tempting SSH change is to request a terminal on the existing
+command channel. That would put the terminal in front of the wrong program.
+
+In [the runtime at 9710d2e](https://github.com/rnclang/runtime/tree/9710d2e3772e8ad49ff08b80e3c05af1493a5547/crates/rcl-rt/src),
+`host/ssh/channel.rs` opens a session channel, requests execution, waits
+for the reply and feeds input until EOF. The command starts a shell.
+`host/posix/mod.rs` sends a marker, the script and the program input through
+that same input stream. The shell reads the first two parts and leaves the
+rest for the program. `host/posix/call.rs` recognizes control messages on
+the output streams. A session through `sudo` also needs its own setup.
+
+A terminal around that shell could echo the script, edit its input and mix
+control messages with program output. Section 3 demonstrates both byte
+changes on a real terminal. The
+[terminal settings](https://man7.org/linux/man-pages/man3/termios.3.html)
+belong to the device and can change during the call. A fixed delay, an
+initial request to disable echo and a special marker cannot protect
+arbitrary script bytes from line processing.
+
+| Placement | What it preserves | What it costs |
+|---|---|---|
+| A local terminal around the child | The parent can set terminal properties, own the child group, and keep the original input and event streams outside it. | It still cannot identify the intended reader by prompt text. A terminal local to the engine cannot supply a controlling terminal to a remote process. |
+| A dedicated SSH terminal for the command | A remote program can open its terminal. The server can decline the request, for example through [PermitTTY](https://man.openbsd.org/sshd_config#PermitTTY). | It needs a separate way to pass arguments, environment and setup without exposing them to the terminal or changing the command line. The existing transport does not provide that split. |
+| A supervisor next to the child | The control stream stays outside the terminal. The supervisor can allocate a terminal after setup and distinguish a reply it accepted from one it never received. | A supervisor needs support on the target. [sessions.md](../spec/sessions.md), section 5.3, cannot assume an extra executable. A receipt still cannot prove which read consumed the line. |
+
+For a further experiment, put the terminal **inside** the target session,
+after the login, elevation and setup have succeeded. Keep the controller
+and the conversation on separate streams. Start matching only after an
+explicit child-start signal on the control stream. Discard login banners
+and setup output for matching. No rule for a child may answer a question
+from SSH or `sudo`. Fail before starting if the target cannot make that
+separation. The open question is how to provide it on a machine with just
+the programs of section 5.3.
+
+## 7. A channel can close without a result
+
+[ssh.rs](answers/ssh.rs) runs a client and a test server over an in-memory
+byte stream using the runtime's locked `russh` 0.67.1. The client pins the
+test server's ephemeral public key. Both ends run in one process. The server
+checks the terminal request and simulates a command by sending messages.
+It opens no network socket and starts no real command or terminal.
+
+The client requests a reply to each of `pty-req` and `exec` in sequence.
+The test requests `dumb`, 80 by 24, echo and newline expansion off. The
+server verifies those settings reached it. In answer trials it sends
+`Col` and `or? ` separately. The reply is the public word `blue` and a line
+feed. The server counts complete replies. The client publishes the outcome
+only. These are measurements of the test protocol and proposed decisions
+by the client.
+
+| Trial | Exec requests received | Replies received | Client decision |
+|---|---:|---:|---|
+| Terminal refused | 0 | 0 | Not started |
+| Command refused | 1 | 0 | Not started |
+| Channel closes before command confirmation | 1 | 0 | Unknown |
+| Channel closes after the reply, no status | 1 | 1 | Unknown |
+| Server disconnects after the reply, no status | 1 | 1 | Unknown |
+| Same question again | 1 | 1 | Stop on repeat |
+| Program prints the reply in two pieces, EOF then status 0 | 1 | 1 | Exited with 0 |
+| No question, EOF then status 0 | 1 | 0 | Exited with 0 |
+
+An accepted terminal request says nothing about whether a command started.
+An accepted command request says nothing about what the command read.
+[RFC 4254](https://www.rfc-editor.org/rfc/rfc4254.html#section-6.10)
+recommends sending the exit status. A peer can close without sending it.
+EOF can precede status. The receiver should stop writing at EOF and
+continue collecting the result. A transport write, window adjustment or
+output offset gives no receipt for the application's read.
+
+To repeat the experiment, set `spec` to the absolute path of this checkout
+and use a disposable checkout of rnclang/runtime at
+`9710d2e3772e8ad49ff08b80e3c05af1493a5547`. From its root run
+
+```sh
+cp "$spec/design/answers/ssh.rs" crates/rcl-rt/tests/answers.rs
+cargo test --locked -p rcl-rt --test answers -- --nocapture
+```
+
+The test uses the runtime's existing dependencies. Its five-second limit
+per trial bounds the experiment. This is separate from the proposed
+operation deadline.
+
+## 8. Which outputs must be private?
+
+[visibility.py](answers/visibility.py) exercises the actual `runcil run`
+command on macOS arm64 with a native kit and pack. It uses today's `stdin`
+as a control. The child reads one synthetic word and prints it on both
+output streams. The script runs both success and failure with verbose text
+and JSON events, first with a public parameter and then with a secret.
+Run `python3 design/answers/visibility.py /path/to/runcil` with
+`RUNCIL_TOOLCHAIN` set to the unpacked packs and kits.
+
+All eight combinations passed. The public control showed the word. Its
+JSON contained output events for both streams. In the private runs the
+JSON hid `stdin`, `stdout`, `stderr` and `text`, emitted no output event and
+kept the exit code, including 3 on failure. The marker and the encoded
+input were absent from the reports and history. These checks cover no
+SSH transcript, remote log or live telemetry collector.
+
+For a conversation with a private reply, give **all** terminal data the
+private level before the first byte arrives. The matching buffer, response
+queue and result must follow that decision even if the private question
+never comes. Never pass an answer as an argument or part of the bootstrap.
+Reject an override that would publish the transcript. A diagnostic can
+name the step and the expected question number. Even a short excerpt can
+contain part of a previous reply. Filtering literal matches after the fact
+would miss an echo divided across reads or changed by the program.
+
+This uses the existing rule for a hidden process stream in
+[events.md](../spec/events.md) and [otlp.md](../spec/otlp.md). It adds
+a constraint on the override and on retention. The engine cannot prevent
+a program from writing its own logs. The operator must trust the program
+and the machine with the answer.
+
+## 9. Next experiment and decision criteria
+
+**Recommendation.** Keep the current process contract while testing a
+separate terminal for the child. Do not send private replies based on
+prompt text alone. Track the full SSH and visibility trials in
+[#530](https://github.com/rnclang/rnclang/issues/530). This study changes
+no syntax or behavior.
+
+1. Choose a real program without an unattended mode. Test two versions and
+   locales. Give the same visible prefix to a progress line and a question.
+   A general guarantee needs a separate signal from the program. If none
+   exists, document exactly what an author would have to trust.
+2. On disposable Linux and macOS targets, exercise a real SSH server with
+   terminal allocation allowed and denied, both directly and through
+   `sudo`. Prove that the program sees a controlling terminal and the
+   bootstrap stays byte-for-byte unchanged. Distinguish server acceptance
+   of terminal settings from actual child behavior.
+3. Interrupt the connection before dispatch, after dispatch, during a
+   partial write and after consumption. Check for a single child and at
+   most one answer, including with retries, path guards and reconnection.
+   Bound writes under backpressure. A cancellation or deadline must stop
+   the writer, close the terminal and report whether descendants may remain.
+4. Repeat the visibility matrix through that path. Include a child that
+   turns echo back on, output split across chunks, nested module failures,
+   the event log, a real telemetry collector and remote temporary storage.
+   Count public controls as well as private cases.
+
+The first two trials separate two decisions. One is whether prompt text
+alone is acceptable for a particular program. The other is whether a
+target can support the mode without new software. The SSH experiment
+establishes neither guarantee.
