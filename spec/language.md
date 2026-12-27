@@ -5008,15 +5008,50 @@ A dry run predicts the handlers: one that a certain change notifies would run, a
 
 ## 27.2. Handler ordering
 
+Three things decide about a handler, and each decides one question:
+
+- `notify` decides what runs.
+- The order of the declarations decides in which order.
+- The scope decides when.
+
 The handlers that were notified run at the end of their scope: after its last step, before its output is evaluated. With `deferHandlers: true`, the scope around it runs them (section 27.8). They run only if the steps of the scope succeeded. A failure or a cancellation before the end leaves them out, and they are pending (section 27.7).
 
-Handlers run in the order of their first notification, one after the other. A handler that a handler notifies runs after those that are already waiting. In a group whose iterations run at the same time, the order of notifications is the order in which the notifying executions end.
+They run one after the other, in this order:
+
+1. The handlers that the scope got from modules and groups, in the order of the steps that gave them. Those of one module or group stay together, in the order that they have there.
+2. The handlers that the scope declares, in the order of their declarations.
+
+The order is that of the text, so it is known before the run. The order of the names after `notify` changes nothing, and neither does it matter which step changed something first or which of two steps at the same time was faster.
+
+```rcl
+param backend: string
+param site: string
+
+handler reloadBackend:
+    exec "systemctl reload backend"
+
+handler reloadNginx:
+    exec "systemctl reload nginx"
+
+handler verify:
+    exec "curl -fsS http://localhost/health"
+
+file "/etc/backend.conf":
+    content: backend
+    notify: [reloadBackend, verify]
+
+file "/etc/nginx/nginx.conf":
+    content: site
+    notify: [reloadNginx, verify]
+```
+
+`verify` runs last, whichever files changed.
+
+A handler can notify another one. After each handler, the next one is the first in the order that was notified and did not run. A handler notifies only handlers that are declared after it in its scope, and handlers of the scopes around that. A handler runs once, so a notification of one that has run would be lost. A name of the handler itself or of one before it is the error `RCL2013`, at the name in `notify`. This holds for every `notify` in the body of the handler: also in a nested group, in a handler of such a group, in a hook and in a case of a `match`.
 
 The steps of a handler see what the last step of its scope sees: the results of the steps are published, and a result that can be skipped can be missing. A result inside a handler is not visible outside it.
 
 A failure of a step of a handler is the failure of the scope, with the position of that step. The changes of the handlers count for the result of the scope.
-
-Handlers that notify each other in a cycle are the error `RCL2008`, at the name of the first handler in the source that is part of the cycle.
 
 ## 27.3. Failure handling
 
@@ -5119,7 +5154,7 @@ A handler that was notified and did not run, because a step of its scope failed 
 
 A tool also lists the pending handlers, each with its machine, at the end of the run ([tool.md](tool.md)).
 
-A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). It names handlers by their names or positions, or takes all of them. Each of these handlers counts as notified when its scope starts, in the order of the declarations of the scope. It then runs at the end of each execution of its scope by the rules of section 27.2, whether a step changed something or not.
+A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). It names handlers by their names or positions, or takes all of them. Each of these handlers counts as notified when its scope starts. It then runs at the end of each execution of its scope by the rules of section 27.2, whether a step changed something or not.
 
 Handlers do not run after a failure, also not with the option: a restart in the middle of a change that failed can stop a service that ran.
 
@@ -5143,13 +5178,34 @@ certs:
 
 - `deferHandlers` is a property of the invocation of a module and of a group. Its value is the word `true` or `false`, and no other expression (`RCL1101`). `false` means the same as no property. An operation of the library does not take it, also one that is a module (section 13.16): the property is then the error `RCL2202`, at the word. An operation that a file declares takes it (section 13.17).
 - The scope around an invocation or a group is the group, the file, the hook or the handler whose steps hold it. For a step in a case of a `match`, it is the scope around the `match` step.
-- A scope with the property gives its handlers away when it ends: those that it declares and that were notified, and those that it got from its own steps. The scope around it adds them to the end of its list of notified handlers, in the order that they had. A group without the property runs its own handlers and those that it got.
+- A scope with the property gives its handlers away when it ends: those that it declares and that were notified, and those that it got from its own steps. The scope around it runs them before its own handlers, in the order of the steps that gave them (section 27.2). A group without the property runs the handlers that it got, and then its own.
 - If a scope with the property fails, the handlers that it declares are pending (section 27.7), also if the failure is tolerated: they can read results that are missing then. It still gives away those that it got from steps that succeeded. So a restart that a module needs is not lost when a later step of the group around it fails and `allowFail` tolerates that.
-- An invocation with `each` gives the handlers of each iteration that succeeded, with the values of that iteration, in the order of the collection. Steps of a group that run at the same time give them in the order of the source. Work at the same time gives its handlers when all of it has ended, so they follow the handlers that it notifies itself.
+- An invocation with `each` gives the handlers of each iteration that succeeded, with the values of that iteration, in the order of the collection. Steps of a group that run at the same time give them in the order of the source.
 - Such a handler sees what it sees at the end of its own scope: the names, the parameters and the results there, and the same target and sessions. A session that its scope uses stays open until the scope that runs the handlers ends.
 - The result of the module or of the group is published before its handlers run. `changed` does not count them, `output` is evaluated, and the hooks of the invocation run. A hook that fails changes nothing about the handlers that were given. A deadline of the invocation ends there too.
 - For everything else the handler belongs to the scope that runs it. Its changes count for the result of that scope. A failure of it is a failure of that scope, under the deadlines and with the hooks of that scope. If that scope fails before, the handler is pending.
 - `--run-handlers` names the handler as before. It counts as notified when its own scope starts, and runs where a notified handler of that scope runs.
+
+A handler of the caller runs after those of its modules. So a check of the whole service stands there, and both calls notify it:
+
+```rcl
+import "./nginx.rcl" as nginx
+import "./certs.rcl" as certs
+
+handler verify:
+    exec "curl -fsS https://localhost/health"
+
+nginx:
+    port: 443
+    deferHandlers: true
+    notify: verify
+
+certs:
+    deferHandlers: true
+    notify: verify
+```
+
+What has to happen *before* the handler of a module cannot be a handler of the caller. It stands in the handler itself, such as `systemd.reload` before `service.restart`. Then a failure, a repair with `--run-handlers` and another caller cannot separate the two. A step of the caller runs before all handlers too, but in a repair a step with `when: nginx.changed == true` does not run.
 
 ---
 
@@ -5934,6 +5990,7 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7020` | `unencoded-insertion` | Check | A template takes its text from a file whose name ends with `.json.rclt`, `.yaml.rclt` or `.yml.rclt` (section 22.6), and it inserts a `string` that no call of `json` or `yaml` gives | The template |
 | `RCL7021` | `prompt-without-default` | Check | An invocation of `prompt` or `prompt.secret` gives no `default`, also not from `defaults`. Without a terminal it fails with `RCL5009`. An invocation with `forward` gets no advice, because its source can have the field. The level of the rule is `off` by default | The invocation |
 | `RCL7022` | `unguarded-reboot` | Check | An invocation of `reboot` has no guard, and nothing around it in the file can leave it out: no step or group with a guard, no case of a `match`, no handler and no `on failure` | The invocation |
+| `RCL7023` | `notify-order` | Check | A list after `notify` names two handlers in another order than the one in which they run (section 27.2). Handlers of an inner scope run before those of the scopes around it, and in one scope the order of the declarations decides. The advice stands at the first name that runs before one in front of it | `notify` |
 
 A rule about an operation of the prelude, such as `exec`, `sh` and `probe`, means that operation: under its plain name in a file that does not hide it, and after the alias of an import of `std/prelude`. An invocation of a module or through a session that hides the name is no invocation of the operation. A rule that needs the syntax finds this in the tree, which has the imports and the sessions of the file.
 

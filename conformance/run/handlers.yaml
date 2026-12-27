@@ -69,7 +69,7 @@ cases:
       - machine: local
         operation: exec
         args: {cmd: ["b"]}
-  - name: handlers in the order of their first notification
+  - name: handlers in the order of their declarations
     source: |
       handler first:
           message "first"
@@ -104,9 +104,9 @@ cases:
         operation: exec
         args: {cmd: ["b"]}
       - operation: message
-        args: {text: "second"}
-      - operation: message
         args: {text: "first"}
+      - operation: message
+        args: {text: "second"}
   - name: handler of a group runs at the end of the group
     source: |
       group "app":
@@ -203,15 +203,15 @@ cases:
         args: {text: "reload 1.2"}
   - name: handler notifies another handler
     source: |
-      handler restart:
-          message "restart"
-
       handler reload:
           exec ["reload"]:
               notify: restart
 
               policy:
                   changedWhen: true
+
+      handler restart:
+          message "restart"
 
       exec ["a"]:
           notify: reload

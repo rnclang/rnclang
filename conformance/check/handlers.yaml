@@ -70,13 +70,13 @@ cases:
       handler b:
           message "b":
               notify: a
-    error: {code: RCL2008, at: "1:9"}
+    error: {code: RCL2013, at: "7:17"}
   - name: handler that notifies itself
     source: |
       handler a:
           message "a":
               notify: a
-    error: {code: RCL2008, at: "1:9"}
+    error: {code: RCL2013, at: "3:17"}
   - name: handler sees a result that can be skipped
     source: |
       param on: bool

@@ -48,7 +48,7 @@ The property is reversible: another word changes no rule below.
 
 **When they are given.** At the moment when the scope ends. If it fails, the handlers that it declares are pending, as today, also when the failure is tolerated: a handler can read the results of the steps of its scope, and after a failure some of them are missing. Those that it got from a scope that succeeded have all that they read, so it gives them on. If nothing tolerates the failure, the scope around it fails too, and they are pending there. If something does, they run. Ansible does the same: a role in a block with `rescue` notifies a handler, a later task of the block fails, and the handler runs at the end of the play.
 
-**Order.** The scope that runs them has one list. A handler enters it at its first notification, or when its scope gives it, in the order that it had there. The handlers of the caller and those of its modules run in the order of this list (section 27.2 stays as it is).
+**Order.** (Changed by [handler-order.md](handler-order.md): the order is that of the text.) The scope that runs them has one list. A handler enters it at its first notification, or when its scope gives it, in the order that it had there. The handlers of the caller and those of its modules run in the order of this list (section 27.2 stays as it is).
 
 **How often.** A handler runs once for each execution of the scope that declares it. An invocation with `each` gives the handlers of every iteration, each with its own values, in the order of the collection, so that the order does not depend on how fast an iteration was. Two invocations of one module are two scopes.
 
