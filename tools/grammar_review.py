@@ -21,8 +21,8 @@ The sources are:
 - the sources and canonical texts of the syntax cases without an error;
 - the sources and the .rcl and .rclt files of the check, test, doc and lint
   cases, also the files of std/ of a check case;
-- the fenced rcl blocks of the Markdown files of spec/, std/ and
-  conformance/.
+- the fenced rcl blocks of the Markdown files of spec/, examples/, std/,
+  conformance/ and the root README.
 
 Every rejected syntax case is classified in tools/negative_syntax_stages.json.
 The review verifies scanner, grammar, and source-space rejection; the
@@ -40,8 +40,9 @@ of the grammar, and requires the review to report it.
 A case source that does not parse is an error too, because the case says
 that the source is valid. A case that a comment of its file marks as
 needing a later part (language.md, "Scope of this part") and a fenced block
-need not parse: a fenced block can show a part of a file. They are counted,
-and listed with --verbose.
+need not parse when they show part of a file. The blocks marked rcl file
+and those in the root README must parse. The review counts fragments that
+do not parse and lists them with --verbose.
 
 Usage: grammar_review.py [--verbose] [root]
 """
@@ -53,6 +54,7 @@ import sys
 import threading
 from pathlib import Path
 
+from check_examples import blocks
 from check_yaml import load
 from ebnf_check import (Parser as EBNFParser, find_nullable_analysis,
                         nullable_repetitions, tokenize as ebnf_tokens,
@@ -990,27 +992,13 @@ def case_sources(root, stages=REVIEWED):
                         yield where, kind, source, required
 
 
-FENCE = re.compile(r"^```rcl[ \t]*$")
-
-
 def fenced_sources(root):
-    """Yield (label, kind, text, required) for the fenced rcl blocks of the
-    documents. A block need not be a whole file of this part. The README
-    shows whole files, so each of its blocks has to parse."""
-    for top in ("README.md", "spec", "std", "conformance"):
+    """The root README and blocks marked rcl file show complete files."""
+    for top in ("README.md", "spec", "examples", "std", "conformance"):
         place = root / top
         for path in [place] if place.is_file() else sorted(place.rglob("*.md")):
-            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-            number = 0
-            while number < len(lines):
-                if FENCE.match(lines[number].rstrip("\n")):
-                    start = number + 1
-                    end = start
-                    while end < len(lines) and not lines[end].startswith("```"):
-                        end += 1
-                    yield f"{path.relative_to(root)}:{start}", "file", "".join(lines[start:end]), place.is_file()
-                    number = end
-                number += 1
+            for start, source, whole in blocks(path):
+                yield f"{path.relative_to(root)}:{start}", "file", source, whole or place.is_file()
 
 
 # ---------------------------------------------------------------------------
