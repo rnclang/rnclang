@@ -475,7 +475,8 @@ The entry scenario of a playbook with several plays runs the plays in their orde
 
 - **A local play** works on the machine that runs the tool, once for each of its hosts, and opens no session. A play with `hosts: localhost` has the host `localhost`. If the inventory does not name it, the host has the variables that Ansible gives it, those of the group `all`, of `group_vars/all` and of `host_vars/localhost`, and an entry `all` or `*` of another play does not select it. With an inventory file of Runcil, which has all variables in itself, it has no variables and no groups. As with Ansible, `--limit` has to select it, or the play does not run. If `hosts` has the name `127.0.0.1` or `::1`, that is the name of the host.
 - **The check** comes once, before the first play, for all hosts. It binds the parameters of every play that has the host, and it opens the session of each host that has a play which is not local. So a value that is missing for the last play is found before the first play changes a host. A host needs the parameters of its own plays only.
-- **The plays.** Each play runs on those of its hosts that passed the check, `--forks` at a time. `--max-failures` holds for each play as for the run of one scenario. A play on which a host failed is the last one.
+- **The plays.** Each play runs on those of its hosts that passed the check and did not fail in an earlier play, `--forks` at a time.
+- **Failures.** `--max-failures` holds for the whole run: the hosts that failed the check and those that failed in a play count together. While fewer hosts have failed, a host that failed is left out of the later plays, and the others go on. When the limit is reached, no further host starts, and no later play runs. So with the default, 1, a play on which a host failed is the last one, and with a number above that of the hosts the run goes on with every host that did not fail, as with Ansible. A run in which a host failed fails at its end.
 - **become.** The `sudo` session of `--become` and `--ask-become-password` is one of the hosts. The password is for the hosts too, and `sudo` on the machine that runs the tool does not get it. A task of a local play with `become: true` needs a `sudo` there that asks for no password. Otherwise the task fails with `RCL5305`, and the check does not find this before the first play. With `--become`, a task of a local play that has no `become`, its own or that of the play, is therefore an error of the command line (status 2), with the line of the task.
 
 The wrapper of section 5.2 has these lines for a playbook with the plays `site-1`, for hosts, and `site-2`, which is local:
@@ -517,6 +518,7 @@ group "Run on the hosts" as ran1:
     when: c.args1 != null
     concurrency: parallel
     maxFailures: max(1, failureLimit - failed)
+    policy.allowFail: true
 
     sessions:
         remote: ssh:
@@ -528,18 +530,36 @@ group "Run on the hosts" as ran1:
         play1:
             forward c.args1
 
+values:
+    ready1: collect
+        each: i, c in ready
+        when: not ran1.iterations[i].failed
+        item: c
+    failed1: failed + len(ready) - len(ready1)
+
 group "Run on the hosts" as ran2:
-    each: c in ready
+    each: c in ready1
     when: c.args2 != null
     concurrency: parallel
-    maxFailures: max(1, failureLimit - failed)
+    maxFailures: max(1, failureLimit - failed1)
+    policy.allowFail: true
 
     steps:
         play2:
             forward c.args2
+
+values:
+    ready2: collect
+        each: i, c in ready1
+        when: not ran2.iterations[i].failed
+        item: c
+    failed2: failed1 + len(ready1) - len(ready2)
+
+fail "Hosts failed":
+    when: failed2 > 0
 ```
 
-The other settings of the sessions, `sudo`, the secrets and the last step are those of section 5. So with the session `root` the check and every group of a play for hosts have `on: root`, and the check finds a host whose `sudo` refuses. The group of a local play has no session and no `on`. `plays` has the names of the hosts of each play, and `names1` the names of the parameters of the first play. A group whose hosts are not all in its play skips the others, and a skipped iteration is no part of the play.
+The other settings of the sessions, `sudo` and the secrets are those of section 5. So with the session `root` the check and every group of a play for hosts have `on: root`, and the check finds a host whose `sudo` refuses. The group of a local play has no session and no `on`. `plays` has the names of the hosts of each play, and `names1` the names of the parameters of the first play. A group whose hosts are not all in its play skips the others, and a skipped iteration is no part of the play.
 
 Section 7 reads like this for several plays:
 

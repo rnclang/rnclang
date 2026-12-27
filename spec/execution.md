@@ -151,7 +151,7 @@ With `allowFail: true`, a failure of the operation does not end the sequence. Th
 
 - The result keeps what happened: `status` is `"failed"`, `error` holds the failure, and `output` is missing.
 - The hooks run as for every failure.
-- The failure does not count for `maxFailures`, and it does not make a repeated operation fail (section 5).
+- The failure does not make a repeated operation fail, unless the step has `maxFailures` and as many iterations have failed (section 5.2).
 
 `allowFail` does not cover a failure of the guard or of the binding, and it does not cover `RCL5004`.
 
@@ -240,7 +240,9 @@ The collection and the limits belong to the step as a whole. If one of them cann
 - The iterations start in the order of the collection.
 - At most `concurrency` iterations run at the same time. Without it, one runs after the other.
 - An iteration covers everything of its execution: tries, waits, hooks, and for a group all its steps.
-- When `maxFailures` iterations have failed without being tolerated, no further iteration starts. The iterations that are running go on to their end. Without `maxFailures` the limit is 1.
+- When as many iterations have failed as `maxFailures` says, no further iteration starts. The iterations that are running go on to their end. Without `maxFailures` the limit is 1.
+- A tolerated failure counts for the limit only if the step has `maxFailures`. So `allowFail: true` alone tolerates every failure, and with `maxFailures: 3` at most two.
+- When the limit is reached, no failure of an iteration counts as tolerated. The step fails, and its error is that of the first iteration that failed. The result of an iteration does not change.
 
 The iterations that were reached are therefore always the first ones of the collection.
 
