@@ -349,7 +349,86 @@ It gives no bound on a stalled network, a detached descendant or a repeated
 invocation. The fixture never reconnects or retries. It does not route
 terminal data through the Runcil engine, history or telemetry.
 
-## 10. Next experiment and decision criteria
+## 10. Visibility through a Runcil SSH session
+
+[The remote test](answers/ssh_visibility.py) for
+[#537](https://github.com/rnclang/rnclang/issues/537) combines the
+receiver of section 8 with an actual Runcil SSH session. An OpenSSH
+server in a disposable Debian 12 container refuses terminal requests.
+The child checks its effective user and verifies that its standard
+input is a pipe or another stream without a terminal. It then opens
+its own terminal and repeats the echo test.
+
+Run `python3 design/answers/ssh_visibility.py /path/to/runcil CONTEXT`
+with a native kit and pack. The script starts a listener on the local
+loopback interface. Docker carries each connection to the server on
+loopback inside the container. The script pins the server key, generates
+a temporary login for this test and publishes no container port. It
+stops the container after the test. Docker may keep the Debian image.
+
+The controller ran on macOS arm64. The target used OpenSSH 9.2p1,
+Python 3.11.2 and sudo 1.9.13p3. Eight calls used the SSH user. The
+other eight used `sudo` through that session to run as a second
+unprivileged user. The test disabled the sudo password cache and verified
+that a command without a password could not run as that user. The existing
+session handled this challenge before the child read its input.
+
+All 16 runs passed. Each set of eight covered direct and imported calls,
+exits 0 and 3, and public and private input.
+
+- Every public run reproduced the whole line on each stream in events
+  and logs. Every private run emitted zero output events and zero output
+  log records. The public control message arrived in every trace.
+- The session event, the command event, history and the command span
+  agreed on the machine. The checks of section 8 still held on failure.
+- The test found no entries in `/tmp`, `/var/tmp` or `/dev/shm` before
+  the trials or after each run. These snapshots cannot rule out a file
+  created and removed during the run, or data saved elsewhere.
+
+The command has finite standard input. It cannot receive a later reply.
+The child needs Python for the experiment. This test establishes no
+requirement for Python on a general target.
+
+## 11. When does the program get a second copy?
+
+[The interruption test](answers/interrupted.py) for
+[#539](https://github.com/rnclang/rnclang/issues/539) uses the SSH server
+of section 10. Run `python3 design/answers/interrupted.py /path/to/runcil CONTEXT`.
+It measures **today's finite input**. The first process checks a complete
+synthetic line and records one byte in a counter on the target. It then
+waits without reporting success. The test observes the counter through
+Docker and closes the local end of its first connection. If another
+process reads the same line, it adds a byte and exits successfully.
+
+Each case used the same secret input and the default reconnection policy.
+The number of start events and the final `attempts` field agreed with
+the independent count.
+
+| What the author wrote | Guard path at the cut | Complete reads | Final outcome |
+|---|---|---:|---|
+| Plain `exec` | None | 1 | `RCL5304`, unknown |
+| `readOnly: true` | None | 2 | Success |
+| `creates` | Absent | 2 | Success |
+| `creates` | Already created | 1 | `RCL5304`, unknown |
+| `removes` | Present | 2 | Success |
+| `removes` | Already removed | 1 | `RCL5304`, unknown |
+
+This follows [execution.md](../spec/execution.md), section 3.2 and
+[sessions.md](../spec/sessions.md), sections 5.4 and 6.2. A process with
+standard input is outside the mechanism that resumes a running process.
+The author can still declare the operation safe to repeat. A path guard
+can prevent another try once the path changes. It says nothing about a
+reply consumed before the change. The counter in this experiment serves
+only as an observer. The engine never reads it.
+
+For a future conversation, stop after uncertain delivery even when the
+operation allows another try. To continue, the program would have to
+identify the same conversation and tell the engine which reply it
+consumed. A successful second execution cannot establish that the first
+one did nothing. These trials say nothing about how long an interrupted
+child can survive or what happens when the connection stalls.
+
+## 12. Next experiment and decision criteria
 
 **Recommendation.** Keep the current process contract while testing a
 separate terminal for the child. Do not send private replies based on
@@ -365,14 +444,14 @@ no syntax or behavior.
    actual session bootstrap, including a separate elevation prompt, and
    establish which target tools can supply a child terminal. Distinguish
    server acceptance of terminal settings from actual child behavior.
-3. Interrupt the connection before dispatch, after dispatch, during a
-   partial write and after consumption. Check for a single child and at
-   most one answer, including with retries, path guards and reconnection.
-   Bound writes under backpressure. A cancellation or deadline must stop
-   the writer, close the terminal and report whether descendants may remain.
-4. Repeat the local visibility tests of section 8 through that remote
-   path. Inspect temporary storage on the target and the logs of the
-   helper. Count public controls as well as private cases.
+3. Use the cut points of section 9 and the retry cases of section 11
+   together. Check for a single child and at most one answer, including
+   on reconnection. Bound writes under backpressure. A cancellation or
+   deadline must stop the writer, close the terminal and report whether
+   descendants may remain.
+4. Repeat the visibility tests of section 10 with a live conversation.
+   Inspect storage during the operation and the logs of the helper.
+   Count public controls as well as private cases.
 
 The first two trials separate two decisions. One is whether prompt text
 alone is acceptable for a particular program. The other is whether a
