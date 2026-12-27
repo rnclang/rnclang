@@ -247,7 +247,70 @@ a constraint on the override and on retention. The engine cannot prevent
 a program from writing its own logs. The operator must trust the program
 and the machine with the answer.
 
-## 9. Next experiment and decision criteria
+## 9. A real OpenSSH server on Linux
+
+[Issue #534](https://github.com/rnclang/rnclang/issues/534) tests whether
+a separate child terminal can keep setup intact. It can on the tested
+system. A reply still reached the child in four trials where the client
+never received confirmation.
+
+Run `sh design/answers/linux.sh CONTEXT` with the name of a Docker context
+that can pull Debian 12 and install its packages. [The script](answers/linux.sh)
+creates one disposable container. It publishes no ports and mounts no host
+directory. Docker may keep the base image. [The test](answers/linux.py)
+creates a temporary account, keys and a rule for a single helper inside
+that container. Both ends of the connection run there. The server listens
+only on the loopback interface. The client pins the generated host key.
+
+The observations below used Debian 12.15 on x86-64, OpenSSH 9.2p1,
+Python 3.11.2 and sudo 1.9.13p3. Package versions can change between runs.
+
+**Two checks of server policy.** With a terminal request, `tty` reported a
+device on the first port. On the second port the server refused the request
+and the client exited with 255 and no command output. The conversation
+trials used only the first port.
+
+**Separate setup and child input.** An SSH command without a terminal
+started a helper, directly or through noninteractive `sudo` as a different
+unprivileged user. The helper verified the exact setup bytes before
+starting its child. They included the prompt text, a zero byte, Ctrl-C,
+DEL, CR and LF. The child opened its controlling terminal and verified
+that it belonged to the foreground process group. It set canonical input
+and turned echo off. In half the trials it then turned echo back on.
+
+The helper checked the prompt before asking the controller for the
+synthetic reply. It checked the echo locally when enabled. The controller
+checked each control frame and the remaining output, including standard
+error for the reply. A separate log inside the container counted child
+starts and complete lines read. It contained no terminal text. The test
+driver could see this log even after stopping the SSH client.
+
+| When the client stopped | Trials | Children started | Complete replies read | Confirmations received | Successful exits reported to the client |
+|---|---:|---:|---:|---:|---:|
+| Before sending setup to the helper | 4 | 0 | 0 | 0 | 0 |
+| After the prompt, before a reply | 4 | 4 | 0 | 0 | 0 |
+| After the first two bytes reached the terminal | 4 | 4 | 0 | 0 | 0 |
+| After the child read the line, before confirmation | 4 | 4 | 4 | 0 | 0 |
+| After confirmation, before completion | 4 | 4 | 4 | 4 | 0 |
+| After normal completion | 4 | 4 | 4 | 4 | 4 |
+
+Each row crosses both ways to start the helper with both echo settings.
+The test waited for a known event before terminating the client. In the
+fourth row the helper held back its confirmation until a separate control
+byte arrived. The test driver waited for the child log to record the read,
+then cut the connection without sending that byte. All 20 children were
+reaped. The private word stayed on the target side of the output path,
+including when the terminal echoed it.
+
+**Limits.** This helper needs software on the target. It knows the child's
+protocol and can distinguish its completion message from echo. An arbitrary
+program offers no such guarantee. The trial switched users without a
+password prompt. Killing a client on loopback exercises a closed connection.
+It gives no bound on a stalled network, a detached descendant or a repeated
+invocation. The fixture never reconnects or retries. It does not route
+terminal data through the Runcil engine, history or telemetry.
+
+## 10. Next experiment and decision criteria
 
 **Recommendation.** Keep the current process contract while testing a
 separate terminal for the child. Do not send private replies based on
@@ -259,11 +322,10 @@ no syntax or behavior.
    locales. Give the same visible prefix to a progress line and a question.
    A general guarantee needs a separate signal from the program. If none
    exists, document exactly what an author would have to trust.
-2. On disposable Linux and macOS targets, exercise a real SSH server with
-   terminal allocation allowed and denied, both directly and through
-   `sudo`. Prove that the program sees a controlling terminal and the
-   bootstrap stays byte-for-byte unchanged. Distinguish server acceptance
-   of terminal settings from actual child behavior.
+2. Repeat the Linux controls on a disposable macOS target. Exercise the
+   actual session bootstrap, including a separate elevation prompt, and
+   establish which target tools can supply a child terminal. Distinguish
+   server acceptance of terminal settings from actual child behavior.
 3. Interrupt the connection before dispatch, after dispatch, during a
    partial write and after consumption. Check for a single child and at
    most one answer, including with retries, path guards and reconnection.
