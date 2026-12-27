@@ -1,0 +1,121 @@
+[
+  {
+    "file": "spec/format.md",
+    "reason": "9.3 shows a shorthand field before formatting.",
+    "sha256": "e9384857ce284353c70a3743f24af4dc42fd12e6c5c3528708c7eef6ae9979f0",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/format.md",
+    "reason": "9.13 converts multiline braces into blocks.",
+    "sha256": "2b8b9523bc7ffeff2a0848007ac9eaae5d399e1845e1239c99c19dce40acc2f3",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/format.md",
+    "reason": "9.13 shows which nested braces the formatter keeps.",
+    "sha256": "dfb84ba3f0f6ec7225adab1b8cc159dfe59f24e7a57e8511930f62d39a66c8cf",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/format.md",
+    "reason": "9.13 contrasts braces on the head and in the body.",
+    "sha256": "a454cd23d825ac92382f3f1f58c2b1c32ededec86d826c2e97b98ee4c7b92211",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/format.md",
+    "reason": "9.13 compares three prefix properties.",
+    "sha256": "0078dfe89f25a0e1e419d36ff6346a577710622cc81072fceda5f168a45749ab",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "4.4 compares typed braces and typed blocks.",
+    "sha256": "b237cd2d839bd21e96778511a419b4b47a57c0d8e31070009b63df338f6e6ea2",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "4.4 distinguishes similar spellings from typed forms.",
+    "sha256": "6fe6cb76f81eab7547a8fadcc329be7fbbdee1bf87a0009bed80c1edfa0a4257",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "4.9 lists resource types outside a declaration.",
+    "sha256": "d4e9c67535af0666b2af2501cf953a8cc0643a4dd4cf91e9130b310d1797bbea",
+    "expect": [
+      "1:7 RCL1101",
+      "2:7 RCL1101",
+      "3:8 RCL1101",
+      "4:8 RCL1101"
+    ]
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "7.6 rejects two primary parameters.",
+    "sha256": "df05b8100ab50132d5cbe80b104e03f36aeaa9daf6f53852b2a76e633995c575",
+    "expect": [
+      "2:1 RCL1201"
+    ]
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "7.6 rejects a primary session.",
+    "sha256": "bf85bad596bdf677880166de76088db48071737150213641bd8e36686472e25b",
+    "expect": [
+      "1:9 RCL1101"
+    ]
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "7.6 rejects a primary secret.",
+    "sha256": "78507c2a80b01908e213c9c5a44923375fb20cf7be46e75d260be614fcbec485",
+    "expect": [
+      "1:9 RCL1101"
+    ]
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "10.9 demonstrates a string split across lines.",
+    "sha256": "2b96f24d8539f0866243200747deac25fa47f993771a1cd3c8cb95bbe1cf8034",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "11 shows braces on several lines.",
+    "sha256": "94c0de802c46cfd1e6ea01019b043cec323d178ab6e48f041f3421a90a2fc22d",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "11 compares a separate dash with a field after a dash.",
+    "sha256": "e3d9f51d8d86e01a948a6ff48a2e2d197a8314a692760e318fd8c3ec3111c587",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "A.15 compares a typed element with a field after a dash.",
+    "sha256": "04384de011f6d7f1394f75e3d228854b55a094a4cb2478c0dc656985f9995fbc",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "A.16 demonstrates optional commas.",
+    "sha256": "d79dbdb3e8c03a77eaa7e726f352e44c55ccda41d9e1841b67b47f04c3863c10",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "A.21 demonstrates a line break in braces.",
+    "sha256": "5fed3860d7341aaa18b451b769c456395d4dce13a47d14f0812f6dec5e83ada5",
+    "expect": "reformat"
+  },
+  {
+    "file": "spec/language.md",
+    "reason": "A.22 distinguishes the uses of forward.",
+    "sha256": "0442b007c1a9361c90bd259b5a69fdc1a4ee216c75e521db989e71beafdf5487",
+    "expect": "reformat"
+  }
+]
