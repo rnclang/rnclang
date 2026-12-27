@@ -248,14 +248,28 @@ An invocation with `sensitive: true` (language.md, section 24.3) shows nothing o
 
 - Every argument in an event is redacted as a whole. The names of the arguments stay, also of those that have the default of the contract.
 - The key of an iteration is redacted. The index is shown. The same holds for the key in the `path` of the events of the steps inside ([events.md](events.md), section 2).
-- The message of a failure, and that of an error in the evaluation of an argument, quotes no value. It can name the path or the program that the failure is about.
+- The message of a failure, and that of an error in the evaluation of an argument, quotes no value. It gives the reason without naming a file path, a program or an interpreter from the step, even when the argument is public. For example, it can say that the program is missing.
 - There are no `output` events and there is no diff.
 
 The title, the name of the operation, its position, its machine, its status and the code of a failure are shown. So the title must not hold the private value.
 
 On an invocation of a module, the rules hold for every step inside the module too, at any depth, and for its hooks and handlers. The caller knows that a parameter is private, and the module does not. A title inside the module is shown.
 
-A hook of the step itself is a step of its own, and the rules do not hold for it.
+A hook of the step itself is a separate step. To keep the account name out of the events of both commands, give each its own `sensitive: true` and use titles that say only what the commands do:
+
+```rcl
+param account: string
+
+exec ["check-account", account]:
+    title: "Checking the account"
+    sensitive: true
+    always:
+        exec ["finish-check", account]:
+            title: "Finishing the check"
+            sensitive: true
+```
+
+Both titles are public. Without the second `sensitive: true`, the hook would show its arguments and could show its output with `--verbose`. Both programs still receive the account name. These rules do not hide command lines from the operating system.
 
 `sensitive: true` changes nothing but what is shown. An argument is still public for the checker: a value that is not public in it is the same error `RCL2401`, and a new file does not get another mode (language.md, section 24.4). A list of fields and `false` leave the arguments visible.
 

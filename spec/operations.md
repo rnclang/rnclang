@@ -369,7 +369,7 @@ file "/etc/sudoers.d/app":
 
 - The command runs at step 7, on the machine of the file, with the path of the new file as its last argument. It finds its program as `exec` does (section 3.1). It gets the environment that a process without `env` gets (section 3.2), the working directory of the engine, and no input.
 - The command fails if it cannot be found or started, ends with an exit code other than 0, or is ended by a signal. The operation then fails with `RCL5206`, and the message of the error holds the end of the standard error of the command. The target is as it was.
-- The message quotes nothing of the standard error if the value of `content` or a word of `validate` is not public, or if the operation has `sensitive: true`: a command can print what it got, and a checker often quotes the line that it refuses. The failure still reports the program, its exit code and its machine ([secrets.md](secrets.md), section 7). `sensitive: true` of `file.line` and of `file.block` counts for the `file` inside them.
+- The message quotes nothing of the standard error if the value of `content` or a word of `validate` is not public, or if the operation has `sensitive: true`: a command can print what it got, and a checker often quotes the line that it refuses. The failure still reports the exit code and the machine. It names the program only if its first word is public and the step is outside the scope of `sensitive: true` ([secrets.md](secrets.md), section 7.1). `sensitive: true` of `file.line` and of `file.block` counts for the `file` inside them.
 - Only a new file is checked. A file with the same content is not, and neither is one whose owner, group or mode alone change.
 - A dry run does not run the command.
 
@@ -786,7 +786,7 @@ random.string 32 as dbPassword, path: "/etc/app/db.password"
 | Not given | `success`, `changed: false` |
 | Names a file with a value | `success`, `changed: false` |
 | Names nothing | `success`, `changed: true` |
-| Names a file that is empty, or that holds only a line feed | `RCL5204`. The message names the path |
+| Names a file that is empty, or that holds only a line feed | `RCL5204`. The message names the path unless the step is under `sensitive: true` |
 | Is in a directory that does not exist | `RCL5201` |
 | Names a directory or another kind of entry | `RCL5203` |
 | Names a file whose content is not valid UTF-8 | `RCL5205` |
