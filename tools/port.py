@@ -2602,8 +2602,9 @@ def edit_execution(text, read):
                    GROUP_POLICIES + "\n")
     text = replace(text, "3. The steps run.\n",
                    "3. The steps run, and then the handlers that they notified (gdx.md, section 27.2). "
-                   "With `deferHandlers: true`, the sequence around the group gets these handlers in "
-                   "place of running them (gdx.md, section 27.8).\n")
+                   "With `deferHandlers: true`, the handlers do not run here. The sequence around the "
+                   "group gets them when the output of step 4 is evaluated or the group has failed "
+                   "(gdx.md, section 27.8).\n")
     text = replace(text, "if the guard, a value, a step or the output failed",
                    "if the guard, a policy, a value, a step, a handler or the output failed")
 
