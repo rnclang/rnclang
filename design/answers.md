@@ -229,8 +229,47 @@ JSON output events reproduced the complete line on each stream when
 joined in order. In the private runs the
 JSON hid `stdin`, `stdout`, `stderr` and `text`, emitted no output event and
 kept the exit code, including 3 on failure. The marker and the encoded
-input were absent from the reports and history. These checks cover no
-SSH transcript, remote log or live telemetry collector.
+input were absent from the reports and history.
+
+### A local terminal and a telemetry receiver
+
+[The second test](answers/telemetry.py) for
+[#535](https://github.com/rnclang/rnclang/issues/535) uses the same
+standard input path. The child opens its own terminal, disables echo,
+enables it again and writes the input line to that terminal. It verifies
+both the echo and the line read by the other end. It then copies the echo
+to standard output and standard error in two writes per stream.
+
+Run `python3 design/answers/telemetry.py /path/to/runcil` with the native
+kit and pack as above. The test starts an HTTP receiver on loopback for
+each run. It collects JSON traces and logs from `--otlp` while recording
+verbose JSON events and history. It sends a separate public message in
+every run. Its log record must belong to the same trace as the command.
+An empty receiver would fail this check.
+
+All eight runs passed on macOS arm64 with Python 3.15.2. Each row covers
+one direct call and one call through an imported module. The caller
+passes the synthetic secret to the module through `using`.
+
+| Input | Child exit | Output events per run | Output log records per run | Status of the command and its enclosing module |
+|---|---:|---:|---:|---|
+| Public | 0 | 4 | 4 | success |
+| Public | 3 | 4 | 4 | failed |
+| Private | 0 | 0 | 0 | success |
+| Private | 3 | 0 | 0 | failed |
+
+The counts describe this run. Reads can combine writes or split them
+again. The test joins the pieces of each public stream in order and
+checks the whole line in both events and logs. It also checks that the
+output logs belong to the command's span. History must retain the depth
+and status of each step. The trace must place a nested command under its
+module, including on failure.
+
+In the private cases the events hid the same four fields as in the first
+test. Neither piece of the word nor the encoded input appeared in the
+reports, history or HTTP request bodies. These checks cover the present
+local process path. They do not cover a remote transcript, storage on the
+target, or arbitrary transformations of the word.
 
 For a conversation with a private reply, give **all** terminal data the
 private level before the first byte arrives. The matching buffer, response
@@ -331,10 +370,9 @@ no syntax or behavior.
    most one answer, including with retries, path guards and reconnection.
    Bound writes under backpressure. A cancellation or deadline must stop
    the writer, close the terminal and report whether descendants may remain.
-4. Repeat the visibility matrix through that path. Include a child that
-   turns echo back on, output split across chunks, nested module failures,
-   the event log, a real telemetry collector and remote temporary storage.
-   Count public controls as well as private cases.
+4. Repeat the local visibility tests of section 8 through that remote
+   path. Inspect temporary storage on the target and the logs of the
+   helper. Count public controls as well as private cases.
 
 The first two trials separate two decisions. One is whether prompt text
 alone is acceptable for a particular program. The other is whether a
