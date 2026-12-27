@@ -107,8 +107,9 @@ The JSON object has `version` equal to 1 and two arrays, `entries` and `template
 
 | Object | Properties |
 |---|---|
-| Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional arrays `tags`, `operations` and `handlers`, optional `output` |
-| Operation | `id`, `name`, optional `doc`, array `params`, optional array `handlers` and optional `output` |
+| Entry | `id`, `path`, optional `doc` and `usage` strings, arrays `params` and `imports`, optional arrays `secrets`, `sessions`, `tags`, `operations` and `handlers`, optional `output` |
+| Operation | `id`, `name`, optional `doc`, array `params`, optional arrays `secrets`, `sessions` and `handlers`, optional `output` |
+| Secret or required session | `name`, declared `type` and optional `doc` |
 | Handler | Defining `path`, `name` and optional `doc` |
 | Import | `alias`, resolved `path`, array `refs` of template IDs |
 | Template | `id`, `path`, `name`, optional `doc`, array `params` and `output` |
@@ -116,6 +117,8 @@ The JSON object has `version` equal to 1 and two arrays, `entries` and `template
 | Output | The checked `type` as a string |
 
 `operations` of an entry holds the operations that the file declares, in declaration order. A file without one has no `operations`.
+
+`secrets` and `sessions` list the bindings that a caller must supply in `using` when invoking the entry as a module or calling the declared operation. List the `secret` and required `session` declarations of that entry or operation only, in declaration order within each array. Give each name, its type as written and its documentation comment if present. Omit an empty array. A target, a session configured in a `sessions` block and a requirement of another file or operation do not add a binding. Never include secret values or session settings, even with `--show-defaults`.
 
 `handlers` lists the declarations whose handlers can run at the end of the entry or declared operation, or pass to its caller ([language.md](language.md), sections 27.2 and 27.8). Omit the property for an empty list. Give the path of the file that declares each handler, its name and its documentation comment if present.
 
