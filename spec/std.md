@@ -1061,6 +1061,22 @@ group "The firewall":
 
 `iptables.rules` gives chains exactly the rules of a text.
 
+**Check access before applying rules.** A valid replacement of `INPUT`
+can cut off the current connection and prevent a new login. Keep an
+independent way to reach the machine. For example, check the candidate
+IPv4 file on the target without committing it.
+
+```sh
+iptables-restore --test --noflush < rules.v4
+```
+
+[This check](https://man.archlinux.org/man/iptables-restore.8.en) can
+reject an invalid rule. It cannot tell whether a new connection will
+reach the server after the operation replaces the declared chains.
+Review the policy and the rules for both established connections and
+new connections from the management network. A lost SSH connection
+can leave the command running ([sessions.md](sessions.md), section 6).
+
 | Argument | Type | Without it | Meaning |
 |---|---|---|---|
 | `rules` | `string` | Required. The primary argument | The chains and their rules, in the format of `iptables-save` |

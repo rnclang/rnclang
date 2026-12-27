@@ -135,7 +135,7 @@ No program found is the failure `RCL5102`. A program that was found and cannot b
 
 ## 3.2. Environment, working directory and input
 
-- The process gets the environment of the engine without the variables `RUNCIL_SECRET_…` and without a variable that gave a secret ([secrets.md](secrets.md), section 8), and with the entries of `env` added. With `--otlp`, the variables with the headers for the collector are left out too ([otlp.md](otlp.md), section 1). An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`). A machine behind a shell takes fewer names ([sessions.md](sessions.md), section 5.1).
+- The process inherits the environment of the engine except for `VAULT_TOKEN`, `VAULT_SECRET_ID`, the variables `RUNCIL_SECRET_…` and any variable that supplied a secret ([secrets.md](secrets.md), section 8). The engine then adds the entries of `env`. With `--otlp`, the variables with the headers for the collector are left out too ([otlp.md](otlp.md), section 1). An entry of `env` replaces a variable with the same name. A name is not empty and contains no `=` (`RCL4005`). A machine behind a shell takes fewer names ([sessions.md](sessions.md), section 5.1).
 - The working directory of the process is `workdir`. Without it, it is the working directory of the engine.
 - The standard input of the process is `stdin`, encoded as UTF-8, and then the end of the input. `stdin` can also be `bytes`, given as they are, or a stream, which is read once in every try ([network.md](network.md), section 10.4). Without `stdin` the input is empty: the process reads the end of the input at once. It never reads from the terminal of the engine.
 - The process has no terminal, on no machine. A program that wants to ask a question on `/dev/tty`, such as `ssh` for a passphrase, cannot open it. What it does then is its own matter: most programs fail with a message.
@@ -1064,6 +1064,20 @@ The major version is `os.major`. A system without it gives `dnf`.
 `facts` reads the system once for each session (section 8.1), so two operations on one machine read it once.
 
 ## 9.3. package
+
+**Before installing on Arch Linux.** Selecting individual packages after a
+refresh can leave the machine with a partial upgrade. The operation
+does not upgrade the whole system. For example, before installing
+`jq`, preview the selection against the current local package databases
+with [pacman](https://man.archlinux.org/man/pacman.8.en) on the target.
+
+```sh
+pacman --sync --needed --print jq
+```
+
+This prints the proposed targets without installing them. It cannot
+predict the result after another refresh. If a full system upgrade is
+due, plan it separately before running the scenario.
 
 `package` installs, upgrades or removes packages with the package manager of the system.
 

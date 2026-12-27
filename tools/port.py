@@ -1733,6 +1733,20 @@ The major version is `os.major`. A system without it gives `dnf`.
 PACKAGE_INTRO = """\
 ## 9.3. package
 
+**Before installing on Arch Linux.** Selecting individual packages after a
+refresh can leave the machine with a partial upgrade. The operation
+does not upgrade the whole system. For example, before installing
+`jq`, preview the selection against the current local package databases
+with [pacman](https://man.archlinux.org/man/pacman.8.en) on the target.
+
+```sh
+pacman --sync --needed --print jq
+```
+
+This prints the proposed targets without installing them. It cannot
+predict the result after another refresh. If a full system upgrade is
+due, plan it separately before running the scenario.
+
 `package` installs, upgrades or removes packages with the package manager of the system.
 
 ```gdx
@@ -2275,9 +2289,10 @@ def edit_operations(text, read):
                    "fails with `GDX5101` unless the author accepts it. Only `probe` accepts "
                    "every exit code by default and supplies the field `ok` (section 3.8).")
     text = replace(text, "The process gets the environment of the engine, with the entries of `env` added.",
-                   "The process gets the environment of the engine without the variables "
-                   "`RUNCIL_SECRET_…` and without a variable that gave a secret "
-                   "([secrets.md](secrets.md), section 8), and with the entries of `env` added. "
+                   "The process inherits the environment of the engine except for `VAULT_TOKEN`, "
+                   "`VAULT_SECRET_ID`, the variables `RUNCIL_SECRET_…` and any variable that supplied "
+                   "a secret ([secrets.md](secrets.md), section 8). The engine then adds the "
+                   "entries of `env`. "
                    "With `--otlp`, the variables with the headers for the collector are left out "
                    "too ([otlp.md](otlp.md), section 1).")
     text = replace(text, "as events (README.md)", "as `output` events, when the tool is asked for them "
@@ -4331,7 +4346,13 @@ Other ways to log in are left out, such as a certificate of the machine, a JWT o
 - A server can send the tool to another one with the status 307 or 308. The tool follows once, and never from `https` to `http`.
 - The answer has the status 200 and the field in `data.data` for the version 2, and in `data` for the version 1. A field that is no string is an error. The type `bytes` gets the UTF-8 encoding of the string.
 - Every other status, a server that cannot be reached, a certificate that is not trusted, and a server that does not answer in 30 seconds are errors. The error names the secret, the path of the request and the status, and the messages that the server gives in `errors`. It never holds a value, the token or the secret id. If there was no token, the error says so.
-- `VAULT_TOKEN` and `VAULT_SECRET_ID` are no secrets of the scenario. The processes of the scenario get them, as every other variable of the tool. A secret id in a file does not reach them this way.
+- The tool can read `VAULT_TOKEN` and `VAULT_SECRET_ID` for its own login.
+  A scenario program started by the tool does not inherit either variable,
+  even if the run reads nothing from Vault. A command that the manifest
+  names as a secret source does not inherit them either. The same restriction applies
+  to local commands of a standalone program or a library. A library leaves
+  the environment of its host unchanged. As with other secret sources,
+  a step can give its process an explicit value in `env`.
 - A token is used before the first step only. One that expires during the run changes nothing. The tool neither renews nor revokes it, and the token of a login ends by itself.
 - A lease is neither renewed nor revoked. An engine that makes a new secret for every request, such as the one for databases, is no source.
 
@@ -4678,7 +4699,12 @@ An operation that is a module ([gdx.md](gdx.md), section 13.16) works through th
 
 ## 5.4. A process that outlives its connection
 
-A process that `exec` or `sh` runs over `ssh` does not end with the connection. The engine picks it up again when the machine is back: the step has the real result of the process, and its output has no gap. The machine is said to keep the process.
+Under the conditions below, a process that `exec` or `sh` runs over
+`ssh` can continue after a disconnect. The machine keeps the process.
+If the engine reconnects in time, it collects the result and the
+remaining output of that same process. Losing access to a machine
+does not establish that the command stopped or that it can safely
+run a second time.
 
 This holds for a session of the type `ssh`, and for a `sudo` session that works through one, if all of these are true:
 

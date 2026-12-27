@@ -357,7 +357,12 @@ An operation that is a module ([language.md](language.md), section 13.16) works 
 
 ## 5.4. A process that outlives its connection
 
-A process that `exec` or `sh` runs over `ssh` does not end with the connection. The engine picks it up again when the machine is back: the step has the real result of the process, and its output has no gap. The machine is said to keep the process.
+Under the conditions below, a process that `exec` or `sh` runs over
+`ssh` can continue after a disconnect. The machine keeps the process.
+If the engine reconnects in time, it collects the result and the
+remaining output of that same process. Losing access to a machine
+does not establish that the command stopped or that it can safely
+run a second time.
 
 This holds for a session of the type `ssh`, and for a `sudo` session that works through one, if all of these are true:
 

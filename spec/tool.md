@@ -574,7 +574,7 @@ A run without `--remote` belongs to the terminal and to the program that started
 The rules are those of a remote machine, with these differences:
 
 - The tool calls the shell `sh` of this machine in the place of `ssh`, in a session of its own (`setsid`). So no signal of the terminal reaches the run, and there is no connection to lose. A machine that `ssh` knows as `local` is `ssh://local`.
-- The working directory of the program is that of the tool, and its environment too. A path in the arguments means the same as without `--remote`.
+- The working directory of the program is that of the tool. A path in the arguments means the same as without `--remote`. The program inherits the environment of the tool except for `VAULT_TOKEN`, `VAULT_SECRET_ID`, the variables `RUNCIL_SECRET_…` and any variable that supplied a secret.
 - The tool can run a program that was built before (section "A program that was built before").
 - A service manager can end the processes of a unit when the unit stops. With systemd, this concerns a service whose `KillMode` is neither `process` nor `none`, and the units of a user without lingering, which stop with the last login (`loginctl enable-linger` changes that). A run that starts in such a place would end with it, so the tool says so and starts nothing. `systemd-run --scope` starts the tool in a unit of its own.
 
