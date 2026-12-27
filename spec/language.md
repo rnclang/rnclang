@@ -4561,8 +4561,10 @@ exec "generate-credentials" as credentials:
 
 `true` suits a step whose arguments hold a private value that is not a secret of the scenario, such as the password in a record of a list:
 
-```rcl
-type Account = {name: string, password: string}
+```rcl file
+type Account:
+    name: string
+    password: string
 
 param accounts: list[Account]
 
@@ -5500,8 +5502,9 @@ Formatter: [format.md](format.md), section 9.4.
 
 ## 39.5. S6: Defaults
 
-```rcl
-# Canonical
+In the canonical form, each step gives its working directory and environment:
+
+```rcl file
 exec "make":
     workdir: "/opt/app"
     env: "LANG": "C"
@@ -5509,8 +5512,11 @@ exec "make":
 exec "make install":
     workdir: "/opt/app"
     env: "LANG": "C"
+```
 
-# Short
+The short form declares the shared defaults before the first step:
+
+```rcl file
 defaults for exec:
     workdir: "/opt/app"
     env: "LANG": "C"
