@@ -449,3 +449,108 @@ cases:
               refs: []
           tags: [always, patch, security, web]
       templates: []
+
+  - name: a reference follows deferred handlers through calls and groups
+    files:
+      main.rcl: |
+        import "./app.rcl"
+
+        ## Check the deployment.
+        handler verify:
+            message "private body"
+
+        app:
+            deferHandlers: true
+        app:
+            deferHandlers: true
+        message "done"
+      app.rcl: |
+        import "./db.rcl"
+
+        handler restart:
+            message "restart"
+
+        group "Configure":
+            deferHandlers: true
+            ## Reload this service.
+            handler reload:
+                message "reload"
+            steps:
+                db:
+                    deferHandlers: true
+
+        group "Local":
+            handler internal:
+                message "private"
+            steps:
+                message "local"
+      db.rcl: |
+        ## Reload the database.
+        handler reload:
+            message "reload"
+        message "configure"
+    paths: [main.rcl]
+    showDefaults: false
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-main_2Ercl
+          path: main.rcl
+          usage: true
+          params: []
+          imports:
+            - {alias: app, path: app.rcl, refs: []}
+          handlers:
+            - {path: db.rcl, name: reload, doc: Reload the database.}
+            - {path: app.rcl, name: reload, doc: Reload this service.}
+            - {path: app.rcl, name: restart}
+            - {path: main.rcl, name: verify, doc: Check the deployment.}
+      templates: []
+
+  - name: an operation keeps its own list and each match branch can contribute
+    files:
+      jobs.rcl: |
+        operation deploy:
+            ## Check the target.
+            handler verify:
+                message "verify"
+
+            match "blue":
+                "blue":
+                    group "Blue":
+                        deferHandlers: true
+                        handler reload:
+                            message "blue"
+                        steps:
+                            message "configure"
+                else:
+                    group "Green":
+                        deferHandlers: true
+                        ## Reload green.
+                        handler reload:
+                            message "green"
+                        steps:
+                            message "configure"
+
+        deploy
+    paths: [jobs.rcl]
+    showDefaults: false
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-jobs_2Ercl
+          path: jobs.rcl
+          usage: true
+          params: []
+          imports: []
+          operations:
+            - id: d-jobs_2Ercl--operation--deploy
+              name: deploy
+              params: []
+              handlers:
+                - {path: jobs.rcl, name: reload}
+                - {path: jobs.rcl, name: reload, doc: Reload green.}
+                - {path: jobs.rcl, name: verify, doc: Check the target.}
+      templates: []
