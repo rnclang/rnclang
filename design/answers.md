@@ -557,7 +557,43 @@ the default hangup behavior. They give no guarantee for a process that
 ignores hangup, leaves the group or starts another session. They also
 leave open a stall during transfer of the frame to the helper.
 
-## 15. Next experiment and decision criteria
+## 15. What is on disk while the reader is waiting?
+
+Run the [SSH test](answers/ssh_visibility.py) of section 10 with
+`--live` after the Docker context. For
+[#559](https://github.com/rnclang/rnclang/issues/559), the
+[helper](answers/live_child.py) forks a reader with its own controlling
+terminal. The reader disables echo, asks a fixed first question, consumes
+the public answer and enables echo for the second question. The helper
+waits for that question before writing the synthetic line. It checks the
+echo, waits for confirmation from the reader and forwards the echo in
+two pieces on each output stream. The reader stays alive until the
+helper acknowledges the last check.
+
+At each question, after the reader consumes the line and after the
+helper writes the output, the helper lists `/tmp`, `/var/tmp` and
+`/dev/shm`. Before starting the conversation it creates a temporary
+control file in each directory in turn, checks that the file is visible
+and closes it. A private directory outside the three holds the helper's
+log. The controller checks the complete log against the four expected
+stage names after each run and removes it. The reader and the helper
+have separate time limits.
+
+On a disposable Debian 12 arm64 target, all 16 cases of section 10
+passed with the live reader. The 48 temporary control files were
+visible. All three directories were empty at each of the 64 stops.
+All 16 logs held only the stage names. The eight public runs returned
+the complete line in both streams and the eight private runs had no
+output events or output log records, including on failure inside a
+module. The history, result and trace checks of section 10 passed too.
+
+These are snapshots. They cannot exclude a file that disappeared
+between checks, an unlinked file still open, other directories or logs
+outside the test helper. The helper already has the line on standard
+input when it starts the reader. The exchange on the child terminal
+does not exercise a second network delivery.
+
+## 16. Next experiment and decision criteria
 
 **Recommendation.** Keep the current process contract while testing a
 separate terminal for the child. Do not send private replies based on
@@ -577,9 +613,9 @@ no syntax or behavior.
    on reconnection. Extend section 14 to a transfer that stalls before
    the helper has the whole frame. Test cancellation with descendants
    outside the foreground group and report which processes may remain.
-4. Repeat the visibility tests of section 10 with a live conversation.
-   Inspect storage during the operation and the logs of the helper.
-   Count public controls as well as private cases.
+4. Extend section 15 to a reply delivered only after the remote
+   prompt. Repeat the public and private controls and observe file
+   creation and removal between the four snapshots.
 
 The first two trials separate two decisions. One is whether prompt text
 alone is acceptable for a particular program. The other is whether a
