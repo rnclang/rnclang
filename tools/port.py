@@ -2600,6 +2600,23 @@ def edit_execution(text, read):
                    "without `each` also `concurrency` and `maxFailures`.")
     text = replace(text, between(text, "A group has no policy.", "Groups can be nested."),
                    GROUP_POLICIES + "\n")
+    # A limit for tolerated failures (rnclang/rnclang#523).
+    text = replace(text, "- The failure does not count for `maxFailures`, and it does not make a repeated "
+                   "operation fail (section 5).\n",
+                   "- The failure does not make a repeated operation fail, unless the step has "
+                   "`maxFailures` and as many iterations have failed (section 5.2).\n")
+    text = replace(text, "- When `maxFailures` iterations have failed without being tolerated, no further "
+                   "iteration starts. The iterations that are running go on to their end. Without "
+                   "`maxFailures` the limit is 1.\n",
+                   "- When as many iterations have failed as `maxFailures` says, no further iteration "
+                   "starts. The iterations that are running go on to their end. Without `maxFailures` "
+                   "the limit is 1.\n"
+                   "- A tolerated failure counts for the limit only if the step has `maxFailures`. So "
+                   "`allowFail: true` alone tolerates every failure, and with `maxFailures: 3` at most "
+                   "two.\n"
+                   "- When the limit is reached, no failure of an iteration counts as tolerated. The step "
+                   "fails, and its error is that of the first iteration that failed. The result of an "
+                   "iteration does not change.\n")
     text = replace(text, "3. The steps run.\n",
                    "3. The steps run, and then the handlers that they notified (gdx.md, section 27.2). "
                    "With `deferHandlers: true`, the handlers do not run here. The sequence around the "

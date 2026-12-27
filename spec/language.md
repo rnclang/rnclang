@@ -3439,14 +3439,35 @@ group "Rolling deployment":
         deploy host: server
 ```
 
-When `maxFailures` iterations have failed without being tolerated:
+When as many iterations have failed as `maxFailures` says:
 
 - No further iteration starts.
 - The iterations that run go on to their end, unless the run is canceled.
 - The step fails.
 - The results of the iterations that ended stay in `iterations`.
 
-`maxFailures` is 1 without it. It decides what is scheduled. It does not turn a failure into a success.
+`maxFailures` is 1 without it. It decides what is scheduled. It does not turn a failure into a success: with a higher limit the step still fails if one iteration failed.
+
+`policy.allowFail: true` tolerates the failures of iterations. Alone it tolerates all of them. Together with `maxFailures` it tolerates fewer than the limit:
+
+```rcl
+param hosts: list[string]
+
+group "Update the hosts" as updated:
+    each: host in hosts
+    concurrency: 10
+    maxFailures: 3
+    policy.allowFail: true
+
+    steps:
+        exec ["update-host", host]
+
+    output: host
+
+message "Updated: $(join(updated.items, ", "))"
+```
+
+Two hosts can fail, and the scenario goes on with the others. When a third one fails, no further host starts and the step fails.
 
 ## 15.6. Group outputs
 

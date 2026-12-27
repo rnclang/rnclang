@@ -1,0 +1,142 @@
+# maxFailures together with allowFail: language.md, section 15.5, and
+# execution.md, section 5.2.
+cases:
+  - name: fewer tolerated failures than the limit
+    source: |
+      exec ["update", host] as updated:
+          each: host in ["a", "b", "c", "d"]
+          maxFailures: 3
+          policy.allowFail: true
+          output: host
+
+      message "Updated: $(join(updated.items, ", "))"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "d"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "d"]}}
+      - {operation: message, args: {text: "Updated: b, d"}}
+  - name: as many tolerated failures as the limit
+    source: |
+      exec ["update", host] as updated:
+          each: host in ["a", "b", "c", "d"]
+          maxFailures: 2
+          policy.allowFail: true
+          output: host
+
+      message "Updated: $(join(updated.items, ", "))"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}}
+  - name: a limit of one tolerates no failure
+    source: |
+      exec ["update", host] as updated:
+          each: host in ["a", "b", "c", "d"]
+          maxFailures: 1
+          policy.allowFail: true
+          output: host
+
+      message "Updated: $(join(updated.items, ", "))"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+  - name: tolerated failures without a limit
+    source: |
+      exec ["update", host] as updated:
+          each: host in ["a", "b", "c", "d"]
+          policy.allowFail: true
+          output: host
+
+      message "Updated: $(join(updated.items, ", "))"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "d"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: success
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "d"]}}
+      - {operation: message, args: {text: "Updated: d"}}
+  - name: below the limit the error is the one that is not tolerated
+    source: |
+      exec ["update", host] as updated:
+          each: host in ["a", "b", "c", "d"]
+          maxFailures: 3
+          policy.allowFail: host == "a"
+          output: host
+
+      message "Updated: $(join(updated.items, ", "))"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}, failure: {code: RCL5304}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "d"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    status: failed
+    error: {code: RCL5304, at: "1:1"}
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "d"]}}
+  - name: at the limit the error is the first one, also if it was tolerated
+    source: |
+      exec ["update", host] as updated:
+          each: host in ["a", "b", "c", "d"]
+          maxFailures: 2
+          policy.allowFail: host == "a"
+          output: host
+
+      message "Updated: $(join(updated.items, ", "))"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}, failure: {code: RCL5304}}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "c"]}}
+  - name: iterations that run at the limit go on
+    source: |
+      exec ["update", host] as updated:
+          each: host in ["a", "b", "c", "d"]
+          concurrency: 2
+          maxFailures: 1
+          policy.allowFail: true
+          output: host
+
+      message "Updated: $(join(updated.items, ", "))"
+    world:
+      - {machine: local, operation: exec, args: {cmd: ["update", "a"]}, result: {exitCode: 1, stdout: "", stderr: ""}, duration: {"$duration": "1s"}}
+      - {machine: local, operation: exec, args: {cmd: ["update", "b"]}, result: {exitCode: 0, stdout: "", stderr: ""}, duration: {"$duration": "5s"}}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - interleaved:
+          - - {machine: local, operation: exec, args: {cmd: ["update", "a"]}}
+          - - {machine: local, operation: exec, args: {cmd: ["update", "b"]}}
+    events:
+      - {event: finished, operation: exec, result: {status: failed, exitCode: 1}}
+      - {event: finished, operation: exec, result: {status: success, exitCode: 0}}
