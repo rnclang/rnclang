@@ -428,7 +428,55 @@ consumed. A successful second execution cannot establish that the first
 one did nothing. These trials say nothing about how long an interrupted
 child can survive or what happens when the connection stalls.
 
-## 12. Next experiment and decision criteria
+## 12. Two different files, one installer question
+
+An installer can ask exactly the same question about two different
+files. A repeated question can also mean the previous reply was invalid.
+[This test](answers/installer.py) for
+[#541](https://github.com/rnclang/rnclang/issues/541) observes both in
+one upgrade with `dpkg`.
+
+Run `sh design/answers/installer.sh CONTEXT`. [The script](answers/installer.sh)
+uses disposable Debian 12 and 13 containers with no host mounts. It needs
+package downloads, a German locale and permission for `strace` to trace
+its own child. Each trial installs a test package in a fresh temporary
+root with its own package database. The package has no scripts. Its two
+configuration files are `/etc/first/study.conf` and `/etc/second/study.conf`.
+The test edits both files and then installs a second version that changes
+both. It checks the contents of both files after the upgrade.
+
+Debian 12.15 with `dpkg` 1.21.23 and Debian 13.8 with `dpkg` 1.22.22
+gave the same pair of final lines. Each ended in a space.
+
+| Locale | Last line of both questions |
+|---|---|
+| `C` | `*** study.conf (Y/I/N/O/D/Z) [default=N] ? ` |
+| `de_DE.UTF-8` | `*** study.conf (Y/I/N/O/D/Z) [Vorgabe=N] ? ` |
+
+All three trials passed on each version in each locale, 12 upgrades in
+all. Earlier lines named the full path. The last line gave only the base
+name. The test recorded one successful input flush on file descriptor
+zero per question, including a repeated question.
+
+| Trial | What happened | First file | Second file |
+|---|---|---|---|
+| Invalid reply | `!` made the installer ask again. The same line appeared three times. The next replies were `i` and an empty line. | New | Local |
+| Queued reply | The test queued `i` before starting the installer. It then sent an empty line and `i` at the two real questions. | Local | New |
+| Unattended | [`--force-confold`](https://manpages.debian.org/bookworm/dpkg/dpkg.1.en.html) with no terminal and empty input kept both local edits. | Local | Local |
+
+Only the fixture printed the progress message. It began with the entire
+last line from the first trial. The test answered that prefix, checked
+that a line was ready for reading on the terminal, then finished the
+message and started the installer. The queued reply did not decide the
+first file. In section 3 the next reader consumed such a reply. The
+controller cannot assume either behavior for an unfamiliar program.
+
+When one policy applies to both files, the unattended option avoids
+matching text. An author choosing different policies needs the file
+identity and the state of the conversation. Neither the last line nor
+the number of times it appeared provides both.
+
+## 13. Next experiment and decision criteria
 
 **Recommendation.** Keep the current process contract while testing a
 separate terminal for the child. Do not send private replies based on
@@ -436,8 +484,7 @@ prompt text alone. Track the full SSH and visibility trials in
 [#530](https://github.com/rnclang/rnclang/issues/530). This study changes
 no syntax or behavior.
 
-1. Choose a real program without an unattended mode. Test two versions and
-   locales. Give the same visible prefix to a progress line and a question.
+1. Repeat the installer study with a program that has no unattended mode.
    A general guarantee needs a separate signal from the program. If none
    exists, document exactly what an author would have to trust.
 2. Repeat the Linux controls on a disposable macOS target. Exercise the
