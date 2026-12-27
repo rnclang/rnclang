@@ -110,7 +110,7 @@ def simulate(root, order, ranks):
             if it[0] == "step":
                 if it[3]:
                     for h in it[1]: notify(h)
-                items(it[2], scope)
+                hookscope(it[2])
             else:
                 run(it[1], scope); 
                 hookscope(it[2])

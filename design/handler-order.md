@@ -165,7 +165,7 @@ A handler that another one notifies has to run after it. The ban makes the autho
 
 | Rule | Programs with a lost notification |
 |---|---|
-| Today | 922 of 8423 |
+| Today | 885 of 8423 |
 | The order of the text without the ban | 725 of 8423 |
 | The order of the text with the ban | 0 of 20,000 |
 | A topological order | 0 of 8423 |

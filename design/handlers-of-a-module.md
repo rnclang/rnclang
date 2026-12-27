@@ -48,7 +48,7 @@ The property is reversible: another word changes no rule below.
 
 **When they are given.** At the moment when the scope ends. If it fails, the handlers that it declares are pending, as today, also when the failure is tolerated: a handler can read the results of the steps of its scope, and after a failure some of them are missing. Those that it got from a scope that succeeded have all that they read, so it gives them on. If nothing tolerates the failure, the scope around it fails too, and they are pending there. If something does, they run. Ansible does the same: a role in a block with `rescue` notifies a handler, a later task of the block fails, and the handler runs at the end of the play.
 
-**Order.** (Changed by [handler-order.md](handler-order.md): the order is that of the text.) The scope that runs them has one list. A handler enters it at its first notification, or when its scope gives it, in the order that it had there. The handlers of the caller and those of its modules run in the order of this list (section 27.2 stays as it is).
+**Order.** The scope that runs them has one list in the order of the text: first the handlers that it got, in the order of the steps that gave them, and then its own, in the order of their declarations ([handler-order.md](handler-order.md)). The first version of this design had the order of the first notification.
 
 **How often.** A handler runs once for each execution of the scope that declares it. An invocation with `each` gives the handlers of every iteration, each with its own values, in the order of the collection, so that the order does not depend on how fast an iteration was. Two invocations of one module are two scopes.
 
@@ -84,7 +84,7 @@ Nothing changes. A module runs its handlers at its end. This stays the default, 
 A frame lives on the stack of the call that runs its sequence, and a frame of a group points to the one around it. So the frame of an ended module cannot stay as it is.
 
 - When a sequence with the property ends, the engine keeps what its handlers need: a copy of the values of its frame, its sessions, its target and its path. Values are counted references, so the copy is cheap. The frame of a module has no frame around it. The kept values of a group are placed on the frame of the scope that runs the handler, which is still there.
-- The list of a scope has two kinds of entries: a handler of its own, and a handler of a kept scope. The entries of a step are added when the step ends, together with its changes, so the order is that of section 27.2.
-- To run an entry of a kept scope, the engine makes the frame and the scope again from what it kept. A handler can notify another one of its scope. That one goes to the end of the list of the running scope, unless it ran or waits there.
+- The list of a scope has two kinds of entries: a handler of its own, and a handler of a kept scope. The entries of a step are added when the step ends, together with its changes, before the handlers of the scope itself.
+- To run an entry of a kept scope, the engine makes the frame and the scope again from what it kept. A handler can notify another one of its scope. That one goes to the list of the running scope, next to the others of its own scope and in their order, unless it waits there.
 - The sessions of a kept scope are closed at the end of the scope that runs its entries. That holds for every scope that an entry passed: a group can lend its session to a module as the target.
 - The table of a step gets a property, `deferHandlers`.
