@@ -2601,7 +2601,9 @@ def edit_execution(text, read):
     text = replace(text, between(text, "A group has no policy.", "Groups can be nested."),
                    GROUP_POLICIES + "\n")
     text = replace(text, "3. The steps run.\n",
-                   "3. The steps run, and then the handlers that they notified (gdx.md, section 27.2).\n")
+                   "3. The steps run, and then the handlers that they notified (gdx.md, section 27.2). "
+                   "With `deferHandlers: true`, the sequence around the group gets these handlers in "
+                   "place of running them (gdx.md, section 27.8).\n")
     text = replace(text, "if the guard, a value, a step or the output failed",
                    "if the guard, a policy, a value, a step, a handler or the output failed")
 
@@ -2900,7 +2902,7 @@ An entry of `path` is an object with `at`: the position of the head of the group
 
 - An event of a step has as many entries as its `depth` says. In a run over an inventory through the wrapper (inventory.md, section 5), the entries of the wrapper come first, and `depth` does not count them. So the steps of two hosts can be told apart.
 - `path`, `at`, `index` and `key` together name the frame of a step. Two events of steps belong to the same execution of the same step if these four are equal, and to different ones otherwise. So a reader can pair the events of steps that run at the same time.
-- The `path` of an event `opening` is that of the step that needs the session. The `path` of an event `handler` is that of the steps of the scope that declares the handler.
+- The `path` of an event `opening` is that of the step that needs the session. The `path` of an event `handler` is that of the steps of the scope that declares the handler. The steps of a handler have the `path` of that scope too, also if another scope runs them (gdx.md, section 27.8).
 """
 
 
@@ -4567,7 +4569,7 @@ admin.exec "systemctl restart app"
 ```
 
 - The name stands wherever a session stands: before the head of an invocation, as the value of `on`, in `using` and in `via`.
-- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends.
+- In one sequence of steps it is one session for every use. The steps of a scenario, of a group, of an iteration of a group, of a hook and of a handler are such a sequence. The session is opened at its first use, as section 2.2 says, and closed when the sequence ends. If the sequence gave handlers to the sequence around it ([gdx.md](gdx.md), section 27.8), it is closed when the sequence that runs them ends.
 - In the `sessions` block of a group and in `on` of a group, the name is the session of the sequence that holds the group, as `target` there is the target around the group (section 1.1). So `on: sudo` works through the target around the group, and the later steps of the sequence that holds the group use the same session. A group that declares a session with the name `sudo` hides that session, and `on: sudo` then names the session of the group.
 - It counts as declared after the sessions that the scope declares, in the order of its first use, so it is closed before them. A session that a setting names, as in `via: sudo`, counts as declared just before the first session that names it instead. It is therefore closed after the sessions that work through it (section 2.4).
 - `ssh` has settings without a default, so its name is no session: `ssh.exec "uname"` is the error `GDX2203`, at `ssh`.
@@ -4794,6 +4796,14 @@ def edit_sessions(text, read):
     """Sessions with the target, the short forms S4 and S5, the tries of ssh
     and the end of a process on another machine (design/spec-review.md,
     sections 5.2 and 5.7; design/runtime.md, section 4.3)."""
+    # The scope that runs the handlers of another one closes the sessions of
+    # that one (language.md, section 27.8).
+    text = replace(text, "- A session is closed after a failure and after a cancellation too",
+                   "- If the scope gave handlers to the scope around it ([gdx.md](gdx.md), section 27.8), its "
+                   "sessions are closed at the end of the scope that runs these handlers, before the sessions of "
+                   "that scope. Of two such scopes, one inside the other, the sessions of the inner one are closed "
+                   "first.\n"
+                   "- A session is closed after a failure and after a cancellation too")
     text = replace(text, "It belongs to [gdx.md](gdx.md), Version 2, Draft 3.",
                    "It belongs to [gdx.md](gdx.md), language version 1.")
     text = replace(text, "This document makes them exact: when a session is opened",

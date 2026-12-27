@@ -1,0 +1,72 @@
+# The property deferHandlers (language.md, sections 27.8, 39.3 and 39.12).
+cases:
+  - name: in the block, on the line and before the invocation
+    source: |
+      web:
+          deferHandlers: true
+
+      web "a", deferHandlers: false
+
+      @[deferHandlers]: true
+      web "b"
+  - name: the canonical form
+    source: |
+      web:
+          deferHandlers:   true
+      web "a",deferHandlers:false
+      @[deferHandlers]:true
+      web "b"
+    formatted: |
+      web:
+          deferHandlers: true
+      web "a", deferHandlers: false
+      @[deferHandlers]: true
+      web "b"
+  - name: in the block of a group and before it
+    source: |
+      group "Install":
+          deferHandlers: true
+          steps:
+              message "a"
+
+      @[deferHandlers]: true
+      group "Configure":
+          steps:
+              message "b"
+  - name: an argument of that name in args
+    source: |
+      web:
+          args: deferHandlers: "text"
+  - name: a value that is an expression
+    source: |
+      web:
+          deferHandlers: not later
+    error: {code: RCL1101, at: "2:20"}
+  - name: a name as the value
+    source: |
+      web "a", deferHandlers: later
+    error: {code: RCL1101, at: "1:25"}
+  - name: a text as the value
+    source: |
+      @[deferHandlers]: "true"
+      web
+    error: {code: RCL1101, at: "1:19"}
+  - name: more after the value
+    source: |
+      web:
+          deferHandlers: true and false
+    error: {code: RCL1101, at: "2:25"}
+  - name: twice in the block
+    source: |
+      web:
+          deferHandlers: true
+          deferHandlers: false
+    error: {code: RCL1201, at: "3:5"}
+  - name: before a group and in its block
+    source: |
+      @[deferHandlers]: true
+      group "Install":
+          deferHandlers: true
+          steps:
+              message "a"
+    error: {code: RCL1201, at: "3:5"}

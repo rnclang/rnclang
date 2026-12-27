@@ -319,6 +319,7 @@ Part
     | Limit
     | Policy
     | Notify
+    | DeferHandlers
     | Hook
     | Output
     | Forward
@@ -336,6 +337,7 @@ LinePart
       ) ":" Expr
     | "each" ":" Iteration
     | "notify" ":" Handlers
+    | "deferHandlers" ":" Switch
     | ("policy" | "outputs" | "args" | "using") ":" RecordLiteral
     | ForwardPart
 
@@ -357,6 +359,12 @@ Policy
 
 Notify
     = "notify" ":" Handlers NL
+
+DeferHandlers
+    = "deferHandlers" ":" Switch NL
+
+Switch
+    = "true" | "false"
 
 Handlers
     = ID
@@ -387,6 +395,7 @@ GroupPart
     | Guard
     | Policy
     | "policy" ("." ID)+ ":" Value
+    | DeferHandlers
     | Defaults
     | Values
     | Handler
@@ -486,6 +495,7 @@ Prefix
 GroupPrefix
     = "@" "[" ("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL
     | "@" "[" "each" "]" ":" Iteration NL
+    | "@" "[" "deferHandlers" "]" ":" Switch NL
     | "@" "[" ("policy" | "outputs") "]" ":" FieldSet
     | "@" "[" "policy" ("." ID)+ "]" ":" Value
     | "@" "[" "output" "]" ":" TypedValue
@@ -760,7 +770,7 @@ RootWord
 PropertyWord
     = "each" | "concurrency" | "maxFailures" | "when" | "title"
     | "sensitive" | "using" | "always" | "policy" | "notify" | "args"
-    | "output" | "outputs"
+    | "output" | "outputs" | "deferHandlers"
 
 
 (* Lexical grammar *)

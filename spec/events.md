@@ -40,7 +40,7 @@ An entry of `path` is an object with `at`: the position of the head of the group
 
 - An event of a step has as many entries as its `depth` says. In a run over an inventory through the wrapper (inventory.md, section 5), the entries of the wrapper come first, and `depth` does not count them. So the steps of two hosts can be told apart.
 - `path`, `at`, `index` and `key` together name the frame of a step. Two events of steps belong to the same execution of the same step if these four are equal, and to different ones otherwise. So a reader can pair the events of steps that run at the same time.
-- The `path` of an event `opening` is that of the step that needs the session. The `path` of an event `handler` is that of the steps of the scope that declares the handler.
+- The `path` of an event `opening` is that of the step that needs the session. The `path` of an event `handler` is that of the steps of the scope that declares the handler. The steps of a handler have the `path` of that scope too, also if another scope runs them (language.md, section 27.8).
 
 ## 3. Events of a step
 

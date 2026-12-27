@@ -1426,5 +1426,25 @@
   "annotations.yaml:a path with an insertion in an annotation inside an insertion": {
     "stage": "postparse",
     "check": "annotation_payloads"
+  },
+  "deferred-handlers.yaml:a value that is an expression": {
+    "stage": "grammar"
+  },
+  "deferred-handlers.yaml:a name as the value": {
+    "stage": "grammar"
+  },
+  "deferred-handlers.yaml:a text as the value": {
+    "stage": "grammar"
+  },
+  "deferred-handlers.yaml:more after the value": {
+    "stage": "grammar"
+  },
+  "deferred-handlers.yaml:twice in the block": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
+  "deferred-handlers.yaml:before a group and in its block": {
+    "stage": "postparse",
+    "check": "owner_properties"
   }
 }
