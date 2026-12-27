@@ -554,3 +554,80 @@ cases:
                 - {path: jobs.rcl, name: reload, doc: Reload green.}
                 - {path: jobs.rcl, name: verify, doc: Check the target.}
       templates: []
+
+  - name: an entry lists required bindings in source order and omits configured sessions
+    files:
+      main.rcl: |
+        ## Send the payload.
+
+        ## The input bytes.
+        secret payload: bytes
+        secret label: string
+
+        ## Machine that receives the payload.
+        session receiver: host
+        session audit: ssh
+
+        sessions:
+            internal: ssh:
+                host: "hidden.example"
+                user: "worker"
+                agent: true
+
+        receiver.exec ["cat"], stdin: payload
+    paths: [main.rcl]
+    showDefaults: true
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-main_2Ercl
+          path: main.rcl
+          doc: Send the payload.
+          usage: true
+          params: []
+          imports: []
+          secrets:
+            - {name: payload, type: bytes, doc: The input bytes.}
+            - {name: label, type: string}
+          sessions:
+            - {name: receiver, type: host, doc: Machine that receives the payload.}
+            - {name: audit, type: ssh}
+      templates: []
+
+  - name: a declared operation owns its secrets and required sessions
+    files:
+      tools.rcl: |
+        operation send:
+            ## Text for the job.
+            secret token: string
+
+            ## Machine for this job.
+            session job: ssh
+
+            job.exec ["cat"], stdin: token
+
+        operation announce:
+            message "done"
+    paths: [tools.rcl]
+    showDefaults: false
+    status: 0
+    document:
+      version: 1
+      entries:
+        - id: d-tools_2Ercl
+          path: tools.rcl
+          params: []
+          imports: []
+          operations:
+            - id: d-tools_2Ercl--operation--send
+              name: send
+              params: []
+              secrets:
+                - {name: token, type: string, doc: Text for the job.}
+              sessions:
+                - {name: job, type: ssh, doc: Machine for this job.}
+            - id: d-tools_2Ercl--operation--announce
+              name: announce
+              params: []
+      templates: []
