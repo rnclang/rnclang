@@ -476,7 +476,46 @@ matching text. An author choosing different policies needs the file
 identity and the state of the conversation. Neither the last line nor
 the number of times it appeared provides both.
 
-## 13. Next experiment and decision criteria
+## 13. When the child stops reading
+
+How much of a reply did the child see when the writer stopped? Run
+`python3 -I design/answers/pressure.py` from the repository root on
+macOS or Linux. [The test](answers/pressure.py) uses a fresh pair of
+terminal descriptors for each attempt. The child reads standard input
+in raw mode and confirms the bytes over a separate pipe. It has no
+controlling terminal.
+
+The writer offers 256 KiB of a repeated public word. Each write is
+nonblocking. The writer waits for room or cancellation with the time
+left until the deadline. After a short write it offers only the rest.
+The early stops are already in effect when the writer starts. The
+other stops use a timer for cancellation at 50 ms or a deadline at
+150 ms. The test allows two seconds for the control run to finish.
+
+Each row ran five times per system with Python 3.13. All counts are
+in bytes. The ranges describe these runs only.
+
+| Stop | Child read and checked | Terminal accepted on macOS | Terminal accepted on Linux |
+|---|---:|---:|---:|
+| Complete | 262144 | 262144 | 262144 |
+| Canceled before writing | 0 | 0 | 0 |
+| Canceled during writing | 0 | 1022 | 11776 |
+| Canceled during writing | 64 | 1086 | 11776 |
+| Deadline already passed | 0 | 0 | 0 |
+| Deadline during writing | 0 | 1022 | 11776–15360 |
+| Deadline during writing | 64 | 1086 | 11776–15360 |
+
+On Linux the same write count was possible with either reader. A
+writer that knows only that count cannot tell whether the child saw
+the first 64 bytes. Resending them could repeat part of an answer.
+
+The writer stopped after one attempt and closed its end. In all 70
+trials the child then acknowledged a new signal on a separate pipe.
+The parent waited for it to exit. Closing the terminal alone left
+this child alive. The test covers one local child and says nothing
+about its descendants or the state of a command after SSH disconnects.
+
+## 14. Next experiment and decision criteria
 
 **Recommendation.** Keep the current process contract while testing a
 separate terminal for the child. Do not send private replies based on
@@ -493,9 +532,9 @@ no syntax or behavior.
    server acceptance of terminal settings from actual child behavior.
 3. Use the cut points of section 9 and the retry cases of section 11
    together. Check for a single child and at most one answer, including
-   on reconnection. Bound writes under backpressure. A cancellation or
-   deadline must stop the writer, close the terminal and report whether
-   descendants may remain.
+   on reconnection. Repeat the stalled reads of section 13 over SSH.
+   A cancellation or deadline must stop the writer, close the terminal
+   and report whether descendants may remain.
 4. Repeat the visibility tests of section 10 with a live conversation.
    Inspect storage during the operation and the logs of the helper.
    Count public controls as well as private cases.
