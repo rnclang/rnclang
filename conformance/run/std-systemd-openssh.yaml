@@ -39,11 +39,103 @@ cases:
         operation: file
         args: {path: "/etc/systemd/system/app.service", content: "[Service]\nExecStart=/opt/app/bin/app\n", mode: 420}
         result: {changed: false}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "systemctl show --property=NeedDaemonReload -- \"$1\" 2>/dev/null || true", "sh", "app.service"], readOnly: true}
+        result: {exitCode: 0, stdout: "NeedDaemonReload=no\n", stderr: ""}
     status: success
     output: false
     calls:
       - operation: systemd.unit
         args: {name: "app.service"}
+
+  - name: systemd.unit with an equal unit file reloads if systemd has an older one
+    source: |
+      import "std/systemd" as systemd
+
+      handler restart:
+          message "restart"
+
+      systemd.unit "app.service" as unit:
+          content: "[Service]\nExecStart=/opt/app/bin/app\n"
+          notify: restart
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/systemd/system/app.service", content: "[Service]\nExecStart=/opt/app/bin/app\n", mode: 420}
+        result: {changed: false}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "systemctl show --property=NeedDaemonReload -- \"$1\" 2>/dev/null || true", "sh", "app.service"], readOnly: true}
+        result: {exitCode: 0, stdout: "NeedDaemonReload=yes\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.unit
+        args: {name: "app.service"}
+      - operation: message
+        args: {text: "restart"}
+
+  - name: systemd.unit without a unit file reloads if systemd still has the unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.unit "app.service" as unit:
+          content: ""
+          state: "absent"
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/systemd/system/app.service", state: "absent"}
+        result: {changed: false}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "systemctl show --property=NeedDaemonReload -- \"$1\" 2>/dev/null || true", "sh", "app.service"], readOnly: true}
+        result: {exitCode: 0, stdout: "NeedDaemonReload=yes\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.unit
+        args: {name: "app.service", state: "absent"}
+
+  - name: systemd.unit with an equal template asks for its instances
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.unit "app@.service" as unit:
+          content: "[Service]\nExecStart=/opt/app/bin/app %i\n"
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: file
+        args: {path: "/etc/systemd/system/app@.service", content: "[Service]\nExecStart=/opt/app/bin/app %i\n", mode: 420}
+        result: {changed: false}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-c", "systemctl show --property=NeedDaemonReload -- \"$1\" 2>/dev/null || true", "sh", "app@*.service"], readOnly: true}
+        result: {exitCode: 0, stdout: "NeedDaemonReload=no\n\nNeedDaemonReload=yes\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "daemon-reload"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.unit
+        args: {name: "app@.service"}
 
   - name: systemd.unit removes a unit file and reloads systemd
     source: |

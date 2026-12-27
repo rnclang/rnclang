@@ -26,5 +26,14 @@ file "/etc/systemd/system/$name" as removed:
     when: state == "absent"
     state: "absent"
 
+# An earlier run can have ended between the file and the reload. systemd still
+# has the old file of a unit that runs then, and says so. For a template, its
+# instances say it. Without systemd there is no answer.
+exec ["sh", "-c", 'systemctl show --property=NeedDaemonReload -- "$1" 2>/dev/null || true', "sh", replace(name, "@.", "@*.")] as asked:
+    when: written.changed != true and removed.changed != true
+    readOnly: true
+
 exec ["systemctl", "daemon-reload"]:
-    when: written.changed == true or removed.changed == true
+    when: written.changed == true or removed.changed == true or contains(asked.stdout ?? "", "=yes")
+    policy:
+        changedWhen: true
