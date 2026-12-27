@@ -379,7 +379,8 @@ Other ways to log in are left out, such as a certificate of the machine, a JWT o
 - Every other status, a server that cannot be reached, a certificate that is not trusted, and a server that does not answer in 30 seconds are errors. The error names the secret, the path of the request and the status, and the messages that the server gives in `errors`. It never holds a value, the token or the secret id. If there was no token, the error says so.
 - The tool can read `VAULT_TOKEN` and `VAULT_SECRET_ID` for its own login.
   A scenario program started by the tool does not inherit either variable,
-  even if the run reads nothing from Vault. The same restriction applies
+  even if the run reads nothing from Vault. A command that the manifest
+  names as a secret source does not inherit them either. The same restriction applies
   to local commands of a standalone program or a library. A library leaves
   the environment of its host unchanged. As with other secret sources,
   a step can give its process an explicit value in `env`.
