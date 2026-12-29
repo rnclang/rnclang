@@ -995,8 +995,7 @@ def check_case(stage, case, codes):
     return errors
 
 
-def check_file(path, stage, codes):
-    docs = load(path)
+def check_documents(docs, stage, codes):
     if len(docs) != 1 or not isinstance(docs[0], dict) or set(docs[0]) != {"cases"}:
         return ["one mapping with the only key cases is expected"]
     cases = docs[0]["cases"]
@@ -1178,7 +1177,8 @@ def main():
         for path in sorted(directory.glob("*.yaml")):
             count += 1
             relative = path.relative_to(root)
-            errors.extend(f"{relative}: {error}" for error in check_file(path, directory.name, codes))
+            problems = check_documents(load(path), directory.name, codes)
+            errors.extend(f"{relative}: {error}" for error in problems)
     errors.extend(reserved_option_errors(root))
     errors.extend(declared_name_errors(root))
     errors.extend(module_errors(root))
