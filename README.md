@@ -20,8 +20,9 @@
   <a href="conformance/README.md"><strong>Conformance</strong></a>
 </p>
 
-The server under Runi’s paw hosts a website. Change the site’s configuration
-and nginx reloads. Run the same scenario a second time and nothing changes.
+The Linux server under Runi’s paw hosts a website. Change the site’s
+configuration and nginx reloads. Run the same scenario a second time and
+nothing changes.
 
 In Runcil, you describe the state you want and the steps to get there.
 Here, `notify: reload` calls the handler only when the file changes.
@@ -54,6 +55,10 @@ file "/etc/nginx/conf.d/$domain.conf":
 
 service "nginx", state: "running", enabled: true
 ```
+
+To check this example on macOS, save it as `nginx.rcl` and run
+`runcil check --os linux nginx.rcl`. This checks the Linux operations
+without installing anything.
 
 - **Repeatable.** An operation changes only what differs. A second run finds
   nothing to do, and nginx reloads only when its configuration has changed.
@@ -321,6 +326,10 @@ every one of them before it changes the first.
 
 There is no release yet. [rnclang/runcil](https://github.com/rnclang/runcil)
 explains how to build the `runcil` command from source on macOS or Linux.
+
+For a first run on either system, save the
+[two-page scenario](#what-a-run-looks-like) as `site.rcl` in an empty
+directory. It manages two HTML files under `site/`.
 
 ```sh
 runcil check site.rcl            # find errors, run nothing
