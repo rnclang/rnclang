@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare check cases that a standalone Runcil command can read.
+"""Compare check and lint cases that a standalone Runcil command can read.
 
 Usage: check_projects.py --self-test
        check_projects.py --runcil PATH [--expected-failures FILE] [root]
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from check_cases import STAGES, relative_path, stage_cases
+from check_cases import STAGES, check_documents, diagnostics, lint_rules, relative_path, stage_cases
 from check_reports import invoke
 
 
@@ -76,15 +76,81 @@ def compare(case, result, listed):
     return f"expected {want!r}, got status {result.returncode} and {result.stderr[:100]!r}"
 
 
+def target_args(case):
+    target = case.get("target", {"os": "linux", "arch": "amd64"})
+    return ["--target", f"{target['os']}/{target['arch']}", "--project-root", ".", "main.rcl"]
+
+
+def lint_levels(selected, rules):
+    levels = dict.fromkeys(rules, "off")
+    levels["unused-nolint"] = "advice"
+    levels.update((name, data.get("level", "advice")) for name, data in selected.items())
+    return levels
+
+
+def compare_lint(case, result, rules, levels, deny):
+    want = [("main.rcl", a["at"], levels[a["rule"]], rules[a["rule"]])
+            for a in case.get("advice", [])]
+    status = 1 if any(deny or level == "error" for _, _, level, _ in want) else 0
+    error = case.get("error")
+    if error:
+        status = 3
+    if result.returncode != status:
+        return f"expected status {status}, got {result.returncode}"
+    if result.stdout:
+        return "lint wrote to stdout"
+    headers = re.findall(r"^([^:\r\n]+):(\d+:\d+): (\w+) (RCL\d{4}):",
+                         result.stderr.decode(), re.MULTILINE)
+    advice = [entry for entry in headers if entry[3].startswith("RCL7")]
+    if advice != want:
+        return f"expected advice {want!r}, got {advice!r}"
+    errors = [entry for entry in headers if not entry[3].startswith("RCL7")]
+    if error:
+        first = (error.get("file", "main.rcl"), error["at"], "error", error["code"])
+        if errors[:1] != [first]:
+            return f"expected the first source error at {first!r}"
+    elif errors or (not want and result.stderr):
+        return "unexpected lint diagnostic"
+
+
+def lint(cases, rules, run):
+    checked = fixtures = failed = 0
+    for label, case in cases:
+        selected = case.get("rules", {})
+        if "contracts" in case or selected.keys() - rules.keys():
+            fixtures += 1
+            continue
+        levels = lint_levels(selected, rules)
+        manifest = "language: 1\nlint:\n" + "".join(f"  {k}: {v}\n" for k, v in levels.items())
+        checked += 1
+        try:
+            files = project(case)["files"]
+            if "runcil.yaml" in files:
+                raise ValueError("the lint case already has a manifest")
+            inputs = {"files": {**files, "runcil.yaml": manifest}}
+            for deny in (False, True):
+                args = ["lint", "--deny"] if deny else ["lint"]
+                result = run(inputs, args + target_args(case))
+                issue = compare_lint(case, result, rules, levels, deny)
+                if issue:
+                    print(f"{label} ({' '.join(args)}): {issue}", file=sys.stderr)
+                    failed += 1
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            raise ValueError(f"{label}: {error}") from error
+    if not checked:
+        raise ValueError("no lint projects were checked")
+    print(f"Checked {checked} lint cases with and without --deny, {failed} mismatches. "
+          f"Another {fixtures} cases require fixtures.")
+    return int(failed != 0)
+
+
 def check(cases, pending, run):
     checked = fixtures = known = failed = 0
     for label, case in cases:
         if FIXTURES.intersection(case):
             fixtures += 1
             continue
-        target = case.get("target", {"os": "linux", "arch": "amd64"})
-        args = ["check", "--target", f"{target['os']}/{target['arch']}",
-                "--project-root", ".", "main.rcl"]
+        args = ["check", *target_args(case)]
         checked += 1
         listed = label in pending
         pending.discard(label)
@@ -142,6 +208,25 @@ def self_test():
                 result(3, PACKAGE_ERROR, b"output")):
         assert compare(good, run, True)
 
+    rules = {"one": "RCL7001", "two": "RCL7002", "unused-nolint": "RCL7016"}
+    example = {"rules": {"one": {}}, "advice": [{"rule": "one", "at": "3:1"}]}
+    levels = lint_levels(example["rules"], rules)
+    assert levels == {"one": "advice", "two": "off", "unused-nolint": "advice"}
+    advice = b"main.rcl:3:1: advice RCL7001: missing title\n"
+    assert not compare_lint(example, result(0, advice), rules, levels, False)
+    assert not compare_lint(example, result(1, advice), rules, levels, True)
+    assert compare_lint(example, result(0, advice), rules, levels, True)
+    for wrong in (advice * 2, advice.replace(b"7001", b"7002"), advice.replace(b"3:1", b"3:10"),
+                  advice.replace(b"advice", b"error"), advice.replace(b"main", b"lib")):
+        assert compare_lint(example, result(0, wrong), rules, levels, False)
+    assert not compare_lint(bad, result(3, error), rules, levels, False)
+    assert compare_lint(bad, result(3, error.replace(b"3:6", b"7:1") + error), rules, levels, True)
+
+    registry = {code: {"rule": name} for name, code in rules.items()}
+    row = {**example, "name": "sample", "source": '\n\nexec "make"\n'}
+    assert not check_documents([{"cases": [row]}], "lint", registry)
+    assert check_documents([{"cases": [row]}], "lint", {})
+
     label = "packages.yaml: import from a directory"
     cases = [(label, {**good, "source": "a"}), ("skip", {"tool": "1"})]
 
@@ -183,8 +268,14 @@ def main():
             return 0
         lines = args.expected_failures.read_text(encoding="utf-8").splitlines() if args.expected_failures else []
         command = args.runcil.resolve()
-        return check(stage_cases(args.root, "check"), expected_failures(lines),
-                     lambda case, args: invoke(command, case, args))
+        registry = diagnostics(args.root)
+
+        def run(case, options):
+            return invoke(command, case, options)
+
+        checked = check(stage_cases(args.root, "check", registry), expected_failures(lines), run)
+        linted = lint(stage_cases(args.root, "lint", registry), lint_rules(registry), run)
+        return checked or linted
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(error, file=sys.stderr)
         return 1
