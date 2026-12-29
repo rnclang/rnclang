@@ -62,6 +62,7 @@ python3 tools/check_cases.py
 python3 tools/check_syntax.py --self-test
 python3 tools/check_projects.py --self-test
 python3 tools/check_reports.py --self-test
+python3 tools/check_arguments.py --self-test
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
 ```
@@ -179,6 +180,13 @@ python3 tools/port.py --godexer ../godexer --check
   failures by file, position and name, in any order. It also checks
   the status and the first diagnostic of a source error. CI runs
   `--self-test` without a CLI.
+- `check_arguments.py --runcil PATH` runs the `tool` cases from source and
+  as compiled programs. Use a trusted full CLI and trusted cases on a
+  disposable machine with no network access. The script runs scenarios.
+  Offline mode stops downloads of toolchain parts only. The command
+  checks argument values, descriptions and diagnostics. It reports a
+  required session that prevents a build separately. CI runs only
+  `--self-test`.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position. In every stage
   but `syntax`, a token or an insertion starts at the position of an expected
