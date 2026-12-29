@@ -168,7 +168,11 @@ python3 tools/port.py --godexer ../godexer --check
   build's `conformance/expected-failures.txt`. Only the listed package
   cases can return `RCL2104` at the import in `main.rcl` at `1:8`.
   An unexpected pass, a removed case or a different diagnostic fails
-  the check. CI runs `--self-test` without a CLI.
+  the check.
+  The same command checks lint cases with and without `--deny`. It
+  compares the exit status, ordered advice and the first source error.
+  Cases with synthetic reports or injected contracts need the harness.
+  CI runs `--self-test` without a CLI.
 - `check_reports.py --runcil PATH` checks the `doc`, `history` and `convert` cases.
   It reads synthetic records and runs each documentation case in two
   temporary projects. It checks the output bytes, the document fields

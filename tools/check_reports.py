@@ -36,7 +36,7 @@ def invoke(command, case, args):
                                   capture_output=True, timeout=30)
 
         result = execute(args)
-        if args[0] in ("doc", "check", "test"):
+        if args[0] in ("doc", "check", "test", "lint"):
             if (root.is_symlink() or not root.is_dir() or paths != set(root.rglob("*"))
                     or any(p.is_symlink() for p in paths)
                     or any(not p.is_file() or p.read_bytes() != data for p, data in files.items())):

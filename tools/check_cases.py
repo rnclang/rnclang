@@ -148,8 +148,6 @@ RULE = re.compile(r"^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$")
 RULE_KEYS = {"reports", "level", "needs"}
 LEVELS = {"off", "advice", "error"}
 NEEDS = {"syntax", "check"}
-# The rules of spec/diagnostics.yaml, set by main.
-REGISTERED = set()
 
 
 def profiles_errors(case):
@@ -248,7 +246,7 @@ def position_errors(case):
     return errors
 
 
-def check_lint(case):
+def check_lint(case, registered):
     """Return the errors of the rules and the advice of a lint case. Their
     positions are in main.rcl."""
     errors = []
@@ -259,7 +257,7 @@ def check_lint(case):
     for name, rule in rules.items():
         if not isinstance(name, str) or not RULE.fullmatch(name) or name == "all":
             errors.append(f"rules: {name!r} is not a name of a lint rule")
-        elif name in REGISTERED:
+        elif name in registered:
             # A registered rule runs as language.md, section 40.7, defines
             # it. The case gives only its level.
             if not isinstance(rule, dict) or set(rule) - {"level"}:
@@ -928,7 +926,7 @@ def source_errors(case, stage):
     return errors
 
 
-def check_case(stage, case, codes):
+def check_case(stage, case, codes, registered):
     """Return the errors of one case."""
     errors = []
     keys = STAGES[stage]
@@ -977,7 +975,7 @@ def check_case(stage, case, codes):
     if stage == "check":
         errors.extend(profiles_errors(case))
     if stage == "lint":
-        errors.extend(check_lint(case))
+        errors.extend(check_lint(case, registered))
     error = case.get("error")
     if error is not None:
         if not isinstance(error, dict):
@@ -1002,25 +1000,36 @@ def load_source_rules(root):
     GRAMMAR = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
 
 
-def stage_cases(root, stage):
+def diagnostics(root):
+    return load(root / "spec" / "diagnostics.yaml")[0]
+
+
+def lint_rules(registry):
+    return {entry["rule"]: code for code, entry in registry.items()
+            if isinstance(entry, dict) and "rule" in entry}
+
+
+def stage_cases(root, stage, registry=None):
     """Yield labeled cases after checking the data of each file."""
     if stage in ("check", "evaluate", "run"):
         load_source_rules(root)
-    codes = set(load(root / "spec" / "diagnostics.yaml")[0])
+    if registry is None:
+        registry = diagnostics(root)
     directory = root / "conformance" / stage
     paths = sorted(directory.glob("*.yaml"))
     if not paths:
         raise ValueError(f"{directory}: no {stage} cases")
     for path in paths:
         docs = load(path)
-        errors = check_documents(docs, stage, codes)
+        errors = check_documents(docs, stage, registry)
         if errors:
             raise ValueError(f"{path.name}: {errors[0]}")
         for case in docs[0]["cases"]:
             yield f"{path.name}: {case['name']}", case
 
 
-def check_documents(docs, stage, codes):
+def check_documents(docs, stage, registry):
+    registered = lint_rules(registry) if stage == "lint" else {}
     if len(docs) != 1 or not isinstance(docs[0], dict) or set(docs[0]) != {"cases"}:
         return ["one mapping with the only key cases is expected"]
     cases = docs[0]["cases"]
@@ -1036,7 +1045,7 @@ def check_documents(docs, stage, codes):
         if case.get("name") in names:
             errors.append(f"{label}: the name is used twice")
         names.add(case.get("name"))
-        errors.extend(f"{label}: {error}" for error in check_case(stage, case, codes))
+        errors.extend(f"{label}: {error}" for error in check_case(stage, case, registry, registered))
     return errors
 
 
@@ -1183,10 +1192,7 @@ def module_errors(root):
 
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-    registry = load(root / "spec" / "diagnostics.yaml")[0]
-    codes = set(registry)
-    REGISTERED.update(entry["rule"] for entry in registry.values()
-                      if isinstance(entry, dict) and "rule" in entry)
+    registry = diagnostics(root)
     load_source_rules(root)
     ARGUMENTS.update(load_arguments(root))
     count = 0
@@ -1200,7 +1206,7 @@ def main():
         for path in sorted(directory.glob("*.yaml")):
             count += 1
             relative = path.relative_to(root)
-            problems = check_documents(load(path), directory.name, codes)
+            problems = check_documents(load(path), directory.name, registry)
             errors.extend(f"{relative}: {error}" for error in problems)
     errors.extend(reserved_option_errors(root))
     errors.extend(declared_name_errors(root))
