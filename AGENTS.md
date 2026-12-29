@@ -64,6 +64,7 @@ python3 tools/check_syntax.py --self-test
 python3 tools/check_projects.py --self-test
 python3 tools/check_reports.py --self-test
 python3 tools/check_arguments.py --self-test
+python3 tools/check_evaluation.py --self-test
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
 ```
@@ -194,6 +195,15 @@ python3 tools/port.py --godexer ../godexer --check
   checks argument values, descriptions and diagnostics. It reports a
   required session that prevents a build separately. CI runs only
   `--self-test`.
+- `check_evaluation.py --runcil PATH` runs the `evaluate` cases for the
+  current host. Use a trusted full CLI and trusted cases on a disposable
+  machine without a network. The script runs scenarios. A temporary
+  caller imports the original file to read its typed output from the
+  event stream. It passes bytes, datetimes and durations to arguments
+  of type `any` as values and checks their types at the call. The
+  checker runs cases without output and ordinary error cases directly.
+  It checks the exit status, error code and source position. Other
+  targets get a separate count. CI runs only `--self-test`.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position. In every stage
   but `syntax`, a token or an insertion starts at the position of an expected
