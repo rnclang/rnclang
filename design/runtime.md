@@ -17,7 +17,7 @@ Facts that were measured are marked **Measured**.
 | 5 | Network operations use a client inside the program: `rustls` on `ring`, with the root certificates of Mozilla compiled in. The connection starts from the machine of the session; through `ssh` it is a forwarded connection. No machine needs `curl`. This is the owner's decision |
 | 6 | Operations, functions and session types are reached by symbol, never through a table of names. A program holds only what its scenario uses |
 | 7 | The composed operations are not in the runtime. They are Runcil modules in `std/` of the specification repository |
-| 8 | A program with one `message` stays below 2.2 MB, one with network steps below 2.9 MB, and one with SSH below 4.2 MB. CI enforces the limits. Every program has the client for HTTPS, because every program has `--otlp` (section 10) |
+| 8 | A program with one `message` stays below 2.2 MB, one with network steps below 2.9 MB, and the installer with SSH and sudo at or below 4.5 MB. CI must check both link modes (see [the SSH check](https://github.com/rnclang/runcil/issues/818)). Every program has the client for HTTPS, because every program has `--otlp` (section 10) |
 | 9 | Every run writes a record of what it did to a default place, line by line while it goes on. Nothing continues from a record: a run that failed is run again |
 | 10 | Nothing waits forever for a machine. Every operation has a deadline by default, except `sleep`, which ends by itself, and the two prompts, which wait for a person. A connection is opened with three tries of 30 seconds each, and a machine whose connection was lost is waited for up to `reconnectTimeout`, and a process on another machine is ended when its deadline passes |
 | 11 | Every sequence of steps is one kind of table, and one function of the engine runs it: the steps of a scenario, a group, a hook, a case, a handler and a module. A frame is written by one thread (section 13) |
@@ -557,14 +557,14 @@ Consequences:
 - Regular expressions use `regex-lite`, or an engine of our own for the fixed subset that `values.md` defines. `regex` alone would cost more than a megabyte.
 - The base of a Rust program is about 0.4 MB. Most of it is the standard library: formatting, panics, backtraces. A build of the standard library for size, which needs a nightly compiler in our CI and nothing from a user, can lower it. That is an issue after the MVP.
 
-The budget. The first column is what CI enforces. The second is the aim.
+The first size column sets the limit that CI must use. The second gives the long-term aim.
 
 | Program | Limit in CI | Aim |
 |---|---|---|
 | One `message` | 2.2 MB. Measured at milestone 1: 783 KB on `linux/amd64` | 450 KB |
 | A local installer: processes, files, templates, regular expressions, JSON, `package`, `service`, `user` | 2.7 MB | 1.0 MB |
 | The local installer with `http.get` and `net.download` | 2.9 MB | 2.2 MB |
-| The local installer with `ssh` and `sudo` | 4.2 MB | 2.8 MB |
+| The local installer with `ssh` and `sudo` | 4.5 MB | 2.8 MB |
 | With `ssh`, `sudo` and network steps. `ring` is counted once | 4.6 MB | 3.8 MB |
 
 The aims are estimates. The limits are generous on purpose and are lowered as numbers arrive.
@@ -582,6 +582,8 @@ The program with one `message` reached 1,000,824 bytes on `linux/amd64` with the
 | The export to OpenTelemetry (rnclang/runtime#333) | about 1,122,000 | The client for HTTPS with its cryptography and root certificates, the two encodings and the queue |
 
 The last row is a decision and not an accident: `--otlp` is an option of every program, so that a run can be sent without a new build. It costs about as much as a network step: the program has 2,099,736 bytes with it, and the limit is 2.2 MB. The aims in the table are from the time before it. A build option that leaves the export out can follow with rnclang/runtime#150.
+
+The 0.1 installer with SSH and sudo includes the exporter even without a network step. On `linux/amd64`, [the December 29 run](https://github.com/rnclang/runcil/actions/runs/52526022109) measured 4,383,896 bytes with merged input and 4,384,248 bytes with separate objects. The limit for this program rose from 4.2 MB to 4.5 MB (4,500,000 bytes). Its aim remains 2.8 MB. [rnclang/runcil#818](https://github.com/rnclang/runcil/issues/818) tracks when the check adopts the new limit.
 
 The numbers come from different commits, so they do not add up exactly. The program still holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it.
 
