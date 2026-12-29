@@ -1,10 +1,30 @@
-# Runcil
+<p align="center">
+  <a name="runcil"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/runcil-reverse.png">
+    <img alt="Runcil" width="216" src=".github/assets/runcil.png">
+  </picture>
+</p>
 
-**A language for scenarios that set up and run machines.** You describe the
-state that you want and the steps that lead to it. `runcil` checks the
-scenario before it touches anything, shows what would change, and runs it on
-your machine or over SSH. It can also build the scenario into one program that
-you copy to a server and start there.
+<h1 align="center">The Runcil language</h1>
+<p align="center">A statically typed language for infrastructure automation.</p>
+
+<p align="center">
+  <img alt="Runi rests a paw beside three glowing lights on a server." width="320" src=".github/assets/runi-illustration-enamel.png">
+</p>
+
+<p align="center">
+  <a href="#try-it"><strong>Try&nbsp;it</strong></a>&nbsp;·
+  <a href="#the-language-in-short"><strong>Tour</strong></a>&nbsp;·
+  <a href="#where-to-read-on"><strong>Spec</strong></a>&nbsp;·
+  <a href="conformance/README.md"><strong>Conformance</strong></a>
+</p>
+
+The server under Runi’s paw hosts a website. Change the site’s configuration
+and nginx reloads. Run the same scenario a second time and nothing changes.
+
+In Runcil, you describe the state you want and the steps to get there.
+Here, `notify: reload` calls the handler only when the file changes.
 
 ```rcl
 ## Serves a site with nginx.
@@ -46,7 +66,11 @@ service "nginx", state: "running", enabled: true
 
 ## What a run looks like
 
-This scenario, `pages.rcl`, keeps two pages in a directory:
+[The `runcil` command](https://github.com/rnclang/runcil) checks a scenario,
+shows what would change, and runs it locally or over SSH. It can also build a
+standalone program.
+
+Try it with `pages.rcl`, a scenario that keeps two pages in a directory.
 
 ```rcl
 ## Keeps a small site in a directory.
@@ -312,7 +336,7 @@ still change before the release.
 
 ## Where to read on
 
-| | |
+| Reference | What it covers |
 |---|---|
 | [spec/language.md](spec/language.md) | The language |
 | [spec/operations.md](spec/operations.md) | The operations: files, packages, services, processes, users |
@@ -331,7 +355,7 @@ diagnostic codes, the contracts of the operations, and the conformance cases
 are text and data. The design decisions and the plan of work are in
 [design/](design/README.md).
 
-Runcil has three repositories:
+Three repositories make up the core of Runcil.
 
 - [rnclang/rnclang](https://github.com/rnclang/rnclang): the specification of the language.
 - [rnclang/runcil](https://github.com/rnclang/runcil): the `runcil` command, which checks, formats,
