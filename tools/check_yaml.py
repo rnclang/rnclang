@@ -4,9 +4,11 @@
 A mapping with the same key twice is an error too: the parser would keep the
 last value silently, and a conformance case or a contract would lose data.
 
-Usage: check_yaml.py [root]
+Usage: check_yaml.py --self-test
+       check_yaml.py [root]
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -14,8 +16,19 @@ from pathlib import Path
 import yaml
 
 
+BOOLEAN = re.compile(r"(?:true|True|TRUE|false|False|FALSE)\Z")
+
+
 class StrictLoader(yaml.SafeLoader):
-    """A safe loader that rejects duplicate keys."""
+    """A safe loader that reads YAML 1.2 Booleans and rejects duplicate keys."""
+
+    # Replace only the implicit Boolean rule. The default table belongs to
+    # SafeLoader, which other readers in the same process may still use.
+    yaml_implicit_resolvers = {
+        first: [(tag, BOOLEAN if tag == "tag:yaml.org,2002:bool" else pattern)
+                for tag, pattern in rules]
+        for first, rules in yaml.SafeLoader.yaml_implicit_resolvers.items()
+    }
 
 
 def construct_mapping(loader, node, deep=False):
@@ -48,7 +61,27 @@ def load(path):
         return list(yaml.load_all(stream, Loader=StrictLoader))
 
 
+def self_test():
+    words = "yes Yes YES no No NO on On ON off Off OFF".split()
+    text = "[" + ", ".join(words) + ', "true", "false", true, True, TRUE, false, False, FALSE]'
+    values = yaml.load(text, Loader=StrictLoader)
+    if values != words + ["true", "false"] + [True] * 3 + [False] * 3:
+        raise ValueError(f"unexpected Boolean or string in {values!r}")
+    keys = yaml.load("{yes: on, true: off}", Loader=StrictLoader)
+    if keys != {"yes": "on", True: "off"}:
+        raise ValueError("the words changed in a mapping")
+    for duplicate in ('{yes: a, "yes": b}', "{True: a, true: b}"):
+        try:
+            yaml.load(duplicate, Loader=StrictLoader)
+        except yaml.constructor.ConstructorError:
+            continue
+        raise ValueError(f"accepted a duplicate key in {duplicate}")
+
+
 def main():
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+        return 0
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     errors = 0
     files = yaml_files(root)
