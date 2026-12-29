@@ -200,8 +200,10 @@ python3 tools/port.py --godexer ../godexer --check
   machine without a network. The script runs scenarios. A temporary
   caller imports the original file to read its typed output from the
   event stream. It passes bytes, datetimes and durations to arguments
-  of type `any` as values and checks their types at the call. The
-  checker runs cases without output and ordinary error cases directly.
+  of type `any` and to lists and maps of those values. Only the original
+  module applies defaults. The checker compares the types at the call,
+  accepts both integer encodings and checks the output. It runs cases
+  without output and ordinary error cases directly.
   It checks the exit status, error code and source position. Other
   targets get a separate count. CI runs only `--self-test`.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,

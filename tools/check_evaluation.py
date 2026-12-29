@@ -42,16 +42,19 @@ def quote(text):
         char, json.dumps(char)[1:-1]) for char in text) + '"'
 
 
-def dynamic(value):
+def dynamic(value, kind):
     """Write an argument of type any without turning a duration into text."""
+    kind = kind.rstrip("?")
     if isinstance(value, list):
-        return "[" + ", ".join(map(dynamic, value)) + "]"
+        inner = kind[5:-1] if kind.startswith("list[") else "any"
+        return "[" + ", ".join(dynamic(v, inner) for v in value) + "]"
     if isinstance(value, str):
         return quote(value)
     if isinstance(value, dict):
         if set(value) == {"$map"}:
-            fields = (f"{quote(k)}: {dynamic(v)}" for k, v in value["$map"].items())
-            return "map[any] {" + ", ".join(fields) + "}"
+            inner = kind[4:-1] if kind.startswith("map[") else "any"
+            fields = (f"{quote(k)}: {dynamic(v, inner)}" for k, v in value["$map"].items())
+            return f"map[{inner}] {{" + ", ".join(fields) + "}"
         for key, parse in PARSERS.items():
             if set(value) == {key}:
                 return f"{parse}({quote(value[key])})"
@@ -75,32 +78,63 @@ def prepare(case):
     if {"driver.rcl", "arguments.json"} & files.keys():
         raise ValueError("the case already has a driver or argument file")
     args = case.get("args", {})
-    files["arguments.json"] = json.dumps(json_value(args), allow_nan=False)
-    typed = {name: args[name] for _, name, rest in parameters(files["main.rcl"])
-             if re.match(r":\s*any\b", rest) and needs_type(args.get(name))}
+    supplied = json_value(args)
+    typed = {}
+    kinds = {}
+    for _, name, rest in parameters(files["main.rcl"]):
+        kind = re.match(r":\s*([^#=]+)", rest)
+        if kind and re.search(r"\bany\b", kind[1]) and needs_type(args.get(name)):
+            typed[name] = args[name]
+            kinds[name] = "".join(kind[1].split())
     # An error in a default can precede the module call. A file with no
     # steps and no output cannot be invoked as a module at all.
     if case.get("output") == MISSING and typed:
         raise ValueError("the file has no scenario for the typed arguments")
     if ("error" in case and not typed) or case.get("output") == MISSING:
+        files["arguments.json"] = json.dumps(supplied, allow_nan=False)
         return files, "main.rcl", {}
     lines = ['import "./main.rcl" as evaluated', ""]
     if args:
-        lines.extend(["params:", "    embed evaluated.Params", "",
-                      "evaluated:", "    forward args"])
+        # Args has no defaults. The original module applies its own defaults
+        # only after it has received each explicitly typed value.
+        supplied = {"supplied": supplied}
+        lines.extend(["param supplied: evaluated.Args", "", "evaluated:", "    forward supplied"])
         for name, value in typed.items():
-            lines.append(f"    {name}: {dynamic(value)}")
+            lines.append(f"    {name}: {dynamic(value, kinds[name])}")
     else:
         lines.append("evaluated")
+    files["arguments.json"] = json.dumps(supplied, allow_nan=False)
     files["driver.rcl"] = "\n".join(lines) + "\n"
     return files, "driver.rcl", typed
+
+
+def normalized(value):
+    """Compare equivalent number encodings even inside maps and records."""
+    if isinstance(value, list):
+        return list(map(normalized, value))
+    if not isinstance(value, dict):
+        return value
+    if set(value) == {"$int"}:
+        if not isinstance(value["$int"], str) or not re.fullmatch(r"-?[0-9]+", value["$int"]):
+            raise ValueError("invalid integer")
+        return int(value["$int"])
+    if set(value) == {"$float"}:
+        # Keep a marker so an integer with the same magnitude stays distinct.
+        return {"$float": json_value(value)}
+    if set(value) == {"$map"}:
+        # Even a key named $int is data in this object.
+        entries = value["$map"]
+        if not isinstance(entries, dict):
+            raise ValueError("invalid map")
+        return {"$map": {k: normalized(v) for k, v in entries.items()}}
+    return {k: normalized(v) for k, v in value.items()}
 
 
 def equal(left, right):
     # The event stream preserves the markers of values.md, section 16.
     # Python equality alone would accept true in place of 1.
-    return (json.dumps(left, sort_keys=True, allow_nan=False)
-            == json.dumps(right, sort_keys=True, allow_nan=False))
+    return (json.dumps(normalized(left), sort_keys=True, allow_nan=False)
+            == json.dumps(normalized(right), sort_keys=True, allow_nan=False))
 
 
 def compare(case, typed, result):
@@ -185,6 +219,27 @@ def self_test():
         raise AssertionError("incorrect escapes")
     if equal(True, 1) or equal(1, {"$float": "1.0"}):
         raise AssertionError("a type changed")
+
+    if not equal({"$float": "1e19"}, {"$float": "10000000000000000000.0"}):
+        raise AssertionError("different spellings of a float")
+    if (not equal({"$map": {"n": [{"$int": "1"}]}}, {"$map": {"n": [1]}})
+            or equal({"$map": {"$int": "1"}}, {"$map": {"$int": 1}})):
+        raise AssertionError("incorrect integer encoding in a map")
+    for kind, data in [("any", duration), ("list[any]", [duration]),
+                       ("map[any]", value), ("list[map[any]]", [value])]:
+        source = f"param v: {kind}\noutput: v\n"
+        if kind == "any":
+            source = ('param v: any\nparam text: string = "bad"\n'
+                      'param n: int = parse[int](text) if v is string else 1\noutput: n\n')
+        supplied = {"v": data}
+        project_files, path, bound = prepare({"source": source, "args": supplied})
+        driver = project_files[path]
+        arguments = json.loads(project_files["arguments.json"])
+        if (bound != supplied or 'parse[duration]("1s")' not in driver
+                or "param supplied: evaluated.Args" not in driver
+                or "forward supplied" not in driver or "embed" in driver
+                or arguments != {"supplied": json_value(supplied)}):
+            raise AssertionError(f"lost an argument or copied a default for {kind}")
 
     def run(status, *events):
         stderr = "".join(json.dumps({"version": 1, **e}) + "\n" for e in events)
