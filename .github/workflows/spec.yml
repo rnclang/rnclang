@@ -113,6 +113,7 @@ jobs:
           python3 tools/check_syntax.py --self-test
           python3 tools/check_projects.py --self-test
           python3 tools/check_reports.py --self-test
+          python3 tools/check_arguments.py --self-test
 
       - name: Contracts and profiles validate
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
