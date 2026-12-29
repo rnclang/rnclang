@@ -102,13 +102,22 @@ def history(case, run):
         return f"expected status {case['status']}, got {result.returncode}"
     if result.returncode:
         return None
-    # A case can test a broken record or a record with an invalid file name.
-    # Catch its ID in the listing even if its JSON cannot be read.
+    # A case can give a record the wrong file name, or a broken record
+    # the right one. Check the ID in the first line and the file name.
     ids = set()
-    for name in case["files"]:
-        if name.endswith(".jsonl"):
-            match = RECORD_FILE.search(name)
-            ids.add(match[1] if match else Path(name).stem)
+    for name, contents in case["files"].items():
+        match = RECORD_FILE.search(name)
+        if match:
+            ids.add(match[1])
+        try:
+            start = json.loads(contents.partition("\n")[0])
+        except ValueError:
+            start = None
+        if (isinstance(start, dict) and start.get("record") == "start"
+                and isinstance(start.get("id"), str) and start["id"]):
+            ids.add(start["id"])
+        elif not match and name.endswith(".jsonl"):
+            ids.add(Path(name).stem)
     text = result.stdout.decode()
     found = [(m.start(), name) for name in ids
              if (m := re.search(r"(?<![a-z0-9-])" + re.escape(name) + r"(?![a-z0-9-])", text))]
@@ -159,8 +168,9 @@ def self_test():
 
     records = {f"records/20261221T080000Z-{name}.jsonl": "" for name in ("one", "two", "other")}
     case = {"files": records, "status": 0, "argv": [], "runs": ["one", "two"], "shows": ["ok"]}
+    records["records/invalid-run-tue.jsonl"] = '{"record":"start","id":"run-tue"}\n{}\n'
     assert history(case, lambda _: reply(b"ok one two")) is None
-    for bad in (b"ok two one", b"one two", b"ok one two other", b"ok one-two"):
+    for bad in (b"ok two one", b"one two", b"ok one two other", b"ok one-two", b"ok one two run-tue"):
         assert history(case, lambda _: reply(bad))
     assert history(case, lambda _: reply(b"ok one two", 2))
     assert history({**case, "argv": ["--history=../outside"]}, lambda _: reply(b"ok one two"))
