@@ -995,6 +995,22 @@ def check_case(stage, case, codes):
     return errors
 
 
+def stage_cases(root, stage):
+    """Yield labeled cases after checking the data of each file."""
+    codes = set(load(root / "spec" / "diagnostics.yaml")[0])
+    directory = root / "conformance" / stage
+    paths = sorted(directory.glob("*.yaml"))
+    if not paths:
+        raise ValueError(f"{directory}: no {stage} cases")
+    for path in paths:
+        docs = load(path)
+        errors = check_documents(docs, stage, codes)
+        if errors:
+            raise ValueError(f"{path.name}: {errors[0]}")
+        for case in docs[0]["cases"]:
+            yield f"{path.name}: {case['name']}", case
+
+
 def check_documents(docs, stage, codes):
     if len(docs) != 1 or not isinstance(docs[0], dict) or set(docs[0]) != {"cases"}:
         return ["one mapping with the only key cases is expected"]
