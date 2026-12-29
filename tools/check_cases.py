@@ -898,7 +898,7 @@ def std_errors(case):
 
 # The result fields of the operations and the record types of the contracts,
 # for the output lists of run and evaluate cases, and the types of the
-# arguments of the operations, and the grammar; main() loads them.
+# arguments of the operations, and the grammar.
 CONTRACTS = ({}, {})
 ARGUMENTS = {}
 GRAMMAR = None
@@ -995,8 +995,17 @@ def check_case(stage, case, codes):
     return errors
 
 
+def load_source_rules(root):
+    """Load the contracts and grammar used to validate case sources."""
+    global CONTRACTS, GRAMMAR
+    CONTRACTS = load_contracts(root)
+    GRAMMAR = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
+
+
 def stage_cases(root, stage):
     """Yield labeled cases after checking the data of each file."""
+    if stage in ("check", "evaluate", "run"):
+        load_source_rules(root)
     codes = set(load(root / "spec" / "diagnostics.yaml")[0])
     directory = root / "conformance" / stage
     paths = sorted(directory.glob("*.yaml"))
@@ -1178,9 +1187,7 @@ def main():
     codes = set(registry)
     REGISTERED.update(entry["rule"] for entry in registry.values()
                       if isinstance(entry, dict) and "rule" in entry)
-    global CONTRACTS, GRAMMAR
-    CONTRACTS = load_contracts(root)
-    GRAMMAR = Grammar((root / "spec" / "grammar.ebnf").read_text(encoding="utf-8"))
+    load_source_rules(root)
     ARGUMENTS.update(load_arguments(root))
     count = 0
     errors = []
