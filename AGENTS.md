@@ -155,10 +155,13 @@ python3 tools/port.py --godexer ../godexer --check
   canonical text and a second format. It runs no scenario. CI runs
   `--self-test` without a CLI. The release pin belongs to
   [#36](https://github.com/rnclang/rnclang/issues/36).
-- `check_reports.py --runcil PATH` checks the `doc` and `history` cases.
+- `check_reports.py --runcil PATH` checks the `doc`, `history` and `convert` cases.
   It reads synthetic records and runs each documentation case in two
   temporary projects. It checks the output bytes, the document fields
-  and that the project files stayed intact. CI runs `--self-test`.
+  and that the project files stayed intact. It compares converter reports
+  and import diagnostics and checks the generated files with
+  `check --os=linux` and `fmt --check`. It runs no scenario. CI runs
+  `--self-test`.
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position. In every stage
   but `syntax`, a token or an insertion starts at the position of an expected
