@@ -593,7 +593,97 @@ outside the test helper. The helper already has the line on standard
 input when it starts the reader. The exchange on the child terminal
 does not exercise a second network delivery.
 
-## 16. Next experiment and decision criteria
+## 16. Can the child read a line after the connection closes?
+
+Yes, if its terminal stays open. Seeing a complete echo still tells the
+helper nothing about whether the child has read the line. In two trials
+the helper saw the same echo and the same disconnect. One reader left
+the line in the queue. The other read it after the disconnect.
+
+Run `python3 -I design/answers/late.py` with Paramiko installed. The
+[experiment](answers/late.py) uses a new pair of connected local sockets
+and an SSH session for each trial. The client checks the test host key.
+The server accepts one fixed command and never starts a shell. There is
+no network listener. Both endpoints and the test controller run in one
+process. A separate child owns a controlling terminal.
+
+Setup includes the second question, a zero byte, Ctrl-C, DEL, CR and LF.
+The helper checks the bytes before it starts the child. The child turns
+echo off, asks a first question, reads a public line and turns echo back
+on. Only after the helper observes the second prompt and signals readiness
+does the client send the synthetic answer over SSH. The helper waits for
+the complete line before writing any of it to the terminal.
+
+The test holds the child at a pipe just before its second read. It can
+release the child before or after the helper sees end of input on the
+SSH channel. It can also end the trial without releasing the read. The
+child reports whether a line was waiting in that case. A separate pipe
+carries the report to the observer. Neither pipe belongs to SSH.
+
+| Stop or control | Complete echo at the helper | Child report | Exit status at the client |
+|---|---|---|---|
+| Disconnect after two bytes | No | Empty | None |
+| End the channel input after two bytes | No | Empty | None |
+| Leave the channel open after two bytes until the deadline | No | Empty | None |
+| Disconnect after echo and leave the line unread | Yes | Queued | None |
+| Disconnect after echo and release the read after the disconnect | Yes | Read | None |
+| Disconnect after the read | Yes | Read | None |
+| Finish normally | Yes | Read | 0 |
+
+On macOS 27.3 arm64 with Python 3.15.2 and Paramiko 5.1.0, three runs
+each passed all seven rows with public and private output. All 42 children
+exited and the parent waited for each. The deadline for a missing suffix
+was 250 ms. The public completion control forwarded the echo in two parts
+on each output stream. The private control forwarded no echo. The client
+verified both streams and the absence of an exit status on every cut.
+
+The three rows with a complete echo and no status look the same to the
+client. Repeating the answer on a new connection could give a program
+a second copy even if it had read nothing at the time of the cut.
+This fixture keeps the terminal open on purpose. It cannot say whether
+a particular SSH server would keep the child alive. It tests a sender
+that stops partway through a frame, not a congested network. It does
+not exercise Runcil retries, elevation, telemetry or temporary storage.
+
+## 17. Does closing the terminal end the other processes?
+
+On the tested Mac, two workers still answered after the session leader
+received a hangup. Sending a hangup to the foreground group instead
+ended the foreground worker. The worker in a separate group still
+answered. Neither action alone confirmed that all work had stopped.
+
+Run `python3 -I design/answers/hangup.py` with Python 3.11 or later.
+The [local experiment](answers/hangup.py) starts a new session with a
+controlling terminal. Its leader starts two workers in that session.
+One shares the foreground process group with the leader. The other
+has its own group. Each checks its group, restores the default action
+for `SIGHUP`, unblocks the signal and announces readiness.
+
+The leader catches the hangup so it can observe and wait for both
+workers. In the two hangup trials it releases a gate only after its
+signal handler has run. A worker that answers over a separate pipe
+after release was still alive at that point. The control with the
+terminal open checks that both can answer. The explicit group signal
+checks that the foreground worker can die from a hangup.
+
+| Action | Foreground worker | Other worker |
+|---|---|---|
+| Keep the terminal open | Answered | Answered |
+| Send `SIGHUP` to the foreground group | Died on hangup | Answered |
+| Close the terminal from the controller | Answered | Answered |
+
+All ten repetitions on macOS 27.3 arm64 with Python 3.15.2 gave these
+results. The leader waited for both workers and the controller waited
+for the leader in all 30 trials. Each trial allowed four seconds for
+the leader to finish after readiness. The workers exit after answering.
+The test leaves no work running.
+
+Section 14 used a different operating system and a leader with the
+default hangup behavior. This test keeps the leader alive on purpose.
+It cannot establish what happens when the leader exits, when a worker
+reads the terminal or when an SSH server also signals a process.
+
+## 18. Next experiment and decision criteria
 
 **Recommendation.** Keep the current process contract while testing a
 separate terminal for the child. Do not send private replies based on
@@ -610,12 +700,12 @@ no syntax or behavior.
    server acceptance of terminal settings from actual child behavior.
 3. Use the cut points of section 9 and the retry cases of section 11
    together. Check for a single child and at most one answer, including
-   on reconnection. Extend section 14 to a transfer that stalls before
-   the helper has the whole frame. Test cancellation with descendants
-   outside the foreground group and report which processes may remain.
-4. Extend section 15 to a reply delivered only after the remote
-   prompt. Repeat the public and private controls and observe file
-   creation and removal between the four snapshots.
+   on reconnection. Repeat the partial transfer of section 16 on a
+   separate target. Repeat section 17 through SSH with a leader that
+   exits on hangup. Report which descendants may remain.
+4. Combine the delayed delivery in section 16 with the Runcil visibility
+   checks in section 15. Repeat the public and private controls and
+   observe file creation and removal between the four snapshots.
 
 The first two trials separate two decisions. One is whether prompt text
 alone is acceptable for a particular program. The other is whether a
