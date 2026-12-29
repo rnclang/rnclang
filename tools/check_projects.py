@@ -6,6 +6,8 @@ Usage: check_projects.py --self-test
 """
 
 import argparse
+import contextlib
+import io
 import re
 import subprocess
 import sys
@@ -74,9 +76,9 @@ def compare(case, result, listed):
     return f"expected {want!r}, got status {result.returncode} and {result.stderr[:100]!r}"
 
 
-def check(root, command, pending):
+def check(cases, pending, run):
     checked = fixtures = known = failed = 0
-    for label, case in stage_cases(root, "check"):
+    for label, case in cases:
         if FIXTURES.intersection(case):
             fixtures += 1
             continue
@@ -87,7 +89,7 @@ def check(root, command, pending):
         listed = label in pending
         pending.discard(label)
         try:
-            result = invoke(command, project(case), args)
+            result = run(project(case), args)
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             raise ValueError(f"{label}: {error}") from error
         issue = compare(case, result, listed)
@@ -139,6 +141,31 @@ def self_test():
     for run in (result(0), result(3), result(3, error), result(1, PACKAGE_ERROR),
                 result(3, PACKAGE_ERROR, b"output")):
         assert compare(good, run, True)
+
+    label = "packages.yaml: import from a directory"
+    cases = [(label, {**good, "source": "a"}), ("skip", {"tool": "1"})]
+
+    def known(project, args):
+        assert project == {"files": {"main.rcl": "a"}}
+        assert args == ["check", "--target", "linux/amd64", "--project-root", ".", "main.rcl"]
+        return result(3, PACKAGE_ERROR)
+
+    def timeout(project, args):
+        raise subprocess.TimeoutExpired(args, 30)
+
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        pending = {label}
+        assert check(cases, pending, known) == 0 and not pending
+        assert check(cases, {label, "removed"}, known) == 1
+        assert check(cases, set(), known) == 1
+        try:
+            check(cases, set(), timeout)
+        except ValueError as error:
+            assert label in str(error) and isinstance(error.__cause__, subprocess.TimeoutExpired)
+        else:
+            raise AssertionError("a timeout went unnoticed")
+    assert "removed: the listed case did not run" in output.getvalue()
     print("The project checker passed its self-test")
 
 
@@ -155,7 +182,9 @@ def main():
             self_test()
             return 0
         lines = args.expected_failures.read_text(encoding="utf-8").splitlines() if args.expected_failures else []
-        return check(args.root, args.runcil.resolve(), expected_failures(lines))
+        command = args.runcil.resolve()
+        return check(stage_cases(args.root, "check"), expected_failures(lines),
+                     lambda case, args: invoke(command, case, args))
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(error, file=sys.stderr)
         return 1
