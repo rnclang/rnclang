@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check doc and history against the cases of the specification.
+"""Check doc, history and convert against the cases of the specification.
 
 Usage: check_reports.py --self-test
        check_reports.py --runcil PATH [root]
@@ -30,13 +30,19 @@ def invoke(command, case, args):
         paths = set(root.rglob("*"))
         env = {"HOME": work, "RUNCIL_OFFLINE": "1",
                "RUNCIL_HISTORY": "records" if args[0] == "history" else "off"}
-        result = subprocess.run([command, *args], env=env, cwd=root, stdin=subprocess.DEVNULL,
-                                capture_output=True, timeout=30)
+
+        def execute(options):
+            return subprocess.run([command, *options], env=env, cwd=root, stdin=subprocess.DEVNULL,
+                                  capture_output=True, timeout=30)
+
+        result = execute(args)
         if args[0] == "doc":
             if (root.is_symlink() or not root.is_dir() or paths != set(root.rglob("*"))
                     or any(p.is_symlink() for p in paths)
                     or any(not p.is_file() or p.read_bytes() != data for p, data in files.items())):
                 raise ValueError("doc changed the project")
+        if args[0] == "convert" and result.returncode == case["status"]:
+            check_output(root / "out", result.returncode, execute)
         return result
 
 
@@ -127,9 +133,62 @@ def history(case, run):
         return "a required text is missing"
 
 
+def check_output(out, status, run):
+    """Check all generated modules together while the project still exists."""
+    if out.is_symlink() or (out.exists() and not out.is_dir()):
+        raise ValueError("expected an output directory")
+    if status != 2 and not out.is_dir():
+        raise ValueError("convert did not create its output directory")
+    files = []
+    for path in out.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("convert wrote a symbolic link")
+        if path.is_dir():
+            continue
+        if status == 2:
+            raise ValueError("the command error left an output file")
+        if not path.is_file():
+            raise ValueError("expected a regular output file")
+        files.append(path.relative_to(out.parent))
+    if status == 0 and not files:
+        raise ValueError("a successful conversion produced no files")
+    # An inventory can be the only result.
+    modules = sorted(path for path in files if path.suffix == ".rcl")
+    if modules:
+        for args in (["check", "--os=linux"], ["fmt", "--check"]):
+            if run(args + modules).returncode:
+                raise ValueError(f"generated files failed {' '.join(args)}")
+
+
+def convert(case, run):
+    # A path starting with a dash still names a file.
+    def path(name):
+        return "./" + name if name.startswith("-") else name
+
+    if "check" in case:
+        result = run(["check", "--os=linux", path(case["check"])])
+    else:
+        result = run(["convert", *map(path, case["paths"]), "-o", "out"])
+    if result.returncode != case["status"]:
+        return f"expected status {case['status']}, got {result.returncode}"
+    if result.returncode == 2:
+        return None
+
+    # Compare places with their multiplicity. A note or a reason can change.
+    stderr = result.stderr.decode()
+    if "check" in case:
+        errors = re.findall(r"^([^:\r\n]+:\d+:\d+): error (RCL\d+):", stderr, re.MULTILINE)
+        if sorted(f"{code} {place}" for place, code in errors) != sorted(case.get("errors", [])):
+            return "the diagnostic codes or their positions differ"
+    else:
+        reports = re.findall(r"^([^:\r\n]+:\d+): not converted: ", stderr, re.MULTILINE)
+        if sorted(reports) != sorted(case["reported"]):
+            return "the places in the conversion report differ"
+
+
 def check(root, command):
     failed = 0
-    for stage, compare in (("doc", document), ("history", history)):
+    for stage, compare in (("doc", document), ("history", history), ("convert", convert)):
         count = 0
         for label, case in stage_cases(root, stage):
             count += 1
@@ -175,6 +234,46 @@ def self_test():
     assert history(case, lambda _: reply(b"ok one two", 2))
     assert history({**case, "argv": ["--history=../outside"]}, lambda _: reply(b"ok one two"))
     assert history({**case, "argv": ["--history", "/outside"]}, lambda _: reply(b"ok one two"))
+
+    case = {"paths": ["site.yml"], "status": 1, "reported": ["site.yml:2", "site.yml:1"]}
+    report = b"site.yml:1: not converted: a\nsite.yml:1: note: not converted: b\nsite.yml:2: not converted: c\n"
+    assert convert(case, lambda _: reply(b"", 1, report)) is None
+    assert convert(case, lambda _: reply(b"", 0, report))
+    assert convert(case, lambda _: reply(b"", 1, report + report))
+    case = {"check": "main.rcl", "status": 3, "errors": ["RCL2101 main.rcl:1:8"]}
+    assert convert(case, lambda _: reply(b"", 3, line)) is None
+    assert convert(case, lambda _: reply(b"", 3, line + line))
+    assert convert(case, lambda _: reply(b"", 3, line.replace(b"1:8", b"2:8")))
+
+    with tempfile.TemporaryDirectory() as work:
+        out = Path(work) / "out"
+        (out / "role").mkdir(parents=True)
+        (out / "role/task.rcl").touch()
+        (out / "site.rcl").touch()
+        calls = []
+
+        def run(args):
+            calls.append(args)
+            return reply(b"")
+
+        check_output(out, 1, run)
+        files = [Path("out/role/task.rcl"), Path("out/site.rcl")]
+        assert calls == [["check", "--os=linux", *files], ["fmt", "--check", *files]]
+        try:
+            check_output(out, 2, run)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("an invalid command left files")
+        check_output(out / "missing", 2, run)
+        empty = out / "empty"
+        empty.mkdir()
+        try:
+            check_output(empty, 0, run)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a successful conversion wrote nothing")
 
 
 def main():
