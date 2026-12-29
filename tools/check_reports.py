@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Check doc, history and convert against the cases of the specification.
+"""Check CLI reports against the cases of the specification.
 
 Usage: check_reports.py --self-test
-       check_reports.py --runcil PATH [root]
+       check_reports.py --runcil PATH [--with-tests] [root]
 """
 
 import argparse
@@ -36,7 +36,7 @@ def invoke(command, case, args):
                                   capture_output=True, timeout=30)
 
         result = execute(args)
-        if args[0] in ("doc", "check"):
+        if args[0] in ("doc", "check", "test"):
             if (root.is_symlink() or not root.is_dir() or paths != set(root.rglob("*"))
                     or any(p.is_symlink() for p in paths)
                     or any(not p.is_file() or p.read_bytes() != data for p, data in files.items())):
@@ -51,6 +51,13 @@ def unique_object(pairs):
     if len(result) != len(pairs):
         raise ValueError("duplicate key")
     return result
+
+
+def first_error(error, stderr):
+    prefix = f"{error.get('file', 'main.rcl')}:{error['at']}: error {error['code']}:"
+    line = next((s for s in stderr.splitlines() if b": error RCL" in s), b"")
+    if not line.startswith(prefix.encode()):
+        return f"expected the first diagnostic at {prefix}"
 
 
 def document(case, run):
@@ -68,11 +75,9 @@ def document(case, run):
         if result.returncode and result.stdout:
             return "the failed command wrote a document"
         if "error" in case:
-            error = case["error"]
-            prefix = f"{error.get('file', 'main.rcl')}:{error['at']}: error {error['code']}:"
-            line = next((s for s in result.stderr.splitlines() if b": error RCL" in s), b"")
-            if not line.startswith(prefix.encode()):
-                return f"expected the first diagnostic at {prefix}"
+            issue = first_error(case["error"], result.stderr)
+            if issue:
+                return issue
     if case["status"]:
         return None
 
@@ -186,9 +191,55 @@ def convert(case, run):
             return "the places in the conversion report differ"
 
 
-def check(root, command):
+def test_name(quoted):
+    """Read the escapes in a test name printed by the runtime."""
+    simple = {"n": "\n", "r": "\r", "t": "\t", "0": "\0", '"': '"', "\\": "\\"}
+
+    def decode(match):
+        escape = match[1]
+        if escape.startswith("u{"):
+            return chr(int(escape[2:-1], 16))
+        if escape not in simple:
+            raise ValueError("unexpected escape in a test name")
+        return simple[escape]
+
+    return re.sub(r"\\(u\{[0-9a-f]{1,6}\}|.)", decode, quoted[1:-1])
+
+
+def template_tests(case, run):
+    paths = ["./" + p if p.startswith("-") else p for p in case["paths"]]
+    result = run(["test", "--project-root", ".", *paths])
+    if result.returncode != case["status"] or result.stdout:
+        return f"expected status {case['status']} and empty stdout, got status {result.returncode}"
+    lines = result.stderr.decode().split("\n")
+    if any(line.startswith("runcil: unknown command") for line in lines):
+        return "the CLI has no test command"
+    if result.returncode == 2 and not any(
+            line.startswith(f"runcil: {path}:") for path in paths for line in lines):
+        return "expected a diagnostic for a selected path"
+    if "error" in case:
+        issue = first_error(case["error"], result.stderr)
+        if issue:
+            return issue
+    want = [(t["file"], t["at"], t["name"]) for t in case["failed"]]
+    got = []
+    for line in lines:
+        if ": test " not in line or not line.endswith(" failed"):
+            continue
+        match = re.fullmatch(r'(.+):(\d+:\d+): test ("(?:[^"\\]|\\.)*") failed', line)
+        if not match:
+            return "invalid test failure"
+        got.append((match[1], match[2], test_name(match[3])))
+    if sorted(want) != sorted(got):
+        return f"expected failed tests {want!r}, got {got!r}"
+
+
+def check(root, command, with_tests=False):
+    stages = [("doc", document), ("history", history), ("convert", convert)]
+    if with_tests:
+        stages.append(("test", template_tests))
     failed = 0
-    for stage, compare in (("doc", document), ("history", history), ("convert", convert)):
+    for stage, compare in stages:
         count = 0
         for label, case in stage_cases(root, stage):
             count += 1
@@ -224,6 +275,25 @@ def self_test():
     assert document(failed, lambda _: reply(b"", 3, line)) is None
     assert document(failed, lambda _: reply(data, 3, line))
     assert document(failed, lambda _: reply(b"", 3, line.replace(b"1:8", b"1:9") + line))
+
+    case = {"status": 1, "paths": [], "failed": [
+        {"file": "a.rcl", "at": "3:1", "name": 'a "test"'},
+        {"file": "b.rcl", "at": "3:1", "name": "b\n\u0301"},
+    ]}
+    one = b'a.rcl:3:1: test "a \\"test\\"" failed\n'
+    two = b'b.rcl:3:1: test "b\\n\\u{301}" failed\n'
+    assert template_tests(case, lambda _: reply(b"", 1, two + one)) is None
+    for report in (one, one + one, one + two + one, one + two.replace(b"3:1", b"4:1"),
+                   one + two.replace(b"b.rcl", b"a.rcl"), two + one.replace(b"a ", b"an ")):
+        assert template_tests(case, lambda _: reply(b"", 1, report))
+    assert template_tests(case, lambda _: reply(b"x", 1, one + two))
+    assert template_tests(case, lambda _: reply(b"", 0, one + two))
+    missing = {"status": 2, "paths": ["empty.rcl"], "failed": []}
+    assert template_tests(missing, lambda _: reply(b"", 2, b"runcil: empty.rcl: missing")) is None
+    assert template_tests(missing, lambda _: reply(b"", 2, b"runcil: unknown command test"))
+    broken = {**missing, "status": 3, "error": {"code": "RCL2101", "at": "1:8"}}
+    assert template_tests(broken, lambda _: reply(b"", 3, line)) is None
+    assert template_tests(broken, lambda _: reply(b"", 3, line.replace(b"1:8", b"2:8") + line))
 
     records = {f"records/20261221T080000Z-{name}.jsonl": "" for name in ("one", "two", "other")}
     case = {"files": records, "status": 0, "argv": [], "runs": ["one", "two"], "shows": ["ok"]}
@@ -281,13 +351,17 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--self-test", action="store_true")
     group.add_argument("--runcil", type=Path)
+    parser.add_argument("--with-tests", action="store_true",
+                        help="also build and run template tests with a full offline CLI")
     parser.add_argument("root", type=Path, nargs="?", default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
+    if args.with_tests and not args.runcil:
+        parser.error("--with-tests requires --runcil")
     try:
         if args.self_test:
             self_test()
             return 0
-        return check(args.root, args.runcil.resolve())
+        return check(args.root, args.runcil.resolve(), args.with_tests)
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(error, file=sys.stderr)
         return 1
