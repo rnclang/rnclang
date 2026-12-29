@@ -13,24 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from check_cases import check_documents
-from check_yaml import load
-
-
-def syntax_cases(root):
-    """Use the same case and diagnostic checks as check_cases.py."""
-    codes = set(load(root / "spec" / "diagnostics.yaml")[0])
-    directory = root / "conformance" / "syntax"
-    paths = sorted(directory.glob("*.yaml"))
-    if not paths:
-        raise ValueError(f"{directory}: no syntax cases")
-    for path in paths:
-        docs = load(path)
-        errors = check_documents(docs, "syntax", codes)
-        if errors:
-            raise ValueError(f"{path.name}: {errors[0]}")
-        for case in docs[0]["cases"]:
-            yield f"{path.name}: {case['name']}", case
+from check_cases import stage_cases
 
 
 def compare(case, run):
@@ -62,7 +45,7 @@ def check(root, command):
             return subprocess.run([command, "fmt", "-"], cwd=work, input=source,
                                   capture_output=True, timeout=30)
 
-        for label, case in syntax_cases(root):
+        for label, case in stage_cases(root, "syntax"):
             total += 1
             try:
                 issue = compare(case, run)
