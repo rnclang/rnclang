@@ -40,6 +40,7 @@ push:
 ```sh
 python3 -m pip install --requirement tools/requirements.txt
 python3 tools/check_links.py
+python3 tools/check_yaml.py --self-test
 python3 tools/check_yaml.py
 python3 tools/check_words.py
 python3 tools/check_diagnostics.py
@@ -70,6 +71,8 @@ python3 tools/port.py --godexer ../godexer --check
 - `check_links.py`: every relative link of a Markdown file names a file that
   exists, and every anchor names a heading of its file.
 - `check_yaml.py`: every YAML file parses, and no mapping has a key twice.
+  The checker reads the Boolean spellings of YAML 1.2. The words `yes`,
+  `no`, `on` and `off` are strings even without quotes.
 - `check_words.py`: `spec/`, `std/` and `conformance/` name no
   implementation.
 - `check_diagnostics.py`: every code of `spec/diagnostics.yaml` has a name, a

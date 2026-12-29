@@ -41,7 +41,9 @@ jobs:
 
       - name: YAML files parse
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        run: python3 tools/check_yaml.py
+        run: |
+          python3 tools/check_yaml.py --self-test
+          python3 tools/check_yaml.py
 
       # The self-test shows that the check finds a word.
       - name: No implementation is named outside design/
