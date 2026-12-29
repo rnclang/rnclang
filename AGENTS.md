@@ -59,6 +59,7 @@ python3 tools/grammar_study.py --study design/new-construction
 python3 tools/grammar_study.py --study design/typed-records
 python3 tools/grammar_study.py --study design/tags
 python3 tools/check_cases.py
+python3 tools/check_syntax.py --self-test
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
 ```
@@ -148,6 +149,11 @@ python3 tools/port.py --godexer ../godexer --check
   measurements at the pinned revision; the script documents its options.
   `--self-test` checks the application of a change and the check of the
   study file.
+- `check_syntax.py --runcil PATH` sends every source in `conformance/syntax/`
+  to the built command with `fmt -`. It checks the first error or the
+  canonical text and a second format. It runs no scenario. CI runs
+  `--self-test` without a CLI. The release pin belongs to
+  [#36](https://github.com/rnclang/rnclang/issues/36).
 - `check_cases.py`: every case of `conformance/` has the keys of its stage,
   a unique name, and errors with a known code and a position. In every stage
   but `syntax`, a token or an insertion starts at the position of an expected

@@ -108,7 +108,9 @@ jobs:
 
       - name: Conformance cases are well-formed
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        run: python3 tools/check_cases.py
+        run: |
+          python3 tools/check_cases.py
+          python3 tools/check_syntax.py --self-test
 
       - name: Contracts and profiles validate
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
