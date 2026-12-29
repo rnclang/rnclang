@@ -60,6 +60,7 @@ python3 tools/grammar_study.py --study design/typed-records
 python3 tools/grammar_study.py --study design/tags
 python3 tools/check_cases.py
 python3 tools/check_syntax.py --self-test
+python3 tools/check_projects.py --self-test
 python3 tools/check_reports.py --self-test
 python3 tools/check_contracts.py
 python3 tools/port.py --godexer ../godexer --check
@@ -155,6 +156,18 @@ python3 tools/port.py --godexer ../godexer --check
   canonical text and a second format. It runs no scenario. CI runs
   `--self-test` without a CLI. The release pin belongs to
   [#36](https://github.com/rnclang/rnclang/issues/36).
+- `check_projects.py --runcil PATH` checks the status and the first
+  diagnostic of each ordinary project in `conformance/check/`. It uses
+  a fresh offline project and the target of the case, or Linux amd64
+  for a target-independent case. Cases that inject a profile, tool
+  version, contract or standard package require the implementation
+  harness. The command reports their count separately.
+  By default every checked case must match. To compare a particular
+  build with its own list, add `--expected-failures FILE` with that
+  build's `conformance/expected-failures.txt`. Only the listed package
+  cases can return `RCL2104` at the import in `main.rcl` at `1:8`.
+  An unexpected pass, a removed case or a different diagnostic fails
+  the check. CI runs `--self-test` without a CLI.
 - `check_reports.py --runcil PATH` checks the `doc`, `history` and `convert` cases.
   It reads synthetic records and runs each documentation case in two
   temporary projects. It checks the output bytes, the document fields
