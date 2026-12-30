@@ -44,6 +44,10 @@ defines its keys, and
 manifest of this directory has no `version`, because a standard package has
 the version of the tool, and no `packages` and no `native`.
 
+The optional `constants` mapping supplies public strings under the import
+alias. For example, `std/apt/package.yaml` defines `manager` and a caller
+writes `apt.manager`. Reading the name loads no operation module.
+
 ## The check
 
 The check of this repository validates every manifest against the schema. It

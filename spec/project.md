@@ -158,6 +158,7 @@ operations:
 | `version` | No | The version, by semantic versioning. A change of a parameter or of an output that breaks a caller is a new major version. A standard package has none: its version is that of the tool |
 | `language` | Yes | The language version of the modules: `1` |
 | `description`, `license` | No | Text for a person |
+| `constants` | No | Named string constants available through the import alias ([language.md](language.md), section 13.2) |
 | `operations` | Yes | The operations of the package by name. Each entry has the keys below |
 | `types` | No | A module of the package. The types and templates that it exports ([language.md](language.md), section 13.13) stand behind the alias of the package |
 | `packages` | No | The packages that the modules of the package import, by name, each with `git` and `version` as in section 2.1. A standard package needs no entry, and a manifest of [std/](../std/README.md) has no `packages` |
@@ -169,6 +170,8 @@ operations:
 | `timeout` | No | The default deadline of an invocation, a duration such as `30m`, never `none`. Without it the default is 10 minutes ([execution.md](execution.md), section 3.5) |
 | `manages` | No | The thing on a machine that the operation manages, with the keys of [contracts/README.md](contracts/README.md), section "The thing that an operation manages". `key` names parameters of the module, and a file with another name in it is not valid. A kind of the package stands behind the name of the package, as in `acme/login/motd` |
 | `once` | No | `session`: the engine performs the operation once for each session, and every later invocation on that session gets its result. Only for a module without parameters ([language.md](language.md), section 13.16) |
+
+Each key of `constants` is a single name starting with a lowercase ASCII letter and continuing with ASCII letters or digits. An operation cannot have that name as its first component. The value is a YAML string. There is no interpolation or evaluation of the text. Quote text that YAML would read as a number, a Boolean or null. A package that supplies constants alone writes `operations: {}`. A malformed manifest gives `RCL2102` at the import path.
 
 A scenario writes `import "acme/login"` and invokes `login.motd "Authorized use only."`. Without `as`, the alias is the last part of the name ([language.md](language.md), section 39.7).
 

@@ -1,0 +1,112 @@
+# Names exported by a package manifest (language.md, sections 8.10 and 13.2).
+cases:
+  - name: the manager of the imported package is a string
+    source: |
+      import "std/apt"
+
+      package "worker":
+          manager: apt.manager
+
+      package.upgrade:
+          manager: apt.manager
+    ok: true
+
+  - name: a package constant is available in field and parameter defaults
+    source: |
+      import "std/apt" as deb
+
+      type Config:
+          tool: string = deb.manager
+
+      param tool: string = deb.manager
+
+      output: tool
+    ok: true
+
+  - name: report a misspelled constant at the member
+    source: |
+      import "std/apt"
+
+      package "worker":
+          manager: apt.manger
+    error: {code: RCL2001, at: "4:18"}
+
+  - name: an import is not a value
+    source: |
+      import "std/apt"
+
+      output: apt
+    error: {code: RCL2009, at: "3:9"}
+
+  - name: an operation is not a package constant
+    source: |
+      import "std/apt"
+
+      output: apt.repository
+    error: {code: RCL2009, at: "3:13"}
+
+  - name: a constant is not an operation
+    source: |
+      import "std/apt"
+
+      apt.manager
+    error: {code: RCL2004, at: "3:5"}
+
+  - name: a constant has no unqualified name
+    source: |
+      import "std/apt"
+
+      output: manager
+    error: {code: RCL2001, at: "3:9"}
+
+  - name: an explicit alias replaces the default alias
+    source: |
+      import "std/apt" as deb
+
+      output: apt.manager
+    error: {code: RCL2001, at: "3:9"}
+
+  - name: a package constant is checked against the expected type
+    source: |
+      import "std/apt"
+
+      param flag: bool = apt.manager
+    error: {code: RCL2301, at: "3:20"}
+
+  - name: a project package can export a constant without an operation
+    files:
+      main.rcl: |
+        import "acme/service" as app
+
+        param label: string = app.label
+
+        output: label
+      runcil.yaml: |
+        language: 1
+        packages:
+          acme/service: {path: ./lib}
+      lib/package.yaml: |
+        package: acme/service
+        language: 1
+        constants: {label: "worker"}
+        operations: {}
+    ok: true
+
+  - name: a constant cannot hide an operation
+    files:
+      main.rcl: |
+        import "acme/service"
+        output: service.label
+      runcil.yaml: |
+        language: 1
+        packages:
+          acme/service: {path: ./lib}
+      lib/package.yaml: |
+        package: acme/service
+        language: 1
+        constants: {label: "worker"}
+        operations:
+          label: {module: ./label.rcl}
+      lib/label.rcl: |
+        message "working"
+    error: {code: RCL2102, at: "1:8"}

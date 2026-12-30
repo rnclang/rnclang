@@ -27,6 +27,15 @@ These rules hold for every operation of this document:
 
 The package `std/apt` manages repositories, keys, package holds, exact versions and package removal. Use `refresh: true` with `apt.install` or `package` to refresh the index before installation.
 
+The constant `apt.manager` is the string `"apt"`. It selects APT for `package` and `package.upgrade`. The checker checks the spelling of the name before a run. It does not check whether the target has APT.
+
+```rcl
+import "std/apt"
+
+package "worker":
+    manager: apt.manager
+```
+
 ## 1.1. apt.repository
 
 `apt.repository` writes the key of a repository and a source file in the deb822 format.
