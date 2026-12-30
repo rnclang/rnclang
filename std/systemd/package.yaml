@@ -11,3 +11,6 @@ operations:
     manages: {kind: std/systemd/unit, key: [name]}
   reload:
     module: ./reload.rcl
+  mask:
+    module: ./mask.rcl
+    manages: {kind: std/systemd/mask, key: [name]}

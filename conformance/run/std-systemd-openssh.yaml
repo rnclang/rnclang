@@ -230,6 +230,288 @@ cases:
     calls:
       - operation: systemd.reload
 
+  # 3.3. systemd.mask
+  - name: systemd.mask masks a disabled unit without enabling it
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "queue.service" as unit
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "queue.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "disabled\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "mask", "--", "queue.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.mask
+        args: {name: "queue.service"}
+
+  - name: systemd.mask keeps an existing persistent mask
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "queue.service" as unit
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "queue.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "masked\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: systemd.mask
+        args: {name: "queue.service"}
+
+  - name: systemd.mask removes a persistent mask
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "queue.service" as unit:
+          masked: false
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "queue.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "masked\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "unmask", "--", "queue.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.mask
+        args: {name: "queue.service", masked: false}
+
+  - name: systemd.mask keeps an enabled service unmasked
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "queue" as unit:
+          masked: false
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "queue"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "enabled\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: systemd.mask
+        args: {name: "queue", masked: false}
+
+  - name: systemd.mask masks a missing unit before installation
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "queue.socket" as unit:
+          masked: true
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "queue.socket"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 4, stdout: "not-found\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "mask", "--", "queue.socket"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.mask
+        args: {name: "queue.socket", masked: true}
+
+  - name: systemd.mask makes a temporary mask persistent
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "job@night.timer" as unit:
+          masked: true
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "job@night.timer"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "masked-runtime\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "mask", "--", "job@night.timer"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.mask
+        args: {name: "job@night.timer", masked: true}
+
+  - name: systemd.mask leaves a temporary mask alone when a persistent mask is not wanted
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "job@night.timer" as unit:
+          masked: false
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "job@night.timer"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "masked-runtime\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: systemd.mask
+        args: {name: "job@night.timer", masked: false}
+
+  - name: systemd.mask refuses a path
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "../app.service" as unit:
+          masked: true
+
+      output: unit.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: systemd.mask
+        args: {name: "../app.service", masked: true}
+
+  - name: systemd.mask refuses an option as a unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "--now" as unit
+
+      output: unit.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: systemd.mask
+        args: {name: "--now"}
+
+  - name: systemd.mask fails when there is no state
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "app.service" as unit:
+          masked: true
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "", stderr: "Not authorized"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.mask
+        args: {name: "app.service", masked: true}
+
+  - name: systemd.mask fails when systemd cannot write the mask
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "app.service" as unit:
+          masked: true
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "static\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "mask", "--", "app.service"]}
+        result: {exitCode: 1, stdout: "", stderr: "File exists"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: systemd.mask
+        args: {name: "app.service", masked: true}
+
+  - name: systemd.mask in a dry run reads the state and does not mask the unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "queue.service" as unit
+
+      output: unit.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "queue.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "disabled\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.mask
+        args: {name: "queue.service"}
+        state: planned
+        changed: true
+
+  - name: systemd.mask accepts a linked unit with a nonzero status
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "path.service" as unit:
+          masked: true
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "path.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "linked\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "mask", "--", "path.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.mask
+        args: {name: "path.service", masked: true}
+
+  - name: systemd.mask rejects contradictory answers
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.mask "queue.service" as unit:
+          masked: true
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "is-enabled", "--", "queue.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "enabled\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.mask
+        args: {name: "queue.service", masked: true}
+
   # 4.1. openssh.authorizedKey
   - name: openssh.authorizedKey adds the first key of a user who has no file
     source: |
