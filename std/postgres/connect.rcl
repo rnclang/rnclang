@@ -1,5 +1,7 @@
 ## Gives one role CONNECT on one PostgreSQL database (std.md, section 11.4).
 
+import "./client.rcl" as client
+
 ## The name of the database.
 primary param name: string
 
@@ -15,6 +17,9 @@ param port: int? = null
 ## The role that makes the changes.
 param user: string? = null
 
+## The database to connect to when checking and applying the change.
+param adminDatabase: string = "postgres"
+
 values:
     name63: '^([0-9a-f]{2}){1,63}$'
 
@@ -26,13 +31,13 @@ fail "postgres.connect: give one database and one named role":
     code: "RCL4005"
     when: contains(name, ",") or contains(grantee, ",") or lower(grantee) in ["public", "current_role", "current_user", "session_user"]
 
+client adminDatabase as command:
+    host: host
+    port: port
+    user: user
+
 values:
-    psql: concat(
-        ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
-        ["-h", host] if host has value else [],
-        ["-p", "$port"] if port has value else [],
-        ["-U", user] if user has value else [],
-    )
+    psql: command.output ?? []
     databaseName: "convert_from(decode('$(hex.encode(convert[bytes](name)))', 'hex'), 'UTF8')"
     roleName: "convert_from(decode('$(hex.encode(convert[bytes](grantee)))', 'hex'), 'UTF8')"
     # Check the role's own grant even when PUBLIC already allows connections.

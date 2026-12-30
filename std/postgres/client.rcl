@@ -1,0 +1,22 @@
+## Build a psql command for the session shared by the PostgreSQL operations.
+primary param name: string
+param host: string? = null
+param port: int? = null
+param user: string? = null
+
+fail "postgres: adminDatabase is empty, has more than 63 bytes, or holds a NUL":
+    code: "RCL4005"
+    when: not regex.matches(hex.encode(convert[bytes](name)), '^([0-9a-f]{2}){1,63}$') or contains(name, "\u0000")
+
+# psql can read -d as a connection string. Quote a complex name as the
+# value of one libpq keyword so it cannot change another connection option.
+values:
+    escaped: replace(replace(name, "\\", "\\\\"), "'", "\\'")
+    database: name if regex.matches(name, '^[a-zA-Z0-9_]+$') else "dbname='$escaped'"
+
+output: concat(
+    ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", database],
+    ["-h", host] if host has value else [],
+    ["-p", "$port"] if port has value else [],
+    ["-U", user] if user has value else [],
+)

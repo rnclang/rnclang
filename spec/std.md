@@ -931,13 +931,15 @@ These arguments say how each operation connects. `psql` reads what is not given 
 | `host` | `string?` | The address of the server, or the directory of its socket |
 | `port` | `int?` | The port |
 | `user` | `string?` | The role that makes the changes |
+| `adminDatabase` | `string` | The database for the administrative session. The default is `"postgres"` |
 
-- The connection goes to the database `postgres`. The configuration files of `psql` are not read.
+- Both the check and the change connect to `adminDatabase`. The name must have 1 through 63 UTF-8 bytes and no NUL. Otherwise the operation fails with `RCL4005` before it calls `psql`. If the connection fails, the operation does not try another database. The configuration files of `psql` are not read.
+- The session database is independent of the object being managed. For example, to create or drop a database, connect to a different database that already exists. The session database is outside the identity of the managed object.
 - `psql` never asks for a password. If the server wants one, it comes from the password file of the user, `~/.pgpass`, or from `PGPASSWORD` in the environment of the session.
 - Every connection sets `search_path` to `pg_catalog` first. So no function that a user of the server made in another schema can run with the rights of the operation.
 - A name goes to the server as it is written, also with uppercase letters, spaces and quotes. A name that is empty, holds a NUL, or has more than 63 bytes is `RCL4005`. The server would cut a longer one.
 
-Each operation calls `exec` of `host` once to ask, with `readOnly: true`, and once more if something has to change. The command is `psql -XAtqw -v ON_ERROR_STOP=1 -d postgres`, then `-h <host>`, `-p <port>` and `-U <user>` as far as they are given. Its `env` has the entry `LC_ALL` with the value `C`, and its `stdin` has the statements, which are those of the module. If the machine has no `psql`, if the server refuses the connection, or if it refuses a statement, the failure is that of `exec` ([operations.md](operations.md), section 3.4), and the message of `psql` is in the event of the failure ([events.md](events.md), section 3).
+Each operation calls `exec` of `host` once to ask, with `readOnly: true`, and once more if something has to change. The command is `psql -XAtqw -v ON_ERROR_STOP=1 -d <adminDatabase>`, then `-h <host>`, `-p <port>` and `-U <user>` as far as they are given. The value of `-d` is one argument. A name of ASCII letters, digits and underscores goes in directly. For any other name, the argument is `dbname='<name>'`, with a backslash before each single quote and backslash in the name. This keeps a literal database name, even one containing `=`, from supplying connection options. Its `env` has the entry `LC_ALL` with the value `C`, and its `stdin` has the statements, which are those of the module. If the machine has no `psql`, if the server refuses the connection, or if it refuses a statement, the failure is that of `exec` ([operations.md](operations.md), section 3.4), and the message of `psql` is in the event of the failure ([events.md](events.md), section 3).
 
 A dry run asks and leaves the change out. If an earlier step was left out, such as the installation of the server or the role that owns a database, a question that fails is no failure of the dry run ([dry-run.md](dry-run.md), section 6).
 
@@ -1029,6 +1031,7 @@ import "std/postgres" as postgres
 
 postgres.connect "reports":
     grantee: "reader"
+    adminDatabase: "maintenance"
 ```
 
 | Argument | Type | Without it | Meaning |

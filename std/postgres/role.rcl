@@ -1,5 +1,7 @@
 ## Keeps a role of a PostgreSQL server (std.md, section 11.1).
 
+import "./client.rcl" as client
+
 ## What the server says about a role. Every field is null without the role.
 type Role:
     login: bool?
@@ -40,6 +42,9 @@ param port: int? = null
 ## The role that makes the changes.
 param user: string? = null
 
+## The database to connect to when checking and applying the change.
+param adminDatabase: string = "postgres"
+
 fail "postgres.role: the name is empty, has more than 63 bytes, or holds a NUL":
     code: "RCL4005"
     when: not regex.matches(hex.encode(convert[bytes](name)), '^([0-9a-f]{2}){1,63}$') or contains(name, "\u0000")
@@ -52,13 +57,13 @@ fail "postgres.role: the connection limit is below -1":
     code: "RCL4005"
     when: (connectionLimit ?? 0) < -1
 
+client adminDatabase as command:
+    host: host
+    port: port
+    user: user
+
 values:
-    psql: concat(
-        ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
-        ["-h", host] if host has value else [],
-        ["-p", "$port"] if port has value else [],
-        ["-U", user] if user has value else [],
-    )
+    psql: command.output ?? []
     # The name goes to the server as hexadecimal digits, so it needs no quote.
     text: "convert_from(decode('$(hex.encode(convert[bytes](name)))', 'hex'), 'UTF8')"
 
