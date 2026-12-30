@@ -1,0 +1,309 @@
+# Manage only the requested account description (operations.md, section 9.6).
+cases:
+  - name: user sets the whole description in the account creation command
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+          system: true
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["useradd", "--comment", "Reports, night shift", "--system", "worker"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift", system: true}
+
+  - name: user sets an explicit empty description on creation
+    source: |
+      user "worker" as account:
+          description: ""
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 2, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["useradd", "--comment", "", "--create-home", "worker"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "worker", description: ""}
+
+  - name: user keeps an omitted description
+    source: |
+      user "worker" as account
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Reports, night shift:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "worker"}
+
+  - name: user keeps a description that is null
+    source: |
+      user "worker" as account:
+          description: null
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Reports, night shift:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "worker", description: null}
+
+  - name: user leaves a matching description with commas alone
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Reports, night shift:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift"}
+
+  - name: user replaces a different description with one argument
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Day shift:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["usermod", "--comment", "Reports, night shift", "worker"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift"}
+
+  - name: user can clear the fifth field
+    source: |
+      user "worker" as account:
+          description: ""
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Reports, night shift:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["usermod", "--comment", "", "worker"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "worker", description: ""}
+
+  - name: user leaves an empty description empty
+    source: |
+      user "worker" as account:
+          description: ""
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990::/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "worker", description: ""}
+
+  - name: user changes the description with the shell in one command
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+          shell: "/bin/sh"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990::/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["usermod", "--comment", "Reports, night shift", "--shell", "/bin/sh", "worker"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift", shell: "/bin/sh"}
+
+  - name: user does not set a description before removing an account
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+          state: "absent"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Other:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["userdel", "worker"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift", state: "absent"}
+
+  - name: user previews a description change without writing
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+
+      output: account.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990::/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift"}
+        state: planned
+        changed: true
+
+  - name: user previews a matching description without a change
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+
+      output: account.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Reports, night shift:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift"}
+        changed: false
+
+  - name: user stops when the description cannot be set
+    source: |
+      user "worker" as account:
+          description: "Reports, night shift"
+
+      output: account.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["getent", "passwd", "worker"]}
+        result: {exitCode: 0, stdout: "worker:x:990:990:Other:/srv/worker:/usr/sbin/nologin\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["usermod", "--comment", "Reports, night shift", "worker"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "worker", description: "Reports, night shift"}
+
+  - name: user rejects a NUL in a description before looking up the user
+    source: |
+      user "worker" as account:
+          description: "a\u0000b"
+
+      output: account.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "worker", description: "a\u0000b"}
+
+  - name: user rejects a colon in a description before looking up the user
+    source: |
+      user "worker" as account:
+          description: "bad:value"
+
+      output: account.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "worker", description: "bad:value"}
+
+  - name: user rejects a line feed in a description before looking up the user
+    source: |
+      user "worker" as account:
+          description: "first\nsecond"
+
+      output: account.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "worker", description: "first\nsecond"}
+
+  - name: user rejects a carriage return in a description before looking up the user
+    source: |
+      user "worker" as account:
+          description: "first\rsecond"
+
+      output: account.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: user
+        args: {name: "worker", description: "first\rsecond"}

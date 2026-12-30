@@ -1264,7 +1264,7 @@ The commands are those of the table of section 9.4. `changed` is `true` whenever
 `user` makes a user account exist with the given properties, or not exist.
 
 ```rcl
-user "app", system: true, shell: "/usr/sbin/nologin", groups: "docker"
+user "app", description: "Report service", system: true, shell: "/usr/sbin/nologin", groups: "docker"
 ```
 
 | Argument | Type | Without it | Meaning |
@@ -1274,12 +1274,20 @@ user "app", system: true, shell: "/usr/sbin/nologin", groups: "docker"
 | `group` | `string?` | As for `uid` | The primary group: a name, or a group ID in decimal digits |
 | `groups` | `list[string]?` | A new user gets none, and an existing user keeps its own | The supplementary groups, by name. The parameter has the marker `single` (language.md, section 6.7) |
 | `append` | `bool` | `false` | `true`: the user gets `groups` in addition to the groups that it has. `false`: the user has exactly `groups` |
+| `description` | `string?` | As for `uid` | The complete account description. An empty string clears the field |
 | `shell` | `string?` | As for `uid` | The login shell |
 | `home` | `string?` | As for `uid` | The home directory. A change does not move the files of the old one |
 | `system` | `bool` | `false` | `true`: a new user is a system account, and gets no home directory. It changes nothing for an existing user |
 | `state` | `string` | `"present"` | `"present"`: the user exists. `"absent"`: it does not |
 
-The operation fails with `RCL4005` if `name`, `group` or an element of `groups` is empty, starts with `-`, or holds a colon, a comma or white space; if `shell` or `home` holds a colon or a line feed; or if `state` is not one of its two values. It has no output.
+A description can contain spaces and commas. The operation compares the whole fifth field of the account entry. An omitted or null description leaves that field alone. Removing an account does not update its description.
+
+The operation has no output. It fails with `RCL4005` before the first call if any of the following holds.
+
+- `name`, `group` or an element of `groups` is empty, starts with `-`, or holds a colon, a comma or white space.
+- `description` holds a colon, a carriage return, a line feed or a NUL.
+- `shell` or `home` holds a colon or a line feed.
+- `state` is neither `"present"` nor `"absent"`.
 
 The calls, in this order:
 
@@ -1295,6 +1303,7 @@ The calls, in this order:
 | `--gid` *group* | `group` is given | No line of step 2 with the name or the group ID `group` has the group ID of the entry |
 | `--append` | Never | `append` is true and `--groups` differs |
 | `--groups` and the elements of `groups`, separated by `,` | `groups` is given | With `append`, a group of `groups` does not list the user among its members. Without it, the groups that list the user are not exactly those of `groups` |
+| `--comment` *description* | `description` is given | The whole fifth field differs from *description* |
 | `--shell` *shell* | `shell` is given | The shell of the entry is not *shell* |
 | `--home-dir` *home* for `useradd`, `--home` *home* for `usermod` | `home` is given | The home directory of the entry is not *home* |
 | `--system` | `system` is true | Never |
