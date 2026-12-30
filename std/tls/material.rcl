@@ -1,0 +1,222 @@
+## The files of one host. No private bytes cross the session.
+
+primary param path: string
+param kind: string
+param key: string = ""
+param request: string = ""
+param commonName: string = ""
+param days: int = 0
+param mode: int
+param owner: string?
+param group: string?
+
+values:
+    paths: concat([path], [key] if kind != "privateKey" else [], [request] if kind == "selfSigned" else [])
+    dns: '^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$'
+
+fail "tls: give absolute paths without dot or parent steps":
+    code: "RCL4005"
+    when: len([p for p in paths when not regex.matches(p, '^(/[^/\r\n]+)+$') or contains(p, "\u0000") or regex.matches(p, '/\.\.?(/|$)')]) > 0
+
+fail "tls: use different paths for the key, request and certificate":
+    code: "RCL4005"
+    when: path == key or path == request or (key == request and key != "")
+
+fail "tls: expected account and group names":
+    code: "RCL4005"
+    when: len([s for s in [owner ?? "x", group ?? "x"] when not regex.matches(s, '^[a-zA-Z_][a-zA-Z0-9_.-]*$')]) > 0
+
+fail "tls: the mode must be 0600, 0640 or, for public files, 0644":
+    code: "RCL4005"
+    when: mode not in [0o600, 0o640] and (kind == "privateKey" or mode != 0o644)
+
+fail "tls: give one DNS name of at most 64 bytes":
+    code: "RCL4005"
+    when: kind == "request" and (len(commonName) > 64 or not regex.matches(commonName, dns))
+
+fail "tls: give a lifetime between 1 and 36500 days":
+    code: "RCL4005"
+    when: kind == "selfSigned" and (days < 1 or days > 36500)
+
+values:
+    fileArgs: [kind, path, "$mode", owner ?? "", group ?? "", key, request, commonName, "$days"]
+    script: |
+        set -eu
+        umask 077
+        exec 2>/dev/null
+        phase=$1 op=$2 path=$3 mode=$(printf '%o' "$4")
+        owner=$5 group=$6 key=$7 request=$8 dns=$9 days=${10}
+
+        # Only regular files under physical paths, with no other hard links.
+        regular() {
+            [ "$(realpath -m -- "$1")" = "$1" ] && [ ! -L "$1" ] || exit 1
+            if [ -e "$1" ]; then
+                [ -f "$1" ] && [ "$(stat -c %h -- "$1")" = 1 ] || exit 1
+            fi
+        }
+
+        # One PEM object. Never print input lines, including on an error.
+        one() {
+            awk -v type="$2" '
+                NR == 1 { if ($0 != "-----BEGIN " type "-----") exit 1; next }
+                ended { exit 1 }
+                $0 == "-----END " type "-----" { ended=1; next }
+                !/^[A-Za-z0-9+\/=]+$/ { exit 1 }
+                END { if (!ended) exit 1 }
+            ' "$1"
+        }
+
+        identity() {
+            one "$1" 'RSA PRIVATE KEY' || one "$1" 'PRIVATE KEY' || exit 1
+            openssl pkey -in "$1" -passin pass: -check -noout >/dev/null || exit 1
+            pub=$(openssl pkey -in "$1" -passin pass: -pubout) || exit 1
+            details=$(printf '%s\n' "$pub" | openssl pkey -pubin -text_pub -noout) || exit 1
+            case $details in
+                'Public-Key: (4096 bit)'*'Modulus:'*'Exponent: 65537 (0x10001)') ;;
+                *) exit 1 ;;
+            esac
+        }
+
+        # The request has exactly one alternative name. Only that name is
+        # copied to the certificate, never an arbitrary extension of the input.
+        name_of() {
+            sub=$(openssl "$1" -in "$2" -noout -subject -nameopt RFC2253) || exit 1
+            name=${sub#subject=CN=}
+            [ "$name" != "$sub" ] && [ "${#name}" -le 64 ] || exit 1
+            printf '%s\n' "$name" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$' || exit 1
+            text=$(openssl "$1" -in "$2" -noout -text) || exit 1
+            printf '%s\n' "$text" | awk -v want="DNS:$name" -v op="$1" '
+                /X509v3 Subject Alternative Name:[[:space:]]*$/ {
+                    if (getline != 1 || NF != 1 || $1 != want) exit 1
+                    san++
+                    next
+                }
+                /X509v3 Subject Key Identifier:[[:space:]]*$/ { ski++; next }
+                /X509v3 extensions:[[:space:]]*$/ { next }
+                /X509v3 / { exit 1 }
+                END { if (san != 1 || ski != (op == "x509")) exit 1 }
+            ' || exit 1
+            public=$(openssl "$1" -in "$2" -pubkey -noout) || exit 1
+            if [ "$1" = req ]; then
+                check=$(openssl req -in "$2" -verify -noout 2>&1) || exit 1
+                [ "$check" = 'Certificate request self-signature verify OK' ] || exit 1
+            else
+                issuer=$(openssl x509 -in "$2" -noout -issuer -nameopt RFC2253) || exit 1
+                [ "$issuer" = "issuer=CN=$name" ] || exit 1
+                openssl verify -check_ss_sig -no-CApath -no-CAstore -CAfile "$2" "$2" >/dev/null || exit 1
+            fi
+        }
+
+        regular "$path"
+        parent=$(dirname -- "$path")
+        [ -d "$parent" ] || exit 1
+        if [ "$op" != privateKey ]; then
+            regular "$key"
+            if [ "$op" = request ] && [ ! -e "$key" ] && [ "$phase" = inspect ]; then
+                echo change
+                exit 0
+            fi
+            identity "$key"
+        fi
+        if [ "$op" = selfSigned ]; then
+            regular "$request"
+            one "$request" 'CERTIFICATE REQUEST'
+            name_of req "$request"
+            [ "$public" = "$pub" ] || exit 1
+            dns=$name
+        fi
+
+        uid='' gid=''
+        if [ -e "$path" ]; then
+            uid=$(stat -c %u -- "$path")
+            gid=$(stat -c %g -- "$path")
+        fi
+        if [ -n "$owner" ]; then uid=$(id -u -- "$owner"); fi
+        if [ -n "$group" ]; then
+            record=$(getent group "$group")
+            gid=$(printf '%s\n' "$record" | cut -d: -f3)
+            case $gid in *[!0-9]*|'') exit 1 ;; esac
+        fi
+
+        attributes() {
+            [ "$(stat -c %a -- "$1")" = "$mode" ] &&
+            { [ -z "$uid" ] || [ "$(stat -c %u -- "$1")" = "$uid" ]; } &&
+            { [ -z "$gid" ] || [ "$(stat -c %g -- "$1")" = "$gid" ]; }
+        }
+
+        set_attributes() {
+            if [ -n "$gid" ]; then chown -- "$uid:$gid" "$1"
+            elif [ -n "$uid" ]; then chown -- "$uid" "$1"
+            fi
+            chmod -- "$mode" "$1"
+            attributes "$1" || exit 1
+        }
+
+        matches() {
+            [ -e "$1" ] || return 1
+            case $op in
+                privateKey) identity "$1"; return 0 ;;
+                request) one "$1" 'CERTIFICATE REQUEST' || exit 1; name_of req "$1" ;;
+                selfSigned) one "$1" 'CERTIFICATE' || exit 1; name_of x509 "$1" ;;
+                *) exit 1 ;;
+            esac
+            [ "$public" = "$pub" ] && [ "$name" = "$dns" ]
+        }
+
+        if matches "$path"; then
+            if attributes "$path"; then echo same; exit 0; fi
+            if [ "$phase" = inspect ]; then echo change; exit 0; fi
+            set_attributes "$path"
+        else
+            if [ "$phase" = inspect ]; then echo change; exit 0; fi
+            dir=$(mktemp -d -- "$parent/.runcil-tls-XXXXXXXX")
+            trap 'rm -rf -- "$dir"' EXIT
+            trap 'exit 1' HUP INT TERM
+            file=$dir/new
+            case $op in
+                privateKey)
+                    openssl genrsa -traditional -out "$file" 4096 ;;
+                request)
+                    openssl req -new -batch -sha256 -config /dev/null -key "$key" -passin pass: \
+                        -subj "/CN=$dns" -addext "subjectAltName=DNS:$dns" -out "$file" ;;
+                selfSigned)
+                    printf 'subjectAltName=DNS:%s\nsubjectKeyIdentifier=hash\n' "$dns" >"$dir/ext"
+                    openssl x509 -req -in "$request" -signkey "$key" -passin pass: -sha256 \
+                        -days "$days" -extfile "$dir/ext" -out "$file" ;;
+                *) exit 1 ;;
+            esac
+            matches "$file" || exit 1
+            set_attributes "$file"
+            if [ "$op" = privateKey ]; then
+                # A concurrent creator wins. Never replace a key.
+                ln -T -- "$file" "$path"
+                rm -- "$file"
+            else
+                mv -fT -- "$file" "$path"
+            fi
+        fi
+        regular "$path"
+        matches "$path" && attributes "$path" || exit 1
+        echo same
+
+exec concat(["sh", "-s", "--", "inspect"], fileArgs) as asked:
+    stdin: script
+    readOnly: true
+    env.LC_ALL: "C"
+    okCodes: [0, 1]
+
+fail "tls: cannot verify the files, their identities or their permissions":
+    code: "RCL5006"
+    when: asked.exitCode != 0 or (asked.stdout ?? "") not in ["same\n", "change\n"]
+
+exec concat(["sh", "-s", "--", "apply"], fileArgs) as wrote:
+    when: asked.stdout == "change\n"
+    stdin: script
+    env.LC_ALL: "C"
+    okCodes: [0, 1]
+    policy:
+        changedWhen: true
+
+fail "tls: the change did not establish the requested file":
+    code: "RCL5005"
+    when: asked.stdout == "change\n" and ((wrote.exitCode ?? -1) != 0 or (wrote.stdout ?? "") != "same\n")

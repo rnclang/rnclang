@@ -1244,3 +1244,49 @@ Another line, a rule for a chain that the text does not declare in the same tabl
 | Has these rules, and the file has the text if `path` is given | `success`, `changed: false` |
 | Has other rules, or the file has another text | `success`, `changed: true` |
 | Does not take a rule, or has no `iptables` or no `unshare` | `RCL5101` |
+
+---
+
+# 15. std/tls
+
+This package keeps three files for one host on Linux. It uses OpenSSL 3, `sh`, GNU core utilities, `awk`, `grep`, and the account databases of the machine through `id` and `getent`. The user of the session must be able to read the inputs, change the permissions and write in the destination directory. Use directories that trusted users alone can change. Run one writer at a time for the three paths.
+
+## 15.1. The files
+
+All three operations take these arguments.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `path` | `string` | Required. The primary argument | Absolute path of the file |
+| `mode` | `int` | `0o600` for the key, `0o644` otherwise | Permissions, either `0o600` or `0o640`. A request or certificate can also have `0o644` |
+| `owner` | `string?` | Keep the owner | Name of the account |
+| `group` | `string?` | Keep the group | Name of the group |
+
+A new file has the owner and group of a file made by the session in the directory, unless the operation gives them. The names begin with a letter or underscore and contain letters, digits, underscores, dots or hyphens, all in ASCII. Paths are distinct, absolute, and have no empty component, dot step, parent step, NUL or line break. The directory exists. A path crosses no symbolic link and an existing file is a regular file with one link. The file holds one PEM object.
+
+- `tls.privateKey` makes a 4096-bit RSA key with public exponent 65537, without a passphrase. It checks an existing key and keeps it. It never replaces one, even when another run creates the file first. The key stays on the machine. Only paths and public settings may occur in arguments, reports and diagnostics.
+- `tls.request` takes `key` (the path of the key, `string`) and `commonName` (one DNS name, `string`). Both are required. The name has at most 64 bytes. Its dot-separated labels have 1 to 63 ASCII letters, digits or hyphens and begin and end with a letter or digit. The name is both the common name of the subject and the only alternative name. The request has the public key of `key` and a signature that verifies with it.
+- `tls.selfSigned` takes `key`, `request` (paths, `string`) and `days` (`int`, 1 to 36500), all required. The request must match the key. The certificate has the same subject, public key and alternative name, a subject key identifier and a valid self-signature. A new certificate is valid for `days` days. The operation keeps a valid certificate for the same name and key even as time passes or `days` changes. It fails on an expired certificate. It does not renew it.
+
+A new request or certificate uses SHA-256. A change of name or a change to another matching input key replaces a well-formed request or certificate. A change of permissions alone leaves the contents in place.
+
+## 15.2. Inspection and change
+
+The operation calls `exec` with `readOnly: true`, `okCodes: [0, 1]`, `LC_ALL=C`, the comparison as standard input and these words in order.
+
+1. `sh`, `-s`, `--`, `inspect`, and the operation name without `tls.`.
+2. The path, the mode in decimal, the owner and the group. An omitted name is the empty string.
+3. The key path, the request path, the common name and the number of days in decimal. A string that the operation does not take is empty, and days are zero when the operation does not take them.
+
+The comparison exits with zero and answers `same` or `change` followed by a line break. It returns one for an inspection error. A missing key lets an inspection plan a new request. To inspect a certificate, both the key and request must already exist and match. A dry run makes only the inspection. It cannot issue a certificate from a planned request.
+
+On `change`, a run calls `exec` with the same arguments and input except for `apply` in place of `inspect` and without `readOnly`. The command checks again, makes any new file in a private directory beside the destination, sets its attributes, installs it and checks the result. It answers `same` followed by a line break on success.
+
+| The machine or input | Result |
+|---|---|
+| The contents and attributes agree | `success`, `changed: false` |
+| A file or its attributes have to change | `success`, `changed: true` |
+| Invalid path text, names, permissions or days | `RCL4005` |
+| Inspection fails, finds an incompatible key or cannot give a definite answer | `RCL5006` |
+| The change returns one or its result does not agree | `RCL5005` |
+| A process returns another nonzero code | `RCL5101` |

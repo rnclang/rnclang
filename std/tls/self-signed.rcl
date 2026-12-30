@@ -1,0 +1,33 @@
+## Signs a request with the key that made it (std.md, section 15).
+
+import "./material.rcl" as material
+
+## Absolute path of the file to keep.
+primary param path: string
+
+## Absolute path of the private key.
+param key: string
+
+## Absolute path of the signing request.
+param request: string
+
+## Lifetime of a new certificate in days.
+param days: int
+
+## Permissions of the file.
+param mode: int = 0o644
+
+## Account that owns the file.
+param owner: string? = null
+
+## Group of the file.
+param group: string? = null
+
+material path:
+    kind: "selfSigned"
+    key: key
+    request: request
+    days: days
+    mode: mode
+    owner: owner
+    group: group
