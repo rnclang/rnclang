@@ -472,11 +472,17 @@ class Scope:
         self.contracts = contracts
         self.types = dict(types)
         self.names = {}
+        self.constants = {}
         self.pending = {}
         lines = source.split("\n")
         self.read_types(lines)
         block = None
         for line in lines:
+            imported = re.match(r"""^import\s+(["'])(std/[a-z0-9-]+)\1(?:\s+as\s+(\w+))?""", line)
+            if imported:
+                path, alias = imported.group(2, 3)
+                self.constants[alias or path.split("/")[-1]] = types.get(path, {})
+                continue
             m = re.match(r"^(?:primary\s+)?(?:param|secret)\s+(?:(?:single|command|utf8)\s+)?"
                          r"(\w+)\s*(?::\s*([^=]+?))?\s*(?:=\s*(.+))?$", line)
             if m and (m.group(2) or m.group(3)):
@@ -584,6 +590,10 @@ class Scope:
         if kind == "field":
             if tree[1] in (("name", "args"), ("name", "params")):
                 return self.lookup(tree[2], local)
+            if tree[1][0] == "name" and tree[1][1] not in local:
+                members = self.constants.get(tree[1][1], {})
+                if tree[2] in members:
+                    return members[tree[2]]
             return self.field(self.type_of(tree[1], local), tree[2])
         if kind == "index":
             owner = strip_nullable(self.type_of(tree[1], local))
@@ -707,6 +717,12 @@ def load_contracts(root):
             for name, op in table.items():
                 if op.get("formOf"):
                     results[name] = dict(results.get(op["formOf"], {}))
+    # Package paths cannot collide with type names. Only the qualified
+    # member has a type. The import alias is not a value.
+    for path in sorted((root / "std").glob("*/package.yaml")):
+        manifest = load(path)[0]
+        if isinstance(manifest, dict) and isinstance(manifest.get("constants"), dict):
+            types[f"std/{path.parent.name}"] = {name: "string" for name in manifest["constants"]}
     # probe adds ok to the fields of exec (operations.md, section 3.8).
     if "probe" in results:
         results["probe"]["ok"] = "bool"

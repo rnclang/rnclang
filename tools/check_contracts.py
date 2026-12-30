@@ -448,6 +448,19 @@ def checked_contract(validator, contract, codes, contracts=(), core=(), profiles
             + function_errors(contract, codes) + default_errors(contract, contracts))
 
 
+def standard_manifest_errors(validator, manifest):
+    """The schema cannot compare names in two different mappings."""
+    errors = schema_errors(validator, manifest)
+    if errors:
+        return errors
+    constants = manifest.get("constants", {})
+    for operation in manifest["operations"]:
+        name = operation.split(".")[0]
+        if name in constants:
+            errors.append(f"constant {name} hides operation {operation}")
+    return errors
+
+
 def manifests(root, errors):
     """Validate every manifest of std/, and return the valid ones by the name
     of their directory, each with the texts of its modules."""
@@ -458,7 +471,7 @@ def manifests(root, errors):
         manifest = single(root, path, errors)
         if manifest is None:
             continue
-        found = schema_errors(validator, manifest)
+        found = standard_manifest_errors(validator, manifest)
         errors += [f"{relative}: {error}" for error in found]
         if not found:
             directory = path.parent
@@ -483,7 +496,7 @@ def case_manifest_errors(validator, case):
         except yaml.YAMLError as error:
             errors.append(f"std/{name}: {error}")
             continue
-        found = schema_errors(validator, manifest)
+        found = standard_manifest_errors(validator, manifest)
         errors += [f"std/{name}: {error}" for error in found]
         if found:
             continue

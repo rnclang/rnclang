@@ -33,6 +33,16 @@
       "type": "string",
       "minLength": 1
     },
+    "constants": {
+      "description": "Public string constants under the import alias.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][A-Za-z0-9]*$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "operations": {
       "description": "The operations of the package by name.",
       "type": "object",

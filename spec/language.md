@@ -1464,7 +1464,7 @@ A `match` step chooses steps in the same way (section 14.9).
 
 ## 8.10. Constant expressions
 
-A constant expression is a literal, or an operator, a standard function, a list, a record or a map applied to constant expressions only. It contains no name of a parameter, value, result or resource, and no call of `render`.
+A constant expression is a literal, a package constant (section 13.2), or an operator, a standard function, a list, a record or a map applied to constant expressions only. It contains no name of a parameter, value, result or resource, and no call of `render`.
 
 The checker evaluates every constant expression that is not an operand or an argument of a larger constant expression. If the evaluation fails, the checker reports the error of the evaluation with its own code, for example `RCL4002` for `1 / 0`, or `RCL4001` for a sum outside the range of `int`.
 
@@ -2694,6 +2694,10 @@ The place of an alias decides what it means:
 | The head of an invocation | `retention "/opt/releases"` | The scenario of the module (section 13.3) |
 
 A path that starts with `./` or `../` names a module file of the project. Every other path names a package: a standard package if it starts with `std/` ([std.md](std.md)), or a package that the project names ([project.md](project.md), section 7). The path `std/prelude` names the prelude. A scenario uses the prelude without an import, and an import of it gives the alias for the qualified name of a type or of an operation, such as `p.Host` and `p.fs.read` (section 28.8). A source file always has the syntax of this language, whatever its name. The one exception is for a tool that takes files of Ansible: there a path can name a role, or a YAML file with a list of tasks, and the module is the one that `convert` writes for it ([tool.md](tool.md#files-of-ansible-in-an-import)). Such a file, and a playbook, can also be the entry ([tool.md](tool.md#files-of-ansible-as-the-entry)).
+
+A package can also export named string constants through its manifest ([project.md](project.md), section 3). The expression `apt.manager` reads the constant `manager` after `import "std/apt"`. With `import "std/apt" as deb`, write `deb.manager`. A constant has the type `string`, is public, and has the value of its literal at check time. Reading it invokes no operation. It can stand wherever the string literal can stand in an expression, including a field default.
+
+Only the qualified name gives access to a package constant. The alias alone is no value and cannot be indexed. An unknown constant is `RCL2001` at the member name. Using an operation as a value is `RCL2009` at the member. Using a constant as an operation is `RCL2004` at the member. These rules do not export a module's scenario values.
 
 The alias is local to the importing file. Without `as` it follows section 39.7. Two imports cannot declare the same alias (`RCL2006`, at the second alias, or at the second path for an implicit alias). Several aliases can name one module.
 

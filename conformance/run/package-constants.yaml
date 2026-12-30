@@ -1,0 +1,63 @@
+# A reference reads a constant without invoking the package.
+cases:
+  - name: the APT manager has the same value through both aliases
+    source: |
+      import "std/apt"
+      import "std/apt" as deb
+
+      output: [apt.manager, deb.manager, apt.manager + "-get"]
+    status: success
+    output: [apt, apt, apt-get]
+    world: []
+    calls: []
+
+  - name: a dry run can read a package constant in a template
+    dryRun: true
+    source: |
+      import "std/apt" as deb
+
+      template banner:
+          text: f|
+              tool = $(deb.manager)
+
+      output: render(banner)
+    status: success
+    output: "tool = apt\n"
+    world: []
+    calls: []
+
+  - name: a package constant in a record default is a constant expression
+    source: |
+      import "std/apt"
+
+      type Settings:
+          manager: string = apt.manager
+
+      values:
+          settings: Settings {}
+
+      output: settings.manager
+    status: success
+    output: apt
+    world: []
+    calls: []
+
+  - name: a project package keeps a literal string as written
+    files:
+      main.rcl: |
+        import "acme/service" as app
+
+        output: app.label
+      runcil.yaml: |
+        language: 1
+        packages:
+          acme/service: {path: ./lib}
+      lib/package.yaml: |
+        package: acme/service
+        language: 1
+        constants: {label: "$worker"}
+        operations: {}
+    status: success
+    output: "$worker"
+    world: []
+    calls: []
