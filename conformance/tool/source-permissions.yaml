@@ -1,0 +1,19 @@
+# Only the caller of the tool can opt in, before a source path.
+cases:
+  - name: a program cannot grant permission to use a local inventory
+    source: |
+      param label: string = "test"
+    argv: ["--allow-local-inventory"]
+    status: 2
+
+  - name: a program has no option to call SOPS
+    source: |
+      param label: string = "test"
+    argv: ["--sops-file", "settings.yml"]
+    status: 2
+
+  - name: an argument of the scenario grants no permission
+    source: |
+      param sops_file: string
+    argv: ["--sops-file=label"]
+    args: {sops_file: label}
