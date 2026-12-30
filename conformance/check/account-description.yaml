@@ -1,0 +1,31 @@
+# Account descriptions are optional strings (operations.md, section 9.6).
+cases:
+  - name: user accepts an account description
+    source: |
+      user "worker":
+          description: "Reports, night shift"
+    ok: true
+
+  - name: user accepts an empty description for clearing the field
+    source: |
+      user "worker", description: ""
+    ok: true
+
+  - name: user can leave a description unmanaged
+    source: |
+      param label: string? = null
+
+      user "worker", description: label
+    ok: true
+
+  - name: user rejects a numeric description
+    source: |
+      user "worker":
+          description: 42
+    error: {code: RCL2301, at: "2:18"}
+
+  - name: user has one public name for the account description
+    source: |
+      user "worker":
+          comment: "Reports"
+    error: {code: RCL2202, at: "2:5"}
