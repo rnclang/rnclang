@@ -14,6 +14,10 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
@@ -37,6 +41,10 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
@@ -46,7 +54,7 @@ cases:
       - operation: apt.refresh
         args: {maxAge: {"$duration": "1h"}}
 
-  - name: apt.refresh checks the lists when no success stamp exists
+  - name: apt.refresh checks the lists when no success stamp or local record exists
     source: |
       import "std/apt"
 
@@ -63,6 +71,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/lists"}
         result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 493}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
       - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
@@ -87,9 +99,17 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
       - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
@@ -98,13 +118,17 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
     status: success
     output: true
     calls:
       - operation: apt.refresh
         args: {maxAge: {"$duration": "1h"}}
 
-  - name: apt.refresh does not report a change if the stamp stays the same
+  - name: apt.refresh does not report a change if only the local record changed
     source: |
       import "std/apt"
 
@@ -118,9 +142,17 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
       - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
@@ -129,6 +161,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2025-12-31T23:59:59Z\n", mode: 384}
+        result: {changed: true}
     status: success
     output: false
     calls:
@@ -153,6 +189,14 @@ cases:
         args: {path: "/var/lib/apt/lists"}
         result: {output: null}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -164,6 +208,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/lists"}
         result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
     status: success
     output: true
     calls:
@@ -188,9 +236,17 @@ cases:
         args: {path: "/var/lib/apt/lists"}
         result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
       - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
@@ -199,6 +255,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
     status: success
     output: true
     calls:
@@ -223,9 +283,17 @@ cases:
         args: {path: "/var/lib/apt/lists"}
         result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
       - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
@@ -238,6 +306,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/lists"}
         result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
     status: success
     output: true
     calls:
@@ -257,6 +329,14 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -264,6 +344,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
     status: success
     output: true
     calls:
@@ -284,6 +368,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
       - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
@@ -315,6 +403,10 @@ cases:
         args: {path: "/var/lib/apt/lists"}
         result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 493}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
@@ -343,6 +435,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/lists"}
         result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
     status: success
     output: true
     calls:
@@ -365,6 +461,10 @@ cases:
         operation: fs.stat
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
     status: success
     output: true
     calls:
@@ -444,6 +544,10 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 1, stdout: "\n", stderr: ""}
@@ -467,6 +571,10 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "later\n", stderr: ""}
@@ -476,7 +584,7 @@ cases:
       - operation: apt.refresh
         args: {maxAge: {"$duration": "1h"}}
 
-  - name: apt.refresh propagates an update failure without reporting success
+  - name: apt.refresh leaves a pending record on an update failure
     source: |
       import "std/apt"
 
@@ -490,9 +598,17 @@ cases:
         args: {path: "/var/lib/apt/periodic/update-success-stamp"}
         result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
         operation: exec
         args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
         result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
       - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
@@ -521,6 +637,14 @@ cases:
         args: {path: "/var/lib/apt/lists"}
         result: {output: null}
       - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
         operation: exec
         args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
@@ -535,5 +659,543 @@ cases:
     status: failed
     error: {code: RCL5006, at: "3:1"}
     calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refuses a link instead of its record before reading or writing
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "link", size: 41, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 384}}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refuses an unexpected record mode
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 41, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refuses to read or overwrite a large unrelated file
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 65, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 384}}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refuses to overwrite unrelated contents
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 5, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "note\n"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh does not assume success for an empty record
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh previews a pending retry even if the stamp is recent
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 29, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 pending\n"}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+        state: planned
+        changed: true
+
+  - name: apt.refresh replaces a pending record only after the retry succeeds
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 29, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 pending\n"}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: false}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh reuses a successful check of an unchanged stamp
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 42, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 2025-12-31T23:59:59Z\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refreshes again after the successful check expires
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 42, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 2025-12-31T23:59:59Z\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2025-12-31T23:59:59Z\n", mode: 384}
+        result: {changed: true}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh ignores a success record for a replaced index
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 42, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 2026-01-01T00:10:00Z\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh ignores a success record after the index disappears
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 42, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 2025-12-31T23:59:59Z\n"}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh retries a failed download despite fresh lists on the second call
+    source: |
+      import "std/apt"
+
+      apt.refresh as first:
+          maxAge: 1h
+          policy.allowFail: true
+
+      apt.refresh as second:
+          maxAge: 1h
+
+      output: [first.failed, second.changed]
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 100, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 29, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 pending\n"}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: false}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2026-01-01T01:00:00Z\n", mode: 384}
+        result: {changed: true}
+    status: success
+    output: [true, false]
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh contacts the mirrors only once after an unchanged response
+    source: |
+      import "std/apt"
+
+      apt.refresh as first:
+          maxAge: 1h
+          policy.allowFail: true
+
+      apt.refresh as second:
+          maxAge: 1h
+
+      output: [first.failed, second.changed]
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 pending\n", mode: 384}
+        result: {changed: true}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+      - machine: local
+        operation: file
+        args: {path: "/var/lib/apt/runcil-refresh", content: "runcil:apt.refresh:1 2025-12-31T23:59:59Z\n", mode: 384}
+        result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: {name: "runcil-refresh", path: "/var/lib/apt/runcil-refresh", kind: "file", size: 42, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 384}}
+      - machine: local
+        operation: fs.read
+        args: {path: "/var/lib/apt/runcil-refresh"}
+        result: {output: "runcil:apt.refresh:1 2025-12-31T23:59:59Z\n"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: [false, false]
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
       - operation: apt.refresh
         args: {maxAge: {"$duration": "1h"}}

@@ -11,11 +11,45 @@ fail "apt.refresh: maxAge cannot be negative":
 
 indexTime as before
 
-exec.read ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"] as clock:
-    when: maxAge > 0s and before.output has value
+# Reserve a pending record before updating. APT can touch the lists
+# even on a failed transfer and leave them untouched on success.
+values:
+    path: "/var/lib/apt/runcil-refresh"
+    pending: "runcil:apt.refresh:1 pending\n"
+
+fs.stat path as record
+
+fail "apt.refresh: expected a private refresh record":
+    code: "RCL5006"
+    when: record.output has value and (record.output.kind != "file" or record.output.permissions != 0o600 or record.output.size > 64)
+
+fs.read path as saved:
+    when: record.output has value
 
 values:
-    stale: maxAge == 0s or before.output is null or parse[datetime](trim(clock.stdout ?? "")) - before.output > maxAge
+    state: saved.output ?? ""
+
+fail "apt.refresh: unrecognized refresh record":
+    code: "RCL5006"
+    when: record.output has value and state != pending and not regex.matches(state, '^runcil:apt\.refresh:1 [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z\n$')
+
+# A successful check covers the same index, even if its files stayed
+# unchanged. A replaced index carries its own time.
+values:
+    checked: record.output.modified if record.output has value and before.output has value and state == "runcil:apt.refresh:1 $(before.output)\n" else before.output
+    considerAge: maxAge > 0s and checked has value and state != pending
+
+exec.read ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"] as clock:
+    when: considerAge
+
+values:
+    stale: not considerAge or checked is null or parse[datetime](trim(clock.stdout ?? "")) - checked > maxAge
+
+file path:
+    when: stale and not run.dryRun
+    content: pending
+    mode: 0o600
+    policy.changedWhen: false
 
 exec ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"]:
     when: stale
@@ -31,3 +65,9 @@ indexTime as after:
 fail "apt.refresh: no index after a successful update":
     code: "RCL5006"
     when: stale and not run.dryRun and after.output is null
+
+file path:
+    when: stale and not run.dryRun and after.output has value
+    content: "runcil:apt.refresh:1 $(after.output)\n"
+    mode: 0o600
+    policy.changedWhen: false
