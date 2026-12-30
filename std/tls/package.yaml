@@ -1,0 +1,16 @@
+# A key, a signing request and a self-signed certificate (std.md, section 15).
+
+package: std/tls
+language: 1
+description: A key, a signing request and a self-signed certificate for one host.
+
+operations:
+  privateKey:
+    module: ./private-key.rcl
+    manages: {kind: file, key: [path]}
+  request:
+    module: ./request.rcl
+    manages: {kind: file, key: [path]}
+  selfSigned:
+    module: ./self-signed.rcl
+    manages: {kind: file, key: [path]}

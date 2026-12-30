@@ -1,0 +1,1059 @@
+# A key, a request and a self-signed certificate for one name (std.md, section 15).
+cases:
+  - name: tls.privateKey keeps a matching file
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+
+  - name: tls.privateKey creates the file and checks the result
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+
+  - name: tls.privateKey plans a change without writing
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+        state: planned
+        changed: true
+
+  - name: tls.privateKey plans no change for a matching file
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+
+  - name: tls.privateKey takes the owner, group and mode
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made:
+          owner: "app"
+          group: "workers"
+          mode: 416
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "416", "app", "workers", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "privateKey", "/etc/tls/server key.pem", "416", "app", "workers", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem", owner: "app", group: "workers", mode: 416}
+
+  - name: tls.privateKey stops on an inspection error
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 1, stdout: "same\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+
+  - name: tls.privateKey requires a definite answer
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+
+  - name: tls.privateKey checks the file after the change
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+    status: failed
+    error: {code: RCL5005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+
+  - name: tls.privateKey refuses a relative path
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "relative.pem" as made
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "relative.pem"}
+
+  - name: tls.request keeps a matching file
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request creates the file and checks the result
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request plans a change without writing
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+        state: planned
+        changed: true
+
+  - name: tls.request plans no change for a matching file
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request takes the owner, group and mode
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+          owner: "app"
+          group: "workers"
+          mode: 416
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "416", "app", "workers", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "request", "/etc/tls/request.pem", "416", "app", "workers", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example", owner: "app", group: "workers", mode: 416}
+
+  - name: tls.request stops on an inspection error
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 1, stdout: "same\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request requires a definite answer
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request checks the file after the change
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+    status: failed
+    error: {code: RCL5005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request refuses a relative path
+    source: |
+      import "std/tls" as tls
+
+      tls.request "relative.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "relative.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.selfSigned keeps a matching file
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned creates the file and checks the result
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned plans a change without writing
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+        state: planned
+        changed: true
+
+  - name: tls.selfSigned plans no change for a matching file
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned takes the owner, group and mode
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+          owner: "app"
+          group: "workers"
+          mode: 416
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "416", "app", "workers", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "selfSigned", "/etc/tls/server.pem", "416", "app", "workers", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90, owner: "app", group: "workers", mode: 416}
+
+  - name: tls.selfSigned stops on an inspection error
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 1, stdout: "same\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned requires a definite answer
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned checks the file after the change
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+    status: failed
+    error: {code: RCL5005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned refuses a relative path
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "relative.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "relative.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.privateKey rejects a path with a parent step
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/../private.pem" as made
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/../private.pem"}
+
+  - name: tls.privateKey refuses a world-readable key
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made:
+          mode: 420
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem", mode: 420}
+
+  - name: tls.privateKey refuses a writable group
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made:
+          mode: 432
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem", mode: 432}
+
+  - name: tls.privateKey rejects an empty account
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made:
+          owner: ""
+          group: "workers"
+          mode: 384
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem", owner: "", group: "workers", mode: 384}
+
+  - name: tls.request refuses a group that starts with a dash
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+          owner: "app"
+          group: "-u"
+          mode: 420
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example", owner: "app", group: "-u", mode: 420}
+
+  - name: tls.request refuses a colon in the account
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+          owner: "app:root"
+          group: "workers"
+          mode: 420
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example", owner: "app:root", group: "workers", mode: 420}
+
+  - name: tls.request refuses the path of its key
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/server key.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/server key.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request refuses a relative key path
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "key.pem", commonName: "web.example"}
+
+  - name: tls.request rejects a slash in the name
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "node/CN=other"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "node/CN=other"}
+
+  - name: tls.request rejects no name
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: ""
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: ""}
+
+  - name: tls.request rejects a leading hyphen
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "-localhost"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "-localhost"}
+
+  - name: tls.request rejects an empty label
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "a..b"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "a..b"}
+
+  - name: tls.request rejects a name longer than 64 bytes
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ab"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ab"}
+
+  - name: tls.request rejects a newline
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "site\n"
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "site\n"}
+
+  - name: tls.selfSigned refuses the path of its request
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned requires distinct inputs
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/request.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/request.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.selfSigned refuses a request under a parent step
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/../request"
+          days: 90
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/../request", days: 90}
+
+  - name: tls.selfSigned requires a positive lifetime
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 0
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 0}
+
+  - name: tls.selfSigned refuses a repeated slash
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc//tls/cert" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc//tls/cert", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
+
+  - name: tls.privateKey refuses a NUL in a path
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/key\u0000.pem" as made
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/key\u0000.pem"}
+
+  - name: tls.selfSigned bounds the lifetime
+    source: |
+      import "std/tls" as tls
+
+      tls.selfSigned "/etc/tls/server.pem" as made:
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 36501
+
+      output: made.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 36501}
+
+  - name: tls cannot inspect a certificate against a planned request
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem"
+      tls.request "/etc/tls/request.pem":
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+      tls.selfSigned "/etc/tls/server.pem":
+          key: "/etc/tls/server key.pem"
+          request: "/etc/tls/request.pem"
+          days: 90
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "selfSigned", "/etc/tls/server.pem", "420", "", "", "/etc/tls/server key.pem", "/etc/tls/request.pem", "", "90"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 1, stdout: "same\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "7:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+        state: planned
+        changed: true
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+        state: planned
+        changed: true
+      - operation: tls.selfSigned
+        args: {path: "/etc/tls/server.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}

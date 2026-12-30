@@ -1,0 +1,29 @@
+## Requests a certificate for one DNS name (std.md, section 15).
+
+import "./material.rcl" as material
+
+## Absolute path of the file to keep.
+primary param path: string
+
+## Absolute path of the private key.
+param key: string
+
+## The DNS name for the subject and the alternative name.
+param commonName: string
+
+## Permissions of the file.
+param mode: int = 0o644
+
+## Account that owns the file.
+param owner: string? = null
+
+## Group of the file.
+param group: string? = null
+
+material path:
+    kind: "request"
+    key: key
+    commonName: commonName
+    mode: mode
+    owner: owner
+    group: group

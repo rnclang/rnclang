@@ -1,0 +1,21 @@
+## Makes a 4096-bit RSA key once (std.md, section 15).
+
+import "./material.rcl" as material
+
+## Absolute path of the file to keep.
+primary param path: string
+
+## Permissions of the file.
+param mode: int = 0o600
+
+## Account that owns the file.
+param owner: string? = null
+
+## Group of the file.
+param group: string? = null
+
+material path:
+    kind: "privateKey"
+    mode: mode
+    owner: owner
+    group: group
