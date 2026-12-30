@@ -1264,7 +1264,11 @@ The commands are those of the table of section 9.4. `changed` is `true` whenever
 `user` makes a user account exist with the given properties, or not exist.
 
 ```rcl
-user "app", description: "Report service", system: true, shell: "/usr/sbin/nologin", groups: "docker"
+user "app":
+    description: "Report service"
+    system: true
+    shell: "/usr/sbin/nologin"
+    groups: "docker"
 ```
 
 | Argument | Type | Without it | Meaning |
