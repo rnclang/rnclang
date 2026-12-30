@@ -134,12 +134,144 @@ cases:
         operation: directory
         args: {path: "/srv/shared", fullMode: 1528}
         result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1528}}
     status: success
     output: true
     calls:
       - machine: local
         operation: directory
         args: {path: "/srv/shared", fullMode: 1528}
+
+  - name: directory detects a lost set-group-ID bit
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 504}}
+    status: failed
+    error: {code: RCL5202, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+
+  - name: directory detects an unexpected sticky bit
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 504}
+        result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1016}}
+    status: failed
+    error: {code: RCL5202, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 504}
+
+  - name: directory fails when the new path vanished
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: null}
+    status: failed
+    error: {code: RCL5204, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+
+  - name: directory fails when the new path now names a file
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "file", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1528}}
+    status: failed
+    error: {code: RCL5204, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+
+  - name: directory keeps the failure of its final check
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        result: {changed: true}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        failure: {code: RCL5201}
+    status: failed
+    error: {code: RCL5201, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+
+  - name: directory needs no final stat for an ordinary mode
+    source: |
+      directory "/srv/shared" as folder:
+          mode: 0o770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", mode: 504}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", mode: 504}
 
   - name: directory keeps an explicit shared mode on a repeat
     source: |
