@@ -8,7 +8,6 @@ values:
     cutoff: "$since" if since has value else ""
     script: |
         set -eu
-        umask 077
         action=$1 cutoff=$2
         root=/var/lib/apt
         lists=$root/lists
@@ -59,13 +58,15 @@ values:
                 *) invalid ;;
             esac
         }
-        write_record() {
+        # APT and its hooks keep the caller's file creation mask.
+        write_record() (
+            umask 077
             temporary=$(mktemp "$root/.runcil-refresh.XXXXXXXX")
             trap 'rm -f -- "$temporary"' EXIT
             printf '%s%s\n' "$prefix" "$1" > "$temporary"
             mv -fT -- "$temporary" "$record"
             trap - EXIT
-        }
+        )
 
         before=$(index_time)
         read_record
