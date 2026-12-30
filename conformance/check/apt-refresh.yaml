@@ -1,0 +1,40 @@
+# Selecting the age of an APT index grants no package permissions.
+cases:
+  - name: apt.refresh takes a duration
+    source: |
+      import "std/apt"
+
+      apt.refresh:
+          maxAge: 1h
+    ok: true
+
+  - name: apt.refresh does not take a number of seconds
+    source: |
+      import "std/apt"
+
+      apt.refresh:
+          maxAge: 3600
+    error: {code: RCL2301, at: "4:13"}
+
+  - name: apt.refresh cannot change held packages
+    source: |
+      import "std/apt"
+
+      apt.refresh:
+          allowChangeHeld: true
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: apt.refresh cannot install a package
+    source: |
+      import "std/apt"
+
+      apt.refresh:
+          name: "worker"
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: the index timestamp is private to the package
+    source: |
+      import "std/apt"
+
+      apt.indexTime
+    error: {code: RCL2004, at: "3:5"}

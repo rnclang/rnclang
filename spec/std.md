@@ -25,7 +25,7 @@ These rules hold for every operation of this document:
 
 # 1. std/apt
 
-The package `std/apt` manages repositories, keys, package holds, exact versions and package removal. Use `refresh: true` with `apt.install` or `package` to refresh the index before installation.
+The package `std/apt` manages repositories, keys, the package index, holds, exact versions and package removal. Use `refresh: true` with `apt.install` or `package` to refresh the index before installation.
 
 The constant `apt.manager` is the string `"apt"`. It selects APT for `package` and `package.upgrade`. The checker checks the spelling of the name before a run. It does not check whether the target has APT.
 
@@ -235,6 +235,34 @@ The optional `purge` argument is a `bool`. Its default is `false`. A removal kee
 1. Run `apt-get` with `-q`, `-y`, `-o`, `DPkg::Lock::Timeout=300`, `--no-allow-downgrades`, `--no-allow-change-held-packages`, `--no-allow-remove-essential`, then `--purge` if requested and `--no-purge` otherwise. Append `--simulate` and `autoremove`. Set `LC_ALL` to `C` and `DEBIAN_FRONTEND` to `noninteractive` for both calls.
 2. Require exit 0 and exactly one summary of the form `0 upgraded, 0 newly installed, N to remove and M not upgraded.` for decimal numbers `N` and `M`. Require exactly `N` package actions. Each starts a line with `Remv ` for a removal or `Purg ` for a purge, followed by a package name, an optional architecture after a colon, and a space. Reject installation or configuration actions (`Inst ` and `Conf `). A failed or unrecognized simulation gives `RCL5006` before any change.
 3. With zero removals the step succeeds with `changed: false`. Otherwise run the same command without `--simulate`. A successful removal gives `changed: true`. A failed command gives `RCL5101`. A dry run performs only the simulation and reports whether a removal is planned.
+
+---
+
+## 1.7. apt.refresh
+
+Refresh the APT package index independently of installation or an upgrade. To let several maintenance jobs share a recent index, specify the longest acceptable age.
+
+```rcl
+import "std/apt"
+
+apt.refresh:
+    maxAge: 1h
+```
+
+The optional `maxAge` is a `duration`. The default, `0s`, always asks for an update. A negative duration gives `RCL4005` before any call on the machine. The operation has no package selection and grants no permission to install, upgrade, downgrade, remove or change a hold.
+
+1. Take a shared lock on the directory `/var/lib/apt` for inspection. A reusable index requires a regular package or source list in `/var/lib/apt/lists`. Look only at direct children whose names end in `_Packages` or `_Sources`, optionally followed by `.bz2`, `.gz`, `.lz4`, `.lzma`, `.xz` or `.zst`. A lock file, a partial transfer or a release description alone does not count. An empty or missing lists directory requires an update even with a recent success stamp.
+2. Use the modification time of `/var/lib/apt/periodic/update-success-stamp` when present, otherwise the time of the lists directory. Require a regular file for the stamp and directories for the APT root and the lists. Refuse symbolic links at those final components. A wrong kind gives `RCL5006`.
+3. Read the record of the last attempt at `/var/lib/apt/runcil-refresh`, if present. A pending attempt always requires another update. A successful attempt records the time of the index it checked. If that time still matches, use the modification time of the record to decide the age. This lets several jobs share a successful check even when every mirror returned an unchanged index. With no record, or a different index time, use the time from step 2. Release the shared lock.
+4. For a positive age and an index that can be reused, read the clock on the same machine with `date`, `-u`, `+%Y-%m-%dT%H:%M:%S.%NZ`. Parse the trimmed output as a `datetime`. Skip the update for an age at most `maxAge`, including a timestamp ahead of the clock.
+5. For an update, take an exclusive lock on the same directory through the final record write. Check the index and record again under the lock. If the time now meets the limit from step 4, skip the update. Otherwise write the pending record. Run `apt-get` with `update`, `-o`, `DPkg::Lock::Timeout=300`, `--error-on=any`. Set `LC_ALL` to `C` and `DEBIAN_FRONTEND` to `noninteractive`. APT must recognize this option. An unsupported option or a partial download failure fails the operation. Leave the pending record in place even if APT touched the lists.
+6. On success, check for the index again and read its time by the same rules. No index gives `RCL5006`. Replace only the pending record of this attempt. A failed read or write fails the operation.
+
+The record is a regular file with one link, of mode `0o600`, at most 64 bytes. Its single line starts with `runcil:apt.refresh:1 ` and ends with LF. The rest of the line is `pending` or the time of the index in UTC with `Z` ([values.md](values.md), section 6.2). Refuse a link, a different file kind, another mode, a larger file or an unrecognized record, including an invalid calendar date, with `RCL5006`. Each write atomically renames a private temporary file in the same directory. Only the managed machine holds the record.
+
+The operation uses the GNU file and date utilities and `flock` on the managed machine. Each lock waits up to 300 seconds. A lock failure stops the operation. The locks coordinate calls to `apt.refresh`. Other APT clients do not take these locks or keep this record.
+
+A refresh reports a change when an index appeared or its recorded time changed. The two writes to the record do not count as index changes. A dry run performs only the initial reads. It predicts a change when it would run the update. It never writes the record or calls APT.
 
 ---
 

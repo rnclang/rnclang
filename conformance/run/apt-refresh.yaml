@@ -1,0 +1,611 @@
+# Age, host metadata and changes of an APT package index.
+cases:
+  - name: apt.refresh reuses a recent index
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2026-01-01T00:10:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh accepts a stamp at the exact age limit
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2026-01-01T00:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refreshes an index one nanosecond past the limit
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59.999999999Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh accepts a timestamp ahead of the clock
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2026-01-01T10:27:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh passes a fractional threshold to the locked check
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00.123456789Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00.123456789Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh does not count the record alone as a change
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh updates when a recently emptied lists directory has no index
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh defaults to an unconditional refresh
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "0s"}}
+
+  - name: apt.refresh ignores a pending time even if the APT stamp is recent
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh previews a stale index without writing
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+        state: planned
+        changed: true
+
+  - name: apt.refresh previews no work on a fresh host
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2026-01-01T00:10:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+        changed: false
+
+  - name: apt.refresh previews an empty or pending index without reading the clock
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+        state: planned
+        changed: true
+
+  - name: apt.refresh previews an explicit unconditional refresh
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 0s
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2026-01-01T00:10:00Z\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "0s"}}
+        state: planned
+        changed: true
+
+  - name: apt.refresh rejects a negative maximum age before any probe
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: -1s
+
+      output: refreshed.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "-1s"}}
+
+  - name: apt.refresh refuses invalid index metadata or an invalid record
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 42, stdout: "\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refuses invalid metadata even in a dry run
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 42, stdout: "\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh stops at a failed read lock
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 1, stdout: "\n", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh rejects a malformed time from the inspection
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "invalid\n", stderr: ""}
+    status: failed
+    error: {code: RCL4006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh does not use the controller clock on a failed date query
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 1, stdout: "\n", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh rejects an invalid reading of the target clock
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "later\n", stderr: ""}
+    status: failed
+    error: {code: RCL4006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh leaves a pending record on an update failure
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 100, stdout: "\n", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh rejects a successful update without a usable index
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 42, stdout: "\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh does not trust an unrecognized response from an update
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "maybe\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh retries an unsuccessful download despite fresh lists on the second call
+    source: |
+      import "std/apt"
+
+      apt.refresh as first:
+          maxAge: 1h
+          policy.allowFail: true
+
+      apt.refresh as second:
+          maxAge: 1h
+
+      output: [first.failed, second.changed]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 100, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: [true, false]
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh contacts the mirrors only once after an unchanged response
+    source: |
+      import "std/apt"
+
+      apt.refresh as first:
+          maxAge: 1h
+          policy.allowFail: true
+
+      apt.refresh as second:
+          maxAge: 1h
+
+      output: [first.failed, second.changed]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: [false, false]
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}

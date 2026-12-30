@@ -1,0 +1,115 @@
+## Read or update the index on one host under a common lock (std.md, section 1.7).
+
+param update: bool = false
+param since: datetime? = null
+
+values:
+    action: "update" if update else "inspect"
+    cutoff: "$since" if since has value else ""
+    script: |
+        set -eu
+        umask 077
+        action=$1 cutoff=$2
+        root=/var/lib/apt
+        lists=$root/lists
+        stamp=$root/periodic/update-success-stamp
+        record=$root/runcil-refresh
+        prefix='runcil:apt.refresh:1 '
+        invalid() { exit 42; }
+
+        # Opening the directory for reading creates nothing on a preview.
+        [ -d "$root" ] && [ ! -L "$root" ] || invalid
+        exec 9< "$root"
+        case $action in
+            inspect) flock -s -w 300 9 ;;
+            update) flock -x -w 300 9 ;;
+            *) invalid ;;
+        esac
+
+        modified() {
+            time=$(date -u -r "$1" +%Y-%m-%dT%H:%M:%S.%NZ)
+            printf '%s\n' "$time" | sed -E 's/0+Z$/Z/; s/\.Z$/Z/'
+        }
+        index_time() {
+            [ ! -L "$stamp" ] && [ ! -L "$lists" ] || invalid
+            [ ! -e "$stamp" ] || [ -f "$stamp" ] || invalid
+            [ -e "$lists" ] || return 0
+            [ -d "$lists" ] || invalid
+            found=$(find "$lists" -maxdepth 1 -regextype posix-extended -type f \
+                -regex '.*/[^/]+_(Packages|Sources)(\.(bz2|gz|lz4|lzma|xz|zst))?' -printf x -quit)
+            [ -n "$found" ] || return 0
+            if [ -f "$stamp" ]; then modified "$stamp"; else modified "$lists"; fi
+        }
+        read_record() {
+            saved=
+            [ ! -L "$record" ] || invalid
+            [ -e "$record" ] || return 0
+            [ -f "$record" ] && [ "$(stat -c %a:%h "$record")" = 600:1 ] || invalid
+            size=$(stat -c %s "$record")
+            [ "$size" -le 64 ] || invalid
+            IFS= read -r line < "$record" || invalid
+            [ "$size" -eq "$((${#line} + 1))" ] || invalid
+            case $line in
+                "$prefix"pending) saved=pending ;;
+                "$prefix"0000-*|"$prefix") invalid ;;
+                "$prefix"*)
+                    saved=${line#"$prefix"}
+                    printf '%s\n' "$saved" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{0,8}[1-9])?Z$' || invalid
+                    date -u -d "$saved" +%s >/dev/null 2>&1 || invalid ;;
+                *) invalid ;;
+            esac
+        }
+        write_record() {
+            temporary=$(mktemp "$root/.runcil-refresh.XXXXXXXX")
+            trap 'rm -f -- "$temporary"' EXIT
+            printf '%s%s\n' "$prefix" "$1" > "$temporary"
+            mv -fT -- "$temporary" "$record"
+            trap - EXIT
+        }
+
+        before=$(index_time)
+        read_record
+        checked=$before
+        if [ "$saved" = pending ]; then
+            checked=
+        elif [ -n "$before" ] && [ "$saved" = "$before" ]; then
+            checked=$(modified "$record")
+        fi
+        if [ "$action" = inspect ]; then
+            printf '%s\n' "$checked"
+            exit 0
+        fi
+
+        # A writer may have completed while we waited for the exclusive lock.
+        if [ -n "$cutoff" ] && [ -n "$checked" ]; then
+            lower=$(date -u -d "$cutoff" +%Y%m%d%H%M%S%N)
+            actual=$(date -u -d "$checked" +%Y%m%d%H%M%S%N)
+            if printf '%s\n%s\n' "$lower" "$actual" | sort -C; then echo same; exit 0; fi
+        fi
+        write_record pending
+        held=$(stat -c %d:%i "$record")
+        apt-get update -o DPkg::Lock::Timeout=300 --error-on=any 9<&- </dev/null >&2
+        after=$(index_time)
+        [ -n "$after" ] || invalid
+        read_record
+        [ "$saved" = pending ] && [ "$(stat -c %d:%i "$record")" = "$held" ] || invalid
+        write_record "$after"
+        if [ "$after" = "$before" ]; then echo same; else echo changed; fi
+
+exec ["sh", "-s", "--", action, cutoff] as attempt:
+    stdin: script
+    readOnly: not update
+    env:
+        LC_ALL: "C"
+        DEBIAN_FRONTEND: "noninteractive"
+    okCodes: [0, 42]
+    policy.changedWhen: update and (run.dryRun or result.stdout == "changed\n")
+
+fail "apt.refresh: cannot verify the index or the refresh record":
+    code: "RCL5006"
+    when: (not update or not run.dryRun) and (attempt.exitCode != 0 or (update and (attempt.stdout ?? "") not in ["same\n", "changed\n"]))
+
+values:
+    checked: trim(attempt.stdout ?? "")
+
+output: parse[datetime](checked) if not update and checked != "" else null
