@@ -457,6 +457,11 @@ interfaces:
             default: present
             enum: [present, absent]
 
+          fullMode:            # all twelve permission bits, instead of mode
+            type: int
+            minimum: 0
+            maximum: 4095       # 0o7777
+
         capabilities:
           planning: true
           application: true
