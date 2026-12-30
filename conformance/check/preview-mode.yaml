@@ -1,0 +1,29 @@
+# The run mode belongs to the invocation (language.md, section 6.4).
+cases:
+  - name: the preview flag is a Boolean
+    source: |
+      message "preview" when run.dryRun
+      output: not run["dryRun"]
+    ok: true
+
+  - name: a parameter default cannot see the mode
+    source: |
+      param a: bool = run.dryRun
+    error: {code: RCL2009, at: "1:17"}
+
+  - name: a type default cannot see the mode
+    source: |
+      type T:
+          a: bool = run.dryRun
+    error: {code: RCL2208, at: "2:15"}
+
+  - name: a value cannot replace the run mode
+    source: |
+      values:
+          run: {dryRun: false}
+    error: {code: RCL2006, at: "2:5"}
+
+  - name: names of run fields are case sensitive
+    source: |
+      output: run.dryrun
+    error: {code: RCL2002, at: "1:13"}

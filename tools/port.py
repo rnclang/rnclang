@@ -4426,6 +4426,12 @@ def edit_dry_run(text, read):
     """Dry runs with the operations and the capabilities of Runcil, without
     the stale points of section 11 (design/spec-review.md, findings C5 and
     C6)."""
+    text = replace(text, "A scenario cannot ask whether it runs dry, and no expression tests for an "
+                   "unknown value.", "A scenario and every module it calls can read `run.dryRun` "
+                   "([language.md](language.md), section 6.4). It is `true` in a dry run and `false` "
+                   "in an ordinary run. For example, a guard `when: not run.dryRun` can leave out a "
+                   "probe of a service that is yet to start. A true guard does not change which "
+                   "operations a dry run can perform. No expression tests for an unknown value.")
     # The order of handlers is that of the text (rnclang/rnclang#525).
     text = replace(text, "are gone through in the order of their first notification (gdx.md, "
                    "section 27.2)", "are gone through in the order of gdx.md, section 27.2")
