@@ -1,0 +1,228 @@
+# Directory modes, including the special permission bits (operations.md, section 4.7).
+cases:
+  - name: directory adds the set-group-ID bit
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 504}}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        state: planned
+        changed: true
+
+  - name: directory keeps an exact mode with the set-group-ID bit
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1528}}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        changed: false
+
+  - name: directory replaces set-group-ID with the sticky bit
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o1770
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1528}}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1016}
+        state: planned
+        changed: true
+
+  - name: directory keeps the sticky bit for an ordinary request
+    source: |
+      directory "/srv/shared" as folder:
+          mode: 0o770
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1016}}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", mode: 504}
+        changed: false
+
+  - name: directory keeps inherited set-group-ID for an ordinary request
+    source: |
+      directory "/srv/shared" as folder:
+          mode: 0o770
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1528}}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", mode: 504}
+        changed: false
+
+  - name: directory compares all twelve bits at the highest mode
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o7777
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 2047}}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 4095}
+        state: planned
+        changed: true
+
+  - name: directory applies an explicit shared mode
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        result: {changed: true}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+
+  - name: directory keeps an explicit shared mode on a repeat
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o2770
+
+      output: folder.changed
+    world:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+        result: {changed: false}
+    status: success
+    output: false
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 1528}
+
+  - name: directory clears a special bit with an explicit full mode
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o770
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1528}}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 504}
+        state: planned
+        changed: true
+
+  - name: directory can remove the sticky bit on request
+    source: |
+      directory "/srv/shared" as folder:
+          fullMode: 0o755
+
+      output: folder.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/shared"}
+        result: {output: {name: "shared", path: "/srv/shared", kind: "directory", size: 4096, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 1005}}
+    status: success
+    output: true
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", fullMode: 493}
+        state: planned
+        changed: true
+
+  - name: directory refuses both modes
+    source: |
+      directory "/srv/shared":
+          mode: 0o750
+          fullMode: 0o2770
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", mode: 488, fullMode: 1528}
+
+  - name: directory refuses an absent directory with a full mode
+    source: |
+      directory "/srv/shared":
+          state: "absent"
+          fullMode: 0o2770
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - machine: local
+        operation: directory
+        args: {path: "/srv/shared", state: "absent", fullMode: 1528}

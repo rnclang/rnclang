@@ -516,15 +516,16 @@ A tool shows a diff to a person as it likes, for example in the unified format. 
 | `owner` | `string` | The owner stays. A new directory belongs to the user of the session | The user that owns the directory |
 | `group` | `string` | The group stays. A new directory has the group that the system gives it | The group of the directory |
 | `mode` | `int` | The mode stays. A new directory gets `0o755` | The permission bits, from 0 to `0o777` (`RCL4005`) |
+| `fullMode` | `int` | Use `mode` as above | All twelve permission bits, from 0 to `0o7777` (`RCL4005`) |
 | `state` | `string` | `"present"` | `"present"`: the directory exists. `"absent"`: nothing has the path |
 
 With `state: "present"`:
 
 1. If nothing has the path, the directory is created. Directories on the way that do not exist are created too: they belong to the user of the session and get the mode that the machine gives a new directory. The directory of the path is created so that only the user of the session can use it. Then it gets its owner and its group, and then its mode. `changed` is `true`.
-2. If the path is a directory, its owner, its group and the lowest nine bits of its mode are compared with the arguments that are given. What differs is set: the owner and the group first, then the mode. `changed` is `true` if something was set, and `false` otherwise.
+2. If the path is a directory, its owner, its group and the requested bits of its mode are compared with the arguments that are given. What differs is set: the owner and the group first, then the mode. `changed` is `true` if something was set, and `false` otherwise.
 3. A link, also one to a directory, a file and another kind of entry are `RCL5203`. A link is not followed.
 
-The bits above `0o777` of a directory are not compared and not set.
+`mode` compares and sets only the lowest nine bits. It preserves any special bits, including the set-group-ID bit inherited from a parent directory. `fullMode` compares and sets all twelve bits, including set-user-ID, set-group-ID and the sticky bit. For example, `fullMode: 0o2770` requests set-group-ID, and `fullMode: 0o770` clears all special bits. Only the named directory gets this mode.
 
 On a machine with SELinux, a new directory gets the label that the policy has for its path, and so do the new directories on the way. A problem there does not fail the operation: `changed` is `true`, and a tool reports the problem as a warning, as for `file` (section 4.2). A directory that exists keeps its label, and the label is not compared.
 
@@ -535,7 +536,7 @@ With `state: "absent"`:
 - A directory that is not empty is `RCL5204`, and nothing is removed.
 - A link, a file and another kind of entry are `RCL5203`.
 
-`state: "absent"` with `owner`, `group` or `mode` fails with `RCL4005` before the operation starts, at the operation, as arguments that do not go together (section 1.3). The checker does not report it.
+Giving both `mode` and `fullMode`, or giving `state: "absent"` with `owner`, `group`, `mode` or `fullMode`, fails with `RCL4005` before the operation starts, at the operation, as arguments that do not go together (section 1.3). The checker does not report it.
 
 | The path | Result |
 |---|---|
@@ -559,7 +560,7 @@ The first row that fits decides.
 | Nothing | `changed` is `true`; with `state: "absent"`, `false` |
 | A link or another kind of entry | The failure `RCL5203`, as in a run |
 | A directory, with `state: "absent"` | `changed` is `true`. A run can still fail if the directory is not empty |
-| A directory whose lowest nine bits of the mode differ from `mode` | `changed` is `true` |
+| A directory whose lowest nine bits differ from `mode` or whose twelve permission bits differ from `fullMode` | `changed` is `true` |
 | A directory, and `owner` or `group` is given | `changed` is unknown: `fs.stat` does not describe the owner and the group |
 | A directory otherwise | `changed` is `false` |
 

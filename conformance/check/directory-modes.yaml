@@ -1,0 +1,19 @@
+# Full permission modes of directories (operations.md, section 4.7).
+cases:
+  - name: directory refuses a bit above the full mode
+    source: |
+      directory "/srv/shared":
+          fullMode: 0o10000
+    error: {code: RCL4005, at: "2:15"}
+
+  - name: directory refuses a negative full mode
+    source: |
+      directory "/srv/shared":
+          fullMode: -1
+    error: {code: RCL4005, at: "2:15"}
+
+  - name: the full mode of a directory accepts all twelve permission bits
+    source: |
+      directory "/srv/shared":
+          fullMode: 0o7777
+    ok: true
