@@ -1,0 +1,491 @@
+# A direct database grant (std.md, section 11.4).
+cases:
+  - name: postgres.connect adds a direct grant even with access through PUBLIC
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "f\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('GRANT CONNECT ON DATABASE %I TO %I', convert_from(decode('7265706f727473', 'hex'), 'UTF8'), convert_from(decode('726561646572', 'hex'), 'UTF8')) \gexec
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "t\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+
+  - name: postgres.connect keeps an existing direct grant
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "t\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+
+  - name: postgres.connect previews the grant without writing
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "f\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+        state: planned
+        changed: true
+
+  - name: postgres.connect previews no change for a direct grant
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "t\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+
+  - name: postgres.connect quotes names on the server and uses the connection options twice
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "Test \"One\"" as granted:
+          grantee: "O'Neil"
+          host: "/srv/db"
+          port: 5433
+          user: "admin"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-h", "/srv/db", "-p", "5433", "-U", "admin"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('5465737420224f6e6522', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('4f274e65696c', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "f\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-h", "/srv/db", "-p", "5433", "-U", "admin"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('GRANT CONNECT ON DATABASE %I TO %I', convert_from(decode('5465737420224f6e6522', 'hex'), 'UTF8'), convert_from(decode('4f274e65696c', 'hex'), 'UTF8')) \gexec
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('5465737420224f6e6522', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('4f274e65696c', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "t\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.connect
+        args: {name: "Test \"One\"", grantee: "O'Neil", host: "/srv/db", port: 5433, user: "admin"}
+
+  - name: postgres.connect refuses a missing database or role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+
+  - name: postgres.connect refuses a second reply
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "f\nt\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+
+  - name: postgres.connect refuses a truncated reply
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "f", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+
+  - name: postgres.connect detects a grant that did not take effect
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "f\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('GRANT CONNECT ON DATABASE %I TO %I', convert_from(decode('7265706f727473', 'hex'), 'UTF8'), convert_from(decode('726561646572', 'hex'), 'UTF8')) \gexec
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('7265706f727473', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('726561646572', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "f\n", stderr: ""}
+    status: failed
+    error: {code: RCL5005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "reader"}
+
+  - name: postgres.connect refuses more than one database
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "shop,other" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "shop,other", grantee: "reader"}
+
+  - name: postgres.connect refuses a name containing a NUL
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "a\u0000b"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "a\u0000b"}
+
+  - name: postgres.connect refuses an empty database name
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "", grantee: "reader"}
+
+  - name: postgres.connect refuses an empty grantee
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: ""
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: ""}
+
+  - name: postgres.connect refuses an overlong name
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" as granted:
+          grantee: "reader"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", grantee: "reader"}
+
+  - name: postgres.connect refuses an overlong multibyte grantee
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "éééééééééééééééééééééééééééééééé"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "éééééééééééééééééééééééééééééééé"}
+
+  - name: postgres.connect refuses PUBLIC as the role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "PUBLIC"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "PUBLIC"}
+
+  - name: postgres.connect refuses public as the role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "public"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "public"}
+
+  - name: postgres.connect refuses CURRENT_ROLE as the role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "CURRENT_ROLE"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "CURRENT_ROLE"}
+
+  - name: postgres.connect refuses CURRENT_USER as the role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "CURRENT_USER"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "CURRENT_USER"}
+
+  - name: postgres.connect refuses SESSION_USER as the role
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "SESSION_USER"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "SESSION_USER"}
+
+  - name: postgres.connect refuses more than one grantee
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "reports" as granted:
+          grantee: "a,b"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {name: "reports", grantee: "a,b"}

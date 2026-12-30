@@ -805,7 +805,7 @@ A dry run makes the call of step 1 and leaves the script out. If `creates` is mi
 
 # 11. std/postgres
 
-The package `std/postgres` keeps roles and databases of a PostgreSQL server. It needs the program `psql` on the machine of the session and installs nothing. The server has the version 13 or later.
+The package `std/postgres` keeps roles, databases and connection rights on a PostgreSQL server. It needs the program `psql` on the machine of the session and installs nothing. The server has the version 13 or later.
 
 ```rcl
 import "std/postgres" as postgres
@@ -928,6 +928,33 @@ A `state` other than these two is `RCL4005`.
 | Has the database with this owner; or does not have it, with `"absent"` | `success`, `changed: false` |
 | Has no such database, or another role owns it; or has it, with `"absent"` | `success`, `changed: true` |
 | Has it with another encoding or locale | `RCL5006`, `changed: false` |
+
+## 11.4. postgres.connect
+
+`postgres.connect` gives one existing role the right to connect to one existing database.
+
+```rcl
+import "std/postgres" as postgres
+
+postgres.connect "reports":
+    grantee: "reader"
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | The name of the database |
+| `grantee` | `string` | Required | The name of the role that gets `CONNECT` |
+
+- A grant to `PUBLIC` or to another role the grantee belongs to does not count. The operation reads the database access list for the role itself. An existing grant with the grant option counts and keeps that option.
+- Give a single database and role. A comma in either name or a role of `PUBLIC`, `CURRENT_ROLE`, `CURRENT_USER` and `SESSION_USER`, in any letter case, is `RCL4005`.
+- The operation never revokes rights. When a grant is missing, the second call runs `GRANT CONNECT` and checks the access list again. A dry run only reads the list.
+
+| Machine before the operation | Result |
+|---|---|
+| The role has a direct grant | `success`, `changed: false` |
+| The role needs a grant and gets it | `success`, `changed: true` |
+| The database or the role is missing, or the first reply is unclear | `RCL5006` |
+| The second call fails or does not confirm the grant | `RCL5005` |
 
 ---
 
