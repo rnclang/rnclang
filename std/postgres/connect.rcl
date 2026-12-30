@@ -1,0 +1,61 @@
+## Gives one role CONNECT on one PostgreSQL database (std.md, section 11.4).
+
+## The name of the database.
+primary param name: string
+
+## The role that gets a direct grant.
+param grantee: string
+
+## The address of the server, or the directory of its socket.
+param host: string? = null
+
+## The port of the server.
+param port: int? = null
+
+## The role that makes the changes.
+param user: string? = null
+
+values:
+    name63: '^([0-9a-f]{2}){1,63}$'
+
+fail "postgres.connect: a name is empty, has more than 63 bytes, or holds a NUL":
+    code: "RCL4005"
+    when: len([n for n in [name, grantee] when not regex.matches(hex.encode(convert[bytes](n)), name63) or contains(n, "\u0000")]) > 0
+
+fail "postgres.connect: give one database and one named role":
+    code: "RCL4005"
+    when: contains(name, ",") or contains(grantee, ",") or lower(grantee) in ["public", "current_role", "current_user", "session_user"]
+
+values:
+    psql: concat(
+        ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
+        ["-h", host] if host has value else [],
+        ["-p", "$port"] if port has value else [],
+        ["-U", user] if user has value else [],
+    )
+    databaseName: "convert_from(decode('$(hex.encode(convert[bytes](name)))', 'hex'), 'UTF8')"
+    roleName: "convert_from(decode('$(hex.encode(convert[bytes](grantee)))', 'hex'), 'UTF8')"
+    # Check the role's own grant even when PUBLIC already allows connections.
+    query: f|
+        SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+          WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+        FROM pg_database AS d CROSS JOIN pg_roles AS r
+        WHERE d.datname = $databaseName
+          AND r.rolname = $roleName;
+
+exec psql as asked:
+    readOnly: true
+    stdin: "SET search_path = pg_catalog;\n$query"
+    env.LC_ALL: "C"
+
+fail "postgres.connect: expected one database and one role":
+    code: "RCL5006"
+    when: (asked.stdout ?? "") not in ["t\n", "f\n"]
+
+exec psql:
+    when: asked.stdout == "f\n"
+    stdin: "SET search_path = pg_catalog;\nSELECT format('GRANT CONNECT ON DATABASE %I TO %I', $databaseName, $roleName) \\gexec\n$query"
+    env.LC_ALL: "C"
+    policy:
+        changedWhen: true
+        failedWhen: result.exitCode != 0 or result.stdout != "t\n"
