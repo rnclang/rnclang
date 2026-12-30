@@ -2710,6 +2710,7 @@ The same rules apply to local imports, the files of `@embed` (chapter 23) and ex
 - A file path starts with `./` or `../`. It is relative to the directory of the file that contains the reference. The separator is `/` on every system.
 - Resolve `.` and `..` from left to right. A path without the required prefix, with an empty part, or with a step above the project root is `RCL2106` at the path.
 - The resulting name is relative to the root, with `/` between its parts. Comparison is exact and case-sensitive. Load a module once per name, even if several imports reach it.
+- A local path cannot cross the boundary of a registered package ([project.md](project.md), section 3). This applies to the normalized name and to the file after following symbolic links. A crossing is `RCL2106` at the path.
 - Follow symbolic links. The opened file must be inside the root after following the links in both paths. A link outside the root is `RCL2106` at the path. Two different names that reach the same file through a link are still different modules.
 - A file that cannot be found or read is `RCL2101` at the path. A file that exceeds a size limit is `RCL2107` at the path. Count a file only once toward the total, even if several names reach it.
 
@@ -2955,7 +2956,7 @@ Through its alias, an importing file can use these parts of a module.
 
 Nothing else is exported: no parameter, value, result, resource, handler, session or secret, and no alias that the module declares. `a.b.Server` does not reach a module `b` that `a` imports. It is the error `RCL2005`, at `b`.
 
-Every declaration of these kinds at the top of a file is exported. There are no private declarations.
+Every declaration of these kinds at the top of a file is exported to a module that can import that file. There are no private declarations within a file. Across a package boundary, the manifest determines the exports ([project.md](project.md), section 3).
 
 A module can be imported for its declarations alone. An import runs nothing, and an alias that is never used is not an error.
 
