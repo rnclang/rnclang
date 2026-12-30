@@ -1245,6 +1245,8 @@ Giving both `mode` and `fullMode`, or giving `state: "absent"` with `owner`, `gr
 | With `state: "absent"`: a directory that is not empty | `GDX5204` |
 | With `state: "absent"`: a link, a file or another kind of entry | `GDX5203` |
 
+After `directory` changes a directory with `fullMode`, it calls `fs.stat` on the path. A failure of this call is the failure of the operation. A missing path or one that no longer names a directory is `GDX5204`. If any of the twelve permission bits differs from `fullMode`, the operation fails with `GDX5202`. In all three cases the change already made counts as a change. An unchanged directory and a request without `fullMode` need no such check.
+
 In a dry run `directory` makes one call of `host`, `fs.stat` of the path, and changes nothing.
 
 The first row that fits decides.
