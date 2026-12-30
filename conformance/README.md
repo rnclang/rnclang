@@ -639,6 +639,7 @@ new working directory with the files of the case, as
 |---|---|
 | `name` | Unique within the file |
 | `files` | A mapping from paths relative to the working directory to their texts: playbooks, the files of roles, and inventories |
+| `roleDirs` | Optional nonempty list of project directories. Both commands take `--project-root .` and one `--role-dir` per element, in order, before the entry paths. A missing directory can test a command error. |
 | `paths` | The paths after the command name. Each names a file of `files`, a directory that holds some of them, or nothing that exists |
 | `status` | The exit status: 0, 1 or 2 |
 | `reported` | For the status 0 or 1, the places of the lines that report something not converted, each `file:line`, in any order. Empty for the status 0 |

@@ -1,0 +1,85 @@
+# Named role search is a choice of the caller. A malformed task file in
+# another directory must never be read when the first match is valid.
+cases:
+  - name: the first directory with the role wins
+    files:
+      plays/site.yml: |
+        - hosts: all
+          roles: [setup]
+      one/setup/tasks/main.yml: "[]"
+      two/setup/tasks/main.yml: "["
+    roleDirs: [one, two]
+    paths: [plays/site.yml]
+    status: 0
+    reported: []
+
+  - name: a role in the second directory can be imported
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [setup]
+      one/other/tasks/main.yml: "["
+      -shared/setup/tasks/main.yml: "[]"
+    roleDirs: [one, -shared]
+    check: site.yml
+    status: 0
+
+  - name: the roles beside the playbook have priority
+    files:
+      plays/site.yml: |
+        - hosts: all
+          roles: [setup]
+      plays/roles/setup/tasks/main.yml: "[]"
+      common/setup/tasks/main.yml: "["
+    roleDirs: [common]
+    paths: [plays/site.yml]
+    status: 0
+    reported: []
+
+  - name: a role dependency uses the same search order
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [setup]
+      one/helper/tasks/main.yml: "[]"
+      two/setup/meta/main.yml: |
+        dependencies: [helper]
+      two/setup/tasks/main.yml: "[]"
+      two/helper/tasks/main.yml: "["
+    roleDirs: [one, two]
+    check: site.yml
+    status: 0
+
+  - name: a missing directory after a match prevents conversion
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [setup]
+      common/setup/tasks/main.yml: "[]"
+    roleDirs: [common, missing]
+    paths: [site.yml]
+    status: 2
+
+  - name: an ordinary file is no directory for roles
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [setup]
+      roles/setup/tasks/main.yml: "[]"
+      regular: "text"
+    roleDirs: [regular]
+    check: site.yml
+    status: 2
+
+  - name: a configuration file does not add a role directory
+    files:
+      ansible.cfg: |
+        [defaults]
+        roles_path = common
+      site.yml: |
+        - hosts: all
+          roles: [setup]
+      common/setup/tasks/main.yml: "[]"
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]

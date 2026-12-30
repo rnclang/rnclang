@@ -38,7 +38,7 @@ A tool can have more commands and more options. This document does not define th
 
 - A scenario with an error of syntax or of the check is not built. The tool reports the errors and ends with the status 3.
 - Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
-- The options of `run` itself stand before the path: `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), the options of a run over an inventory ([inventory.md](inventory.md), section 6), and options of the tool that this document does not define.
+- The options of `run` itself stand before the path: `--role-dir` (section "Directories for roles"), `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), the options of a run over an inventory ([inventory.md](inventory.md), section 6), and options of the tool that this document does not define.
 - With `--inventory`, without `--allow-local-inventory` and without a parameter of the type `Inventory`, `run` runs the scenario once for each selected host, through the wrapper of [inventory.md](inventory.md), section 5.
 - The options of a program can also stand before the path, except `--help` and `--version`, which belong to the tool there. Before the path they mean the same as after it.
 
@@ -199,6 +199,21 @@ tool convert path... -o dir
 - An input that cannot be read, that is not valid YAML, or that is neither a playbook, nor a role, nor a list of tasks, nor an inventory, is an error of the command line. So is a file that holds plays and tasks. The tool reports it with its place and writes nothing.
 
 The exit status is 0 if everything was converted, 1 if a line reports something that was not converted, and 2 for an error of the command line. It is also 2 if the result cannot be written, whatever the lines report.
+
+### Directories for roles
+
+The caller can give `--role-dir dir` more than once to `convert` and to commands that read files of Ansible as entries or imports. Each directory holds roles, one subdirectory per name. The option belongs to the tool. For `run` it stands before the entry path. It adds no option to a program.
+
+```text
+tool convert --project-root . --role-dir services --role-dir common plays/site.yml -o out
+tool check --project-root . --role-dir services --role-dir common plays/site.yml
+```
+
+- A directory is relative to the project root. An absolute path must start at that root. Every component below the root names a directory, without parent components or symbolic links. The package store under `.runcil` is outside the search. Validate all the directories before converting any role, even those after a match. An invalid or missing directory is an error of the command line.
+- The section "The project" gives the root. When `convert` gets this option and no `--project-root`, it takes the project root of the first input. All inputs and all files read for them must stay inside that root. The paths of the inputs and of the output keep their usual meaning.
+- With this option the search for a role by name starts in `roles/` beside the playbook. It continues in the given directories in order, then beside the calling role and finally beside the playbook. Omit a location that has no such caller. For an entry without a playbook, start with the local `roles/` of the entry. The explicit directories replace the additional search in `roles/` under the project root.
+- A match is a directory with the requested name. A missing candidate lets the search continue. A symbolic link in the candidate path or an error in the selected role never selects a later copy. A dependency, a handler and a nested call use the search of the calling playbook. Explicit paths beginning with `../` keep their own rules.
+- With no `--role-dir`, the search stays as before. The tool reads neither `ansible.cfg` nor the environment of Ansible. It installs no role.
 
 ### Files of Ansible in an import
 
