@@ -1,0 +1,63 @@
+## Install one exact Debian package version (std.md, section 1.5).
+
+## One package name, optionally with its architecture.
+primary param name: string
+
+## An exact version, including any epoch and Debian revision.
+param version: string
+
+## Allow APT to change a held package in this transaction.
+param allowChangeHeld: bool = false
+
+## Allow APT to install an older version in this transaction.
+param allowDowngrade: bool = false
+
+## Refresh the index before changing the version.
+param refresh: bool = false
+
+fail "apt.install: expected an exact package name and version":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[a-z0-9][a-z0-9+.-]+(:[a-z0-9][a-z0-9-]*)?$') or not regex.matches(version, '^[0-9][a-zA-Z0-9.+~:-]*$')
+
+exec.read ["dpkg-query", "--show", '--showformat=${db:Status-Status} ${Version}\n', name] as current:
+    okCodes: [0, 1]
+
+values:
+    change: current.exitCode != 0 or current.stdout != "installed $version\n"
+    spec: "$name=$version"
+    lock: ["-o", "DPkg::Lock::Timeout=300"]
+    keep: ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+    # Set both switches even when false. A machine's APT configuration
+    # cannot authorize either change on the caller's behalf.
+    permissions: [
+        "--allow-downgrades" if allowDowngrade else "--no-allow-downgrades",
+        "--allow-change-held-packages" if allowChangeHeld else "--no-allow-change-held-packages",
+    ]
+
+exec concat(["apt-get", "update"], lock):
+    when: change and refresh
+    env.DEBIAN_FRONTEND: "noninteractive"
+    policy.changedWhen: false
+
+# APT can treat an unknown name containing a dot or a plus as a regular
+# expression. Check the actual package and version fields before writing.
+values:
+    verifyName: change and regex.matches(name, '[.+]')
+
+exec.read ["apt-cache", "show", "--", spec] as candidate:
+    when: verifyName
+    okCodes: [0, 100]
+
+values:
+    fields: split(candidate.stdout ?? "", "\n")
+    packages: [f for f in fields when startsWith(f, "Package:")]
+    versions: [f for f in fields when startsWith(f, "Version:")]
+
+fail "apt.install: expected the exact package and version in the APT cache":
+    code: "RCL5006"
+    when: verifyName and ((candidate.exitCode ?? 100) != 0 or packages != ["Package: " + split(name, ":")[0]] or versions != ["Version: " + version])
+
+exec concat(["apt-get", "install", "--yes"], lock, keep, permissions, [spec]):
+    when: change
+    env.DEBIAN_FRONTEND: "noninteractive"
+    policy.changedWhen: true

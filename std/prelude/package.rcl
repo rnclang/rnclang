@@ -10,12 +10,6 @@ param state: string = "present"
 ## The version of the one package of names, as the package manager writes it.
 param version: string? = null
 
-## Permit an exact APT version to replace a held version.
-param allowChangeHeld: bool = false
-
-## Permit an exact APT version to be older than the installed one.
-param allowDowngrade: bool = true
-
 ## true: refresh the index of the package manager before a change.
 param refresh: bool = false
 
@@ -32,7 +26,6 @@ values:
         "at least one name is needed" if len(wanted) == 0 else null,
         "a name is empty or starts with -" if len([n for n in wanted when n == "" or startsWith(n, "-")]) > 0 else null,
         "the state $state is not present, latest or absent" if state not in ["present", "latest", "absent"] else null,
-        "allowChangeHeld and allowDowngrade need a version and manager apt" if (allowChangeHeld or not allowDowngrade) and (version == null or manager != "apt") else null,
         "version needs exactly one name and the state present" if version != null and (len(wanted) != 1 or state != "present") else null,
         "a name in enableRepositories is empty or has a comma or white space" if len([r for r in enableRepositories when not regex.matches(r, '^[^\s,]+$')]) > 0 else null,
         "the manager is not apt, dnf, yum, zypper, apk or pacman" if manager != null and manager not in ["apt", "dnf", "yum", "zypper", "apk", "pacman"] else null,
@@ -41,10 +34,6 @@ values:
 fail "package: $(join(problems, '; '))":
     code: "RCL4005"
     when: len(problems) > 0
-
-fail "package: a held package needs an exact name and version":
-    code: "RCL4005"
-    when: allowChangeHeld and (not regex.matches(wanted[0], '^[a-z0-9][a-z0-9+.-]+(:[a-z0-9][a-z0-9-]*)?$') or not regex.matches(version ?? "", '^[0-9][a-zA-Z0-9.+~:-]*$'))
 
 facts as machine:
     when: manager == null
@@ -93,11 +82,7 @@ values:
     specs: [n if version == null else "$n$joiner$(version ?? '')" for n in toInstall]
     lock: ["-o", "DPkg::Lock::Timeout=300"]
     keep: ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
-    allow: [o for o in [
-        "--allow-downgrades" if tool == "apt" and version != null and allowDowngrade else null,
-        "--oldpackage" if tool == "zypper" and version != null else null,
-        "--allow-change-held-packages" if allowChangeHeld else null,
-    ] when o != null]
+    allow: [o for o in ["--allow-downgrades" if tool == "apt" else "--oldpackage"] when version != null and tool in ["apt", "zypper"]]
     enable: ["--enablerepo=$r" for r in enableRepositories]
     commands: match tool
         "apt":
@@ -139,25 +124,6 @@ exec commands.refresh:
     when: refresh and len(toInstall) + len(toUpgrade) > 0
     env: envs[tool]
     policy.changedWhen: false
-
-# APT can treat an unknown name containing a dot or a plus as a regular
-# expression. The cache query can do this too. Read the actual package
-# and version fields before permitting a change to a held package.
-values:
-    verifyName: allowChangeHeld and len(toInstall) > 0 and regex.matches(wanted[0], '[.+]')
-
-exec.read ["apt-cache", "show", "--", specs[0]] as candidate:
-    when: verifyName
-    okCodes: [0, 100]
-
-values:
-    fields: split(candidate.stdout ?? "", "\n")
-    packages: [f for f in fields when startsWith(f, "Package:")]
-    versions: [f for f in fields when startsWith(f, "Version:")]
-
-fail "package: expected the exact package and version in the APT cache":
-    code: "RCL5006"
-    when: verifyName and ((candidate.exitCode ?? 100) != 0 or packages != ["Package: " + split(wanted[0], ":")[0]] or versions != ["Version: " + (version ?? "")])
 
 # What an upgrade would do. The call only reads, so a dry run makes it too.
 # dnf and yum answer their question with no, and then end with 1. pacman ends
