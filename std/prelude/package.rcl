@@ -44,7 +44,7 @@ fail "package: $(join(problems, '; '))":
 
 fail "package: a held package needs an exact name and version":
     code: "RCL4005"
-    when: allowChangeHeld and (not regex.matches(wanted[0], '^[a-z0-9][a-z0-9-]+(:[a-z0-9][a-z0-9-]*)?$') or not regex.matches(version ?? "", '^[0-9][a-zA-Z0-9.+~:-]*$'))
+    when: allowChangeHeld and (not regex.matches(wanted[0], '^[a-z0-9][a-z0-9+.-]+(:[a-z0-9][a-z0-9-]*)?$') or not regex.matches(version ?? "", '^[0-9][a-zA-Z0-9.+~:-]*$'))
 
 facts as machine:
     when: manager == null
@@ -139,6 +139,25 @@ exec commands.refresh:
     when: refresh and len(toInstall) + len(toUpgrade) > 0
     env: envs[tool]
     policy.changedWhen: false
+
+# APT can treat an unknown name containing a dot or a plus as a regular
+# expression. The cache query can do this too. Read the actual package
+# and version fields before permitting a change to a held package.
+values:
+    verifyName: allowChangeHeld and len(toInstall) > 0 and regex.matches(wanted[0], '[.+]')
+
+exec.read ["apt-cache", "show", "--", specs[0]] as candidate:
+    when: verifyName
+    okCodes: [0, 100]
+
+values:
+    fields: split(candidate.stdout ?? "", "\n")
+    packages: [f for f in fields when startsWith(f, "Package:")]
+    versions: [f for f in fields when startsWith(f, "Version:")]
+
+fail "package: expected the exact package and version in the APT cache":
+    code: "RCL5006"
+    when: verifyName and ((candidate.exitCode ?? 100) != 0 or packages != ["Package: " + split(wanted[0], ":")[0]] or versions != ["Version: " + (version ?? "")])
 
 # What an upgrade would do. The call only reads, so a dry run makes it too.
 # dnf and yum answer their question with no, and then end with 1. pacman ends

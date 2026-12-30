@@ -453,7 +453,7 @@ cases:
       - operation: package
         args: {names: ["app*"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
 
-  - name: package rejects ambiguous dotted held names
+  - name: package refuses a dotted name that matched a different package
     source: |
       package "app.foo" as pkg:
           manager: "apt"
@@ -462,14 +462,22 @@ cases:
           allowDowngrade: false
 
       output: pkg.changed
-    world: []
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 0, stdout: "Package: appxfoo\nVersion: 2\n", stderr: ""}
     status: failed
-    error: {code: RCL4005, at: "1:1"}
+    error: {code: RCL5006, at: "1:1"}
     calls:
       - operation: package
         args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
 
-  - name: package rejects ambiguous plus held names
+  - name: package refuses a plus name that matched a different package
     source: |
       package "app+foo" as pkg:
           manager: "apt"
@@ -478,12 +486,168 @@ cases:
           allowDowngrade: false
 
       output: pkg.changed
-    world: []
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app+foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app+foo=2"]}
+        result: {exitCode: 0, stdout: "Package: appfoo\nVersion: 2\n", stderr: ""}
     status: failed
-    error: {code: RCL4005, at: "1:1"}
+    error: {code: RCL5006, at: "1:1"}
     calls:
       - operation: package
         args: {names: ["app+foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a different version from the cache
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 0, stdout: "Package: app.foo\nVersion: 12\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a mixed cache answer
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 0, stdout: "Package: app.foo\nVersion: 2\n\nPackage: appxfoo\nVersion: 2\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a failed cache query
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 100, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package accepts an exact dotted package
+    source: |
+      package "app.foo:amd64" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo:amd64"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo:amd64=2"]}
+        result: {exitCode: 0, stdout: "Package: app.foo\nVersion: 2\nArchitecture: amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--allow-change-held-packages", "app.foo:amd64=2"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["app.foo:amd64"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package accepts an exact plus package
+    source: |
+      package "tool++" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "tool++"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "tool++=2"]}
+        result: {exitCode: 0, stdout: "Package: tool++\nVersion: 2\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--allow-change-held-packages", "tool++=2"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["tool++"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package leaves a matching dotted package alone
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 2\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
 
   - name: package requires a version for the held package option
     source: |
