@@ -217,6 +217,25 @@ Success gives `changed: true`. A refusal by APT fails the step. The operation ne
 
 ---
 
+## 1.6. apt.removeUnused
+
+Remove dependencies APT installed automatically and no longer needs. Use this operation to clean up after earlier package changes. To remove specific packages, use `apt.remove` (section 1.4).
+
+```rcl
+import "std/apt"
+
+apt.removeUnused:
+    purge: true
+```
+
+The optional `purge` argument is a `bool`. Its default is `false`. A removal keeps configuration files unless the caller explicitly requests a purge. This operation grants no permission to downgrade, change held packages or remove essential packages.
+
+1. Run `apt-get` with `-q`, `-y`, `-o`, `DPkg::Lock::Timeout=300`, `--no-allow-downgrades`, `--no-allow-change-held-packages`, `--no-allow-remove-essential`, then `--purge` if requested and `--no-purge` otherwise. Append `--simulate` and `autoremove`. Set `LC_ALL` to `C` and `DEBIAN_FRONTEND` to `noninteractive` for both calls.
+2. Require exit 0 and exactly one summary of the form `0 upgraded, 0 newly installed, N to remove and M not upgraded.` for decimal numbers `N` and `M`. Require exactly `N` package actions. Each starts a line with `Remv ` for a removal or `Purg ` for a purge, followed by a package name, an optional architecture after a colon, and a space. Reject installation or configuration actions (`Inst ` and `Conf `). A failed or unrecognized simulation gives `RCL5006` before any change.
+3. With zero removals the step succeeds with `changed: false`. Otherwise run the same command without `--simulate`. A successful removal gives `changed: true`. A failed command gives `RCL5101`. A dry run performs only the simulation and reports whether a removal is planned.
+
+---
+
 # 2. std/yum
 
 The package `std/yum` adds repositories of YUM and DNF. It does not refresh the metadata of the repositories: `package` with `refresh: true` does.

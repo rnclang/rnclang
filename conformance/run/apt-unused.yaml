@@ -1,0 +1,255 @@
+# APT removes automatic dependencies only after a removal-only simulation.
+cases:
+  - name: apt.removeUnused keeps configuration by default
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\nRemv sample-a [1]\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused purges only by explicit request
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned:
+          purge: true
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\nPurg sample-a [1]\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--purge", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: true}
+
+  - name: apt.removeUnused takes no action when nothing is unused
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused previews two removals without changing the packages
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned:
+          purge: false
+
+      output: cleaned.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "Reading package lists...\n0 upgraded, 0 newly installed, 2 to remove and 3 not upgraded.\nRemv sample-a [1]\nRemv sample-b:amd64 [2]\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+        state: planned
+        changed: true
+
+  - name: apt.removeUnused previews no work after cleanup
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned:
+          purge: true
+
+      output: cleaned.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: true}
+        changed: false
+
+  - name: apt.removeUnused refuses a failed simulation
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 100, stdout: "0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\nRemv sample-a [1]\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused refuses a missing summary
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused rejects an incomplete list of removals
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 2 to remove and 0 not upgraded.\nRemv sample-a [1]\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused rejects an unexpected purge
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\nPurg sample-a [1]\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused refuses a plan with another action
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\nRemv sample-a [1]\nInst unexpected [1]\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused propagates an error of the actual removal
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\nRemv sample-a [1]\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 100, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused refuses two conflicting summaries
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "1 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\n0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.\nRemv sample-a [1]\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}
+
+  - name: apt.removeUnused rejects package configuration in a removal plan
+    source: |
+      import "std/apt"
+
+      apt.removeUnused as cleaned
+
+      output: cleaned.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--simulate", "autoremove"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\nConf sample-a [1]\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.removeUnused
+        args: {purge: false}

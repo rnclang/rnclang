@@ -1,0 +1,30 @@
+## Removes dependencies APT no longer needs (std.md, section 1.6).
+
+## Also delete the configuration files of the removed packages.
+param purge: bool = false
+
+values:
+    options: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--purge" if purge else "--no-purge"]
+
+probe concat(options, ["--simulate", "autoremove"]) as simulation:
+    env:
+        LC_ALL: "C"
+        DEBIAN_FRONTEND: "noninteractive"
+
+values:
+    report: simulation.stdout ?? ""
+    action: "Purg" if purge else "Remv"
+    count: len(regex.findAll(report, "(?m)^$action " + '[a-z0-9][a-z0-9+.-]*(:[a-z0-9-]+)? '))
+    summaries: regex.findAll(report, '(?m)^[0-9]+ upgraded, ')
+    summary: "(?m)^0 upgraded, 0 newly installed, $count to remove and " + '[0-9]+ not upgraded\.$'
+
+fail "apt.removeUnused: expected a removal-only simulation":
+    code: "RCL5006"
+    when: simulation.exitCode != 0 or len(summaries) != 1 or not regex.matches(report, summary) or regex.matches(report, '(?m)^(Inst|Conf) ') or len(regex.findAll(report, '(?m)^(Purg|Remv) ')) != count
+
+exec concat(options, ["autoremove"]):
+    when: count > 0
+    env:
+        LC_ALL: "C"
+        DEBIAN_FRONTEND: "noninteractive"
+    policy.changedWhen: true
