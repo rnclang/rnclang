@@ -16,6 +16,9 @@ param single groups: list[string]? = null
 ## true: the user gets the groups in addition to those it has. false: exactly these.
 param append: bool = false
 
+## The account description. Use an empty string to clear it.
+param description: string? = null
+
 ## The login shell.
 param shell: string? = null
 
@@ -33,6 +36,7 @@ values:
     problems: [p for p in [
         "a name is empty, starts with -, or holds a colon, a comma or white space" if len([w for w in words when not regex.matches(w, '^[^-:,\s][^:,\s]*$')]) > 0 else null,
         "the state $state is neither present nor absent" if state not in ["present", "absent"] else null,
+        "the description holds a colon, a carriage return, a line feed or a NUL" if regex.matches(description ?? "", '[:\r\n]') or contains(description ?? "", "\u0000") else null,
         "the shell or the home holds a line feed or :" if regex.matches((shell ?? "") + (home ?? ""), '[:\n]') else null,
     ] when p != null]
 
@@ -69,6 +73,7 @@ values:
         ["--gid", group ?? ""] if group != null and (not exists or entry[3] not in gids) else null,
         ["--append"] if exists and append and groupsDiffer else null,
         ["--groups", join(wanted, ",")] if groups != null and (not exists or groupsDiffer) else null,
+        ["--comment", description ?? ""] if description != null and (not exists or entry[4] != description) else null,
         ["--shell", shell ?? ""] if shell != null and (not exists or entry[6] != shell) else null,
         ["--home-dir" if not exists else "--home", home ?? ""] if home != null and (not exists or entry[5] != home) else null,
         ["--system"] if system and not exists else null,
