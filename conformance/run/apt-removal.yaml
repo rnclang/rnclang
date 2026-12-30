@@ -1,0 +1,626 @@
+# Selection for removal from APT (std.md, section 1.4).
+cases:
+  - name: apt.remove resolves overlaps and ignores other architectures
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-c1", "demo-*", "demo-*-dev", "demo-*"] as chosen:
+          purge: true
+          autoremove: true
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo amd64 installed\ndemo-c1 all installed\ndemo-c2 amd64 installed\ndemo-c3 armhf installed\ndemo-old amd64 config-files\ndemo-v1-dev all installed\ndemo-v1-doc amd64 installed\nother-demo-c amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--purge", "--auto-remove", "remove", "--", "demo-c1:all", "demo-c2:amd64", "demo-old:amd64", "demo-v1-dev:all", "demo-v1-doc:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-c1", "demo-*", "demo-*-dev", "demo-*"], purge: true, autoremove: true}
+
+  - name: apt.remove uses the complete suffix
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*-dev"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo amd64 installed\ndemo-c1 all installed\ndemo-c2 amd64 installed\ndemo-c3 armhf installed\ndemo-old amd64 config-files\ndemo-v1-dev all installed\ndemo-v1-doc amd64 installed\nother-demo-c amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "remove", "--", "demo-v1-dev:all"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*-dev"]}
+
+  - name: apt.remove treats a plus and a dot literally
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["a.b+-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "axb-a amd64 installed\na.b+-c+ all installed\na.b-c amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "remove", "--", "a.b+-c+:all"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.remove
+        args: {names: ["a.b+-*"]}
+
+  - name: apt.remove removes one installed package by exact name
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-c2"] as chosen:
+          autoremove: true
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--auto-remove", "remove", "--", "demo-c2:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-c2"], autoremove: true}
+
+  - name: apt.remove purges the configuration when it is all that remains
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-old"] as chosen:
+          purge: true
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo amd64 installed\ndemo-c1 all installed\ndemo-c2 amd64 installed\ndemo-c3 armhf installed\ndemo-old amd64 config-files\ndemo-v1-dev all installed\ndemo-v1-doc amd64 installed\nother-demo-c amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--purge", "remove", "--", "demo-old:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-old"], purge: true}
+
+  - name: apt.remove retains configuration without purge
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-old"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo amd64 installed\ndemo-c1 all installed\ndemo-c2 amd64 installed\ndemo-c3 armhf installed\ndemo-old amd64 config-files\ndemo-v1-dev all installed\ndemo-v1-doc amd64 installed\nother-demo-c amd64 installed\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-old"]}
+
+  - name: apt.remove does no automatic cleanup without a match
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["other-*"] as chosen:
+          purge: true
+          autoremove: true
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "pkgnames", "other-"]}
+        result: {exitCode: 0, stdout: "other-v1\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.remove
+        args: {names: ["other-*"], purge: true, autoremove: true}
+
+  - name: apt.remove previews one change
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+        state: planned
+        changed: true
+
+  - name: apt.remove previews no change for a foreign architecture
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 armhf installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "pkgnames", "demo-"]}
+        result: {exitCode: 0, stdout: "demo-c2\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+        changed: false
+
+  - name: apt.remove rejects an unknown glob before removing a known package
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-c2", "other-*-lib"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "pkgnames", "other-"]}
+        result: {exitCode: 0, stdout: "other-lib\nother-v1-doc\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-c2", "other-*-lib"]}
+
+  - name: apt.remove accepts a known glob with an uninstalled suffix
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-c2", "other-*-lib"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "pkgnames", "other-"]}
+        result: {exitCode: 0, stdout: "other-v2-lib\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "remove", "--", "demo-c2:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-c2", "other-*-lib"]}
+
+  - name: apt.remove refuses a failed cache lookup
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["other-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "pkgnames", "other-"]}
+        result: {exitCode: 1, stdout: "other-v1\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["other-*"]}
+
+  - name: apt.remove refuses an empty cache lookup
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["other-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "pkgnames", "other-"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["other-*"]}
+
+  - name: apt.remove accepts an absent exact name
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["unknown"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.remove
+        args: {names: ["unknown"]}
+
+  - name: apt.remove refuses no selectors
+    source: |
+      import "std/apt" as apt
+
+      apt.remove [] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: []}
+
+  - name: apt.remove refuses a bare star
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["*"] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["*"]}
+
+  - name: apt.remove refuses a second star
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*-*"] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*-*"]}
+
+  - name: apt.remove refuses an option
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["--help"] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["--help"]}
+
+  - name: apt.remove refuses a partial prefix
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo*"] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo*"]}
+
+  - name: apt.remove refuses a second invalid selector
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*", "part?"] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*", "part?"]}
+
+  - name: apt.remove refuses a version
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo=2"] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo=2"]}
+
+  - name: apt.remove refuses an architecture suffix
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["app:armhf"] as chosen
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["app:armhf"]}
+
+  - name: apt.remove refuses a failed architecture lookup
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 1, stdout: "amd64\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+
+  - name: apt.remove refuses two architectures
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\narm64\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+
+  - name: apt.remove refuses an empty database
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+
+  - name: apt.remove refuses a truncated row
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 installed\nmore amd64 installed", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+
+  - name: apt.remove refuses an invalid name
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "--help amd64 installed\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+
+  - name: apt.remove refuses a failed query with valid data
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 1, stdout: "demo-c2 amd64 installed\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}
+
+  - name: apt.remove refuses a package in transition
+    source: |
+      import "std/apt" as apt
+
+      apt.remove ["demo-*"] as chosen
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--print-architecture"]}
+        result: {exitCode: 0, stdout: "amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${Package} ${Architecture} ${db:Status-Status}\\n"]}
+        result: {exitCode: 0, stdout: "demo-c2 amd64 half-installed\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.remove
+        args: {names: ["demo-*"]}

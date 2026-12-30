@@ -25,7 +25,7 @@ These rules hold for every operation of this document:
 
 # 1. std/apt
 
-The package `std/apt` adds repositories and keys of APT and sets selections on installed packages. It does not refresh the index of the packages: `package` with `refresh: true` does.
+The package `std/apt` adds repositories and keys of APT, sets selections on installed packages and removes packages. It does not refresh the index of the packages: `package` with `refresh: true` does.
 
 ## 1.1. apt.repository
 
@@ -140,6 +140,38 @@ apt.selection "worker":
 An invalid argument gives `RCL4005` before the first call. The operation reads the state with `dpkg-query`, `--show`, `--showformat=${db:Status-Status} ${db:Status-Want}\n`, `--` and the name. The last two characters of the format are a backslash and the letter `n`. The command must return 0 and exactly one line, `installed hold` or `installed install`, with a final line feed. Any other response gives `RCL5006`.
 
 If the selection matches, the step succeeds with `changed: false`. Otherwise it runs `dpkg` with `--set-selections`. The standard input is the name, one tab, the selection and a line feed. Success gives `changed: true`. A dry run performs only the query and plans the change if the selection differs.
+
+---
+
+## 1.4. apt.remove
+
+`apt.remove` selects Debian packages on the target and removes them in one transaction. A star can stand for a variable part of a name, such as a build number.
+
+```rcl
+import "std/apt" as apt
+
+apt.remove ["example-old", "example-*-dev"]:
+    purge: true
+    autoremove: true
+```
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `names` | `list[string]` | Required primary argument. One name or a nonempty list of names and patterns |
+| `purge` | `bool` | Remove the configuration too. The default is `false` |
+| `autoremove` | `bool` | Let APT remove unused dependencies in the same transaction. The default is `false` |
+
+An exact name matches `^[a-z0-9][a-z0-9+.-]+$`. A pattern matches `^[a-z0-9][a-z0-9+.-]*-\*(-[a-z0-9+.-]+)?$`. The star matches zero or more name characters. All other characters are literal. A match covers the whole name. A bad argument gives `RCL4005` before the first call.
+
+The first probe runs `dpkg` with `--print-architecture`. The answer is a single architecture matching `^[a-z0-9][a-z0-9-]*$` followed by a line feed. The second probe runs `dpkg-query` with `--show` and `--showformat=${Package} ${Architecture} ${db:Status-Status}\n`. The last two characters of the format are a backslash and the letter `n`. Each line contains a package name, an architecture and a status matching `^[a-z-]+$`, separated by single spaces and followed by a line feed. A failed probe, an empty reply or a malformed line gives `RCL5006`.
+
+Keep the rows that match at least one selector and whose architecture is native or `all`, in query order. Include installed packages and, with `purge`, packages in state `config-files`. Ignore `not-installed`. Any other state on a matching row gives `RCL5006`.
+
+For each distinct pattern without an installed package or a configuration on the target, query the local APT index. Run `apt-cache` with `pkgnames` and the part of the pattern before the star. At least one complete line must match the pattern. A failed query or an unknown pattern gives `RCL5006` before any removal. A missing exact name needs no lookup.
+
+With no packages to remove the step succeeds with `changed: false`, even with `autoremove`.
+
+Otherwise run `apt-get` with `-q`, `-y`, `-o`, `DPkg::Lock::Timeout=300`, then `--purge` and `--auto-remove` for the enabled options, then `remove`, `--` and the selected names, each followed by a colon and its architecture in the same argument. Set `DEBIAN_FRONTEND` to `noninteractive`. APT can remove dependent packages too. A successful call gives `changed: true`. A dry run performs both probes and plans the call without executing it.
 
 ---
 
