@@ -157,3 +157,54 @@ cases:
       .runcil/packages/tools/hello/helper.rcl: |
         message "internal"
     error: {code: RCL2106, at: "1:8"}
+
+  - name: an unused lock entry keeps the stored files inside the boundary
+    files:
+      main.rcl: |
+        import "./.runcil/packages/tools/hello/helper.rcl"
+
+        helper
+      runcil.yaml: |
+        language: 1
+      runcil.lock: |
+        packages:
+          tools/hello:
+            version: 1.2.0
+            git: https://git.example.com/tools/hello
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 935bdc592ab73797e45b461863cc53780fd8655ead7bc80bcba29b0c1df571e9
+      .runcil/packages/tools/hello/helper.rcl: |
+        message "internal"
+    error: {code: RCL2106, at: "1:8"}
+
+  - name: a lock entry by itself cannot authorize a named import
+    files:
+      main.rcl: |
+        import "tools/hello"
+      runcil.yaml: |
+        language: 1
+      runcil.lock: |
+        packages:
+          tools/hello:
+            version: 1.2.0
+            git: https://git.example.com/tools/hello
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 935bdc592ab73797e45b461863cc53780fd8655ead7bc80bcba29b0c1df571e9
+    error: {code: RCL2102, at: "1:8"}
+
+  - name: without a project manifest the lock file has no effect
+    files:
+      main.rcl: |
+        import "./.runcil/packages/tools/hello/helper.rcl"
+
+        helper
+      runcil.lock: |
+        packages:
+          tools/hello:
+            version: 1.2.0
+            git: https://git.example.com/tools/hello
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 935bdc592ab73797e45b461863cc53780fd8655ead7bc80bcba29b0c1df571e9
+      .runcil/packages/tools/hello/helper.rcl: |
+        message "internal"
+    ok: true

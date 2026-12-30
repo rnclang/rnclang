@@ -209,7 +209,7 @@ The lock file stands next to `runcil.yaml`. It has one entry for every package f
 | `commit` | The commit of the version, in lower-case hexadecimal |
 | `sha256` | The digest of the files of the package (section 5), in lower-case hexadecimal |
 
-An entry that no package and no `runcil.yaml` names plays no part.
+In a project with `runcil.yaml`, an entry that no package or project manifest names still marks the boundary of its storage directory (section 3). Removing a dependency from a manifest therefore cannot expose its stored files through a local path. The unused entry authorizes no import and requires no check of the stored files. Without `runcil.yaml` the lock file has no effect (section 1).
 
 ---
 
