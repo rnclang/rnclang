@@ -1,5 +1,7 @@
 ## Keeps a database of a PostgreSQL server (std.md, section 11.3).
 
+import "./client.rcl" as client
+
 ## What the server says about a database. Every field is null without it.
 type Database:
     encoding: string?
@@ -41,6 +43,9 @@ param port: int? = null
 ## The role that makes the changes.
 param user: string? = null
 
+## The database to connect to when checking and applying the change.
+param adminDatabase: string = "postgres"
+
 values:
     name63: '^([0-9a-f]{2}){1,63}$'
 
@@ -52,13 +57,13 @@ fail "postgres.database: the state $state is neither present nor absent":
     code: "RCL4005"
     when: state not in ["present", "absent"]
 
+client adminDatabase as command:
+    host: host
+    port: port
+    user: user
+
 values:
-    psql: concat(
-        ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
-        ["-h", host] if host has value else [],
-        ["-p", "$port"] if port has value else [],
-        ["-U", user] if user has value else [],
-    )
+    psql: command.output ?? []
     # The texts go to the server as hexadecimal digits, so nothing needs a
     # quote.
     given: collect

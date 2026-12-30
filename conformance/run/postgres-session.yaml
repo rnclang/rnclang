@@ -1,0 +1,318 @@
+# A separate database for the administrative session (std.md, section 11).
+cases:
+  - name: postgres.role uses the requested session database as a literal name
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app" as done:
+          adminDatabase: "tenant"
+          createDatabase: true
+          superuser: false
+          connectionLimit: 5
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "tenant"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper,
+              'createDatabase', rolcreatedb, 'createRole', rolcreaterole,
+              'replication', rolreplication, 'bypassRowSecurity', rolbypassrls,
+              'inherit', rolinherit, 'connectionLimit', rolconnlimit)
+            FROM (SELECT 1) AS one LEFT JOIN pg_roles ON rolname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"login\" : null, \"superuser\" : null, \"createDatabase\" : null, \"createRole\" : null, \"replication\" : null, \"bypassRowSecurity\" : null, \"inherit\" : null, \"connectionLimit\" : null}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "tenant"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER CREATEDB CONNECTION LIMIT 5', convert_from(decode('617070', 'hex'), 'UTF8')) \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.role
+        args: {adminDatabase: "tenant", name: "app", createDatabase: true, superuser: false, connectionLimit: 5}
+
+  - name: postgres.role validates the session database before asking the server
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.role "app" as done:
+          adminDatabase: ""
+          createDatabase: true
+          superuser: false
+          connectionLimit: 5
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.role
+        args: {adminDatabase: "", name: "app", createDatabase: true, superuser: false, connectionLimit: 5}
+
+  - name: postgres.database uses the requested session database as a literal name
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app" as done:
+          adminDatabase: "postgresql://maintenance"
+          owner: "app"
+          encoding: "UTF8"
+          collate: "de_DE.UTF-8"
+          ctype: "C"
+
+      output: done.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "dbname='postgresql://maintenance'"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT json_build_object('encoding', pg_encoding_to_char(encoding),
+              'collate', datcollate, 'ctype', datctype,
+              'sameOwner', pg_get_userbyid(datdba) = convert_from(decode('617070', 'hex'), 'UTF8'),
+              'sameEncoding', encoding = pg_char_to_encoding(convert_from(decode('55544638', 'hex'), 'UTF8')))
+            FROM (SELECT 1) AS one LEFT JOIN pg_database ON datname = convert_from(decode('617070', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "{\"encoding\" : null, \"collate\" : null, \"ctype\" : null, \"sameOwner\" : null, \"sameEncoding\" : null}\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "dbname='postgresql://maintenance'"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('CREATE DATABASE %I OWNER %I ENCODING %L LC_COLLATE %L LC_CTYPE %L TEMPLATE %I', convert_from(decode('617070', 'hex'), 'UTF8'), convert_from(decode('617070', 'hex'), 'UTF8'), convert_from(decode('55544638', 'hex'), 'UTF8'), convert_from(decode('64655f44452e5554462d38', 'hex'), 'UTF8'), convert_from(decode('43', 'hex'), 'UTF8'), 'template0') \gexec
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.database
+        args: {adminDatabase: "postgresql://maintenance", name: "app", owner: "app", encoding: "UTF8", collate: "de_DE.UTF-8", ctype: "C"}
+
+  - name: postgres.database validates the session database before asking the server
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.database "app" as done:
+          adminDatabase: "ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ"
+          owner: "app"
+          encoding: "UTF8"
+          collate: "de_DE.UTF-8"
+          ctype: "C"
+
+      output: done.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.database
+        args: {adminDatabase: "ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ", name: "app", owner: "app", encoding: "UTF8", collate: "de_DE.UTF-8", ctype: "C"}
+
+  - name: postgres.password uses the requested session database as a literal name
+    source: |
+      import "std/postgres" as postgres
+
+      secret password: string
+
+      postgres.password "app" as done:
+          adminDatabase: "postgres://maintenance"
+          using:
+              password: password
+
+      output: done.changed
+    secrets: {password: "s3cr3t"}
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "dbname='postgres://maintenance'"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SET track_activities = off;
+            SET log_statement = 'none';
+            SET log_min_duration_statement = -1;
+            SET log_min_duration_sample = -1;
+            SET log_transaction_sample_rate = 0;
+            SET log_min_error_statement = 'panic';
+            SET pg_stat_statements.track = 'none';
+            CREATE TEMP TABLE runcil_given (role text, password text);
+            COPY runcil_given FROM STDIN (DELIMITER ' ');
+            617070 733363723374
+            \.
+            WITH RECURSIVE given AS (
+              SELECT decode(role, 'hex') AS role, decode(password, 'hex') AS pw FROM runcil_given
+            ), found AS (
+              SELECT a.*, regexp_match(a.rolpassword, '^SCRAM-SHA-256\$([0-9]+):([^$]+)\$([^:]+):(.+)$') AS s, g.pw
+              FROM given g JOIN pg_authid a ON a.oid = quote_ident(convert_from(g.role, 'UTF8'))::regrole
+            ), keys AS (
+              SELECT f.s[1]::int AS n, decode(f.s[2], 'base64') AS salt,
+                ('x' || rpad(encode(CASE WHEN length(f.pw) > 64 THEN sha256(f.pw) ELSE f.pw END, 'hex'), 128, '0'))::bit(512) AS k
+              FROM found f WHERE f.s IS NOT NULL
+            ), pads AS (
+              SELECT n, salt,
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('36', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ik,
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('5c', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ok
+              FROM keys
+            ), rounds AS (
+              SELECT 1 AS i, n, ik, ok, sha256(ok || sha256(ik || salt || '\x00000001'::bytea)) AS u,
+                ('x' || encode(sha256(ok || sha256(ik || salt || '\x00000001'::bytea)), 'hex'))::bit(256)::varbit AS x
+              FROM pads
+              UNION ALL
+              SELECT r.i + 1, r.n, r.ik, r.ok, v.u, (r.x # ('x' || encode(v.u, 'hex'))::bit(256))::varbit
+              FROM rounds r CROSS JOIN LATERAL (SELECT sha256(r.ok || sha256(r.ik || r.u)) AS u) v
+              WHERE r.i < r.n
+            ), salted AS (
+              SELECT (x::bit(512)) AS k FROM rounds WHERE i = n
+            ), last AS (
+              SELECT
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('36', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ik,
+                (SELECT decode(string_agg(lpad(to_hex(substring(k # ('x' || repeat('5c', 64))::bit(512) FROM i * 64 + 1 FOR 64)::bit(64)::bigint), 16, '0'), '' ORDER BY i), 'hex') FROM generate_series(0, 7) i) AS ok
+              FROM salted
+            )
+            SELECT
+              CASE
+                WHEN f.rolpassword = convert_from(f.pw, 'UTF8') THEN 'same'
+                WHEN f.s IS NOT NULL THEN CASE WHEN (SELECT encode(sha256(ok || sha256(ik || convert_to('Server Key', 'UTF8'))), 'base64') FROM last) = f.s[4] THEN 'same' ELSE 'other' END
+                WHEN f.rolpassword = 'md5' || md5(f.pw || convert_to(f.rolname, 'UTF8')) THEN 'same'
+                ELSE 'other'
+              END
+            FROM found f;
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: postgres.password
+        args: {adminDatabase: "postgres://maintenance", name: "app", password: {"$redacted": true}}
+
+  - name: postgres.password validates the session database before asking the server
+    source: |
+      import "std/postgres" as postgres
+
+      secret password: string
+
+      postgres.password "app" as done:
+          adminDatabase: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          using:
+              password: password
+
+      output: done.changed
+    secrets: {password: "s3cr3t"}
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "5:1"}
+    calls:
+      - operation: postgres.password
+        args: {adminDatabase: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", name: "app", password: {"$redacted": true}}
+
+  - name: postgres.connect uses the requested session database as a literal name
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "Test \"One\"" as granted:
+          adminDatabase: "db=O'Neil\\blue"
+          grantee: "O'Neil"
+          host: "/srv/db"
+          port: 5433
+          user: "admin"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "dbname='db=O\\'Neil\\\\blue'", "-h", "/srv/db", "-p", "5433", "-U", "admin"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('5465737420224f6e6522', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('4f274e65696c', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "f\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "dbname='db=O\\'Neil\\\\blue'", "-h", "/srv/db", "-p", "5433", "-U", "admin"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT format('GRANT CONNECT ON DATABASE %I TO %I', convert_from(decode('5465737420224f6e6522', 'hex'), 'UTF8'), convert_from(decode('4f274e65696c', 'hex'), 'UTF8')) \gexec
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('5465737420224f6e6522', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('4f274e65696c', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 0, stdout: "t\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: postgres.connect
+        args: {adminDatabase: "db=O'Neil\\blue", name: "Test \"One\"", grantee: "O'Neil", host: "/srv/db", port: 5433, user: "admin"}
+
+  - name: postgres.connect does not change databases when the session is refused
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "Test \"One\"" as granted:
+          adminDatabase: "db=O'Neil\\blue"
+          grantee: "O'Neil"
+          host: "/srv/db"
+          port: 5433
+          user: "admin"
+
+      output: granted.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["psql", "-XAtqw", "-v", "ON_ERROR_STOP=1", "-d", "dbname='db=O\\'Neil\\\\blue'", "-h", "/srv/db", "-p", "5433", "-U", "admin"]
+          stdin: |
+            SET search_path = pg_catalog;
+            SELECT EXISTS (SELECT 1 FROM aclexplode(d.datacl) AS a
+              WHERE a.grantee = r.oid AND a.privilege_type = 'CONNECT')
+            FROM pg_database AS d CROSS JOIN pg_roles AS r
+            WHERE d.datname = convert_from(decode('5465737420224f6e6522', 'hex'), 'UTF8')
+              AND r.rolname = convert_from(decode('4f274e65696c', 'hex'), 'UTF8');
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 2, stdout: "", stderr: "database does not accept connections\n"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {adminDatabase: "db=O'Neil\\blue", name: "Test \"One\"", grantee: "O'Neil", host: "/srv/db", port: 5433, user: "admin"}
+
+  - name: postgres.connect validates the session database before asking the server
+    source: |
+      import "std/postgres" as postgres
+
+      postgres.connect "Test \"One\"" as granted:
+          adminDatabase: "db\u0000x"
+          grantee: "O'Neil"
+          host: "/srv/db"
+          port: 5433
+          user: "admin"
+
+      output: granted.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: postgres.connect
+        args: {adminDatabase: "db\u0000x", name: "Test \"One\"", grantee: "O'Neil", host: "/srv/db", port: 5433, user: "admin"}
