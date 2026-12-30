@@ -20,7 +20,7 @@ cases:
         result: {exitCode: 0, stdout: "demo amd64 installed\ndemo-c1 all installed\ndemo-c2 amd64 installed\ndemo-c3 armhf installed\ndemo-old amd64 config-files\ndemo-v1-dev all installed\ndemo-v1-doc amd64 installed\nother-demo-c amd64 installed\n", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--purge", "--auto-remove", "remove", "--", "demo-c1:all", "demo-c2:amd64", "demo-old:amd64", "demo-v1-dev:all", "demo-v1-doc:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--purge", "--auto-remove", "remove", "--", "demo-c1:all", "demo-c2:amd64", "demo-old:amd64", "demo-v1-dev:all", "demo-v1-doc:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: true
@@ -46,7 +46,7 @@ cases:
         result: {exitCode: 0, stdout: "demo amd64 installed\ndemo-c1 all installed\ndemo-c2 amd64 installed\ndemo-c3 armhf installed\ndemo-old amd64 config-files\ndemo-v1-dev all installed\ndemo-v1-doc amd64 installed\nother-demo-c amd64 installed\n", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "remove", "--", "demo-v1-dev:all"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--no-auto-remove", "remove", "--", "demo-v1-dev:all"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: true
@@ -72,7 +72,7 @@ cases:
         result: {exitCode: 0, stdout: "axb-a amd64 installed\na.b+-c+ all installed\na.b-c amd64 installed\n", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "remove", "--", "a.b+-c+:all"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--no-auto-remove", "remove", "--", "a.b+-c+:all"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: true
@@ -99,7 +99,7 @@ cases:
         result: {exitCode: 0, stdout: "demo-c2 amd64 installed\n", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--auto-remove", "remove", "--", "demo-c2:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--auto-remove", "remove", "--", "demo-c2:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: true
@@ -126,7 +126,7 @@ cases:
         result: {exitCode: 0, stdout: "demo amd64 installed\ndemo-c1 all installed\ndemo-c2 amd64 installed\ndemo-c3 armhf installed\ndemo-old amd64 config-files\ndemo-v1-dev all installed\ndemo-v1-doc amd64 installed\nother-demo-c amd64 installed\n", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--purge", "remove", "--", "demo-old:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--purge", "--no-auto-remove", "remove", "--", "demo-old:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: true
@@ -285,7 +285,7 @@ cases:
         result: {exitCode: 0, stdout: "other-v2-lib\n", stderr: ""}
       - machine: local
         operation: exec
-        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "remove", "--", "demo-c2:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        args: {cmd: ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--no-purge", "--no-auto-remove", "remove", "--", "demo-c2:amd64"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
         result: {exitCode: 0, stdout: "", stderr: ""}
     status: success
     output: true
