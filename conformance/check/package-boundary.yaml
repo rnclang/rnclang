@@ -1,0 +1,210 @@
+# Imports and files stay on their side of the package boundary (project.md, section 3).
+cases:
+  - name: a package operation reaches its own helpers and resources
+    files:
+      main.rcl: |
+        import "tools/hello" as say
+
+        say.greet
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./lib}
+      lib/package.yaml: |
+        package: tools/hello
+        language: 1
+        operations:
+          greet: {module: ./api/greet.rcl}
+      lib/api/greet.rcl: |
+        import "../internal/helper.rcl"
+
+        helper
+      lib/internal/helper.rcl: |
+        message @embed("../message.txt")
+      lib/message.txt: Welcome
+    ok: true
+
+  - name: a relative import cannot name a helper of a registered package
+    files:
+      main.rcl: |
+        import "./lib/internal/helper.rcl" as say
+
+        say
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./src/../lib}
+      lib/package.yaml: |
+        package: tools/hello
+        language: 1
+        operations: {}
+      lib/internal/helper.rcl: |
+        message "internal"
+    error: {code: RCL2106, at: "1:8"}
+
+  - name: a named import cannot grant access to the file behind its export
+    files:
+      main.rcl: |
+        import "tools/hello"
+        import "./lib/greet.rcl" as again
+
+        hello.greet
+        again
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./lib}
+      lib/package.yaml: |
+        package: tools/hello
+        language: 1
+        operations:
+          greet: {module: ./greet.rcl}
+      lib/greet.rcl: |
+        message "welcome"
+    error: {code: RCL2106, at: "2:8"}
+
+  - name: a project module cannot import a package file through a parent directory
+    files:
+      main.rcl: |
+        import "./app/site.rcl"
+
+        site
+      app/site.rcl: |
+        import "../parts/../lib/helper.rcl"
+
+        helper
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./lib}
+      lib/helper.rcl: |
+        message "internal"
+    error: {code: RCL2106, at: "1:8", file: app/site.rcl}
+
+  - name: embedding a resource cannot cross into a registered package
+    files:
+      main.rcl: |
+        message @embed("./lib/note.txt")
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./lib}
+      lib/note.txt: hello
+    error: {code: RCL2106, at: "1:16"}
+
+  - name: a template source cannot cross into a registered package
+    files:
+      main.rcl: |
+        template note:
+            source: "./lib/note.rclt"
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./lib}
+      lib/note.rclt: hello
+    error: {code: RCL2106, at: "2:13"}
+
+  - name: a nested package has its own boundary inside an outer package
+    files:
+      main.rcl: |
+        import "tools/hello"
+
+        hello.greet
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./lib}
+          tools/other: {path: ./lib/other}
+      lib/package.yaml: |
+        package: tools/hello
+        language: 1
+        operations:
+          greet: {module: ./greet.rcl}
+      lib/greet.rcl: |
+        import "./other/helper.rcl"
+
+        helper
+      lib/other/helper.rcl: |
+        message "different package"
+    error: {code: RCL2106, at: "1:8", file: lib/greet.rcl}
+
+  - name: a directory with a similar name remains a project directory
+    files:
+      main.rcl: |
+        import "./library/helper.rcl"
+
+        helper
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello: {path: ./lib}
+      library/helper.rcl: |
+        message "ordinary module"
+    ok: true
+
+  - name: the project cannot import a fetched package by its stored path
+    files:
+      main.rcl: |
+        import "./.runcil/packages/tools/hello/helper.rcl"
+
+        helper
+      runcil.yaml: |
+        language: 1
+        packages:
+          tools/hello:
+            git: https://git.example.com/tools/hello
+            version: "^1.2"
+      .runcil/packages/tools/hello/helper.rcl: |
+        message "internal"
+    error: {code: RCL2106, at: "1:8"}
+
+  - name: an unused lock entry keeps the stored files inside the boundary
+    files:
+      main.rcl: |
+        import "./.runcil/packages/tools/hello/helper.rcl"
+
+        helper
+      runcil.yaml: |
+        language: 1
+      runcil.lock: |
+        packages:
+          tools/hello:
+            version: 1.2.0
+            git: https://git.example.com/tools/hello
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 935bdc592ab73797e45b461863cc53780fd8655ead7bc80bcba29b0c1df571e9
+      .runcil/packages/tools/hello/helper.rcl: |
+        message "internal"
+    error: {code: RCL2106, at: "1:8"}
+
+  - name: a lock entry by itself cannot authorize a named import
+    files:
+      main.rcl: |
+        import "tools/hello"
+      runcil.yaml: |
+        language: 1
+      runcil.lock: |
+        packages:
+          tools/hello:
+            version: 1.2.0
+            git: https://git.example.com/tools/hello
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 935bdc592ab73797e45b461863cc53780fd8655ead7bc80bcba29b0c1df571e9
+    error: {code: RCL2102, at: "1:8"}
+
+  - name: without a project manifest the lock file has no effect
+    files:
+      main.rcl: |
+        import "./.runcil/packages/tools/hello/helper.rcl"
+
+        helper
+      runcil.lock: |
+        packages:
+          tools/hello:
+            version: 1.2.0
+            git: https://git.example.com/tools/hello
+            commit: 3f1c0a7d5e3b4c2a8f6e1d0b7a9c5e3f1b2d4a6c
+            sha256: 935bdc592ab73797e45b461863cc53780fd8655ead7bc80bcba29b0c1df571e9
+      .runcil/packages/tools/hello/helper.rcl: |
+        message "internal"
+    ok: true

@@ -14,7 +14,7 @@ It defines the files of a project: `runcil.yaml`, the manifest of the project; `
 | `runcil.lock` | The tool that fetches packages | Every package from a git repository that the project reaches, with its version, its commit and its digest (section 4) |
 | `.runcil/packages/` | The tool that fetches packages | The files of those packages (section 6) |
 
-A package is a directory with the file `package.yaml` (section 3). It provides operations and types under the alias of its import. Its operations are modules ([language.md](language.md), section 13.16).
+A package is a directory with the file `package.yaml` (section 3). It provides operations, constants, types and templates under the alias of its import. Its operations are modules ([language.md](language.md), section 13.16).
 
 A project without `runcil.yaml` has the language version 1, no packages, the default limits of size and the default levels of the lint rules. Its `runcil.lock` and `.runcil/packages/` play no part.
 
@@ -177,6 +177,16 @@ A scenario writes `import "acme/login"` and invokes `login.motd "Authorized use 
 
 The modules of a package are files of the project. Their names are their paths from the root, such as `.runcil/packages/acme/login/motd.rcl`, and a diagnostic in one has that file. A path of a module of a package, of a resource or of a template file that leaves the directory of the package is the error `RCL2106`, at the path: a package cannot reach a file of the project or of another package except through an `import` of that package.
 
+### The package boundary
+
+A project registers a package directory with `path` in `runcil.yaml`, or with the storage path of a package from a git repository (section 6). The latter includes packages in `runcil.lock`. Registration sets the boundary even when no file has imported the package yet. It does not require reading an unused manifest or module. A directory with only a `package.yaml` and no registration remains an ordinary project directory.
+
+The innermost registered directory containing a file determines its package. Compare whole path components. For example, `lib` does not contain `library`. Apply this rule both to normalized project paths and to physical paths after following symbolic links.
+
+A local import, an `@embed` or a template source can name a file in the same package as the referring file. A file outside all packages can name another file outside all packages. Any other local reference is `RCL2106` at the path. This holds even when the file is the implementation of an exported operation, or an earlier import has already loaded it.
+
+From outside, import the package by its registered name. Its manifest determines which operations, constants, types and templates are visible. Within the package, a module can import a helper by relative path without listing it in the manifest.
+
 ---
 
 # 4. runcil.lock
@@ -199,7 +209,7 @@ The lock file stands next to `runcil.yaml`. It has one entry for every package f
 | `commit` | The commit of the version, in lower-case hexadecimal |
 | `sha256` | The digest of the files of the package (section 5), in lower-case hexadecimal |
 
-An entry that no package and no `runcil.yaml` names plays no part.
+In a project with `runcil.yaml`, an entry that no package or project manifest names still marks the boundary of its storage directory (section 3). Removing a dependency from a manifest therefore cannot expose its stored files through a local path. The unused entry authorizes no import and requires no check of the stored files. Without `runcil.yaml` the lock file has no effect (section 1).
 
 ---
 
@@ -268,7 +278,7 @@ A built program holds the modules of its packages as compiled code. It reads non
 |---|---|---|
 | A package that the project or the package that imports it does not name, that was not fetched, whose files do not have the digest of the lock file, or whose `package.yaml` is not valid; a name of `std/` that is neither a standard package nor `std/prelude` | `RCL2102` | The path of the import |
 | A package with code that is not Runcil that `allow.native` does not name | `RCL2109` | The path of the import |
-| A path of a module of a package that leaves the directory of the package | `RCL2106` | The path |
+| A local reference that crosses a package boundary | `RCL2106` | The path |
 | An error in `runcil.yaml` or `runcil.lock` | Section 1 | The place in the file; the status is 2 |
 
 [conformance/check/packages.yaml](../conformance/check/packages.yaml) has the cases.
