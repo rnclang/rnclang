@@ -171,7 +171,9 @@ For each distinct pattern without an installed package or a configuration on the
 
 With no packages to remove the step succeeds with `changed: false`, even with `autoremove`.
 
-Otherwise run `apt-get` with `-q`, `-y`, `-o`, `DPkg::Lock::Timeout=300`, then `--purge` and `--auto-remove` for the enabled options, then `remove`, `--` and the selected names, each followed by a colon and its architecture in the same argument. Set `DEBIAN_FRONTEND` to `noninteractive`. APT can remove dependent packages too. A successful call gives `changed: true`. A dry run performs both probes and plans the call without executing it.
+Otherwise run `apt-get` with `-q`, `-y`, `-o`, `DPkg::Lock::Timeout=300`, `--no-allow-downgrades`, `--no-allow-change-held-packages` and `--no-allow-remove-essential`. Append `--purge` if `purge` is true and `--no-purge` otherwise. Append `--auto-remove` if `autoremove` is true and `--no-auto-remove` otherwise. These choices are independent and override the defaults of the machine.
+
+Append `remove`, `--` and the selected names, each followed by a colon and its architecture in the same argument. Set `DEBIAN_FRONTEND` to `noninteractive`. APT can remove dependent packages too. A successful call gives `changed: true`. A dry run performs both probes and plans the call without executing it.
 
 ---
 

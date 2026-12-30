@@ -56,7 +56,7 @@ fail "apt.remove: no package is available for a pattern":
     code: "RCL5006"
     when: len([p for p in available.items when not p.found]) > 0
 
-exec concat(["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300"], ["--purge"] if purge else [], ["--auto-remove"] if autoremove else [], ["remove", "--"], selected):
+exec concat(["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300", "--no-allow-downgrades", "--no-allow-change-held-packages", "--no-allow-remove-essential", "--purge" if purge else "--no-purge", "--auto-remove" if autoremove else "--no-auto-remove", "remove", "--"], selected):
     when: len(selected) > 0
     env:
         DEBIAN_FRONTEND: "noninteractive"
