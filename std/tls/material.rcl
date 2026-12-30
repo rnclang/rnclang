@@ -209,11 +209,14 @@ fail "tls: cannot verify the files, their identities or their permissions":
     code: "RCL5006"
     when: asked.exitCode != 0 or (asked.stdout ?? "") not in ["same\n", "change\n"]
 
-exec concat(["sh", "-s", "--", "apply"], fileArgs):
+exec concat(["sh", "-s", "--", "apply"], fileArgs) as wrote:
     when: asked.stdout == "change\n"
     stdin: script
     env.LC_ALL: "C"
     okCodes: [0, 1]
     policy:
         changedWhen: true
-        failedWhen: result.exitCode != 0 or result.stdout != "same\n"
+
+fail "tls: the change did not establish the requested file":
+    code: "RCL5005"
+    when: asked.stdout == "change\n" and ((wrote.exitCode ?? -1) != 0 or (wrote.stdout ?? "") != "same\n")

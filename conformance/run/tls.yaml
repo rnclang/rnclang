@@ -666,6 +666,85 @@ cases:
       - operation: tls.selfSigned
         args: {path: "relative.pem", key: "/etc/tls/server key.pem", request: "/etc/tls/request.pem", days: 90}
 
+  - name: tls.request keeps an unaccepted inspection exit code
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 2, stdout: "same\n", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.request keeps an unaccepted change exit code
+    source: |
+      import "std/tls" as tls
+
+      tls.request "/etc/tls/request.pem" as made:
+          key: "/etc/tls/server key.pem"
+          commonName: "web.example"
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "request", "/etc/tls/request.pem", "420", "", "", "/etc/tls/server key.pem", "", "web.example", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 2, stdout: "same\n", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: tls.request
+        args: {path: "/etc/tls/request.pem", key: "/etc/tls/server key.pem", commonName: "web.example"}
+
+  - name: tls.privateKey checks an explicit change error even with expected output
+    source: |
+      import "std/tls" as tls
+
+      tls.privateKey "/etc/tls/server key.pem" as made
+
+      output: made.changed
+    world:
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "inspect", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+          readOnly: true
+        result: {exitCode: 0, stdout: "change\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["sh", "-s", "--", "apply", "privateKey", "/etc/tls/server key.pem", "384", "", "", "", "", "", "0"]
+          env: {"$map": {LC_ALL: "C"}}
+        result: {exitCode: 1, stdout: "same\n", stderr: ""}
+    status: failed
+    error: {code: RCL5005, at: "3:1"}
+    calls:
+      - operation: tls.privateKey
+        args: {path: "/etc/tls/server key.pem"}
+
   - name: tls.privateKey rejects a path with a parent step
     source: |
       import "std/tls" as tls
