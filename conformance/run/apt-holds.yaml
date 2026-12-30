@@ -1,0 +1,697 @@
+# APT package selection and exact versions (std.md, section 1.3, and
+# operations.md, section 9.3). The command lists check both permissions.
+cases:
+  - name: apt.selection holds an installed package
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed install\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--set-selections"], stdin: "app\thold\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+
+  - name: apt.selection keeps a held package
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed hold\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+
+  - name: apt.selection releases a held package
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "install"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed hold\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--set-selections"], stdin: "app\tinstall\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "install"}
+
+  - name: apt.selection leaves the install selection alone
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "install"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed install\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "install"}
+
+  - name: apt.selection plans a hold without writing
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed install\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+        state: planned
+        changed: true
+
+  - name: apt.selection keeps a hold during a preview
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed hold\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+        changed: false
+
+  - name: apt.selection sets the selection of one architecture
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app:amd64" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app:amd64"]}
+        result: {exitCode: 0, stdout: "installed install\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg", "--set-selections"], stdin: "app:amd64\thold\n"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.selection
+        args: {name: "app:amd64", selection: "hold"}
+
+  - name: apt.selection refuses an option as a package
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "--all" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "--all", selection: "hold"}
+
+  - name: apt.selection refuses a second package in a name
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app other" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "app other", selection: "hold"}
+
+  - name: apt.selection refuses an empty package
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "", selection: "hold"}
+
+  - name: apt.selection refuses removal
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "deinstall"
+
+      output: chosen.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "deinstall"}
+
+  - name: apt.selection refuses a missing package
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+
+  - name: apt.selection refuses leftover configuration
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "config-files deinstall\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+
+  - name: apt.selection refuses an unexpected selection
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed deinstall\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+
+  - name: apt.selection refuses a second status line
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 0, stdout: "installed hold\ninstalled install\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+
+  - name: apt.selection refuses output after a failed query
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app" as chosen:
+          selection: "hold"
+
+      output: chosen.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${db:Status-Want}\\n", "--", "app"]}
+        result: {exitCode: 2, stdout: "installed install\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.selection
+        args: {name: "app", selection: "hold"}
+
+  - name: package explicitly replaces a held version without permission to downgrade
+    source: |
+      package "app" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--allow-change-held-packages", "app=2"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package combines the two explicit permissions
+    source: |
+      package "app" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: true
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--allow-downgrades", "--allow-change-held-packages", "app=2"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: true}
+
+  - name: package prohibits a downgrade without permitting held package changes
+    source: |
+      package "app" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: false
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "app=2"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "apt", version: "2", allowChangeHeld: false, allowDowngrade: false}
+
+  - name: package leaves a matching held package alone
+    source: |
+      package "app" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app"]}
+        result: {exitCode: 0, stdout: "installed 2\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package plans a held version change without writing
+    source: |
+      package "app" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+        state: planned
+        changed: true
+
+  - name: package rejects wildcards when changing a held version
+    source: |
+      package "app" as pkg:
+          manager: "apt"
+          version: "2.*"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "apt", version: "2.*", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package rejects a package pattern with the held option
+    source: |
+      package "app*" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app*"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a dotted name that matched a different package
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 0, stdout: "Package: appxfoo\nVersion: 2\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a plus name that matched a different package
+    source: |
+      package "app+foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app+foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app+foo=2"]}
+        result: {exitCode: 0, stdout: "Package: appfoo\nVersion: 2\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app+foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a different version from the cache
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 0, stdout: "Package: app.foo\nVersion: 12\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a mixed cache answer
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 0, stdout: "Package: app.foo\nVersion: 2\n\nPackage: appxfoo\nVersion: 2\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package refuses a failed cache query
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo=2"]}
+        result: {exitCode: 100, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package accepts an exact dotted package
+    source: |
+      package "app.foo:amd64" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo:amd64"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "app.foo:amd64=2"]}
+        result: {exitCode: 0, stdout: "Package: app.foo\nVersion: 2\nArchitecture: amd64\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--allow-change-held-packages", "app.foo:amd64=2"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["app.foo:amd64"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package accepts an exact plus package
+    source: |
+      package "tool++" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "tool++"]}
+        result: {exitCode: 0, stdout: "installed 1\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-cache", "show", "--", "tool++=2"]}
+        result: {exitCode: 0, stdout: "Package: tool++\nVersion: 2\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "install", "--yes", "-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--allow-change-held-packages", "tool++=2"], env: {"$map": {DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: package
+        args: {names: ["tool++"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package leaves a matching dotted package alone
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["dpkg-query", "--show", "--showformat=${db:Status-Status} ${Version}\\n", "app.foo"]}
+        result: {exitCode: 0, stdout: "installed 2\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package requires a version for the held package option
+    source: |
+      package "app" as pkg:
+          manager: "apt"
+          allowChangeHeld: true
+          allowDowngrade: true
+
+      output: pkg.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "apt", allowChangeHeld: true, allowDowngrade: true}
+
+  - name: package refuses the held package option with another manager
+    source: |
+      package "app" as pkg:
+          manager: "dnf"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: true
+
+      output: pkg.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "dnf", version: "2", allowChangeHeld: true, allowDowngrade: true}
+
+  - name: package rejects an APT downgrade restriction with another manager
+    source: |
+      package "app" as pkg:
+          manager: "dnf"
+          version: "2"
+          allowChangeHeld: false
+          allowDowngrade: false
+
+      output: pkg.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app"], manager: "dnf", version: "2", allowChangeHeld: false, allowDowngrade: false}

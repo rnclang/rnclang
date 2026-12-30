@@ -1,9 +1,9 @@
-# The standard package std/apt: repositories and keys of APT (std.md,
+# The standard package std/apt: repositories, keys and selections of APT (std.md,
 # section 1). README.md in std/ defines the keys.
 
 package: std/apt
 language: 1
-description: Repositories and keys of APT.
+description: Repositories, keys and selections of APT.
 
 operations:
   repository:
@@ -12,3 +12,6 @@ operations:
   key:
     module: ./key.rcl
     manages: {kind: std/apt/key, key: [name]}
+  selection:
+    module: ./selection.rcl
+    manages: {kind: std/apt/selection, key: [name]}

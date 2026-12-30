@@ -25,7 +25,7 @@ These rules hold for every operation of this document:
 
 # 1. std/apt
 
-The package `std/apt` adds repositories of APT and their keys. It does not refresh the index of the packages: `package` with `refresh: true` does.
+The package `std/apt` adds repositories and keys of APT and sets selections on installed packages. It does not refresh the index of the packages: `package` with `refresh: true` does.
 
 ## 1.1. apt.repository
 
@@ -114,6 +114,32 @@ The call of `host` is `file` with the key as its content and the mode `0o644`: o
 | Has this content and the mode `0o644` | `success`, `changed: false` |
 | Does not exist, or has other content or another mode | `success`, `changed: true` |
 | A value is not valid | `RCL4005` |
+
+## 1.3. apt.selection
+
+`apt.selection` holds the installed version of one Debian package or releases its hold. It never installs or removes a package.
+
+```rcl
+import "std/apt" as apt
+
+package "worker":
+    manager: "apt"
+    version: "2.1-1"
+    allowDowngrade: false
+    allowChangeHeld: true
+
+apt.selection "worker":
+    selection: "hold"
+```
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `name` | `string` | Required primary argument. A package name with an optional architecture, matching `^[a-z0-9][a-z0-9+.-]+(:[a-z0-9][a-z0-9-]*)?$` |
+| `selection` | `string` | Required. `"hold"` to hold this version or `"install"` to let the package manager upgrade it |
+
+An invalid argument gives `RCL4005` before the first call. The operation reads the state with `dpkg-query`, `--show`, `--showformat=${db:Status-Status} ${db:Status-Want}\n`, `--` and the name. The last two characters of the format are a backslash and the letter `n`. The command must return 0 and exactly one line, `installed hold` or `installed install`, with a final line feed. Any other response gives `RCL5006`.
+
+If the selection matches, the step succeeds with `changed: false`. Otherwise it runs `dpkg` with `--set-selections`. The standard input is the name, one tab, the selection and a line feed. Success gives `changed: true`. A dry run performs only the query and plans the change if the selection differs.
 
 ---
 

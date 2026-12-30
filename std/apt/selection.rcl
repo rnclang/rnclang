@@ -1,0 +1,32 @@
+## Sets a selection on an installed Debian package (std.md, section 1.3).
+
+## One package name, optionally with its architecture.
+primary param name: string
+
+## "hold" to keep the current version or "install" to release the hold.
+param selection: string
+
+fail "apt.selection: expected one package name":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[a-z0-9][a-z0-9+.-]+(:[a-z0-9][a-z0-9-]*)?$')
+
+fail "apt.selection: expected hold or install":
+    code: "RCL4005"
+    when: selection not in ["hold", "install"]
+
+probe ["dpkg-query", "--show", '--showformat=${db:Status-Status} ${db:Status-Want}\n', "--", name] as asked
+
+# One query has to describe one installed package. A nonzero status, a
+# missing name and an ambiguous answer cannot authorize a change.
+values:
+    state: asked.stdout ?? ""
+    known: state in ["installed install\n", "installed hold\n"]
+
+fail "apt.selection: expected one installed package for $name":
+    code: "RCL5006"
+    when: asked.exitCode != 0 or not known
+
+exec ["dpkg", "--set-selections"]:
+    when: state != "installed $selection\n"
+    stdin: "$name\t$selection\n"
+    policy.changedWhen: true
