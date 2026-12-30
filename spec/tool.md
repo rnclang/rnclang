@@ -39,10 +39,25 @@ A tool can have more commands and more options. This document does not define th
 - A scenario with an error of syntax or of the check is not built. The tool reports the errors and ends with the status 3.
 - Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
 - The options of `run` itself stand before the path: `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), the options of a run over an inventory ([inventory.md](inventory.md), section 6), and options of the tool that this document does not define.
-- With `--inventory`, and without a parameter of the type `Inventory`, `run` runs the scenario once for each selected host, through the wrapper of [inventory.md](inventory.md), section 5.
+- With `--inventory`, without `--allow-local-inventory` and without a parameter of the type `Inventory`, `run` runs the scenario once for each selected host, through the wrapper of [inventory.md](inventory.md), section 5.
 - The options of a program can also stand before the path, except `--help` and `--version`, which belong to the tool there. Before the path they mean the same as after it.
 
 A program that a tool builds from a scenario accepts the arguments that `run` accepts after the path.
+
+#### Permissions for a source
+
+These two options of `run` stand before the path. Each can stand there only once. Neither is an option of a built program. A scenario, an inventory and a manifest cannot give either permission. Giving one does not give the other. The tool refuses an option that it cannot honor, before any task starts.
+
+- `--allow-local-inventory` lets the caller select the machine that runs the tool for one play in a playbook of Ansible. It needs `--inventory` before the playbook and the conditions of "Where a play runs" below. It takes no value.
+- `--sops-file path` lets the tool call SOPS for this file on the machine of the caller. It takes a path to an encrypted YAML file. The tool can bind a protected string at the root by its name. For a mapping of records, it binds each protected string by its group, record key and field. The names must be distinct and match the declarations of secrets. It takes no field name or command from a comment. A second source for a field is an error.
+
+The SOPS option takes a regular UTF-8 file with a `.yml` or `.yaml` suffix, no symbolic link at the final path and at most 1 MiB. The file supplies all secrets of the scenario. It must supply at least one. Each secret is a string without a prompt. A byte value, a competing source for a secret or a single-use argument stream is an error. Both permissions require source and exclude a remote destination for the program.
+
+The tool checks the arguments and bindings before calling SOPS. It sends the same encrypted bytes it checked to the standard input of `sops decrypt --input-type yaml --output-type json`. Before starting a task, it requires a successful exit and one JSON object of at most 64 KiB with exactly the requested fields. The leaves must be strings. Missing, extra or duplicate keys and empty objects are errors. An error must not show any of the reply or the diagnostics of the command.
+
+The tool encodes the bound strings as one JSON object of at most 16 KiB. It delivers that object through a pipe as for `--secrets-fd` ([secrets.md](secrets.md), section 8). If the pipe cannot hold it, the tool refuses the run. The values stay out of arguments, generated files and the record of a run.
+
+The tool never calls SOPS for conversion, a check, a build or a request for help or a description. A dry run can need a secret too. Without the option, `run` does not call SOPS on the strength of the playbook or its bindings. The ordinary sources of secrets still work.
 
 #### A program that was built before
 
@@ -229,6 +244,8 @@ The entry scenario is the module that `convert` writes for the path. What sectio
 
 **Where a play runs.** `hosts` of the play, its `connection` and the option `--inventory` decide it. A play is local if `hosts` names only `localhost`, `127.0.0.1` or `::1`, or if its `connection` is `local`.
 
+The table gives the rules without `--allow-local-inventory`.
+
 | Play | `run` without `--inventory` | `run` with `--inventory` |
 |---|---|---|
 | Local | Works on the machine that runs the tool | An error of the command line (status 2) |
@@ -237,6 +254,8 @@ The entry scenario is the module that `convert` writes for the path. What sectio
 - A role and a file of tasks name no hosts. They run like every scenario, with or without `--inventory`.
 - Only `run` uses `hosts`. A program that a tool builds from a playbook works on the machine where it runs.
 - Of several plays, each has a row of its own in the table. With `--inventory`, at least one play has to be for other hosts, and then a local play is no error: it works on the machine that runs the tool.
+
+**One local host in an inventory.** With `--allow-local-inventory`, the inventory must have exactly one host, with an explicit `ansible_connection: local` after the groups and the values of the host have been read. The play must select that host by name, by a group that contains it or by `all`. A connection of the play must also be local. The tool passes the public values that the play uses as arguments, with their types, and runs once on the machine of the caller. It makes no SSH connection to the name in the inventory. It refuses a remote destination, a second host, a second argument file or an option that changes the selection of hosts. Without this permission, an inventory cannot turn a run for other hosts into a run on this machine.
 
 **Several plays.** The entry scenario of a playbook with more than one play runs the plays in their order. A play starts when the one before it has ended on all its hosts, and only if no host failed there. Each play is the module that `convert` writes for it, so its handlers run at its end, and it does not see the variables of another play.
 
