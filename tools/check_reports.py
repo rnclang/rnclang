@@ -170,10 +170,15 @@ def convert(case, run):
     def path(name):
         return "./" + name if name.startswith("-") else name
 
+    options = []
+    if "roleDirs" in case:
+        options.extend(["--project-root", "."])
+        for directory in case["roleDirs"]:
+            options.extend(["--role-dir", path(directory)])
     if "check" in case:
-        result = run(["check", "--os=linux", path(case["check"])])
+        result = run(["check", "--os=linux", *options, path(case["check"])])
     else:
-        result = run(["convert", *map(path, case["paths"]), "-o", "out"])
+        result = run(["convert", *options, *map(path, case["paths"]), "-o", "out"])
     if result.returncode != case["status"]:
         return f"expected status {case['status']}, got {result.returncode}"
     if result.returncode == 2:
@@ -304,6 +309,26 @@ def self_test():
     assert history(case, lambda _: reply(b"ok one two", 2))
     assert history({**case, "argv": ["--history=../outside"]}, lambda _: reply(b"ok one two"))
     assert history({**case, "argv": ["--history", "/outside"]}, lambda _: reply(b"ok one two"))
+
+    # The CLI runner and the Rust harness pass project directories in order.
+    calls = []
+
+    def record(args):
+        calls.append(args)
+        return reply(b"", 2)
+
+    roles = {"roleDirs": ["one", "two", "-three"], "status": 2}
+    assert convert({**roles, "paths": ["site.yml", "-more.yml"]}, record) is None
+    assert convert({**roles, "check": "-entry.rcl"}, record) is None
+    assert convert({"paths": ["site.yml"], "status": 2}, record) is None
+    assert convert({"check": "main.rcl", "status": 2}, record) is None
+    options = ["--project-root", ".", "--role-dir", "one", "--role-dir", "two", "--role-dir", "./-three"]
+    assert calls == [
+        ["convert", *options, "site.yml", "./-more.yml", "-o", "out"],
+        ["check", "--os=linux", *options, "./-entry.rcl"],
+        ["convert", "site.yml", "-o", "out"],
+        ["check", "--os=linux", "main.rcl"],
+    ], calls
 
     case = {"paths": ["site.yml"], "status": 1, "reported": ["site.yml:2", "site.yml:1"]}
     report = b"site.yml:1: not converted: a\nsite.yml:1: note: not converted: b\nsite.yml:2: not converted: c\n"

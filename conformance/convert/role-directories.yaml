@@ -19,8 +19,8 @@ cases:
         - hosts: all
           roles: [setup]
       one/other/tasks/main.yml: "["
-      two/setup/tasks/main.yml: "[]"
-    roleDirs: [one, two]
+      -shared/setup/tasks/main.yml: "[]"
+    roleDirs: [one, -shared]
     check: site.yml
     status: 0
 
