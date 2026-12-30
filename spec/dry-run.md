@@ -30,7 +30,7 @@ Two rules keep the answer honest:
 - A dry run never invents data. What only a run can produce is unknown (section 3).
 - A dry run never decides on a guess. A step whose guard is unknown is neither performed nor skipped (section 4).
 
-A scenario cannot ask whether it runs dry, and no expression tests for an unknown value.
+A scenario and every module it calls can read `run.dryRun` (language.md, section 6.4). It is `true` in a dry run and `false` in an ordinary run. For example, a guard `when: not run.dryRun` can leave out a probe of a service that is yet to start. A true guard does not change which operations a dry run can perform. No expression tests for an unknown value.
 
 Dry runs are optional for an engine and for a compilation target. One that has them passes the run cases with `dryRun: true` (section 10).
 

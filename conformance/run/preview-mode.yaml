@@ -1,0 +1,100 @@
+# Observing the mode does not change the rules for operations.
+cases:
+  - name: an ordinary run reports false
+    source: |
+      output: run.dryRun
+    world: []
+    status: success
+    output: false
+    calls: []
+
+  - name: a dry run reports true
+    dryRun: true
+    source: |
+      output: run["dryRun"]
+    world: []
+    status: success
+    output: true
+    calls: []
+
+  - name: a dry run skips a read of a resource that does not exist yet
+    dryRun: true
+    source: |
+      exec ["probe"] as probe:
+          readOnly: true
+          when: not run.dryRun
+
+      output: probe.status
+    world: []
+    status: success
+    output: skipped
+    calls: []
+
+  - name: an ordinary run performs the guarded read
+    source: |
+      exec ["probe"] as probe:
+          readOnly: true
+          when: not run.dryRun
+
+      output: probe.stdout ?? "missing"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["probe"]}
+        result: {exitCode: 0, stdout: ready, stderr: ""}
+    status: success
+    output: ready
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["probe"]}
+
+  - name: a true preview guard still leaves a write out
+    dryRun: true
+    source: |
+      exec ["install"] as step when run.dryRun
+
+      output: step.exitCode ?? -1
+    world: []
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - operation: exec
+        args: {cmd: ["install"]}
+        state: planned
+        changed: null
+
+  - name: a module sees the same mode in a dry run
+    dryRun: true
+    files:
+      main.rcl: |
+        import "./child.rcl" as child
+
+        child as called
+
+        output: {parent: run.dryRun, nested: called.output}
+      child.rcl: |
+        output: run.dryRun
+    world: []
+    status: success
+    output: {parent: true, nested: true}
+    calls:
+      - module: child.rcl
+        args: {}
+
+  - name: a module sees the same mode in an ordinary run
+    files:
+      main.rcl: |
+        import "./child.rcl" as child
+
+        child as called
+
+        output: {parent: run.dryRun, nested: called.output}
+      child.rcl: |
+        output: run.dryRun
+    world: []
+    status: success
+    output: {parent: false, nested: false}
+    calls:
+      - module: child.rcl
+        args: {}
