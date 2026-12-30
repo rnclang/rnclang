@@ -36,7 +36,7 @@ cases:
           readOnly: true
           when: not run.dryRun
 
-      output: probe.stdout
+      output: probe.stdout ?? "missing"
     world:
       - machine: local
         operation: exec
@@ -54,7 +54,7 @@ cases:
     source: |
       exec ["install"] as step when run.dryRun
 
-      output: step.exitCode
+      output: step.exitCode ?? -1
     world: []
     status: success
     output: {"$unknown": true}
