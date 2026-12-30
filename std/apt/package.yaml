@@ -3,7 +3,7 @@
 
 package: std/apt
 language: 1
-description: APT repositories, keys, package holds, exact versions and removal.
+description: APT repositories, keys, index refreshes, holds, exact versions and removal.
 
 constants:
   manager: "apt"
@@ -28,6 +28,10 @@ operations:
   remove:
     module: ./remove.rcl
     manages: {kind: package, key: [names]}
+  refresh:
+    module: ./refresh.rcl
+    manages: {kind: std/apt/index, key: []}
+    timeout: 30m
   removeUnused:
     module: ./remove-unused.rcl
     manages: {kind: std/apt/unused, key: []}

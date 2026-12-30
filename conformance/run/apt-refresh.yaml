@@ -1,0 +1,539 @@
+# Age, host metadata and changes of an APT package index.
+cases:
+  - name: apt.refresh uses a fresh success stamp without inspecting the lists
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh accepts a stamp at the exact age limit
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh checks the lists when no success stamp exists
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh reads a stale stamp again after updating
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh does not report a change if the stamp stays the same
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh can create the lists on a new host
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh observes a new success stamp after using the lists
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh reports an updated lists directory without a stamp
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 493}}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh defaults to an unconditional refresh
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T01:00:00Z"}, permissions: 420}}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "0s"}}
+
+  - name: apt.refresh previews a stale index without writing
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+        state: planned
+        changed: true
+
+  - name: apt.refresh previews no work on a fresh host
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "directory", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+        changed: false
+
+  - name: apt.refresh previews a missing index without reading the clock
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: null}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+        state: planned
+        changed: true
+
+  - name: apt.refresh previews an explicit unconditional refresh
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 0s
+
+      output: refreshed.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2026-01-01T00:10:00Z"}, permissions: 420}}
+    status: success
+    output: true
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "0s"}}
+        state: planned
+        changed: true
+
+  - name: apt.refresh rejects a negative maximum age before any probe
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: -1s
+
+      output: refreshed.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "-1s"}}
+
+  - name: apt.refresh rejects a symbolic link at the stamp
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "link", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 493}}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh rejects a file where the lists directory should be
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: {name: "lists", path: "/var/lib/apt/lists", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh does not use the controller clock on a failed date query
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 1, stdout: "\n", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh rejects an invalid reading of the target clock
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "later\n", stderr: ""}
+    status: failed
+    error: {code: RCL4006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh propagates an update failure without reporting success
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: {name: "update-success-stamp", path: "/var/lib/apt/periodic/update-success-stamp", kind: "file", size: 0, modified: {"$datetime": "2025-12-31T23:59:59Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 100, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh rejects a successful update without an index
+    source: |
+      import "std/apt"
+
+      apt.refresh as refreshed:
+          maxAge: 1h
+
+      output: refreshed.changed
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: null}
+      - machine: local
+        operation: exec
+        args: {cmd: ["apt-get", "update", "-o", "DPkg::Lock::Timeout=300", "--error-on=any"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/periodic/update-success-stamp"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/var/lib/apt/lists"}
+        result: {output: null}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}

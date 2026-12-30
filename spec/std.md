@@ -25,7 +25,7 @@ These rules hold for every operation of this document:
 
 # 1. std/apt
 
-The package `std/apt` manages repositories, keys, package holds, exact versions and package removal. Use `refresh: true` with `apt.install` or `package` to refresh the index before installation.
+The package `std/apt` manages repositories, keys, the package index, holds, exact versions and package removal. Use `refresh: true` with `apt.install` or `package` to refresh the index before installation.
 
 The constant `apt.manager` is the string `"apt"`. It selects APT for `package` and `package.upgrade`. The checker checks the spelling of the name before a run. It does not check whether the target has APT.
 
@@ -235,6 +235,27 @@ The optional `purge` argument is a `bool`. Its default is `false`. A removal kee
 1. Run `apt-get` with `-q`, `-y`, `-o`, `DPkg::Lock::Timeout=300`, `--no-allow-downgrades`, `--no-allow-change-held-packages`, `--no-allow-remove-essential`, then `--purge` if requested and `--no-purge` otherwise. Append `--simulate` and `autoremove`. Set `LC_ALL` to `C` and `DEBIAN_FRONTEND` to `noninteractive` for both calls.
 2. Require exit 0 and exactly one summary of the form `0 upgraded, 0 newly installed, N to remove and M not upgraded.` for decimal numbers `N` and `M`. Require exactly `N` package actions. Each starts a line with `Remv ` for a removal or `Purg ` for a purge, followed by a package name, an optional architecture after a colon, and a space. Reject installation or configuration actions (`Inst ` and `Conf `). A failed or unrecognized simulation gives `RCL5006` before any change.
 3. With zero removals the step succeeds with `changed: false`. Otherwise run the same command without `--simulate`. A successful removal gives `changed: true`. A failed command gives `RCL5101`. A dry run performs only the simulation and reports whether a removal is planned.
+
+---
+
+## 1.7. apt.refresh
+
+Refresh the APT package index independently of installation or an upgrade. To let several maintenance jobs share a recent index, specify the longest acceptable age.
+
+```rcl
+import "std/apt"
+
+apt.refresh:
+    maxAge: 1h
+```
+
+The optional `maxAge` is a `duration`. The default, `0s`, always asks for an update. A negative duration gives `RCL4005` before any call on the machine. The operation has no package selection and grants no permission to install, upgrade, downgrade, remove or change a hold.
+
+1. Read the modification time of `/var/lib/apt/periodic/update-success-stamp` with `fs.stat`. If it is absent, use `/var/lib/apt/lists` instead. Require a regular file for the stamp and a directory for the lists. Another kind, including a symbolic link at either final component, gives `RCL5006`.
+2. If neither exists, request an update. Otherwise, for a positive age, read the clock on the same machine with `date`, `-u`, `+%Y-%m-%dT%H:%M:%S.%NZ`. Parse the trimmed output as a `datetime`. A failure to read or parse the clock stops the operation. Reuse an index whose age is at most `maxAge`, including a timestamp ahead of the clock.
+3. When an update is needed, run `apt-get` with `update`, `-o`, `DPkg::Lock::Timeout=300`, `--error-on=any`. Set `LC_ALL` to `C` and `DEBIAN_FRONTEND` to `noninteractive`. APT must recognize this option. An unsupported option stops the update. A failed update, including a partial download failure, fails the operation. Read the time again, with the same precedence and checks. No index after a successful update gives `RCL5006`.
+
+A refresh reports a change when an index appeared or its recorded time changed. A dry run performs only the initial reads. It predicts a change when it would run the update.
 
 ---
 

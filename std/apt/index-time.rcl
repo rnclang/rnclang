@@ -1,0 +1,21 @@
+## Read the target's record of its last APT refresh (std.md, section 1.7).
+
+## On a second read, report whether the recorded time moved.
+param previous: datetime? = null
+
+fs.stat "/var/lib/apt/periodic/update-success-stamp" as stamp:
+    policy.changedWhen: previous has value and result.output has value and result.output.modified != previous
+
+fail "apt.refresh: expected an APT success stamp file":
+    code: "RCL5006"
+    when: stamp.output has value and stamp.output.kind != "file"
+
+fs.stat "/var/lib/apt/lists" as lists:
+    when: stamp.output is null
+    policy.changedWhen: previous has value and result.output has value and result.output.modified != previous
+
+fail "apt.refresh: expected an APT lists directory":
+    code: "RCL5006"
+    when: lists.output has value and lists.output.kind != "directory"
+
+output: stamp.output.modified if stamp.output has value else lists.output.modified if lists.output has value else null
