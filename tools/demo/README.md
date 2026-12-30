@@ -4,6 +4,12 @@ The [recording](../../.github/assets/site.gif) shows a local deployment in
 an empty directory. It only creates files. The handler prints a message
 so you can see when it runs. No web server is required.
 
+Each scene starts with a short goal or question in the middle of the
+terminal. The title stays at the top. When earlier commands are still
+visible, they appear in gray and a gold line marks the current group.
+The bottom strip shows the last observed contents of both pages and
+whether `deploy` is executable.
+
 ## Try it
 
 Copy [site.rcl](site.rcl) into a new, empty directory. Use a full installation
@@ -16,7 +22,8 @@ runcil check site.rcl
 runcil run site.rcl --dry-run
 ```
 
-**Preview.** The check succeeds. The diff shows a directory and two pages.
+**Preview.** The `each` loop defines two pages. The check succeeds.
+The diff shows a directory and both pages.
 The preview includes the handler's message. The directory still does not exist.
 
 ```sh
@@ -68,9 +75,11 @@ python3 tools/demo/record.py "$(command -v runcil)" "$work/film.json"
 
 The [renderer](render.py) reads a [verified recording](film.json) as data.
 It replays terminal line erases, adds syntax colors and a prompt, and uses
-fixed reading times. The terminal scrolls by twelve visible rows. Titles
-and the file observations below it are separate from command output.
-The playback speed does not measure build or run time.
+fixed reading times. The terminal has 19 rows. The renderer makes room
+for a whole scene before typing the first command, so both preview
+commands and their output stay together. The introductory frames, titles,
+and file observations are separate from the recorded output. The playback
+speed does not measure build or run time.
 
 To render the checked-in session, use Python 3.13 or later and the two
 [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono/tree/cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9)
@@ -90,7 +99,9 @@ done
 "$python" tools/demo/test_demo.py
 ```
 
-Pass `--film "$work/film.json"` to replay the fresh recording instead. Add
+For each scene, `--stills` saves the introduction as `intent-N.png` and
+the complete terminal view as `scene-N.png`. Both have the same title.
+Pass `--film "$work/film.json"` to replay a fresh recording. Add
 `--mp4 "$work/site.mp4"` for a silent video if FFmpeg with libx264 is installed.
 The renderer decodes every saved GIF frame and checks its pixels and duration
 against the source frames. The tests verify the checked-in transcript, the

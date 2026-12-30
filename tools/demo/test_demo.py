@@ -5,7 +5,7 @@ import hashlib
 import unittest
 
 from film import COMMANDS, HERE, check, lines, load
-from render import ASSET, ROOT, SCENES, decoded, fingerprint
+from render import ASSET, ROOT, ROWS, SCENES, decoded, fingerprint, replay
 
 
 class Recording(unittest.TestCase):
@@ -13,9 +13,42 @@ class Recording(unittest.TestCase):
         self.film = load()
 
     def test_all_commands_are_shown_in_order(self):
-        indices = [index for _, group, _ in SCENES for index in group]
+        indices = [index for scene in SCENES for index in scene.steps]
         self.assertEqual(indices, list(range(len(COMMANDS))))
         self.assertEqual(lines("busy\r\nrunning  Render home.html\r\x1b[2Kok\r\n"), ["busy", "ok"])
+
+    def test_each_scene_opens_with_its_intent_before_typing(self):
+        steps = self.film["steps"]
+        frames = list(replay(steps))
+        observed = {"pages": None, "executable": False}
+        for number, scene in enumerate(SCENES):
+            with self.subTest(scene=scene.title):
+                group = [frame for frame in frames if frame.scene == number]
+                self.assertEqual([frame.kind for frame in group[:2]], ["intent", "typing"])
+                self.assertTrue(all(scene.intent))
+                self.assertGreaterEqual(group[0].ms, 2000)
+                self.assertFalse(group[0].rows or group[0].history)
+                self.assertEqual(group[0].observed, observed)
+                self.assertFalse(any(frame.kind == "intent" for frame in group[1:]))
+                self.assertEqual(group[-1].kind, "scene")
+                observed = steps[scene.steps[-1]]
+                self.assertEqual(group[-1].observed, observed)
+
+    def test_scene_results_fit_with_their_commands_and_history(self):
+        steps = self.film["steps"]
+        frames = list(replay(steps))
+        for frame in frames:
+            self.assertLessEqual(len(frame.rows) + len(frame.history), ROWS)
+        results = [frame for frame in frames if frame.kind == "scene"]
+        for scene, result in zip(SCENES, results, strict=True):
+            expected = [line for i in scene.steps for line in lines(steps[i]["tty"])]
+            self.assertEqual([line for _, line in result.rows], expected)
+        # The preview keeps both commands. The repeat keeps the first run,
+        # and the last scene keeps the edit and the repair.
+        self.assertEqual(len(results[1].rows), 18)
+        gap = (("output", ""),)
+        self.assertEqual(results[3].history, results[2].rows + gap)
+        self.assertEqual(results[7].history, results[5].rows + gap + results[6].rows + gap)
 
     def test_no_missing_or_injected_output(self):
         for index, step in enumerate(self.film["steps"]):
@@ -59,7 +92,7 @@ class Recording(unittest.TestCase):
                          "a4038eab3117244b38cd113543773c1ef6a39850f61874689a6b3b16fd2fc282")
         self.assertLess(ASSET.stat().st_size, 1_000_000)
         self.assertEqual(fingerprint(decoded(ASSET)),
-                         "6c2aad3b0fd0778b79996b11cc1937b5e21b95b14810d0ca1738ca2d3a58282c")
+                         "e56b408ea032cd5200c862c9051c08a8bc95097df2ec24c13051ce60e25dc0ae")
 
     def test_home_page_has_the_recording_and_a_text_alternative(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
