@@ -453,6 +453,38 @@ cases:
       - operation: package
         args: {names: ["app*"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
 
+  - name: package rejects ambiguous dotted held names
+    source: |
+      package "app.foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app.foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
+  - name: package rejects ambiguous plus held names
+    source: |
+      package "app+foo" as pkg:
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+          allowDowngrade: false
+
+      output: pkg.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "1:1"}
+    calls:
+      - operation: package
+        args: {names: ["app+foo"], manager: "apt", version: "2", allowChangeHeld: true, allowDowngrade: false}
+
   - name: package requires a version for the held package option
     source: |
       package "app" as pkg:
