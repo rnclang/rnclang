@@ -1,0 +1,33 @@
+# Cleaning up unused APT dependencies never grants other permissions.
+cases:
+  - name: apt.removeUnused takes no package selector
+    source: |
+      import "std/apt"
+
+      apt.removeUnused:
+          names: ["example"]
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: apt.removeUnused cannot allow downgrades
+    source: |
+      import "std/apt"
+
+      apt.removeUnused:
+          allowDowngrade: true
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: apt.removeUnused cannot change a held package by request
+    source: |
+      import "std/apt"
+
+      apt.removeUnused:
+          allowChangeHeld: true
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: apt.removeUnused accepts a boolean purge argument
+    source: |
+      import "std/apt" as deb
+
+      deb.removeUnused:
+          purge: true
+    ok: true

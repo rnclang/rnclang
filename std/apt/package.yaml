@@ -28,3 +28,7 @@ operations:
   remove:
     module: ./remove.rcl
     manages: {kind: package, key: [names]}
+  removeUnused:
+    module: ./remove-unused.rcl
+    manages: {kind: std/apt/unused, key: []}
+    timeout: 30m
