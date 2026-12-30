@@ -769,9 +769,9 @@ Every scenario has three predeclared records.
 |---|---|
 | `args` | The arguments that the caller gave, before defaults. A field of a parameter with a default can be missing |
 | `params` | The values of all parameters, after defaults |
-| `run` | `started`, the `datetime` at which the run began, and `id`, a `string` that identifies the run. A module sees the values of the run that invokes it |
+| `run` | `started`, the `datetime` at which the run began, `id`, a `string` that identifies the run, and `dryRun`, a `bool` that is `true` in a dry run and `false` in an ordinary run. A module sees the values of the run that invokes it |
 
-All three are immutable. `run` is the same everywhere in one run, and the record of the run holds both values.
+All three are immutable. `run` is the same everywhere in one run. The record of an ordinary run holds the start time and the id. A [dry run](dry-run.md) writes no such record.
 
 Given these parameters:
 
