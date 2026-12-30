@@ -1,0 +1,47 @@
+# Package-manager permissions belong to the APT module (std.md, section 1).
+cases:
+  - name: package has no permission to change held packages
+    source: |
+      package "app":
+          manager: "apt"
+          version: "2"
+          allowChangeHeld: true
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: package has no APT downgrade switch
+    source: |
+      package "app":
+          allowDowngrade: false
+    error: {code: RCL2202, at: "2:5"}
+
+  - name: std/apt exposes intent instead of dpkg selections
+    source: |
+      import "std/apt" as apt
+
+      apt.selection "app":
+          selection: "hold"
+    error: {code: RCL2004, at: "3:5"}
+
+  - name: a hold has no selection argument
+    source: |
+      import "std/apt" as apt
+
+      apt.hold "app":
+          selection: "deinstall"
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: releasing a hold cannot request an installation
+    source: |
+      import "std/apt" as apt
+
+      apt.unhold "app":
+          version: "2"
+    error: {code: RCL2202, at: "4:5"}
+
+  - name: apt.install requires a version
+    source: |
+      import "std/apt" as apt
+
+      apt.install "app":
+          allowChangeHeld: true
+    error: {code: RCL2203, at: "3:1"}

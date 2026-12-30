@@ -25,7 +25,7 @@ These rules hold for every operation of this document:
 
 # 1. std/apt
 
-The package `std/apt` adds repositories and keys of APT, sets selections on installed packages and removes packages. It does not refresh the index of the packages: `package` with `refresh: true` does.
+The package `std/apt` manages repositories, keys, package holds, exact versions and package removal. Use `refresh: true` with `apt.install` or `package` to refresh the index before installation.
 
 ## 1.1. apt.repository
 
@@ -115,31 +115,22 @@ The call of `host` is `file` with the key as its content and the mode `0o644`: o
 | Does not exist, or has other content or another mode | `success`, `changed: true` |
 | A value is not valid | `RCL4005` |
 
-## 1.3. apt.selection
+## 1.3. apt.hold and apt.unhold
 
-`apt.selection` holds the installed version of one Debian package or releases its hold. It never installs or removes a package.
+Use `apt.hold` to keep the current version of an installed Debian package during upgrades. Use `apt.unhold` to let the package manager upgrade it again. Neither operation installs, upgrades or removes a package.
 
 ```rcl
 import "std/apt" as apt
 
-package "worker":
-    manager: "apt"
-    version: "2.1-1"
-    allowDowngrade: false
-    allowChangeHeld: true
-
-apt.selection "worker":
-    selection: "hold"
+apt.hold "worker"
+apt.unhold "reporter:amd64"
 ```
 
-| Argument | Type | Meaning |
-|---|---|---|
-| `name` | `string` | Required primary argument. A package name with an optional architecture, matching `^[a-z0-9][a-z0-9+.-]+(:[a-z0-9][a-z0-9-]*)?$` |
-| `selection` | `string` | Required. `"hold"` to hold this version or `"install"` to let the package manager upgrade it |
+Both operations take one required primary argument, `name: string`. The package name can include an architecture and must match `^[a-z0-9][a-z0-9+.-]+(:[a-z0-9][a-z0-9-]*)?$`. An invalid name gives `RCL4005` before the first call.
 
-An invalid argument gives `RCL4005` before the first call. The operation reads the state with `dpkg-query`, `--show`, `--showformat=${db:Status-Status} ${db:Status-Want}\n`, `--` and the name. The last two characters of the format are a backslash and the letter `n`. The command must return 0 and exactly one line, `installed hold` or `installed install`, with a final line feed. Any other response gives `RCL5006`.
+The operation reads the state with `dpkg-query`, `--show`, `--showformat=${db:Status-Status} ${db:Status-Want}\n`, `--` and the name. The last two characters of the format are a backslash and the letter `n`. The command must return 0 and exactly one line, `installed hold` or `installed install`, with a final line feed. Any other response gives `RCL5006`.
 
-If the selection matches, the step succeeds with `changed: false`. Otherwise it runs `dpkg` with `--set-selections`. The standard input is the name, one tab, the selection and a line feed. Success gives `changed: true`. A dry run performs only the query and plans the change if the selection differs.
+The target word in the dpkg protocol is `hold` for `apt.hold` and `install` for `apt.unhold`. If it matches the second word of the answer, the result has `changed: false`. Otherwise the operation runs `dpkg` with `--set-selections`. The standard input is the name, one tab, the target word and a line feed. Success gives `changed: true`. A dry run performs only the query and plans the change if the words differ.
 
 ---
 
@@ -172,6 +163,48 @@ For each distinct pattern without an installed package or a configuration on the
 With no packages to remove the step succeeds with `changed: false`, even with `autoremove`.
 
 Otherwise run `apt-get` with `-q`, `-y`, `-o`, `DPkg::Lock::Timeout=300`, then `--purge` and `--auto-remove` for the enabled options, then `remove`, `--` and the selected names, each followed by a colon and its architecture in the same argument. Set `DEBIAN_FRONTEND` to `noninteractive`. APT can remove dependent packages too. A successful call gives `changed: true`. A dry run performs both probes and plans the call without executing it.
+
+---
+
+## 1.5. apt.install
+
+Use `apt.install` to pin one Debian package to an exact version while controlling which changes APT may make. For example, a maintenance window can allow an upgrade of a held package while still forbidding a downgrade.
+
+```rcl
+import "std/apt" as apt
+
+apt.install "worker":
+    version: "2.1-1"
+    allowChangeHeld: true
+
+apt.hold "worker"
+```
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `name` | `string` | Required primary argument. One name as in section 1.3 |
+| `version` | `string` | Required exact version matching `^[0-9][a-zA-Z0-9.+~:-]*$` |
+| `allowChangeHeld` | `bool` | Let APT change held packages in this transaction. Default `false` |
+| `allowDowngrade` | `bool` | Let APT install older versions in this transaction. Default `false` |
+| `refresh` | `bool` | Refresh the index before a needed installation. Default `false` |
+
+The permissions are independent. Changing a held package to an older version requires both. They apply to the entire APT transaction, including dependencies. Changing the version can clear a hold. Use `apt.hold` afterward to keep the new version. The generic `package` operation has no such permission switches. Its exact-version request can downgrade a package on APT ([operations.md](operations.md), section 9.3).
+
+An invalid name or version gives `RCL4005` before the first call. The operation reads the installed version with `dpkg-query`, `--show`, `--showformat=${db:Status-Status} ${Version}\n` and the name. The format ends in a backslash and the letter `n`. Exit 0 and exactly `installed ` followed by the version and a line feed give `changed: false` without refreshing the index. Exit 1 or a different answer on exit 0 calls for an installation. Other exits fail the step.
+
+Both calls to `apt-get` set `DEBIAN_FRONTEND` to `noninteractive` and use the lock arguments `-o`, `DPkg::Lock::Timeout=300`. If `refresh` is true, the first call takes `update` and the lock arguments. That call alone reports no change.
+
+APT can treat a name containing a dot or a plus as a pattern. For such a name, before installing, run `apt-cache` with `show`, `--` and `name=version`. Require exit 0, exactly one `Package: ` line with the name without its architecture and exactly one `Version: ` line with the requested version. A mismatch or exit 100 gives `RCL5006`. Other failures propagate.
+
+The installation calls `apt-get` with these arguments in order.
+
+1. `install`, `--yes` and the lock arguments.
+2. `-o`, `Dpkg::Options::=--force-confdef`, `-o`, `Dpkg::Options::=--force-confold`.
+3. `--allow-downgrades` if `allowDowngrade` is true, otherwise `--no-allow-downgrades`.
+4. `--allow-change-held-packages` if `allowChangeHeld` is true, otherwise `--no-allow-change-held-packages`.
+5. The single argument `name=version`.
+
+Success gives `changed: true`. A refusal by APT fails the step. The operation never retries with broader permissions. A dry run performs the reads and plans the writes without running `apt-get`. The default deadline is 30 minutes.
 
 ---
 

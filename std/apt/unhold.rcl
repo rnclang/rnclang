@@ -1,0 +1,9 @@
+## Allow one installed Debian package to upgrade again (std.md, section 1.3).
+
+import "./hold-state.rcl" as setHold
+
+## One package name, optionally with its architecture.
+primary param name: string
+
+setHold name:
+    held: false
