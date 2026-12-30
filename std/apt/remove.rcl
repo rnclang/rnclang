@@ -1,0 +1,63 @@
+## Removes packages and optionally their configuration (std.md, section 1.4).
+
+## Exact names or names with a single star after a fixed prefix.
+primary param single names: list[string]
+
+## Also remove the configuration of selected packages.
+param purge: bool = false
+
+## Let APT remove unused dependencies in the same transaction.
+param autoremove: bool = false
+
+fail "apt.remove: expected package names or a fixed prefix followed by -* and an optional suffix":
+    code: "RCL4005"
+    when: len(names) == 0 or len([n for n in names when not regex.matches(n, '^[a-z0-9]([a-z0-9+.-]+|[a-z0-9+.-]*-\*(-[a-z0-9+.-]+)?)$')]) > 0
+
+probe ["dpkg", "--print-architecture"] as native
+
+fail "apt.remove: cannot determine the native architecture":
+    code: "RCL5006"
+    when: native.exitCode != 0 or not regex.matches(native.stdout ?? "", '^[a-z0-9][a-z0-9-]*\n$')
+
+probe ["dpkg-query", "--show", '--showformat=${Package} ${Architecture} ${db:Status-Status}\n'] as query
+
+values:
+    report: query.stdout ?? ""
+
+fail "apt.remove: cannot read the package list":
+    code: "RCL5006"
+    when: query.exitCode != 0 or not regex.matches(report, '^([a-z0-9][a-z0-9+.-]+ [a-z0-9][a-z0-9-]* [a-z-]+\n)+$')
+
+# Select whole names from the database, once per architecture. APT sees
+# neither the patterns nor the name of a package that dpkg does not know.
+values:
+    pattern: join([replace(regex.escape(n), '\*', '[a-z0-9+.-]*') for n in unique(names)], "|")
+    architecture: trim(native.stdout ?? "")
+    matches: regex.findAll(report, '(?m)^(' + pattern + ') (' + architecture + '|all) ([a-z-]+)$')
+    selected: [m[1] + ":" + m[2] for m in matches when m[3] == "installed" or (purge and m[3] == "config-files")]
+
+fail "apt.remove: a selected package has an unexpected state":
+    code: "RCL5006"
+    when: len([m for m in matches when m[3] not in ["installed", "config-files", "not-installed"]]) > 0
+
+# A pattern can select an available package that is not installed. An
+# unknown pattern must stop the transaction before any other removal.
+values:
+    knownNames: join([m[1] for m in matches when m[3] != "not-installed"], "\n")
+    unmatched: [n for n in unique(names) when contains(n, "*") and not regex.matches(knownNames, '(?m)^' + replace(regex.escape(n), '\*', '[a-z0-9+.-]*') + '$')]
+
+probe ["apt-cache", "pkgnames", split(n, "*")[0]] as available:
+    each: n in unmatched
+
+    outputs:
+        found: result.exitCode == 0 and regex.matches(result.stdout ?? "", '(?m)^' + replace(regex.escape(n), '\*', '[a-z0-9+.-]*') + '$')
+
+fail "apt.remove: no package is available for a pattern":
+    code: "RCL5006"
+    when: len([p for p in available.items when not p.found]) > 0
+
+exec concat(["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=300"], ["--purge"] if purge else [], ["--auto-remove"] if autoremove else [], ["remove", "--"], selected):
+    when: len(selected) > 0
+    env:
+        DEBIAN_FRONTEND: "noninteractive"
+    policy.changedWhen: true
