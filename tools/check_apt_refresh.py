@@ -58,10 +58,11 @@ class Refresh(unittest.TestCase):
         self.script = textwrap.dedent(literal).replace("root=/var/lib/apt\n", "root=$ROOT\n")
         self.assertNotIn("/var/lib/apt", self.script)
 
-    def invoke(self, action="inspect", *, cutoff="", effect="same", status=0):
+    def invoke(self, action="inspect", *, cutoff="", effect="same", status=0, mask=-1):
         result = subprocess.run(
             ["/bin/sh", "-s", "--", action, cutoff],
             input=self.script, cwd=self.root, text=True, capture_output=True, timeout=5,
+            umask=mask,
             env={"ROOT": str(self.root), "PATH": str(self.bin), "TEST": effect,
                  "LC_ALL": "C", "DEBIAN_FRONTEND": "noninteractive"},
         )
@@ -131,6 +132,17 @@ class Refresh(unittest.TestCase):
                 self.invoke("update", effect=effect, status=42)
                 expected = PENDING if effect == "replaced" else b"unrelated\n"
                 self.assertEqual(self.record.read_bytes(), expected)
+
+    def test_only_the_record_uses_the_private_mask(self):
+        self.index.touch()
+        for mask in (0o000, 0o022, 0o027):
+            for effect, status in (("fail", 100), ("same", 0)):
+                with self.subTest(mask=mask, effect=effect):
+                    self.calls.unlink(missing_ok=True)
+                    self.invoke("update", effect=effect, status=status, mask=mask)
+                    self.assertEqual(self.record.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(self.calls.stat().st_mode & 0o777, 0o666 & ~mask)
+                    self.assertEqual(self.record.read_bytes() == PENDING, effect == "fail")
 
     def test_partial_transfer_is_retried_and_success_is_reusable(self):
         self.index.touch()
