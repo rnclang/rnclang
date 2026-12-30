@@ -35,6 +35,12 @@ jobs:
         id: tools
         run: python3 -m pip install --requirement tools/requirements.txt
 
+      - name: Check the recorded commands, their effects and the decoded animation
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 -m pip install --only-binary=:all: --requirement tools/demo/requirements.txt
+          python3 tools/demo/test_demo.py
+
       - name: Links of Markdown files resolve
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 tools/check_links.py

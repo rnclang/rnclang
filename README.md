@@ -20,6 +20,14 @@
   <a href="conformance/README.md"><strong>Conformance</strong></a>
 </p>
 
+<p align="center">
+  <a href="tools/demo/README.md"><img alt="Runcil previews two pages, writes them once, and builds a standalone program that repairs just the edited page." width="896" src=".github/assets/site.gif"></a>
+</p>
+
+<p align="center">
+  <a href="tools/demo/README.md">Run the two-page example or read the transcript</a>
+</p>
+
 The Linux server under Runi’s paw hosts a website. Change the site’s
 configuration and nginx reloads. Run the same scenario a second time and
 nothing changes.

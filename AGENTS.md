@@ -39,6 +39,8 @@ push:
 
 ```sh
 python3 -m pip install --requirement tools/requirements.txt
+python3 -m pip install --only-binary=:all: --requirement tools/demo/requirements.txt
+python3 tools/demo/test_demo.py
 python3 tools/check_links.py
 python3 tools/check_yaml.py --self-test
 python3 tools/check_yaml.py

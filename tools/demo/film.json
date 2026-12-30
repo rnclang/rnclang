@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "steps": [
+    {
+      "tty": "cat site.rcl\r\nhandler publish:\r\n    message \"Website updated\"\r\n\r\ndirectory \"site\"\r\n\r\nfile \"site/$page.html\":\r\n    each: page in [\"home\", \"about\"]\r\n    title: \"Render $page.html\"\r\n    content: \"<h1>$page</h1>\\n\"\r\n    notify: publish\r\n",
+      "pages": null,
+      "executable": false
+    },
+    {
+      "tty": "runcil check site.rcl\r\n",
+      "pages": null,
+      "executable": false
+    },
+    {
+      "tty": "runcil run site.rcl --dry-run\r\nBuilding site.rcl\r\u001b[2Krunning  Render home.html\r\u001b[2Kplanned  Render home.html\r\nrunning  Render about.html\r\u001b[2Kplanned  Render about.html\r\nWebsite updated\r\nplanned site.rcl:4:1 directory on local (changed: true)\r\nplanned site.rcl:6:1 file[0] on local: Render home.html (changed: true)\r\n  --- /dev/null\r\n  +++ site/home.html\r\n  @@ -0,0 +1 @@\r\n  +<h1>home</h1>\r\nplanned site.rcl:6:1 file[1] on local: Render about.html (changed: true)\r\n  --- /dev/null\r\n  +++ site/about.html\r\n  @@ -0,0 +1 @@\r\n  +<h1>about</h1>\r\nDry run: 3 operations planned, 0 steps unknown\r\nSuccess: 1 ok, 0 changed, 0 skipped, 0 failed, 3 planned, 0 unknown in 0.0s\r\n",
+      "pages": null,
+      "executable": false
+    },
+    {
+      "tty": "runcil run site.rcl\r\nrunning  Render home.html\r\u001b[2Kchanged  Render home.html\r\nrunning  Render about.html\r\u001b[2Kchanged  Render about.html\r\nWebsite updated\r\nSuccess: 1 ok, 3 changed, 0 skipped, 0 failed in 0.0s\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": false
+    },
+    {
+      "tty": "cat site/home.html site/about.html\r\n<h1>home</h1>\r\n<h1>about</h1>\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": false
+    },
+    {
+      "tty": "runcil run site.rcl\r\nrunning  Render home.html\r\u001b[2Kok       Render home.html\r\nrunning  Render about.html\r\u001b[2Kok       Render about.html\r\nSuccess: 3 ok, 0 changed, 0 skipped, 0 failed in 0.0s\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": false
+    },
+    {
+      "tty": "runcil build site.rcl -o deploy\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": true
+    },
+    {
+      "tty": "ls -1\r\ndeploy\r\nsite\r\nsite.rcl\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": true
+    },
+    {
+      "tty": "echo edited > site/home.html\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "edited\n"
+      },
+      "executable": true
+    },
+    {
+      "tty": "cat site/home.html site/about.html\r\nedited\r\n<h1>about</h1>\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "edited\n"
+      },
+      "executable": true
+    },
+    {
+      "tty": "PATH= ./deploy\r\nrunning  Render home.html\r\u001b[2Kchanged  Render home.html\r\nrunning  Render about.html\r\u001b[2Kok       Render about.html\r\nWebsite updated\r\nSuccess: 3 ok, 1 changed, 0 skipped, 0 failed in 0.0s\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": true
+    },
+    {
+      "tty": "cat site/home.html site/about.html\r\n<h1>home</h1>\r\n<h1>about</h1>\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": true
+    },
+    {
+      "tty": "PATH= ./deploy\r\nrunning  Render home.html\r\u001b[2Kok       Render home.html\r\nrunning  Render about.html\r\u001b[2Kok       Render about.html\r\nSuccess: 3 ok, 0 changed, 0 skipped, 0 failed in 0.0s\r\n",
+      "pages": {
+        "about.html": "<h1>about</h1>\n",
+        "home.html": "<h1>home</h1>\n"
+      },
+      "executable": true
+    }
+  ]
+}

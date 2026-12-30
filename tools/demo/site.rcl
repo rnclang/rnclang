@@ -1,0 +1,10 @@
+handler publish:
+    message "Website updated"
+
+directory "site"
+
+file "site/$page.html":
+    each: page in ["home", "about"]
+    title: "Render $page.html"
+    content: "<h1>$page</h1>\n"
+    notify: publish
