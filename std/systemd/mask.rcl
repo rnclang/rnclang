@@ -1,0 +1,32 @@
+## Keeps a persistent mask on one systemd unit (std.md, section 3.3).
+
+## The name of the unit, with or without the suffix .service.
+primary param name: string
+
+## Whether systemd must refuse to start the unit across reboots.
+param masked: bool = true
+
+fail "systemd.mask: $(json(name)) is not a unit name":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[A-Za-z0-9_][A-Za-z0-9:_.@-]*$')
+
+probe ["systemctl", "is-enabled", "--", name] as asked:
+    env.LC_ALL: "C"
+
+# A disabled or masked unit has a nonzero exit code too. Require one
+# recognized answer before deciding to change anything.
+values:
+    state: trim(asked.stdout ?? "")
+    on: ["enabled", "enabled-runtime", "alias", "static", "indirect", "generated", "transient"]
+    off: ["linked", "linked-runtime", "disabled", "masked", "masked-runtime"]
+    known: (state in on and asked.exitCode == 0) or (state in off and asked.exitCode == 1) or (state == "not-found" and asked.exitCode == 4)
+    action: "mask" if masked else "unmask"
+
+fail "systemd.mask: cannot determine the unit file state of $name":
+    code: "RCL5006"
+    when: not known
+
+exec ["systemctl", action, "--", name]:
+    when: masked != (state == "masked")
+    policy:
+        changedWhen: true

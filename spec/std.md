@@ -168,7 +168,7 @@ The call of `host` is `file` of `/etc/yum.repos.d/<name>.repo` with the lines as
 
 # 3. std/systemd
 
-The package `std/systemd` keeps unit files of systemd and makes systemd read them.
+The package `std/systemd` keeps unit files, asks systemd to read them and manages persistent masks.
 
 ## 3.1. systemd.unit
 
@@ -227,6 +227,51 @@ systemd.reload
 ```
 
 The call of `host` is `exec` of `systemctl daemon-reload`. Its result is that of the `exec` ([operations.md](operations.md), section 3.4): `changed` is null, and an exit code other than 0 is `RCL5101`. A dry run leaves it out.
+
+## 3.3. systemd.mask
+
+`systemd.mask` keeps a unit from starting, even after a reboot. Removing
+the mask allows a start again. Neither action starts, stops or enables a
+unit.
+
+```rcl
+import "std/systemd" as systemd
+
+systemd.mask "queue.service"
+
+systemd.mask "worker.service":
+    masked: false
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` | `string` | Required. The primary argument | One unit name, such as `queue.service` or `queue` |
+| `masked` | `bool` | `true` | Keep a persistent mask when true and remove it when false |
+
+A name starts with an ASCII letter, digit or underscore. The rest can
+also include `:`, `.`, `@` and `-`. Any other name fails with `RCL4005`
+before a call of `host`.
+
+1. A `probe` calls `systemctl is-enabled -- <name>` with `LC_ALL=C`.
+   The operation reads the standard output without surrounding white space.
+   The table gives the answers it accepts. Any other answer fails with
+   `RCL5006`.
+2. Only `masked` means that the persistent mask exists. When the result
+   agrees with the argument, there is no more work and `changed` is false.
+3. Otherwise an `exec` calls `systemctl mask -- <name>` or
+   `systemctl unmask -- <name>`. Success gives `changed: true`. A nonzero
+   exit code fails with `RCL5101`. A dry run performs the probe and plans
+   the change without running the second command.
+
+| Exit code | Answer |
+|---|---|
+| 0 | `enabled`, `enabled-runtime`, `alias`, `static`, `indirect`, `generated`, `transient` |
+| 1 | `linked`, `linked-runtime`, `disabled`, `masked`, `masked-runtime` |
+| 4 | `not-found` |
+
+A temporary mask alone stays in place when `masked` is false. When
+`masked` is true the operation asks for a persistent mask even if the
+unit has only a temporary mask or has no file yet.
 
 ---
 
