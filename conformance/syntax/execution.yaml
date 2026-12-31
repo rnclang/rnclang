@@ -41,6 +41,24 @@ cases:
   - name: limits on the line of the head
     source: |
       exec "a", each: x in xs, concurrency: 2, maxFailures: 1
+  - name: sharedLimit on the line of the head, before the owner and in a group
+    source: |
+      exec "a", sharedLimit: 1
+
+      @[sharedLimit]: 2
+      exec "b"
+
+      group "c":
+          sharedLimit: 1
+
+          steps:
+              exec "d"
+  - name: sharedLimit given twice
+    source: |
+      @[sharedLimit]: 1
+      exec "a":
+          sharedLimit: 2
+    error: {code: RCL1201, at: "3:5"}
   - name: on as the name of an argument
     source: |
       exec "a":

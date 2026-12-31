@@ -7035,6 +7035,68 @@ EMBEDDED = {
          "again, and no hook runs, because there is no iteration. `concurrency`"),
         ("most 15 times.\n",
          "most 15 times, without the further tries after a lost connection.\n"),
+        ("else happens.\n",
+         "else happens. With `sharedLimit`, the execution then waits for its place "
+         "(section 5.4).\n"),
+        ("`concurrency` or `maxFailures`, or of a setting",
+         "`concurrency`, `maxFailures` or `sharedLimit`, or of a setting"),
+        ("its timeout. The deadline",
+         "its timeout. With `sharedLimit`, it is the moment when the execution got its "
+         "place, plus its timeout. The deadline"),
+        ("`concurrency` and `maxFailures` are evaluated,",
+         "`concurrency`, `maxFailures` and `sharedLimit` are evaluated,"),
+        ("`concurrency` and `maxFailures` are integers",
+         "`concurrency`, `maxFailures` and `sharedLimit` are integers"),
+        ("not cover it.\n",
+         "not cover it.\n"
+         "\n"
+         "## 5.4. A limit for the whole run\n"
+         "\n"
+         "At most `sharedLimit` executions of a step run at the same time in one run of "
+         "the program. The step is the one in the source. It does not matter which "
+         "iteration, which host or which invocation of a module leads to it. Two runs "
+         "do not know each other.\n"
+         "\n"
+         "- The value is evaluated in the scope around the step: with `each` once, "
+         "together with `concurrency`, and otherwise after the guard. A value that "
+         "cannot be evaluated or is below 1 is a failure of the binding.\n"
+         "- An execution waits for its place after its guard was found true. A skipped "
+         "execution takes no place.\n"
+         "- An execution starts when fewer executions of the step run than its own "
+         "value says, and fewer than the value of each of them says. The smallest value "
+         "wins until the execution that has it ends.\n"
+         "- The execution that waits longest is the next to start.\n"
+         "- An execution holds its place until it ends: with its title, its tries and "
+         "the waits between them, and its hooks. For a group and a module invocation "
+         "this covers all steps inside and their handlers. Handlers that the scope "
+         "around runs (language.md, section 27.8) are not covered.\n"
+         "- The deadline of the execution starts with its place (section 3.5). The "
+         "deadline of a group or of a module invocation around it goes on during the "
+         "wait. If it passes, the execution fails with `RCL5003` and the outcome "
+         "`notStarted`.\n"
+         "- A failure frees the place like a success. The executions that wait go on, "
+         "whatever `maxFailures` of a repeated step around them says, because their "
+         "iterations have started.\n"
+         "- An execution that waits when the run is canceled ends with `RCL5004` and "
+         "the outcome `notStarted`.\n"
+         "- If the wait ends without a place, nothing of the execution has started. Its "
+         "hooks do not run, and `allowFail` does not cover the failure.\n"
+         "- `duration` of the result starts with the place.\n"
+         "- With `each` on the same step, `concurrency` limits the iterations of this "
+         "repetition, and `sharedLimit` those of all.\n"
+         "- A dry run holds the limit too.\n"
+         "\n"
+         "An execution that has to wait reports the event `queued` "
+         "([events.md](events.md), section 3).\n"
+         "\n"
+         "A step can hold a place and wait for one of a step inside it. This never "
+         "blocks a run for good: the steps of a program contain each other without a "
+         "cycle, because modules cannot be recursive.\n"),
+        ("`concurrency` or `maxFailures` is not an `int` | `RCL2301` | The value |\n"
+         "| A constant `concurrency` or `maxFailures` below 1 | `RCL4005`",
+         "`concurrency`, `maxFailures` or `sharedLimit` is not an `int` | `RCL2301` | "
+         "The value |\n"
+         "| A constant `concurrency`, `maxFailures` or `sharedLimit` below 1 | `RCL4005`"),
     ],
     "spec/events.md": [
         ("in section 3.\n",
@@ -7059,6 +7121,22 @@ EMBEDDED = {
         ("`handler`. Its `at` is the",
          "`handler`. Inside a step with several tries it does so after the last one. "
          "Its `at` is the"),
+        ('`"waiting"`, `"output"`, `"finished"`,',
+         '`"waiting"`, `"queued"`, `"output"`, `"finished"`,'),
+        ("the machine |\n",
+         "the machine |\n"
+         "| `queued` | An execution has to wait for its place under `sharedLimit` "
+         "([execution.md](execution.md), section 5.4). It comes before `started`, and "
+         "before the title is evaluated, so it has neither `attempt` nor `title` | "
+         "`limit`: the value of `sharedLimit` |\n"),
+    ],
+    "spec/secrets.md": [
+        ("`maxFailures` | Public |\n",
+         "`maxFailures`; `sharedLimit` | Public |\n"),
+    ],
+    "spec/dry-run.md": [
+        ("`concurrency` and `maxFailures`; the subject",
+         "`concurrency`, `maxFailures` and `sharedLimit`; the subject"),
     ],
 }
 

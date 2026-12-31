@@ -1,0 +1,395 @@
+# sharedLimit: how many executions of one step run at the same time in the
+# whole run (execution.md, section 5.4). The clock shows it: executions that
+# run one after the other need their times together.
+cases:
+  - name: iterations share the limit of a step
+    source: |
+      group "All" as all:
+          policy: {timeout: 25s, allowFail: true}
+
+          steps:
+              group "Host $(host)":
+                  each: host in ["a", "b", "c"]
+                  concurrency: 3
+
+                  steps:
+                      exec "fetch":
+                          sharedLimit: 1
+
+      output: all.error.code if all.failed else "in time"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    output: "RCL5003"
+    calls:
+      - interleaved:
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+  - name: a limit of three lets three run
+    source: |
+      group "All" as all:
+          policy: {timeout: 25s, allowFail: true}
+
+          steps:
+              group "Host $(host)":
+                  each: host in ["a", "b", "c"]
+                  concurrency: 3
+
+                  steps:
+                      exec "fetch":
+                          sharedLimit: 3
+
+      output: all.error.code if all.failed else "in time"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    output: "in time"
+    calls:
+      - interleaved:
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+  - name: the timeout of a step starts with its place
+    source: |
+      group "Host $(host)":
+          each: host in ["a", "b", "c"]
+          concurrency: 3
+
+          steps:
+              exec "fetch":
+                  sharedLimit: 1
+                  policy.timeout: 12s
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    calls:
+      - interleaved:
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+  - name: a group holds its place for all its steps
+    source: |
+      group "All" as all:
+          policy: {timeout: 35s, allowFail: true}
+
+          steps:
+              group "Host $(host)":
+                  each: host in ["a", "b"]
+                  concurrency: 2
+                  sharedLimit: 1
+
+                  steps:
+                      exec ["restart", host]
+                      exec ["ready", host]
+
+      output: all.error.code if all.failed else "in time"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["ready", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["ready", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    output: "RCL5003"
+    calls:
+      - interleaved:
+          - - machine: local
+              operation: exec
+              args: {cmd: ["restart", "a"]}
+            - machine: local
+              operation: exec
+              args: {cmd: ["ready", "a"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["restart", "b"]}
+            - machine: local
+              operation: exec
+              args: {cmd: ["ready", "b"]}
+  - name: a module that is invoked at two places has one limit
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        group "All" as all:
+            concurrency: 2
+            policy: {timeout: 15s, allowFail: true}
+
+            steps:
+                lib
+                lib
+
+        output: all.error.code if all.failed else "in time"
+      lib.rcl: |
+        exec "fetch":
+            sharedLimit: 1
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    output: "RCL5003"
+    calls:
+      - interleaved:
+          - - module: lib.rcl
+              args: {}
+            - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+              file: lib.rcl
+          - - module: lib.rcl
+              args: {}
+            - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+              file: lib.rcl
+  - name: a skipped execution takes no place
+    source: |
+      group "All" as all:
+          policy: {timeout: 15s, allowFail: true}
+
+          steps:
+              exec ["fetch", host] when host == "b":
+                  each: host in ["a", "b", "c"]
+                  concurrency: 3
+                  sharedLimit: 1
+
+      output: all.error.code if all.failed else "in time"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    output: "in time"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch", "b"]}
+  - name: a failure frees the place
+    source: |
+      exec ["fetch", host]:
+          each: host in ["a", "b"]
+          concurrency: 2
+          maxFailures: 2
+          sharedLimit: 1
+          policy.allowFail: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch", "a"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - interleaved:
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch", "a"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch", "b"]}
+  - name: a cancellation ends the wait for a place
+    source: |
+      exec "fetch":
+          each: host in ["a", "b"]
+          concurrency: 2
+          sharedLimit: 1
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    cancelAt: {$duration: "5s"}
+    status: failed
+    error: {code: RCL5004, at: "1:1"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+  - name: a limit below one fails the step before its first try
+    source: |
+      param places: int
+
+      exec "fetch":
+          sharedLimit: places
+    args: {places: 0}
+    status: failed
+    error: {code: RCL4005, at: "4:18"}
+    calls: []
+  - name: the event of an execution that waits
+    source: |
+      exec "fetch":
+          each: host in ["a", "b"]
+          concurrency: 2
+          sharedLimit: 1
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    calls:
+      - interleaved:
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+    events:
+      - {event: queued, at: "main.rcl:1:1", operation: exec, limit: 1, attempt: null, title: null}
+  # b gives up at 5s and ends at 15s. The clock must stop at 5s, although the
+  # only sleep then ends at 12s.
+  - name: the deadline of an execution that waits is a moment on the clock
+    source: |
+      group "All" as all:
+          policy: {timeout: 20s, allowFail: true}
+
+          steps:
+              group "Host $(host)":
+                  each: host in ["a", "b"]
+                  concurrency: 2
+
+                  steps:
+                      exec ["first", host]
+
+                      group "Fetch":
+                          policy: {timeout: 100s if host == "a" else 5s, allowFail: true}
+
+                          steps:
+                              exec "fetch":
+                                  sharedLimit: 1
+
+                      exec "next" when host == "b"
+
+      output: all.error.code if all.failed else "in time"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["first", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["first", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "1s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["fetch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "12s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["next"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+        duration: {$duration: "10s"}
+    status: success
+    output: "in time"
+    calls:
+      - interleaved:
+          - - machine: local
+              operation: exec
+              args: {cmd: ["first", "a"]}
+            - machine: local
+              operation: exec
+              args: {cmd: ["fetch"]}
+          - - machine: local
+              operation: exec
+              args: {cmd: ["first", "b"]}
+            - machine: local
+              operation: exec
+              args: {cmd: ["next"]}

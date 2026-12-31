@@ -100,7 +100,7 @@ A name that `values` binds to an unknown expression is unknown. So is a paramete
 | Place | If the value is unknown |
 |---|---|
 | The guard of a step | The step is in the state unknown (section 4) |
-| The collection of `each`; `concurrency` and `maxFailures`; the subject of a `match` step | The step is in the state unknown |
+| The collection of `each`; `concurrency`, `maxFailures` and `sharedLimit`; the subject of a `match` step | The step is in the state unknown |
 | An argument of an operation, or one of its policies other than `changedWhen` and `failedWhen` | The operation is left out, also one that a dry run would perform. Its event shows the value as unknown |
 | A policy of a module invocation | The invocation goes on without the policy |
 | The title of a step or of a group | The step goes on. Its event has no title |

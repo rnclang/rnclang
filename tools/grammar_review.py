@@ -1678,7 +1678,7 @@ def annotation_payloads(grammar, source):
 
 # The structural properties that an owner has at most once (language.md,
 # sections 12.5, 15.1 and 33.15), with the key of a hook as its words.
-ONCE = {"when", "title", "each", "concurrency", "maxFailures", "policy", "notify", "deferHandlers",
+ONCE = {"when", "title", "each", "concurrency", "maxFailures", "sharedLimit", "policy", "notify", "deferHandlers",
         "onfailure", "always", "output", "outputs", "steps", "args", "sensitive",
         "using"}
 # The properties that a group has at most once, and that are arguments

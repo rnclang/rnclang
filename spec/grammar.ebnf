@@ -333,7 +333,7 @@ Part
 
 LinePart
     = ( "when" | "title" | "output" | "concurrency" | "maxFailures"
-        | "sensitive" | ArgKey | PartKey
+        | "sharedLimit" | "sensitive" | ArgKey | PartKey
       ) ":" Expr
     | "each" ":" Iteration
     | "notify" ":" Handlers
@@ -352,7 +352,7 @@ PartKey
    15.4, 15.5, 21 and 27. *)
 
 Limit
-    = ("concurrency" | "maxFailures") ":" Expr NL
+    = ("concurrency" | "maxFailures" | "sharedLimit") ":" Expr NL
 
 Policy
     = "policy" ":" FieldSet
@@ -493,7 +493,8 @@ Prefix
     | "@" "[" (ArgKey ("." ID)* | ("outputs" | "args" | "using") ("." ID)+) "]" ":" Value
 
 GroupPrefix
-    = "@" "[" ("when" | "title" | "concurrency" | "maxFailures") "]" ":" Expr NL
+    = "@" "[" ("when" | "title" | "concurrency" | "maxFailures" | "sharedLimit") "]"
+      ":" Expr NL
     | "@" "[" "each" "]" ":" Iteration NL
     | "@" "[" "deferHandlers" "]" ":" Switch NL
     | "@" "[" ("policy" | "outputs") "]" ":" FieldSet
@@ -768,7 +769,7 @@ RootWord
     | "use"
 
 PropertyWord
-    = "each" | "concurrency" | "maxFailures" | "when" | "title"
+    = "each" | "concurrency" | "maxFailures" | "sharedLimit" | "when" | "title"
     | "sensitive" | "using" | "always" | "policy" | "notify" | "args"
     | "output" | "outputs" | "deferHandlers"
 
