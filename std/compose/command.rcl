@@ -1,5 +1,5 @@
-## The command of Docker Compose for one project, up to its action (std.md,
-## section 16).
+## The command of Docker Compose for one project, up to its action, and how to
+## read its events (std.md, section 16).
 
 param directory: string
 param files: list[string]
@@ -7,6 +7,9 @@ param name: string?
 param profiles: list[string]
 param services: list[string]
 param context: string?
+
+## The services of every profile belong to the project.
+param everyProfile: bool = false
 
 fail "compose: the directory $(json(directory)) is not an absolute path":
     code: "RCL4005"
@@ -16,11 +19,42 @@ fail "compose: a file, name, profile, service or context is empty or starts with
     code: "RCL4005"
     when: len([n for n in concat(files, profiles, services, [name ?? "x", context ?? "x"]) when n == "" or startsWith(n, "-")]) > 0
 
-output: concat(
-    ["docker"],
-    [] if context is null else ["--context", context],
-    ["compose", "--ansi", "never", "--progress", "json"],
-    flatten([["--file", file] for file in files]),
-    [] if name is null else ["--project-name", name],
-    flatten([["--profile", profile] for profile in profiles]),
-)
+fail "compose: a file of the project is a path and no address":
+    code: "RCL4005"
+    when: len([f for f in files when regex.matches(f, '://|^[^/]*@[^/]*:|^github\.com/')]) > 0
+
+# Without a file here, Compose takes that of a directory above, which is
+# another project.
+fs.list directory as entries:
+    when: len(files) == 0
+
+values:
+    usual: ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"]
+    found: len(files) > 0 or len([e for e in entries.output ?? [] when e.name in usual]) > 0
+
+# In a dry run, a step before this one can have left the file out.
+fail "compose: $directory has no Compose file":
+    code: "RCL5201"
+    when: not found and not run.dryRun
+
+outputs:
+    found: found
+    argv: concat(
+        ["docker"],
+        [] if context is null else ["--context", context],
+        ["compose", "--ansi", "never", "--progress", "json", "--project-directory", directory],
+        flatten([["--file", file] for file in files]),
+        flatten([["--profile", profile] for profile in (["*"] if everyProfile else profiles)]),
+    )
+    # With --project-name, down removes what has the label of the project and
+    # does not read the files. The other variable moves the events of version
+    # 2 to stdout.
+    env: merge({COMPOSE_STATUS_STDOUT: "0"}, {} if name is null else {COMPOSE_PROJECT_NAME: name})
+    # The events about parts of the project.
+    about: '^(Container|Network|Volume|Secret|Config) '
+    # Version 5 has the word of an event in text, beside one of these in
+    # status. Version 2 has the word in status.
+    general: ["Working", "Done", "Warning"]
+    # What Compose says about something that stays as it is. A removal ends
+    # with another word.
+    idle: '^(Running|Healthy|Waiting|Exited|Error|Removing|Skipped.*|Resource is still in use|No resource found to remove.*)$'

@@ -11,10 +11,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -34,10 +41,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -57,10 +71,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -80,10 +101,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -104,10 +132,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--pull", "always", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--pull", "always", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -127,10 +162,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -150,10 +192,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -173,10 +222,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -205,8 +261,9 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["docker", "--context", "far", "compose", "--ansi", "never", "--progress", "json", "--file", "compose.yaml", "--file", "more.yaml", "--project-name", "shop", "--profile", "web", "up", "--detach", "--pull", "missing", "--remove-orphans", "--", "web", "db"]
+          cmd: ["docker", "--context", "far", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--file", "compose.yaml", "--file", "more.yaml", "--profile", "web", "up", "--detach", "--pull", "missing", "--remove-orphans=true", "--", "web", "db"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": "shop"}}
         result:
           exitCode: 0
           stdout: ""
@@ -228,10 +285,28 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "down", "--remove-orphans"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: ""
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "down", "--remove-orphans=true"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -252,10 +327,28 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "down"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: ""
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "down", "--remove-orphans=false"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -266,6 +359,251 @@ cases:
       - operation: compose.project
         args: {"directory": "/srv/app", "state": "absent"}
 
+  - name: a network that something else uses is no change
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          state: "absent"
+
+      output: kept.changed
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: ""
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "down", "--remove-orphans=false"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: "{\"id\":\"Network app_default\",\"status\":\"Working\",\"text\":\"Removing\"}\n{\"id\":\"Network app_default\",\"status\":\"Warning\",\"text\":\"Resource is still in use\"}\n"
+    status: success
+    output: false
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "state": "absent"}
+
+  - name: the name of a project comes before the one in its files
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          name: "shop"
+          state: "absent"
+
+      output: kept.changed
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: ""
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "down", "--remove-orphans=false"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": "shop"}}
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: "{\"id\":\"Container app-web-1\",\"status\":\"Working\",\"text\":\"Stopping\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Stopped\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Working\",\"text\":\"Removing\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Removed\"}\n"
+    status: success
+    output: true
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "name": "shop", "state": "absent"}
+
+  - name: an optional service that is not healthy is no change
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept
+
+      output: kept.changed
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: "{\"id\":\"Container app-web-1\",\"status\":\"Warning\",\"text\":\"Skipped: dependency db is not healthy\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Running\"}\n"
+    status: success
+    output: false
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app"}
+
+  - name: a file that Compose cannot read removes nothing
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          name: "shop"
+          state: "absent"
+
+      output: kept.changed
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
+          readOnly: true
+        result:
+          exitCode: 1
+          stdout: ""
+          stderr: "{\"error\":true,\"message\":\"yaml: line 2: did not find expected node content\"}\n"
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "name": "shop", "state": "absent"}
+
+  - name: a dry run of a removal reads the files first
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          state: "absent"
+
+      output: kept.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: ""
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down", "--remove-orphans=false"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: "{\"id\":\"Container app-web-1\",\"status\":\"Working\",\"text\":\"Stopping\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Stopped\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Working\",\"text\":\"Removing\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Removed\"}\n"
+    status: success
+    output: true
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "state": "absent"}
+        state: planned
+        changed: true
+
+  - name: a directory without a Compose file is no project
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          state: "absent"
+
+      output: kept.changed
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "notes.txt", "path": "/srv/app/notes.txt", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+    status: failed
+    error: {code: RCL5201, at: "3:1"}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "state": "absent"}
+
+  - name: a link can be the Compose file
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept
+
+      output: kept.changed
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": "docker-compose.yml", "path": "/srv/app/docker-compose.yml", "kind": "link", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: "{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Running\"}\n"
+    status: success
+    output: false
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app"}
+
   - name: a service that does not start fails the operation
     source: |
       import "std/compose" as compose
@@ -275,10 +613,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 1
           stdout: ""
@@ -299,12 +644,18 @@ cases:
     dryRun: true
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--dry-run", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
           readOnly: true
-          okCodes: [0, 1]
         result:
           exitCode: 0
           stdout: ""
@@ -326,12 +677,18 @@ cases:
     dryRun: true
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--dry-run", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
           readOnly: true
-          okCodes: [0, 1]
         result:
           exitCode: 0
           stdout: ""
@@ -355,16 +712,57 @@ cases:
     dryRun: true
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--dry-run", "up", "--detach", "--pull", "always", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--pull", "always", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
           readOnly: true
-          okCodes: [0, 1]
         result:
           exitCode: 0
           stdout: ""
           stderr: "{\"id\":\"Image alpine:3\",\"status\":\"Working\",\"text\":\"Pulling\"}\n{\"id\":\"Image alpine:3\",\"status\":\"Done\",\"text\":\"Pulled\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Running\"}\n"
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "pull": "always"}
+        state: planned
+        changed: {"$unknown": true}
+
+  - name: a replacement that a pull announces is not certain
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          pull: "always"
+
+      output: kept.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--pull", "always", "--remove-orphans=false", "--"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: "{\"id\":\"Image alpine:3\",\"status\":\"Working\",\"text\":\"Pulling\"}\n{\"id\":\"Image alpine:3\",\"status\":\"Done\",\"text\":\"Pulled\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Working\",\"text\":\"Recreate\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Recreated\"}\n"
     status: success
     output: {"$unknown": true}
     calls:
@@ -383,12 +781,18 @@ cases:
     dryRun: true
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--dry-run", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
           readOnly: true
-          okCodes: [0, 1]
         result:
           exitCode: 1
           stdout: ""
@@ -411,12 +815,18 @@ cases:
     dryRun: true
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--dry-run", "up", "--detach", "--"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--remove-orphans=false", "--"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
           readOnly: true
-          okCodes: [0, 1]
         result:
           exitCode: 1
           stdout: ""
@@ -426,6 +836,125 @@ cases:
     calls:
       - operation: compose.project
         args: {"directory": "/srv/app"}
+
+  - name: a preview that does not end is not certain
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept
+
+      output: kept.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--remove-orphans=false", "--"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          readOnly: true
+        failure:
+          code: "RCL5003"
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app"}
+        state: planned
+        changed: {"$unknown": true}
+
+  - name: a preview without Compose on the machine fails
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept
+
+      output: kept.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--remove-orphans=false", "--"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          readOnly: true
+        failure:
+          code: "RCL5102"
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app"}
+
+  - name: a preview of a build is not certain
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept
+
+      output: kept.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--dry-run", "up", "--detach", "--remove-orphans=false", "--"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          readOnly: true
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: "{\"id\":\"Image app-web\",\"status\":\"Working\",\"text\":\"Building\"}\n{\"id\":\"Container app-web-1\",\"status\":\"Done\",\"text\":\"Running\"}\n"
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app"}
+        state: planned
+        changed: {"$unknown": true}
+
+  - name: a dry run expects a Compose file that is not there yet
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept
+
+      output: kept.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+    status: success
+    output: {"$unknown": true}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app"}
+        state: planned
+        changed: {"$unknown": true}
 
   - name: compose.project refuses another state
     source: |
@@ -484,6 +1013,49 @@ cases:
       - operation: compose.project
         args: {"directory": "/srv/app", "services": ["--build"]}
 
+  - name: a file of a project is no address
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          files: ["https://example.com/app.git"]
+
+      output: kept.changed
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "files": ["https://example.com/app.git"]}
+
+  - name: a file of a project is no address of SSH
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          files: ["deploy@example.com:app.git"]
+
+      output: kept.changed
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "files": ["deploy@example.com:app.git"]}
+
+  - name: a removal refuses a profile that is no name
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          state: "absent"
+          profiles: ["--web"]
+
+      output: kept.changed
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "state": "absent", "profiles": ["--web"]}
+
   - name: a project has a name that is not empty
     source: |
       import "std/compose" as compose
@@ -521,10 +1093,17 @@ cases:
       output: kept.changed
     world:
       - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "restart", "--", "web"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "restart", "--", "web"]
           workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
         result:
           exitCode: 0
           stdout: ""
@@ -535,6 +1114,36 @@ cases:
       - operation: compose.restart
         args: {"directory": "/srv/app", "services": ["web"]}
 
+  - name: a restart without containers changes nothing
+    source: |
+      import "std/compose" as compose
+
+      compose.restart "/srv/app" as kept
+
+      output: kept.changed
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
+      - machine: local
+        operation: exec
+        args:
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "restart", "--"]
+          workdir: "/srv/app"
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+        result:
+          exitCode: 0
+          stdout: ""
+          stderr: ""
+    status: success
+    output: false
+    calls:
+      - operation: compose.restart
+        args: {"directory": "/srv/app"}
+
   - name: a dry run leaves a restart out
     source: |
       import "std/compose" as compose
@@ -543,6 +1152,13 @@ cases:
 
       output: kept.changed
     dryRun: true
+    world:
+      - machine: local
+        operation: fs.list
+        args:
+          path: "/srv/app"
+        result:
+          output: [{"name": ".env", "path": "/srv/app/.env", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}, {"name": "compose.yaml", "path": "/srv/app/compose.yaml", "kind": "file", "size": 10, "modified": {"$datetime": "2026-01-01T00:00:00Z"}, "permissions": 420}]
     status: success
     output: true
     calls:
