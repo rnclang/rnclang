@@ -1,0 +1,26 @@
+## The command of Docker Compose for one project, up to its action (std.md,
+## section 16).
+
+param directory: string
+param files: list[string]
+param name: string?
+param profiles: list[string]
+param services: list[string]
+param context: string?
+
+fail "compose: the directory $(json(directory)) is not an absolute path":
+    code: "RCL4005"
+    when: not startsWith(directory, "/")
+
+fail "compose: a file, name, profile, service or context is empty or starts with a hyphen":
+    code: "RCL4005"
+    when: len([n for n in concat(files, profiles, services, [name ?? "x", context ?? "x"]) when n == "" or startsWith(n, "-")]) > 0
+
+output: concat(
+    ["docker"],
+    [] if context is null else ["--context", context],
+    ["compose", "--ansi", "never", "--progress", "json"],
+    flatten([["--file", file] for file in files]),
+    [] if name is null else ["--project-name", name],
+    flatten([["--profile", profile] for profile in profiles]),
+)

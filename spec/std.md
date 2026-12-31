@@ -1384,3 +1384,91 @@ On `change`, a run calls `exec` with the same arguments and input except for `ap
 | Inspection fails, finds an incompatible key or cannot give a definite answer | `RCL5006` |
 | The change returns one or its result does not agree | `RCL5005` |
 | A process returns another nonzero code | `RCL5101` |
+
+---
+
+# 16. std/compose
+
+The package `std/compose` keeps projects of Docker Compose. It runs `docker compose` on the machine of the session, as the user of the session, and installs nothing. It needs Compose 2.29 or later, the first version whose progress is JSON. An older one refuses the option `--progress json` before it does anything, which is `RCL5101`.
+
+Both operations take these arguments.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `directory` | `string` | Required. The primary argument | The absolute path of the directory with the Compose file. Compose runs there, so it also reads the `.env` of this directory |
+| `files` | `list[string]` | The files that Compose finds by their usual names | The Compose files, from the directory. A later one adds to an earlier one |
+| `name` | `string?` | The name in the files, or that of the directory | The name of the project. Containers, networks and volumes belong to a project by this name |
+| `profiles` | `list[string]` | `[]` | The profiles whose services belong to the project |
+| `services` | `list[string]` | `[]`: all | The services to work on |
+| `context` | `string?` | The current context of the user, and `DOCKER_HOST` | The Docker context, which names the engine |
+
+A directory that is not an absolute path, and an empty text or one that starts with `-` in another argument, is `RCL4005`.
+
+The operations read the Compose files on the machine and write none. A `file` before them keeps the files. The files decide what the engine may do, such as a mount of a directory of the host, so whoever can write them controls the engine.
+
+`compose` stands for the words `docker`, then `--context <context>` if it is given, `compose --ansi never --progress json`, `--file <file>` for each file, `--project-name <name>` if it is given, and `--profile <profile>` for each profile. Every `exec` has the `workdir` `directory`.
+
+## 16.1. compose.project
+
+`compose.project` brings the containers of a project to the state that its files describe.
+
+```rcl
+import "std/compose" as compose
+
+file "/srv/monitoring/compose.yaml":
+    content: @embed("./compose.yaml")
+
+compose.project "/srv/monitoring":
+    removeOrphans: true
+```
+
+It has these arguments too.
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `state` | `string` | `"present"` | `"present"`: the services run as the files describe them. `"absent"`: the project has no containers and no networks |
+| `pull` | `string?` | The files decide | `"always"`, `"missing"` or `"never"`: when Compose pulls the image of a service |
+| `removeOrphans` | `bool` | `false` | `true`: containers of the project whose service the files no longer describe are removed |
+
+The operation creates and starts what is missing, starts what has stopped, and replaces a container whose description or image has changed. A replaced container loses the data that is not in a volume. Compose builds the image of a service with `build` if the engine does not have it. The operation removes no volume and no image, also with `"absent"`. With `services` it works on these and on those that they depend on.
+
+Another `state` or `pull` is `RCL4005`. So are `services` or `pull` with `"absent"`.
+
+The calls of `host`, in this order:
+
+1. In a dry run: `exec` of `compose --dry-run` with the action, with `readOnly: true` and `okCodes: [0, 1]`.
+2. In a run: `exec` of `compose` with the action. In a dry run the operation asks for this call if the preview announces a change or a pull, and the dry run leaves it out.
+
+The action is `up --detach`, then `--pull <pull>` if it is given, `--remove-orphans` for `removeOrphans`, `--` and the services. With `"absent"` it is `down`, then `--remove-orphans` for `removeOrphans`.
+
+Compose writes its progress to the standard error output, one JSON object in a line. The operation reads the lines that start with `{`. An object is an event of the project if its `id` starts with `Container`, `Network`, `Volume`, `Secret` or `Config` and a space. The word of an event is its `status`; if this is `Working`, `Done` or `Warning`, it is its `text`. These words say that nothing changes: `Running`, `Healthy`, `Waiting`, `Exited` and `Error`. Every other word is a change, also one that this document does not know. The progress of an image is no change: the container that gets a new image is.
+
+| The project | Result |
+|---|---|
+| Runs as the files describe it; or has no containers and no networks, with `"absent"` | `success`, `changed: false` |
+| Something is created, started, replaced, stopped or removed | `success`, `changed: true` |
+| Compose ends with an exit code other than 0, also after a part of the changes | `RCL5101`. The next run goes on from there |
+
+A service that ends by itself, such as a migration, is started again by every run, so `changed` is `true` each time. Keep it in a profile of its own to run it on request.
+
+A dry run contacts the engine, and with a pull also the registry. It changes nothing. The operation is planned, with `changed: true`, if the preview announces a change. If the preview announces only a pull, the operation is planned as well and `changed` is unknown, because the preview does not know whether the image is newer. If the preview fails and announced a change, the operation is planned: a service that waits for a stopped one to become healthy makes the preview fail. If it fails without one, the operation fails with `RCL5101`.
+
+A failure shows the standard error output of Compose. It names the containers and holds the message of the engine. Keep secrets in files or in the environment of the engine, and not in names.
+
+## 16.2. compose.restart
+
+`compose.restart` restarts the containers of a project, or those of `services`. It does not read a changed Compose file: `compose.project` replaces a container for it. A handler can use it for a service that reads its configuration only at its start.
+
+```rcl
+import "std/compose" as compose
+
+handler reload:
+    compose.restart "/srv/monitoring":
+        services: ["prometheus"]
+
+file "/srv/monitoring/prometheus.yml":
+    content: @embed("./prometheus.yml")
+    notify: reload
+```
+
+The call of `host` is `exec` of `compose restart --` and the services. `changed` is `true` after a success, and an exit code other than 0 is `RCL5101`. A dry run leaves the call out.

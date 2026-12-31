@@ -1,0 +1,35 @@
+## Restarts the containers of a project of Docker Compose (std.md, section
+## 16.2).
+
+import "./command.rcl" as command
+
+## The directory with the Compose file. Compose runs there.
+primary param directory: string
+
+## The Compose files, from the directory.
+param files: list[string] = []
+
+## The name of the project.
+param name: string? = null
+
+## The profiles whose services belong to the project.
+param profiles: list[string] = []
+
+## The services to restart. Without them, all.
+param services: list[string] = []
+
+## The Docker context. Without it, the current one of the user.
+param context: string? = null
+
+command as base:
+    directory: directory
+    files: files
+    name: name
+    profiles: profiles
+    services: services
+    context: context
+
+exec concat(base.output ?? [], ["restart", "--"], services):
+    workdir: directory
+    policy:
+        changedWhen: true

@@ -1,0 +1,13 @@
+# The standard package std/compose: projects of Docker Compose (std.md,
+# section 16). README.md in std/ defines the keys.
+
+package: std/compose
+language: 1
+description: Projects of Docker Compose.
+
+operations:
+  project:
+    module: ./project.rcl
+    manages: {kind: std/compose/project, key: [directory]}
+  restart:
+    module: ./restart.rcl
