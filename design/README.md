@@ -22,6 +22,8 @@ them; the specification never does.
 | [declared-annotations.md](declared-annotations.md) | Annotations that a scenario declares: what was measured, other languages, and a recommendation for each level (#513) |
 | [handlers-of-a-module.md](handlers-of-a-module.md) | Handlers of a module that run at the end of its caller: the property `deferHandlers`, its rules and other forms (#518) |
 | [handler-order.md](handler-order.md) | When handlers run over groups and modules, and in which order: what a run does today, other forms, and a recommendation (#525) |
+| [shared-limits.md](shared-limits.md) | One limit for a step of many iterations: what a run does today, the forms, and a recommendation (#633) |
+| [group-retries.md](group-retries.md) | Trying a group or a module again after selected failures: what works today, the missing part, and the handlers of a failed try (#634) |
 | [answers.md](answers.md) | Terminal prompts, SSH disconnects and the visibility of secret replies (#526) |
 | [library.md](library.md) | A scenario as a library with a C interface: the decisions and a trial (#450) |
 | [extensions.md](extensions.md) | Packages and extensions beyond the core |
