@@ -272,7 +272,7 @@ cases:
     status: 1
     reported: ["base/roles/paint/tasks/main.yml:1"]
 
-  - name: a role that names collections in its metadata is reported
+  - name: a role that names another given collection in its metadata is reported
     files:
       own/galaxy.yml: "{namespace: fresh, name: own}"
       site.yml: |
@@ -285,6 +285,20 @@ cases:
     paths: [site.yml]
     status: 1
     reported: ["site.yml:2"]
+
+  - name: collections in the metadata that are not given change nothing
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: own}"
+      own/roles/paint/meta/main.yml: |
+        collections: [fresh.own, community.general]
+      own/roles/paint/tasks/main.yml: "[{debug: {msg: collection}}]"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.own.paint]
+    collections: [own]
+    paths: [site.yml]
+    status: 0
+    reported: []
 
   - name: an imported playbook of another collection is reported
     files:
@@ -312,6 +326,30 @@ cases:
     paths: [plays/site.yml]
     status: 1
     reported: ["plays/site.yml:2"]
+
+  - name: a path to a role is usual for a playbook of the same collection
+    files:
+      galaxy.yml: "{namespace: fresh, name: own}"
+      roles/paint/tasks/main.yml: "[{debug: {msg: collection}}]"
+      playbooks/site.yml: |
+        - hosts: all
+          roles: [../roles/paint]
+    collections: [.]
+    paths: [playbooks/site.yml]
+    status: 0
+    reported: []
+
+  - name: a role with a dot in its directory belongs to no collection
+    files:
+      galaxy.yml: "{namespace: fresh, name: own}"
+      roles/author.web/tasks/main.yml: "[{debug: {msg: dotted}}]"
+      site.yml: |
+        - hosts: all
+          roles: [author.web]
+    collections: [.]
+    paths: [site.yml]
+    status: 0
+    reported: []
 
   - name: a Boolean word is no name of a collection
     files:
