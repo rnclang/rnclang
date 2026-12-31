@@ -5154,7 +5154,7 @@ The first step that fails ends the run, unless `allowFail` tolerates its failure
 A step with the policy `attempts` can hold the scope of a handler: a group, a module invocation, or an operation that is a module. If a try of the step fails and another one follows, a handler inside is not lost:
 
 - A handler that was notified in the failed try, and that did not run or failed, counts as notified in the next one when its scope starts. The steps find their work done there and notify nothing, and the service still needs its restart.
-- It is the same scope if it stands at the same place in the text, in the same invocations and in the same iterations: the frames are equal without `attempt` ([events.md](events.md), section 2). It runs the handler where a notified handler of that scope runs, once, with the names and the values of the new try.
+- It is the same scope if it stands at the same place in the text, in the same invocations and in the same iterations: the frames are equal without `attempt` ([events.md](events.md), section 2). The keys of a map are compared as they are, also where the events do not show them. It runs the handler where a notified handler of that scope runs, once, with the names and the values of the new try.
 - A handler whose scope does not start in the next try waits for the try after it.
 - A handler that ran and succeeded is not notified again by this rule, and neither by the option `--run-handlers`: the option counts once for all tries.
 

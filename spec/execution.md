@@ -137,7 +137,7 @@ These failures are never tried again:
 - The outcome of the try counts as `unknown` if any operation in it ended with this outcome and is not safe to repeat, also if its failure was tolerated. Its process may still run, and the next try would start beside it. `outcome` of the result is not changed by this (language.md, section 13.14).
 - A `values` block of a group or a module is part of the try. If it cannot be evaluated, another try can follow, because it can read what the machine answered. An argument or a guard that cannot be evaluated ends the tries.
 - A step that changed something runs again in the next try. An operation that compares first finds its work done. An `exec` needs `creates`, `removes` or a guard for that.
-- The policies of the steps inside hold in each try. An operation with `attempts: 3` in a group with `attempts: 5` is tried at most 15 times.
+- The policies of the steps inside hold in each try. An operation with `attempts: 3` in a group with `attempts: 5` is tried at most 15 times, without the further tries after a lost connection.
 - A handler that a failed try notified is not lost (language.md, section 27.7).
 
 ```rcl

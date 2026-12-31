@@ -6941,6 +6941,10 @@ EMBEDDED = {
          "section 3.2).\n",
          "is a module is tried again only if no operation inside it can still run "
          '([execution.md](execution.md), section 3.2, "A try of a sequence").\n'),
+        ("a module is tried again only if no operation inside it can still run "
+         "([execution.md](execution.md),",
+         "a module is not tried again if an operation inside it ended with the outcome "
+         "`unknown` and is not safe to repeat ([execution.md](execution.md),"),
     ],
     "spec/execution.md": [
         ("and arguments.\n",
@@ -7029,6 +7033,8 @@ EMBEDDED = {
         ("`notStarted`. This is a failure of the binding. `concurrency`",
          "`notStarted`. `allowFail` does not cover this failure, it is never tried "
          "again, and no hook runs, because there is no iteration. `concurrency`"),
+        ("most 15 times.\n",
+         "most 15 times, without the further tries after a lost connection.\n"),
     ],
     "spec/events.md": [
         ("in section 3.\n",
