@@ -75,7 +75,7 @@ group "Restart $(node.name)":
 | Who shares | All executions of the step in one run | A scenario over an inventory is a module that each host invokes. A limit for each invocation would do nothing there |
 | Two runs at the same time | Do not know each other | A lock on a machine is another thing ([runtime#63](https://github.com/rnclang/runtime/issues/63)) |
 | Value | An `int` of at least 1 (`RCL4005`). It is evaluated in the scope around the step, before the wait | As `concurrency` |
-| Different values for one step | An execution starts when fewer than its own value are running | No shared state but the number |
+| Different values for one step | An execution starts when the number of running ones is below its own value and below the value of each of them | The limit of a running execution holds until it ends. The smallest value wins |
 | When it waits | After the guard. A skipped execution takes no place | A skipped host must not block others |
 | What it holds | Everything of the execution: tries, waits between them, and hooks | The same rule as for an iteration ([execution.md](../spec/execution.md), section 5.2). A cleanup belongs to the protected part |
 | Order | The execution that waits longest starts first | No host can wait forever |
@@ -89,7 +89,7 @@ group "Restart $(node.name)":
 
 **No deadlock.** A step can hold a place and wait for one inside it. The steps of a program contain each other without a cycle, because modules cannot be recursive. So the holder of an inner place never waits for an outer one, and some execution can always go on. `concurrency` around the step does not change that: a place of an iteration is always taken before the places inside it.
 
-**The engine** needs one counter with a queue for each such step, beside the scheduler of the repeated steps. The plan gets one optional property. A program without the property does not change.
+**The engine** needs a queue and the values of the running executions for each such step, beside the scheduler of the repeated steps. The plan gets one optional property. A program without the property does not change.
 
 ## 5. Other forms
 
@@ -127,6 +127,7 @@ It says who shares in the most direct way, and two steps far from each other can
 
 ## 7. Conformance cases
 
+- An execution with the limit 2 that comes while one with the limit 1 runs, and the other way around.
 - Limits 1 and 2 with three fast hosts and one slow one: the peak of the step, the peak of the steps around it, and a host that ends before the slow one has prepared.
 - A step in a module that each iteration invokes, and a module that is invoked at two places.
 - A group with two steps under one limit, with `on failure` and `always` inside the place.

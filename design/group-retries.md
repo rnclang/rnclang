@@ -8,7 +8,7 @@ This document answers [#634](https://github.com/rnclang/rnclang/issues/634): how
 |---|---|
 | Choosing the failure | Nothing new. `fail` is never tried again, and that is enough (section 2) |
 | Repeating the sequence | Allow the policies `attempts` and `delay` on a group and on a module invocation (section 4) |
-| Handlers of a failed try | They count as notified in the next try. That rule is missing today, also for operations that have `attempts` already ([#](https://github.com/rnclang/rnclang/issues/)) |
+| Handlers of a failed try | They count as notified in the next try. That rule is missing today, also for operations that have `attempts` already ([#638](https://github.com/rnclang/rnclang/issues/638)) |
 | A policy such as `retryWhen` | Not now |
 
 ## 2. What the language can do today
@@ -63,7 +63,7 @@ group "Create the stack":
             when: current.failed
 
         openstack.deleteStack:
-            when: current.output.status == "failed"
+            when: current.succeeded and current.output.status == "failed"
 
         openstack.createStack
 ```
@@ -72,8 +72,8 @@ group "Create the stack":
 
 | Question | Rule | Reason |
 |---|---|---|
-| Which failure leads to another try | The list of [execution.md](../spec/execution.md), section 3.2. The failure is the one that ended the sequence | One list for all. `fail`, a cancellation and a refused login end it at once |
-| The outcome `unknown` | No further try | A process that may still run makes the whole sequence unsafe. The outcome of a group covers all its failures already |
+| Which failure leads to another try | The list of [execution.md](../spec/execution.md), section 3.2, for every failure of the try that was not tolerated. One failure of that list is enough to end the tries | One list for all. `fail`, a cancellation and a refused login end it at once, also if the group reports another error |
+| The outcome `unknown` | No further try if any operation of the try has it and is not safe to repeat, also if its failure was tolerated | A process that may still run makes the whole sequence unsafe. `allowFail` says that the failure does not matter, and not that the process has ended |
 | Steps that changed something before the failure | They run again. By writing `attempts` the author says that this is right | An operation compares first and finds its work done. For `exec` there are `creates` and guards |
 | Values, results and names | New in each try. A try cannot read the one before it | As for iterations. What a try has to know it reads from the machine |
 | The title, the policies and the arguments | Evaluated once | As for an operation |
@@ -86,6 +86,13 @@ group "Create the stack":
 | Policies inside | Work as before. The tries multiply | `attempts: 3` inside `attempts: 5` gives at most 15 |
 | A dry run | One try | Nothing fails for a reason that a second try removes |
 | `changedWhen`, `failedWhen` | Stay errors on a group and a module invocation (`RCL2105`) | Nobody asked for them |
+
+**Two of these rules are stricter than those of today** for an operation that is a module.
+
+- The steps of a group can run at the same time. The group then reports the first failure in the order of the source. In a program that ran, `exec` failed and a `fail` after it ran too: the module reported the `exec`, and `attempts: 3` ran the sequence three times. With `fail` first in the text there was one try.
+- The outcome of a module leaves out tolerated failures ([language.md](../spec/language.md), section 13.14). So a module can be tried again while a process of a tolerated step may still run.
+
+An author who writes `fail` to end the tries cannot depend on the order of the text. Both rules should hold for operations of packages as well.
 
 **The engine** performs a module of a package again already. The groups and the invocations need the same path, and the handlers need the new rule. The plan has the policies.
 
@@ -106,12 +113,14 @@ group "Create the stack":
 3. Can composition express it? Only through a package with a manifest.
 4. Is it clear without Ansible? The words are those that every operation has.
 5. Is it the same on every platform? Yes.
-6. Permissions, side effects, defaults? Steps can run more than once, but only where the author wrote `attempts`. Programs of today do not change, except for the handlers of #.
+6. Permissions, side effects, defaults? Steps can run more than once, but only where the author wrote `attempts`. Programs of today do not change, except for the handlers of [#638](https://github.com/rnclang/rnclang/issues/638) and the two rules at the end of section 4.
 
 ## 7. Conformance cases
 
 - Both columns of section 2 for a group, an operation of the file, an imported module and an operation of a package.
 - Success in the first try, in the last one, and no success. The number of tries and waits.
+- Steps at the same time: a failure that allows a try, before and after a `fail` in the text.
+- A tolerated failure with the outcome `unknown`, and a later failure that allows a try.
 - A failure with the outcome `unknown`, a cancellation during a step and during the wait, and a timeout of the group.
 - Tries inside and outside.
 - A handler from a failed try only, from two tries, from a module inside, with `deferHandlers`, and after no success.
@@ -122,3 +131,4 @@ group "Create the stack":
 1. Whether `attempts` and `delay` are allowed on groups and module invocations.
 2. Whether the pair `allowFail` and `fail` is good enough to choose the failure.
 3. The rule for the handlers of a failed try. It is worth fixing in any case, because operations of packages have the fault today.
+4. Whether the two stricter rules of section 4 hold for operations of packages too.
