@@ -1,0 +1,93 @@
+## Keeps a project of Docker Compose (std.md, section 16.1).
+
+import "./command.rcl" as command
+
+## The directory with the Compose file. Compose runs there.
+primary param directory: string
+
+## "present": the services run as the files describe them. "absent": the
+## project has no containers and no networks. Its volumes stay.
+param state: string = "present"
+
+## The Compose files, from the directory. Without them, Compose finds its file
+## by the usual names.
+param files: list[string] = []
+
+## The name of the project. Without it, Compose takes it from the files or
+## from the name of the directory.
+param name: string? = null
+
+## The profiles whose services belong to the project.
+param profiles: list[string] = []
+
+## The services to start, with those that they depend on. Without them, all.
+param services: list[string] = []
+
+## When images are pulled: "always", "missing" or "never". Without it, the
+## files decide.
+param pull: string? = null
+
+## Remove the containers of services that the files no longer describe.
+param removeOrphans: bool = false
+
+## The Docker context. Without it, the current one of the user.
+param context: string? = null
+
+fail "compose.project: the state $state is neither present nor absent":
+    code: "RCL4005"
+    when: state not in ["present", "absent"]
+
+fail "compose.project: pull is neither always, missing nor never":
+    code: "RCL4005"
+    when: pull has value and pull not in ["always", "missing", "never"]
+
+fail "compose.project: services and pull need the state present":
+    code: "RCL4005"
+    when: state == "absent" and (len(services) > 0 or pull has value)
+
+command as base:
+    directory: directory
+    files: files
+    name: name
+    profiles: profiles
+    services: services
+    context: context
+
+values:
+    compose: base.output ?? []
+    orphans: ["--remove-orphans"] if removeOrphans else []
+    up: concat(["up", "--detach"], [] if pull is null else ["--pull", pull], orphans, ["--"], services)
+    action: up if state == "present" else concat(["down"], orphans)
+    # Version 5 has the word of an event in text, beside one of these in
+    # status. Version 2 has the word in status.
+    general: ["Working", "Done", "Warning"]
+    # What Compose says about something that it leaves as it is.
+    idle: ["Running", "Healthy", "Waiting", "Exited", "Error"]
+    about: '^(Container|Network|Volume|Secret|Config) '
+
+# A preview starts nothing, so a service that has to become healthy first can
+# make it fail where a run succeeds.
+exec concat(compose, ["--dry-run"], action) as preview:
+    when: run.dryRun
+    workdir: directory
+    readOnly: true
+    okCodes: [0, 1]
+
+values:
+    expected: [json.decode[map[any]](line) for line in lines(preview.stderr ?? "") when startsWith(line, "{")]
+    words: [convert[string](e["text"] ?? "") if convert[string](e["status"] ?? "") in general else convert[string](e["status"] ?? "") for e in expected when regex.matches(convert[string](e["id"] ?? ""), about)]
+    changes: len([word for word in words when word not in idle]) > 0
+    # The preview pulls nothing, so it cannot say whether an image is newer.
+    pulls: len([e for e in expected when startsWith(convert[string](e["text"] ?? ""), "Pull")]) > 0
+
+fail "compose.project: the preview of Compose failed: $(trim(preview.stderr ?? ""))":
+    code: "RCL5101"
+    when: (preview.exitCode ?? 0) != 0 and not changes
+
+exec concat(compose, action):
+    when: not run.dryRun or changes or pulls
+    workdir: directory
+    policy:
+        # A preview that announces a change knows the answer. One that only
+        # announces a pull reads the result, which a dry run does not know.
+        changedWhen: true if changes else len([e for e in [json.decode[map[any]](line) for line in lines(result.stderr ?? "") when startsWith(line, "{")] when regex.matches(convert[string](e["id"] ?? ""), about) and (convert[string](e["text"] ?? "") if convert[string](e["status"] ?? "") in general else convert[string](e["status"] ?? "")) not in idle]) > 0
