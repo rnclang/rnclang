@@ -84,3 +84,36 @@ cases:
           steps:
               message "a"
     error: {code: RCL2009, at: "2:23"}
+  - name: sharedLimit with and without each
+    source: |
+      param names: list[string]
+
+      exec "a":
+          sharedLimit: 1
+
+      exec ["b", name]:
+          each: name in names
+          sharedLimit: len(names) + 1
+
+      group "g":
+          sharedLimit: 2
+
+          steps:
+              message "a"
+    ok: true
+  - name: sharedLimit below one
+    source: |
+      exec "a":
+          sharedLimit: 0
+    error: {code: RCL4005, at: "2:18"}
+  - name: sharedLimit that is no int
+    source: |
+      exec "a":
+          sharedLimit: "1"
+    error: {code: RCL2301, at: "2:18"}
+  - name: sharedLimit reads no name of each
+    source: |
+      exec "a":
+          each: n in [1, 2]
+          sharedLimit: n
+    error: {code: RCL2009, at: "3:18"}

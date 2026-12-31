@@ -31,7 +31,7 @@ The format has a version of its own. This is version 1.
 | Field | Value |
 |---|---|
 | `version` | `1` |
-| `event` | `"started"`, `"waiting"`, `"output"`, `"finished"`, `"opening"`, `"closed"`, `"handler"`, `"warning"`, `"host"` or `"end"` |
+| `event` | `"started"`, `"waiting"`, `"queued"`, `"output"`, `"finished"`, `"opening"`, `"closed"`, `"handler"`, `"warning"`, `"host"` or `"end"` |
 | `time` | When the event happened, in RFC 3339 with the fraction of the second, in UTC. Tests do not compare it |
 | `at` | The position of the head of the step, as `file:line:column`. Absent in `closed`, `warning`, `host` and `end` |
 | `path` | The groups, module invocations and hooks around the step, from the outermost to the innermost. See below. Absent if there are none, and in an event without `at` |
@@ -61,6 +61,7 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 |---|---|---|
 | `started` | A try of an operation, a group or a module invocation starts. Every iteration of a repeated step has events of its own | `args`: the arguments, or the parameters of a module; `manages`, for an operation that manages a thing on a machine. See below |
 | `waiting` | The engine waits before the next try of a step, or of the opening of a session | `wait`: the time, as a duration literal; `session` if it is a session that failed; `remaining`, a duration literal, if that session lost its connection and `reconnectTimeout` leaves more time: how long the engine still waits for the machine |
+| `queued` | An execution has to wait for its place under `sharedLimit` ([execution.md](execution.md), section 5.4). It comes before `started`, and before the title is evaluated, so it has neither `attempt` nor `title` | `limit`: the value of `sharedLimit` |
 | `output` | A process of the try wrote to its standard output or standard error, and the tool was asked for the output. See below | `stream`: `"stdout"` or `"stderr"`; `text`: a piece of the output |
 | `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |
 

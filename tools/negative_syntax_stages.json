@@ -189,6 +189,10 @@
   "sessions.yaml:a session in the block of settings of another session": {
     "stage": "grammar"
   },
+  "execution.yaml:sharedLimit given twice": {
+    "stage": "postparse",
+    "check": "owner_properties"
+  },
   "execution.yaml:hook given twice": {
     "stage": "postparse",
     "check": "owner_properties"

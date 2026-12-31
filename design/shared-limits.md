@@ -1,6 +1,6 @@
 # One limit for a step of many iterations
 
-This document answers [#633](https://github.com/rnclang/rnclang/issues/633): how a scenario can say that hosts work independently, but only a few of them do one certain step at a time. It is research with a recommendation. The owner decides, and nothing in `spec/` changes before that. The terms are those of [execution.md](../spec/execution.md), section 5.
+This document answers [#633](https://github.com/rnclang/rnclang/issues/633): how a scenario can say that hosts work independently, but only a few of them do one certain step at a time. The owner approved the recommendation on December 31, 2026. The rules stand in [execution.md](../spec/execution.md), section 5.4, and they win over this text. The terms are those of [execution.md](../spec/execution.md), section 5.
 
 ## 1. Result
 

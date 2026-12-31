@@ -82,9 +82,10 @@ A span has these events, with the time of the event of the run:
 |---|---|---|
 | `runcil.attempt` | `started` of a try after the first | `runcil.attempt`: its number |
 | `runcil.waiting` | `waiting` | `runcil.wait`: the time, as a duration literal; `runcil.session` |
+| `runcil.queued` | `queued` | `runcil.limit`: the value of `sharedLimit` |
 | `runcil.opening` | `opening` | `runcil.session`, `runcil.machine` |
 
-`runcil.waiting` is on the span of its step. A session is opened before the step that needs it starts. So `runcil.opening`, and `runcil.waiting` of a step that has not started, are on the span of the innermost step around that step.
+`runcil.waiting` is on the span of its step. A session is opened before the step that needs it starts. So `runcil.opening`, `runcil.queued`, and `runcil.waiting` of a step that has not started, are on the span of the innermost step around that step.
 
 ---
 

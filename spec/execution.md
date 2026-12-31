@@ -30,7 +30,7 @@ Section 6 of operations.md says what this means for a whole run.
 
 An operation or a module invocation without `each` is executed once. With `each` it is executed once for every element (section 5). An execution has these steps.
 
-1. The guard is evaluated. If it is false, the execution is skipped and nothing else happens.
+1. The guard is evaluated. If it is false, the execution is skipped and nothing else happens. With `sharedLimit`, the execution then waits for its place (section 5.4).
 2. The title is evaluated.
 3. The policies are evaluated, in the order of the source, except `changedWhen` and `failedWhen`.
 4. The arguments are evaluated and bound (language.md, sections 12.9 and 13.14).
@@ -54,7 +54,7 @@ The first two are errors in the scenario. The third is the operation doing what 
 
 For a module invocation, a failure inside the module is a failure of the operation. A failure of its own arguments or defaults, or of a setting of a session that the module declares at its top, is a failure of the binding ([sessions.md](sessions.md), section 2.1).
 
-For a group, a failure of its title, of a policy, of `concurrency` or `maxFailures`, or of a setting of one of its sessions is a failure of the binding. A failure of a `values` block, of a step, of a handler or of the output of the group is a failure of the operation (section 6).
+For a group, a failure of its title, of a policy, of `concurrency`, `maxFailures` or `sharedLimit`, or of a setting of one of its sessions is a failure of the binding. A failure of a `values` block, of a step, of a handler or of the output of the group is a failure of the operation (section 6).
 
 ---
 
@@ -200,7 +200,7 @@ The policy is always a duration. A scenario cannot write "no deadline": a long j
 
 A group and a module invocation have a timeout only if they have the policy `timeout`.
 
-The deadline of an execution is the moment when its guard was found true, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
+The deadline of an execution is the moment when its guard was found true, plus its timeout. With `sharedLimit`, it is the moment when the execution got its place, plus its timeout. The deadline covers steps 2 to 6 of section 2, with all tries and waits. It does not cover the hooks.
 
 One wait is not covered. While an operation waits for a machine whose connection was lost ([sessions.md](sessions.md), section 6.3), its own timeout stands still: the deadline moves by the time that this opening took. The deadline of a group or a module around it does not move. A process that its machine keeps goes on during the wait, and so does its timeout. When this timeout passes, the wait for the machine still goes on, because only the machine knows whether the process has ended ([sessions.md](sessions.md), section 5.4). If the machine says that the process did not start, the deadline moves by the time of the wait, as for every other operation.
 
@@ -253,7 +253,7 @@ A step of a hook can fail like any step. It ends its hook; `always` still runs a
 
 An operation, a module invocation or a group with `each` is a repeated step.
 
-1. The collection is evaluated once, in the scope around the step. Then `concurrency` and `maxFailures` are evaluated, if present.
+1. The collection is evaluated once, in the scope around the step. Then `concurrency`, `maxFailures` and `sharedLimit` are evaluated, if present.
 2. For every element, a scope is made that binds the names of `each`.
 3. In that scope the step is executed as section 2 says, starting with the guard.
 
@@ -266,7 +266,7 @@ A list is gone through in its order, a map in ascending order of its keys. Anoth
 
 The guard is evaluated for every element and can read the names of `each`. An element whose guard is false is skipped. The others are not affected.
 
-The collection and the limits belong to the step as a whole. If one of them cannot be evaluated, the step fails before its first iteration, with the outcome `notStarted`. `allowFail` does not cover this failure, it is never tried again, and no hook runs, because there is no iteration. `concurrency` and `maxFailures` are integers of at least 1 (`RCL4005`).
+The collection and the limits belong to the step as a whole. If one of them cannot be evaluated, the step fails before its first iteration, with the outcome `notStarted`. `allowFail` does not cover this failure, it is never tried again, and no hook runs, because there is no iteration. `concurrency`, `maxFailures` and `sharedLimit` are integers of at least 1 (`RCL4005`).
 
 ## 5.2. Scheduling
 
@@ -303,6 +303,27 @@ An iteration that was skipped, or that failed, has no entry in `items`. The numb
 Inside the step, `result` is the result of the current iteration, in `output`, `outputs`, `changedWhen`, `failedWhen` and the hooks.
 
 A hook step that fails in an iteration whose execution succeeded, or failed and was tolerated, does not change the result of that iteration (section 4). For the repeated step it counts as a failed iteration: it counts for `maxFailures`, the step has the status `"failed"`, and `error` is the error of the hook step if no earlier iteration gave one. `allowFail` does not cover it.
+
+## 5.4. A limit for the whole run
+
+At most `sharedLimit` executions of a step run at the same time in one run of the program. The step is the one in the source. It does not matter which iteration, which host or which invocation of a module leads to it. Two runs do not know each other.
+
+- The value is evaluated in the scope around the step: with `each` once, together with `concurrency`, and otherwise after the guard. A value that cannot be evaluated or is below 1 is a failure of the binding.
+- An execution waits for its place after its guard was found true. A skipped execution takes no place.
+- An execution starts when fewer executions of the step run than its own value says, and fewer than the value of each of them says. The smallest value wins until the execution that has it ends.
+- The execution that waits longest is the next to start.
+- An execution holds its place until it ends: with its title, its tries and the waits between them, and its hooks. For a group and a module invocation this covers all steps inside and their handlers. Handlers that the scope around runs (language.md, section 27.8) are not covered.
+- The deadline of the execution starts with its place (section 3.5). The deadline of a group or of a module invocation around it goes on during the wait. If it passes, the execution fails with `RCL5003` and the outcome `notStarted`.
+- A failure frees the place like a success. The executions that wait go on, whatever `maxFailures` of a repeated step around them says, because their iterations have started.
+- An execution that waits when the run is canceled ends with `RCL5004` and the outcome `notStarted`.
+- If the wait ends without a place, nothing of the execution has started. Its hooks do not run, and `allowFail` does not cover the failure.
+- `duration` of the result starts with the place.
+- With `each` on the same step, `concurrency` limits the iterations of this repetition, and `sharedLimit` those of all.
+- A dry run holds the limit too.
+
+An execution that has to wait reports the event `queued` ([events.md](events.md), section 3).
+
+A step can hold a place and wait for one of a step inside it. This never blocks a run for good: the steps of a program contain each other without a cycle, because modules cannot be recursive.
 
 ---
 
@@ -424,8 +445,8 @@ A name that is bound in a sequence can be read in the later steps of that sequen
 | The collection of `each` is not a list or a map | `RCL2301` | The collection |
 | A name of `each` hides a visible name | `RCL2007` | The name |
 | The two names of `each` are the same | `RCL2006` | The second name |
-| `concurrency` or `maxFailures` is not an `int` | `RCL2301` | The value |
-| A constant `concurrency` or `maxFailures` below 1 | `RCL4005` | The value |
+| `concurrency`, `maxFailures` or `sharedLimit` is not an `int` | `RCL2301` | The value |
+| A constant `concurrency`, `maxFailures` or `sharedLimit` below 1 | `RCL4005` | The value |
 | `output`, or a result field of the contract, read on the result of a repeated step | `RCL2002` | The name of the field |
 | `items` read on a repeated step that has no output | `RCL2002` | The name `items` |
 | A result of a step of the same batch | `RCL2009` | The name |

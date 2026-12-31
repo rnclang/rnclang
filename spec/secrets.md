@@ -104,7 +104,7 @@ A sink is a place that receives a value and can make it visible. Each sink has a
 | `stdin`, the values of `env`, the `content` of `file` | Protected |
 | An argument of a module invocation, also the words of a command line for a parameter with the marker `command` (language.md, section 6.7) | Public |
 | A secret of a module, bound with `using` | Protected |
-| `title`; every policy; `concurrency`; `maxFailures` | Public |
+| `title`; every policy; `concurrency`; `maxFailures`; `sharedLimit` | Public |
 | The keys of a map, of a block and of braces | Public |
 | An argument of `render` for a parameter that reaches a key of a map in the template (section 5) | Public |
 | `output` and `outputs` of the entry scenario, which a tool and a program print | Public |

@@ -2217,6 +2217,7 @@ The block of an invocation holds arguments and structural properties. A structur
 | `title` | What the operation does, in words (section 12.8) |
 | `each` | Runs the operation once for every element of a collection (section 14.2) |
 | `concurrency`, `maxFailures` | How many iterations run at the same time, and after how many failures no further one starts (sections 15.4 and 15.5) |
+| `sharedLimit` | How many executions of this step run at the same time in the whole run (section 15.10) |
 | `policy` | The policies (chapter 21) |
 | `notify` | The handlers that a change notifies (section 27.1) |
 | `deferHandlers` | With `true`, the caller of a module runs the handlers of the module at its own end (section 27.8). An operation of the library does not take it |
@@ -3015,6 +3016,7 @@ The error of a run names the file and the position where the failure happened. I
 | `title` | Says what the invocation does as a whole (section 12.8). The steps inside the module have their own titles |
 | `as` | Binds the result of section 13.14 in the scope of the caller |
 | `each`, `concurrency`, `maxFailures` | Invoke the module once for every element (chapter 14) |
+| `sharedLimit` | Limits the invocations at this place that run at the same time (section 15.10) |
 | `policy` | `timeout`, `allowFail`, `attempts` and `delay` (section 13.12) |
 | `notify` | Notifies handlers of the caller (section 27.1) |
 | `deferHandlers` | With `true`, the scope of the caller runs the handlers of the module (section 27.8) |
@@ -3245,7 +3247,7 @@ A list is gone through in its order, a map in ascending order of its keys.
 
 A repeated step runs in this order:
 
-1. The collection is evaluated once, in the scope around the step. Then `concurrency` and `maxFailures`.
+1. The collection is evaluated once, in the scope around the step. Then `concurrency`, `maxFailures` and `sharedLimit`.
 2. For every element, a scope of its own binds the names of `each`.
 3. In that scope, the guard is evaluated, and the step runs as one execution.
 4. The results of the iterations make the result of the step.
@@ -3350,7 +3352,7 @@ group "Install the application":
 - A group has exactly one title, which says what the group does: an expression after `group` in its head (S1, section 39.2), a prefix property `@[title]` (section 39.12), or a property `title` in its block. A group without a title is the error `RCL1202`, at the word `group`. A second title is the error `RCL1201`, at the second, also when both have the same value. The title in the head counts as the first.
 - The title follows the rules of section 12.8. It is evaluated after the guard and before the policies, once for every iteration that runs. It can use the names of `each`. It cannot use the names that the `values` blocks of the group bind, because they are evaluated after it (`RCL2009`).
 - `steps` holds the steps. A group has exactly one `steps` block.
-- A group can also have `when`, `each`, `concurrency`, `maxFailures`, `policy`, `values`, `defaults`, `sessions`, `on`, handlers, `deferHandlers` (section 27.8), `on failure`, `always`, and `output` or `outputs`. `sessions` declares the sessions of the group, and `on` names the target of its steps (sections 25.2 and 25.11).
+- A group can also have `when`, `each`, `concurrency`, `maxFailures`, `sharedLimit`, `policy`, `values`, `defaults`, `sessions`, `on`, handlers, `deferHandlers` (section 27.8), `on failure`, `always`, and `output` or `outputs`. `sessions` declares the sessions of the group, and `on` names the target of its steps (sections 25.2 and 25.11).
 - The properties of a group that are not sections can stand before it as prefix properties: `@[when]: not installed` (section 39.12). `steps`, `values`, `defaults`, `sessions`, `on` and handlers stay in the block.
 - A group is a scope. The names that its steps bind are private to it.
 
@@ -3561,6 +3563,54 @@ message "The run goes on"
 - With `timeout`, all steps of the group share one deadline. When it passes, the step that runs is ended, and the group fails with `RCL5003`.
 - With `attempts`, the group starts again after a failure, after a wait of `delay`. A `fail` in it ends the tries at once ([execution.md](execution.md), section 3.2).
 - Another policy on a group is the error `RCL2105`, at the name of the policy.
+
+## 15.10. A limit for the whole run
+
+`concurrency` counts the iterations of one repeated step. `sharedLimit` counts all executions of the step in the run:
+
+```rcl
+param devices: list[string]
+
+group "Collect from $(device)":
+    each: device in devices
+    concurrency: 20
+
+    steps:
+        exec ["archive", device]
+
+        exec ["fetch", device]:
+            sharedLimit: 1
+
+        exec ["verify", device]
+```
+
+Twenty devices prepare their archives at the same time, and one after the other sends it. A device that has sent its archive goes on to `verify` and does not wait for the others.
+
+- An operation, a module invocation and a group can have `sharedLimit`, with or without `each`. Its value is an `int` of at least 1 (`RCL4005`). A `match` step has none.
+- Every execution of the step counts, whichever iteration, host or invocation of a module leads to it.
+- A group with `sharedLimit` protects a sequence. The next one starts when all steps of the group have ended:
+
+```rcl
+param nodes: list[string]
+
+group "Update $(node)":
+    each: node in nodes
+    concurrency: 5
+
+    steps:
+        exec ["download", node]
+
+        group "Restart $(node)":
+            sharedLimit: 1
+
+            steps:
+                exec ["restart", node]
+
+                exec ["ready", node]:
+                    policy: {attempts: 30, delay: 2s}
+```
+
+[execution.md](execution.md), section 5.4, defines when an execution waits, and what it holds.
 
 ---
 
@@ -5392,11 +5442,11 @@ The syntax stage checks these constraints after the grammar.
 
 | Construct | Constraint | Code and position |
 |---|---|---|
-| Invocation | `when`, `title`, `each`, `concurrency`, `maxFailures`, `policy`, `notify`, `deferHandlers`, `on failure`, `always`, `output`, `outputs` and `args` at most once each, before the owner, in the header, on the line and in the block together, in the order of section 39.12 | `RCL1201`, at the second |
+| Invocation | `when`, `title`, `each`, `concurrency`, `maxFailures`, `sharedLimit`, `policy`, `notify`, `deferHandlers`, `on failure`, `always`, `output`, `outputs` and `args` at most once each, before the owner, in the header, on the line and in the block together, in the order of section 39.12 | `RCL1201`, at the second |
 | Invocation, group, case | `output` and `outputs` exclude each other, also as prefix properties and dotted keys | `RCL1203`, at the second |
 | Invocation | `concurrency` and `maxFailures` only with `each` | `RCL1202`, at the value of the limit |
 | Group | Exactly one title, in the head, before the group or in its block (section 15.1) | `RCL1202`, at the word `group`, if the title is missing; `RCL1201`, at the second title, where the title in the head is the first |
-| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `policy`, `on`, `deferHandlers`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
+| Group | Exactly one `steps`; at most one `each`, `when`, `concurrency`, `maxFailures`, `sharedLimit`, `policy`, `on`, `deferHandlers`, `on failure`, `always`, `output` and `outputs`, before the group and in its block together | `RCL1202`, at the title in the head, or at the word `group` without one, if `steps` is missing; `RCL1201`, at the second, for a part that occurs twice |
 | `defaults` | The value of the entry `policy` and of the entry `args` is a block of fields or braces without a type, as in an invocation; a dotted key, such as `policy.timeout`, gives one field of it (section 39.5) | `RCL1202`, at the value |
 | Annotation, prefix property | The next prefix or the owner starts on the line after the last line of the prefix (section 3.6) | `RCL1202`, at the `@` of the prefix |
 | `StaticString`: the path of an import, of `@embed` or of a template file; the name of a test; a pattern of a `match`; a string of a condition of `@build` and `@unit.build` (section 40.4); the reason of `@nolint` (section 40.6) | A string literal has no insertion of a value | `RCL1204`, at the opening quote |
@@ -5473,7 +5523,7 @@ exec "systemctl daemon-reload", when: changed, workdir: "/"
 ```
 
 - After a head, zero or more properties can follow on the same line. A comma before each property is optional; when it is absent, at least one space must separate the property from the preceding token (section 33.14, rule 14). A property still requires its own colon. The line ends the invocation: a line indented further after it is the error `RCL1002`. A colon between the head and the first inline property is not accepted.
-- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `notify`, `deferHandlers`, `sensitive`, `output` without a type, `policy`, `args`, `using` or `outputs` with braces, or a dotted key (section 39.4). The value of another property is an expression: `exec "nproc" as cpus, output: result.text`.
+- A property on the line is an argument, `when`, `title`, `each`, `concurrency`, `maxFailures`, `sharedLimit`, `notify`, `deferHandlers`, `sensitive`, `output` without a type, `policy`, `args`, `using` or `outputs` with braces, or a dotted key (section 39.4). The value of another property is an expression: `exec "nproc" as cpus, output: result.text`.
 - `forward` stands on the line among the properties, with the words of its line in a block and without a colon (section 18.5): `deploy "web01", forward params except [timeout], host: server`. A comma before it is optional, as before a property. A guard of the header stands before it, `deploy when ready, forward params`, or the guard is the property, `deploy forward params, when: ready`. `deploy forward params when ready` is the error `RCL1101`, at `ready`.
 - `output` with a type, `output: string = result.text`, is written in a block. On the line it is the error `RCL1101`, at the `=`.
 - A block of fields cannot stand on the line, and neither can a block literal. An argument that is a map or a record is written with braces there, `env: {MODE: "test"}`, or with a dotted key, `env.MODE: "test"`. So are `policy`, `args`, `using` and `outputs`: `policy: {attempts: 3, delay: 5s}` or `policy.allowFail: true`. `policy: attempts: 3` on the line of the head is the error `RCL1101`, at `attempts`. A hook has no form for the line, so an invocation with a hook is written as a block or has the hook before it (section 39.12).
@@ -5708,7 +5758,7 @@ exec "make install" as installation when enabled
 
 - A prefix property is `@[`, a key, `]`, a colon and a value, on a line of its own before its owner (section 3.6). The key is a key of the block of the owner: a structural property, an argument, a dotted key (S3), or `on failure`. Every part of the key is an identifier. The value has the form that the same key takes in the block: an expression, a block of fields on the line or below it, the braces of a property that holds fields (section 11.2), a block literal, the names of `each`, the handlers of `notify`, a typed `output`, or the steps of a hook.
 - The key is static. `@[$key]` is the error `RCL1007`, at the `$` (section 33.14). A key in quotes, a part in quotes such as `@[env."PATH"]`, and a dot after a structural property that holds no fields such as `@[when.ready]` are the error `RCL1101`, at the token that does not fit. The name after `as` is bound in the header. `@[as]` is the argument `as`, as `as:` is in the block and on the line. An owner without that argument is the error `RCL2202` of the check, at `as` (section 12.9). A module cannot declare it (section 33.15, `RCL1205`).
-- An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `title`, `when`, `each`, `concurrency`, `maxFailures`, `policy` with its dotted keys, `deferHandlers`, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
+- An invocation takes prefix properties: of an operation, of a qualified operation, of a user operation and of a module. A group takes the properties of a group that are not sections: `title`, `when`, `each`, `concurrency`, `maxFailures`, `sharedLimit`, `policy` with its dotted keys, `deferHandlers`, `output`, `outputs`, `on failure` and `always`. `steps`, `values`, `defaults` and handlers stay in its block. A `match` step, an import, a parameter and a binding of `values` take no prefix property. A prefix property before them does not match the grammar (section 3.6).
 - A case on one line (S10) has no room for a prefix. To give its invocation a prefix property, write the case as a block.
 
 The properties of an owner form one sequence: its prefix properties in the order of the source, then the properties on its line or in its block in the order of the source. The header guard counts as a `when` between the two parts. The `readOnly` that `exec.read` supplies (S12) is not in the sequence. The rules about repeated properties hold for the whole sequence:
