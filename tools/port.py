@@ -6931,6 +6931,129 @@ EMBEDDED = {
             body: @embed.bytes("./payload.bin")
 """),
     ],
+    "spec/diagnostics.yaml": [
+        ("above 1, and the operation has no delay",
+         "above 1, and the step has no delay"),
+    ],
+    "spec/operations.md": [
+        ("is a module has no contract and so no capability `reconciliation`: a try with "
+         "the outcome `unknown` is not made again ([execution.md](execution.md), "
+         "section 3.2).\n",
+         "is a module is tried again only if no operation inside it can still run "
+         '([execution.md](execution.md), section 3.2, "A try of a sequence").\n'),
+    ],
+    "spec/execution.md": [
+        ("and arguments.\n",
+         'and arguments. For a module invocation, "the operation" in this list is the '
+         "module.\n"),
+        ("`timeout`, `allowFail` | Yes | Yes |\n"
+         "| `attempts`, `delay`, `changedWhen`,",
+         "`timeout`, `allowFail`, `attempts`, `delay` | Yes | Yes |\n"
+         "| `changedWhen`,"),
+        ("A group and a module are never tried again by the engine, and nothing judges "
+         "their result from outside",
+         "Nothing judges the result of a group or of a module from outside"),
+        ("the operation is tried again",
+         "the operation, the group or the module is tried again"),
+        ("not canceled.\n",
+         "not canceled.\n"
+         "\n"
+         "For a try that runs several steps, the second and the third point cover all "
+         'of them. See "A try of a sequence" below.\n'),
+        ("Neither does an operation that is a module get one: the operations inside it "
+         "do.\n",
+         "Neither does a group, a module invocation or an operation that is a module "
+         "get one: the operations inside it do.\n"
+         "\n"
+         "**A try of a sequence.** A group, a module invocation and an operation that "
+         "is a module run a sequence of steps.\n"
+         "\n"
+         "- A try runs the sequence from its start. The values, the results and the "
+         "names inside are new in each try, and a session that the sequence declares is "
+         "opened again. A step cannot read a result of the try before: what a try has "
+         "to know, it reads from the machine. The title, the policies and the arguments "
+         "stay those of the first try, and so do the defaults of the parameters.\n"
+         "- More than one step can fail in a try, for example steps that run at the "
+         "same time. Every failure in the try that was not tolerated has to allow "
+         "another try, also if the error of the try is another one. So a `fail` ends "
+         "the tries wherever it stands in the text.\n"
+         "- The outcome of the try counts as `unknown` if any operation in it ended "
+         "with this outcome and is not safe to repeat, also if its failure was "
+         "tolerated. Its process may still run, and the next try would start beside it. "
+         "`outcome` of the result is not changed by this (language.md, section 13.14).\n"
+         "- A `values` block of a group or a module is part of the try. If it cannot be "
+         "evaluated, another try can follow, because it can read what the machine "
+         "answered. An argument or a guard that cannot be evaluated ends the tries.\n"
+         "- A step that changed something runs again in the next try. An operation that "
+         "compares first finds its work done. An `exec` needs `creates`, `removes` or a "
+         "guard for that.\n"
+         "- The policies of the steps inside hold in each try. An operation with "
+         "`attempts: 3` in a group with `attempts: 5` is tried at most 15 times.\n"
+         "- A handler that a failed try notified is not lost (language.md, section "
+         "27.7).\n"
+         "\n"
+         "```rcl\n"
+         'group "Create the bucket":\n'
+         "    policy:\n"
+         "        attempts: 5\n"
+         "        delay: 30s\n"
+         "\n"
+         "    steps:\n"
+         '        exec ["storage", "status"] as state:\n'
+         "            readOnly: true\n"
+         "            policy.allowFail: true\n"
+         "\n"
+         '        fail "The storage does not answer":\n'
+         "            when: state.failed\n"
+         "\n"
+         '        exec ["storage", "create", "backups"]\n'
+         "```\n"
+         "\n"
+         "The group is tried again if the creation fails, and it ends at once if the "
+         "storage does not answer.\n"),
+        ("nothing is random.\n",
+         "nothing is random.\n"
+         "\n"
+         "In a dry run, a group, a module invocation and an operation that is a module "
+         "make one try.\n"),
+        ("`notStarted`. `concurrency`",
+         "`notStarted`. This is a failure of the binding. `concurrency`"),
+        ("policies `timeout` and `allowFail` (section 3.1),",
+         "policies `timeout`, `allowFail`, `attempts` and `delay` (section 3.1),"),
+        ("all its steps (section 3.5).\n",
+         "all its steps (section 3.5), with all tries and the waits between them.\n"
+         "- With `attempts`, points 2 and 3 of the list above are one try. After a try "
+         "that failed, they start again, if section 3.2 allows it. The output is "
+         "evaluated once, after the try that succeeded, and the hooks run after the "
+         "last try. With `each`, every iteration has its own tries.\n"),
+        ("`notStarted`. This is a failure of the binding. `concurrency`",
+         "`notStarted`. `allowFail` does not cover this failure, it is never tried "
+         "again, and no hook runs, because there is no iteration. `concurrency`"),
+    ],
+    "spec/events.md": [
+        ("in section 3.\n",
+         "in section 3. If the group or the invocation is in a try after the first "
+         "([execution.md](execution.md), section 3.2), the entry has `attempt`, the "
+         "number of the try.\n"),
+        ("of a step. Two events of",
+         "of a step. The steps of two tries of a group are different frames, because "
+         "`attempt` stands in `path`. Two events of"),
+        ("an operation starts, or a group or a module invocation starts. Every "
+         "iteration of a repeated step has events of its own | `args`: the arguments, "
+         "or the parameters of a module; `manages`, for an operation that manages a "
+         "thing on a machine. See below |\n"
+         "| `waiting` | The engine waits before the next try of an operation, or of the "
+         "opening",
+         "an operation, a group or a module invocation starts. Every iteration of a "
+         "repeated step has events of its own | `args`: the arguments, or the "
+         "parameters of a module; `manages`, for an operation that manages a thing on a "
+         "machine. See below |\n"
+         "| `waiting` | The engine waits before the next try of a step, or of the "
+         "opening"),
+        ("`handler`. Its `at` is the",
+         "`handler`. Inside a step with several tries it does so after the last one. "
+         "Its `at` is the"),
+    ],
 }
 
 

@@ -695,9 +695,9 @@ The tool writes the bytes of `report` to its standard error, in their order, eac
 
 ## Handlers that did not run
 
-A run that fails or is canceled can leave handlers that were notified and did not run ([language.md](language.md), section 27.7). At the end of such a run, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead. The record of the run has a line for each (section "The record of a run").
+A run can leave handlers that were notified and did not run, mostly one that fails or is canceled ([language.md](language.md), section 27.7). At its end, the progress lists each of them with its name, its position and its machine. With `--events json`, each of them is an event `handler` with the state `pending` instead. The record of the run has a line for each (section "The record of a run").
 
-`--run-handlers` makes handlers count as notified when their scope starts, so they run at the end of the scope if its steps succeed. A second run with the option performs the handlers that the first run left. Its value says which:
+`--run-handlers` makes handlers count as notified when their scope starts, so they run at the end of the scope if its steps succeed. Over the tries of a step they run once. A second run with the option performs the handlers that the first run left. Its value says which:
 
 | Value | The handlers |
 |---|---|

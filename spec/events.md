@@ -36,10 +36,10 @@ The format has a version of its own. This is version 1.
 | `at` | The position of the head of the step, as `file:line:column`. Absent in `closed`, `warning`, `host` and `end` |
 | `path` | The groups, module invocations and hooks around the step, from the outermost to the innermost. See below. Absent if there are none, and in an event without `at` |
 
-An entry of `path` is an object with `at`: the position of the head of the group or of the module invocation, and for a hook that of the step that the hook belongs to. If that step is an iteration, the entry also has its `index` and `key`, as in section 3.
+An entry of `path` is an object with `at`: the position of the head of the group or of the module invocation, and for a hook that of the step that the hook belongs to. If that step is an iteration, the entry also has its `index` and `key`, as in section 3. If the group or the invocation is in a try after the first ([execution.md](execution.md), section 3.2), the entry has `attempt`, the number of the try.
 
 - An event of a step has as many entries as its `depth` says. In a run over an inventory through the wrapper (inventory.md, section 5), the entries of the wrapper come first, and `depth` does not count them. So the steps of two hosts can be told apart.
-- `path`, `at`, `index` and `key` together name the frame of a step. Two events of steps belong to the same execution of the same step if these four are equal, and to different ones otherwise. So a reader can pair the events of steps that run at the same time.
+- `path`, `at`, `index` and `key` together name the frame of a step. The steps of two tries of a group are different frames, because `attempt` stands in `path`. Two events of steps belong to the same execution of the same step if these four are equal, and to different ones otherwise. So a reader can pair the events of steps that run at the same time.
 - The `path` of an event `opening` is that of the step that needs the session. The `path` of an event `handler` is that of the steps of the scope that declares the handler. The steps of a handler have the `path` of that scope too, also if another scope runs them (language.md, section 27.8).
 
 ## 3. Events of a step
@@ -59,8 +59,8 @@ A step is an operation, a module invocation, a group, or an iteration of a repea
 
 | Event | When | Fields of its own |
 |---|---|---|
-| `started` | A try of an operation starts, or a group or a module invocation starts. Every iteration of a repeated step has events of its own | `args`: the arguments, or the parameters of a module; `manages`, for an operation that manages a thing on a machine. See below |
-| `waiting` | The engine waits before the next try of an operation, or of the opening of a session | `wait`: the time, as a duration literal; `session` if it is a session that failed; `remaining`, a duration literal, if that session lost its connection and `reconnectTimeout` leaves more time: how long the engine still waits for the machine |
+| `started` | A try of an operation, a group or a module invocation starts. Every iteration of a repeated step has events of its own | `args`: the arguments, or the parameters of a module; `manages`, for an operation that manages a thing on a machine. See below |
+| `waiting` | The engine waits before the next try of a step, or of the opening of a session | `wait`: the time, as a duration literal; `session` if it is a session that failed; `remaining`, a duration literal, if that session lost its connection and `reconnectTimeout` leaves more time: how long the engine still waits for the machine |
 | `output` | A process of the try wrote to its standard output or standard error, and the tool was asked for the output. See below | `stream`: `"stdout"` or `"stderr"`; `text`: a piece of the output |
 | `finished` | A step ended, or was skipped. A skipped step has no `started` | `result`: the common result fields and the fields of the operation (operations.md, section 1). In a dry run also `state`, `diff`, `diffs`, `failure` and `handler` |
 
@@ -94,7 +94,7 @@ A session reports `opening` for every try to open it ([sessions.md](sessions.md)
 
 ## 5. Handlers that did not run
 
-A handler that was notified and did not run is pending ([language.md](language.md), section 27.7). When its scope ends, the run reports it in an event `handler`. Its `at` is the position of the name of the handler in its declaration. Its other fields are `name`, the name of the handler; `state`, with the value `"pending"`; and `machine`, the machine of the target of the scope of the handler.
+A handler that was notified and did not run is pending ([language.md](language.md), section 27.7). When its scope ends, the run reports it in an event `handler`. Inside a step with several tries it does so after the last one. Its `at` is the position of the name of the handler in its declaration. Its other fields are `name`, the name of the handler; `state`, with the value `"pending"`; and `machine`, the machine of the target of the scope of the handler.
 
 ## 6. The end
 
