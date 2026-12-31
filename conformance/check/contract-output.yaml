@@ -1,0 +1,28 @@
+# The output of a call replaces the one from the contract (operations.md,
+# section 1.1). Repetition publishes items, not a single output.
+cases:
+  - name: a replacement hides the fields of the old output
+    source: |
+      fs.stat "/srv/file" as seen:
+          outputs:
+              missing: result.output is null
+
+      output: seen.output.path
+    error: {code: RCL2002, at: "5:21"}
+
+  - name: a repeated operation exposes its contract output only through the collection
+    source: |
+      fs.read path as labels:
+          each: path in ["/srv/label"]
+
+      output: labels.output
+    error: {code: RCL2002, at: "4:16"}
+
+  - name: items keep the sensitivity of the contract output
+    source: |
+      fs.read path as valuesRead:
+          each: path in ["/srv/label"]
+          sensitive: true
+
+      exec ["echo", valuesRead.items[0]]
+    error: {code: RCL2401, at: "5:15"}

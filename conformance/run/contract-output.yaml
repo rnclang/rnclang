@@ -1,0 +1,126 @@
+# Replacement of a contract output and the items of each (operations.md,
+# section 1.1 and language.md, sections 14.8 and 16.5 to 16.7).
+cases:
+  - name: a single output uses the original value and replaces its type
+    source: |
+      fs.read "/srv/label" as measured:
+          output: len(result.output)
+
+      output: measured.output ?? -1
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/label"}
+        result: {output: "blue"}
+    status: success
+    output: 4
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/label"}
+
+  - name: each keeps the original contract output in order with duplicates
+    source: |
+      fs.read path as labels:
+          each: path in ["/srv/a", "/srv/b", "/srv/a"]
+
+      output: labels.items
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/a"}
+        result: {output: "blue"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/b"}
+        result: {output: "green"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/a"}
+        result: {output: "blue"}
+    status: success
+    output: ["blue", "green", "blue"]
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/a"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/b"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/a"}
+
+  - name: named fields replace a contract output only on successful iterations
+    source: |
+      fs.read path as labels:
+          each: path in ["/srv/a", "/srv/missing", "/srv/b"]
+          when: path != "/srv/missing"
+          outputs:
+              path: path
+              text: result.output
+              size: len(result.output)
+
+      outputs:
+          entries: labels.items
+          reached: len(labels.iterations)
+    world:
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/a"}
+        result: {output: "blue"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/b"}
+        result: {output: "green"}
+    status: success
+    output:
+      entries:
+        - {path: "/srv/a", text: "blue", size: 4}
+        - {path: "/srv/b", text: "green", size: 5}
+      reached: 3
+    calls:
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/a"}
+      - machine: local
+        operation: fs.read
+        args: {path: "/srv/b"}
+
+  - name: a successful null contract output occupies its position in items
+    source: |
+      fs.stat path as seen:
+          each: path in ["/srv/missing", "/srv/file"]
+
+      output: list[bool] = [info is null for info in seen.items]
+    world:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/missing"}
+        result: {output: null}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/file"}
+        result: {output: {name: "file", path: "/srv/file", kind: "file", size: 4, modified: {"$datetime": "2026-01-01T00:00:00Z"}, permissions: 420}}
+    status: success
+    output: [true, false]
+    calls:
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/missing"}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/srv/file"}
+
+  - name: empty input collects no contract outputs
+    source: |
+      param paths: list[string] = []
+
+      fs.read path as labels:
+          each: path in paths
+
+      output: labels.items
+    world: []
+    status: success
+    output: []
+    calls: []
