@@ -1,0 +1,156 @@
+# A role with the name of a collection. The caller says which directories are
+# collections, and galaxy.yml says their names.
+cases:
+  - name: a role of the project has the name of its collection
+    files:
+      galaxy.yml: |
+        namespace: fresh
+        name: site
+        version: 1.0.0
+      playbooks/site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+      roles/paint/tasks/main.yml: "[]"
+    collections: [.]
+    paths: [playbooks/site.yml]
+    status: 0
+    reported: []
+
+  - name: a collection is found only with the option
+    files:
+      galaxy.yml: "{namespace: fresh, name: site}"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+      roles/paint/tasks/main.yml: "[]"
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]
+
+  - name: a role of the collection comes before a directory with the whole name
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/paint/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+      roles/fresh.site.paint/tasks/main.yml: "["
+    collections: [own]
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a directory with the whole name follows a collection without the role
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/other/tasks/main.yml: "["
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+      roles/fresh.site.paint/tasks/main.yml: "[]"
+    collections: [own]
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a role finds the roles of its own collection first
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/paint/tasks/main.yml: |
+        - include_role: {name: helper}
+      own/roles/paint/meta/main.yml: |
+        dependencies: [base]
+      own/roles/helper/tasks/main.yml: "[]"
+      own/roles/base/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+      roles/helper/tasks/main.yml: "["
+      roles/base/tasks/main.yml: "["
+    collections: [own]
+    check: site.yml
+    status: 0
+
+  - name: a role of the play does not find a role of the collection by its short name
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/paint/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: [paint]
+    collections: [own]
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]
+
+  - name: the parts after the collection are directories
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/web/paint/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.web.paint]
+    collections: [own]
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: two collections can have roles with one short name
+    files:
+      one/galaxy.yml: "{namespace: fresh, name: one}"
+      one/roles/paint/tasks/main.yml: "[]"
+      two/galaxy.yml: "{namespace: fresh, name: two}"
+      two/roles/paint/tasks/main.yml: |
+        - does_not_exist: {}
+      site.yml: |
+        - hosts: all
+          roles: [fresh.one.paint]
+    collections: [one, two]
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a collection and a directory for roles work together
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/paint/tasks/main.yml: |
+        - include_role: {name: shared}
+      common/shared/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+    roleDirs: [common]
+    collections: [own]
+    check: site.yml
+    status: 0
+
+  - name: two directories cannot have one collection
+    files:
+      one/galaxy.yml: "{namespace: fresh, name: site}"
+      two/galaxy.yml: "{namespace: fresh, name: site}"
+      site.yml: |
+        - hosts: all
+          roles: []
+    collections: [one, two]
+    paths: [site.yml]
+    status: 2
+
+  - name: a directory without galaxy.yml is no collection
+    files:
+      own/roles/paint/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: []
+    collections: [own]
+    paths: [site.yml]
+    status: 2
+
+  - name: the name of a collection cannot be a path
+    files:
+      own/galaxy.yml: "{namespace: ../fresh, name: site}"
+      site.yml: |
+        - hosts: all
+          roles: []
+    collections: [own]
+    check: site.yml
+    status: 2
