@@ -171,10 +171,11 @@ def convert(case, run):
         return "./" + name if name.startswith("-") else name
 
     options = []
-    if "roleDirs" in case:
+    if "roleDirs" in case or "collections" in case:
         options.extend(["--project-root", "."])
-        for directory in case["roleDirs"]:
-            options.extend(["--role-dir", path(directory)])
+    for key, option in (("roleDirs", "--role-dir"), ("collections", "--collection")):
+        for directory in case.get(key, []):
+            options.extend([option, path(directory)])
     if "check" in case:
         result = run(["check", "--os=linux", *options, path(case["check"])])
     else:
@@ -328,6 +329,15 @@ def self_test():
         ["check", "--os=linux", *options, "./-entry.rcl"],
         ["convert", "site.yml", "-o", "out"],
         ["check", "--os=linux", "main.rcl"],
+    ], calls
+    calls.clear()
+    both = {"roleDirs": ["one"], "collections": [".", "-two"], "status": 2}
+    assert convert({**both, "check": "main.rcl"}, record) is None
+    assert convert({"collections": ["."], "paths": ["site.yml"], "status": 2}, record) is None
+    assert calls == [
+        ["check", "--os=linux", "--project-root", ".", "--role-dir", "one", "--collection", ".",
+         "--collection", "./-two", "main.rcl"],
+        ["convert", "--project-root", ".", "--collection", ".", "site.yml", "-o", "out"],
     ], calls
 
     case = {"paths": ["site.yml"], "status": 1, "reported": ["site.yml:2", "site.yml:1"]}

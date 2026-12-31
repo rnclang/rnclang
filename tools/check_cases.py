@@ -97,7 +97,7 @@ STAGES = {
         "error": {"code", "at", "file"},
     },
     "convert": {
-        "case": {"name", "files", "paths", "check", "roleDirs", "status", "reported", "errors"},
+        "case": {"name", "files", "paths", "check", "roleDirs", "collections", "status", "reported", "errors"},
         "error": set(),
     },
     "history": {
@@ -703,10 +703,11 @@ def check_convert(case, codes):
     if not isinstance(files, dict) or not all(relative_path(k) and isinstance(v, str) for k, v in files.items()):
         errors.append("files must map paths to texts")
         files = {}
-    if "roleDirs" in case:
-        dirs = case["roleDirs"]
-        if not isinstance(dirs, list) or not dirs or not all(p == "." or relative_path(p) for p in dirs):
-            errors.append("roleDirs must list project directories")
+    for key in ("roleDirs", "collections"):
+        if key in case:
+            dirs = case[key]
+            if not isinstance(dirs, list) or not dirs or not all(p == "." or relative_path(p) for p in dirs):
+                errors.append(f"{key} must list project directories")
     if "check" in case:
         return errors + check_ansible_import(case, files, codes)
     if "errors" in case:

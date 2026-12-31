@@ -38,7 +38,7 @@ A tool can have more commands and more options. This document does not define th
 
 - A scenario with an error of syntax or of the check is not built. The tool reports the errors and ends with the status 3.
 - Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
-- The options of `run` itself stand before the path: `--role-dir` (section "Directories for roles"), `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), the options of a run over an inventory ([inventory.md](inventory.md), section 6), and options of the tool that this document does not define.
+- The options of `run` itself stand before the path: `--role-dir` (section "Directories for roles"), `--collection` (section "Collections of the project"), `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), the options of a run over an inventory ([inventory.md](inventory.md), section 6), and options of the tool that this document does not define.
 - With `--inventory`, without `--allow-local-inventory` and without a parameter of the type `Inventory`, `run` runs the scenario once for each selected host, through the wrapper of [inventory.md](inventory.md), section 5.
 - The options of a program can also stand before the path, except `--help` and `--version`, which belong to the tool there. Before the path they mean the same as after it.
 
@@ -214,6 +214,25 @@ tool check --project-root . --role-dir services --role-dir common plays/site.yml
 - With this option the search for a role by name starts in `roles/` beside the playbook. It continues in the given directories in order, then beside the calling role and finally beside the playbook. Omit a location that has no such caller. For an entry without a playbook, start with the local `roles/` of the entry. The explicit directories replace the additional search in `roles/` under the project root.
 - A match is a directory with the requested name. A missing candidate lets the search continue. A symbolic link in the candidate path or an error in the selected role never selects a later copy. A dependency, a handler and a nested call use the search of the calling playbook. Explicit paths beginning with `../` keep their own rules.
 - With no `--role-dir`, the search stays as before. The tool reads neither `ansible.cfg` nor the environment of Ansible. It installs no role.
+
+### Collections of the project
+
+A playbook can name a role by its collection: `fresh.site.paint` is the role `paint` of the collection `fresh.site`. The caller names each collection that belongs to the project with `--collection dir`, more than once if there are several. `convert` and the commands that read files of Ansible as entries or imports have the option. It belongs to the tool, as `--role-dir` does, and stands before the entry path of `run`.
+
+```text
+tool convert --project-root . --collection . playbooks/site.yml -o out
+tool check --project-root . --collection . --collection vendor/base playbooks/site.yml
+```
+
+- The rules of the section "Directories for roles" for a directory, for the project root and for the inputs hold here too. The directory can be the project root itself: `--collection .`.
+- The directory holds a file `galaxy.yml`, and no symbolic link has this name. Its keys `namespace` and `name` give the name of the collection. Each is a string of lowercase letters, digits and underscores that starts with a letter. A plain word such as `yes` or `null` is none. A missing file, another content and two directories with the same name are errors of the command line, found before anything is converted. The other keys are not read, and neither are the dependencies of the collection.
+- A name is a full name if it has three parts or more, with a dot between them, and each part has only letters, digits and underscores. If its first two parts are the name of a given collection, it names a role of this collection. The other parts are directories below `roles/`: `fresh.site.web.paint` is `roles/web/paint`. This role comes before a directory for roles that has the whole name. If the collection has no such role, the search goes on as for every name.
+- Every other name is a short name. It is looked up in the collection whose `roles/` holds the calling role, if there is one, then in the collection whose directory holds the playbook, or the entry if there is no playbook. Then the usual search follows. In a collection a dot in the name separates directories too. If the directories of two collections contain each other, the inner one counts. If a directory in the path of a role below `roles/` has a dot in its name, the role belongs to no collection, because no full name can mean it.
+- Ansible searches in another way in these cases, so a tool that does not follow it reports them: a role whose metadata names another given collection in `collections`; a playbook that is imported and is not in the same collection as the importing one, because its collection also holds for the plays after it; and a role of a given collection that a playbook outside of this collection finds by a path or by the usual search, because it has no collection in Ansible then.
+- `role_name` in a role of a collection is the last part of a full name, and a short name as the caller wrote it. `ansible_role_name` is the name of the collection, a dot and `role_name`.
+- A symbolic link in the path of the role, or an error in the role, never selects another one.
+- Only the roles of the collection are used. Its modules and plugins are not converted. Ansible takes a module of the collection of the caller before its own one of the same short name. So a task is reported if it uses a short name, and `plugins/modules/` or `plugins/action/` of one of these two collections has a file with this name before the extension, or `plugin_routing` in its `meta/runtime.yml` has the name under `modules` or `action`. The keyword `collections` of a play is reported.
+- Without `--collection`, nothing changes. The tool does not search for collections, reads no configuration of Ansible and downloads nothing.
 
 ### Files of Ansible in an import
 
