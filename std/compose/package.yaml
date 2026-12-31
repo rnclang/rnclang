@@ -9,5 +9,6 @@ operations:
   project:
     module: ./project.rcl
     manages: {kind: std/compose/project, key: [directory]}
+    timeout: 30m
   restart:
     module: ./restart.rcl

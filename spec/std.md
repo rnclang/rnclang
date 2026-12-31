@@ -1395,18 +1395,29 @@ Both operations take these arguments.
 
 | Argument | Type | Without it | Meaning |
 |---|---|---|---|
-| `directory` | `string` | Required. The primary argument | The absolute path of the directory with the Compose file. Compose runs there, so it also reads the `.env` of this directory |
-| `files` | `list[string]` | The files that Compose finds by their usual names | The Compose files, from the directory. A later one adds to an earlier one |
-| `name` | `string?` | The name in the files, or that of the directory | The name of the project. Containers, networks and volumes belong to a project by this name |
-| `profiles` | `list[string]` | `[]` | The profiles whose services belong to the project |
+| `directory` | `string` | Required. The primary argument | The absolute path of the project directory. Compose runs there, finds its file and the `.env` there, and reads the relative paths in the files from there |
+| `files` | `list[string]` | The file of the directory with a usual name, or those in `COMPOSE_FILE` | The Compose files, as paths from the directory. A later one adds to an earlier one |
+| `name` | `string?` | `COMPOSE_PROJECT_NAME`, then the name in the files, then that of the directory | The name of the project. Containers, networks and volumes belong to a project by this name |
+| `profiles` | `list[string]` | `[]` | The profiles whose services belong to the project. Those in `COMPOSE_PROFILES` count too |
 | `services` | `list[string]` | `[]`: all | The services to work on |
 | `context` | `string?` | The current context of the user, and `DOCKER_HOST` | The Docker context, which names the engine |
 
-A directory that is not an absolute path, and an empty text or one that starts with `-` in another argument, is `RCL4005`.
+A directory that is not an absolute path, and an empty text or one that starts with `-` in another argument, is `RCL4005`. So is a file that is an address, because Compose would fetch it from another machine: a text with `://`, one with `@` before a `:` in its first part, and one that starts with `github.com/`.
 
 The operations read the Compose files on the machine and write none. A `file` before them keeps the files. The files decide what the engine may do, such as a mount of a directory of the host, so whoever can write them controls the engine.
 
-`compose` stands for the words `docker`, then `--context <context>` if it is given, `compose --ansi never --progress json`, `--file <file>` for each file, `--project-name <name>` if it is given, and `--profile <profile>` for each profile. Every `exec` has the `workdir` `directory`.
+The directory is always the project directory. If the first file is in a subdirectory, the `.env` beside that file does not count, and the name of the project is not that of the subdirectory. A project that somebody started there by hand needs its `name` to be found again.
+
+Without `files`, both operations first call `fs.list` of `directory`. One entry must have the name `compose.yaml`, `compose.yml`, `docker-compose.yml` or `docker-compose.yaml`. Otherwise the operation fails with `RCL5201`. Compose alone would take the file of a directory above, which is another project. It still does so if the entry is a link to nothing. A project whose files have other names needs `files`, also if `COMPOSE_FILE` names them. A dry run does not fail for this, because a step before it can have left the file out: the operation is planned, and `changed` is unknown.
+
+`compose` stands for the words `docker`, then `--context <context>` if it is given, `compose --ansi never --progress json --project-directory <directory>`, `--file <file>` for each file and `--profile <profile>` for each profile. Every `exec` has the `workdir` `directory`, and this `env`:
+
+| Variable | Value | Reason |
+|---|---|---|
+| `COMPOSE_STATUS_STDOUT` | `"0"` | With `"1"`, version 2 writes its progress to the standard output |
+| `COMPOSE_PROJECT_NAME` | `name`, if it is given | With the option `--project-name`, `down` does not read the files and also removes what they do not describe |
+
+Compose writes its progress to the standard error output, one JSON object in a line. The operations read the lines that start with `{`. An object is an event of the project if its `id` starts with `Container`, `Network`, `Volume`, `Secret` or `Config` and a space. The word of an event is its `status`; if this is `Working`, `Done` or `Warning`, it is its `text`. These words say that nothing changes: `Running`, `Healthy`, `Waiting`, `Exited`, `Error`, `Removing`, `Resource is still in use`, and those that start with `Skipped` or `No resource found to remove`. A removal ends with another word. Every other word is a change, also one that this document does not know. The progress of an image is no change: the container that gets a new image is. A service with a `provider` gives no such event.
 
 ## 16.1. compose.project
 
@@ -1426,34 +1437,46 @@ It has these arguments too.
 
 | Argument | Type | Without it | Meaning |
 |---|---|---|---|
-| `state` | `string` | `"present"` | `"present"`: the services run as the files describe them. `"absent"`: the project has no containers and no networks |
+| `state` | `string` | `"present"` | `"present"`: the services run as the files describe them. `"absent"`: the services of the files have no containers, and the project has no networks |
 | `pull` | `string?` | The files decide | `"always"`, `"missing"` or `"never"`: when Compose pulls the image of a service |
-| `removeOrphans` | `bool` | `false` | `true`: containers of the project whose service the files no longer describe are removed |
+| `removeOrphans` | `bool` | `false` | `true`: containers of the project whose service the files no longer describe are removed. So are those of `docker compose run`, with `"present"` only the ended ones. `false`: they stay, whatever `COMPOSE_REMOVE_ORPHANS` says |
 
-The operation creates and starts what is missing, starts what has stopped, and replaces a container whose description or image has changed. A replaced container loses the data that is not in a volume. Compose builds the image of a service with `build` if the engine does not have it. The operation removes no volume and no image, also with `"absent"`. With `services` it works on these and on those that they depend on.
+The operation creates and starts what is missing, starts what has stopped, and replaces a container whose description or image has changed. A replaced container loses the data that is not in a volume. Compose builds the image of a service with `build` if the engine does not have it. The operation removes no volume and no image, also with `"absent"`, and it does not change a volume whose description has changed. Compose does not compare the content of configs and secrets, so a container keeps the old one: `"absent"` and then `"present"` applies the new one. With `services` it works on these and on those that they depend on.
+
+`"absent"` covers the services of every profile, so `profiles` has no effect with it. A container that stays, as an orphan does without `removeOrphans`, keeps its network. So does a container of another project in that network.
 
 Another `state` or `pull` is `RCL4005`. So are `services` or `pull` with `"absent"`.
 
-The calls of `host`, in this order:
+The calls of `host`, in this order, after `fs.list`:
 
-1. In a dry run: `exec` of `compose --dry-run` with the action, with `readOnly: true` and `okCodes: [0, 1]`.
-2. In a run: `exec` of `compose` with the action. In a dry run the operation asks for this call if the preview announces a change or a pull, and the dry run leaves it out.
+1. With `"absent"`: `exec` of `compose config --services` with `readOnly: true`. If Compose cannot read the files, the operation fails here with `RCL5101`. Otherwise `down` would take the name of the project from a variable and remove everything with this name.
+2. In a dry run: `exec` of `compose --dry-run` with the action, with `readOnly: true` and a `timeout` of one minute.
+3. In a run: `exec` of `compose` with the action. In a dry run the operation asks for this call if the preview announces a change or is not certain, and the dry run leaves it out.
 
-The action is `up --detach`, then `--pull <pull>` if it is given, `--remove-orphans` for `removeOrphans`, `--` and the services. With `"absent"` it is `down`, then `--remove-orphans` for `removeOrphans`.
-
-Compose writes its progress to the standard error output, one JSON object in a line. The operation reads the lines that start with `{`. An object is an event of the project if its `id` starts with `Container`, `Network`, `Volume`, `Secret` or `Config` and a space. The word of an event is its `status`; if this is `Working`, `Done` or `Warning`, it is its `text`. These words say that nothing changes: `Running`, `Healthy`, `Waiting`, `Exited` and `Error`. Every other word is a change, also one that this document does not know. The progress of an image is no change: the container that gets a new image is.
+The action is `up --detach`, then `--pull <pull>` if it is given, `--remove-orphans=<removeOrphans>`, `--` and the services. With `"absent"` it is `down --remove-orphans=<removeOrphans>`, and `compose` has `--profile *` in the place of the profiles. The default deadline is 30 minutes, because a first start can pull large images.
 
 | The project | Result |
 |---|---|
-| Runs as the files describe it; or has no containers and no networks, with `"absent"` | `success`, `changed: false` |
+| Runs as the files describe it, apart from its volumes and the content of configs and secrets; or has nothing left to remove, with `"absent"` | `success`, `changed: false` |
 | Something is created, started, replaced, stopped or removed | `success`, `changed: true` |
 | Compose ends with an exit code other than 0, also after a part of the changes | `RCL5101`. The next run goes on from there |
 
-A service that ends by itself, such as a migration, is started again by every run, so `changed` is `true` each time. Keep it in a profile of its own to run it on request.
+A service that ends by itself, such as a migration, is started again by every run, so `changed` is `true` each time. The same holds for one that fails again and again. Keep a migration in a profile of its own to run it on request.
 
-A dry run contacts the engine, and with a pull also the registry. It changes nothing. The operation is planned, with `changed: true`, if the preview announces a change. If the preview announces only a pull, the operation is planned as well and `changed` is unknown, because the preview does not know whether the image is newer. If the preview fails and announced a change, the operation is planned: a service that waits for a stopped one to become healthy makes the preview fail. If it fails without one, the operation fails with `RCL5101`.
+A dry run contacts the engine, and with a pull also the registry. It changes nothing. It reads the files as they are now: a change to a Compose file that a step before it left out is not in the preview.
 
-A failure shows the standard error output of Compose. It names the containers and holds the message of the engine. Keep secrets in files or in the environment of the engine, and not in names.
+| The preview | The operation in the dry run |
+|---|---|
+| Announces nothing | Performed, `changed: false` |
+| Announces a change | Planned, `changed: true` |
+| Announces a pull or a build | Planned, `changed` is unknown: the preview does not know whether the image is newer, and Compose announces a replacement then that a run often does not make |
+| Has not ended after a minute | Planned, `changed` is unknown. Before version 5.6, the preview never ends for a service that waits for `service_completed_successfully` |
+| Fails and announced a change | Planned, `changed: true`: a service that waits for a stopped one to become healthy makes the preview fail |
+| Fails otherwise | `RCL5101`. After a step that the dry run left out, the operation is planned and `changed` is unknown ([dry-run.md](dry-run.md), section 6) |
+
+The preview of Compose does not notice that an image or an external volume is missing.
+
+A failure shows the standard error output of Compose. It names the containers and holds the message of the engine, and an error in a file can show the value of a variable from `.env`. With `sensitive: true` nothing of it is shown.
 
 ## 16.2. compose.restart
 
@@ -1471,4 +1494,4 @@ file "/srv/monitoring/prometheus.yml":
     notify: reload
 ```
 
-The call of `host` is `exec` of `compose restart --` and the services. `changed` is `true` after a success, and an exit code other than 0 is `RCL5101`. A dry run leaves the call out.
+After `fs.list`, the call of `host` is `exec` of `compose restart --` and the services. It also starts a container that has stopped or ended. `changed` is `false` if it restarts nothing, and otherwise `true`. An exit code other than 0 is `RCL5101`. A dry run leaves the call out, with `changed: true`.

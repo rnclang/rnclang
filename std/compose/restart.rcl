@@ -3,7 +3,7 @@
 
 import "./command.rcl" as command
 
-## The directory with the Compose file. Compose runs there.
+## The project directory. Compose finds its file and the relative paths there.
 primary param directory: string
 
 ## The Compose files, from the directory.
@@ -29,7 +29,11 @@ command as base:
     services: services
     context: context
 
-exec concat(base.output ?? [], ["restart", "--"], services):
+values:
+    project: base.output
+
+exec concat(project.argv, ["restart", "--"], services):
     workdir: directory
+    env: project.env
     policy:
-        changedWhen: true
+        changedWhen: true if run.dryRun else len([e for e in [json.decode[map[any]](line) for line in lines(result.stderr ?? "") when startsWith(line, "{")] when regex.matches(convert[string](e["id"] ?? ""), project.about) and not regex.matches(convert[string](e["text"] ?? "") if convert[string](e["status"] ?? "") in project.general else convert[string](e["status"] ?? ""), project.idle)]) > 0

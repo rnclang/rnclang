@@ -2,7 +2,7 @@
 
 import "./command.rcl" as command
 
-## The directory with the Compose file. Compose runs there.
+## The project directory. Compose finds its file and the relative paths there.
 primary param directory: string
 
 ## "present": the services run as the files describe them. "absent": the
@@ -45,49 +45,61 @@ fail "compose.project: services and pull need the state present":
     code: "RCL4005"
     when: state == "absent" and (len(services) > 0 or pull has value)
 
+# A service of a profile is a part of the project too.
 command as base:
     directory: directory
     files: files
     name: name
-    profiles: profiles
+    profiles: profiles if state == "present" else ["*"]
     services: services
     context: context
 
 values:
-    compose: base.output ?? []
-    orphans: ["--remove-orphans"] if removeOrphans else []
+    project: base.output
+    # Said each time, because a variable in .env can say it too.
+    orphans: ["--remove-orphans=true" if removeOrphans else "--remove-orphans=false"]
     up: concat(["up", "--detach"], [] if pull is null else ["--pull", pull], orphans, ["--"], services)
     action: up if state == "present" else concat(["down"], orphans)
-    # Version 5 has the word of an event in text, beside one of these in
-    # status. Version 2 has the word in status.
-    general: ["Working", "Done", "Warning"]
-    # What Compose says about something that it leaves as it is.
-    idle: ["Running", "Healthy", "Waiting", "Exited", "Error"]
-    about: '^(Container|Network|Volume|Secret|Config) '
+
+# If the files cannot be read, down takes the name of the project from a
+# variable and removes all that has it.
+exec concat(project.argv, ["config", "--services"]):
+    when: state == "absent" and project.found
+    workdir: directory
+    env: project.env
+    readOnly: true
 
 # A preview starts nothing, so a service that has to become healthy first can
-# make it fail where a run succeeds.
-exec concat(compose, ["--dry-run"], action) as preview:
-    when: run.dryRun
+# make it fail where a run succeeds. Versions before 5.6 wait without an end
+# for a service that has to complete.
+exec concat(project.argv, ["--dry-run"], action) as preview:
+    when: run.dryRun and project.found
     workdir: directory
+    env: project.env
     readOnly: true
-    okCodes: [0, 1]
+    policy:
+        timeout: 1m
+        allowFail: true
 
 values:
+    late: preview.error.code == "RCL5003" if preview.failed else false
     expected: [json.decode[map[any]](line) for line in lines(preview.stderr ?? "") when startsWith(line, "{")]
-    words: [convert[string](e["text"] ?? "") if convert[string](e["status"] ?? "") in general else convert[string](e["status"] ?? "") for e in expected when regex.matches(convert[string](e["id"] ?? ""), about)]
-    changes: len([word for word in words when word not in idle]) > 0
-    # The preview pulls nothing, so it cannot say whether an image is newer.
-    pulls: len([e for e in expected when startsWith(convert[string](e["text"] ?? ""), "Pull")]) > 0
+    words: [convert[string](e["text"] ?? "") if convert[string](e["status"] ?? "") in project.general else convert[string](e["status"] ?? "") for e in expected when regex.matches(convert[string](e["id"] ?? ""), project.about)]
+    changes: len([word for word in words when not regex.matches(word, project.idle)]) > 0
+    # The preview pulls and builds nothing, so it cannot say whether an image
+    # is new.
+    images: len([e for e in expected when regex.matches("$(convert[string](e["status"] ?? "")) $(convert[string](e["text"] ?? ""))", '\b(Pull|Build)')]) > 0
+    unsure: run.dryRun and (late or images or not project.found)
 
-fail "compose.project: the preview of Compose failed: $(trim(preview.stderr ?? ""))":
+fail "compose.project: the preview of Compose failed: $(trim(preview.stderr ?? "") if preview.failed else "")":
     code: "RCL5101"
-    when: (preview.exitCode ?? 0) != 0 and not changes
+    when: preview.failed and not late and not changes
 
-exec concat(compose, action):
-    when: not run.dryRun or changes or pulls
+exec concat(project.argv, action):
+    when: not run.dryRun or changes or unsure
     workdir: directory
+    env: project.env
     policy:
-        # A preview that announces a change knows the answer. One that only
-        # announces a pull reads the result, which a dry run does not know.
-        changedWhen: true if changes else len([e for e in [json.decode[map[any]](line) for line in lines(result.stderr ?? "") when startsWith(line, "{")] when regex.matches(convert[string](e["id"] ?? ""), about) and (convert[string](e["text"] ?? "") if convert[string](e["status"] ?? "") in general else convert[string](e["status"] ?? "")) not in idle]) > 0
+        # Where the preview is not sure, this reads the result, which a dry
+        # run does not know.
+        changedWhen: true if changes and not unsure else len([e for e in [json.decode[map[any]](line) for line in lines(result.stderr ?? "") when startsWith(line, "{")] when regex.matches(convert[string](e["id"] ?? ""), project.about) and not regex.matches(convert[string](e["text"] ?? "") if convert[string](e["status"] ?? "") in project.general else convert[string](e["status"] ?? ""), project.idle)]) > 0
