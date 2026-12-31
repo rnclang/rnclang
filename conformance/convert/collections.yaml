@@ -240,3 +240,85 @@ cases:
     paths: [site.yml]
     status: 1
     reported: ["own/roles/paint/tasks/main.yml:1"]
+
+  - name: the collection of the playbook comes after that of the calling role
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: own}"
+      own/site.yml: |
+        - hosts: all
+          roles: [fresh.base.paint]
+      own/roles/helper/tasks/main.yml: "[]"
+      base/galaxy.yml: "{namespace: fresh, name: base}"
+      base/roles/paint/tasks/main.yml: |
+        - include_role: {name: helper}
+      own/roles/other/tasks/main.yml: "["
+      roles/helper/tasks/main.yml: "["
+    collections: [own, base]
+    check: own/site.yml
+    status: 0
+
+  - name: a module of the collection of the playbook hides one in every role
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: own}"
+      own/plugins/action/stat.py: ""
+      own/site.yml: |
+        - hosts: all
+          roles: [fresh.base.paint]
+      base/galaxy.yml: "{namespace: fresh, name: base}"
+      base/roles/paint/tasks/main.yml: |
+        - stat: {path: /srv}
+    collections: [own, base]
+    paths: [own/site.yml]
+    status: 1
+    reported: ["base/roles/paint/tasks/main.yml:1"]
+
+  - name: a role that names collections in its metadata is reported
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: own}"
+      site.yml: |
+        - hosts: all
+          roles: [paint]
+      roles/paint/meta/main.yml: |
+        collections: [fresh.own]
+      roles/paint/tasks/main.yml: "[]"
+    collections: [own]
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]
+
+  - name: an imported playbook of another collection is reported
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: own}"
+      own/more.yml: |
+        - hosts: all
+          tasks: []
+      site.yml: |
+        - import_playbook: own/more.yml
+        - hosts: all
+          tasks: []
+    collections: [own]
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:1"]
+
+  - name: a path to a role of a collection does not name the collection
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: own}"
+      own/roles/paint/tasks/main.yml: "[]"
+      plays/site.yml: |
+        - hosts: all
+          roles: [../own/roles/paint]
+    collections: [own]
+    paths: [plays/site.yml]
+    status: 1
+    reported: ["plays/site.yml:2"]
+
+  - name: a Boolean word is no name of a collection
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: yes}"
+      site.yml: |
+        - hosts: all
+          roles: []
+    collections: [own]
+    paths: [site.yml]
+    status: 2
