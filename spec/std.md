@@ -1408,7 +1408,7 @@ The operations read the Compose files on the machine and write none. A `file` be
 
 The directory is always the project directory. If the first file is in a subdirectory, the `.env` beside that file does not count, and the name of the project is not that of the subdirectory. A project that somebody started there by hand needs its `name` to be found again.
 
-Without `files`, both operations first call `fs.list` of `directory`. One entry must have the name `compose.yaml`, `compose.yml`, `docker-compose.yml` or `docker-compose.yaml`. Otherwise the operation fails with `RCL5201`. Compose alone would take the file of a directory above, which is another project. It still does so if the entry is a link to nothing. A project whose files have other names needs `files`, also if `COMPOSE_FILE` names them. A dry run does not fail for this, because a step before it can have left the file out: the operation is planned, and `changed` is unknown.
+Without `files`, both operations first call `fs.list` of `directory`. One entry must have the name `compose.yaml`, `compose.yml`, `docker-compose.yml` or `docker-compose.yaml`. Otherwise the operation fails with `RCL5201`. Compose alone would take the file of a directory above, which is another project. It still does so if the entry is a link to nothing. A project whose files have other names needs `files`, also if `COMPOSE_FILE` names them. A dry run does not fail for this, because a step before it can have left the file out. `compose.project` is planned then, and its `changed` is unknown.
 
 `compose` stands for the words `docker`, then `--context <context>` if it is given, `compose --ansi never --progress json --project-directory <directory>`, `--file <file>` for each file and `--profile <profile>` for each profile. Every `exec` has the `workdir` `directory`, and this `env`:
 
@@ -1449,7 +1449,7 @@ Another `state` or `pull` is `RCL4005`. So are `services` or `pull` with `"absen
 
 The calls of `host`, in this order, after `fs.list`:
 
-1. With `"absent"`: `exec` of `compose config --services` with `readOnly: true`. If Compose cannot read the files, the operation fails here with `RCL5101`. Otherwise `down` would take the name of the project from a variable and remove everything with this name.
+1. With `"absent"`: `exec` of `compose --dry-run down` with `readOnly: true` and an empty `COMPOSE_PROJECT_NAME`. If Compose cannot read the files, the operation fails here with `RCL5101`. With a name, `down` would go on and remove everything that has the name.
 2. In a dry run: `exec` of `compose --dry-run` with the action, with `readOnly: true` and a `timeout` of one minute.
 3. In a run: `exec` of `compose` with the action. In a dry run the operation asks for this call if the preview announces a change or is not certain, and the dry run leaves it out.
 

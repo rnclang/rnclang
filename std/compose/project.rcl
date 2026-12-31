@@ -50,7 +50,8 @@ command as base:
     directory: directory
     files: files
     name: name
-    profiles: profiles if state == "present" else ["*"]
+    profiles: profiles
+    everyProfile: state == "absent"
     services: services
     context: context
 
@@ -61,12 +62,12 @@ values:
     up: concat(["up", "--detach"], [] if pull is null else ["--pull", pull], orphans, ["--"], services)
     action: up if state == "present" else concat(["down"], orphans)
 
-# If the files cannot be read, down takes the name of the project from a
-# variable and removes all that has it.
-exec concat(project.argv, ["config", "--services"]):
+# If down cannot read the files, it takes the name of the project from a
+# variable and removes all that has it. Without a name it fails.
+exec concat(project.argv, ["--dry-run", "down"]):
     when: state == "absent" and project.found
     workdir: directory
-    env: project.env
+    env: merge(project.env, {COMPOSE_PROJECT_NAME: ""})
     readOnly: true
 
 # A preview starts nothing, so a service that has to become healthy first can
@@ -91,7 +92,7 @@ values:
     images: len([e for e in expected when regex.matches("$(convert[string](e["status"] ?? "")) $(convert[string](e["text"] ?? ""))", '\b(Pull|Build)')]) > 0
     unsure: run.dryRun and (late or images or not project.found)
 
-fail "compose.project: the preview of Compose failed: $(trim(preview.stderr ?? "") if preview.failed else "")":
+fail "compose.project: the preview of Compose failed: $((trim(preview.stderr ?? "") if (preview.stderr ?? "") != "" else preview.error.message) if preview.failed else "")":
     code: "RCL5101"
     when: preview.failed and not late and not changes
 

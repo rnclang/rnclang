@@ -293,9 +293,9 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "config", "--services"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
-          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
           readOnly: true
         result:
           exitCode: 0
@@ -335,9 +335,9 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "config", "--services"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
-          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
           readOnly: true
         result:
           exitCode: 0
@@ -377,9 +377,9 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "config", "--services"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
-          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
           readOnly: true
         result:
           exitCode: 0
@@ -420,9 +420,9 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "config", "--services"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
-          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": "shop"}}
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
           readOnly: true
         result:
           exitCode: 0
@@ -493,9 +493,9 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "config", "--services"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
-          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": "shop"}}
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
           readOnly: true
         result:
           exitCode: 1
@@ -526,9 +526,9 @@ cases:
       - machine: local
         operation: exec
         args:
-          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "config", "--services"]
+          cmd: ["docker", "compose", "--ansi", "never", "--progress", "json", "--project-directory", "/srv/app", "--profile", "*", "--dry-run", "down"]
           workdir: "/srv/app"
-          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0"}}
+          env: {"$map": {"COMPOSE_STATUS_STDOUT": "0", "COMPOSE_PROJECT_NAME": ""}}
           readOnly: true
         result:
           exitCode: 0
@@ -1040,6 +1040,21 @@ cases:
     calls:
       - operation: compose.project
         args: {"directory": "/srv/app", "files": ["deploy@example.com:app.git"]}
+
+  - name: a removal refuses a profile that is no name
+    source: |
+      import "std/compose" as compose
+
+      compose.project "/srv/app" as kept:
+          state: "absent"
+          profiles: ["--web"]
+
+      output: kept.changed
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: compose.project
+        args: {"directory": "/srv/app", "state": "absent", "profiles": ["--web"]}
 
   - name: a project has a name that is not empty
     source: |

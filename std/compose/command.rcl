@@ -8,6 +8,9 @@ param profiles: list[string]
 param services: list[string]
 param context: string?
 
+## The services of every profile belong to the project.
+param everyProfile: bool = false
+
 fail "compose: the directory $(json(directory)) is not an absolute path":
     code: "RCL4005"
     when: not startsWith(directory, "/")
@@ -41,7 +44,7 @@ outputs:
         [] if context is null else ["--context", context],
         ["compose", "--ansi", "never", "--progress", "json", "--project-directory", directory],
         flatten([["--file", file] for file in files]),
-        flatten([["--profile", profile] for profile in profiles]),
+        flatten([["--profile", profile] for profile in (["*"] if everyProfile else profiles)]),
     )
     # With --project-name, down removes what has the label of the project and
     # does not read the files. The other variable moves the events of version
