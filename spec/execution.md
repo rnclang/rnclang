@@ -40,7 +40,7 @@ An operation or a module invocation without `each` is executed once. With `each`
 8. The steps of `always` run.
 9. The result is published under the name after `as`.
 
-Steps 2 to 4 are evaluated once. A retry uses the same title, policies and arguments.
+Steps 2 to 4 are evaluated once. A retry uses the same title, policies and arguments. For a module invocation, "the operation" in this list is the module.
 
 An execution can fail in three ways. They are treated differently.
 
@@ -79,10 +79,10 @@ A value outside its limits is the error `RCL4005`, at the value. A name that is 
 
 | Policy | Operation | Group, module invocation |
 |---|---|---|
-| `timeout`, `allowFail` | Yes | Yes |
-| `attempts`, `delay`, `changedWhen`, `failedWhen` | Yes | No: `RCL2105`, at the name of the policy |
+| `timeout`, `allowFail`, `attempts`, `delay` | Yes | Yes |
+| `changedWhen`, `failedWhen` | Yes | No: `RCL2105`, at the name of the policy |
 
-A group and a module are never tried again by the engine, and nothing judges their result from outside (language.md, section 13.12).
+Nothing judges the result of a group or of a module from outside (language.md, section 13.12).
 
 With `each`, a policy holds for each iteration on its own: every iteration has its own deadline, its own tries and its own tolerance.
 
@@ -90,12 +90,14 @@ An operation that does not give a policy can take it from `defaults` (language.m
 
 ## 3.2. Tries
 
-`attempts` is the largest number of tries. After a try that failed, the operation is tried again if all of this holds:
+`attempts` is the largest number of tries. After a try that failed, the operation, the group or the module is tried again if all of this holds:
 
 - Fewer than `attempts` tries were made.
 - The failure is a failure of the operation, and not one of the failures below that are never tried again.
 - The outcome of the try is `notStarted` or `completed`; or it is `unknown`, and the operation is safe to repeat.
 - The deadline has not passed, and the run is not canceled.
+
+For a try that runs several steps, the second and the third point cover all of them. See "A try of a sequence" below.
 
 An operation is safe to repeat if one of these holds:
 
@@ -126,9 +128,40 @@ These failures are never tried again:
 - They do not count toward `attempts` of the policy. `attempts` of the result counts them.
 - A check of `creates` or `removes` that the loss ended is made again by the same rule. It is no try ([operations.md](operations.md), section 3.6).
 - A process that its machine kept ([sessions.md](sessions.md), section 5.4) gets such a try only if it did not start. After every other loss it can still run, so a second one beside it would be wrong, also with `creates` or `removes`. The wait for its machine counts as an opening.
-- The loss of the session of a stream that the operation reads gives no such try ([network.md](network.md), section 10). Neither does an operation that is a module get one: the operations inside it do.
+- The loss of the session of a stream that the operation reads gives no such try ([network.md](network.md), section 10). Neither does a group, a module invocation or an operation that is a module get one: the operations inside it do.
+
+**A try of a sequence.** A group, a module invocation and an operation that is a module run a sequence of steps.
+
+- A try runs the sequence from its start. The values, the results and the names inside are new in each try, and a session that the sequence declares is opened again. A step cannot read a result of the try before: what a try has to know, it reads from the machine. The title, the policies and the arguments stay those of the first try, and so do the defaults of the parameters.
+- More than one step can fail in a try, for example steps that run at the same time. Every failure in the try that was not tolerated has to allow another try, also if the error of the try is another one. So a `fail` ends the tries wherever it stands in the text.
+- The outcome of the try counts as `unknown` if any operation in it ended with this outcome and is not safe to repeat, also if its failure was tolerated. Its process may still run, and the next try would start beside it. `outcome` of the result is not changed by this (language.md, section 13.14).
+- A `values` block of a group or a module is part of the try. If it cannot be evaluated, another try can follow, because it can read what the machine answered. An argument or a guard that cannot be evaluated ends the tries.
+- A step that changed something runs again in the next try. An operation that compares first finds its work done. An `exec` needs `creates`, `removes` or a guard for that.
+- The policies of the steps inside hold in each try. An operation with `attempts: 3` in a group with `attempts: 5` is tried at most 15 times, without the further tries after a lost connection.
+- A handler that a failed try notified is not lost (language.md, section 27.7).
+
+```rcl
+group "Create the bucket":
+    policy:
+        attempts: 5
+        delay: 30s
+
+    steps:
+        exec ["storage", "status"] as state:
+            readOnly: true
+            policy.allowFail: true
+
+        fail "The storage does not answer":
+            when: state.failed
+
+        exec ["storage", "create", "backups"]
+```
+
+The group is tried again if the creation fails, and it ends at once if the storage does not answer.
 
 Before the next try the engine waits for `delay`. The wait is the same before every try, and nothing is random.
+
+In a dry run, a group, a module invocation and an operation that is a module make one try.
 
 In the result, `attempts` is the number of tries that were made. `duration` covers all tries and the waits between them. `changed` is the aggregate of language.md, section 16.3, over the tries; a try with the outcome `unknown` counts as unknown, unless the operation certainly sent nothing that can change the machine: then it counts as `false`. A `file` whose connection is lost while it reads the target is such a try. The other fields are those of the last try.
 
@@ -233,7 +266,7 @@ A list is gone through in its order, a map in ascending order of its keys. Anoth
 
 The guard is evaluated for every element and can read the names of `each`. An element whose guard is false is skipped. The others are not affected.
 
-The collection and the limits belong to the step as a whole. If one of them cannot be evaluated, the step fails before its first iteration, with the outcome `notStarted`. `concurrency` and `maxFailures` are integers of at least 1 (`RCL4005`).
+The collection and the limits belong to the step as a whole. If one of them cannot be evaluated, the step fails before its first iteration, with the outcome `notStarted`. `allowFail` does not cover this failure, it is never tried again, and no hook runs, because there is no iteration. `concurrency` and `maxFailures` are integers of at least 1 (`RCL4005`).
 
 ## 5.2. Scheduling
 
@@ -291,10 +324,11 @@ With `each`, all of this happens for every element (section 5).
 | `outcome`, `changed`, `attempts`, `error` | As for a module invocation (language.md, section 13.14) |
 | `output` | The output of the group. The field exists only if the group declares one |
 
-A group can have the policies `timeout` and `allowFail` (section 3.1), with the meaning that they have for a module invocation.
+A group can have the policies `timeout`, `allowFail`, `attempts` and `delay` (section 3.1), with the meaning that they have for a module invocation.
 
 - With `allowFail: true`, a failure of the group is tolerated as a whole. The steps of the group end at the first failure, as in every sequence; the hooks of the group run; and the step after the group runs next (section 3.4).
-- With `timeout`, the group has a deadline for all its steps (section 3.5).
+- With `timeout`, the group has a deadline for all its steps (section 3.5), with all tries and the waits between them.
+- With `attempts`, points 2 and 3 of the list above are one try. After a try that failed, they start again, if section 3.2 allows it. The output is evaluated once, after the try that succeeded, and the hooks run after the last try. With `each`, every iteration has its own tries.
 
 A step inside the group can also allow its own failure; the group then goes on and can succeed.
 

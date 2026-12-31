@@ -169,7 +169,7 @@ cases:
       main.rcl: |
         import "./lib.rcl" as lib
 
-        lib, policy: {timeout: 5m, attempts: 3}
+        lib, policy: {timeout: 5m, changedWhen: false}
       lib.rcl: |
         message "lib"
     error: {code: RCL2105, at: "3:28"}

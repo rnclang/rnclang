@@ -1,6 +1,6 @@
 # Trying a sequence again
 
-This document answers [#634](https://github.com/rnclang/rnclang/issues/634): how a scenario can repeat a few steps together after a failure, and choose which failure is worth it. It is research with a recommendation. The owner decides, and nothing in `spec/` changes before that. The terms are those of [execution.md](../spec/execution.md), section 3.
+This document answers [#634](https://github.com/rnclang/rnclang/issues/634): how a scenario can repeat a few steps together after a failure, and choose which failure is worth it. The owner approved the recommendation on December 31, 2026, without `retryWhen`. The rules stand in [execution.md](../spec/execution.md), section 3.2, and in [language.md](../spec/language.md), section 27.7, and they win over this text. The terms are those of [execution.md](../spec/execution.md), section 3.
 
 ## 1. Result
 

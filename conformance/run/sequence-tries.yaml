@@ -1,0 +1,2041 @@
+# Tries of a group, a module invocation and an operation that is a module
+# (execution.md, section 3.2; language.md, section 27.7)
+cases:
+  - name: a group starts again after a failure
+    source: |
+      group "Create" as g:
+          policy: {attempts: 3, delay: 30s}
+
+          steps:
+              exec "prepare"
+              exec "create"
+
+      outputs:
+          attempts: g.attempts
+          changed: g.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["prepare"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["prepare"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: {attempts: 2, changed: null}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["prepare"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - wait: {$duration: "30s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["prepare"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  - name: a group that never succeeds
+    source: |
+      group "Create" as g:
+          policy: {attempts: 3, allowFail: true}
+
+          steps:
+              exec "create"
+
+      outputs:
+          attempts: g.attempts
+          failed: g.failed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: {attempts: 3, failed: true}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  - name: fail in a group ends the tries
+    source: |
+      group "Create":
+          policy.attempts: 3
+
+          steps:
+              exec "inspect" as state:
+                  policy.allowFail: true
+
+              fail "No answer":
+                  when: state.failed
+
+              exec "create"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["inspect"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5001, at: "8:9", message: "No answer"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["inspect"]}
+      - operation: fail
+        args: {text: "No answer"}
+  - name: a module starts again after a failure
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib as r:
+            name: "a"
+            policy: {attempts: 2, delay: 5s}
+
+        output: r.attempts
+      lib.rcl: |
+        param name: string
+
+        exec "create"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - module: lib.rcl
+        args: {name: "a"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        file: lib.rcl
+      - wait: {$duration: "5s"}
+      - module: lib.rcl
+        args: {name: "a"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        file: lib.rcl
+  - name: an operation of the file starts again after a failure
+    source: |
+      operation create:
+          exec "create"
+
+      create as r:
+          policy.attempts: 2
+
+      output: r.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - module: main.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - module: main.rcl
+        args: {}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  # The error of the try is that of the exec, which would allow another one.
+  - name: fail beside another failure ends the tries of a package
+    source: |
+      import "std/fixture"
+
+      fixture.create as r:
+          policy: {attempts: 3, allowFail: true}
+
+      output: r.attempts
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          create:
+            module: ./create.rcl
+      fixture/create.rcl: |
+        group "Both":
+            concurrency: 2
+            maxFailures: 2
+
+            steps:
+                exec "create"
+                fail "Never"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: 1
+    calls:
+      - operation: fixture.create
+        args: {}
+  - name: no try beside a process that may still run
+    source: |
+      group "Create" as g:
+          policy: {attempts: 3, allowFail: true}
+
+          steps:
+              exec "watch":
+                  policy.allowFail: true
+
+              exec "create"
+
+      outputs:
+          attempts: g.attempts
+          outcome: g.outcome
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+        failure: {code: RCL5304}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: {attempts: 1, outcome: "completed"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  - name: a read with an unknown end does not stop the tries
+    source: |
+      group "Create" as g:
+          policy.attempts: 2
+
+          steps:
+              exec "watch":
+                  readOnly: true
+                  policy.allowFail: true
+
+              exec "create"
+
+      output: g.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+        failure: {code: RCL5304}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  # 15s + 20s + 15s leaves 10s for the second wait.
+  - name: the deadline of a group covers its tries
+    source: |
+      group "Create" as g:
+          policy: {attempts: 5, delay: 20s, timeout: 1m, allowFail: true}
+
+          steps:
+              exec "create"
+
+      outputs:
+          attempts: g.attempts
+          code: g.error.code if g.failed else ""
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        duration: {$duration: "15s"}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        duration: {$duration: "15s"}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: {attempts: 2, code: "RCL5003"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - wait: {$duration: "20s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - wait: {$duration: "20s"}
+  - name: a cancellation ends the wait of a group
+    source: |
+      group "Create":
+          policy: {attempts: 5, delay: 20s}
+
+          steps:
+              exec "create"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: failed
+    error: {code: RCL5004, at: "1:1"}
+    cancelAt: {$duration: "10s"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - wait: {$duration: "20s"}
+  - name: tries inside and outside multiply
+    source: |
+      group "Create" as g:
+          policy.attempts: 2
+
+          steps:
+              exec "create" as r:
+                  policy.attempts: 2
+
+      output: g.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  - name: each iteration of a group has its own tries
+    source: |
+      group "Create" as g:
+          each: name in ["a", "b"]
+          policy.attempts: 2
+
+          steps:
+              exec ["create", name]
+
+      output: g.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "a"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 3
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "b"]}
+  - name: the hooks of a group run after its last try
+    source: |
+      group "Create":
+          policy: {attempts: 2, allowFail: true}
+
+          steps:
+              exec "create"
+
+          on failure:
+              exec ["rollback", "$(result.attempts)"]
+
+          always:
+              exec "clean"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rollback", "2"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["clean"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["rollback", "2"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["clean"]}
+  - name: the values of a group are new in each try
+    source: |
+      group "Create" as g:
+          policy.attempts: 2
+
+          steps:
+              exec "state" as state
+
+              values:
+                  name: "n-$(state.stdout)"
+
+              exec ["create", name]
+
+          output: name
+
+      output: g.output
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+        result: {exitCode: 0, stdout: "one", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "n-one"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+        result: {exitCode: 0, stdout: "two", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "n-two"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: "n-two"
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "n-one"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create", "n-two"]}
+  - name: a dry run makes one try
+    source: |
+      group "Create" as g:
+          policy: {attempts: 3, allowFail: true}
+
+          steps:
+              exec "read":
+                  readOnly: true
+
+      output: g.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["read"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: 1
+    dryRun: true
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["read"]}
+  - name: a handler of a failed try runs after the next one
+    source: |
+      group "Configure":
+          policy.attempts: 3
+
+          handler restart:
+              exec "restart"
+
+          steps:
+              exec "write" as w
+
+              exec "mark":
+                  notify: restart
+                  policy.changedWhen: w.stdout == "new"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: a handler of two tries runs once
+    source: |
+      group "Configure":
+          policy.attempts: 3
+
+          handler restart:
+              exec "restart"
+
+          steps:
+              exec "write" as w
+
+              exec "mark":
+                  notify: restart
+                  policy.changedWhen: w.stdout == "new"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: a handler is pending once if no try succeeds
+    source: |
+      group "Configure":
+          policy: {attempts: 2, allowFail: true}
+
+          handler restart:
+              exec "restart"
+
+          steps:
+              exec "write" as w
+
+              exec "mark":
+                  notify: restart
+                  policy.changedWhen: w.stdout == "new"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+    events:
+      - {event: handler, name: restart, state: pending, machine: local}
+  - name: a handler that failed runs again in the next try
+    source: |
+      group "Configure":
+          policy.attempts: 3
+
+          handler restart:
+              exec "restart"
+
+          steps:
+              exec "write" as w
+
+              exec "mark":
+                  notify: restart
+                  policy.changedWhen: w.stdout == "new"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: a handler of a package survives a failed try
+    source: |
+      import "std/fixture"
+
+      fixture.create as r:
+          policy.attempts: 3
+
+      output: r.attempts
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          create:
+            module: ./create.rcl
+      fixture/create.rcl: |
+        handler restart:
+            exec "restart"
+
+        exec "write" as w
+
+        exec "mark":
+            notify: restart
+            policy.changedWhen: w.stdout == "new"
+
+        exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: 2
+    calls:
+      - operation: fixture.create
+        args: {}
+      - operation: fixture.create
+        args: {}
+  - name: a handler of an inner scope that ran is not repeated
+    source: |
+      group "All" as g:
+          policy.attempts: 2
+
+          steps:
+              group "Inner":
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "write" as w
+
+                      exec "mark":
+                          notify: restart
+                          policy.changedWhen: w.stdout == "new"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+  - name: a handler of an inner scope that failed is notified there
+    source: |
+      group "All" as g:
+          policy.attempts: 2
+
+          steps:
+              group "Inner":
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "write" as w
+
+                      exec "mark":
+                          notify: restart
+                          policy.changedWhen: w.stdout == "new"
+
+                      exec "inner"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["inner"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["inner"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["inner"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["inner"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+  - name: a handler that a scope gives away survives a failed try
+    source: |
+      group "All" as g:
+          policy.attempts: 2
+
+          steps:
+              group "Inner":
+                  deferHandlers: true
+
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "write" as w
+
+                      exec "mark":
+                          notify: restart
+                          policy.changedWhen: w.stdout == "new"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: a handler of an iteration waits for the same iteration
+    source: |
+      group "All":
+          policy.attempts: 2
+
+          steps:
+              group "Site":
+                  each: name in ["a", "b"]
+
+                  handler restart:
+                      exec ["restart", name]
+
+                  steps:
+                      exec ["write", name] as w
+
+                      exec ["mark", name]:
+                          notify: restart
+                          policy.changedWhen: w.stdout == "new"
+
+                      exec ["check", name]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart", "b"]}
+  - name: a handler whose scope does not start again is pending
+    source: |
+      group "All":
+          policy.attempts: 2
+
+          steps:
+              exec "state" as state
+
+              group "Inner":
+                  when: state.stdout == "new"
+
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "write":
+                          notify: restart
+                          policy.changedWhen: true
+
+                      exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["state"]}
+    events:
+      - {event: handler, name: restart, state: pending, machine: local}
+  - name: a handler around the step runs once at its own end
+    source: |
+      handler restart:
+          exec "restart"
+
+      group "Write":
+          policy.attempts: 2
+
+          steps:
+              exec "write":
+                  notify: restart
+                  policy.changedWhen: true
+
+              exec "check"
+
+      exec "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["after"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["after"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: the events of a second try
+    source: |
+      group "Create":
+          policy: {attempts: 2, delay: 5s}
+
+          steps:
+              exec "create"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+      - wait: {$duration: "5s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+    events:
+      - {event: started, at: "main.rcl:1:1", attempt: 1}
+      - {event: started, at: "main.rcl:5:9", path: [{at: "main.rcl:1:1"}], attempt: 1}
+      - {event: waiting, at: "main.rcl:1:1", attempt: 1, wait: "5s"}
+      - {event: started, at: "main.rcl:1:1", attempt: 2}
+      - {event: started, at: "main.rcl:5:9", path: [{at: "main.rcl:1:1", attempt: 2}], attempt: 1}
+  - name: a process in a case of a match can still run
+    source: |
+      param mode: string = "a"
+
+      group "Create" as g:
+          policy: {attempts: 3, allowFail: true}
+
+          steps:
+              match mode:
+                  "a":
+                      exec "watch":
+                          policy.allowFail: true
+
+                  else:
+                      message "other"
+
+              exec "create"
+
+      output: g.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+        failure: {code: RCL5304}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: 1
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  - name: a handler that a scope gives away is pending once if no try succeeds
+    source: |
+      group "All" as g:
+          policy: {attempts: 2, allowFail: true}
+
+          steps:
+              group "Inner":
+                  deferHandlers: true
+
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "write" as w
+
+                      exec "mark":
+                          notify: restart
+                          policy.changedWhen: w.stdout == "new"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+    events:
+      - {event: handler, name: restart, state: pending, machine: local}
+  - name: two operations of a package in a group keep their handlers apart
+    source: |
+      import "std/fixture"
+
+      group "All":
+          policy.attempts: 2
+
+          steps:
+              fixture.write name: "a"
+              fixture.write name: "b"
+    std:
+      fixture/package.yaml: |
+        package: std/fixture
+        language: 1
+        operations:
+          write:
+            module: ./write.rcl
+      fixture/write.rcl: |
+        param name: string
+
+        handler restart:
+            exec ["restart", name]
+
+        exec ["write", name] as w
+
+        exec ["mark", name]:
+            notify: restart
+            policy.changedWhen: w.stdout == "new"
+
+        exec ["check", name]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "a"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write", "b"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - operation: fixture.write
+        args: {name: "a"}
+      - operation: fixture.write
+        args: {name: "b"}
+      - operation: fixture.write
+        args: {name: "a"}
+      - operation: fixture.write
+        args: {name: "b"}
+  - name: a group inside a group keeps what its last try left
+    source: |
+      group "Outer":
+          policy.attempts: 2
+
+          steps:
+              group "Inner":
+                  policy.attempts: 2
+
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "write" as w
+
+                      exec "mark":
+                          notify: restart
+                          policy.changedWhen: w.stdout == "new"
+
+                      exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+        result: {exitCode: 0, stdout: "same", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["write"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: the hooks of a group keep its target if the wait ends its tries
+    source: |
+      group "As app":
+          policy: {attempts: 2, delay: 50s, timeout: 10s, allowFail: true}
+          on: app
+
+          sessions:
+              app: sudo user: "app"
+
+          steps:
+              exec "x"
+
+          on failure:
+              exec "cleanup"
+
+      exec "after"
+    status: success
+    machines:
+      local-app: {type: sudo, via: local, settings: {user: "app"}}
+    world:
+      - {machine: local-app, operation: exec, args: {cmd: ["x"]}, result: {exitCode: 1, stdout: "", stderr: ""}}
+      - {machine: local-app, operation: exec, args: {cmd: ["cleanup"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+      - {machine: local, operation: exec, args: {cmd: ["after"]}, result: {exitCode: 0, stdout: "", stderr: ""}}
+    calls:
+      - open: local-app
+      - {machine: local-app, operation: exec, args: {cmd: ["x"]}}
+      - wait: {$duration: "50s"}
+      - {machine: local-app, operation: exec, args: {cmd: ["cleanup"]}}
+      - close: local-app
+      - {machine: local, operation: exec, args: {cmd: ["after"]}}
+  - name: a process in a group whose time is over can still run
+    source: |
+      group "Outer" as g:
+          policy: {attempts: 2, allowFail: true}
+
+          steps:
+              group "Inner":
+                  policy: {timeout: 10s, allowFail: true}
+
+                  steps:
+                      exec "watch":
+                          policy.allowFail: true
+
+                      exec "slow"
+
+              exec "create"
+
+      output: g.attempts
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+        failure: {code: RCL5304}
+      - machine: local
+        operation: exec
+        args: {cmd: ["slow"]}
+        duration: {$duration: "10s"}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+    status: success
+    output: 1
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["watch"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["slow"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["create"]}
+  - name: a handler of an iteration over a map waits for its key
+    source: |
+      group "All":
+          policy: {attempts: 2, allowFail: true}
+
+          steps:
+              exec "list" as l
+
+              group "Site $(name)":
+                  each: name, v in json.decode[map[string]](l.stdout)
+
+                  handler restart:
+                      exec ["restart", name]
+
+                  steps:
+                      exec ["mark", name]:
+                          notify: restart
+                          policy.changedWhen: name == "b"
+
+                      exec ["check", name]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["list"]}
+        result: {exitCode: 0, stdout: "{\"a\":\"1\",\"b\":\"2\"}", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["list"]}
+        result: {exitCode: 0, stdout: "{\"a\":\"1\",\"c\":\"3\"}", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "c"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "c"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["list"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "b"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["list"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "a"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark", "c"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check", "c"]}
+    events:
+      - {event: handler, name: restart, state: pending, machine: local}
+  - name: a limit that cannot be evaluated ends the tries
+    source: |
+      param text: string = "x"
+
+      group "Outer" as g:
+          policy: {attempts: 2, allowFail: true}
+
+          steps:
+              group "Inner":
+                  each: y in ["1", "2"]
+                  concurrency: parse[int](text)
+
+                  steps:
+                      exec ["x", y]
+
+      output: g.attempts
+    status: success
+    output: 1
+    calls: []
+  - name: a handler that the caller runs is not lost if the wait ends the tries
+    source: |
+      group "Outer":
+          deferHandlers: true
+          policy: {attempts: 2, delay: 50s, timeout: 10s, allowFail: true}
+
+          steps:
+              group "Inner":
+                  deferHandlers: true
+
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "mark":
+                          notify: restart
+                          policy.changedWhen: true
+
+              exec "check"
+
+      exec "after"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["after"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - wait: {$duration: "50s"}
+      - machine: local
+        operation: exec
+        args: {cmd: ["after"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+  - name: --run-handlers counts once for all tries
+    source: |
+      group "All":
+          policy.attempts: 2
+
+          steps:
+              group "Inner":
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "mark"
+
+              exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    options: ["--run-handlers=all"]
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+  - name: a handler of an iteration with a secret key waits for its key
+    source: |
+      secret second: string
+
+      group "All":
+          policy: {attempts: 2, allowFail: true}
+
+          steps:
+              exec "count" as c
+
+              group "Site":
+                  each: name, v in map[string] {"a": "1", "b": second} if c.stdout == "old" else map[string] {"a": "1", "c": second}
+
+                  handler restart:
+                      exec "restart"
+
+                  steps:
+                      exec "mark":
+                          notify: restart
+                          policy.changedWhen: c.stdout == "old"
+
+                      exec "check"
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["count"]}
+        result: {exitCode: 0, stdout: "old", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 1, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["count"]}
+        result: {exitCode: 0, stdout: "new", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    secrets: {second: "2"}
+    calls:
+      - machine: local
+        operation: exec
+        args: {cmd: ["count"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["restart"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["count"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["mark"]}
+      - machine: local
+        operation: exec
+        args: {cmd: ["check"]}
+    events:
+      - {event: handler, name: restart, state: pending, machine: local}

@@ -95,7 +95,17 @@ cases:
 
         lib:
             policy:
-                attempts: 3
+                failedWhen: false
       lib.rcl: |
         message "lib"
     error: {code: RCL2105, at: "5:9"}
+  - name: tries of a module invocation
+    files:
+      main.rcl: |
+        import "./lib.rcl" as lib
+
+        lib:
+            policy: {attempts: 3, delay: 5s}
+      lib.rcl: |
+        message "lib"
+    ok: true

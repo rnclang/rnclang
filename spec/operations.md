@@ -1019,7 +1019,7 @@ Performed again on a machine that nothing else has changed, a state operation th
 
 **Arguments.** The checker binds the arguments by the types of the parameters of the module (language.md, section 13.16). The operation tests their values when it runs, before its first call of `host`, and fails with `RCL4005` where its section says so. A name of a package, a service, a user or a group is not empty and does not start with `-`: a tool would read such a name as an option.
 
-**Policies.** The policies hold for the operation as a whole, and a new try starts with the first call. A deadline or a cancellation ends the call that is running (section 3.5). An operation that is a module has no contract and so no capability `reconciliation`: a try with the outcome `unknown` is not made again ([execution.md](execution.md), section 3.2).
+**Policies.** The policies hold for the operation as a whole, and a new try starts with the first call. A deadline or a cancellation ends the call that is running (section 3.5). An operation that is a module is not tried again if an operation inside it ended with the outcome `unknown` and is not safe to repeat ([execution.md](execution.md), section 3.2, "A try of a sequence").
 
 **Privileges.** The calls run as the user of the session. An operation that changes the system needs a session with the rights for that, for example a `sudo` session.
 

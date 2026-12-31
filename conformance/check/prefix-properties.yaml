@@ -114,7 +114,7 @@ cases:
     error: {code: RCL2204, at: "3:9"}
   - name: a policy that a group cannot have
     source: |
-      @[policy.attempts]: 3
+      @[policy.failedWhen]: false
       group "Build":
           steps:
               exec "make"

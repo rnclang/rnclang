@@ -23,7 +23,7 @@ cases:
     source: |
       group "g":
           policy:
-              attempts: 3
+              failedWhen: false
 
           steps:
               message "a"
@@ -31,11 +31,34 @@ cases:
   - name: dotted policy that a group cannot have
     source: |
       group "g":
-          policy.delay: 5s
+          policy.changedWhen: true
 
           steps:
               message "a"
     error: {code: RCL2105, at: "2:12"}
+  - name: tries of a group and of an iteration
+    source: |
+      group "g":
+          policy: {attempts: 3, delay: 5s}
+
+          steps:
+              message "a"
+
+      group "h":
+          each: name in ["a", "b"]
+          policy.attempts: len(name) + 1
+
+          steps:
+              message name
+    ok: true
+  - name: no tries for a group
+    source: |
+      group "g":
+          policy.attempts: 0
+
+          steps:
+              message "a"
+    error: {code: RCL4005, at: "2:22"}
   - name: backoff is no policy
     source: |
       exec "a":

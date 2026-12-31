@@ -900,7 +900,7 @@ RCL7010:
 
 RCL7011:
   name: TriesWithoutDelay
-  title: attempts is above 1, and the operation has no delay
+  title: attempts is above 1, and the step has no delay
   at: the value of attempts
   rule: attempts-without-delay
 

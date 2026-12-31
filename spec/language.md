@@ -2938,9 +2938,9 @@ retention releases:
         allowFail: true
 ```
 
-A module invocation can have the policies `timeout` and `allowFail` ([execution.md](execution.md), section 3.1). They hold for the invocation as a whole: `timeout` gives all steps of the module one deadline, and `allowFail` lets the caller go on after a failure inside the module. They do not change the policies of the steps inside. Another policy is the error `RCL2105`, at the name of the policy.
+A module invocation can have the policies `timeout`, `allowFail`, `attempts` and `delay` ([execution.md](execution.md), section 3.1). They hold for the invocation as a whole: `timeout` gives all steps of the module one deadline, `allowFail` lets the caller go on after a failure inside the module, and `attempts` runs the module again from its start after a failure. They do not change the policies of the steps inside. Another policy is the error `RCL2105`, at the name of the policy.
 
-The engine never runs a module again. Only the operations inside it have tries.
+[execution.md](execution.md), section 3.2, says after which failures the module runs again, and what is new in each try.
 
 ## 13.13. What a module exports
 
@@ -2978,8 +2978,8 @@ The result of a module invocation is a record with the common fields of [operati
 |---|---|
 | `status` | `"success"` if every step of the module succeeded or was skipped, and its output could be evaluated. `"skipped"` if the guard of the invocation was false. `"failed"` otherwise |
 | `outcome` | `"completed"` after a success. After a failure: `"notStarted"` if no operation in the module has another outcome than `"notStarted"`, `"unknown"` if an operation that failed, and whose failure was not tolerated, has this outcome, `"completed"` otherwise |
-| `changed` | The aggregate of section 16.3 over all operations that ran in the module, also in the modules that it invokes |
-| `attempts` | 1 if the module was entered, 0 otherwise |
+| `changed` | The aggregate of section 16.3 over all operations that ran in the module, also in the modules that it invokes, and over all tries |
+| `attempts` | The number of tries, 0 if the module was not entered |
 | `error` | The error of the step that failed, unchanged; null otherwise |
 | `output` | The output of the module. The field exists only if the module declares an output, or the invocation does |
 
@@ -2992,7 +2992,7 @@ A module is entered when the guard of the invocation is true and its arguments a
 1. The guard, the title and the policies are evaluated, in the scope of the caller.
 2. The arguments are evaluated in the order of the source, then the source of `forward`, in the scope of the caller.
 3. The defaults of the parameters that are not bound are evaluated in the scope of the module: in the order of their declaration, each after the parameters that it reads.
-4. The steps of the module run. The first failure ends the module.
+4. The steps of the module run. The first failure ends the module, or this try of it if the invocation has `attempts`.
 5. The output of the module is evaluated, in the scope of the module.
 6. `output` or `outputs` of the invocation is evaluated, in the scope of the caller.
 
@@ -3015,7 +3015,7 @@ The error of a run names the file and the position where the failure happened. I
 | `title` | Says what the invocation does as a whole (section 12.8). The steps inside the module have their own titles |
 | `as` | Binds the result of section 13.14 in the scope of the caller |
 | `each`, `concurrency`, `maxFailures` | Invoke the module once for every element (chapter 14) |
-| `policy` | `timeout` and `allowFail` (section 13.12) |
+| `policy` | `timeout`, `allowFail`, `attempts` and `delay` (section 13.12) |
 | `notify` | Notifies handlers of the caller (section 27.1) |
 | `deferHandlers` | With `true`, the scope of the caller runs the handlers of the module (section 27.8) |
 | `on failure`, `always` | The hooks of the invocation (chapter 27) |
@@ -3536,7 +3536,7 @@ The outer group has the concurrency 1, so the batches run one after the other. A
 
 ## 15.9. Policies of a group
 
-A group can have the policies `timeout` and `allowFail`. They mean what they mean for a module invocation ([execution.md](execution.md), section 6).
+A group can have the policies `timeout`, `allowFail`, `attempts` and `delay`. They mean what they mean for a module invocation ([execution.md](execution.md), section 6).
 
 ```rcl
 param previous: string
@@ -3559,6 +3559,7 @@ message "The run goes on"
 
 - With `allowFail: true`, a failure inside the group ends the group, its hooks run, and the run goes on with the next step. This is how several steps are rescued together.
 - With `timeout`, all steps of the group share one deadline. When it passes, the step that runs is ended, and the group fails with `RCL5003`.
+- With `attempts`, the group starts again after a failure, after a wait of `delay`. A `fail` in it ends the tries at once ([execution.md](execution.md), section 3.2).
 - Another policy on a group is the error `RCL2105`, at the name of the policy.
 
 ---
@@ -4148,7 +4149,7 @@ exec "make test" as tests:
 
 ## 21.1. The policies
 
-There are six policies: `timeout`, `attempts`, `delay`, `allowFail`, `changedWhen` and `failedWhen`. [execution.md](execution.md), section 3.1, defines them in one table: their types, their values without the policy, their limits, and which steps can have them. An operation can have all six. A group and a module invocation can have `timeout` and `allowFail`.
+There are six policies: `timeout`, `attempts`, `delay`, `allowFail`, `changedWhen` and `failedWhen`. [execution.md](execution.md), section 3.1, defines them in one table: their types, their values without the policy, their limits, and which steps can have them. An operation can have all six. A group and a module invocation can have all but `changedWhen` and `failedWhen`.
 
 `attempts` counts the first try. The title of an operation is not a policy. It is a property of the operation (section 12.8).
 
@@ -5150,7 +5151,16 @@ The first step that fails ends the run, unless `allowFail` tolerates its failure
 
 ## 27.7. Handlers that did not run
 
-A handler that was notified and did not run, because a step of its scope failed or the run was canceled, is pending. When its scope ends, the run reports it in an event `handler` with these fields ([events.md](events.md), section 5):
+A step with the policy `attempts` can hold the scope of a handler: a group, a module invocation, or an operation that is a module. If a try of the step fails and another one follows, a handler inside is not lost:
+
+- A handler that was notified in the failed try, and that did not run or failed, counts as notified in the next one when its scope starts. The steps find their work done there and notify nothing, and the service still needs its restart.
+- It is the same scope if it stands at the same place in the text, in the same invocations and in the same iterations: the frames are equal without `attempt` ([events.md](events.md), section 2). The keys of a map are compared as they are, also where the events do not show them. It runs the handler where a notified handler of that scope runs, once, with the names and the values of the new try.
+- A handler whose scope does not start in the next try waits for the try after it.
+- A handler that ran and succeeded is not notified again by this rule, and neither by the option `--run-handlers`: the option counts once for all tries.
+
+A handler of a scope around the step is notified as always. The tries inside do not change that.
+
+A handler that was notified and did not run, because a step of its scope failed or the run was canceled, is pending. So is one that still waits for its scope after the last try, also if this try succeeded. The run reports a pending handler when its scope ends, and inside a step with several tries after the last one, each handler once. The event `handler` has these fields ([events.md](events.md), section 5):
 
 | Field | Value |
 |---|---|
@@ -5161,7 +5171,7 @@ A handler that was notified and did not run, because a step of its scope failed 
 
 A tool also lists the pending handlers, each with its machine, at the end of the run ([tool.md](tool.md)).
 
-A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). It names handlers by their names or positions, or takes all of them. Each of these handlers counts as notified when its scope starts. It then runs at the end of each execution of its scope by the rules of section 27.2, whether a step changed something or not.
+A pending handler is not lost when the run is repeated, but it is not notified again either: the step that changed something finds nothing to change in the next run. The option `--run-handlers` of a program performs it ([tool.md](tool.md)). It names handlers by their names or positions, or takes all of them. Each of these handlers counts as notified when its scope starts. It then runs at the end of each execution of its scope by the rules of section 27.2, and once over the tries of a step, whether a step changed something or not.
 
 Handlers do not run after a failure, also not with the option: a restart in the middle of a change that failed can stop a service that ran.
 
@@ -5990,7 +6000,7 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7008` | `untrimmed-stdout` | Check | An operand of `==` or `!=` reads the field `stdout` of the result of a process. The field `text` is `stdout` without white space at its end | The property whose value holds the comparison, or the owner |
 | `RCL7009` | `short-form` | Check | A short form fits that the formatter cannot choose (sections 39.5, 39.6 and 39.8). S6: three or more steps in a row of one block invoke the same operation and give one argument equal constant values, which `defaults` can give. S7: the value of an argument with `single: true`, or of a parameter with the marker `single`, is a list literal with one element, unless that element alone would be taken as the list (section 39.6). S9: `x.output.name` reads a field `name` that is not a field of the result `x` | S6: the argument of the first of the steps. S7: the argument. S9: the property whose value holds the read, or the owner |
 | `RCL7010` | `constant-guard` | Check | The guard of a step is a constant expression (section 8.10) | `when` |
-| `RCL7011` | `attempts-without-delay` | Syntax | The policy `attempts` of an operation is an integer literal above 1, and the operation has no `delay`: it gives none, and no `defaults` of its scope gives one | `policy.attempts` |
+| `RCL7011` | `attempts-without-delay` | Syntax | The policy `attempts` of an operation, a group or a module invocation is an integer literal above 1, and the step has no `delay`: it gives none, and no `defaults` of its scope gives one | `policy.attempts` |
 | `RCL7012` | `local-in-group` | Check | The head of an invocation starts with `local`, the machine of the program, and the invocation is a step of a group that has `on` (chapter 25), at any depth | The invocation |
 | `RCL7013` | `camel-case` | Syntax | The name of a parameter, a value, a result, an import, a variable of `each`, a template, a handler or a declared operation has a `_` or starts with an uppercase letter, or the name of a type has a `_` or starts with a lowercase letter. The fields of a record type are left out, because they often follow the keys of a document | The declaration, or the step whose `as` or `each` gives the name |
 | `RCL7014` | `deprecated` | Check | An invocation names an operation, or binds an argument, that its contract marks with `deprecated: true` ([contracts/README.md](contracts/README.md)) | The invocation, or the argument |

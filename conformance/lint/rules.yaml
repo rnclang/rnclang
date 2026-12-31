@@ -366,6 +366,23 @@ cases:
       attempts-without-delay: {}
     advice:
       - {rule: attempts-without-delay, at: "2:22"}
+  - name: tries of a group without a delay
+    source: |
+      group "Create":
+          policy.attempts: 3
+
+          steps:
+              exec ["make", "create"]
+
+      group "Check":
+          policy: {attempts: 3, delay: 1s}
+
+          steps:
+              exec ["make", "check"]
+    rules:
+      attempts-without-delay: {}
+    advice:
+      - {rule: attempts-without-delay, at: "2:22"}
   - name: tries with a delay of the step and of defaults
     source: |
       defaults: policy.delay: 2s
