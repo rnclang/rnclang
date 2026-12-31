@@ -154,3 +154,89 @@ cases:
     collections: [own]
     check: site.yml
     status: 2
+
+  - name: a playbook in a collection finds its roles before those beside it
+    files:
+      galaxy.yml: "{namespace: fresh, name: site}"
+      playbooks/site.yml: |
+        - hosts: all
+          roles: [paint]
+      playbooks/roles/paint/tasks/main.yml: "["
+      roles/paint/tasks/main.yml: "[]"
+    collections: [.]
+    paths: [playbooks/site.yml]
+    status: 0
+    reported: []
+
+  - name: a role beside the playbook uses the collection of the playbook
+    files:
+      galaxy.yml: "{namespace: fresh, name: site}"
+      playbooks/site.yml: |
+        - hosts: all
+          roles: [local]
+      playbooks/roles/local/tasks/main.yml: |
+        - include_role: {name: paint}
+      playbooks/roles/paint/tasks/main.yml: "["
+      roles/paint/tasks/main.yml: "[]"
+    collections: [.]
+    check: playbooks/site.yml
+    status: 0
+
+  - name: the inner one of two collections counts
+    files:
+      galaxy.yml: "{namespace: fresh, name: outer}"
+      vendor/base/galaxy.yml: "{namespace: fresh, name: inner}"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.inner.paint]
+      vendor/base/roles/paint/tasks/main.yml: |
+        - include_role: {name: helper}
+      vendor/base/roles/helper/tasks/main.yml: "[]"
+      roles/helper/tasks/main.yml: "["
+    collections: [., vendor/base]
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a dot in a short name separates directories in the collection
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/paint/tasks/main.yml: |
+        - include_role: {name: web.brush}
+      own/roles/web/brush/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+    collections: [own]
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a name with a hyphen is no full name
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/roles/my-role/tasks/main.yml: "[]"
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.my-role]
+    collections: [own]
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]
+
+  - name: a module of the collection hides the one with the same short name
+    files:
+      own/galaxy.yml: "{namespace: fresh, name: site}"
+      own/plugins/modules/stat.py: ""
+      own/roles/paint/tasks/main.yml: |
+        - stat: {path: /srv}
+        - ansible.builtin.stat: {path: /srv}
+      site.yml: |
+        - hosts: all
+          roles: [fresh.site.paint]
+          tasks:
+            - stat: {path: /srv}
+    collections: [own]
+    paths: [site.yml]
+    status: 1
+    reported: ["own/roles/paint/tasks/main.yml:1"]
