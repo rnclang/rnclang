@@ -162,3 +162,81 @@ cases:
     paths: [site.yml]
     status: 1
     reported: ["site.yml:2"]
+
+  - name: a project file adds no search path to a nested playbook
+    files:
+      runcil.yaml: "language: 1"
+      plays/site.yml: |
+        - hosts: all
+          roles: [setup]
+      roles/setup/tasks/main.yml: "[]"
+      setup/tasks/main.yml: "[]"
+    check: plays/site.yml
+    status: 3
+    errors: ["RCL2110 plays/site.yml:2:1"]
+
+  - name: an unrelated collection adds no top-level roles to a nested playbook
+    files:
+      vendor/galaxy.yml: |
+        namespace: fresh
+        name: site
+        version: 1.0.0
+      plays/site.yml: |
+        - hosts: all
+          tasks:
+            - include_role: {name: setup}
+      roles/setup/tasks/main.yml: "[]"
+      setup/tasks/main.yml: "[]"
+    collections: [vendor]
+    paths: [plays/site.yml]
+    status: 1
+    reported: ["plays/site.yml:3"]
+
+  - name: a nested playbook can request the top-level roles explicitly
+    files:
+      plays/site.yml: |
+        - hosts: all
+          tasks:
+            - import_role: {name: setup}
+      roles/setup/tasks/main.yml: "[]"
+      setup/tasks/main.yml: "["
+    roleDirs: [roles]
+    paths: [plays/site.yml]
+    status: 0
+    reported: []
+
+  - name: the working directory is no extra place for a role
+    files:
+      runcil.yaml: "language: 1"
+      plays/site.yml: |
+        - hosts: all
+          roles: [setup]
+      setup/tasks/main.yml: "[]"
+    check: plays/site.yml
+    status: 3
+    errors: ["RCL2110 plays/site.yml:2:1"]
+
+  - name: the local roles of a playbook at the root remain available
+    files:
+      runcil.yaml: "language: 1"
+      site.yml: |
+        - hosts: all
+          roles: [setup]
+      roles/setup/tasks/main.yml: "[]"
+      setup/tasks/main.yml: "["
+    check: site.yml
+    status: 0
+
+  - name: a nested role keeps the extra location for metadata dependencies
+    files:
+      runcil.yaml: "language: 1"
+      plays/site.yml: |
+        - hosts: all
+          roles: [more/wrapper]
+      plays/more/wrapper/meta/main.yml: |
+        dependencies: [setup]
+      plays/more/wrapper/tasks/main.yml: "[]"
+      plays/more/setup/tasks/main.yml: "[]"
+      roles/setup/tasks/main.yml: "["
+    check: plays/site.yml
+    status: 0
