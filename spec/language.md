@@ -6062,6 +6062,7 @@ Each rule of this part gives the advice of one code of [diagnostics.yaml](diagno
 | `RCL7021` | `prompt-without-default` | Check | An invocation of `prompt` or `prompt.secret` gives no `default`, also not from `defaults`. Without a terminal it fails with `RCL5009`. An invocation with `forward` gets no advice, because its source can have the field. The level of the rule is `off` by default | The invocation |
 | `RCL7022` | `unguarded-reboot` | Check | An invocation of `reboot` has no guard, and nothing around it in the file can leave it out: no step or group with a guard, no case of a `match`, no handler and no `on failure` | The invocation |
 | `RCL7023` | `notify-order` | Check | A list after `notify` names two handlers in another order than the one in which they run (section 27.2). Handlers of an inner scope run before those of the scopes around it, and in one scope the order of the declarations decides. The advice stands at the first name that runs before one in front of it | `notify` |
+| `RCL7024` | `octal-file-mode` | Check | A decimal integer literal gives the permission bits of a file or directory | The argument, at the literal |
 
 A rule about an operation of the prelude, such as `exec`, `sh` and `probe`, means that operation: under its plain name in a file that does not hide it, and after the alias of an import of `std/prelude`. An invocation of a module or through a session that hides the name is no invocation of the operation. A rule that needs the syntax finds this in the tree, which has the imports and the sessions of the file.
 
@@ -6103,6 +6104,21 @@ lint:
 
 - The rules read one file at a time. A guard at the invocation of a module does not count for a `reboot` in the module, and the author can say so with `@nolint`. The files of a package are the matter of its author.
 - No rule is about the secrets of a scenario. Their sources belong to a run and not to the source, and a run without one of them ends before its first step ([secrets.md](secrets.md), section 8).
+
+`RCL7024` helps a reader see which permissions a number gives to the owner, group and others. It applies to these arguments after the check resolves the operation, including an alias or a session before the operation.
+
+| Operation | Arguments |
+|---|---|
+| `file`, `file.line`, `file.block`, `random.string`, `net.download` | `mode` |
+| `directory` | `mode` and `fullMode` |
+| `option` and `section` of `std/ini` | `mode` |
+| `privateKey`, `request` and `selfSigned` of `std/tls` | `mode` |
+
+The rule reads an argument written directly, through `args` or as a prefix property. It also reads an entry of `defaults for` once, where written, if the argument gives permissions for every operation named there. It follows the written path for a selector of `@nolint`, such as `[args.mode]` on an invocation. A default is separate from the invocations that use it.
+
+The value itself must be a decimal integer literal. The rule skips an octal literal, a variable, a calculation and an argument of a local operation or module that happens to have the same name. The rule has the usual level `advice`.
+
+An automatic fix preserves the value and writes `0o` and three octal digits. For example, `mode: 493` becomes `mode: 0o755` and `mode: 0` becomes `mode: 0o000`. A value above `0o777` needs a decision. Decimal `755` means `0o1363`, including the sticky bit. The rule reports it without a fix. It never interprets the decimal digits as octal or chooses other permission bits.
 
 ## 40.8. Tags
 
