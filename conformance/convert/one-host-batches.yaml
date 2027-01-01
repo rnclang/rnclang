@@ -1,0 +1,77 @@
+# Static order belongs to the source group. An inventory alone cannot
+# carry the order through the ordinary sorted list of hosts.
+cases:
+  - name: a one-host batch can run an operation once per host
+    files:
+      roll.yml: |
+        - hosts: web
+          serial: 1
+          gather_facts: false
+          tasks:
+            - debug: {msg: "{{ inventory_hostname }}"}
+              run_once: true
+      hosts.ini: |
+        [earlier]
+        alpha
+        zulu
+        [web]
+        zulu
+        alpha
+        beta
+        [web:vars]
+        ansible_user=deploy
+    paths: [roll.yml, hosts.ini]
+    status: 0
+    reported: []
+
+  - name: one flat inventory can order a rollout over all hosts
+    files:
+      roll.yml: |
+        - hosts: all
+          serial: "1"
+          gather_facts: false
+          tasks:
+            - debug: {msg: "{{ inventory_hostname }}"}
+      inventory.yml: |
+        all:
+          vars: {ansible_user: deploy}
+          hosts: {zulu: {}, alpha: {}, beta: {}}
+    paths: [inventory.yml, roll.yml]
+    status: 0
+    reported: []
+
+  - name: two hosts per batch do not have one host per result
+    files:
+      roll.yml: |
+        - hosts: web
+          serial: 2
+          tasks:
+            - debug: {msg: "{{ inventory_hostname }}"}
+              run_once: true
+      hosts.ini: |
+        [web]
+        zulu
+        alpha
+        beta
+        [web:vars]
+        ansible_user=deploy
+    paths: [roll.yml, hosts.ini]
+    status: 1
+    reported: ["roll.yml:2", "roll.yml:4"]
+
+  - name: a different order needs its own schedule
+    files:
+      roll.yml: |
+        - hosts: web
+          serial: 1
+          order: shuffle
+          tasks: []
+      hosts.ini: |
+        [web]
+        zulu
+        alpha
+        [web:vars]
+        ansible_user=deploy
+    paths: [roll.yml, hosts.ini]
+    status: 1
+    reported: ["roll.yml:2", "roll.yml:3"]

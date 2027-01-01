@@ -1,0 +1,88 @@
+# Runcil keeps the native inventory sorted. The caller supplies the order
+# of this deployment. A later host must not even have a session on failure.
+cases:
+  - name: the limit selects from a rollout without sorting it
+    source: |
+      param inventory: Inventory
+
+      values:
+          order: ["zulu", "alpha", "beta"]
+          selected: collect
+              each: h in inventory.hosts
+              when: "web" in h.groups
+              key: h.name
+              item: h
+          targets: flatten([values(pick(selected, [n])) for n in order])
+
+      group "Deploy":
+          each: node in targets
+          concurrency: 1
+          maxFailures: 1
+
+          steps:
+              message "Deploy $(node.name)"
+
+      output: [h.name for h in inventory.hosts]
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          zulu: {groups: [web]}
+          alpha: {groups: [web]}
+          beta: {groups: [web]}
+    options: ["--inventory=hosts.yaml", "--limit=beta,zulu"]
+    world: []
+    status: success
+    output: [beta, zulu]
+    calls:
+      - {operation: message, args: {text: "Deploy zulu"}}
+      - {operation: message, args: {text: "Deploy beta"}}
+
+  - name: a failed first host stops the rollout before another session opens
+    source: |
+      param inventory: Inventory
+
+      values:
+          order: ["zulu", "alpha", "beta"]
+          selected: collect
+              each: h in inventory.hosts
+              key: h.name
+              item: h
+          targets: flatten([values(pick(selected, [n])) for n in order])
+
+      group "Deploy":
+          each: node in targets
+          concurrency: 1
+          maxFailures: 1
+
+          sessions:
+              remote: ssh:
+                  host: node.name
+                  user: "deploy"
+                  agent: true
+                  verify: "known"
+
+          on: remote
+
+          steps:
+              exec ["update"]
+    inventory:
+      name: hosts.yaml
+      text: |
+        hosts:
+          zulu: {}
+          alpha: {}
+          beta: {}
+    options: ["--inventory=hosts.yaml"]
+    machines:
+      zulu: {type: ssh, settings: {host: zulu, user: deploy, agent: true, verify: known}}
+      alpha: {type: ssh, settings: {host: alpha, user: deploy, agent: true, verify: known}}
+      beta: {type: ssh, settings: {host: beta, user: deploy, agent: true, verify: known}}
+    world:
+      - {machine: zulu, operation: exec, args: {cmd: [update]}, result: {exitCode: 1, stdout: "", stderr: "stop"}}
+    status: failed
+    error: {code: RCL5101, at: "26:9"}
+    calls:
+      - open: zulu
+      - {machine: zulu, operation: exec, args: {cmd: [update]}}
+      - close: zulu

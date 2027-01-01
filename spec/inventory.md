@@ -460,6 +460,8 @@ An inventory file of section 2 has no `group_vars/` and no `host_vars/`. If one 
 - An address with a port, a pattern with a wildcard in it, a regular expression, an index such as `web[0]` and an expression are errors of the command line of `run` (status 2), with the line of `hosts`.
 - A host that `hosts` does not select is not a host of the run. `--limit` can name it, and selects nothing with it.
 
+For [one host per batch](tool.md#one-host-per-batch), the entry takes the selected inventory of section 4. The generated group visits the surviving hosts in the original order of the play. The ordinary order of `Inventory.hosts` stays ascending by name. As for any entry with a parameter of type `Inventory`, the options that configure the wrapper do not apply. This group opens sessions as it reaches the hosts, without the wrapper's separate pass over them.
+
 ## 8.3. become
 
 A task with `become: true`, its own or that of its play, works through `sudo` over the session of its host. The options of section 6 mean this for such an entry. A rule about a play holds for every play of the playbook:
