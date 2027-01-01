@@ -773,12 +773,16 @@ runcil fmt -                  Read standard input, write standard output
 ## 9. The linter
 
 ```text
-runcil lint [path...] [--deny]
+runcil lint [--fix] [--deny] [path...]
 ```
 
 - Advice goes to standard error, with a code, a position and a text. The exit status is 0, or 1 with `--deny` if there was advice.
 - `lint` runs the check first. If the check fails, it reports the errors and the advice of the rules that need the tree only.
 - `runcil check` reports errors only. `runcil run` and `runcil build` report no advice.
+
+By default `lint` reads the selected files and leaves them alone. With `--fix` it can apply a rule's safe corrections. `runcil lint --fix a.rcl b.rcl` selects just those two files, even if they import others. A directory selects its source files recursively. Without paths the command starts in the current directory. Exclusions still apply. The command never writes generated text from a conversion or a file whose check failed.
+
+The first correction is `octal-file-mode` (`RCL7024`). A project can turn it off or require it with `error`. A suppressed finding has no correction. Only the decimal literal changes. For example, `493` becomes `0o755`. A number above `0o777` gets advice only. After a change the tool checks the file again and reports the remaining findings. These decide the exit status, also with `--deny`.
 
 Configuration, in `runcil.yaml`:
 

@@ -870,6 +870,12 @@ def edit_diagnostics(text, read):
         "    which they run\n"
         "  at: the first name that runs before one in front of it\n"
         "  rule: notify-order\n"
+        "\n"
+        "GDX7024:\n"
+        "  name: OctalFileMode\n"
+        "  title: The file permissions are a decimal integer literal\n"
+        "  at: the first digit of the literal\n"
+        "  rule: octal-file-mode\n"
     )
     # A shell can evaluate the text of a value, so only an int stands in such
     # a place (language.md, section 12.11).

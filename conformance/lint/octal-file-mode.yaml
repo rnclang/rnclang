@@ -1,0 +1,170 @@
+# Decimal Unix permissions (language.md, section 40.7).
+cases:
+  - name: decimal permissions of the machine operations
+    source: |
+      file "/tmp/sample", mode: 420
+      directory "/opt", mode: 493
+      directory "/srv", fullMode: 755
+      random.string 24 as token, path: "/tmp/key", mode: 384
+      net.download "https://example.org/a", to: "/tmp/a", mode: 256
+      file "/tmp/parenthesized", mode: ((493))
+    rules:
+      octal-file-mode: {}
+    advice:
+      - {rule: octal-file-mode, at: "1:27"}
+      - {rule: octal-file-mode, at: "2:25"}
+      - {rule: octal-file-mode, at: "3:29"}
+      - {rule: octal-file-mode, at: "4:52"}
+      - {rule: octal-file-mode, at: "5:59"}
+      - {rule: octal-file-mode, at: "6:36"}
+
+  - name: permissions of standard modules through aliases
+    source: |
+      import "std/ini" as config
+      import "std/tls" as cert
+      import "std/prelude" as p
+
+      p.file.line "/tmp/a", line: "a", mode: 420
+      file.block "/tmp/b", content: "b", mode: 0
+      config.option "/tmp/c", name: "color", mode: 384
+      config.section "/tmp/c", name: "display", mode: 493
+      cert.privateKey "/tmp/key", mode: 384
+      cert.request "/tmp/csr", key: "/tmp/key", commonName: "web", mode: 420
+      cert.selfSigned "/tmp/crt", key: "/tmp/key", request: "/tmp/csr", days: 7, mode: 420
+    rules:
+      octal-file-mode: {}
+    advice:
+      - {rule: octal-file-mode, at: "5:40"}
+      - {rule: octal-file-mode, at: "6:42"}
+      - {rule: octal-file-mode, at: "7:46"}
+      - {rule: octal-file-mode, at: "8:49"}
+      - {rule: octal-file-mode, at: "9:35"}
+      - {rule: octal-file-mode, at: "10:68"}
+      - {rule: octal-file-mode, at: "11:82"}
+
+  - name: a named default appears once even when several steps use it
+    source: |
+      defaults for file, directory:
+          mode: 448
+
+      file "/tmp/a"
+      file "/tmp/b"
+      directory "/tmp/c"
+
+      group "Permissions":
+          defaults for directory:
+              args.mode: 493
+          steps:
+              directory "/tmp/d"
+    rules:
+      octal-file-mode: {}
+    advice:
+      - {rule: octal-file-mode, at: "2:11"}
+      - {rule: octal-file-mode, at: "10:20"}
+
+  - name: permission arguments through a session and a prefix
+    source: |
+      sessions:
+          admin: sudo
+
+      @[mode]: 384
+      admin.file "/tmp/a"
+
+      admin.directory "/tmp/b":
+          args:
+              fullMode: 1023
+
+      file "/tmp/c", args.mode: 420
+      file "/tmp/d", args: {mode: 256}
+    rules:
+      octal-file-mode: {}
+    advice:
+      - {rule: octal-file-mode, at: "4:10"}
+      - {rule: octal-file-mode, at: "9:19"}
+      - {rule: octal-file-mode, at: "11:27"}
+      - {rule: octal-file-mode, at: "12:29"}
+
+  - name: a decimal literal in a declared operation and a local namesake
+    source: |
+      import "std/prelude" as p
+
+      operation directory:
+          primary param path: string
+          param mode: int
+
+          p.directory path, mode: 493
+
+      directory "/tmp/d", mode: 755
+      p.directory "/tmp/e", mode: 493
+    rules:
+      octal-file-mode: {}
+    advice:
+      - {rule: octal-file-mode, at: "7:29"}
+      - {rule: octal-file-mode, at: "10:29"}
+
+  - name: octal permissions and unrelated decimal integers
+    source: |
+      param mode: int = 384
+
+      file "/tmp/a", mode: 0o644
+      directory "/tmp/b", fullMode: 0o1777
+      file "/tmp/c", mode: mode
+      file "/tmp/d", mode: 400 + 20
+      random.string 24 as token
+      sleep 493s
+      file "/tmp/e", mode: (493 + 1)
+    rules:
+      octal-file-mode: {}
+    advice: []
+
+  - name: neither an imported module nor its mode argument is a built-in operation
+    files:
+      main.rcl: |
+        import "./file.rcl"
+        import "./custom.rcl" as ini
+
+        file "/tmp/example", mode: 755
+        ini.option "/tmp/example", mode: 493
+      file.rcl: |
+        primary param path: string
+        param mode: int
+
+        message "$path $mode"
+      custom.rcl: |
+        operation option:
+            primary param path: string
+            param mode: int
+
+            message "$path $mode"
+    rules:
+      octal-file-mode: {}
+    advice: []
+
+  - name: a selector suppresses only the permission at its source
+    source: |
+      @nolint(octal-file-mode)[mode]: "The protocol gives a decimal value"
+      file "/tmp/a", mode: 384
+      @nolint(octal-file-mode)[args.fullMode]: "The example compares exact values"
+      directory "/tmp/b", args.fullMode: 755
+      directory "/tmp/c", mode: 493
+      @nolint(octal-file-mode)[mode]: "Decimal input"
+      file "/tmp/d", mode: (420)
+    rules:
+      octal-file-mode: {}
+    advice:
+      - {rule: octal-file-mode, at: "5:27"}
+
+  - name: a disabled permission rule
+    source: |
+      file "/tmp/a", mode: 420
+    rules:
+      octal-file-mode: {level: "off"}
+    advice: []
+
+  - name: a permission rule enforced as an error
+    source: |
+      file "/tmp/a", mode: 644
+    rules:
+      octal-file-mode: {level: error}
+    advice:
+      - {rule: octal-file-mode, at: "1:22"}

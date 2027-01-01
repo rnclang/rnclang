@@ -998,3 +998,9 @@ RCL7023:
     which they run
   at: the first name that runs before one in front of it
   rule: notify-order
+
+RCL7024:
+  name: OctalFileMode
+  title: The file permissions are a decimal integer literal
+  at: the first digit of the literal
+  rule: octal-file-mode
