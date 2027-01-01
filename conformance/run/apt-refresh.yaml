@@ -478,7 +478,83 @@ cases:
       - operation: apt.refresh
         args: {maxAge: {"$duration": "1h"}}
 
-  - name: apt.refresh rejects a successful update without a usable index
+  - name: apt.refresh checks a linked list from a file archive again despite maxAge
+    source: |
+      import "std/apt"
+
+      apt.refresh as first:
+          maxAge: 1h
+
+      apt.refresh as second:
+          maxAge: 1h
+
+      output: [first.changed, second.changed]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: [true, false]
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh records the last list disappearing and checks the empty index again
+    source: |
+      import "std/apt"
+
+      apt.refresh as first:
+          maxAge: 1h
+
+      apt.refresh as second:
+          maxAge: 1h
+
+      output: [first.changed, second.changed]
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "2025-12-31T23:59:59Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["date", "-u", "+%Y-%m-%dT%H:%M:%S.%NZ"]}
+        result: {exitCode: 0, stdout: "2026-01-01T01:00:00Z\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", "2026-01-01T00:00:00Z"], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "changed\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "inspect", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: true}
+        result: {exitCode: 0, stdout: "\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["sh", "-s", "--", "update", ""], env: {"$map": {LC_ALL: "C", DEBIAN_FRONTEND: "noninteractive"}}, readOnly: false}
+        result: {exitCode: 0, stdout: "same\n", stderr: ""}
+    status: success
+    output: [true, false]
+    calls:
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+      - operation: apt.refresh
+        args: {maxAge: {"$duration": "1h"}}
+
+  - name: apt.refresh refuses invalid metadata after the update
     source: |
       import "std/apt"
 
