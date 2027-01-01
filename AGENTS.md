@@ -253,9 +253,11 @@ python3 tools/port.py --godexer ../godexer --check
   `spec/values.md`, section 16: an empty map is `{$map: {}}`, not `{}`.
   The example project of `project.md` and the example record of `tool.md`
   validate against their schemas.
-- `check_apt_refresh.py` runs the index transaction on Linux with a temporary
-  directory, a stand-in client and an isolated command search path. It checks
-  the lock, index files, record validation, retry and reuse.
+- `check_apt_refresh.py` runs the index transaction on Linux in a temporary
+  directory. A stand-in client checks the lock, index files, record validation,
+  retry and reuse. Where `apt-get` is available, the test also updates a local
+  `file:` archive and removes the last source. It uses private APT configuration,
+  lists and state without network access.
 - `port.py --check`: the files that were moved from the GDX specification are
   what the script writes. `spec/diagnostics.yaml` keeps only the codes that
   the documents name, so a document that names a code for the first time
