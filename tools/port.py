@@ -1631,8 +1631,10 @@ fail "$(machine.os.id) $(machine.os.version) is not supported":
 ```gdx
 param machine: HostFacts
 
-message "$(machine.hostname) runs $(machine.os.id)"
+message "$(machine.hostname) runs $(machine.os.id) with $(machine.kernel) $(machine.kernelRelease)"
 ```
+
+Use `kernelRelease` to select files for the running kernel, such as the directory under `/lib/modules` on Linux. A machine can run kernel `6.8.0-45-generic` on version `24.04` of its distribution. A scenario that constructs a `HostFacts` record must supply both `kernel` and `kernelRelease`.
 
 The result is the same for a whole session, so the manifest of the prelude marks `facts` with `once: session` (gdx.md, section 13.16). The first invocation on a session makes the calls of `host`, and every later invocation on that session gets its result. The operations of section 9 invoke `facts`, so a run that installs packages and starts services reads the system of a machine once.
 
@@ -2135,6 +2137,12 @@ def state_operations(text):
     facts = replace(facts, "describes the machine of its session, or the machine that runs the engine. "
                     "It has no arguments and changes nothing: `changed` is `false`. ",
                     "describes the machine of its session. ")
+    kernel = "| `kernel` | The name of the kernel, for example `Linux` |\n"
+    facts = replace(facts, kernel,
+                    kernel + "| `kernelRelease` | The third field of the same `uname` result, including any suffix. "
+                    "For example, `6.8.0-45-generic` on Linux or `25.0.0` on Darwin |\n")
+    facts = replace(facts, "Without the file, the release of the kernel |",
+                    "Without the file, `kernelRelease` |")
     facts = replace(facts, "| `machine` | The type of the machine, for example `x86_64` |\n",
                     "| `machine` | The type of the machine, for example `x86_64` |\n" + FACTS_FIELDS)
     facts = replace(facts, "| `os.codename` | `VERSION_CODENAME` of the file; missing without it |\n",

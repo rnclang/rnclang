@@ -14,6 +14,19 @@ cases:
         param machine: HostFacts
 
         message "$(machine.hostname) runs $(machine.os.id) on $(machine.arch)"
+        output: string = machine.kernelRelease
+    ok: true
+  - name: a literal of HostFacts must supply the kernel release
+    source: |
+      param os: OsRelease
+
+      output: HostFacts = {os, kernel: "Linux", hostname: "web1", machine: "x86_64", arch: "amd64"}
+    error: {code: RCL2203, at: "3:22"}
+  - name: a literal of HostFacts can supply a kernel release with a suffix
+    source: |
+      param os: OsRelease
+
+      output: HostFacts = {os, kernel: "Linux", kernelRelease: "6.12.17-cloud-amd64", hostname: "web1", machine: "x86_64", arch: "amd64"}
     ok: true
   - name: OsRelease is the type of the field os of HostFacts
     source: |

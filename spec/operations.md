@@ -924,8 +924,10 @@ fail "$(machine.os.id) $(machine.os.version) is not supported":
 ```rcl
 param machine: HostFacts
 
-message "$(machine.hostname) runs $(machine.os.id)"
+message "$(machine.hostname) runs $(machine.os.id) with $(machine.kernel) $(machine.kernelRelease)"
 ```
+
+Use `kernelRelease` to select files for the running kernel, such as the directory under `/lib/modules` on Linux. A machine can run kernel `6.8.0-45-generic` on version `24.04` of its distribution. A scenario that constructs a `HostFacts` record must supply both `kernel` and `kernelRelease`.
 
 The result is the same for a whole session, so the manifest of the prelude marks `facts` with `once: session` (language.md, section 13.16). The first invocation on a session makes the calls of `host`, and every later invocation on that session gets its result. The operations of section 9 invoke `facts`, so a run that installs packages and starts services reads the system of a machine once.
 
@@ -938,12 +940,13 @@ The calls of `host`, in this order:
 | Field | Value |
 |---|---|
 | `kernel` | The name of the kernel, for example `Linux`. An `ssh` session compares the same name with its profile when it opens ([sessions.md](sessions.md), section 4.2) |
+| `kernelRelease` | The third field of the same `uname` result, including any suffix. For example, `6.8.0-45-generic` on Linux or `25.0.0` on Darwin |
 | `hostname` | The name of the node |
 | `machine` | The type of the machine, for example `x86_64` |
 | `arch` | `amd64` for the type `x86_64`, `arm64` for `aarch64`; otherwise the type of the machine |
 | `os.id` | `ID` of the file; `linux` if the file has no `ID`. Without the file, the name of the kernel in lower case |
 | `os.like` | `ID_LIKE` of the file, split at white space; an empty list without it |
-| `os.version` | `VERSION_ID` of the file, or `""`. Without the file, the release of the kernel |
+| `os.version` | `VERSION_ID` of the file, or `""`. Without the file, `kernelRelease` |
 | `os.codename` | `VERSION_CODENAME` of the file; missing without it |
 | `os.family` | The family of the first identifier of the system that the table of section 9.2 has; `os.id` without one |
 | `os.major` | The number that the decimal digits at the start of `os.version` form; missing if `os.version` does not start with a digit |

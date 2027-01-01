@@ -1,5 +1,5 @@
-## Describes the machine of the session: its system, its kernel, its name and
-## its architecture (operations.md, section 8.1).
+## Describes the system, the name and release of its running kernel,
+## the node name and the architecture of the session (operations.md, section 8.1).
 
 exec.read ["uname", "-s", "-n", "-r", "-m"] as uname
 
@@ -18,6 +18,7 @@ fs.read "/etc/os-release" as release:
 values:
     exists: found.output != null
     kernel: fields[0]
+    kernelRelease: fields[2]
     # A line is KEY=value. Quotes around the value are removed, and inside
     # double quotes a backslash escapes ", \, $ and `.
     raws: collect
@@ -34,7 +35,7 @@ values:
     # The last line of a key counts, as when a shell reads the file.
     id: last([e.value for e in entries when e.key == "ID"]) ?? ("linux" if exists else lower(kernel))
     like: [w for w in regex.split(last([e.value for e in entries when e.key == "ID_LIKE"]) ?? "", '\s+') when w != ""]
-    version: last([e.value for e in entries when e.key == "VERSION_ID"]) ?? ("" if exists else fields[2])
+    version: last([e.value for e in entries when e.key == "VERSION_ID"]) ?? ("" if exists else kernelRelease)
     families: map[string]:
         debian: "debian"
         ubuntu: "debian"
@@ -60,6 +61,7 @@ output: HostFacts:
         family: first(known) ?? id
         major: first([parse[int](m[0]) for m in regex.findAll(version, '^[0-9]+')])
     kernel: kernel
+    kernelRelease: kernelRelease
     hostname: fields[1]
     machine: fields[3]
     arch: arch
