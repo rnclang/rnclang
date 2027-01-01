@@ -65,6 +65,8 @@ types:
         type: OsRelease
       kernel:
         type: string        # the name of the kernel, for example "Linux"
+      kernelRelease:
+        type: string        # the release of the running kernel, including any suffix
       hostname:
         type: string        # the name of the node
       machine:

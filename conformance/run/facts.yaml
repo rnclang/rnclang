@@ -23,7 +23,7 @@ cases:
         args: {path: "/etc/os-release"}
         result: {output: "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\n"}
     status: success
-    output: {os: {id: "ubuntu", like: ["debian"], version: "24.04", codename: "noble", family: "debian", major: 24}, kernel: "Linux", hostname: "web1", machine: "x86_64", arch: "amd64"}
+    output: {os: {id: "ubuntu", like: ["debian"], version: "24.04", codename: "noble", family: "debian", major: 24}, kernel: "Linux", kernelRelease: "6.8.0-45-generic", hostname: "web1", machine: "x86_64", arch: "amd64"}
     calls:
       - operation: facts
         args: {}
@@ -34,6 +34,8 @@ cases:
 
       outputs:
           os: machine.output.os
+          kernel: machine.output.kernel
+          kernelRelease: machine.output.kernelRelease
           arch: machine.output.arch
     world:
       - machine: local
@@ -45,7 +47,7 @@ cases:
         args: {path: "/etc/os-release"}
         result: {output: null}
     status: success
-    output: {os: {id: "darwin", like: [], version: "25.0.0", family: "darwin", major: 25}, arch: "arm64"}
+    output: {os: {id: "darwin", like: [], version: "25.0.0", family: "darwin", major: 25}, kernel: "Darwin", kernelRelease: "25.0.0", arch: "arm64"}
     calls:
       - operation: facts
         args: {}
@@ -112,7 +114,9 @@ cases:
 
       remote.facts as machine
 
-      output: machine.output.os.family
+      outputs:
+          family: machine.output.os.family
+          kernelRelease: machine.output.kernelRelease
     secrets: {key: "PRIVATE KEY"}
     machines: {web01: {type: "ssh", settings: {host: "web01", user: "deploy"}}}
     world:
@@ -129,7 +133,7 @@ cases:
         args: {path: "/etc/os-release"}
         result: {output: "ID=debian\nVERSION_ID=\"12\"\n"}
     status: success
-    output: "debian"
+    output: {family: "debian", kernelRelease: "6.1.0"}
     calls:
       - operation: facts
         args: {}
