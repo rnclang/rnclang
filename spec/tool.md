@@ -211,7 +211,7 @@ The order of a rolling update decides which machine changes first and which mach
 - Keep that order in the exported source. A note tells the caller to use the paired inventory and convert again after a change of membership or order. A selected host without a known position or login must prevent work on every host.
 - Run all parts of one play, including its handlers, before starting the next host. Stop at the first unhandled failure, also in a preview. Neither a worker limit alone nor a check of every host before starting the play gives this behavior.
 - A literal `run_once: true` then runs on each host, once per batch. It also needs no extra scheduling when the play names a single loopback host and runs once without an inventory. Literal `false` keeps the ordinary per-host behavior. Report a request to share one result across several hosts when the converter cannot reproduce it.
-- If the inventory is absent, its order is unavailable, or the converter cannot establish the selection, schedule, connection or failure behavior, report the limitation at `serial` and stop before the first task. A native inventory alone cannot supply the source order.
+- For a remote play with `serial: 1`, report the limitation at `serial` and stop before the first task if the inventory is absent, its order is unavailable, or the converter cannot establish the selection, schedule, connection or failure behavior. A native inventory alone cannot supply the source order.
 
 ### Directories for roles
 

@@ -1,6 +1,30 @@
 # Static order belongs to the source group. An inventory alone cannot
 # carry the order through the ordinary sorted list of hosts.
 cases:
+  - name: one loopback host can run a task once without an inventory
+    files:
+      local.yml: |
+        - hosts: localhost
+          gather_facts: false
+          tasks:
+            - debug: {msg: ready}
+              run_once: true
+    paths: [local.yml]
+    status: 0
+    reported: []
+
+  - name: a remote one-host batch needs its original inventory
+    files:
+      roll.yml: |
+        - hosts: web
+          serial: 1
+          gather_facts: false
+          tasks:
+            - debug: {msg: ready}
+    paths: [roll.yml]
+    status: 1
+    reported: ["roll.yml:2"]
+
   - name: a one-host batch can run an operation once per host
     files:
       roll.yml: |
