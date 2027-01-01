@@ -1,0 +1,77 @@
+# A result of a module that takes an ordinary argument for a protected task
+# can go to a protected place. A public use needs a report at the use.
+cases:
+  - name: a role call may leave the protected result unused
+    files:
+      site.yml: |
+        - hosts: all
+          vars: {item_text: test}
+          roles: [writer]
+      roles/writer/tasks/main.yml: |
+        - copy: {dest: /srv/a, content: "{{ item_text }}"}
+          no_log: true
+        - set_fact: {greeting: hello}
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a protected result can still supply file contents
+    files:
+      site.yml: |
+        - hosts: all
+          vars: {item_text: test}
+          roles: [writer]
+          tasks:
+            - copy: {dest: /srv/b, content: "{{ greeting }}"}
+      roles/writer/tasks/main.yml: |
+        - copy: {dest: /srv/a, content: "{{ item_text }}"}
+          no_log: true
+        - set_fact: {greeting: hello}
+    check: site.yml
+    status: 0
+
+  - name: the result of a protected role call cannot become a message
+    files:
+      site.yml: |
+        - hosts: all
+          vars: {item_text: test}
+          roles: [writer]
+          tasks:
+            - debug: {msg: "{{ greeting }}"}
+      roles/writer/tasks/main.yml: |
+        - copy: {dest: /srv/a, content: "{{ item_text }}"}
+          no_log: true
+        - set_fact: {greeting: hello}
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:5"]
+
+  - name: a forwarded argument also protects the result in a command
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [writer]
+          tasks:
+            - command: "echo {{ greeting }}"
+      roles/writer/tasks/main.yml: |
+        - copy: {dest: /srv/a, content: "{{ item_text }}"}
+          no_log: true
+        - set_fact: {greeting: hello}
+    check: site.yml
+    status: 3
+    errors: ["RCL2110 site.yml:4:1"]
+
+  - name: a public result is still available to a message
+    files:
+      site.yml: |
+        - hosts: all
+          vars: {item_text: test}
+          roles: [writer]
+          tasks:
+            - debug: {msg: "{{ greeting }}"}
+      roles/writer/tasks/main.yml: |
+        - copy: {dest: /srv/a, content: "{{ item_text }}"}
+        - set_fact: {greeting: hello}
+    paths: [site.yml]
+    status: 0
+    reported: []
