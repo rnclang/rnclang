@@ -6116,7 +6116,7 @@ lint:
 
 The rule reads an argument written directly, through `args` or as a prefix property. It also reads an entry of `defaults for` once, where written, if the argument gives permissions for every operation named there. It follows the written path for a selector of `@nolint`, such as `[args.mode]` on an invocation. A default is separate from the invocations that use it.
 
-The value itself must be a decimal integer literal. The rule skips an octal literal, a variable, a calculation and an argument of a local operation or module that happens to have the same name. The rule has the usual level `advice`.
+The value itself must be a decimal integer literal, possibly inside parentheses. The rule skips an octal literal, a variable, a calculation and an argument of a local operation or module that happens to have the same name. The rule has the usual level `advice`.
 
 An automatic fix preserves the value and writes `0o` and three octal digits. For example, `mode: 493` becomes `mode: 0o755` and `mode: 0` becomes `mode: 0o000`. A value above `0o777` needs a decision. Decimal `755` means `0o1363`, including the sticky bit. The rule reports it without a fix. It never interprets the decimal digits as octal or chooses other permission bits.
 

@@ -7,6 +7,7 @@ cases:
       directory "/srv", fullMode: 755
       random.string 24 as token, path: "/tmp/key", mode: 384
       net.download "https://example.org/a", to: "/tmp/a", mode: 256
+      file "/tmp/parenthesized", mode: ((493))
     rules:
       octal-file-mode: {}
     advice:
@@ -15,6 +16,7 @@ cases:
       - {rule: octal-file-mode, at: "3:29"}
       - {rule: octal-file-mode, at: "4:52"}
       - {rule: octal-file-mode, at: "5:59"}
+      - {rule: octal-file-mode, at: "6:36"}
 
   - name: permissions of standard modules through aliases
     source: |
@@ -73,12 +75,14 @@ cases:
               fullMode: 1023
 
       file "/tmp/c", args.mode: 420
+      file "/tmp/d", args: {mode: 256}
     rules:
       octal-file-mode: {}
     advice:
       - {rule: octal-file-mode, at: "4:10"}
       - {rule: octal-file-mode, at: "9:19"}
       - {rule: octal-file-mode, at: "11:27"}
+      - {rule: octal-file-mode, at: "12:29"}
 
   - name: a decimal literal in a declared operation and a local namesake
     source: |
@@ -108,6 +112,7 @@ cases:
       file "/tmp/d", mode: 400 + 20
       random.string 24 as token
       sleep 493s
+      file "/tmp/e", mode: (493 + 1)
     rules:
       octal-file-mode: {}
     advice: []
@@ -142,6 +147,8 @@ cases:
       @nolint(octal-file-mode)[args.fullMode]: "The example compares exact values"
       directory "/tmp/b", args.fullMode: 755
       directory "/tmp/c", mode: 493
+      @nolint(octal-file-mode)[mode]: "Decimal input"
+      file "/tmp/d", mode: (420)
     rules:
       octal-file-mode: {}
     advice:
