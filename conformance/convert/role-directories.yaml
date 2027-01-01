@@ -83,3 +83,82 @@ cases:
     paths: [site.yml]
     status: 1
     reported: ["site.yml:2"]
+
+  - name: a task cannot include a role beside its caller implicitly
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [more/wrapper]
+      more/wrapper/tasks/main.yml: |
+        - include_role: {name: leaf}
+      more/leaf/tasks/main.yml: "[]"
+    paths: [site.yml]
+    status: 1
+    reported: ["more/wrapper/tasks/main.yml:1"]
+
+  - name: a task cannot import a role beside its caller implicitly
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [more/wrapper]
+      more/wrapper/tasks/main.yml: |
+        - import_role: {name: leaf}
+      more/leaf/tasks/main.yml: "[]"
+      common/other/tasks/main.yml: "[]"
+    roleDirs: [common]
+    check: site.yml
+    status: 3
+    errors: ["RCL2110 more/wrapper/tasks/main.yml:1:1"]
+
+  - name: an explicit directory makes the sibling available to a task
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [more/wrapper]
+      more/wrapper/tasks/main.yml: |
+        - include_role: {name: leaf}
+        - import_role: {name: leaf}
+      more/leaf/tasks/main.yml: "[]"
+    roleDirs: [more]
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a dependency still finds the sibling before the playbook directory
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [more/wrapper]
+      more/wrapper/meta/main.yml: |
+        dependencies: [leaf]
+      more/wrapper/tasks/main.yml: "[]"
+      more/leaf/tasks/main.yml: "[]"
+      leaf/tasks/main.yml: "["
+      common/other/tasks/main.yml: "[]"
+    roleDirs: [common]
+    check: site.yml
+    status: 0
+
+  - name: a task takes the role beside the playbook instead of a sibling
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [more/wrapper]
+      more/wrapper/tasks/main.yml: |
+        - import_role: {name: leaf}
+      more/leaf/tasks/main.yml: "["
+      leaf/tasks/main.yml: "[]"
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: a file at the first role path stops the search
+    files:
+      site.yml: |
+        - hosts: all
+          roles: [leaf]
+      roles/leaf: "plain text"
+      leaf/tasks/main.yml: "[]"
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]
