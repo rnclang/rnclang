@@ -15,7 +15,7 @@ Facts that were measured are marked **Measured**.
 | 3 | `local` is written against the operating system. `ssh` and `sudo` share one implementation that drives a POSIX shell on the machine |
 | 4 | SSH is the crate `russh`, with `ring` for cryptography. It is the only part of the runtime that uses `tokio`, on one thread |
 | 5 | Network operations use a client inside the program: `rustls` on `ring`, with the root certificates of Mozilla compiled in. The connection starts from the machine of the session; through `ssh` it is a forwarded connection. No machine needs `curl`. This is the owner's decision |
-| 6 | Operations, functions and session types are reached by symbol, never through a table of names. A program holds only what its scenario uses |
+| 6 | Omit every runtime component that the compiled program provably cannot use ([architecture.md](architecture.md), section 4.4). Operations, functions and session types already use direct symbol references |
 | 7 | The composed operations are not in the runtime. They are Runcil modules in `std/` of the specification repository |
 | 8 | A program with one `message` stays below 2.2 MB, one with network steps below 2.9 MB, and the installer with SSH and sudo at or below 4.5 MB. CI must check both link modes (see [the SSH check](https://github.com/rnclang/runcil/issues/818)). Every program has the client for HTTPS, because every program has `--otlp` (section 10) |
 | 9 | Every run writes a record of what it did to a default place, line by line while it goes on. Nothing continues from a record: a run that failed is run again |
@@ -585,7 +585,9 @@ The last row is a decision and not an accident: `--otlp` is an option of every p
 
 The 0.1 installer with SSH and sudo includes the exporter even without a network step. On `linux/amd64`, [the December 29 run](https://github.com/rnclang/runcil/actions/runs/52526022109) measured 4,383,896 bytes with merged input and 4,384,248 bytes with separate objects. The limit for this program rose from 4.2 MB to 4.5 MB (4,500,000 bytes). Its aim remains 2.8 MB. [rnclang/runcil#818](https://github.com/rnclang/runcil/issues/818) tracks when the check adopts the new limit.
 
-The numbers come from different commits, so they do not add up exactly. The program still holds every feature of the engine, because the engine finds them through tables. The change that lets the linker drop the features that a program does not use comes after 0.1 and before 1.0 (rnclang/runtime#150). The limit is lowered again with it.
+The numbers come from different commits, so they do not add up exactly. A program with one `message` still retains engine code for groups, repetition, hooks, handlers and sessions. Common code reads the step tables at run time and refers to those implementations directly. [rnclang/runtime#150](https://github.com/rnclang/runtime/issues/150) tracks the change to generated references after 0.1 and before 1.0. Measure both link modes again when lowering the limit.
+
+The argument file illustrates how the command line affects that decision. In 0.1 even a program with no parameters can read `--args-file`. After 0.1, the decision for such a program is to reject the option as a usage error before reading or forwarding the file. Its help and `--describe` must omit the option. The converter must stop producing an empty argument file and recommending it for that program. Test the rejection with a path that would block on read. A program whose parameters all have defaults still accepts arguments and needs its reader.
 
 The limits and the aims are for programs as `runcil build` writes them: without debug sections and without local symbols. A panic backtrace of such a program shows no function names. With the runtime of rnclang/runtime 03bba59 the program for one `message` is 1,101,280 bytes with its symbol table and 849,176 bytes without it on `linux/amd64` (rnclang/runcil#355, rnclang/runtime#147).
 

@@ -22,6 +22,7 @@ Facts that were measured are marked **Measured**. They come from throwaway proto
 | 10 | A run that failed is run again: operations describe a state, so what is done is skipped. There is no resumed run, by the owner's decision, and no debugger (section 10.2). Every run writes a record of what it did to a default place |
 | 11 | No repository has a git submodule or a copy of the specification in git. A lock file pins a commit of the specification, and a tool downloads the pinned files and verifies each of them. This is the owner's decision |
 | 12 | `rcl-llvm` holds no signature, no table layout and no name of an operation. It reads all three from the pack |
+| 13 | A compiled program must omit every runtime component that it provably cannot use (section 4.4) |
 
 ## 2. The pipeline
 
@@ -356,7 +357,7 @@ Later targets, each a pack and a profile: `linux/riscv64`, a position-independen
 | The command line of the scenario | A table of parameters and secrets |
 | `main` | Calls `rcl_run` with the root table |
 
-A step names its operation by the symbol of the runtime: `@rcl_op_exec`, `@rcl_op_file`. A call of a standard function names `@rcl_fn_trim`. A session names `@rcl_session_ssh`. A program therefore refers only to what its scenario uses, and the link removes the rest. **Measured**: an operation that the probe scenario did not use was absent from every linked program.
+A step refers to its operation by a symbol such as `@rcl_op_exec` or `@rcl_op_file`. A call of a standard function names `@rcl_fn_trim`. A session names `@rcl_session_ssh`. This lets the linker remove operations, functions and session types that nothing references. **Measured** in the probe, the unused operation was absent from every linked program.
 
 The runtime has no table that maps a name to an operation. Such a table would keep everything alive, and nothing needs one: `runcil` does not load the runtime.
 
@@ -373,7 +374,7 @@ Decision, by the owner: the default depends on the command.
 
 - Every one of these commands has the option `--link merged|objects`. The variable `RUNCIL_LINK` sets the mode of every command that is not given the option.
 - Both modes read the same pack. `rt.bc` and `rt.a` come from one compilation of the same source.
-- In both modes a program holds only what its scenario reaches. **Measured**, stripped: 285,168 bytes merged and 285,248 with objects for a scenario without a network step; 967,728 and 967,792 for one with such a step. The scenario without it had no symbol of the TLS library in either mode.
+- **Measured** in the early probe, before `--otlp`, a stripped program without a network step took 285,168 bytes merged and 285,248 with objects. One with a network step took 967,728 and 967,792 bytes. The first had no symbol of the TLS library in either mode. Section 4.4 explains why a program built today can need TLS even without a network step.
 - The mode is part of the key of the build cache.
 
 What differs: in `merged`, the optimizer sees the scenario and the runtime together and can inline across the boundary. The code of the runtime is the same in both. A program must behave the same in both modes, and tests hold this:
@@ -385,6 +386,24 @@ What differs: in `merged`, the optimizer sees the scenario and the runtime toget
 | The end-to-end test: one scenario built in both modes, with equal events and equal output | Both |
 
 Rejected: one mode for all commands. `merged` everywhere makes every changed scenario wait for seconds. `objects` everywhere gives up the optimization over the whole program for the form that is shipped.
+
+### 4.4. What belongs in a compiled program
+
+**A compiled Runcil program must omit every runtime component that it provably cannot use.** This applies to code and data in every subsystem, including the engine, machine operations, session management, input readers, reporting and their dependencies. A pack can supply all of them. The rule applies to the artifact that reaches the user.
+
+Start with each entry point the artifact exposes and every way the caller may use it. Follow the generated plan, including imported operations, defaults, hooks, handlers and branches that an input can select. Keep a shared dependency as long as any of those paths needs it. In a bundle, decide for each entry and keep the union for the link. A library has its own entry points and options. A feature that one test run skips can still be required.
+
+For example, a program with one `message` needs no SSH transport. It does need the HTTPS client while `--otlp` can turn on export at launch. A program with no tags can omit the pass that selects steps by tag, even though its command line can list an empty set of tags.
+
+Make the dependencies visible to the linker in both modes. A branch in common code that tests a flag at run time can keep both implementations alive. Prefer references from the generated tables to optional code. Preserve the same semantics in both modes, including diagnostics, dry runs and cancellation.
+
+For each optional component, test two small programs built with the same pack and target.
+
+1. Exercise the component in one program. Verify that the check can see its code or data in that link.
+2. Show that the other program can do its job without it. Check that the component is absent from that link. Check shared dependencies separately.
+3. Repeat in `merged` and `objects`. Inspect the generated references and the linked result. If stripping removes the evidence, inspect a link map or an equivalent link that retains symbols. Record the stripped sizes separately.
+
+A passing size check cannot establish absence. [The runtime design](runtime.md), section 10, records which parts of the engine still need this work.
 
 ## 5. The interface between generated code and the runtime
 
