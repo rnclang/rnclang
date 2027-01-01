@@ -32,6 +32,118 @@ cases:
       - {event: finished, operation: exec, at: "main.rcl:13:9", result: {status: failed, outcome: notStarted, error: {code: RCL5006}}}
       - {event: finished, operation: group, at: "main.rcl:3:1", result: {status: failed, error: {code: RCL4005}}}
 
+  # A hook can report a failure without a machine. A command in the same
+  # hook must never fall back to another target (rnclang/runtime#415).
+  - name: both hooks run when a policy fails before the target session is bound
+    source: |
+      param text: string
+
+      group "As app":
+          on: app
+          policy.timeout: parse[duration](text)
+
+          sessions:
+              app: sudo user: "app"
+
+          steps:
+              message "unexpected body"
+
+          on failure:
+              message "on failure started"
+              exec ["false"]
+
+          always:
+              message "always started"
+              exec ["false"]
+    args: {text: "bad"}
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "5:21"}
+    calls:
+      - operation: message
+        args: {text: "on failure started"}
+      - operation: message
+        args: {text: "always started"}
+    events:
+      - {event: finished, operation: message, at: "main.rcl:14:9", result: {status: success}}
+      - {event: finished, operation: exec, at: "main.rcl:15:9", result: {status: failed, outcome: notStarted, error: {code: RCL5006}}}
+      - {event: finished, operation: message, at: "main.rcl:18:9", result: {status: success}}
+      - {event: finished, operation: exec, at: "main.rcl:19:9", result: {status: failed, outcome: notStarted, error: {code: RCL5006}}}
+      - {event: finished, operation: group, at: "main.rcl:3:1", result: {status: failed, error: {code: RCL4006}}}
+
+  - name: both hooks run when a value fails before the target session is bound
+    source: |
+      param text: string
+
+      group "As app":
+          on: app
+
+          values:
+              number: parse[int](text)
+
+          sessions:
+              app: sudo user: "app"
+
+          steps:
+              message "unexpected body $number"
+
+          on failure:
+              message "on failure started"
+              exec ["false"]
+
+          always:
+              message "always started"
+              exec ["false"]
+    args: {text: "bad"}
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "7:17"}
+    calls:
+      - operation: message
+        args: {text: "on failure started"}
+      - operation: message
+        args: {text: "always started"}
+    events:
+      - {event: finished, operation: message, at: "main.rcl:16:9", result: {status: success}}
+      - {event: finished, operation: exec, at: "main.rcl:17:9", result: {status: failed, outcome: notStarted, error: {code: RCL5006}}}
+      - {event: finished, operation: message, at: "main.rcl:20:9", result: {status: success}}
+      - {event: finished, operation: exec, at: "main.rcl:21:9", result: {status: failed, outcome: notStarted, error: {code: RCL5006}}}
+      - {event: finished, operation: group, at: "main.rcl:3:1", result: {status: failed, error: {code: RCL4006}}}
+
+  - name: a dry run can plan a command in a hook without opening the unbound session
+    dryRun: true
+    source: |
+      param text: string
+
+      group "As app":
+          on: app
+          policy.timeout: parse[duration](text)
+
+          sessions:
+              app: sudo user: "app"
+
+          steps:
+              message "unexpected body"
+
+          on failure:
+              exec ["false"]
+
+          always:
+              exec ["true"], readOnly: true
+    args: {text: "bad"}
+    world: []
+    status: failed
+    error: {code: RCL4006, at: "5:21"}
+    calls:
+      - operation: exec
+        args: {cmd: ["false"]}
+        state: planned
+        changed: null
+    events:
+      - {event: finished, operation: exec, at: "main.rcl:14:9", state: planned, result: {status: success}}
+      - {event: finished, operation: exec, at: "main.rcl:17:9", result: {status: failed, outcome: notStarted, error: {code: RCL5006}}}
+      - {event: finished, operation: group, at: "main.rcl:3:1", result: {status: failed, error: {code: RCL4006}}}
+
   # The failure belongs to the binding of the invocation, as a failure of a
   # default does: the module is not entered, allowFail does not cover it, and
   # the hooks of the invocation run.
