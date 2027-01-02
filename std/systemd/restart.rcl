@@ -1,0 +1,64 @@
+## Starts an inactive unit or restarts an active one after its inputs
+## change (std.md, section 3.4).
+
+import "./newer.rcl" as newer
+
+## The name of one unit, with or without the suffix .service.
+primary param name: string
+
+## Files or directories to compare with the last activation of the unit.
+param ifNewer: list[string]
+
+fail "systemd.restart: $(json(name)) is not a unit name":
+    code: "RCL4005"
+    when: not regex.matches(name, '^[A-Za-z0-9_][A-Za-z0-9:_.@-]*$')
+
+fail "systemd.restart: ifNewer needs at least one path and no empty path":
+    code: "RCL4005"
+    when: len(ifNewer) == 0 or "" in ifNewer
+
+# systemctl show treats a bare number as a job ID.
+values:
+    unitName: name + ".service" if regex.matches(name, '^[0-9]+$') else name
+
+probe ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", unitName] as unit:
+    env.LC_ALL: "C"
+
+values:
+    report: unit.stdout ?? ""
+    loaded: regex.findAll(report, '(?m)^LoadState=(.*)$')
+    states: regex.findAll(report, '(?m)^ActiveState=(.*)$')
+    stamps: regex.findAll(report, '(?m)^ActiveEnterTimestamp=(.*)$')
+    ready: len(loaded) == 1 and loaded[0][1] == "loaded"
+    stable: len(states) == 1 and states[0][1] in ["active", "inactive", "failed"]
+
+fail "systemd.restart: cannot query $name (requires systemctl show with --timestamp=us+utc, systemd 251 or a backport)":
+    code: "RCL5006"
+    when: unit.exitCode != 0
+
+fail "systemd.restart: cannot determine the state of $name":
+    code: "RCL5006"
+    when: not ready or not stable or len(stamps) != 1
+
+values:
+    active: states[0][1] == "active"
+    stamp: regex.findAll(stamps[0][1], '^[A-Za-z]{3} ([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) UTC$')
+
+fail "systemd.restart: cannot read the last activation of $name in UTC with microseconds (requires systemctl show with --timestamp=us+utc, systemd 251 or a backport)":
+    code: "RCL5006"
+    when: active and len(stamp) != 1
+
+values:
+    entered: parse[datetime](stamp[0][1] + "T" + stamp[0][2] + "Z") if active else null
+    action: "restart" if active else "start"
+
+# Check every input, including those after the first newer one.
+newer as checks:
+    each: path in ifNewer
+    path: path
+    since: entered
+
+exec ["systemctl", action, "--", unitName]:
+    when: not active or true in checks.items
+    policy:
+        changedWhen: true

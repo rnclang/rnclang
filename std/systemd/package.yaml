@@ -3,7 +3,7 @@
 
 package: std/systemd
 language: 1
-description: Unit files of systemd.
+description: Unit files, masks and restarts of systemd units.
 
 operations:
   unit:
@@ -14,3 +14,5 @@ operations:
   mask:
     module: ./mask.rcl
     manages: {kind: std/systemd/mask, key: [name]}
+  restart:
+    module: ./restart.rcl
