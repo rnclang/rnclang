@@ -1,0 +1,33 @@
+## Checks one path of systemd.restart without following its last link.
+
+param path: string
+param since: datetime?
+
+fs.stat path as found
+
+fail "systemd.restart: no entry at $(json(path))":
+    code: "RCL5201"
+    when: found.output is null
+
+# A machine can report only whole seconds. In the activation second
+# read the file clock to the same precision as systemd.
+values:
+    modified: found.output.modified if found.output has value else null
+    close: since has value and modified has value and modified > since - 1s and modified < since + 1s
+
+probe ["stat", "--format=%y", "--", "./-" if path == "-" else path] as exact:
+    when: close
+    env.LC_ALL: "C"
+    env.TZ: "UTC0"
+
+values:
+    stamp: regex.findAll(trim(exact.stdout ?? ""), '^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6})[0-9]{3} \+0000$')
+
+fail "systemd.restart: cannot read the modification time of $(json(path))":
+    code: "RCL5006"
+    when: close and ((exact.exitCode ?? 1) != 0 or len(stamp) != 1)
+
+values:
+    time: parse[datetime](stamp[0][1] + "T" + stamp[0][2] + "Z") if close else modified
+
+output: since has value and time has value and time > since

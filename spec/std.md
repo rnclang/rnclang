@@ -317,7 +317,8 @@ The call of `host` is `file` of `/etc/yum.repos.d/<name>.repo` with the lines as
 
 # 3. std/systemd
 
-The package `std/systemd` keeps unit files, asks systemd to read them and manages persistent masks.
+The package `std/systemd` keeps unit files, asks systemd to read them,
+manages persistent masks and restarts units whose inputs have changed.
 
 ## 3.1. systemd.unit
 
@@ -421,6 +422,72 @@ before a call of `host`.
 A temporary mask alone stays in place when `masked` is false. When
 `masked` is true the operation asks for a persistent mask even if the
 unit has only a temporary mask or has no file yet.
+
+## 3.4. systemd.restart
+
+A handler can restart a service when a step changes its configuration.
+
+```rcl
+handler apply:
+    service.restart "app"
+
+file "/etc/app.conf":
+    content: "port=443\n"
+    notify: apply
+```
+
+If a later step fails before the handler runs, the next run can find the
+file already correct. It sends no notification. The same task can instead
+use the state of the machine to decide whether to restart.
+
+```rcl
+import "std/systemd" as systemd
+
+file "/etc/app.conf":
+    content: "port=443\n"
+
+systemd.restart "app":
+    ifNewer: ["/etc/app.conf"]
+```
+
+| Argument | Type | Without it | Meaning |
+|---|---|---|---|
+| `name` (primary) | `string` | Required | One systemd unit. A service can omit `.service` |
+| `ifNewer` | `list[string]` | Required | The paths whose modification times decide the restart |
+
+The name must match `^[A-Za-z0-9_][A-Za-z0-9:_.@-]*$`. The list needs
+at least one path and no empty path. A violation fails with `RCL4005`
+before the first probe. For a name made of digits only, both commands
+append `.service` so that `systemctl show` reads a unit instead of a job.
+
+1. Probe `systemctl --timestamp=us+utc show -p LoadState -p ActiveState -p ActiveEnterTimestamp -- <name>`
+   with `LC_ALL=C`. Each property must occur once, `LoadState` must be
+   `loaded` and `ActiveState` must be `active`, `inactive` or `failed`.
+   An active unit needs its last activation time in UTC with six digits
+   after the decimal point. A failed query, a missing or ambiguous
+   answer, a transition or an unrecognized time format fails with `RCL5006`.
+2. Read each path with `fs.stat`, even after finding a newer one. A missing
+   path fails with `RCL5201` before starting or restarting anything. A
+   directory counts with its own time. Adding an entry can change it,
+   editing a file inside it does not. A final symbolic link counts with
+   the time of the link itself.
+3. Compare the times to the microsecond. A machine can give whole seconds
+   for `fs.stat`. When the two times are less than one second apart, read
+   the modification time again with GNU `stat --format=%y -- <path>`
+   (`./-` for `-`), `LC_ALL=C` and `TZ=UTC0`. Discard digits beyond
+   microseconds. If that probe fails or the answer lacks the expected
+   UTC time with nanoseconds, fail with `RCL5006`.
+4. For an inactive or failed unit, run `systemctl start -- <name>`. For an
+   active unit, run `systemctl restart -- <name>` once if any input is
+   strictly newer than the activation. Otherwise leave the unit alone
+   with `changed: false`. A successful command gives `changed: true`.
+   A nonzero exit code fails with `RCL5101`.
+
+A dry run reads the state on disk and plans the same action without
+running it. A file that an earlier step only plans to create is still
+missing. A timestamp in the future can cause another restart on every
+run until the machine clock catches up. The operation neither enables
+the unit nor asks systemd to read unit files again.
 
 ---
 

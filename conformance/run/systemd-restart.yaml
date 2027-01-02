@@ -1,0 +1,499 @@
+# Restart an active unit after its inputs change (std.md, section 3.4).
+cases:
+  - name: systemd.restart restarts an older active unit once
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf", "/etc/app.d"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:04:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.d"}
+        result: {output: {name: "app.d", path: "/etc/app.d", kind: "directory", size: 0, modified: {"$datetime": "2027-01-02T03:04:59Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "--", "app.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf", "/etc/app.d"]}
+
+  - name: systemd.restart reads the directory time even when the file is older
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf", "/etc/app.d"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:03:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.d"}
+        result: {output: {name: "app.d", path: "/etc/app.d", kind: "directory", size: 0, modified: {"$datetime": "2027-01-02T03:04:59Z"}, permissions: 493}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "--", "app.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf", "/etc/app.d"]}
+
+  - name: systemd.restart leaves the unit alone when every input is older
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf", "/etc/app.d"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:03:00Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.d"}
+        result: {output: {name: "app.d", path: "/etc/app.d", kind: "directory", size: 0, modified: {"$datetime": "2027-01-02T03:03:00Z"}, permissions: 493}}
+    status: success
+    output: false
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf", "/etc/app.d"]}
+
+  - name: systemd.restart starts an inactive unit after checking all paths
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=inactive\nActiveEnterTimestamp=\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:03:00Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "start", "--", "app"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.restart
+        args: {name: "app", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart starts a failed unit with a valid input
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=failed\nActiveEnterTimestamp=\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:03:00Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "start", "--", "app.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart reports a missing path even after a newer file
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf", "/etc/app.d"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:04:59Z"}, permissions: 420}}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.d"}
+        result: {output: null}
+    status: failed
+    error: {code: RCL5201, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf", "/etc/app.d"]}
+
+  - name: systemd.restart does not start an inactive unit with a missing path
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.d"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=inactive\nActiveEnterTimestamp=\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.d"}
+        result: {output: null}
+    status: failed
+    error: {code: RCL5201, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.d"]}
+
+  - name: systemd.restart compares microseconds in the same second
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:04:05Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["stat", "--format=%y", "--", "/etc/app.conf"], env: {"$map": {LC_ALL: "C", TZ: "UTC0"}}}
+        result: {exitCode: 0, stdout: "2027-01-02 03:04:05.123457000 +0000\n", stderr: ""}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "--", "app.service"]}
+        result: {exitCode: 0, stdout: "", stderr: ""}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart treats a tie as unchanged and reads a numeric service name as a unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "42" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "42.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:04:05Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["stat", "--format=%y", "--", "/etc/app.conf"], env: {"$map": {LC_ALL: "C", TZ: "UTC0"}}}
+        result: {exitCode: 0, stdout: "2027-01-02 03:04:05.123456999 +0000\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: systemd.restart
+        args: {name: "42", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart reads the time of a symbolic link itself
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "link", size: 0, modified: {"$datetime": "2027-01-02T03:04:05Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["stat", "--format=%y", "--", "/etc/app.conf"], env: {"$map": {LC_ALL: "C", TZ: "UTC0"}}}
+        result: {exitCode: 0, stdout: "2027-01-02 03:04:05.123455999 +0000\n", stderr: ""}
+    status: success
+    output: false
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart requires precise time on the file clock when seconds overlap
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:04:05Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["stat", "--format=%y", "--", "/etc/app.conf"], env: {"$map": {LC_ALL: "C", TZ: "UTC0"}}}
+        result: {exitCode: 0, stdout: "unreadable\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart rejects a timestamp without fractions on an active unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05 UTC\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart rejects an unavailable unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=not-found\nActiveState=inactive\nActiveEnterTimestamp=\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart does not guess how a transition will end
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=activating\nActiveEnterTimestamp=\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart refuses conflicting states
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\nActiveState=inactive\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart refuses a failed query even with plausible output
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 1, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: "Failed"}
+    status: failed
+    error: {code: RCL5006, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart reports the failure of the restart
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:04:59Z"}, permissions: 420}}
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "restart", "--", "app.service"]}
+        result: {exitCode: 1, stdout: "", stderr: "Failed"}
+    status: failed
+    error: {code: RCL5101, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart plans a restart without changing the service
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    dryRun: true
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: ""}
+      - machine: local
+        operation: fs.stat
+        args: {path: "/etc/app.conf"}
+        result: {output: {name: "app.conf", path: "/etc/app.conf", kind: "file", size: 36, modified: {"$datetime": "2027-01-02T03:04:59Z"}, permissions: 420}}
+    status: success
+    output: true
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+        state: planned
+        changed: true
+
+  - name: systemd.restart rejects an option in place of a unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "--all" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "--all", ifNewer: ["/etc/app.conf"]}
+
+  - name: systemd.restart requires at least one path
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: []
+
+      output: unit.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: []}
+
+  - name: systemd.restart rejects an empty path before reading the unit
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf", ""]
+
+      output: unit.changed
+    world: []
+    status: failed
+    error: {code: RCL4005, at: "3:1"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf", ""]}
