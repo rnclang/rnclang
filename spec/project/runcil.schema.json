@@ -15,6 +15,17 @@
       "description": "The versions of the tool that the project accepts (project.md, section 2.6).",
       "$ref": "package.schema.json#/$defs/range"
     },
+    "inventory": {
+      "description": "How the project runs a scenario over inventory hosts (project.md, section 2.7).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connect": {
+          "description": "When to open the first connection to each selected host.",
+          "enum": ["eager", "lazy"]
+        }
+      }
+    },
     "packages": {
       "description": "The packages that the files of the project import, by name. A standard package needs no entry.",
       "type": "object",

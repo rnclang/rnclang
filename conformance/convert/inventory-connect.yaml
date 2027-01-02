@@ -1,0 +1,24 @@
+# Which play opens its target session (inventory.md, section 8).
+cases:
+  - name: a preparation step can precede the first remote operation
+    files:
+      site.yml: |
+        - hosts: all
+          gather_facts: false
+          tasks:
+            - wait_for: {path: /tmp/ready, timeout: 1}
+              delegate_to: localhost
+    paths: [site.yml]
+    status: 0
+    reported: []
+
+  - name: the converter cannot decide the first remote step from a run time argument
+    files:
+      site.yml: |
+        - hosts: all
+          gather_facts: "{{ collect }}"
+          tasks:
+            - debug: {msg: ready}
+    paths: [site.yml]
+    status: 1
+    reported: ["site.yml:2"]
