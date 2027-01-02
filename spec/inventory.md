@@ -185,7 +185,7 @@ runcil run --inventory hosts.yaml --limit web --become --forks 10 site.rcl --dom
 
 ## 5.2. The source
 
-This is the wrapper for an entry scenario `site.rcl` that has one secret, `registryToken`, and an output, for a run with every option of section 6 but `--os`. Section 5.4 says which lines depend on the entry scenario and on the options.
+This is the wrapper for an entry scenario `site.rcl` that has one secret, `registryToken`, and an output, for an eager run with every option of section 6 but `--os`. Sections 5.4 and 5.6 say which lines depend on the entry scenario and on the options.
 
 ```rcl
 import "./site.rcl" as entry
@@ -288,7 +288,7 @@ values:
 output: outputs
 ```
 
-What it does:
+What it does with eager connections:
 
 1. **The check.** For every selected host, `--forks` at a time, it binds the parameters of the entry scenario for that host, and then opens and closes the session of the host, with `sudo` when the run uses it. `fs.stat "/"` is the operation that opens the session: it changes nothing and needs no program beyond those of sessions.md, section 5.3. `allowFail` lets every host be tried, so a host that cannot be reached, that refuses the login or `sudo`, whose system is not that of the profile of the hosts (section 5.5), or that has a value that does not fit, is found before any host changes.
 2. **The limit.** A host that failed the check counts for `--max-failures`. If as many hosts failed as the limit allows, no host starts. Otherwise the second group gets what is left of the limit.
@@ -349,9 +349,51 @@ A required session of the entry scenario cannot be bound by the wrapper. Such a 
 Every host of a run through the wrapper has one profile: `linux`, or the profile that `--os` names. It is the profile of the `ssh` session of the wrapper, and with `--become` of its `sudo` session ([sessions.md](sessions.md), section 1.3).
 
 - The entry scenario is a module of the wrapper, and its target is the session of a host. So its steps are checked with the profile of the hosts, not with that of the machine that runs the tool: on a Mac, `package "nginx"` is valid in a run over an inventory of Linux hosts, and an error in a run without an inventory.
-- The check opens the session of every selected host, and an `ssh` session verifies the system of its machine when it opens (sessions.md, section 4.2). A host whose system is not that of the profile fails the check with `RCL5307`. It counts for `--max-failures`, and the run ends as for every host that fails the check: no host changes if the limit is reached, and the run fails.
+- An `ssh` session verifies the system of its machine when it opens (sessions.md, section 4.2). A mismatch fails with `RCL5307`. With eager connections this happens during the check, before the entry scenario can make changes. With lazy connections this happens when an operation first needs the session (section 5.6).
 - A host that `--limit` does not select is not contacted, so its system plays no part. Hosts of two systems need two runs, each with a `--limit` that selects the hosts of one system.
 - The inventory file has no key for the system of a host. The profile of a session cannot come from data of the run.
+
+## 5.6. When to connect
+
+A program can prepare a machine through a local service before its SSH
+server exists. For example, this run can wait on the controller before
+its first remote step.
+
+```text
+runcil run --inventory hosts.yaml --connect lazy site.rcl
+```
+
+The option `--connect` wins over `inventory.connect` of the project
+([project.md](project.md), section 2.7). Without either, the wrapper
+uses `eager` for a native scenario. Section 8 describes the choice for
+a playbook of Ansible.
+
+- **`eager`** tries every selected host before invoking the entry scenario
+  (section 5.2). A failure can keep the run from making any changes.
+- **`lazy`** keeps the check of the arguments of every selected host,
+  including the bindings of later plays, and the same failure limit.
+  In the first group of section 5.2, move the `values` block into `steps`
+  in place of `fs.stat "/"`. Omit the sessions and `on` of this group.
+  Its outputs and the second group stay the same.
+
+With `lazy`, declaring a session, binding arguments, a step on `local`
+and a skipped remote step open no connection to the host. A host whose
+steps need no remote access can finish without SSH. The first operation
+that needs the session opens it. This includes a remote probe, gathering
+facts and a use through `sudo`. It also applies to the reads of a dry run.
+A session stays open for reuse in its scope. Closing and reopening after
+a loss follow [sessions.md](sessions.md), sections 2 and 6. A later play
+has its own scope.
+
+A failure to open belongs to the operation that needed the session.
+Its error and policies apply there. A failed host counts toward
+`--max-failures` as in section 5.2. Local steps and work on other hosts
+may already have made changes. The time of opening changes neither the
+login and host key checks nor the permissions of a session. The tool still
+reads the requested credentials before the run.
+
+The choice applies only to the wrapper. A scenario that takes `Inventory`
+binds and opens its own sessions under the usual rules.
 
 ---
 
@@ -362,6 +404,7 @@ These options belong to a run through the wrapper. They stand before the path of
 | Option | Value | Without it |
 |---|---|---|
 | `--forks n` | How many hosts are checked, and run, at the same time. An integer of at least 1 | 5 |
+| `--connect eager` or `--connect lazy` | When the wrapper opens the session of a host (section 5.6) | The project setting, else `lazy` for a playbook of Ansible and `eager` otherwise |
 | `--max-failures n` | After how many failed hosts no new host starts. An integer of at least 1. A host that failed the check counts | 1 |
 | `--user name` | The user to log in as on every host. It wins over `user` of the file | `user` of the host, else the user that runs the tool |
 | `--identity-file path` | A file with the private key for the login, as the setting `identity` of `ssh` takes it. A relative path is relative to the working directory | No key |
@@ -374,7 +417,7 @@ These options belong to a run through the wrapper. They stand before the path of
 
 - `--forks` and `--max-failures` are also in the table of the options of a program in tool.md, so that no parameter of a scenario takes them. They can stand after the path too, and mean the same there.
 - A host whose connection was lost keeps its place among the `--forks` hosts while the run waits for it ([sessions.md](sessions.md), section 6.3).
-- `--become-user` and `--ask-become-password` without `--become` are an error of the command line (status 2). So is a value of `--forks`, `--max-failures`, `--verify` or `--os` outside the column "Value".
+- `--become-user` and `--ask-become-password` without `--become` are an error of the command line (status 2). So is a value of `--forks`, `--max-failures`, `--connect`, `--verify` or `--os` outside the column "Value".
 - A prompt needs a terminal. Without one, `--ask-password` and `--ask-become-password` leave a secret that cannot be obtained, and nothing runs (secrets.md, section 8).
 - Each option can be given once.
 - In a run without the wrapper, each option of this section is an error of the command line (status 2).
@@ -414,7 +457,13 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 
 ## 7.3. A dry run
 
-`--dry-run` makes a dry run of the wrapper ([dry-run.md](dry-run.md)). The check is performed, because `fs.stat` only reads: the sessions are opened, the system of every host is verified, and the parameters are bound as in a run. The entry scenario then runs as a dry run on every host that passed.
+`--dry-run` makes a dry run of the wrapper ([dry-run.md](dry-run.md)).
+The check binds the parameters as in a run. With `eager` it still opens
+each session and verifies the system, because `fs.stat` only reads.
+With `lazy` it opens none. The entry scenario then runs as a dry run
+on every host that passed. A remote read in that scenario still needs
+a connection, even if the local step that would prepare the host is
+only planned.
 
 ## 7.4. Tags
 
@@ -430,6 +479,28 @@ The wrapper itself has no positions. The error of its `fail` step is never repor
 # 8. Files of Ansible
 
 A tool can take a playbook, a role or a file of tasks of Ansible as the entry ([tool.md](tool.md#files-of-ansible-as-the-entry)). This section says what is different in a run of such an entry over an inventory. A tool that takes no such entry does not need it.
+
+A playbook run through the wrapper defaults to `lazy` (section 5.6).
+The command line and the project can override the default in the
+same order as for a native scenario. The rule applies with either
+kind of inventory. It grants no permission to run a host locally.
+
+- A remote play with work gathers facts at its start unless the play
+  turns gathering off. The conversion includes a `facts` step even
+  if no task reads its result. One read serves both purposes. A
+  failure to connect here precedes even a delegated task. This rule
+  does not add a play that has no work ([tool.md](tool.md#files-of-ansible-as-the-entry)).
+- With `gather_facts: false`, the play has no implicit remote step.
+  A task delegated to the controller can prepare the target before the
+  first SSH operation. A play with only such tasks can complete without
+  contacting the target. A value of `gather_facts` that cannot be
+  determined at conversion is reported and the play cannot run as is.
+- When `convert` writes a playbook for this wrapper, it writes
+  `inventory.connect: lazy` in the project manifest of the output.
+  Keep the manifest with the converted files. The setting is the
+  default for the whole output project. A role on its own does not
+  select the connection mode of its caller. A one-host batch with
+  an explicit `Inventory` parameter still manages its own sessions.
 
 ## 8.1. An inventory of Ansible
 
@@ -476,7 +547,7 @@ A task with `become: true`, its own or that of its play, works through `sudo` ov
 The entry scenario of a playbook with several plays runs the plays in their order ([tool.md](tool.md#files-of-ansible-as-the-entry)). Its run over an inventory is one run, with one record and one list of the hosts. The hosts of the run are those of all plays together, and `--limit` selects from them.
 
 - **A local play** works on the machine that runs the tool, once for each of its hosts, and opens no session. A play with `hosts: localhost` has the host `localhost`. If the inventory does not name it, the host has the variables that Ansible gives it, those of the group `all`, of `group_vars/all` and of `host_vars/localhost`, and an entry `all` or `*` of another play does not select it. With an inventory file of Runcil, which has all variables in itself, it has no variables and no groups. As with Ansible, `--limit` has to select it, or the play does not run. If `hosts` has the name `127.0.0.1` or `::1`, that is the name of the host.
-- **The check** comes once, before the first play, for all hosts. It binds the parameters of every play that has the host, and it opens the session of each host that has a play which is not local. So a value that is missing for the last play is found before the first play changes a host. A host needs the parameters of its own plays only.
+- **The check** comes once, before the first play, for all hosts. It binds the parameters of every play that has the host. With eager connections it also opens the session of each host that has a play which is not local. So a value that is missing for the last play is found before the first play changes a host in either mode. A host needs the parameters of its own plays only.
 - **The plays.** Each play runs on those of its hosts that passed the check and did not fail in an earlier play, `--forks` at a time.
 - **Failures.** `--max-failures` holds for the whole run: the hosts that failed the check and those that failed in a play count together. While fewer hosts have failed, a host that failed is left out of the later plays, and the others go on. When the limit is reached, no further host starts, and no later play runs. So with the default, 1, a play on which a host failed is the last one, and with a number above that of the hosts the run goes on with every host that did not fail, as with Ansible. A run in which a host failed fails at its end.
 - **become.** The `sudo` session of `--become` and `--ask-become-password` is one of the hosts. The password is for the hosts too, and `sudo` on the machine that runs the tool does not get it. A task of a local play with `become: true` needs a `sudo` there that asks for no password. Otherwise the task fails with `RCL5305`, and the check does not find this before the first play. With `--become`, a task of a local play that has no `become`, its own or that of the play, is therefore an error of the command line (status 2), with the line of the task.

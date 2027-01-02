@@ -44,7 +44,9 @@ relationships across the document.
 - in the files of a check or run case, runcil.yaml, runcil.lock and every
   package.yaml validate against their schemas, and the digest of a package
   below .runcil/packages/ is that of the lock file unless the case expects
-  RCL2102. The manifest of a case that expects RCL2111 is left out;
+  RCL2102. The manifest of a case that expects RCL2111 is left out.
+  A case for an invalid manifest value (RCL6103) must have one schema
+  error at that value;
 - every schema of spec/history is valid, and every line of the JSON blocks of
   the section "The record of a run" of spec/tool.md validates against the
   schema of its kind, with every kind among them.
@@ -542,7 +544,7 @@ def digest(files):
     return hashlib.sha256(digest_lines(files).encode("utf-8")).hexdigest()
 
 
-def project_file_errors(validators, files):
+def project_file_errors(validators, files, invalid_at=None):
     """The errors of runcil.yaml, runcil.lock and every package.yaml among
     files, which map a path from the root of a project to a text, and the
     documents that are valid by their path."""
@@ -557,6 +559,21 @@ def project_file_errors(validators, files):
             errors.append(f"{path}: {error}")
             continue
         found = schema_errors(validators[name], document)
+        if path == "runcil.yaml" and invalid_at:
+            # The fixture must fail for the specified value. Check the
+            # original YAML position, independent of the diagnostic text.
+            if len(found) == 1:
+                error = next(validators[name].iter_errors(document))
+                node = yaml.compose(text, Loader=StrictLoader)
+                for key in error.absolute_path:
+                    if isinstance(node, yaml.MappingNode):
+                        node = next(v for k, v in node.value if k.value == key)
+                    else:
+                        node = node.value[key]
+                mark = node.start_mark
+                if f"{mark.line + 1}:{mark.column + 1}" == invalid_at:
+                    continue
+            errors.append(f"{path}: expected one schema error at {invalid_at}")
         errors += [f"{path}: {error}" for error in found]
         if not found:
             documents[path] = document
@@ -592,7 +609,11 @@ def case_project_errors(validators, case):
     # key of the manifest (project.md, section 2.6).
     if (case.get("error") or {}).get("code") == "RCL2111":
         files = {path: text for path, text in files.items() if path != "runcil.yaml"}
-    errors, documents = project_file_errors(validators, files)
+    diagnostic = case.get("error") or {}
+    invalid_at = None
+    if diagnostic.get("code") == "RCL6103" and diagnostic.get("file") == "runcil.yaml":
+        invalid_at = diagnostic["at"]
+    errors, documents = project_file_errors(validators, files, invalid_at)
     expected = (case.get("error") or {}).get("code") == "RCL2102"
     return errors + lock_errors(documents, {path: text.encode("utf-8") for path, text in files.items()}, expected)
 

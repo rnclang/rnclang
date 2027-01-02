@@ -69,6 +69,7 @@ ansible:
 | `secrets` | No | The sources of the secrets of the entry scenario, by name. [secrets.md](secrets.md), section 8, defines the entries |
 | `limits` | No | `maxFileSize` and `maxProjectSize`: the limits of size of the project (section 2.3) |
 | `lint` | No | The level of a lint rule, by the name of the rule (section 2.4) |
+| `inventory` | No | When to connect in a run over an inventory (section 2.7) |
 | `ansible` | No | `accept`: the files of Ansible whose places that have no form in this language the project accepts (section 2.5) |
 
 ## 2.1. Packages
@@ -135,6 +136,21 @@ tool: "^0.3"
 - A version of three numbers, such as `"0.3.1"`, accepts this release and the versions with a text after its numbers. If no machine has one of those, all of them have the same standard packages. The record of a run names the tool that built the program ([tool.md](tool.md), section "The lines").
 
 The version belongs to one tool. Two tools by different makers count their versions on their own, so a project for both has no use for the key. A package names no range: the project chooses its packages and its tool, and only the project can change them.
+
+## 2.7. Connections to inventory hosts
+
+```yaml
+language: 1
+inventory:
+  connect: lazy
+```
+
+`inventory` is a mapping with one optional key, `connect`. Its value
+is `eager` or `lazy`. Another value is an error of the project
+(`RCL6103` at the value). This setting selects the default for runs
+through the inventory wrapper in this project. A command line option
+can override it ([inventory.md](inventory.md), section 5.6). It has no
+effect on a program that takes the inventory as a parameter.
 
 ---
 

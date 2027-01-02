@@ -40,6 +40,9 @@ A tool can have more commands and more options. This document does not define th
 - Everything after the path belongs to the scenario: the options of its parameters, the positional arguments and the options of a program (section "The command line of a scenario").
 - The options of `run` itself stand before the path: `--role-dir` (section "Directories for roles"), `--collection` (section "Collections of the project"), `--project-root`, `--max-file-size` and `--max-project-size` (section "The project"), the options of a run over an inventory ([inventory.md](inventory.md), section 6), and options of the tool that this document does not define.
 - With `--inventory`, without `--allow-local-inventory` and without a parameter of the type `Inventory`, `run` runs the scenario once for each selected host, through the wrapper of [inventory.md](inventory.md), section 5.
+- `--connect eager` and `--connect lazy` select when this wrapper opens
+  SSH sessions ([inventory.md](inventory.md), section 5.6). They stand
+  before the path.
 - The options of a program can also stand before the path, except `--help` and `--version`, which belong to the tool there. Before the path they mean the same as after it.
 
 A program that a tool builds from a scenario accepts the arguments that `run` accepts after the path.
@@ -190,6 +193,11 @@ tool convert path... -o dir
 
 - A path names a playbook, the directory of a role, a file with a list of tasks or an inventory. A role and a file of tasks become a module, and the variables that the module reads and does not set become its parameters. It reads the input as data. It evaluates no expression of the input, runs no program and connects to no machine.
 - It writes the files of the result below `dir`, and creates `dir` if it does not exist. It replaces no file: a file of the result that exists already is an error of the command line.
+- For a playbook that uses the inventory wrapper, it includes the
+  connection setting of [inventory.md](inventory.md), section 8.
+  When the output includes `runcil.yaml`, the tool creates files with at
+  most `0644` and directories with at most `0755`, subject to the file
+  creation mask. It leaves the permissions of existing directories alone.
 - Every source file that it writes has its canonical text ([format.md](format.md)) and passes `check --os=linux` together with the files that it imports. An inventory that it writes is valid by [inventory.md](inventory.md), section 2.
 - What it does not convert is reported, never left out in silence. A step that it cannot convert becomes the step `fail "Not converted: reason (file:line)"`, with the text of the input as comments above it. So the scenario runs up to that place and stops there.
 - If an ordinary argument of a module carries a value that a task reads or sets under `no_log`, mark the call `sensitive: true`. This also applies to arguments passed through enclosing modules. When the converter adds this protection, a note explains that it covers all arguments and the result of that call. The note can identify names but must show no values. A secret passed through `using` already has its own protection.

@@ -1,0 +1,40 @@
+# The timing of an inventory connection (project.md, section 2.7).
+cases:
+  - name: a project can request connection on first use
+    files:
+      runcil.yaml: |
+        language: 1
+        inventory:
+          connect: lazy
+      main.rcl: |
+        message "Prepare the machine"
+    ok: true
+
+  - name: a project can ask for the usual connection check
+    files:
+      runcil.yaml: |
+        language: 1
+        inventory: {connect: eager}
+      main.rcl: |
+        message "Prepare the machine"
+    ok: true
+
+  - name: a connection mode must be known
+    files:
+      runcil.yaml: |
+        language: 1
+        inventory:
+          connect: later
+      main.rcl: |
+        message "Prepare the machine"
+    error: {code: RCL6103, file: runcil.yaml, at: "3:12"}
+
+  - name: a connection mode is a name
+    files:
+      runcil.yaml: |
+        language: 1
+        inventory:
+          connect: false
+      main.rcl: |
+        message "Prepare the machine"
+    error: {code: RCL6103, file: runcil.yaml, at: "3:12"}
