@@ -32,15 +32,19 @@ values:
     ready: len(loaded) == 1 and loaded[0][1] == "loaded"
     stable: len(states) == 1 and states[0][1] in ["active", "inactive", "failed"]
 
+fail "systemd.restart: cannot query $name (requires systemctl show with --timestamp=us+utc, systemd 251 or a backport)":
+    code: "RCL5006"
+    when: unit.exitCode != 0
+
 fail "systemd.restart: cannot determine the state of $name":
     code: "RCL5006"
-    when: unit.exitCode != 0 or not ready or not stable or len(stamps) != 1
+    when: not ready or not stable or len(stamps) != 1
 
 values:
     active: states[0][1] == "active"
     stamp: regex.findAll(stamps[0][1], '^[A-Za-z]{3} ([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) UTC$')
 
-fail "systemd.restart: cannot read the last activation of $name":
+fail "systemd.restart: cannot read the last activation of $name in UTC with microseconds (requires systemctl show with --timestamp=us+utc, systemd 251 or a backport)":
     code: "RCL5006"
     when: active and len(stamp) != 1
 

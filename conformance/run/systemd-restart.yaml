@@ -324,6 +324,25 @@ cases:
       - operation: systemd.restart
         args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
 
+  - name: systemd.restart explains the need for precise UTC time when show ignores the option
+    source: |
+      import "std/systemd" as systemd
+
+      systemd.restart "app.service" as unit:
+          ifNewer: ["/etc/app.conf"]
+
+      output: unit.changed
+    world:
+      - machine: local
+        operation: exec
+        args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
+        result: {exitCode: 0, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 04:04:05 CET\n", stderr: ""}
+    status: failed
+    error: {code: RCL5006, at: "3:1", message: "systemd.restart: cannot read the last activation of app.service in UTC with microseconds (requires systemctl show with --timestamp=us+utc, systemd 251 or a backport)"}
+    calls:
+      - operation: systemd.restart
+        args: {name: "app.service", ifNewer: ["/etc/app.conf"]}
+
   - name: systemd.restart rejects an unavailable unit
     source: |
       import "std/systemd" as systemd
@@ -395,7 +414,7 @@ cases:
         args: {cmd: ["systemctl", "--timestamp=us+utc", "show", "-p", "LoadState", "-p", "ActiveState", "-p", "ActiveEnterTimestamp", "--", "app.service"], env: {"$map": {LC_ALL: "C"}}}
         result: {exitCode: 1, stdout: "LoadState=loaded\nActiveState=active\nActiveEnterTimestamp=Sat 2027-01-02 03:04:05.123456 UTC\n", stderr: "Failed"}
     status: failed
-    error: {code: RCL5006, at: "3:1"}
+    error: {code: RCL5006, at: "3:1", message: "systemd.restart: cannot query app.service (requires systemctl show with --timestamp=us+utc, systemd 251 or a backport)"}
     calls:
       - operation: systemd.restart
         args: {name: "app.service", ifNewer: ["/etc/app.conf"]}

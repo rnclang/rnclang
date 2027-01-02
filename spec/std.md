@@ -460,12 +460,20 @@ at least one path and no empty path. A violation fails with `RCL4005`
 before the first probe. For a name made of digits only, both commands
 append `.service` so that `systemctl show` reads a unit instead of a job.
 
+The target needs a `systemctl` whose `show` command honors
+`--timestamp=us+utc` (systemd 251 or later, or a backport). Some older
+releases accept the option but report local time to whole seconds. A
+change in the activation second would then be ambiguous. Check the
+answer itself so that a backport works without a version check.
+
 1. Probe `systemctl --timestamp=us+utc show -p LoadState -p ActiveState -p ActiveEnterTimestamp -- <name>`
    with `LC_ALL=C`. Each property must occur once, `LoadState` must be
    `loaded` and `ActiveState` must be `active`, `inactive` or `failed`.
    An active unit needs its last activation time in UTC with six digits
    after the decimal point. A failed query, a missing or ambiguous
    answer, a transition or an unrecognized time format fails with `RCL5006`.
+   A nonzero exit code or an active unit's imprecise timestamp must produce
+   a diagnostic that names the `systemctl show` requirement.
 2. Read each path with `fs.stat`, even after finding a newer one. A missing
    path fails with `RCL5201` before starting or restarting anything. A
    directory counts with its own time. Adding an entry can change it,
